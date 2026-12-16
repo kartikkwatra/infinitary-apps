@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type FakePage, harness, openPopup } from "../../../tests/helpers/taskBrowserStandIn";
+import { setWorkDisplay } from "../helper/workDisplay";
 import { WebSignIns } from "./webSignIns";
 
 /**
@@ -107,6 +108,28 @@ describe('a copy for a window on another computer (docs/task-browser.md, "Copy")
       modifiers: 0,
     });
     expect(page.carried).toEqual([false]);
+  });
+
+  // The goal: text copied in a task's browser on Linux reaches the desktop clipboard.
+  it("asks a window here for its copy when the work draws on a display of its own", async () => {
+    setWorkDisplay({ display: ":1", session: { DISPLAY: ":0" } });
+    onTestFinished(() => setWorkDisplay(undefined));
+    const { browsers, page, handle } = await open();
+    browsers.captainAt("t1", true);
+    await browsers.takeControl("t1", handle);
+    page.inputAnswer = { copied: "PAGE-KEY" };
+    expect(
+      await browsers.captainInput("t1", {
+        kind: "key",
+        type: "down",
+        key: "c",
+        code: "KeyC",
+        keyCode: 67,
+        modifiers: 2,
+        command: "copy",
+      }),
+    ).toEqual({ ok: true, copied: "PAGE-KEY" });
+    expect(page.carried).toEqual([true]);
   });
 
   it("answers a right click the page left to the browser, so the view shows its own menu", async () => {

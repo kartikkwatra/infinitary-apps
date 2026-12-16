@@ -63,12 +63,14 @@ class Clipboard implements PageClipboard {
 function page(onInput: (method: string, params: Record<string, unknown>) => void = () => {}) {
   const clipboard = new Clipboard();
   const dispatched: string[] = [];
+  const sent: [string, Record<string, unknown>][] = [];
   let granting: Promise<void> = Promise.resolve();
   let answering: Promise<void> = Promise.resolve();
   const grants = new AskGrants(() => granting);
   const events = new Proxy({} as HostPageEvents, { get: () => () => undefined });
   const shared: ProtocolPage = {
     sendTo: async <T>(method: string, params: Record<string, unknown> = {}) => {
+      if (method.startsWith("Input.")) sent.push([method, params]);
       if (method === "Input.dispatchMouseEvent" || method === "Input.dispatchKeyEvent") {
         dispatched.push(String(params.type));
         onInput(method, params);
@@ -89,6 +91,7 @@ function page(onInput: (method: string, params: Record<string, unknown>) => void
   return {
     clipboard,
     dispatched,
+    sent,
     commands: protocolCommands(shared, state),
     holdGrant: (until: Promise<void>) => {
       granting = until;
@@ -422,5 +425,25 @@ describe("an input for a window on another computer", () => {
       [],
     );
     expect(readings).toHaveLength(36);
+  });
+});
+
+// The goal: a paste puts in the desktop's text once and nothing else. Off a
+// Mac the engine pastes its own clipboard for a bare Ctrl+V key.
+describe("a paste of words the page's computer does not hold", () => {
+  it("types them and sends no paste key beside them", async () => {
+    const { commands, clipboard, sent } = page();
+    clipboard.forms.set("text/plain", "PAGE-KEY");
+    await commands.input({
+      kind: "key",
+      type: "down",
+      key: "v",
+      code: "KeyV",
+      keyCode: 86,
+      modifiers: 2,
+      command: "paste",
+      clipboard: "DESKTOP-TWO",
+    });
+    expect(sent).toEqual([["Input.insertText", { text: "DESKTOP-TWO" }]]);
   });
 });

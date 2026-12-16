@@ -517,10 +517,10 @@ export type HostBrowserPage = {
    * The captain's own input while he has control (docs/task-browser.md,
    * "Taking control"): a pointer, a wheel or a key, sent to the page as it
    * came. The core decides whether it may; the host keeps none. With
-   * `carry`, the captain's window is on another computer: the words a copy
-   * or cut, or the page's own write, put on this computer's clipboard come
-   * back as `copied` (docs/task-browser.md, "Copy"). `menu` says a right
-   * click was left to the browser, which shows no menu of its own.
+   * `carry`, the captain's window does not share this computer's clipboard:
+   * the words a copy or cut, or the page's own write, put there come back as
+   * `copied` (docs/task-browser.md, "Copy"). `menu` says a right click was
+   * left to the browser, which shows no menu of its own.
    */
   input: (
     input: HostBrowserInput,
