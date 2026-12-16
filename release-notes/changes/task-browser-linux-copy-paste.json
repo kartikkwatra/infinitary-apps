@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-linux-copy-paste",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Copy and paste work in a task's browser on Linux",
+      "body": "When Infinitary's background work draws a task's browser out of sight on Linux, text you copy there now reaches your clipboard. Pasting puts in your clipboard's text once, without the text last copied inside the browser in front of it.",
+      "noPicture": "No screen changes: only what copying and pasting put where.",
+      "noDocsSite": "The crew's browser page already says your paste reaches the page, which stays true; no page describes a Linux clipboard fault.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

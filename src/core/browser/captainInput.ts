@@ -4,6 +4,7 @@ import {
   type TaskBrowserInput,
   type TaskBrowserInputResult,
 } from "@shared/taskBrowser";
+import { getWorkDisplay } from "../helper/workDisplay";
 import { FORM_RESEND } from "../host";
 import { type Browser, type BrowsersCore, loadOwn } from "./browserRecord";
 import { captainAddress, captainHttp } from "./destinations";
@@ -56,8 +57,10 @@ export class CaptainInput {
           return { ok: false, text: FORM_RESEND_CAPTAIN_WORDS };
         }
       } else {
-        // A window on another computer gets back what the page copied here.
-        return { ok: true, ...(await page.input(input, { carry: browser.here === false })) };
+        // A window on another computer, or beside work that draws on a display
+        // of its own, gets back what the page copied here.
+        const carry = browser.here === false || getWorkDisplay() !== undefined;
+        return { ok: true, ...(await page.input(input, { carry })) };
       }
       return { ok: true };
     } catch {

@@ -488,8 +488,8 @@ export type TaskBrowserCommandResult = z.infer<typeof taskBrowserCommandResultSc
 
 /**
  * What the captain's input answers (docs/task-browser.md, "Copy"): done, with
- * `copied`, the words the page put on its own computer's clipboard when the
- * captain's window is on another computer, for that window to put on its own,
+ * `copied`, the words the page put on its computer's clipboard when the
+ * captain's window does not share it, for that window to put on its own,
  * and `menu` when a right click was left to the browser, for the view to show
  * its own Copy, Paste and Select all; or why not in words.
  */
