@@ -5,6 +5,7 @@ It does not put crewmates in a load queue or change task placement.
 The caller runs work directly only when it knows before launch that the whole run needs little CPU and memory.
 For heavy or possibly heavy work, the caller judges and declares the entire run's processor and memory needs before launch, independent of process count; the app neither estimates a request nor enforces a running process's use, except that on Linux with a user systemd every task program runs under the crew's memory ceiling ([helper.md](helper.md), "Task programs in groups of their own"), and on Windows every crew shell command does ([windows.md](windows.md), "Task programs under one memory ceiling").
 `LoadLine` (`src/core/placed/loadLine.ts`) is the one writer of declarations, admission and saved group ownership on each computer.
+It answers each run's claims through `LoadClaims` (`src/core/placed/loadClaims.ts`), which changes the line only through it.
 The home owns its local line and each work computer owns its own line.
 
 ## Asking and running

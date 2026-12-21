@@ -479,6 +479,12 @@ describe("local direct unit reach", () => {
       "src/core/tasks/taskLinkWrites.ts",
       "src/core/orchestrator/starts.queued.test.ts",
     ],
+    // It drives a run's claims through `LoadLine.forTask`, reaching the claim owner only through the line.
+    [
+      "src/core/placed/loadLine.ts",
+      "src/core/placed/loadClaims.ts",
+      "src/core/placed/loadLineWsl.test.ts",
+    ],
     // The supervisor split keeps the restart recovery test, which drives it through the placed home.
     [
       "src/core/orchestrator/crewSupervisor.ts",

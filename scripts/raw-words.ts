@@ -749,7 +749,9 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/pi/validationEvidence.ts": 2,
   "src/core/placed/automaticPlacement.ts": 12,
   "src/core/placed/computerChoice.ts": 29,
-  "src/core/placed/loadLine.ts": 6,
+  // Split out of loadLine.ts with the words each held.
+  "src/core/placed/loadClaims.ts": 2,
+  "src/core/placed/loadLine.ts": 4,
   "src/core/placed/personalSync.ts": 1,
   "src/core/placed/placedAccounts.ts": 1,
   "src/core/placed/placedBrowsers.ts": 10,

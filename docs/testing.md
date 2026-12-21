@@ -78,6 +78,7 @@ Record the version, selection reasons, files or parts, required platforms or dev
   So are the owners split out of `src/core/orchestrator/changePresentations.ts`, `storyAttachments.ts`, `storyHostWords.ts` and `storyRetainedMedia.ts` beside it, to the tests an edit to that code selected while it lived there.
   So are the moves to another computer split out of `TaskMoves`, `src/core/orchestrator/computerMoves.ts`, which only `taskMoves.ts` imports, to the tests an edit to that code selected while it lived in `taskMoves.ts`.
   So are the link writes split out of `TaskGraph`, `src/core/tasks/taskLinkWrites.ts`, which only `taskGraph.ts` imports, to the tests an edit to that code selected while it lived in `taskGraph.ts`.
+  So are the claims split out of `LoadLine`, `src/core/placed/loadClaims.ts`, which only `loadLine.ts` imports, to the tests an edit to that code selected while it lived in `loadLine.ts`.
   The placed-session owner `crewSessionPlacement.ts` keeps the unit readers and host-card journey fallbacks of `crewSupervisor.ts` when the owner changes by itself.
   The rows for owners split out of a file live in `scripts/unit-reach-split-links.ts`, which only `scripts/unit-reach-links.ts` imports and which is linked to the tests an edit to those rows selected while they lived there.
   The Integrations settings owners `IntegrationActions.tsx`, `IntegrationInbox.tsx`, `IntegrationKeys.tsx` and `IntegrationSignInAsides.tsx` select the tests that reach them through `IntegrationsTab.tsx`.

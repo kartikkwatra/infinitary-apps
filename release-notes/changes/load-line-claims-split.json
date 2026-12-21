@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "load-line-claims-split",
+      "reason": "Internal: the heavy-run line's claim answers move from loadLine.ts into loadClaims.ts beside it, keeping every check, refusal and wait as it was; nothing a person sees changes."
+    }
+  ]
+}
