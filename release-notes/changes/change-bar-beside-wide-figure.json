@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "change-bar-beside-wide-figure",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A changed figure's blue line stays beside it on an expanded card",
+      "body": "On a fully expanded card, the blue line that marks a changed figure no longer runs through its drawing or picture. It sits to the left of the widened figure, as it already does on the smaller card.",
+      "noPicture": "The change moves a two-pixel line beside a figure on an expanded card, too thin to read as a picture at highlight size.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
