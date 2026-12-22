@@ -289480,8 +289480,12 @@ ${FRAME_KEYBOARD_SCRIPT}
       if (changed) bars.push(n);
     }
     if (bars.length === 0) return { html: drawnParts(marked), marked: false };
-    const anchors = bars.map((n) => `[data-inf-changed="${n}"]{anchor-name:--fm-new-${n}}`).join("");
-    const drawn = bars.map((n) => `<i data-inf-bar="" style="position-anchor:--fm-new-${n}"></i>`).join("");
+    const anchors = bars.map(
+      (n) => `[data-inf-changed="${n}"]{anchor-name:--fm-new-${n}}[data-inf-changed="${n}"]>:is(svg,img),[data-inf-changed="${n}"]>figure>:is(svg,img){anchor-name:--fm-wide-${n}}`
+    ).join("");
+    const drawn = bars.map(
+      (n) => `<i data-inf-bar="" style="position-anchor:--fm-new-${n};--inf-wide:anchor(--fm-wide-${n} start,99999px)"></i>`
+    ).join("");
     return {
       html: `${drawnParts(marked)}<style>${anchors}</style><div data-inf-bars="" aria-hidden="true">${drawn}</div>`,
       marked: true
@@ -290446,7 +290450,11 @@ a:hover {
     width: calc(100vw - 2 * var(--space-3)); ${BREAKOUT}
   }
   ${READING} [data-inf-bar] {
-    inset-inline-start: min(calc(var(--space-1) - 2px), calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px));
+    inset-inline-start: min(
+      calc(var(--space-1) - 2px),
+      calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px),
+      calc(var(--inf-wide, 99999px) - ${CHANGE_GUTTER_PX + 2}px)
+    );
   }
   ${READING} [data-inf-inset] {
     width: max(0px, calc(var(--inf-inset-width, 0px) - var(--space-1) - (100vw - 100%) / 2));

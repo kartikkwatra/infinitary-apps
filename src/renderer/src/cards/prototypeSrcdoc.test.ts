@@ -38,9 +38,11 @@ describe("cardBodyMarkup", () => {
     const bars = all.filter((node) => node.attribs?.["data-inf-bar"] !== undefined);
     expect(bars).toHaveLength(2);
     const anchors = parts.map((node) => `--fm-new-${node.attribs?.["data-inf-changed"]}`).sort();
-    expect(bars.map((bar) => bar.attribs?.style?.replace("position-anchor:", "")).sort()).toEqual(
-      anchors,
-    );
+    expect(
+      bars
+        .map((bar) => /^position-anchor:(--fm-new-\d+);/.exec(bar.attribs?.style ?? "")?.[1])
+        .sort(),
+    ).toEqual(anchors);
     for (const anchor of anchors) expect(html).toContain(`anchor-name:${anchor}`);
   });
 
