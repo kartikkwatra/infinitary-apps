@@ -61,6 +61,7 @@ import { processRoots } from "./processRoots";
 import { nextQuietStretch, type QuietStretch } from "./quietStretch";
 import { emptyCapacity, pressureBlocksAdmission, resourceCapacity } from "./resourceCapacity";
 import type { CpuWindow, ProcessWindow } from "./resourceSampler";
+import { type FindServers, RunPrograms } from "./runPrograms";
 import { windowsJobs } from "./windowsProcesses";
 
 export { JOURNAL_FILE, JOURNAL_MAX_BYTES } from "./loadJournal";
@@ -193,7 +194,11 @@ export class LoadLine {
   private cpuEnd = -Infinity;
   private cpuSequence = -Infinity;
   private readonly retiredEpochs = new Set<string>();
+  /** Each run's resident memory; a program two runs share is in the first one's alone. */
   private measuredMemory = new Map<string, number>();
+  /** Memory of programs whose runs have all left the line, such as an idle build daemon. */
+  private leftMemory = 0;
+  private readonly programs: RunPrograms;
   /** Whether the newest sampled reading came with a process table to measure groups by. */
   private memoryMeasured = false;
   /**
@@ -329,6 +334,8 @@ export class LoadLine {
        * a saved run's job again after a restart (`adopt`). Absent on other systems.
        */
       jobs?: LoadJobs;
+      /** Finds the programs that serve a run's own from outside its tree (`usedServers`). */
+      servers?: FindServers;
       overridden?: (taskId: string) => boolean;
       /**
        * The task's priority, 0 urgent to 3 low, read on every pass: waiting runs
@@ -379,6 +386,7 @@ export class LoadLine {
       this.held = [];
     }
     this.unkept = new EndedRuns(options.endedFile ?? join(dirname(options.stateFile), ENDED_FILE));
+    this.programs = new RunPrograms(options.servers);
     const places = join(dirname(options.stateFile), RESTART_PLACES_FILE);
     this.away = new RestartPlaces(places, this.wallNow(), options.closed);
     this.runCalls = new LoadRunCalls({
@@ -603,6 +611,7 @@ export class LoadLine {
         }
       }
       this.measuredMemory.clear();
+      this.leftMemory = 0;
       this.memoryMeasured = !!processes && observation.status === "sampled";
       if (processes && observation.status === "sampled") {
         const owners = new Map(
@@ -612,10 +621,17 @@ export class LoadLine {
           }),
         );
         // Resident memory is a reading of this table alone; processor use needs a window.
+        const programs = this.programs.read(processes, this.held, this.latest.at);
+        const add = (to: Map<string, number>, id: string, bytes: number) =>
+          to.set(id, (to.get(id) ?? 0) + bytes);
+        // What each run works with, shared programs included, so its peak sizes a run of its own.
+        const whole = new Map<string, number>();
         for (const row of processes) {
-          const id = owners.get(row.pid);
-          if (id)
-            this.measuredMemory.set(id, (this.measuredMemory.get(id) ?? 0) + row.residentBytes);
+          const runs = programs.get(row.pid);
+          if (!runs) continue;
+          if (runs[0]) add(this.measuredMemory, runs[0], row.residentBytes);
+          else this.leftMemory += row.residentBytes;
+          for (const id of runs) add(whole, id, row.residentBytes);
         }
         this.measureQuiet(processes, owners, this.latest.at);
         for (const held of this.held) {
@@ -623,7 +639,7 @@ export class LoadLine {
           if (held.state !== "running" || this.uncollected.has(held.id) || bytes === undefined)
             continue;
           const peak = this.peaks.get(held.id) ?? { bytes: 0, readings: 0, reads: [] };
-          peak.bytes = Math.max(peak.bytes, bytes);
+          peak.bytes = Math.max(peak.bytes, whole.get(held.id) ?? 0);
           peak.readings++;
           addReading(peak.reads, bytes);
           this.peaks.set(held.id, peak);
@@ -968,9 +984,10 @@ export class LoadLine {
   }
 
   /**
-   * Memory counted as used less every held group's measured resident memory, from a
-   * fresh reading with a process table. Without the table a group's own memory cannot
-   * be told from memory outside it, so there is no figure.
+   * Memory counted as used less the measured resident memory of every run's programs, from
+   * a fresh reading with a process table. Without the table a run's own memory cannot
+   * be told from memory outside it, so there is no figure. A daemon whose run has left the
+   * line stays out too: handing it back as growth would credit it to the runs still going.
    */
   private outsideUsed(): number | undefined {
     const current = this.observation();
@@ -978,7 +995,7 @@ export class LoadLine {
     if (!current || !this.memoryMeasured || awaitsLinux(current.value.memory)) return undefined;
     const used = memoryUsedBytes(current.value.memory);
     if (used === undefined) return undefined;
-    let resident = 0;
+    let resident = this.leftMemory;
     for (const bytes of this.measuredMemory.values()) resident += bytes;
     return used - resident;
   }

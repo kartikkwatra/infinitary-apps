@@ -30,6 +30,8 @@ export type ConnectionEnd = {
   inbound: boolean;
   /** Whether the other end is a display server's: a program with a window. */
   display: boolean;
+  /** Where the other end is, for a TCP connection. */
+  to?: string;
 };
 
 const pidsIn = (users: string | undefined): number[] =>
@@ -71,6 +73,7 @@ export function connectionsFromSs(tcp: string, unix: string): ConnectionEnd[] {
         peers: tcpEnds.get(`${row.peer} ${row.local}`) ?? [],
         inbound: listening.has(portOf(row.local)),
         display: false,
+        to: row.peer,
       })),
     ...unixRows
       .filter((row) => row.state === "ESTAB")
@@ -83,7 +86,7 @@ export function connectionsFromSs(tcp: string, unix: string): ConnectionEnd[] {
   ];
 }
 
-async function readConnections(): Promise<ConnectionEnd[] | null> {
+export async function readConnections(): Promise<ConnectionEnd[] | null> {
   const list = (args: string[]) =>
     exec("ss", args, {
       env: hostEnv({ LC_ALL: "C" }),

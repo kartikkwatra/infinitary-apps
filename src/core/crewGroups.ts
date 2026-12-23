@@ -168,7 +168,7 @@ export type CrewHost = {
   ) => Promise<{ ok: boolean; out: string }>;
 };
 
-const CGROUP_ROOT = "/sys/fs/cgroup";
+export const CGROUP_ROOT = "/sys/fs/cgroup";
 
 const localHost = (): CrewHost => ({
   platform: hostPlatform(),
@@ -458,7 +458,12 @@ export async function sliceOwners(crewFolder: string): Promise<string[]> {
  * that made a group of its own inside, stays in it. Empty once the slice is
  * gone; null when it could not be read.
  */
-export async function slicePrograms(crewFolder: string, owner: string): Promise<number[] | null> {
+export function slicePrograms(crewFolder: string, owner: string): Promise<number[] | null> {
+  return groupPrograms(taskFolder(crewFolder, owner));
+}
+
+/** Every program in a cgroup folder, however deep, as `slicePrograms` answers it. */
+export async function groupPrograms(group: string): Promise<number[] | null> {
   const pids: number[] = [];
   const walk = async (folder: string): Promise<void> => {
     const listed = await readFile(join(folder, "cgroup.procs"), "utf8");
@@ -467,7 +472,7 @@ export async function slicePrograms(crewFolder: string, owner: string): Promise<
       if (entry.isDirectory()) await walk(join(folder, entry.name)).catch(goneOnly);
   };
   try {
-    await walk(taskFolder(crewFolder, owner)).catch(goneOnly);
+    await walk(group).catch(goneOnly);
     return pids;
   } catch {
     return null;

@@ -63,6 +63,7 @@ import type { PlacedSessions } from "../placed/placedSessions";
 import { physicalComputerId } from "../placed/placementFacts";
 import { readProcessPass } from "../placed/processResources";
 import { ResourceSampler } from "../placed/resourceSampler";
+import { usedServers } from "../placed/runServers";
 import { WorkDevices } from "../placed/workDevices";
 import { hostPlatform, thisDeviceSystem } from "../platform";
 import type { ManagedPolicyOwner } from "../policy/managedPolicy";
@@ -263,6 +264,7 @@ export async function startHomeDevices(options: {
     stateFile: join(paths.userData, "load", "holds.json"),
     crewCeiling: crewWatch.ceiling,
     crew: crewWatch.crew,
+    servers: usedServers,
     overridden: loadOverridden,
     moving: (taskId) => movingOffLine(tasks, RUNS_ON_THIS_MAC).includes(taskId),
     // Waiting runs start by their task's priority, then join time (docs/heavy-runs.md).
