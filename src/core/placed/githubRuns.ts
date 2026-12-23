@@ -504,15 +504,17 @@ export class GithubRuns {
       // i18n-exempt: served to the crewmate by the load command
       this.takeHome(record, "GitHub did not finish it within its time limit");
     const repo = this.options.repo(record.taskId) ?? this.options.repoById(record.repoId);
+    if (record.phase === "done" && age <= RECORD_KEPT_MS) return;
+    // Kept without a sign-in, so its branch is still deleted once one is back.
+    // i18n-exempt: served to the crewmate by the load command
+    if (!repo && record.phase !== "done") throw new Error("the project's GitHub sign-in is gone");
     if (age > RECORD_KEPT_MS) {
       if (record.phase !== "done") await repo?.forge.deleteBranch(record.branch);
       if (record.holdId) this.options.line.takeBack(record.holdId);
       this.drop(record);
       return;
     }
-    if (record.phase === "done") return;
-    // i18n-exempt: served to the crewmate by the load command
-    if (!repo) throw new Error("the project's GitHub sign-in is gone");
+    if (!repo) return;
     const { workflows } = repo.forge;
     const run =
       record.runId === undefined
