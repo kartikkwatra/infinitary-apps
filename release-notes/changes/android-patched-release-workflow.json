@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-patched-release-workflow",
+      "reason": "A fork-only GitHub Actions workflow that builds and publishes the fork's patched Android APK; it changes how the fork is built and released, not what any person sees in the app."
+    }
+  ]
+}

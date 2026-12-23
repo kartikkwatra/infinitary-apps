@@ -811,6 +811,8 @@ It takes no time from the phone Macs, and Android jobs never go to their queues.
 The swept batch runs the logic tests and pictures when a batch member changes `android/` or a phone generator; journeys stay on request.
 How a task requests it and how its journeys are chosen is `docs/testing.md`'s, "The Android check on request".
 
+A fork that carries its own patches publishes them from `.github/workflows/android-patched-release.yml`: a push to its `android-patches` branch, or a manual dispatch, builds the release APK on the hosted runner, zip-aligns it for 16 KB pages, signs it with the committed `android/app/debug.keystore`, and creates a GitHub release marked Latest with a version code of the stable release's plus a rising build number. Moving to a new stable release means rebasing `android-patches` on its tag and editing `STABLE_VERSION` and `STABLE_CODE` in that workflow.
+
 ## Releases on Google Play
 
 `.github/workflows/android-release.yml` is dispatched from merged `main` with a numeric Android `version`, such as `0.1.0`; a dispatch from a branch is refused before anything is built.
