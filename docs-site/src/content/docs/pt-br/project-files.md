@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "3c560b0722f4484d"
+    "4fecfc4814f6a428"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,10 +16,12 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
+  "#run-waiting-tests-on-github":
+    "5f8db939d932832c"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "82d785a704dcf902"
+    "1297348a4b43dce5"
   "#next":
     "d3a924d5333736bd"
 title: Arquivos do projeto
@@ -36,6 +38,7 @@ Um arquivo pode descrever um ajuste, uma automação, um manual ou um painel, ma
 ```
 .infinitary/
   settings.json
+  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -50,6 +53,7 @@ Um arquivo pode descrever um ajuste, uma automação, um manual ou um painel, ma
 ```
 
 - `settings.json` define os ajustes do próprio repositório.
+- `github-runs.json` lista os testes que podem ir para o GitHub enquanto esperam por este computador.
 - Cada automação é um par de arquivos em `rules`: um arquivo `.json` com o nome e quando ela roda, e um arquivo `.md` com a mensagem.
 - Cada pasta em `runbooks` é um manual do projeto.
 - Cada pasta em `panels` é um painel do projeto.
@@ -178,6 +182,28 @@ Um arquivo nunca pode ativar uma automação, aprovar trabalho ou ampliar o que 
 Etiquetas, **Para onde vão as alterações**, **Perguntar antes de mesclar**, **Cartões de decisão**, o limite de custo, os segredos e o computador em que um projeto roda ficam em Ajustes.
 Um arquivo que nomeia um desses não é usado, e a página do projeto mostra o ajuste que ele tentou definir.
 
+## Executar no GitHub os testes em espera {#run-waiting-tests-on-github}
+
+Seu computador só executa uma quantidade limitada por vez, então um teste pode esperar um tempo na fila.
+`github-runs.json` lista as execuções que podem ir para o GitHub em vez disso:
+Cada entrada traz o comando exato que espera na fila, então liste o comando interno quando o seu script pede o próprio lugar.
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
+  "version": 1,
+  "sources": ["src", "tests"],
+  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
+}
+```
+
+Uma execução listada de um membro da tripulação que esperou 2 minutos vai para o GitHub quando o modelo de decisão avalia que o resultado sairia mais cedo por lá.
+A tarefa passa a mostrar **Rodando no GitHub**, e o membro da tripulação recebe o log, os arquivos de resultado e o código de saída como se a execução tivesse acontecido aqui.
+Funciona apenas com um repositório privado do GitHub, até 1.500 minutos do GitHub por mês.
+Arquivos novos sem commit só vão junto a partir das pastas em `sources`; arquivos ignorados, nunca.
+Adicione ao seu branch padrão um workflow que você possa iniciar à mão (`workflow_dispatch`), que mencione `.infinitary/github-runs.json` e que envie um artefato com o código de saída dos testes em `exit-code.txt`.
+Desligue **Executar no GitHub os testes em espera** em **Ajustes → Inteligência** para manter todas as execuções aqui.
+
 ## Quando um arquivo tem um problema {#when-a-file-has-a-problem}
 
 Um arquivo que o Infinitary não consegue usar, como um que não é JSON válido, nomeia um ajuste que ele não conhece, tem um arquivo de automação sem o seu par, tem uma mensagem vazia ou roda com mais frequência do que a cada 15 minutos, aparece na página do projeto em **Ajustes → Projetos**, com a versão que o Infinitary leu.
@@ -189,6 +215,7 @@ Um problema segura só o próprio arquivo: uma automação mantém a última ver
 Um editor que entende JSON Schema, como o Visual Studio Code, confere um arquivo e sugere os seus campos quando o arquivo nomeia o seu esquema em `$schema`:
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` para `settings.json`
+- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` para `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` para o arquivo `.json` de cada automação
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` para o `runbook.json` de cada manual
 

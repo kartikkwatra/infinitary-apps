@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "3c560b0722f4484d"
+    "4fecfc4814f6a428"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,10 +16,12 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
+  "#run-waiting-tests-on-github":
+    "5f8db939d932832c"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "82d785a704dcf902"
+    "1297348a4b43dce5"
   "#next":
     "d3a924d5333736bd"
 title: 项目文件
@@ -36,6 +38,7 @@ Infinitary 只从仓库的默认分支读取这个文件夹，所以在其他分
 ```
 .infinitary/
   settings.json
+  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -50,6 +53,7 @@ Infinitary 只从仓库的默认分支读取这个文件夹，所以在其他分
 ```
 
 - `settings.json` 设置仓库自己的设置。
+- `github-runs.json` 列出在等待这台电脑时可以交给 GitHub 的测试运行。
 - 每个自动化是 `rules` 里的一对文件：一个写着名称和运行时间的 `.json` 文件，一个写着提示的 `.md` 文件。
 - `runbooks` 里的每个文件夹是项目的一本操作手册。
 - `panels` 里的每个文件夹是项目的一个面板。
@@ -178,6 +182,28 @@ Infinitary 会保存那个版本的副本，只在这个项目中显示它，并
 标签、“**改动去向**”、“**合并前先询问**”、“**决定卡片**”、费用上限、机密，以及项目运行所在的电脑，都留在设置中。
 指定了其中任何一项的文件不会被使用，项目页面会列出它试图设置的那一项。
 
+## 在 GitHub 上运行排队的测试 {#run-waiting-tests-on-github}
+
+电脑同时能运行的内容有限，因此测试运行可能要在队列中等待一会儿。
+`github-runs.json` 列出可以改到 GitHub 上进行的运行：
+每一项写的是在队列中等待的确切命令；如果你的脚本自己申请位置，请列出内层命令。
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
+  "version": 1,
+  "sources": ["src", "tests"],
+  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
+}
+```
+
+团队成员列出的运行等待满 2 分钟后，如果决策模型认为 GitHub 能更早给出结果，它就会交给 GitHub。
+任务随后显示 **正在 GitHub 上运行**，团队成员会像在本机运行一样拿到日志、结果文件和退出码。
+仅适用于私有 GitHub 仓库，每月最多使用 1,500 GitHub 分钟。
+尚未提交的新文件只有位于 `sources` 所列文件夹中的才会一起发送；被忽略的文件永远不会发送。
+在默认分支中添加一个可以手动启动（`workflow_dispatch`）的工作流，它要提到 `.infinitary/github-runs.json`，并上传一个在 `exit-code.txt` 中包含测试退出码的产物。
+在“**设置 → 智能**”中关闭**在 GitHub 上运行排队的测试**，即可让所有运行都留在本机。
+
 ## 文件有问题时 {#when-a-file-has-a-problem}
 
 Infinitary 无法使用的文件，例如不是有效 JSON 的文件、指定了未知设置的文件、缺少配对文件的自动化文件、提示为空的文件，或运行频率高于每 15 分钟一次的文件，会在“**设置 → 项目**”的项目页面上列出，并附上 Infinitary 读取的版本。
@@ -189,6 +215,7 @@ Infinitary 无法使用的文件，例如不是有效 JSON 的文件、指定了
 能理解 JSON Schema 的编辑器（例如 Visual Studio Code）会在文件通过 `$schema` 指定其架构时检查文件，并提示它的字段：
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` 用于 `settings.json`
+- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` 用于 `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` 用于每个自动化的 `.json` 文件
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` 用于每本操作手册的 `runbook.json`
 
