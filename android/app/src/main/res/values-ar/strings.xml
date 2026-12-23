@@ -9994,6 +9994,8 @@
     <string name="taskStatusComputerRestarting">%1$s قيد إعادة التشغيل</string>
     <string name="taskStatusComputerUpdating">%1$s قيد التحديث</string>
     <string name="taskStatusFirstmateOnStart">يتولاها نائب القبطان عندما تضغط على بدء</string>
+    <string name="taskStatusLineWait">%3$s د · المطلوب %1$s غيغابايت، المتاح %2$s غيغابايت</string>
+    <string name="taskStatusLineWaitAsked">%2$s د · المطلوب %1$s غيغابايت</string>
     <string name="taskStatusStepBackOnAnyTag">تظهر بطاقتها عندما يتضمن وسم عملها</string>
     <string name="taskStatusStepBackOnEvent">تظهر بطاقتها بعد %1$s</string>
     <string name="taskStatusStepBackOnTag">تظهر بطاقتها عندما يتضمن وسم يطابق %1$s عملها</string>
@@ -10002,6 +10004,7 @@
     <string name="taskStatusStoppedByCrewmate">أوقفها فرد الطاقم · %1$s</string>
     <string name="taskStatusStoppedByReview">أوقفتها المراجعة %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">جارٍ تبديل النموذج</string>
+    <string name="taskStatusWaitingForComputer">في انتظار %1$s</string>
     <string name="taskStatusWithFirstmate">مع نائب القبطان</string>
     <string name="taskTabActivity">النشاط</string>
     <string name="taskTabCards">البطاقات</string>

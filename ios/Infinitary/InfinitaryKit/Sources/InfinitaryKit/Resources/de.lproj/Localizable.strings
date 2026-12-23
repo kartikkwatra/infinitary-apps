@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "Wird neu gestartet: %1$@";
 "taskStatusComputerUpdating" = "Wird aktualisiert: %1$@";
 "taskStatusFirstmateOnStart" = "Dein erster Offizier erledigt sie, wenn du auf Starten drückst";
+"taskStatusLineWait" = "%3$@ Min. · %1$@ GB angefragt, %2$@ GB frei";
+"taskStatusLineWaitAsked" = "%2$@ Min. · %1$@ GB angefragt";
 "taskStatusStepBackOnAnyTag" = "Ihre Karte erscheint, sobald ein Tag ihre Arbeit enthält";
 "taskStatusStepBackOnEvent" = "Ihre Karte erscheint nach %1$@";
 "taskStatusStepBackOnTag" = "Ihre Karte erscheint, sobald ein Tag passend zu %1$@ ihre Arbeit enthält";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Von ihrem Crewmitglied gestoppt · %1$@";
 "taskStatusStoppedByReview" = "Von ihrem Review %1$@ gestoppt · %2$@";
 "taskStatusSwitchingModel" = "Modell wird gewechselt";
+"taskStatusWaitingForComputer" = "Wartet auf %1$@";
 "taskStatusWithFirstmate" = "Bei deinem ersten Offizier";
 "taskTabActivity" = "Aktivität";
 "taskTabCards" = "Karten";

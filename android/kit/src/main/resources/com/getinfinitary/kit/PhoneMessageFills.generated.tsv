@@ -8051,6 +8051,8 @@ taskStatusComputerOutOfReach	computer
 taskStatusComputerRestarting	computer	
 taskStatusComputerUpdating	computer	
 taskStatusFirstmateOnStart		
+taskStatusLineWait	asked,free,minutes	
+taskStatusLineWaitAsked	asked,minutes	
 taskStatusStepBackOnAnyTag		
 taskStatusStepBackOnEvent	event	
 taskStatusStepBackOnTag	tag	
@@ -8059,6 +8061,7 @@ taskStatusStepPutOff
 taskStatusStoppedByCrewmate	why	
 taskStatusStoppedByReview	review,why	
 taskStatusSwitchingModel		
+taskStatusWaitingForComputer	computer	
 taskStatusWithFirstmate		
 taskTabActivity		
 taskTabCards		

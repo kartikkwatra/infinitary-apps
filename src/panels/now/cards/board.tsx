@@ -1107,11 +1107,15 @@ export default function TaskBoardCard({
           className="fm-board-tile-status"
           data-board-status=""
           data-board-structured-wait={wait ? "" : undefined}
-          data-board-queue-wait={task.queueWait?.line === reading.reason ? "" : undefined}
+          data-board-queue-wait={
+            reading.wait === "line" || task.queueWait?.line === reading.reason ? "" : undefined
+          }
           data-board-failed={reading.reason === "Could not start" ? "" : undefined}
         >
           {wait ? (
             <KanbanWait task={task} word={reading.word} />
+          ) : reading.wait === "line" ? (
+            <LineWaitStatus task={task} />
           ) : (
             <>
               <span className="fm-board-tile-word-status">{reading.word}</span>
@@ -1142,7 +1146,7 @@ export default function TaskBoardCard({
             {m.nowPanelBoardTileVerdict({ verdict: task.crewFiling.verdict })}
           </span>
         )}
-        {!wait && reading.since !== undefined && (
+        {!wait && reading.wait !== "line" && reading.since !== undefined && (
           // When the one wait was recorded, never when work stopped (INF-38).
           <span className="fm-board-tile-since" data-board-wait-since="">
             {m.nowPanelBoardWaitRecorded({ when: waitRecordedTime(reading.since, Date.now()) })}
@@ -1716,6 +1720,11 @@ function KanbanWait({ task, word }: { task: PanelTaskRow; word: string }) {
   );
 }
 
+/** A queued heavy run's status, repainted as its minutes pass. */
+function LineWaitStatus({ task }: { task: PanelTaskRow }) {
+  return <>{taskStatusLabel(taskStatusOf(task, useMinute()))}</>;
+}
+
 function showsKanbanWait(
   task: PanelTaskRow & { startNotice?: { reason: string } },
   row: boolean,
@@ -1727,6 +1736,7 @@ function showsKanbanWait(
     !reading.outOfReach &&
     reading.mark !== "starting" &&
     reading.mark !== "interrupted" &&
+    reading.wait !== "line" &&
     !task.startNotice
   );
 }

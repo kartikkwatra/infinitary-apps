@@ -22,6 +22,30 @@ const base: TaskStatusInput = {
 };
 const read = (changes: Partial<TaskStatusInput>) => taskStatusOf({ ...base, ...changes });
 describe("one task status", () => {
+  // The ask: a task whose heavy run waits for a computer reads so, never Working,
+  // with the minutes waited and the memory asked and free.
+  it("reads a task whose heavy run waits in a computer's line as waiting for it", () => {
+    const since = Date.UTC(2026, 11, 23, 18, 24);
+    const waiting = (freeBytes?: number) =>
+      taskStatusOf(
+        {
+          ...base,
+          status: "active",
+          activity: "running",
+          lineWait: { computer: "dabba", since, askedBytes: 4 * 1024 ** 3, freeBytes },
+        },
+        since + 6 * 60_000 + 20_000,
+      );
+    expect(waiting(1024 ** 3)).toEqual({
+      mark: "working",
+      word: "Waiting for dabba",
+      reason: "6 min · 4 GB asked, 1 GB free",
+      wait: "line",
+      since,
+    });
+    expect(waiting().reason).toBe("6 min · 4 GB asked");
+  });
+
   // INF-5578 finding 4: a passed review read "No continuing work" for a day
   // while its change waited on a task held for an app update. The row names
   // where its wait stops and until when, from the view's typed chain.

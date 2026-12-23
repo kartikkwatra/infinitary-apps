@@ -9163,6 +9163,8 @@
     <string name="taskStatusComputerRestarting">Se está reiniciando: %1$s</string>
     <string name="taskStatusComputerUpdating">Se está actualizando: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Tu primer oficial la hace cuando pulsas Iniciar</string>
+    <string name="taskStatusLineWait">%3$s min · pide %1$s GB, %2$s GB libres</string>
+    <string name="taskStatusLineWaitAsked">%2$s min · pide %1$s GB</string>
     <string name="taskStatusStepBackOnAnyTag">Su tarjeta aparece cuando un tag contenga su trabajo</string>
     <string name="taskStatusStepBackOnEvent">Su tarjeta aparece después de %1$s</string>
     <string name="taskStatusStepBackOnTag">Su tarjeta aparece cuando un tag que coincida con %1$s contenga su trabajo</string>
@@ -9171,6 +9173,7 @@
     <string name="taskStatusStoppedByCrewmate">Detenida por su tripulante · %1$s</string>
     <string name="taskStatusStoppedByReview">Detenida por su revisión %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Cambiando de modelo</string>
+    <string name="taskStatusWaitingForComputer">Esperando a %1$s</string>
     <string name="taskStatusWithFirstmate">Con tu primer oficial</string>
     <string name="taskTabActivity">Actividad</string>
     <string name="taskTabCards">Tarjetas</string>

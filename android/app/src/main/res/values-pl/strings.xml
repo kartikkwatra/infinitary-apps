@@ -9440,6 +9440,8 @@
     <string name="taskStatusComputerRestarting">%1$s uruchamia się ponownie</string>
     <string name="taskStatusComputerUpdating">%1$s aktualizuje się</string>
     <string name="taskStatusFirstmateOnStart">Twój pierwszy oficer zrobi to, gdy klikniesz „Uruchom”</string>
+    <string name="taskStatusLineWait">%3$s min · żąda %1$s GB, wolne %2$s GB</string>
+    <string name="taskStatusLineWaitAsked">%2$s min · żąda %1$s GB</string>
     <string name="taskStatusStepBackOnAnyTag">Jego karta wróci, gdy jakiś tag będzie zawierał jego pracę</string>
     <string name="taskStatusStepBackOnEvent">Jego karta wróci po zdarzeniu: %1$s</string>
     <string name="taskStatusStepBackOnTag">Jego karta wróci, gdy tag pasujący do %1$s będzie zawierał jego pracę</string>
@@ -9448,6 +9450,7 @@
     <string name="taskStatusStoppedByCrewmate">Zatrzymane przez członka załogi · %1$s</string>
     <string name="taskStatusStoppedByReview">Zatrzymane przez recenzję %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Przełączanie modelu</string>
+    <string name="taskStatusWaitingForComputer">Czeka na %1$s</string>
     <string name="taskStatusWithFirstmate">U twojego pierwszego oficera</string>
     <string name="taskTabActivity">Aktywność</string>
     <string name="taskTabCards">Karty</string>

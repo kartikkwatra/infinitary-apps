@@ -9163,6 +9163,8 @@
     <string name="taskStatusComputerRestarting">Redémarrage en cours : %1$s</string>
     <string name="taskStatusComputerUpdating">Mise à jour en cours : %1$s</string>
     <string name="taskStatusFirstmateOnStart">Votre second s’en charge quand vous appuyez sur Démarrer</string>
+    <string name="taskStatusLineWait">%3$s min · %1$s Go demandés, %2$s Go libres</string>
+    <string name="taskStatusLineWaitAsked">%2$s min · %1$s Go demandés</string>
     <string name="taskStatusStepBackOnAnyTag">Sa carte apparaît quand un tag contient son travail</string>
     <string name="taskStatusStepBackOnEvent">Sa carte apparaît après %1$s</string>
     <string name="taskStatusStepBackOnTag">Sa carte apparaît quand un tag correspondant à %1$s contient son travail</string>
@@ -9171,6 +9173,7 @@
     <string name="taskStatusStoppedByCrewmate">Arrêtée par son équipier · %1$s</string>
     <string name="taskStatusStoppedByReview">Arrêtée par sa revue %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Changement de modèle</string>
+    <string name="taskStatusWaitingForComputer">En attente de %1$s</string>
     <string name="taskStatusWithFirstmate">Avec votre second</string>
     <string name="taskTabActivity">Activité</string>
     <string name="taskTabCards">Cartes</string>

@@ -4,7 +4,7 @@ import type { ComputerResourcesView } from "@shared/resources";
 import type { TypedWake } from "../orchestrator/wakes";
 import { pressureBlocksAdmission, resourceCapacity } from "./resourceCapacity";
 
-export const LINE_WAIT_BOUND_MS = 30 * 60_000;
+export const LINE_WAIT_BOUND_MS = 5 * 60_000;
 const ONCE_PREFIX = "line-wait:";
 
 type Computer = { computerId: string | null; label: string };
@@ -33,9 +33,11 @@ export type LineWaitFacts = Computer & {
   kind: "line-wait";
   run: TaskRun & { ageMs: number };
   running: TaskRun[];
+  /** Every run waiting in this line, so the one card names who waits. Absent on an older wake. */
+  waiting?: (TaskRun & { ageMs: number })[];
   lineRoom?: LineRoom;
   destinations: (Computer & { room: LoadDemand })[];
-  /** The one move card this computer's line keeps (`lineMoveCard`). */
+  /** The one card this computer's line keeps (`lineMoveCard`). Absent on an older wake. */
   card?: string;
   /** Every task in this computer's line that could move when the wake was queued. */
   movable?: LineMoveOffer[];
@@ -129,6 +131,11 @@ export class LineWait {
         free: first.free,
       };
       let running: TaskRun[] | undefined;
+      const waiting = load.runs.flatMap((run) =>
+        run.state === "waiting" && run.ageMs !== undefined
+          ? [{ ...keyed(run), ageMs: run.ageMs }]
+          : [],
+      );
       for (const run of load.runs) {
         const { ageMs } = run;
         if (run.state !== "waiting" || ageMs === undefined || ageMs < LINE_WAIT_BOUND_MS) continue;
@@ -145,6 +152,7 @@ export class LineWait {
           label,
           run: { ...keyed(run), ageMs },
           running,
+          waiting,
           ...(lineRoom ? { lineRoom } : {}),
           destinations,
         };
@@ -162,7 +170,8 @@ export class LineWait {
       this.options.notify({
         facts: {
           ...current,
-          ...(movable.length ? { card, movable } : {}),
+          card,
+          ...(movable.length ? { movable } : {}),
           ...(kept.length ? { kept } : {}),
         },
         once,

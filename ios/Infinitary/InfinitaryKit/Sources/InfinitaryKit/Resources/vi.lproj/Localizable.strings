@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "Đang khởi động lại: %1$@";
 "taskStatusComputerUpdating" = "Đang cập nhật: %1$@";
 "taskStatusFirstmateOnStart" = "Thuyền phó của bạn sẽ thực hiện khi bạn nhấn Bắt đầu";
+"taskStatusLineWait" = "%3$@ phút · yêu cầu %1$@ GB, còn trống %2$@ GB";
+"taskStatusLineWaitAsked" = "%2$@ phút · yêu cầu %1$@ GB";
 "taskStatusStepBackOnAnyTag" = "Thẻ hiện ra khi một tag chứa công việc của nó";
 "taskStatusStepBackOnEvent" = "Thẻ hiện ra sau %1$@";
 "taskStatusStepBackOnTag" = "Thẻ hiện ra khi một tag khớp %1$@ chứa công việc của nó";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Thủy thủ của tác vụ đã dừng · %1$@";
 "taskStatusStoppedByReview" = "Lượt rà soát %1$@ đã dừng · %2$@";
 "taskStatusSwitchingModel" = "Đang chuyển mô hình";
+"taskStatusWaitingForComputer" = "Đang chờ %1$@";
 "taskStatusWithFirstmate" = "Đang ở chỗ thuyền phó của bạn";
 "taskTabActivity" = "Hoạt động";
 "taskTabCards" = "Thẻ";

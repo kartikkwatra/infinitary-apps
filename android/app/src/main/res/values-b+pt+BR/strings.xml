@@ -9163,6 +9163,8 @@
     <string name="taskStatusComputerRestarting">%1$s está reiniciando</string>
     <string name="taskStatusComputerUpdating">%1$s está atualizando</string>
     <string name="taskStatusFirstmateOnStart">Seu imediato faz quando você pressiona Iniciar</string>
+    <string name="taskStatusLineWait">%3$s min · %1$s GB pedidos, %2$s GB livres</string>
+    <string name="taskStatusLineWaitAsked">%2$s min · %1$s GB pedidos</string>
     <string name="taskStatusStepBackOnAnyTag">O cartão aparece quando uma tag contiver o trabalho</string>
     <string name="taskStatusStepBackOnEvent">O cartão aparece depois de %1$s</string>
     <string name="taskStatusStepBackOnTag">O cartão aparece quando uma tag que corresponda a %1$s contiver o trabalho</string>
@@ -9171,6 +9173,7 @@
     <string name="taskStatusStoppedByCrewmate">Parada pelo tripulante dela · %1$s</string>
     <string name="taskStatusStoppedByReview">Parada pela revisão %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Trocando de modelo</string>
+    <string name="taskStatusWaitingForComputer">Aguardando %1$s</string>
     <string name="taskStatusWithFirstmate">Com seu imediato</string>
     <string name="taskTabActivity">Atividade</string>
     <string name="taskTabCards">Cartões</string>

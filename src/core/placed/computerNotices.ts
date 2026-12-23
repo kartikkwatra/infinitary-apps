@@ -38,7 +38,13 @@ export function attachComputerNotices(
   options: {
     tasks: Pick<
       TaskService,
-      "get" | "resolve" | "leftoverNotes" | "resolveLeftoverNote" | "note" | "together"
+      | "get"
+      | "resolve"
+      | "leftoverNotes"
+      | "resolveLeftoverNote"
+      | "note"
+      | "together"
+      | "invalidatePresentation"
     >;
     /** The move card's id in its series, past the ones the captain already answered. */
     cards?: Pick<CardService, "offerCardId">;
@@ -136,6 +142,7 @@ export function attachComputerNotices(
     });
   };
   const lineBlocked = new LineBlocked({ finished, leftBehind, notify: options.notify });
+  let lineRooms = "[]";
   const lineWait = new LineWait({
     task: (id) => {
       const task = tasks.get(id);
@@ -226,6 +233,17 @@ export function attachComputerNotices(
     resourcePressure.observe(view);
     lineBlocked.observe(view);
     lineWait.observe(view);
+    // A waiting row's free memory moves while the line's runs stay the same, which alone republishes no row.
+    const rooms = JSON.stringify(
+      view.computers.flatMap(({ computerId, load }) => {
+        const free = load?.runs.find((run) => run.state === "waiting" && run.free)?.free;
+        return free ? [[computerId, Math.round(free.memoryBytes / (512 * 1024 ** 2))]] : [];
+      }),
+    );
+    if (rooms !== lineRooms) {
+      lineRooms = rooms;
+      tasks.invalidatePresentation("computer-loads");
+    }
     quietRun.observe(view);
     crewMemory?.observe(view);
     diskWarning.observe(view);

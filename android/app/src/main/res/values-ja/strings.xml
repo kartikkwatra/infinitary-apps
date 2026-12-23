@@ -8609,6 +8609,8 @@
     <string name="taskStatusComputerRestarting">再起動中：%1$s</string>
     <string name="taskStatusComputerUpdating">更新中：%1$s</string>
     <string name="taskStatusFirstmateOnStart">開始を押すと一等航海士が担当します</string>
+    <string name="taskStatusLineWait">%3$s 分 · 要求 %1$s GB、空き %2$s GB</string>
+    <string name="taskStatusLineWaitAsked">%2$s 分 · 要求 %1$s GB</string>
     <string name="taskStatusStepBackOnAnyTag">タグに作業が含まれるとカードが表示されます</string>
     <string name="taskStatusStepBackOnEvent">%1$s の後にカードが表示されます</string>
     <string name="taskStatusStepBackOnTag">%1$s に一致するタグに作業が含まれるとカードが表示されます</string>
@@ -8617,6 +8619,7 @@
     <string name="taskStatusStoppedByCrewmate">担当の乗組員が停止 · %1$s</string>
     <string name="taskStatusStoppedByReview">レビュー %1$s が停止 · %2$s</string>
     <string name="taskStatusSwitchingModel">モデルを切り替え中</string>
+    <string name="taskStatusWaitingForComputer">%1$s を待機中</string>
     <string name="taskStatusWithFirstmate">一等航海士が担当中</string>
     <string name="taskTabActivity">アクティビティ</string>
     <string name="taskTabCards">カード</string>

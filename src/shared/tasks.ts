@@ -684,6 +684,20 @@ const taskViewShape = {
   crewFiling: z
     .object({ state: z.enum(["unread", "yours"]), verdict: z.string().optional() })
     .optional(),
+  /**
+   * Its heavy run waits in a computer's line with none of its runs going, read
+   * from a fresh reading of that line. `since` is when the run joined, on the
+   * home's clock; `freeBytes` is the memory the line last had for its first
+   * waiting run, absent when it compared none. Absent otherwise, and on an older home.
+   */
+  lineWait: z
+    .object({
+      computer: z.string(),
+      since: z.number(),
+      askedBytes: z.number().int().nonnegative(),
+      freeBytes: z.number().int().nonnegative().optional(),
+    })
+    .optional(),
   /** Accepted start, not yet a running crewmate. Absent otherwise. */
   startAttempt: startAttemptSchema.optional(),
   /** Confirmed manual start failure. Absent once cleared. */

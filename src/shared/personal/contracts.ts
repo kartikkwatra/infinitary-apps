@@ -228,6 +228,8 @@ export type PanelTaskWait = {
 
 /** One row of the live task board. */
 export type PanelTaskRow = {
+  /** Its heavy run waits in a computer's line (`TaskView.lineWait`). */
+  lineWait?: { computer: string; since: number; askedBytes: number; freeBytes?: number };
   /** Optional standing wait projection, never a list-row presentation requirement. */
   waits?: PanelTaskWait[];
   id: string;

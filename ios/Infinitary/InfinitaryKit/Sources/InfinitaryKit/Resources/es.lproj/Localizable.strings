@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "Se está reiniciando: %1$@";
 "taskStatusComputerUpdating" = "Se está actualizando: %1$@";
 "taskStatusFirstmateOnStart" = "Tu primer oficial la hace cuando pulsas Iniciar";
+"taskStatusLineWait" = "%3$@ min · pide %1$@ GB, %2$@ GB libres";
+"taskStatusLineWaitAsked" = "%2$@ min · pide %1$@ GB";
 "taskStatusStepBackOnAnyTag" = "Su tarjeta aparece cuando un tag contenga su trabajo";
 "taskStatusStepBackOnEvent" = "Su tarjeta aparece después de %1$@";
 "taskStatusStepBackOnTag" = "Su tarjeta aparece cuando un tag que coincida con %1$@ contenga su trabajo";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Detenida por su tripulante · %1$@";
 "taskStatusStoppedByReview" = "Detenida por su revisión %1$@ · %2$@";
 "taskStatusSwitchingModel" = "Cambiando de modelo";
+"taskStatusWaitingForComputer" = "Esperando a %1$@";
 "taskStatusWithFirstmate" = "Con tu primer oficial";
 "taskTabActivity" = "Actividad";
 "taskTabCards" = "Tarjetas";

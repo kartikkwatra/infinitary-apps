@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "Перезапускается: %1$@";
 "taskStatusComputerUpdating" = "Обновляется: %1$@";
 "taskStatusFirstmateOnStart" = "Ваш старпом сделает это, когда вы нажмёте «Запустить»";
+"taskStatusLineWait" = "%3$@ мин · запрошено %1$@ ГБ, свободно %2$@ ГБ";
+"taskStatusLineWaitAsked" = "%2$@ мин · запрошено %1$@ ГБ";
 "taskStatusStepBackOnAnyTag" = "Карточка появится, когда тег будет содержать её работу";
 "taskStatusStepBackOnEvent" = "Карточка появится после %1$@";
 "taskStatusStepBackOnTag" = "Карточка появится, когда тег, подходящий под %1$@, будет содержать её работу";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Остановлена членом экипажа · %1$@";
 "taskStatusStoppedByReview" = "Остановлена ревью %1$@ · %2$@";
 "taskStatusSwitchingModel" = "Смена модели";
+"taskStatusWaitingForComputer" = "Ожидает %1$@";
 "taskStatusWithFirstmate" = "У вашего старпома";
 "taskTabActivity" = "Активность";
 "taskTabCards" = "Карточки";

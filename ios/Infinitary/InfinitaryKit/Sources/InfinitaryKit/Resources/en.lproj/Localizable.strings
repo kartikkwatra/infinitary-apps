@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "%1$@ is restarting";
 "taskStatusComputerUpdating" = "%1$@ is updating";
 "taskStatusFirstmateOnStart" = "Your first mate does it when you press Start";
+"taskStatusLineWait" = "%3$@ min · %1$@ GB asked, %2$@ GB free";
+"taskStatusLineWaitAsked" = "%2$@ min · %1$@ GB asked";
 "taskStatusStepBackOnAnyTag" = "Its card comes up once a tag holds its work";
 "taskStatusStepBackOnEvent" = "Its card comes up after %1$@";
 "taskStatusStepBackOnTag" = "Its card comes up once a tag matching %1$@ holds its work";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Stopped by its crewmate · %1$@";
 "taskStatusStoppedByReview" = "Stopped by its review %1$@ · %2$@";
 "taskStatusSwitchingModel" = "Switching model";
+"taskStatusWaitingForComputer" = "Waiting for %1$@";
 "taskStatusWithFirstmate" = "With your first mate";
 "taskTabActivity" = "Activity";
 "taskTabCards" = "Cards";

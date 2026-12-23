@@ -8886,6 +8886,8 @@
     <string name="taskStatusComputerRestarting">%1$s is restarting</string>
     <string name="taskStatusComputerUpdating">%1$s is updating</string>
     <string name="taskStatusFirstmateOnStart">Your first mate does it when you press Start</string>
+    <string name="taskStatusLineWait">%3$s min · %1$s GB asked, %2$s GB free</string>
+    <string name="taskStatusLineWaitAsked">%2$s min · %1$s GB asked</string>
     <string name="taskStatusStepBackOnAnyTag">Its card comes up once a tag holds its work</string>
     <string name="taskStatusStepBackOnEvent">Its card comes up after %1$s</string>
     <string name="taskStatusStepBackOnTag">Its card comes up once a tag matching %1$s holds its work</string>
@@ -8894,6 +8896,7 @@
     <string name="taskStatusStoppedByCrewmate">Stopped by its crewmate · %1$s</string>
     <string name="taskStatusStoppedByReview">Stopped by its review %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Switching model</string>
+    <string name="taskStatusWaitingForComputer">Waiting for %1$s</string>
     <string name="taskStatusWithFirstmate">With your first mate</string>
     <string name="taskTabActivity">Activity</string>
     <string name="taskTabCards">Cards</string>

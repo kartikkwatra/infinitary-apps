@@ -46,6 +46,7 @@ export type LiveFacts = {
   repo: ReturnType<TaskProtocolOptions["repos"]["get"]>;
   posture: WorkPosture | undefined;
   place: TaskPlace | undefined;
+  lineWait: TaskView["lineWait"];
   computerMove:
     | Pick<TaskView, "movable" | "computerMove" | "modelSwitch" | "modelSwitchable">
     | undefined;
@@ -84,6 +85,7 @@ export function factsKey(facts: LiveFacts): string {
     facts.posture,
     facts.waits,
     facts.place,
+    facts.lineWait,
     facts.computerMove,
     facts.startAttempt,
   ]);
@@ -246,7 +248,7 @@ export function viewOf(
     ...untagged,
   ];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
-  const { repo, posture, place, startAttempt, computerMove } = facts;
+  const { repo, posture, place, lineWait, startAttempt, computerMove } = facts;
   const baseline = TaskService.isClosed(record)
     ? []
     : standingDependencyWaits(graph.byId, record.delivery, options.tasks);
@@ -338,6 +340,7 @@ export function viewOf(
         }
       : {}),
     ...(place ? { place } : {}),
+    ...(lineWait ? { lineWait } : {}),
     ...computerMove,
     kind: record.kind,
     title: record.title,

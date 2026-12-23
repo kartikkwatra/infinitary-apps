@@ -20,7 +20,7 @@ import { seedTask } from "../tasks/seedTask";
 import { keptOn } from "./lineKeep";
 
 const GIB = 1024 ** 3;
-const WAIT = 30 * 60_000;
+const WAIT = 5 * 60_000;
 const MINI = "mac-mini";
 const reading = {
   status: "fresh",
@@ -137,7 +137,7 @@ it("leaves a task the captain kept on the line's card off the next card for that
       expect(facts.kept).toEqual([key("0b11061a")]);
     }
 
-    // The captain then keeps the other two, as on Dec 12 at 6:21 PM: a later wait shows no card.
+    // The captain then keeps the other two, as on Dec 12 at 6:21 PM: a later wait offers no move.
     await run("move_task", { task_id: "0b12185a", stay_from: "line-move-mac-mini" });
     await run("move_task", { task_id: "0b12178a", stay_from: "line-move-mac-mini" });
     await line.forTask("0b12185a").claim({ pid: 122, demand: big });
@@ -151,7 +151,7 @@ it("leaves a task the captain kept on the line's card off the next card for that
     const later = notify.mock.calls.slice(3).map(([wake]) => wake.facts as LineWaitFacts);
     for (const facts of later) {
       expect(facts.movable).toBeUndefined();
-      expect(facts.card).toBeUndefined();
+      expect(facts.card).toBe("line-move-mac-mini");
       expect(facts.kept).toEqual([key("0b11061a"), key("0b12185a"), key("0b12178a")]);
     }
   } finally {

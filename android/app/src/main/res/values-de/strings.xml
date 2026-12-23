@@ -8886,6 +8886,8 @@
     <string name="taskStatusComputerRestarting">Wird neu gestartet: %1$s</string>
     <string name="taskStatusComputerUpdating">Wird aktualisiert: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Dein erster Offizier erledigt sie, wenn du auf Starten drückst</string>
+    <string name="taskStatusLineWait">%3$s Min. · %1$s GB angefragt, %2$s GB frei</string>
+    <string name="taskStatusLineWaitAsked">%2$s Min. · %1$s GB angefragt</string>
     <string name="taskStatusStepBackOnAnyTag">Ihre Karte erscheint, sobald ein Tag ihre Arbeit enthält</string>
     <string name="taskStatusStepBackOnEvent">Ihre Karte erscheint nach %1$s</string>
     <string name="taskStatusStepBackOnTag">Ihre Karte erscheint, sobald ein Tag passend zu %1$s ihre Arbeit enthält</string>
@@ -8894,6 +8896,7 @@
     <string name="taskStatusStoppedByCrewmate">Von ihrem Crewmitglied gestoppt · %1$s</string>
     <string name="taskStatusStoppedByReview">Von ihrem Review %1$s gestoppt · %2$s</string>
     <string name="taskStatusSwitchingModel">Modell wird gewechselt</string>
+    <string name="taskStatusWaitingForComputer">Wartet auf %1$s</string>
     <string name="taskStatusWithFirstmate">Bei deinem ersten Offizier</string>
     <string name="taskTabActivity">Aktivität</string>
     <string name="taskTabCards">Karten</string>

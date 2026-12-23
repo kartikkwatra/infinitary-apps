@@ -137,6 +137,8 @@ export type TaskProtocolOptions = {
    * (`TaskView.place`); absent for a task this Mac runs.
    */
   place?: (record: TaskRecord) => TaskPlace | undefined;
+  /** Its heavy run's wait in a computer's line (`TaskView.lineWait`). */
+  lineWait?: (record: TaskRecord) => TaskView["lineWait"];
   /**
    * Whether started work may move to another computer, and the move that
    * stands (`TaskView.movable`, `TaskView.computerMove`; docs/helper.md,

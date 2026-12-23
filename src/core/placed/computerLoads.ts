@@ -12,10 +12,13 @@ import {
   NORMAL_PRIORITY,
 } from "@shared/load";
 import { RESOURCE_MAX_AGE_MS, RESOURCE_READ_TIMEOUT_MS } from "@shared/resources";
+import type { TaskView } from "@shared/tasks";
 import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { BoundJob } from "../orchestrator/jobWakes";
 import type { LoadLine } from "./loadLine";
 import type { WorkDevices } from "./workDevices";
+
+const TENTH_GIB = 1024 ** 3 / 10;
 
 /** The home's receiver of declared-run facts; it owns no queue on a second computer. */
 export class ComputerLoads {
@@ -157,6 +160,32 @@ export class ComputerLoads {
     return reading?.status === "fresh"
       ? reading.runs.find((run) => run.taskId === taskId && run.state === "waiting")
       : undefined;
+  }
+
+  /**
+   * The wait a task's row names: its oldest waiting run, from a fresh reading,
+   * while none of its runs goes. A task with one going is still working.
+   */
+  lineWait(
+    taskId: string,
+    computerId: string | null,
+  ): Omit<NonNullable<TaskView["lineWait"]>, "computer"> | undefined {
+    const reading = this.read(computerId);
+    if (reading?.status !== "fresh") return undefined;
+    if (reading.runs.some((run) => run.taskId === taskId && run.state === "running"))
+      return undefined;
+    const run = this.oldestTaskRun(taskId, computerId);
+    if (!run) return undefined;
+    const free = reading.runs.find((each) => each.state === "waiting" && each.free)?.free;
+    return {
+      // Ten seconds: an age read twice a few milliseconds apart must not republish the row.
+      since: Math.round((this.wallNow() - run.ageMs) / 10_000) * 10_000,
+      askedBytes: run.demand.memoryBytes,
+      // Tenths of a GB, as the row draws it, so a smaller move republishes nothing.
+      ...(free
+        ? { freeBytes: Math.round(Math.round(free.memoryBytes / TENTH_GIB) * TENTH_GIB) }
+        : {}),
+    };
   }
 
   oldestLineJob(

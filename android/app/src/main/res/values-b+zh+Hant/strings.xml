@@ -8609,6 +8609,8 @@
     <string name="taskStatusComputerRestarting">正在重新啟動：%1$s</string>
     <string name="taskStatusComputerUpdating">正在更新：%1$s</string>
     <string name="taskStatusFirstmateOnStart">按下開始後由你的大副處理</string>
+    <string name="taskStatusLineWait">%3$s 分鐘 · 要求 %1$s GB，可用 %2$s GB</string>
+    <string name="taskStatusLineWaitAsked">%2$s 分鐘 · 要求 %1$s GB</string>
     <string name="taskStatusStepBackOnAnyTag">有標籤包含它的工作後會顯示它的卡片</string>
     <string name="taskStatusStepBackOnEvent">%1$s 之後會顯示它的卡片</string>
     <string name="taskStatusStepBackOnTag">符合 %1$s 的標籤包含它的工作後會顯示它的卡片</string>
@@ -8617,6 +8619,7 @@
     <string name="taskStatusStoppedByCrewmate">由它的船員停止 · %1$s</string>
     <string name="taskStatusStoppedByReview">由它的審查 %1$s 停止 · %2$s</string>
     <string name="taskStatusSwitchingModel">正在切換模型</string>
+    <string name="taskStatusWaitingForComputer">正在等待 %1$s</string>
     <string name="taskStatusWithFirstmate">由大副處理</string>
     <string name="taskTabActivity">動態</string>
     <string name="taskTabCards">卡片</string>

@@ -1143,6 +1143,11 @@ export async function createServices(
   servePlacedToCrew({ placed, supervisor, workDevices, ticker });
   // Your devices, Remove and Update, and each computer's setup and update
   // cards (docs/devices.md), now that the supervisor holds the stack.
+  const computerName = (computerId: string | null): string => {
+    if (computerId === null) return devices.names.own() ?? sourceComputer;
+    const device = deviceById(computerId);
+    return device ? deviceLabel(device) : computerId;
+  };
   // Staying awake while the crew works (docs/helper.md, "Staying awake while it works").
   let awakeComputers: { refresh(): void } | undefined;
   const awake = startHomeAwake({
@@ -1153,14 +1158,15 @@ export async function createServices(
     models: decisions,
     directions: knowledge.directions,
     work: workDevices,
-    nameOf: (computerId) => {
-      if (computerId === null) return devices.names.own() ?? sourceComputer;
-      const device = deviceById(computerId);
-      return device ? deviceLabel(device) : computerId;
-    },
+    nameOf: computerName,
     changed: () => awakeComputers?.refresh(),
   });
   awakeBackgroundMoved = awake.backgroundMoved;
+  taskFacts.lineWait = (record) => {
+    const on = record.deviceId ?? null;
+    const wait = computerLoads.lineWait(record.id, on);
+    return wait && { computer: computerName(on), ...wait };
+  };
   const { computers, setup: deviceSetup } = homeDevices.attachCrew({
     supervisor,
     placed,

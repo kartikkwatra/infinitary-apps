@@ -246795,6 +246795,77 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your first mate does it when you press Start`;
   }
+  function taskStatusLineWait(input2) {
+    const asked = input2.asked;
+    const free = input2.free;
+    const minutes = input2.minutes;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${minutes} د · المطلوب ${asked} غيغابايت، المتاح ${free} غيغابايت`;
+      case "de":
+        return `${minutes} Min. · ${asked} GB angefragt, ${free} GB frei`;
+      case "es":
+        return `${minutes} min · pide ${asked} GB, ${free} GB libres`;
+      case "fr":
+        return `${minutes} min · ${asked} Go demandés, ${free} Go libres`;
+      case "ja":
+        return `${minutes} 分 · 要求 ${asked} GB、空き ${free} GB`;
+      case "ko":
+        return `${minutes}분 · 요청 ${asked}GB, 여유 ${free}GB`;
+      case "pl":
+        return `${minutes} min · żąda ${asked} GB, wolne ${free} GB`;
+      case "pt-BR":
+        return `${minutes} min · ${asked} GB pedidos, ${free} GB livres`;
+      case "ru":
+        return `${minutes} мин · запрошено ${asked} ГБ, свободно ${free} ГБ`;
+      case "vi":
+        return `${minutes} phút · yêu cầu ${asked} GB, còn trống ${free} GB`;
+      case "zh-Hans":
+        return `${minutes} 分钟 · 申请 ${asked} GB，空闲 ${free} GB`;
+      case "zh-Hant":
+        return `${minutes} 分鐘 · 要求 ${asked} GB，可用 ${free} GB`;
+      case "en-XA":
+        return `[${minutes} ɱîñ · ${asked} ĜƁ ášķéð, ${free} ĜƁ ƒŕéé ~~~~~~~~~]`;
+      case "ar-XB":
+        return `${minutes}‮ min · ‬${asked}‮ GB asked, ‬${free}‮ GB free‬`;
+    }
+    return `${minutes} min · ${asked} GB asked, ${free} GB free`;
+  }
+  function taskStatusLineWaitAsked(input2) {
+    const asked = input2.asked;
+    const minutes = input2.minutes;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${minutes} د · المطلوب ${asked} غيغابايت`;
+      case "de":
+        return `${minutes} Min. · ${asked} GB angefragt`;
+      case "es":
+        return `${minutes} min · pide ${asked} GB`;
+      case "fr":
+        return `${minutes} min · ${asked} Go demandés`;
+      case "ja":
+        return `${minutes} 分 · 要求 ${asked} GB`;
+      case "ko":
+        return `${minutes}분 · 요청 ${asked}GB`;
+      case "pl":
+        return `${minutes} min · żąda ${asked} GB`;
+      case "pt-BR":
+        return `${minutes} min · ${asked} GB pedidos`;
+      case "ru":
+        return `${minutes} мин · запрошено ${asked} ГБ`;
+      case "vi":
+        return `${minutes} phút · yêu cầu ${asked} GB`;
+      case "zh-Hans":
+        return `${minutes} 分钟 · 申请 ${asked} GB`;
+      case "zh-Hant":
+        return `${minutes} 分鐘 · 要求 ${asked} GB`;
+      case "en-XA":
+        return `[${minutes} ɱîñ · ${asked} ĜƁ ášķéð ~~~~~~]`;
+      case "ar-XB":
+        return `${minutes}‮ min · ‬${asked}‮ GB asked‬`;
+    }
+    return `${minutes} min · ${asked} GB asked`;
+  }
   function taskStatusStepBackOnAnyTag() {
     switch (currentLanguage()) {
       case "ar":
@@ -247064,6 +247135,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Switching model‬`;
     }
     return `Switching model`;
+  }
+  function taskStatusWaitingForComputer(input2) {
+    const computer = input2.computer;
+    switch (currentLanguage()) {
+      case "ar":
+        return `في انتظار ${computer}`;
+      case "de":
+        return `Wartet auf ${computer}`;
+      case "es":
+        return `Esperando a ${computer}`;
+      case "fr":
+        return `En attente de ${computer}`;
+      case "ja":
+        return `${computer} を待機中`;
+      case "ko":
+        return `${computer} 대기 중`;
+      case "pl":
+        return `Czeka na ${computer}`;
+      case "pt-BR":
+        return `Aguardando ${computer}`;
+      case "ru":
+        return `Ожидает ${computer}`;
+      case "vi":
+        return `Đang chờ ${computer}`;
+      case "zh-Hans":
+        return `正在等待 ${computer}`;
+      case "zh-Hant":
+        return `正在等待 ${computer}`;
+      case "en-XA":
+        return `[Ŵáîţîñĝ ƒöŕ ${computer} ~~~~]`;
+      case "ar-XB":
+        return `‮Waiting for ‬${computer}`;
+    }
+    return `Waiting for ${computer}`;
   }
   function taskStatusWithFirstmate() {
     switch (currentLanguage()) {
@@ -268753,6 +268858,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskStatusComputerRestarting,
     taskStatusComputerUpdating,
     taskStatusFirstmateOnStart,
+    taskStatusLineWait,
+    taskStatusLineWaitAsked,
     taskStatusStepBackOnAnyTag,
     taskStatusStepBackOnEvent,
     taskStatusStepBackOnTag,
@@ -268761,6 +268868,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskStatusStoppedByCrewmate,
     taskStatusStoppedByReview,
     taskStatusSwitchingModel,
+    taskStatusWaitingForComputer,
     taskStatusWithFirstmate,
     taskTabActivity,
     taskTabCards,
@@ -275844,6 +275952,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskStatusComputerRestarting": ["computer"],
     "taskStatusComputerUpdating": ["computer"],
     "taskStatusFirstmateOnStart": [],
+    "taskStatusLineWait": ["asked", "free", "minutes"],
+    "taskStatusLineWaitAsked": ["asked", "minutes"],
     "taskStatusStepBackOnAnyTag": [],
     "taskStatusStepBackOnEvent": ["event"],
     "taskStatusStepBackOnTag": ["tag"],
@@ -275852,6 +275962,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskStatusStoppedByCrewmate": ["why"],
     "taskStatusStoppedByReview": ["review", "why"],
     "taskStatusSwitchingModel": [],
+    "taskStatusWaitingForComputer": ["computer"],
     "taskStatusWithFirstmate": [],
     "taskTabActivity": [],
     "taskTabCards": [],
@@ -293735,9 +293846,17 @@ ${startersHtml()}`;
      */
     started: string().max(64).optional()
   });
+  const leftProgramSchema = object({
+    pid: number().int().positive(),
+    name: string().max(64),
+    started: string().max(64),
+    why: _enum(["task", "connected", "window", "kept-job", "carried-on", "unchecked", "closed"])
+  });
   const leftoversReportSchema = object({
     stops: array(stopOutcomeSchema),
     programs: array(programOutcomeSchema),
+    /** The programs of the task's own group left running on purpose, and why. */
+    left: array(leftProgramSchema).optional(),
     handedTo: string().min(1).max(64).optional(),
     handed: number().int().nonnegative().optional(),
     holders: _enum(["checked", "unsupported", "unreadable"]),
@@ -299748,6 +299867,14 @@ ${startersHtml()}`;
     const reason = chain ? waitChainWords(chain, now) : dependency ? dependencyWaitWords(waits) : task.workPosture ? workPostureLabel(task.workPosture) : task.activity === "running" || task.activity === "starting" ? "Working" : task.activity === "interrupted" ? "Work was interrupted" : "No continuing work";
     if (task.workPosture?.state === "active" || !task.workPosture && (task.activity === "running" || task.activity === "starting")) {
       if (away) return awayReading("working", null);
+      if (task.lineWait)
+        return {
+          mark: "working",
+          word: taskStatusWaitingForComputer({ computer: task.lineWait.computer }),
+          reason: lineWaitWords(task.lineWait, now),
+          wait: "line",
+          since: task.lineWait.since
+        };
       const wait = task.workPosture?.state === "active" ? task.workPosture.reason : void 0;
       if (wait === "checks" && task.workPosture?.batch)
         return { ...reading("working", reason), wait: "batch" };
@@ -299758,6 +299885,12 @@ ${startersHtml()}`;
     if (!dependency) return reading("idle", reason);
     const since = waits.length === 1 ? task.blockedSince?.[waits[0] ?? ""] : void 0;
     return { ...reading("idle", reason), waitsOn: waits, ...since === void 0 ? {} : { since } };
+  }
+  function lineWaitWords({ since, askedBytes, freeBytes }, now) {
+    const minutes = formatNumber(Math.max(0, Math.floor((now - since) / 6e4)));
+    const gigabytes = (bytes2) => formatNumber(bytes2 / 1024 ** 3, { maximumFractionDigits: 1 });
+    const asked = gigabytes(askedBytes);
+    return freeBytes === void 0 ? taskStatusLineWaitAsked({ minutes, asked }) : taskStatusLineWait({ minutes, asked, free: gigabytes(freeBytes) });
   }
   function dependencyWaitWords(blockedBy) {
     return blockedBy.length === 1 ? `Waiting on ${blockedBy[0]}` : `Waiting on ${blockedBy.length} tasks`;
@@ -300401,6 +300534,18 @@ ${startersHtml()}`;
      * an older home.
      */
     crewFiling: object({ state: _enum(["unread", "yours"]), verdict: string().optional() }).optional(),
+    /**
+     * Its heavy run waits in a computer's line with none of its runs going, read
+     * from a fresh reading of that line. `since` is when the run joined, on the
+     * home's clock; `freeBytes` is the memory the line last had for its first
+     * waiting run, absent when it compared none. Absent otherwise, and on an older home.
+     */
+    lineWait: object({
+      computer: string(),
+      since: number(),
+      askedBytes: number().int().nonnegative(),
+      freeBytes: number().int().nonnegative().optional()
+    }).optional(),
     /** Accepted start, not yet a running crewmate. Absent otherwise. */
     startAttempt: startAttemptSchema.optional(),
     /** Confirmed manual start failure. Absent once cleared. */

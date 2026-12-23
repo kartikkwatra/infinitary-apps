@@ -35,6 +35,7 @@ export type LateTaskFacts = Partial<
     | "cost"
     | "runsOn"
     | "place"
+    | "lineWait"
     | "computerMove"
   >
 > & {
@@ -147,6 +148,7 @@ export function startHomeTaskProtocol({
     time: (record, events, evidence) => timeOf(record, events, evidence),
     runsOn: (record) => late.runsOn?.(record),
     place: (record) => late.place?.(record),
+    lineWait: (record) => late.lineWait?.(record),
     computerMove: (record) => late.computerMove?.(record) ?? {},
     startAttempt: (taskId) => tasks.starts.startAttemptOf(taskId),
     // The crewmate's solid on the orbit: the slot its newest routing chose.

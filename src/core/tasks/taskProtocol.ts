@@ -858,6 +858,7 @@ export class TaskProtocol {
         posture: this.options.workPosture?.(record),
         waits: this.options.waitFacts?.(record),
         place: this.options.place?.(record),
+        lineWait: record.status === "active" ? this.options.lineWait?.(record) : undefined,
         computerMove: record.kind === "work" ? this.options.computerMove?.(record) : undefined,
         startAttempt:
           this.options.startAttempt?.(record.id) ??

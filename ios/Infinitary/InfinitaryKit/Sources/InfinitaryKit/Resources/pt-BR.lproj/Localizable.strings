@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "%1$@ está reiniciando";
 "taskStatusComputerUpdating" = "%1$@ está atualizando";
 "taskStatusFirstmateOnStart" = "Seu imediato faz quando você pressiona Iniciar";
+"taskStatusLineWait" = "%3$@ min · %1$@ GB pedidos, %2$@ GB livres";
+"taskStatusLineWaitAsked" = "%2$@ min · %1$@ GB pedidos";
 "taskStatusStepBackOnAnyTag" = "O cartão aparece quando uma tag contiver o trabalho";
 "taskStatusStepBackOnEvent" = "O cartão aparece depois de %1$@";
 "taskStatusStepBackOnTag" = "O cartão aparece quando uma tag que corresponda a %1$@ contiver o trabalho";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Parada pelo tripulante dela · %1$@";
 "taskStatusStoppedByReview" = "Parada pela revisão %1$@ · %2$@";
 "taskStatusSwitchingModel" = "Trocando de modelo";
+"taskStatusWaitingForComputer" = "Aguardando %1$@";
 "taskStatusWithFirstmate" = "Com seu imediato";
 "taskTabActivity" = "Atividade";
 "taskTabCards" = "Cartões";

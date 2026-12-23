@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "再起動中：%1$@";
 "taskStatusComputerUpdating" = "更新中：%1$@";
 "taskStatusFirstmateOnStart" = "開始を押すと一等航海士が担当します";
+"taskStatusLineWait" = "%3$@ 分 · 要求 %1$@ GB、空き %2$@ GB";
+"taskStatusLineWaitAsked" = "%2$@ 分 · 要求 %1$@ GB";
 "taskStatusStepBackOnAnyTag" = "タグに作業が含まれるとカードが表示されます";
 "taskStatusStepBackOnEvent" = "%1$@ の後にカードが表示されます";
 "taskStatusStepBackOnTag" = "%1$@ に一致するタグに作業が含まれるとカードが表示されます";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "担当の乗組員が停止 · %1$@";
 "taskStatusStoppedByReview" = "レビュー %1$@ が停止 · %2$@";
 "taskStatusSwitchingModel" = "モデルを切り替え中";
+"taskStatusWaitingForComputer" = "%1$@ を待機中";
 "taskStatusWithFirstmate" = "一等航海士が担当中";
 "taskTabActivity" = "アクティビティ";
 "taskTabCards" = "カード";

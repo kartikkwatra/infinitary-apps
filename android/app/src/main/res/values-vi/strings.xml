@@ -8609,6 +8609,8 @@
     <string name="taskStatusComputerRestarting">Đang khởi động lại: %1$s</string>
     <string name="taskStatusComputerUpdating">Đang cập nhật: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Thuyền phó của bạn sẽ thực hiện khi bạn nhấn Bắt đầu</string>
+    <string name="taskStatusLineWait">%3$s phút · yêu cầu %1$s GB, còn trống %2$s GB</string>
+    <string name="taskStatusLineWaitAsked">%2$s phút · yêu cầu %1$s GB</string>
     <string name="taskStatusStepBackOnAnyTag">Thẻ hiện ra khi một tag chứa công việc của nó</string>
     <string name="taskStatusStepBackOnEvent">Thẻ hiện ra sau %1$s</string>
     <string name="taskStatusStepBackOnTag">Thẻ hiện ra khi một tag khớp %1$s chứa công việc của nó</string>
@@ -8617,6 +8619,7 @@
     <string name="taskStatusStoppedByCrewmate">Thủy thủ của tác vụ đã dừng · %1$s</string>
     <string name="taskStatusStoppedByReview">Lượt rà soát %1$s đã dừng · %2$s</string>
     <string name="taskStatusSwitchingModel">Đang chuyển mô hình</string>
+    <string name="taskStatusWaitingForComputer">Đang chờ %1$s</string>
     <string name="taskStatusWithFirstmate">Đang ở chỗ thuyền phó của bạn</string>
     <string name="taskTabActivity">Hoạt động</string>
     <string name="taskTabCards">Thẻ</string>

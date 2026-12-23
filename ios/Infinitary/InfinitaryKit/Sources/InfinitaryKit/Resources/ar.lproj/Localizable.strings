@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "%1$@ قيد إعادة التشغيل";
 "taskStatusComputerUpdating" = "%1$@ قيد التحديث";
 "taskStatusFirstmateOnStart" = "يتولاها نائب القبطان عندما تضغط على بدء";
+"taskStatusLineWait" = "%3$@ د · المطلوب %1$@ غيغابايت، المتاح %2$@ غيغابايت";
+"taskStatusLineWaitAsked" = "%2$@ د · المطلوب %1$@ غيغابايت";
 "taskStatusStepBackOnAnyTag" = "تظهر بطاقتها عندما يتضمن وسم عملها";
 "taskStatusStepBackOnEvent" = "تظهر بطاقتها بعد %1$@";
 "taskStatusStepBackOnTag" = "تظهر بطاقتها عندما يتضمن وسم يطابق %1$@ عملها";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "أوقفها فرد الطاقم · %1$@";
 "taskStatusStoppedByReview" = "أوقفتها المراجعة %1$@ · %2$@";
 "taskStatusSwitchingModel" = "جارٍ تبديل النموذج";
+"taskStatusWaitingForComputer" = "في انتظار %1$@";
 "taskStatusWithFirstmate" = "مع نائب القبطان";
 "taskTabActivity" = "النشاط";
 "taskTabCards" = "البطاقات";

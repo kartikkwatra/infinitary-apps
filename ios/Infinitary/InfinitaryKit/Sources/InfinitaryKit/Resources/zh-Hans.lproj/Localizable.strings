@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "正在重启：%1$@";
 "taskStatusComputerUpdating" = "正在更新：%1$@";
 "taskStatusFirstmateOnStart" = "按下开始后由你的大副处理";
+"taskStatusLineWait" = "%3$@ 分钟 · 申请 %1$@ GB，空闲 %2$@ GB";
+"taskStatusLineWaitAsked" = "%2$@ 分钟 · 申请 %1$@ GB";
 "taskStatusStepBackOnAnyTag" = "有标签包含它的工作后会显示它的卡片";
 "taskStatusStepBackOnEvent" = "%1$@ 之后会显示它的卡片";
 "taskStatusStepBackOnTag" = "匹配 %1$@ 的标签包含它的工作后会显示它的卡片";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "由它的船员停止 · %1$@";
 "taskStatusStoppedByReview" = "由它的审查 %1$@ 停止 · %2$@";
 "taskStatusSwitchingModel" = "正在切换模型";
+"taskStatusWaitingForComputer" = "正在等待 %1$@";
 "taskStatusWithFirstmate" = "由大副处理";
 "taskTabActivity" = "动态";
 "taskTabCards" = "卡片";

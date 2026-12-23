@@ -7775,6 +7775,8 @@
 "taskStatusComputerRestarting" = "Redémarrage en cours : %1$@";
 "taskStatusComputerUpdating" = "Mise à jour en cours : %1$@";
 "taskStatusFirstmateOnStart" = "Votre second s’en charge quand vous appuyez sur Démarrer";
+"taskStatusLineWait" = "%3$@ min · %1$@ Go demandés, %2$@ Go libres";
+"taskStatusLineWaitAsked" = "%2$@ min · %1$@ Go demandés";
 "taskStatusStepBackOnAnyTag" = "Sa carte apparaît quand un tag contient son travail";
 "taskStatusStepBackOnEvent" = "Sa carte apparaît après %1$@";
 "taskStatusStepBackOnTag" = "Sa carte apparaît quand un tag correspondant à %1$@ contient son travail";
@@ -7783,6 +7785,7 @@
 "taskStatusStoppedByCrewmate" = "Arrêtée par son équipier · %1$@";
 "taskStatusStoppedByReview" = "Arrêtée par sa revue %1$@ · %2$@";
 "taskStatusSwitchingModel" = "Changement de modèle";
+"taskStatusWaitingForComputer" = "En attente de %1$@";
 "taskStatusWithFirstmate" = "Avec votre second";
 "taskTabActivity" = "Activité";
 "taskTabCards" = "Cartes";

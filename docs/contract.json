@@ -88066,6 +88066,32 @@
                     "state"
                   ]
                 },
+                "lineWait": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "number"
+                    },
+                    "askedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "freeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "since",
+                    "askedBytes"
+                  ]
+                },
                 "startAttempt": {
                   "type": "object",
                   "properties": {
@@ -90490,6 +90516,32 @@
               "state"
             ]
           },
+          "lineWait": {
+            "type": "object",
+            "properties": {
+              "computer": {
+                "type": "string"
+              },
+              "since": {
+                "type": "number"
+              },
+              "askedBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "freeBytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "computer",
+              "since",
+              "askedBytes"
+            ]
+          },
           "startAttempt": {
             "type": "object",
             "properties": {
@@ -92818,6 +92870,32 @@
                     "state"
                   ]
                 },
+                "lineWait": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "number"
+                    },
+                    "askedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "freeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "since",
+                    "askedBytes"
+                  ]
+                },
                 "startAttempt": {
                   "type": "object",
                   "properties": {
@@ -95120,6 +95198,32 @@
                   },
                   "required": [
                     "state"
+                  ]
+                },
+                "lineWait": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "number"
+                    },
+                    "askedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "freeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "since",
+                    "askedBytes"
                   ]
                 },
                 "startAttempt": {
@@ -103059,6 +103163,32 @@
                 "state"
               ]
             },
+            "lineWait": {
+              "type": "object",
+              "properties": {
+                "computer": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "number"
+                },
+                "askedBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "freeBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "computer",
+                "since",
+                "askedBytes"
+              ]
+            },
             "startAttempt": {
               "type": "object",
               "properties": {
@@ -105383,6 +105513,32 @@
               },
               "required": [
                 "state"
+              ]
+            },
+            "lineWait": {
+              "type": "object",
+              "properties": {
+                "computer": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "number"
+                },
+                "askedBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "freeBytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "computer",
+                "since",
+                "askedBytes"
               ]
             },
             "startAttempt": {
@@ -180798,6 +180954,32 @@
                     "state"
                   ]
                 },
+                "lineWait": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "number"
+                    },
+                    "askedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "freeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "since",
+                    "askedBytes"
+                  ]
+                },
                 "startAttempt": {
                   "type": "object",
                   "properties": {
@@ -183171,6 +183353,32 @@
                   },
                   "required": [
                     "state"
+                  ]
+                },
+                "lineWait": {
+                  "type": "object",
+                  "properties": {
+                    "computer": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "number"
+                    },
+                    "askedBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "freeBytes": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "computer",
+                    "since",
+                    "askedBytes"
                   ]
                 },
                 "startAttempt": {

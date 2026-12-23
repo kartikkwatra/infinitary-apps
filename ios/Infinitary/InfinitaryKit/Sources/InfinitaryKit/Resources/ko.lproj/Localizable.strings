@@ -7777,6 +7777,8 @@
 "taskStatusComputerRestarting" = "다시 시작하는 중: %1$@";
 "taskStatusComputerUpdating" = "업데이트 중: %1$@";
 "taskStatusFirstmateOnStart" = "시작을 누르면 일등항해사가 맡아요";
+"taskStatusLineWait" = "%3$@분 · 요청 %1$@GB, 여유 %2$@GB";
+"taskStatusLineWaitAsked" = "%2$@분 · 요청 %1$@GB";
 "taskStatusStepBackOnAnyTag" = "태그에 작업이 포함되면 카드가 표시돼요";
 "taskStatusStepBackOnEvent" = "%1$@ 후에 카드가 표시돼요";
 "taskStatusStepBackOnTag" = "%1$@에 맞는 태그에 작업이 포함되면 카드가 표시돼요";
@@ -7785,6 +7787,7 @@
 "taskStatusStoppedByCrewmate" = "담당 선원이 중지함 · %1$@";
 "taskStatusStoppedByReview" = "검토 %1$@이(가) 중지함 · %2$@";
 "taskStatusSwitchingModel" = "모델 전환 중";
+"taskStatusWaitingForComputer" = "%1$@ 대기 중";
 "taskStatusWithFirstmate" = "일등항해사가 맡음";
 "taskTabActivity" = "활동";
 "taskTabCards" = "카드";

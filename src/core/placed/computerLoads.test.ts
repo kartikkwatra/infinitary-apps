@@ -339,6 +339,43 @@ describe("a computer's declared runs at the home", () => {
     expect(f.changed).toHaveBeenCalledTimes(2);
   });
 
+  // The ask: a task whose heavy run waits its turn must not read as working, and says
+  // how long it has waited and what memory it asks and its line had.
+  it("reads a task's wait from its oldest queued run, and none while one of its runs goes", async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 23, 18, 30) });
+    const f = fixture();
+    const queued: LoadSnapshot["runs"][number] = {
+      id: "5d0c8f3a-1b7e-4c62-9a4d-3e8f71b2c605",
+      taskId: "b5197707",
+      demand: { cpu: 8, memoryBytes: 16 * 1024 ** 3 },
+      state: "waiting",
+      ahead: 0,
+      reason: "capacity",
+      free: { cpu: 3.4, memoryBytes: 6_174_015_488 },
+      ageMs: 360_000,
+    };
+    f.ask.mockResolvedValueOnce({ runs: [queued] });
+    await f.reader.refresh("mini");
+    expect(f.reader.lineWait("b5197707", "mini")).toEqual({
+      since: Date.UTC(2026, 11, 23, 18, 24),
+      askedBytes: 17_179_869_184,
+      // 5.75 GiB, to the tenth the row draws.
+      freeBytes: 6_227_702_579,
+    });
+    expect(f.reader.lineWait("someone-else", "mini")).toBeUndefined();
+
+    f.ask.mockResolvedValueOnce({
+      runs: [{ ...snapshot.runs[0], taskId: "b5197707" }, queued],
+    });
+    await f.reader.refresh("mini");
+    expect(f.reader.lineWait("b5197707", "mini")).toBeUndefined();
+
+    f.ask.mockResolvedValueOnce({ runs: [queued] });
+    await f.reader.refresh("mini");
+    f.contact("gone");
+    expect(f.reader.lineWait("b5197707", "mini")).toBeUndefined();
+  });
+
   it("does not replace a known living run with an empty answer on malformed data", async () => {
     const f = fixture();
     await f.reader.refresh("mini");

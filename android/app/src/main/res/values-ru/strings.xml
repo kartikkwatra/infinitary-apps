@@ -9440,6 +9440,8 @@
     <string name="taskStatusComputerRestarting">Перезапускается: %1$s</string>
     <string name="taskStatusComputerUpdating">Обновляется: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Ваш старпом сделает это, когда вы нажмёте «Запустить»</string>
+    <string name="taskStatusLineWait">%3$s мин · запрошено %1$s ГБ, свободно %2$s ГБ</string>
+    <string name="taskStatusLineWaitAsked">%2$s мин · запрошено %1$s ГБ</string>
     <string name="taskStatusStepBackOnAnyTag">Карточка появится, когда тег будет содержать её работу</string>
     <string name="taskStatusStepBackOnEvent">Карточка появится после %1$s</string>
     <string name="taskStatusStepBackOnTag">Карточка появится, когда тег, подходящий под %1$s, будет содержать её работу</string>
@@ -9448,6 +9450,7 @@
     <string name="taskStatusStoppedByCrewmate">Остановлена членом экипажа · %1$s</string>
     <string name="taskStatusStoppedByReview">Остановлена ревью %1$s · %2$s</string>
     <string name="taskStatusSwitchingModel">Смена модели</string>
+    <string name="taskStatusWaitingForComputer">Ожидает %1$s</string>
     <string name="taskStatusWithFirstmate">У вашего старпома</string>
     <string name="taskTabActivity">Активность</string>
     <string name="taskTabCards">Карточки</string>
