@@ -21,7 +21,8 @@ const MANAGER = "/user.slice/user-1000.slice/user@1000.service";
 // Read from a disposable Ubuntu 24.04 VM (systemd 255) with 3 GB of memory.
 function ubuntuVm(changes: { files?: Record<string, string | undefined>; refuse?: string[] } = {}) {
   const files: Record<string, string | undefined> = {
-    "/proc/meminfo": "MemTotal:        2960756 kB\nMemFree:          1873420 kB\n",
+    "/proc/meminfo":
+      "MemTotal:        2960756 kB\nMemFree:          1873420 kB\nSwapTotal:       4194300 kB\n",
     "/proc/self/cgroup": `0::${MANAGER}/app.slice/infinitary.service\n`,
     [`/sys/fs/cgroup${MANAGER}/cgroup.subtree_control`]: "cpu memory pids\n",
     "/sys/fs/cgroup/user.slice/memory.max": "max\n",
@@ -56,12 +57,12 @@ afterEach(() => resetCrewGroups());
 describe("the crew's ceiling", () => {
   it("keeps the larger of 1.5 GiB, a fifth of memory, or the app's memory and 1 GiB", () => {
     // The VM's 2,960,756 kB less the 1.5 GiB floor.
-    expect(crewCeiling(2_960_756 * 1024)).toEqual({
+    expect(crewCeiling(2_960_756 * 1024, 0, 4 * GIB)).toEqual({
       totalBytes: 3_031_814_144,
       reserveBytes: 1_610_612_736,
       ceilingBytes: 1_421_201_408,
       highBytes: 1_279_081_267,
-      swapMaxBytes: 177_650_176,
+      swapMaxBytes: 296_083_626,
     });
     // A 16 GiB laptop keeps a fifth, 3.2 GiB.
     expect(crewCeiling(16 * GIB).ceilingBytes).toBe(13_743_895_347);
@@ -71,6 +72,19 @@ describe("the crew's ceiling", () => {
     expect(crewCeiling(16 * GIB, 12 * GIB).ceilingBytes).toBe(8 * GIB);
     // A computer with less than the floor gives the crew nothing.
     expect(crewCeiling(1 * GIB).ceilingBytes).toBe(0);
+  });
+
+  // The captain's "Raise it to 5 GB", and the task's rule that a runaway never
+  // fills the computer's swap.
+  it("gives the crew 5 GiB of swap on a 32 GiB computer, never past half of any computer's swap", () => {
+    // A 32 GB laptop with a 15.1 GiB zram device, its /proc/meminfo in kB.
+    const laptop = crewCeiling(31_673_448 * 1024, 0, 15_836_668 * 1024);
+    expect((laptop.swapMaxBytes / GIB).toFixed(1)).toBe("5.0");
+    expect(crewCeiling(8 * GIB, 0, 4 * GIB).swapMaxBytes).toBe(1_431_655_765);
+    expect(crewCeiling(16 * GIB, 0, 8 * GIB).swapMaxBytes).toBe(2_863_311_530);
+    // 8 GiB of swap beside 64 GiB of memory: half of the swap, not the 10.7 GiB share.
+    expect(crewCeiling(64 * GIB, 0, 8 * GIB).swapMaxBytes).toBe(4 * GIB);
+    expect(crewCeiling(16 * GIB).swapMaxBytes).toBe(0);
   });
 
   // Formal verification, bounded check: every memory size in 128 MiB steps up to
@@ -86,7 +100,7 @@ describe("the crew's ceiling", () => {
       for (let peak = 0; peak <= 8 * GIB; peak += GIB / 4) {
         cases += 1;
         const at = `${total} bytes, app peak ${peak}`;
-        const found = crewCeiling(total, peak);
+        const found = crewCeiling(total, peak, total);
         expect(found.reserveBytes, at).toBeGreaterThanOrEqual(1.5 * GIB);
         expect(found.reserveBytes, at).toBeGreaterThanOrEqual(total / 5);
         expect(found.reserveBytes, at).toBeGreaterThanOrEqual(Math.min(peak + GIB, total / 2));
@@ -128,7 +142,7 @@ describe("starting the groups", () => {
         "CPUWeight=20",
         "MemoryHigh=1279081267",
         "MemoryMax=1421201408",
-        "MemorySwapMax=177650176",
+        "MemorySwapMax=296083626",
       ],
       ["systemctl", "--user", "set-property", "--runtime", "infinitary.slice", "CPUWeight=20"],
       [

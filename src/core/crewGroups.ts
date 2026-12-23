@@ -47,11 +47,19 @@ export const DESKTOP_RESERVE_BYTES = 1 * GIB;
 /** The share of the ceiling where the kernel starts slowing the crew's programs. */
 export const HIGH_SHARE = 0.9;
 /**
- * Swap the crew may use, as a share of its ceiling: enough to page out idle task
- * memory, never enough that a runaway fills swap and stalls the computer for
- * minutes before anything is stopped (#759's comment, about 12 minutes).
+ * Swap the crew may use, as a share of its ceiling, to page out idle task
+ * memory: 5 GiB on a 32 GiB computer. With compressed swap (zswap, zram) each
+ * GiB swapped still keeps about 0.28 GiB in memory. A larger share lets a
+ * runaway stall the computer longer before it is stopped (#759's comment, about
+ * 12 minutes).
  */
-export const SWAP_SHARE = 1 / 8;
+export const SWAP_SHARE = 5 / 24;
+/**
+ * The most of the computer's swap the crew may use, so a runaway task leaves the
+ * desktop the rest and cannot by itself bring free swap near the 10% at which
+ * earlyoom acts.
+ */
+export const SWAP_TOTAL_MAX_SHARE = 0.5;
 /**
  * The most of memory the app's own share of the reserve may claim, so a
  * ceiling sized from a growing app never comes down far enough to stop every
@@ -75,9 +83,10 @@ export type CrewCeiling = {
  * measured `appPeakBytes` at most: the computer's memory less a reserve of the
  * larger of 1.5 GiB, a fifth of memory, or the app's peak with room for the
  * desktop beside it, that last share never past half of memory (INF-11789,
- * the captain's "Hold them at a ceiling").
+ * the captain's "Hold them at a ceiling"). `swapTotalBytes` is the computer's
+ * swap, which bounds the crew's.
  */
-export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
+export function crewCeiling(totalBytes: number, appPeakBytes = 0, swapTotalBytes = 0): CrewCeiling {
   const appShare = Math.min(
     appPeakBytes + DESKTOP_RESERVE_BYTES,
     totalBytes * APP_RESERVE_MAX_SHARE,
@@ -91,7 +100,9 @@ export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
     reserveBytes,
     ceilingBytes,
     highBytes: Math.floor(ceilingBytes * HIGH_SHARE),
-    swapMaxBytes: Math.floor(ceilingBytes * SWAP_SHARE),
+    swapMaxBytes: Math.floor(
+      Math.min(ceilingBytes * SWAP_SHARE, swapTotalBytes * SWAP_TOTAL_MAX_SHARE),
+    ),
   };
 }
 
@@ -237,13 +248,18 @@ function ownCgroup(host: CrewHost): string | undefined {
     .trim();
 }
 
+function meminfo(host: CrewHost, field: "MemTotal" | "SwapTotal"): number | undefined {
+  const line = new RegExp(`^${field}:\\s+(\\d+) kB`, "m");
+  const kib = host.read("/proc/meminfo")?.match(line)?.[1];
+  return kib ? Number(kib) * 1024 : undefined;
+}
+
 /**
  * The memory the groups below `cgroup` can have: installed memory, or the
  * lowest limit set on the way down to it, such as a container's.
  */
 function memoryAbove(host: CrewHost, cgroup: string): number | undefined {
-  const kib = host.read("/proc/meminfo")?.match(/^MemTotal:\s+(\d+) kB/m)?.[1];
-  let total = kib ? Number(kib) * 1024 : undefined;
+  let total = meminfo(host, "MemTotal");
   const parts = cgroup.split("/").filter(Boolean);
   for (let depth = 0; depth <= parts.length; depth++) {
     const limit = numberIn(host.read(join(CGROUP_ROOT, ...parts.slice(0, depth), "memory.max")));
@@ -278,7 +294,7 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
   if (totalBytes === undefined) return { kind: "off", why: "memory-not-delegated" };
   const app = ownCgroup(host);
   const appFolder = app ? join(CGROUP_ROOT, app) : undefined;
-  const ceiling = crewCeiling(totalBytes, appMemory(host, appFolder));
+  const ceiling = crewCeiling(totalBytes, appMemory(host, appFolder), meminfo(host, "SwapTotal"));
   const set = await host.run(
     "systemctl",
     ["--user", "set-property", "--runtime", CREW_SLICE, ...crewSliceProperties(ceiling)],
@@ -347,7 +363,11 @@ export async function refreshCrewCeiling(
 ): Promise<number | undefined> {
   const groups = current;
   if (groups.kind !== "on") return undefined;
-  const next = crewCeiling(groups.totalBytes, appMemory(host, groups.appFolder));
+  const next = crewCeiling(
+    groups.totalBytes,
+    appMemory(host, groups.appFolder),
+    meminfo(host, "SwapTotal"),
+  );
   if (next.reserveBytes < groups.reserveBytes + RESERVE_STEP_BYTES) return groups.ceilingBytes;
   const set = await host.run(
     "systemctl",
