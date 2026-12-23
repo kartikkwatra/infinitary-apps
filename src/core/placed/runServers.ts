@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -37,6 +36,7 @@ async function readPublishedPorts(): Promise<Map<number, string>> {
   try {
     const { stdout } = await exec(
       "docker",
+      // i18n-exempt: the fields Docker prints for this code to read
       ["ps", "--no-trunc", "--format", "{{.ID}}\t{{.Ports}}"],
       { env: hostEnv(), encoding: "utf8", timeout: RESOURCE_READ_TIMEOUT_MS },
     );
@@ -48,10 +48,8 @@ async function readPublishedPorts(): Promise<Map<number, string>> {
 }
 
 /** Docker's own two layouts, under systemd and without it. */
-const containerFolder = (id: string): string | undefined =>
-  [`system.slice/docker-${id}.scope`, `docker/${id}`]
-    .map((path) => join(CGROUP_ROOT, path))
-    .find((folder) => existsSync(folder));
+const containerFolders = (id: string): string[] =>
+  [`system.slice/docker-${id}.scope`, `docker/${id}`].map((path) => join(CGROUP_ROOT, path));
 
 /**
  * The programs that serve these over a connection, on Linux where crew groups
@@ -93,8 +91,7 @@ export async function usedServers(clients: ReadonlySet<number>): Promise<ServedB
     const published = await readPublishedPorts();
     for (const [port, client] of unseen) {
       const id = published.get(port);
-      const folder = id && containerFolder(id);
-      if (folder) await inContainer(client, folder);
+      for (const folder of id ? containerFolders(id) : []) await inContainer(client, folder);
     }
   }
   return found;

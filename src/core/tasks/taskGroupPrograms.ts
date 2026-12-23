@@ -30,7 +30,7 @@ export type ConnectionEnd = {
   inbound: boolean;
   /** Whether the other end is a display server's: a program with a window. */
   display: boolean;
-  /** Where the other end is, for a TCP connection. */
+  /** Where a TCP connection's other end is, when no holder of it could be read. */
   to?: string;
 };
 
@@ -68,13 +68,16 @@ export function connectionsFromSs(tcp: string, unix: string): ConnectionEnd[] {
   return [
     ...tcpRows
       .filter((row) => row.state === "ESTAB")
-      .map((row) => ({
-        pids: row.pids,
-        peers: tcpEnds.get(`${row.peer} ${row.local}`) ?? [],
-        inbound: listening.has(portOf(row.local)),
-        display: false,
-        to: row.peer,
-      })),
+      .map((row) => {
+        const peers = tcpEnds.get(`${row.peer} ${row.local}`) ?? [];
+        return {
+          pids: row.pids,
+          peers,
+          inbound: listening.has(portOf(row.local)),
+          display: false,
+          ...(peers.length === 0 ? { to: row.peer } : {}),
+        };
+      }),
     ...unixRows
       .filter((row) => row.state === "ESTAB")
       .map((row) => ({
