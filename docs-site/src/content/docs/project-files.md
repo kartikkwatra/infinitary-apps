@@ -176,6 +176,8 @@ A crewmate's listed run that has waited 2 minutes goes to GitHub when the decisi
 The task then reads **Running on GitHub**, and the crewmate gets the log, the result files and the exit code as if the run happened here.
 It works only for a private GitHub repository, up to 1,500 GitHub minutes a month.
 New files you have not committed go along only from the folders in `sources`; ignored files never do.
+A new file anywhere else keeps the run here, and the waiting command names it.
+If GitHub stays unreachable or its result cannot be read, the run goes back to its place in line.
 Add to your default branch one workflow that you can start by hand (`workflow_dispatch`), that mentions `.infinitary/github-runs.json`, and that uploads one artifact with the tests' exit code in `exit-code.txt`.
 Turn **Run waiting tests on GitHub** off in **Settings → Intelligence** to keep every run here.
 

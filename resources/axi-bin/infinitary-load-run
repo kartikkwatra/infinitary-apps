@@ -396,7 +396,6 @@ while :; do
   delay=
   failure=
   waited=
-  exited=
   results=
   away=
   # The room the first in line waits for, a disk-held run's free disk and the
@@ -408,7 +407,7 @@ while :; do
     case $key in
       waitedMinutes:) waited=$value ;;
       githubMinutes:) away=$value ;;
-      code:) failure=$value; exited=$value ;;
+      code:) failure=$value ;;
       folder:) results=$value ;;
       state:) state=$value ;;
       hold:) hold=$value ;;
@@ -487,7 +486,7 @@ while :; do
       retryDelay=$delay
       sleep "$delay"
       ;;
-    github-done) ran_on_github "$exited" "$results" ;;
+    github-done) ran_on_github "$failure" "$results" ;;
     *) invalid 'The app did not answer admission; nothing started.' ;;
   esac
 done

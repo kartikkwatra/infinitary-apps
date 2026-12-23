@@ -144,7 +144,7 @@ describe("project files", () => {
         .faults,
     ).toEqual([expect.objectContaining({ path })]);
     expect(folder({ [path]: "{" }).faults).toEqual([expect.objectContaining({ path })]);
-    expect(githubRunsOf(listed)).toEqual([
+    expect(githubRunsOf(listed)?.runs).toEqual([
       { name: "android", argv: ["scripts/gradle.sh", "test"] },
     ]);
     expect(projectFileReach([{ path, change: "edit" }])).toEqual([{ kind: "github-runs" }]);

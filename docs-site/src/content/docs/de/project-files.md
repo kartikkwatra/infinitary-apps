@@ -201,6 +201,8 @@ Ein aufgeführter Lauf eines Crewmitglieds, der 2 Minuten gewartet hat, geht zu 
 Die Aufgabe zeigt dann **Läuft auf GitHub**, und das Crewmitglied bekommt Protokoll, Ergebnisdateien und Exit-Code, als wäre der Lauf hier gewesen.
 Das geht nur mit einem privaten GitHub-Repository, bis zu 1.500 GitHub-Minuten im Monat.
 Neue, noch nicht committete Dateien gehen nur aus den Ordnern in `sources` mit; ignorierte Dateien nie.
+Eine neue Datei an anderer Stelle hält den Lauf hier, und der wartende Befehl nennt sie.
+Bleibt GitHub unerreichbar oder lässt sich das Ergebnis nicht lesen, nimmt der Lauf wieder seinen Platz in der Warteschlange ein.
 Füge deinem Standard-Branch einen Workflow hinzu, den du von Hand starten kannst (`workflow_dispatch`), der `.infinitary/github-runs.json` erwähnt und ein Artefakt mit dem Exit-Code der Tests in `exit-code.txt` hochlädt.
 Schalte **Wartende Tests auf GitHub ausführen** unter **Einstellungen → Intelligenz** aus, um jeden Lauf hier zu behalten.
 

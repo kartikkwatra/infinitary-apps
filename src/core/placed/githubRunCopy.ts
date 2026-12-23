@@ -6,8 +6,8 @@ import {
   PROJECT_FILE_MAX_BYTES,
   PROJECT_GITHUB_RUNS_PATH,
   type ProjectGithubRun,
-  projectGithubRunsFileSchema,
 } from "@shared/projectFiles";
+import { parse } from "yaml";
 import { workingCopyTop } from "../axi/ownPlace";
 import { APP_GIT_EMAIL, APP_GIT_NAME, git } from "../workspace/git";
 
@@ -35,11 +35,9 @@ export async function listedGithubRuns(cwd: string): Promise<ListedRuns | undefi
   try {
     const info = await stat(path);
     if (!info.isFile() || info.size > PROJECT_FILE_MAX_BYTES) return undefined;
-    const text = await readFile(path, "utf8");
-    const runs = githubRunsOf(text);
-    if (runs.length === 0) return undefined;
-    const { sources = [] } = projectGithubRunsFileSchema.parse(JSON.parse(text));
-    return { top, runs, sources };
+    const file = githubRunsOf(await readFile(path, "utf8"));
+    if (!file?.runs.length) return undefined;
+    return { top, runs: file.runs, sources: file.sources ?? [] };
   } catch {
     return undefined;
   }
@@ -65,12 +63,12 @@ export type CopyCommit = { commit: string; tree: string };
 /**
  * The working copy as a commit on top of its checked-out version, built in a
  * copy of its index so the task's own index and files never change. Ignored
- * files never enter it; a new file outside `sources` answers none.
+ * files never enter it; new files outside `sources` are named instead.
  */
 export async function snapshotCommit(
   top: string,
   sources: readonly string[],
-): Promise<CopyCommit | undefined> {
+): Promise<CopyCommit | { outside: string[] }> {
   const folder = await mkdtemp(join(tmpdir(), "infinitary-github-run-"));
   try {
     const index = join(folder, "index");
@@ -89,7 +87,8 @@ export async function snapshotCommit(
       .filter(Boolean);
     const inSources = (path: string) =>
       sources.some((source) => path.startsWith(`${source.replace(/\/+$/, "")}/`));
-    if (!untracked.every(inSources)) return undefined;
+    const outside = untracked.filter((path) => !inSources(path));
+    if (outside.length) return { outside };
     await git(top, ["add", "-u", "--", "."], { env });
     if (untracked.length)
       await git(
@@ -117,84 +116,60 @@ export type TestWorkflow = {
 const JOB_DEFAULT_MINUTES = 360;
 export const RUN_BRANCH_PREFIX = "tmp/run-";
 
-type Block = { line: string; indent: number }[];
-
-function blockLines(text: string): Block {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/(^|\s)#.*$/, "").trimEnd())
-    .filter((line) => line.trim() !== "")
-    .map((line) => ({ line: line.trim(), indent: line.length - line.trimStart().length }));
-}
-
-/** The lines nested under `lines[at]`; a list may sit at its key's own indent. */
-function under(lines: Block, at: number): Block {
-  const indent = lines[at]?.indent ?? 0;
-  const out: Block = [];
-  for (const next of lines.slice(at + 1)) {
-    if (next.indent > indent || (next.indent === indent && next.line.startsWith("-")))
-      out.push(next);
-    else break;
+/** A workflow's `on:`, as event names each with what it nests; none when it cannot be read. */
+function triggersOf(text: string): Map<string, unknown> | undefined {
+  let on: unknown;
+  try {
+    on = (parse(text, { merge: true }) as { on?: unknown } | null)?.on;
+  } catch {
+    return undefined;
   }
-  return out;
+  if (typeof on === "string") return new Map([[on, null]]);
+  if (Array.isArray(on))
+    return on.every((event) => typeof event === "string")
+      ? new Map(on.map((event) => [event, null]))
+      : undefined;
+  return on && typeof on === "object" ? new Map(Object.entries(on)) : undefined;
 }
 
-/** Each key or list entry at the block's own level, with what follows its colon and what it nests. */
-function entries(lines: Block): { key: string; value: string; nested: Block }[] {
-  const level = Math.min(...lines.map((line) => line.indent));
-  return lines.flatMap((line, at) => {
-    if (line.indent !== level) return [];
-    const match = /^(?:-\s*)?["']?([A-Za-z0-9_.-]+)["']?\s*(?::\s*(.*))?$/.exec(line.line);
-    return match?.[1]
-      ? [{ key: match[1], value: match[2] ?? "", nested: under(lines, at) }]
-      : [{ key: line.line, value: "", nested: [] }];
-  });
+const record = (value: unknown): Record<string, unknown> | undefined =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+/** Whether a `branches` filter names only branches no run branch is. */
+function keepsOffRunBranches(branches: unknown): boolean {
+  const names = [branches].flat();
+  return (
+    names.length > 0 &&
+    names.every(
+      (name) =>
+        typeof name === "string" &&
+        !/[*?+[\]!{}&]/.test(name) &&
+        !name.startsWith(RUN_BRANCH_PREFIX),
+    )
+  );
 }
 
 /**
- * Whether pushing or deleting a temporary run branch could start this
+ * Whether pushing, running or deleting a temporary run branch could start this
  * workflow, such as a release. Read strictly: anything unclear answers yes.
  */
 export function startsOnRunBranch(text: string): boolean {
-  const lines = blockLines(text);
-  const at = lines.findIndex((line) => line.indent === 0 && /^["']?on["']?\s*:/.test(line.line));
-  const head = lines[at];
-  if (!head) return true;
-  const inline = head.line.slice(head.line.indexOf(":") + 1).trim();
-  if (inline) return /\b(push|create|delete)\b|[{&*]/.test(inline);
-  const nested = under(lines, at);
-  if (nested.length === 0) return true;
-  return entries(nested).some(({ key, value, nested }) => {
-    if (key === "create" || key === "delete") return true;
-    if (key !== "push") return !/^[a-z_]+$/.test(key);
-    if (value) return true;
-    const filters = nested.length ? entries(nested) : [];
-    const branches = filters.find((filter) => filter.key === "branches");
+  const triggers = triggersOf(text);
+  if (!triggers?.size) return true;
+  return [...triggers].some(([event, filters]) => {
+    if (event === "create" || event === "delete") return true;
+    // Runs after another workflow, the test workflow on a run branch included.
+    if (event === "workflow_run") return !keepsOffRunBranches(record(filters)?.branches);
+    if (event !== "push") return !/^[a-z_]+$/.test(event);
+    const push = record(filters);
+    if (!push) return true;
+    if (push.branches !== undefined) return !keepsOffRunBranches(push.branches);
     // Only tag filters: a branch push starts nothing.
-    if (!branches)
-      return !(filters.length > 0 && filters.every((filter) => filter.key.startsWith("tags")));
-    const flow = /^\[(.*)\]$/.exec(branches.value)?.[1];
-    const names = (
-      flow !== undefined
-        ? flow.split(",")
-        : branches.nested.map((line) => line.line.replace(/^-\s*/, ""))
-    ).map((name) => name.trim().replace(/^["']|["']$/g, ""));
-    return (
-      names.length === 0 ||
-      names.some((name) => /[*?+[\]!{}&]/.test(name) || name.startsWith(RUN_BRANCH_PREFIX))
-    );
+    const keys = Object.keys(push);
+    return !(keys.length > 0 && keys.every((key) => key.startsWith("tags")));
   });
-}
-
-/** The first `workflow_dispatch` input's name. */
-function dispatchInput(text: string): string | undefined {
-  const lines = blockLines(text);
-  const dispatch = lines.findIndex((line) => line.line.startsWith("workflow_dispatch:"));
-  if (dispatch < 0) return undefined;
-  const nested = under(lines, dispatch);
-  const inputs = nested.findIndex((line) => line.line === "inputs:");
-  const names = inputs < 0 ? [] : under(nested, inputs);
-  return names.length ? entries(names)[0]?.key : undefined;
 }
 
 /**
@@ -219,9 +194,12 @@ export async function testWorkflow(
     if (startsOnRunBranch(text))
       // i18n-exempt: served to the crewmate by the load command
       return { why: `${path} could start on a ${RUN_BRANCH_PREFIX} branch` };
-    if (!text.includes(PROJECT_GITHUB_RUNS_PATH) || !/^\s*workflow_dispatch\s*:/m.test(text))
-      continue;
-    const input = dispatchInput(text);
+    const triggers = triggersOf(text);
+    if (!text.includes(PROJECT_GITHUB_RUNS_PATH) || !triggers?.has("workflow_dispatch")) continue;
+    // The first input takes the run's name.
+    const [input] = Object.keys(
+      record(record(triggers.get("workflow_dispatch"))?.inputs) ?? {},
+    );
     const limits = [...text.matchAll(/^\s*timeout-minutes:\s*(\d+)/gm)].map((one) =>
       Number(one[1]),
     );

@@ -96,7 +96,8 @@ The wrapper asks for the list with the hidden `listed` verb before its first cla
 Windows runs never match.
 
 A listed run still waiting after 2 minutes is asked about, and again every 2 minutes.
-Nothing is asked unless GitHub could take it: the project is a private GitHub repository; the working copy's `.github/` is as on the default branch; no workflow there starts on a `tmp/run-*` branch; exactly one `workflow_dispatch` workflow names `.infinitary/github-runs.json`; every new, uncommitted file sits under one of the list's `sources`; and the month's minutes left hold that job's `timeout-minutes`.
+Nothing is asked unless GitHub could take it: the project is a private GitHub repository; the working copy's `.github/` is as on the default branch; no workflow there starts on a `tmp/run-*` branch, after another workflow's run on one (`workflow_run`) included; exactly one `workflow_dispatch` workflow names `.infinitary/github-runs.json`; every new, uncommitted file sits under one of the list's `sources`; and the month's minutes left hold that job's `timeout-minutes`.
+A new file elsewhere keeps the run here, and the waiting command names it.
 GitHub dispatches only a workflow its default branch holds, so both checks read that branch on origin, and the waiting command is told when the workflow is what keeps its run here.
 The `github-runs` decision use then reads the test's name, the minutes waited, the runs ahead, the further wait the line's journal suggests, the run's usual minutes here and on GitHub and the minutes left, and no code or command.
 Only `github` sends it: `local`, `unsure`, a use switched off or no answer keeps it here.
@@ -108,6 +109,7 @@ Handed over, it leaves the order, its claim answers `github`, and the task reads
 The workflow uploads exactly one artifact with `exit-code.txt` at its root.
 The app unpacks it under the task's temporary folder, and the waiting command prints its root `*.log` files, says where the files are and exits with that code.
 A run that completes with no such file is broken rather than a failed test: the run takes its old place in line again and is not sent a second time.
+A run GitHub took goes back the same way when every pass for 5 minutes fails to read it (an outage, a lost sign-in, a result that cannot be downloaded or unpacked), or when GitHub has not finished it 15 minutes past its job's time limit; GitHub's run is still cancelled and its branch deleted once GitHub answers.
 Cancelling the task's run cancels GitHub's.
 The branch is deleted once GitHub's run ends.
 

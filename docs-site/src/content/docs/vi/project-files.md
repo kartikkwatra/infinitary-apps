@@ -201,6 +201,8 @@ Một lượt chạy được liệt kê của thành viên đội đã chờ 2 
 Khi đó tác vụ hiển thị **Đang chạy trên GitHub**, và thành viên đội nhận nhật ký, tệp kết quả và mã thoát như thể lượt chạy diễn ra ở đây.
 Chỉ áp dụng cho kho GitHub riêng tư, tối đa 1.500 phút GitHub mỗi tháng.
 Tệp mới chưa commit chỉ được gửi kèm từ các thư mục trong `sources`; tệp bị bỏ qua thì không bao giờ.
+Một tệp mới ở nơi khác sẽ giữ lượt chạy ở đây, và lệnh đang chờ sẽ nêu tên tệp đó.
+Nếu GitHub vẫn không truy cập được hoặc không đọc được kết quả, lượt chạy trở lại vị trí của nó trong hàng đợi.
 Thêm vào nhánh mặc định một workflow bạn có thể khởi chạy bằng tay (`workflow_dispatch`), có nhắc đến `.infinitary/github-runs.json` và tải lên một artifact chứa mã thoát của bài kiểm thử trong `exit-code.txt`.
 Tắt **Chạy các bài kiểm thử đang chờ trên GitHub** trong **Cài đặt → Trí tuệ** để giữ mọi lượt chạy ở đây.
 

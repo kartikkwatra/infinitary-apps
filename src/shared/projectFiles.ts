@@ -180,7 +180,6 @@ export function ownPlaceCommandsOf(text: string): string[] {
   return (ownPlaceCommands ?? []).map((command) => command.split(/\s+/).join(" "));
 }
 
-/** The settings a file may set, in the order every surface lists them. */
 // Its own file, since settings.json refuses unknown keys and older apps would hold every setting.
 export const projectGithubRunsFileSchema = z.strictObject({
   $schema: z.string().optional(),
@@ -196,14 +195,19 @@ export const projectGithubRunsFileSchema = z.strictObject({
     )
     .refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length),
 });
-export type ProjectGithubRun = z.infer<typeof projectGithubRunsFileSchema>["runs"][number];
+export type ProjectGithubRuns = z.infer<typeof projectGithubRunsFileSchema>;
+export type ProjectGithubRun = ProjectGithubRuns["runs"][number];
 
-/** The runs a github-runs file lists; none for a faulty file. */
-export function githubRunsOf(text: string): ProjectGithubRun[] {
-  if (jsonFaults(PROJECT_GITHUB_RUNS_PATH, text, projectGithubRunsFileSchema).length > 0) return [];
-  return projectGithubRunsFileSchema.parse(JSON.parse(text)).runs;
+/** What a github-runs file says; none for a faulty file. */
+export function githubRunsOf(text: string): ProjectGithubRuns | undefined {
+  try {
+    return projectGithubRunsFileSchema.safeParse(JSON.parse(text)).data;
+  } catch {
+    return undefined;
+  }
 }
 
+/** The settings a file may set, in the order every surface lists them. */
 export const PROJECT_FILE_SETTING_KEYS = [
   "scope",
   "rigor",
@@ -554,7 +558,7 @@ function ruleOf(
   return { rule: { key, name: file.name, spec: when.spec, prompt, paths } };
 }
 
-/** The JSON Schemas editors read for the two kinds of file (docs/project-files.md). */
+/** The JSON Schemas editors read for a project's files (docs/project-files.md). */
 export function projectFileJsonSchemas(): Record<
   "rule" | "settings" | "runbook" | "githubRuns",
   unknown

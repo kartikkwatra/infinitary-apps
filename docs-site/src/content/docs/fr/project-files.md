@@ -201,6 +201,8 @@ Une exécution listée d’un membre d’équipage qui attend depuis 2 minutes p
 La tâche affiche alors **En cours sur GitHub**, et le membre d’équipage reçoit le journal, les fichiers de résultats et le code de sortie comme si l’exécution avait eu lieu ici.
 Cela ne fonctionne qu’avec un dépôt GitHub privé, jusqu’à 1 500 minutes GitHub par mois.
 Les nouveaux fichiers non validés ne partent que depuis les dossiers de `sources` ; les fichiers ignorés, jamais.
+Un nouveau fichier placé ailleurs garde l’exécution ici, et la commande en attente le nomme.
+Si GitHub reste injoignable ou si son résultat ne peut pas être lu, l’exécution reprend sa place dans la file.
 Ajoutez à votre branche par défaut un workflow que vous pouvez lancer à la main (`workflow_dispatch`), qui mentionne `.infinitary/github-runs.json` et qui téléverse un artefact contenant le code de sortie des tests dans `exit-code.txt`.
 Désactivez **Exécuter sur GitHub les tests en attente** dans **Réglages → Intelligence** pour garder toutes les exécutions ici.
 

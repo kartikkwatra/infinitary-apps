@@ -201,6 +201,8 @@ Uma execução listada de um membro da tripulação que esperou 2 minutos vai pa
 A tarefa passa a mostrar **Rodando no GitHub**, e o membro da tripulação recebe o log, os arquivos de resultado e o código de saída como se a execução tivesse acontecido aqui.
 Funciona apenas com um repositório privado do GitHub, até 1.500 minutos do GitHub por mês.
 Arquivos novos sem commit só vão junto a partir das pastas em `sources`; arquivos ignorados, nunca.
+Um arquivo novo em qualquer outro lugar mantém a execução aqui, e o comando em espera informa o nome dele.
+Se o GitHub continuar inacessível ou o resultado não puder ser lido, a execução volta ao lugar dela na fila.
 Adicione ao seu branch padrão um workflow que você possa iniciar à mão (`workflow_dispatch`), que mencione `.infinitary/github-runs.json` e que envie um artefato com o código de saída dos testes em `exit-code.txt`.
 Desligue **Executar no GitHub os testes em espera** em **Ajustes → Inteligência** para manter todas as execuções aqui.
 

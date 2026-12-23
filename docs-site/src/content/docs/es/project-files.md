@@ -201,6 +201,8 @@ Una prueba enumerada de un miembro de la tripulación que lleve 2 minutos espera
 La tarea muestra entonces **Ejecutándose en GitHub**, y el miembro de la tripulación recibe el registro, los archivos de resultados y el código de salida como si la prueba se hubiera ejecutado aquí.
 Solo funciona con un repositorio privado de GitHub, hasta 1.500 minutos de GitHub al mes.
 Los archivos nuevos sin confirmar solo acompañan a la prueba desde las carpetas de `sources`; los archivos ignorados, nunca.
+Un archivo nuevo en cualquier otro lugar deja la prueba aquí, y el comando en espera lo nombra.
+Si GitHub sigue sin responder o no se puede leer su resultado, la prueba vuelve a su puesto en la cola.
 Añade a tu rama predeterminada un workflow que puedas iniciar a mano (`workflow_dispatch`), que mencione `.infinitary/github-runs.json` y que suba un artefacto con el código de salida de las pruebas en `exit-code.txt`.
 Desactiva **Ejecutar en GitHub las pruebas en espera** en **Configuración → Inteligencia** para que todas las pruebas se queden aquí.
 

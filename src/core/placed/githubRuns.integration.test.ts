@@ -26,6 +26,9 @@ vi.setConfig({ testTimeout: 30_000 });
 // Failure: a run that starts twice, loses its output or exit status, reads a broken GitHub
 // run as a test result, keeps its GitHub run or branch after it is not needed, or spends
 // minutes past the allowance.
+// INA-50, INA-49's review: a run GitHub took returns to its place when its result cannot be
+// read, GitHub stays down or GitHub overruns the job's limit; a run cancelled before GitHub
+// lists it is still cancelled; a new file that keeps a run here is named to its command.
 
 const busy: ResourceObservation = {
   epoch: "4f0c2a8e-6b1d-4c3e-9a57-2d8f1e0b7c64",
@@ -119,6 +122,12 @@ async function setup(options: { github?: boolean; spentMinutes?: number } = {}) 
     status: "queued" as "queued" | "in_progress" | "completed",
     artifact: undefined as Buffer | undefined,
     private: true,
+    listed: true,
+    /** The read that fails, as one of GitHub's requests would. */
+    broken: undefined as "run" | "download" | undefined,
+  };
+  const reach = (read: "run" | "download") => {
+    if (github.broken === read) throw new Error("GitHub did not finish answering");
   };
   const run = () => ({ id: 7, status: github.status }) as unknown as WorkflowRun;
   const repo: GithubRepo = {
@@ -129,8 +138,11 @@ async function setup(options: { github?: boolean; spentMinutes?: number } = {}) 
         dispatch: async (_file: string, ref: string, inputs?: Record<string, string>) => {
           github.dispatched.push({ ref, ...(inputs ? { inputs } : {}) });
         },
-        runOnBranch: async () => run(),
-        run: async () => run(),
+        runOnBranch: async () => (github.listed ? run() : undefined),
+        run: async () => {
+          reach("run");
+          return run();
+        },
         cancel: async (id: number) => {
           github.cancelled.push(id);
         },
@@ -146,7 +158,10 @@ async function setup(options: { github?: boolean; spentMinutes?: number } = {}) 
           ],
         }),
         artifacts: async () => (github.artifact ? [{ id: 1, name: "result", expired: false }] : []),
-        download: async () => ({ bytes: github.artifact }),
+        download: async () => {
+          reach("download");
+          return { bytes: github.artifact };
+        },
       } as unknown as GithubRepo["forge"]["workflows"],
       findProject: async () => ({ private: github.private }),
       defaultBranch: async () => "main",
@@ -327,6 +342,77 @@ describe("a listed run waiting 2 minutes, which the model sends to GitHub", () =
     expect(f.github.dispatched).toHaveLength(1);
   });
 
+  it.each([
+    {
+      trouble: "GitHub stays down",
+      broken: "run",
+      status: "in_progress",
+      later: 5,
+      why: "its result could not be read from GitHub",
+    },
+    {
+      trouble: "its result cannot be downloaded",
+      broken: "download",
+      status: "completed",
+      later: 5,
+      why: "its result could not be read from GitHub",
+    },
+    {
+      // The workflow's 30 minute limit and 15 more.
+      trouble: "GitHub overruns the job's time limit",
+      broken: undefined,
+      status: "in_progress",
+      later: 46,
+      why: "GitHub did not finish it within its time limit",
+    },
+  ] as const)("returns a run GitHub took to its place when $trouble", async (given) => {
+    const f = await setup();
+    const { listed, hold, free } = await f.waiting();
+    const held = () => f.line.snapshot().runs.find((one) => one.id === hold);
+    await f.tick();
+    f.github.status = "in_progress";
+    await f.tick();
+    f.github.status = given.status;
+    f.github.broken = given.broken;
+    f.github.artifact = artifact(f.dir, { "exit-code.txt": "0\n" });
+    await f.tick();
+    // One failed read is not yet a reason to give the run up.
+    expect(held()?.onGithub).toBeDefined();
+    f.clock.wall += given.later * 60_000;
+    await f.tick();
+    expect(held()?.onGithub).toBeUndefined();
+    await vi.waitFor(() => expect(listed.errors()).toContain(given.why), { timeout: 10_000 });
+    await free();
+    expect(await listed.ended).toBe(0);
+    expect(listed.output()).toBe("ran here\n");
+
+    // GitHub answers again: its run is cancelled and its branch goes.
+    f.github.broken = undefined;
+    f.github.status = "in_progress";
+    await f.tick();
+    expect(f.github.cancelled).toContain(7);
+    f.github.status = "completed";
+    await f.tick();
+    expect(f.branches()).toBe("main");
+    expect(f.saved().runs).toEqual([]);
+  });
+
+  it("still cancels a run cancelled before GitHub lists it", async () => {
+    const f = await setup();
+    const { listed, hold } = await f.waiting();
+    f.github.listed = false;
+    await f.tick();
+    await f.line.forTask(TASK).cancel(hold);
+    await listed.ended;
+    await f.tick();
+    f.github.listed = true;
+    await f.tick();
+    expect(f.github.cancelled).toEqual([7]);
+    f.github.status = "completed";
+    await f.tick();
+    expect(f.branches()).toBe("main");
+  });
+
   it("cancels GitHub's run when the line starts the run first", async () => {
     const f = await setup();
     const { listed, free } = await f.waiting();
@@ -392,6 +478,13 @@ describe("a listed run waiting 2 minutes, which the model sends to GitHub", () =
     // No source folder is listed, so a new file has nowhere it may go from.
     write(f.top, { "notes.txt": "private\n" });
     await retry();
+    await vi.waitFor(
+      () =>
+        expect(listed.errors()).toContain(
+          'new, uncommitted files are outside the folders .infinitary/github-runs.json lists as sources (\\"notes.txt\\")',
+        ),
+      { timeout: 10_000 },
+    );
     rmSync(join(f.top, "notes.txt"));
     f.github.private = false;
     await retry();

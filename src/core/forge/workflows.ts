@@ -74,12 +74,6 @@ export const WORKFLOW_JOB_PAGES = 10;
 export const WORKFLOW_JOBS_PER_PAGE = 100;
 
 /**
- * What the crewmate's job-log and artifact tools need beyond the JSON gateway:
- * GitHub answers both with a redirect to signed storage, and GitLab its
- * archive, which `github_read` never follows; neither is JSON. Listing
- * runs and artifacts is `github_read`'s job. A named run's jobs are `jobs`.
- */
-/**
  * Starting and stopping a run the app asked for (docs/heavy-runs.md, "Running
  * on GitHub"); only GitHub has it.
  */
@@ -93,6 +87,12 @@ export interface ForgeWorkflowDispatch {
   artifacts(runId: number): Promise<WorkflowArtifact[]>;
 }
 
+/**
+ * What the crewmate's job-log and artifact tools need beyond the JSON gateway:
+ * GitHub answers both with a redirect to signed storage, and GitLab its
+ * archive, which `github_read` never follows; neither is JSON. Listing
+ * runs and artifacts is `github_read`'s job. A named run's jobs are `jobs`.
+ */
 export interface ForgeWorkflows {
   run(id: number): Promise<WorkflowRun>;
   /** Latest-attempt jobs: GitHub `?filter=latest`, GitLab's list with retried jobs left out. */

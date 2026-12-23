@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import type { LoadRun, LoadSnapshot } from "@shared/load";
+import { PROJECT_GITHUB_RUNS_PATH } from "@shared/projectFiles";
 import { z } from "zod";
 import {
   type ForgeWorkflowDispatch,
@@ -32,6 +33,10 @@ import {
 export const GITHUB_ASK_AFTER_MS = 2 * 60_000;
 export const GITHUB_MINUTES_A_MONTH = 1500;
 export const GITHUB_POLL_MS = 10_000;
+/** A run GitHub took whose reads have all failed this long goes back to its place. */
+export const GITHUB_GIVE_UP_MS = 5 * 60_000;
+/** A job GitHub should have stopped at its time limit this long ago will not finish. */
+const OVERDUE_GRACE_MS = 15 * 60_000;
 /** A dispatched run GitHub never lists by then will not start. */
 const NEVER_LISTED_MS = 10 * 60_000;
 /** A result nobody collected, or a run nobody asked for again, is dropped after GitHub's own day. */
@@ -164,6 +169,8 @@ export class GithubRuns {
   /** Writes run one at a time, each of the state as it was when asked for. */
   private writing: Promise<unknown> = Promise.resolve();
   private ticking: Promise<void> | undefined;
+  /** When each record's passes began failing, by record id. */
+  private readonly failingSince = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | undefined;
 
   constructor(private readonly options: GithubRunsOptions) {
@@ -274,7 +281,7 @@ export class GithubRuns {
       listed && (await snapshotCommit(listed.top, listed.sources).catch(() => undefined));
     for (const record of orphans) {
       if (record.phase === "cancelling") continue;
-      if (record.tree !== copy?.tree) {
+      if (!copy || "outside" in copy || record.tree !== copy.tree) {
         record.phase = "cancelling";
         continue;
       }
@@ -308,9 +315,18 @@ export class GithubRuns {
     const runs = new Map(this.options.line.snapshot().runs.map((run) => [run.id, run]));
     this.follow(runs);
     for (const record of [...this.state.runs]) {
-      await this.advance(record).catch((error) =>
-        this.warn(`${record.repo} ${record.name}: ${(error as Error).message}`),
-      );
+      try {
+        await this.advance(record);
+        this.failingSince.delete(record.id);
+      } catch (error) {
+        const { message } = error as Error;
+        this.warn(`${record.repo} ${record.name}: ${message}`);
+        const since = this.failingSince.get(record.id) ?? this.now();
+        this.failingSince.set(record.id, since);
+        if (this.now() - since >= GITHUB_GIVE_UP_MS)
+          // i18n-exempt: served to the crewmate by the load command
+          this.takeHome(record, `its result could not be read from GitHub (${message})`);
+      }
     }
     for (const [holdId, candidate] of this.candidates) {
       const run = runs.get(holdId);
@@ -343,7 +359,22 @@ export class GithubRuns {
     }
   }
 
+  /**
+   * A run GitHub took waits here again. Its record stays, so GitHub's run is
+   * still cancelled and its branch deleted once GitHub answers.
+   */
+  private takeHome(record: GithubRunRecord, why: string): void {
+    if (record.phase !== "running" || !record.holdId) return;
+    const candidate = this.candidates.get(record.holdId);
+    if (candidate) candidate.refused = why;
+    this.options.line.takeBack(record.holdId);
+    record.phase = "cancelling";
+    delete record.holdId;
+    this.save();
+  }
+
   private drop(record: GithubRunRecord): void {
+    this.failingSince.delete(record.id);
     this.state.runs = this.state.runs.filter((other) => other !== record);
     this.save();
   }
@@ -396,7 +427,14 @@ export class GithubRuns {
     if (!repo || !listed?.runs.some((one) => one.name === candidate.name)) return;
     candidate.repo = repo.fullName;
     const copy = await snapshotCommit(listed.top, listed.sources);
-    if (!copy) return;
+    if ("outside" in copy) {
+      const [first, ...more] = copy.outside;
+      const others = more.length ? ` and ${more.length} more` : "";
+      // i18n-exempt: served to the crewmate by the load command
+      candidate.why = `new, uncommitted files are outside the folders ${PROJECT_GITHUB_RUNS_PATH} lists as sources (${JSON.stringify(first)}${others}); commit them or list their folder`;
+      return;
+    }
+    candidate.why = undefined;
     const base = await repo.forge.branchHead(await repo.forge.defaultBranch());
     const known = await git(listed.top, ["cat-file", "-e", `${base}^{commit}`]).then(
       () => true,
@@ -460,22 +498,27 @@ export class GithubRuns {
   }
 
   private async advance(record: GithubRunRecord): Promise<void> {
-    const repo = this.options.repo(record.taskId) ?? this.options.repoById(record.repoId);
-    if (!repo) return;
     const age = this.now() - record.dispatchedAt;
+    if (age > record.timeoutMinutes * 60_000 + OVERDUE_GRACE_MS)
+      // i18n-exempt: served to the crewmate by the load command
+      this.takeHome(record, "GitHub did not finish it within its time limit");
+    const repo = this.options.repo(record.taskId) ?? this.options.repoById(record.repoId);
     if (age > RECORD_KEPT_MS) {
-      if (record.phase !== "done") await repo.forge.deleteBranch(record.branch);
+      if (record.phase !== "done") await repo?.forge.deleteBranch(record.branch);
+      if (record.holdId) this.options.line.takeBack(record.holdId);
       this.drop(record);
       return;
     }
     if (record.phase === "done") return;
+    if (!repo) throw new Error("the project's GitHub sign-in is gone");
     const { workflows } = repo.forge;
     const run =
       record.runId === undefined
         ? await workflows.runOnBranch(record.branch)
         : await workflows.run(record.runId);
     if (!run) {
-      if (record.phase === "cancelling" || age > NEVER_LISTED_MS) {
+      // GitHub lists a run some seconds after its dispatch, so a cancelled one is waited for too.
+      if (age > NEVER_LISTED_MS) {
         await repo.forge.deleteBranch(record.branch);
         // i18n-exempt: served to the crewmate by the load command
         this.giveBack(record, "GitHub never started it");
