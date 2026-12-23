@@ -110,7 +110,7 @@ private fun PanelSection(model: PanelsModel, panel: PhonePanel, page: PanelPage,
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = fold).padding(start = PhoneTheme.space2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                panel.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                panel.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
             for (button in panel.headerButtons(folded)) {
                 IconButton(
@@ -256,10 +256,10 @@ private fun StatusSection(model: PanelsModel, panel: PhonePanel, section: PhoneP
                     }
                 }
             }
-            Text(PhoneMessages.`panelFailingClears`(), style = PhoneFonts.caption, color = palette.muted)
+            Text(PhoneMessages.`panelFailingClears`(), style = PhoneFonts.caption, color = palette.small)
             if (section.reads.all { it.asked }) {
                 PhoneButton(PhoneMessages.`panelFailingAsked`(), enabled = false) {}
-                Text(PhoneMessages.`panelFailingLooking`(), style = PhoneFonts.caption, color = palette.muted)
+                Text(PhoneMessages.`panelFailingLooking`(), style = PhoneFonts.caption, color = palette.small)
             } else button(PhoneMessages.`panelFailingAsk`(), PanelStatusPress.AskFirstmate)
         }
         is PhonePanelStatus.Asking, is PhonePanelStatus.Declined -> {
@@ -397,7 +397,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
             Row(Modifier.fillMaxWidth().padding(start = PhoneTheme.space4, end = PhoneTheme.space2, top = PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(entry.title, style = PhoneFonts.headline, color = palette.text, maxLines = 2, modifier = Modifier.testTag("panel-card-title"))
-                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1) }
+                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro, color = palette.small, maxLines = 1) }
                 }
                 CardAsideKeys.Register(active = true, inPanel = true) { model.hide(entryId) }
                 IconButton(

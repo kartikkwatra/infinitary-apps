@@ -110,7 +110,7 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(page.summary, style = PhoneFonts.callout, color = palette.secondary,
                 modifier = Modifier.weight(1f).testTag("intelligence-summary"))
-            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
+            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("intelligence-as-of")) }
         }
         for (group in page.groups) {
             Column(Modifier.testTag("intelligence-group-${group.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -172,7 +172,7 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
                         modifier = Modifier.testTag("intelligence-verdict-${row.id}"))
                 }
             }
-            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
+            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
             Column(Modifier.alpha(if (row.group?.dimmed == true) 0.62f else 1f), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 Text(listOf(row.name, row.sub).filter { it.isNotEmpty() }.joinToString(" · "), style = PhoneFonts.mono,
                     color = palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -266,7 +266,7 @@ private fun AllowanceMeter(meter: PhoneIntelligencePage.Meter) {
             }
             Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
         }
-        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
+        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
     }
 }
 
@@ -444,7 +444,7 @@ private fun RunRow(run: PhoneRulePage.Run, ledTo: String, open: Boolean, toggle:
         Text(run.line, style = PhoneFonts.mono, color = palette.secondary)
         run.note?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
         if (run.led.isNotEmpty()) {
-            Text(ledTo, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
+            Text(ledTo, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.padding(top = 2.dp))
             for (led in run.led) Text(led, style = PhoneFonts.caption, color = palette.text)
         }
         Row(
@@ -497,7 +497,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
             Pills(page.periods, page.period, tag = "usage-period") { scope.launch { settings.setUsagePeriod(it) } }
             Pills(page.units, page.unit, tag = "usage-unit") { scope.launch { settings.setUsageUnit(it) } }
-            Text(page.label, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("usage-label"))
+            Text(page.label, style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("usage-label"))
         }
         val empty = page.empty
         if (empty != null) {
@@ -537,7 +537,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
                         Text(place.value, style = PhoneFonts.mono, color = if (top) palette.text else palette.secondary)
                     }
                 }
-                Text(page.places.legend, style = PhoneFonts.caption, color = palette.muted)
+                Text(page.places.legend, style = PhoneFonts.caption, color = palette.small)
             }
         }
         Column(Modifier.focusable().testTag("usage-milestone"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -556,7 +556,7 @@ private fun Readouts(readouts: List<PhoneUsagePage.Readout>) {
             Column(Modifier.semantics(mergeDescendants = true) {}.testTag("usage-total"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(total.label, style = PhoneFonts.caption, color = palette.secondary)
                 Text(total.value, style = PhoneFonts.display, color = palette.text, maxLines = 1)
-                Text(total.note, style = PhoneFonts.caption, color = palette.muted)
+                Text(total.note, style = PhoneFonts.caption, color = palette.small)
             }
         }
         // The tiles stand as tall as the tallest, so a note that wraps in one leaves them level.
@@ -570,7 +570,7 @@ private fun Readouts(readouts: List<PhoneUsagePage.Readout>) {
                 ) {
                     Text(readout.label, style = PhoneFonts.caption, color = palette.secondary)
                     Text(readout.value, style = PhoneFonts.title, color = palette.text)
-                    Text(readout.note, style = PhoneFonts.caption, color = palette.muted)
+                    Text(readout.note, style = PhoneFonts.caption, color = palette.small)
                 }
             }
         }
@@ -585,9 +585,9 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
     Column(Modifier.focusable().testTag("usage-daily"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionLabel(daily.title) }
-            Text(daily.note, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.note, style = PhoneFonts.micro, color = palette.small)
         }
-        Text(daily.peak, style = PhoneFonts.micro, color = palette.muted)
+        Text(daily.peak, style = PhoneFonts.micro, color = palette.small)
         Canvas(Modifier.fillMaxWidth().height(72.dp)) {
             val bars = daily.bars
             if (bars.isEmpty()) return@Canvas
@@ -606,8 +606,8 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
             }
         }
         Row {
-            Text(daily.first, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.weight(1f))
-            Text(daily.last, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.first, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.weight(1f))
+            Text(daily.last, style = PhoneFonts.micro, color = palette.small)
         }
     }
 }
@@ -676,7 +676,7 @@ internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSett
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
             PageName(project.name)
             project.path?.let { path ->
-                SelectionContainer { Text(path, style = PhoneFonts.mono.ownDirection(), color = palette.muted, modifier = Modifier.testTag("project-path")) }
+                SelectionContainer { Text(path, style = PhoneFonts.mono.ownDirection(), color = palette.small, modifier = Modifier.testTag("project-path")) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {

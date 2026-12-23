@@ -214,10 +214,10 @@ internal fun CardAskedLine(card: PhoneCard, asked: PhoneAsked) {
         val source = asked.cardId
         if (source != null && openCard != null) {
             Text(
-                label, style = PhoneFonts.micro.copy(textDecoration = TextDecoration.Underline), color = palette.muted,
+                label, style = PhoneFonts.micro.copy(textDecoration = TextDecoration.Underline), color = palette.small,
                 modifier = Modifier.clickable(role = Role.Button) { openCard(source) }.testTag("card-asked-label"),
             )
-        } else Text(label, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("card-asked-label"))
+        } else Text(label, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.testTag("card-asked-label"))
         if (asked.inBubble) {
             QuestionBubble(asked.shown, open, onToggle = { open = !open }, tag = "card-asked-toggle")
         } else if (asked.text.isNotBlank()) {

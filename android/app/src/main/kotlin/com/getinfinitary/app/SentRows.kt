@@ -120,7 +120,7 @@ private fun SentPictureRow(session: PhoneSession, sent: PhoneSentPictures) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(name, style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(PhoneMessages.`sentPictureGone`(), style = PhoneFonts.micro, color = palette.muted, maxLines = 2)
+                    Text(PhoneMessages.`sentPictureGone`(), style = PhoneFonts.micro, color = palette.small, maxLines = 2)
                 }
             } else {
                 val image = shown[index]
@@ -213,7 +213,7 @@ private fun SentFileRow(files: List<PhoneSentFile>) {
                 Icon(PhoneIcons.fileText, contentDescription = null, tint = palette.muted, modifier = Modifier.size(16.dp))
                 Column {
                     Text(file.shownName, style = PhoneFonts.caption, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(PhoneLogSize.words(file.bytes.toLong()), style = PhoneFonts.micro, color = palette.muted)
+                    Text(PhoneLogSize.words(file.bytes.toLong()), style = PhoneFonts.micro, color = palette.small)
                 }
             }
         }

@@ -61,7 +61,7 @@ internal fun StageGreeting(
             modifier = centered.testTag("stage-greeting-title"))
         Text(PhoneMessages.`welcomeGreetingSub`(), style = PhoneFonts.subheadline, color = palette.secondary, textAlign = TextAlign.Center,
             modifier = centered.testTag("stage-greeting-sub"))
-        Text(PhoneMessages.`welcomeGreetingStartersLead`(), style = PhoneFonts.caption, color = palette.muted, textAlign = TextAlign.Center,
+        Text(PhoneMessages.`welcomeGreetingStartersLead`(), style = PhoneFonts.caption, color = palette.small, textAlign = TextAlign.Center,
             modifier = centered.padding(top = 4.dp).testTag("stage-greeting-lead"))
         FlowRow(
             centered.widthIn(max = 540.dp),
@@ -86,7 +86,7 @@ internal fun StageGreeting(
             horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2, Alignment.CenterHorizontally),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(PhoneMessages.`welcomeStarterFirstmateLead`(), style = PhoneFonts.caption, color = palette.muted)
+            Text(PhoneMessages.`welcomeStarterFirstmateLead`(), style = PhoneFonts.caption, color = palette.small)
             Text(
                 PhoneMessages.`welcomeStarterFirstmate`(), style = PhoneFonts.caption.copy(fontWeight = FontWeight.Medium), color = palette.secondary,
                 modifier = Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(PhoneTheme.controlRadius))
