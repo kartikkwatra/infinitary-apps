@@ -260,7 +260,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(chip.name, style = PhoneFonts.mono, color = if (pressed) palette.text else palette.secondary)
-                            chip.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.muted) }
+                            chip.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.small) }
                         }
                     }
                 }
@@ -295,7 +295,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                 if (open) {
                     items(part.rows, key = { "row-${part.id}-${it.id}" }) { row ->
                         part.restStart(row)?.let { rest ->
-                            Text(rest.title.uppercase(), style = PhoneFonts.micro, color = palette.muted,
+                            Text(rest.title.uppercase(), style = PhoneFonts.micro, color = palette.small,
                                 modifier = Modifier.padding(top = PhoneTheme.space2, bottom = 2.dp).semantics { heading() }.testTag("subline-${rest.raw}"))
                         }
                         TaskRow(session, canChange, row, part, list, { open(it) }, ::act, { start(it, "start-task") }, row == part.rows.last() && part.aside.isEmpty())
@@ -362,13 +362,13 @@ private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> U
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
-            Text(part.count.toString(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.weight(1f))
+            Text(title, style = PhoneFonts.micro, color = palette.small)
+            Text(part.count.toString(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.weight(1f))
             Icon(if (open) PhoneIcons.chevronDown else PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
     } else {
         Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { heading() }.testTag("group-${part.id}"), contentAlignment = Alignment.CenterStart) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
+            Text(title, style = PhoneFonts.micro, color = palette.small)
         }
     }
 }
@@ -441,7 +441,7 @@ private fun TaskRow(
                     Text(title, style = PhoneFonts.body, maxLines = 3, modifier = Modifier.weight(1f))
                     if (trailing.outOfReach) {
                         Spacer(Modifier.width(PhoneTheme.space2))
-                        Text(trailing.reach, style = PhoneFonts.mono, color = if (trailing.connecting) palette.muted else palette.warning, maxLines = 1)
+                        Text(trailing.reach, style = PhoneFonts.mono, color = if (trailing.connecting) palette.small else palette.warning, maxLines = 1)
                     }
                 }
                 wait?.let { Text(it, style = PhoneFonts.mono, color = palette.secondary) }
@@ -466,7 +466,7 @@ private fun TaskRow(
                             text = {
                                 Column {
                                     Text(entry.label, style = PhoneFonts.body, color = if (entry.danger) palette.danger else palette.text)
-                                    entry.detail?.let { Text(it, style = PhoneFonts.caption, color = palette.muted) }
+                                    entry.detail?.let { Text(it, style = PhoneFonts.caption, color = palette.small) }
                                 }
                             },
                             enabled = enabled,

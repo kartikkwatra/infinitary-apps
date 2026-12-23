@@ -395,7 +395,7 @@ private fun NoteLink(label: String, enabled: Boolean, tag: String, onClick: () -
     val palette = LocalPalette.current
     Box(Modifier.heightIn(min = 48.dp).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = PhoneTheme.space2).testTag(tag),
         contentAlignment = Alignment.Center) {
-        Text(label, style = PhoneFonts.caption, color = if (enabled) palette.accent else palette.muted)
+        Text(label, style = PhoneFonts.caption, color = if (enabled) palette.accent else palette.small)
     }
 }
 

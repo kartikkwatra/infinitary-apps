@@ -275,12 +275,12 @@ private fun Everything(
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4),
     ) {
         if (partial) item {
-            Text(PhoneMessages.`shellConversationPartial`(), style = PhoneFonts.caption, color = palette.muted, textAlign = TextAlign.Center,
+            Text(PhoneMessages.`shellConversationPartial`(), style = PhoneFonts.caption, color = palette.small, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().testTag("conversation-partial"))
         }
         if (more) item {
             LaunchedEffect(Unit) { readEarlier() }
-            Text(PhoneMessages.`shellConversationReadingEarlier`(), style = PhoneFonts.caption, color = palette.muted, textAlign = TextAlign.Center,
+            Text(PhoneMessages.`shellConversationReadingEarlier`(), style = PhoneFonts.caption, color = palette.small, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth())
         }
         if (rounds.isEmpty() && read) item {
@@ -315,7 +315,7 @@ private fun CardsView(
         if (waiting.isNotEmpty()) Section(PhoneMessages.`shellConversationWaitingOnYou`(), "waiting") {
             for (card in waiting) {
                 Tile(card.id, card.title, PhoneConversation.presentation(card), null, openCard)
-                (card.value["createdAt"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { Text(ConversationTime.whenAt(it), style = PhoneFonts.caption, color = palette.muted) }
+                (card.value["createdAt"] as? JsonPrimitive)?.content?.toDoubleOrNull()?.let { Text(ConversationTime.whenAt(it), style = PhoneFonts.caption, color = palette.small) }
             }
         }
         if (answered.isNotEmpty()) Section(PhoneMessages.`shellConversationAnswered`(), "answered") {
@@ -323,7 +323,7 @@ private fun CardsView(
                 Tile(done.card.id, done.card.title, done.card.presentation, done.card.taskKey, openCard)
                 val act = if (done.round.kind == PhoneConversationRound.Kind.choice) PhoneMessages.`shellConversationYouChose`(`label` = done.round.you)
                 else PhoneMessages.`shellConversationYouReplied`(`words` = done.round.cue)
-                Text("$act · ${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.muted, maxLines = 2,
+                Text("$act · ${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.small, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -334,7 +334,7 @@ private fun CardsView(
 private fun Section(title: String, id: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth().testTag("conversation-section-$id"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        Text(title.uppercase(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.semantics { heading() })
+        Text(title.uppercase(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.semantics { heading() })
         rows()
     }
 }
@@ -372,11 +372,11 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
             Row(Modifier.padding(vertical = PhoneTheme.space2).semantics { heading() }, verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
                 Box(Modifier.weight(1f).height(1.dp).background(palette.line))
-                Text(ConversationTime.day(round.at), style = PhoneFonts.mono, color = palette.muted)
+                Text(ConversationTime.day(round.at), style = PhoneFonts.mono, color = palette.small)
                 Box(Modifier.weight(1f).height(1.dp).background(palette.line))
             }
         }
-        if (newTime) Text(PhoneFormats.time(round.at), style = PhoneFonts.micro, color = palette.muted, textAlign = TextAlign.Center,
+        if (newTime) Text(PhoneFormats.time(round.at), style = PhoneFonts.micro, color = palette.small, textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth())
         round.card?.let { Tile(it.id, it.title, it.presentation, it.taskKey, openCard) }
 
@@ -384,9 +384,9 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
         val choice = round.kind == PhoneConversationRound.Kind.choice
         val rowsOnly = !choice && round.shown.isBlank() && (round.sent != null || round.files.isNotEmpty())
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (round.through) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.micro, color = palette.muted)
+            if (round.through) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.micro, color = palette.small)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (round.takenBack) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.muted,
+                if (round.takenBack) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.small,
                     modifier = Modifier.testTag("conversation-reverted"))
                 if (round.spoken) PhoneSpokenMark()
                 if (!rowsOnly) SelectionContainer(Modifier.weight(1f, fill = false)) {
@@ -402,7 +402,7 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
             SentRows(session, round.sent, round.files)
             round.replaces?.let { replaced ->
                 Text(
-                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.micro, color = palette.muted,
+                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.micro, color = palette.small,
                     modifier = Modifier.clickable(role = Role.Button) { showsReplaced = !showsReplaced }.testTag("conversation-edited"),
                 )
                 if (showsReplaced) Text(replaced.ifBlank { PhoneMessages.`phoneComposerPictureOnly`() }, style = PhoneFonts.caption,
@@ -423,7 +423,7 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
 private fun Mate(words: String?, problem: Boolean, crewmate: Boolean, working: Boolean) {
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.mono, color = palette.muted)
+        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.mono, color = palette.small)
         else Box(Modifier.padding(top = 5.dp).size(10.dp).background(if (working) palette.hot else palette.accent, CircleShape))
         SelectionContainer(Modifier.weight(1f)) {
             Text(
@@ -463,7 +463,7 @@ private fun Tile(id: String, title: String, presentation: String, taskKey: Strin
             Text(kind, style = PhoneFonts.micro, color = tone)
         }
         Text(title, style = PhoneFonts.callout, color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        taskKey?.let { Text(it, style = PhoneFonts.mono, color = palette.muted) }
+        taskKey?.let { Text(it, style = PhoneFonts.mono, color = palette.small) }
         Spacer(Modifier.size(0.dp))
     }
 }

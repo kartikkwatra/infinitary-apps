@@ -101,7 +101,7 @@ fun CrewSummary(
     ) {
         // The head: the key, a pinned task's pin, the status mark and its words.
         Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-            Text(facts.key, style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
+            Text(facts.key, style = PhoneFonts.micro, color = palette.small, maxLines = 1)
             if (task.pinnedAt != null) {
                 Icon(PhoneIcons.pin, contentDescription = PhoneTaskRowWords.pinned, tint = palette.muted, modifier = Modifier.size(12.dp).testTag("crew-summary-pinned"))
             }
@@ -142,7 +142,7 @@ fun CrewSummary(
                     if (current != null) {
                         Text(current.text, style = PhoneFonts.subheadline, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).testTag("crew-summary-now"))
-                        Text(PhoneTaskFacts.relativeAge(current.at, maxOf(now, current.at)), style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
+                        Text(PhoneTaskFacts.relativeAge(current.at, maxOf(now, current.at)), style = PhoneFonts.micro, color = palette.small, maxLines = 1)
                     } else Text(" ", style = PhoneFonts.subheadline)
                 }
             }
@@ -150,15 +150,15 @@ fun CrewSummary(
                 val counts = PhoneTaskFacts.planCounts(shownPlan.items)
                 FactRow(PhoneMessages.`uiTaskFactsProgress`()) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                        Text(PhoneMessages.`uiTaskFactsPlanCount`(`done` = counts.done.toString(), `total` = counts.total.toString()), style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
-                        if (counts.skipped > 0) Text(PhoneMessages.`uiTaskFactsPlanSkipped`(`count` = counts.skipped), style = PhoneFonts.micro, color = palette.muted, maxLines = 1)
+                        Text(PhoneMessages.`uiTaskFactsPlanCount`(`done` = counts.done.toString(), `total` = counts.total.toString()), style = PhoneFonts.micro, color = palette.small, maxLines = 1)
+                        if (counts.skipped > 0) Text(PhoneMessages.`uiTaskFactsPlanSkipped`(`count` = counts.skipped), style = PhoneFonts.micro, color = palette.small, maxLines = 1)
                         Text("·", style = PhoneFonts.subheadline, color = palette.muted)
                         Text(
                             counts.current ?: if (counts.done == counts.total) PhoneMessages.`uiTaskFactsAllDone`() else PhoneMessages.`uiTaskFactsBetweenItems`(),
                             style = PhoneFonts.subheadline, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false).testTag("crew-summary-plan"),
                         )
-                        shownPlan.at?.let { at -> Text(PhoneTaskFacts.relativeAge(at, maxOf(now, at)), style = PhoneFonts.micro, color = palette.muted, maxLines = 1) }
+                        shownPlan.at?.let { at -> Text(PhoneTaskFacts.relativeAge(at, maxOf(now, at)), style = PhoneFonts.micro, color = palette.small, maxLines = 1) }
                     }
                 }
             }
@@ -248,7 +248,7 @@ private fun Parts(program: PhoneTask, tasks: List<PhoneTask>, show: (PhoneTask) 
                     for (part in running) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             KeyButton(part.key) { show(part) }
-                            part.place?.where?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.micro, color = palette.muted) }
+                            part.place?.where?.takeIf { it.isNotEmpty() }?.let { Text(" $it", style = PhoneFonts.micro, color = palette.small) }
                         }
                     }
                 }

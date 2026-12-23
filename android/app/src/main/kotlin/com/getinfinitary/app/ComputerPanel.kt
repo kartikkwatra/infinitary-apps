@@ -166,7 +166,7 @@ internal fun ComputerPanel(home: PhoneHome, session: PhoneSession, onClose: () -
                         )
                         Spacer(Modifier.size(PhoneTheme.space2))
                         reached?.let {
-                            Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(it, style = PhoneFonts.micro, color = palette.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("reached-address"))
                         }
                     }

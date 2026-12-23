@@ -78,8 +78,8 @@ internal fun TimelineContent(time: PhoneTaskTime) {
         val trackStart = if (stacked) 4.dp else LABEL + PhoneTheme.space2 + 4.dp
         val trackEnd = if (stacked) 4.dp else TOTAL + PhoneTheme.space2 + 4.dp
         Row(Modifier.fillMaxWidth().padding(start = trackStart, end = trackEnd).clearAndSetSemantics {}) {
-            Text(time.moment(time.from), style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.weight(1f))
-            Text(time.end(), style = PhoneFonts.mono, color = palette.muted)
+            Text(time.moment(time.from), style = PhoneFonts.mono, color = palette.small, modifier = Modifier.weight(1f))
+            Text(time.end(), style = PhoneFonts.mono, color = palette.small)
         }
         Column(Modifier.fillMaxWidth().semantics { contentDescription = PhoneMessages.taskTimeTitle() }) {
             for (lane in time.lanes) {
@@ -114,10 +114,10 @@ internal fun TimelineContent(time: PhoneTaskTime) {
             }
         }
         time.lanes.firstOrNull { it.lane.raw == picked }?.let { lane ->
-            Text(time.stretches(lane), style = PhoneFonts.mono, color = palette.muted,
+            Text(time.stretches(lane), style = PhoneFonts.mono, color = palette.small,
                 modifier = Modifier.padding(start = trackStart).testTag("task-time-stretches"))
         }
-        Text(PhoneMessages.taskTimeOverlap(), style = PhoneFonts.caption, color = palette.muted)
+        Text(PhoneMessages.taskTimeOverlap(), style = PhoneFonts.caption, color = palette.small)
     }
 }
 

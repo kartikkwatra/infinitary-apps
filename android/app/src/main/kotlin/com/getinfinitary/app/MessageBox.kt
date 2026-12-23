@@ -536,7 +536,7 @@ private fun Round(
                                 contentAlignment = Alignment.Center,
                             ) { Icon(PhoneIcons.undo, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(16.dp)) }
                         }
-                        if (round.takenBack) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.muted,
+                        if (round.takenBack) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.small,
                             maxLines = 1, softWrap = false, modifier = Modifier.testTag("$tag-reverted"))
                         Box(Modifier.weight(1f, fill = false)) {
                             Bubble(round, tag, open, moves?.let { { menu = true } })

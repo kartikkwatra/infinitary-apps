@@ -19,6 +19,7 @@ val PICTURED_SCREENS: List<PicturedScreen> = listOf(
     PicturedScreen("card-stopped") { CardStoppedPicture() },
     PicturedScreen("past-ending") { PastEndingPicture() },
     PicturedScreen("card-bar") { CardBarPicture() },
+    PicturedScreen("card-surface") { CardSurfacePicture() },
     PicturedScreen("share-sheet") { ShareSheetPicture() },
     PicturedScreen("share-days") { ShareDaysPicture() },
     PicturedScreen("link-input-sheet") { LinkInputSheetPicture() },

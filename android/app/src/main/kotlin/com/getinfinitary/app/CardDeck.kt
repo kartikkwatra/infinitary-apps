@@ -460,7 +460,7 @@ internal fun CardDeck(
                 Modifier.fillMaxSize().graphicsLayer {
                     translationY = peek.toPx() * 2; scaleX = PhoneSwipeDecideMotion.PEEK_SCALE * PhoneSwipeDecideMotion.PEEK_SCALE
                     scaleY = scaleX; transformOrigin = TransformOrigin(0.5f, 1f)
-                }.clip(shape).background(palette.raised).border(1.dp, palette.line, shape),
+                }.cardFill(palette, shape),
             )
             under.firstOrNull()?.let { next ->
                 Box(Modifier.fillMaxSize().graphicsLayer {

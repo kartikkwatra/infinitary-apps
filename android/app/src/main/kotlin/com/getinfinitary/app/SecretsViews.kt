@@ -124,7 +124,7 @@ internal fun ApprovalsSection(session: PhoneSession, secrets: PhoneSecrets) {
                 }
                 PhoneSecrets.Standing.Enrolled -> {
                     Note(PhoneMessages.`phoneSettingsApprovalEnrolled`(`confirmation` = secrets.confirmation, `device` = device), "approval-enrolled")
-                    Text(PhoneMessages.`phoneSettingsApprovalCode`(`code` = code), style = PhoneFonts.mono, color = palette.muted)
+                    Text(PhoneMessages.`phoneSettingsApprovalCode`(`code` = code), style = PhoneFonts.mono, color = palette.small)
                     Note(PhoneMessages.`phoneSettingsApprovalTurnOff`(`computer` = computer))
                 }
                 PhoneSecrets.Standing.Replaced -> Note(PhoneMessages.`phoneSettingsApprovalReplaced`(`computer` = computer, `device` = thisDevice))
