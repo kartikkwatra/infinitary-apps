@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { hostEnv } from "./hostEnv";
 import { hostPlatform } from "./platform";
@@ -184,6 +185,11 @@ let starting: Promise<CrewGroups> | undefined;
 /** The groups as the last start found them; off until one has finished. */
 export function crewGroups(): CrewGroups {
   return current;
+}
+
+/** The groups once a start under way has finished; a run that starts none answers at once. */
+export function crewGroupsSettled(): Promise<CrewGroups> {
+  return starting ?? Promise.resolve(current);
 }
 
 /** The crew's memory ceiling where the groups are on, which the heavy-run line keeps to. */
@@ -417,6 +423,51 @@ export function inTaskGroup(
 /** Where a task's slice and a program's scope sit in the cgroup file system. */
 export function taskFolder(crewFolder: string, owner: string): string {
   return join(crewFolder, taskSlice(owner));
+}
+
+const TASK_SLICE = /^infinitary-crew-([A-Za-z0-9_]+)\.slice$/;
+
+/** The tasks with a slice in the crew's folder, by the word their units carry (`ownerWord`). */
+export async function sliceOwners(crewFolder: string): Promise<string[]> {
+  const names = await readdir(crewFolder).catch(() => []);
+  return names.flatMap((name) => TASK_SLICE.exec(name)?.[1] ?? []);
+}
+
+/**
+ * Every program in the task's slice, however deep: one that detached, or
+ * that made a group of its own inside, stays in it. Empty once the slice is
+ * gone; null when it could not be read.
+ */
+export async function slicePrograms(crewFolder: string, owner: string): Promise<number[] | null> {
+  const pids: number[] = [];
+  const walk = async (folder: string): Promise<void> => {
+    const listed = await readFile(join(folder, "cgroup.procs"), "utf8");
+    pids.push(...listed.split("\n").filter(Boolean).map(Number));
+    for (const entry of await readdir(folder, { withFileTypes: true }))
+      if (entry.isDirectory()) await walk(join(folder, entry.name)).catch(goneOnly);
+  };
+  try {
+    await walk(taskFolder(crewFolder, owner)).catch(goneOnly);
+    return pids;
+  } catch {
+    return null;
+  }
+}
+
+/** A group systemd removed while it was read held no program any more. */
+function goneOnly(error: unknown): void {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code !== "ENOENT" && code !== "ENODEV") throw error;
+}
+
+/**
+ * The task whose slice the program is in, by its word. The innermost one
+ * counts: a crewmate that tests Infinitary itself has a crew inside its slice.
+ */
+export async function sliceOwnerOf(pid: number): Promise<string | undefined> {
+  const path = await readFile(`/proc/${pid}/cgroup`, "utf8").catch(() => "");
+  const words = path.split(/[/\n]/).flatMap((part) => TASK_SLICE.exec(part)?.[1] ?? []);
+  return words.at(-1);
 }
 
 export function scopeFolder(crewFolder: string, program: CrewProgram): string {

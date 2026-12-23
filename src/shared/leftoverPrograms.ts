@@ -103,6 +103,22 @@ export const programOutcomeSchema = z.object({
 export type ProgramOutcome = z.infer<typeof programOutcomeSchema>;
 
 /**
+ * Why a close left a program of the task's own group running
+ * (docs/leftover-programs.md, "A task's own group"): another open task or
+ * another program is connected to it, it shows a window on the desktop, it
+ * may be the job the captain asked to keep, the task's work goes on in
+ * another task, or its connections could not be read. `closed` is a program
+ * found after its task closed, with none of these known.
+ */
+export const leftProgramSchema = z.object({
+  pid: z.number().int().positive(),
+  name: z.string().max(64),
+  started: z.string().max(64),
+  why: z.enum(["task", "connected", "window", "kept-job", "carried-on", "unchecked", "closed"]),
+});
+export type LeftProgram = z.infer<typeof leftProgramSchema>;
+
+/**
  * What a close did about a task's leftovers. `handedTo` names the task that
  * carries the work on and took the stops instead of running them (by key); `holders` says
  * whether the folders could be read for programs holding them.
@@ -110,6 +126,8 @@ export type ProgramOutcome = z.infer<typeof programOutcomeSchema>;
 export const leftoversReportSchema = z.object({
   stops: z.array(stopOutcomeSchema),
   programs: z.array(programOutcomeSchema),
+  /** The programs of the task's own group left running on purpose, and why. */
+  left: z.array(leftProgramSchema).optional(),
   handedTo: z.string().min(1).max(64).optional(),
   handed: z.number().int().nonnegative().optional(),
   holders: z.enum(["checked", "unsupported", "unreadable"]),
@@ -134,6 +152,7 @@ export function reportsAnything(report: LeftoversReport): boolean {
   return (
     report.stops.length > 0 ||
     report.programs.length > 0 ||
+    (report.left?.length ?? 0) > 0 ||
     (report.handed ?? 0) > 0 ||
     (report.handedKeeps ?? 0) > 0 ||
     (report.kept?.length ?? 0) > 0 ||
@@ -144,7 +163,8 @@ export function reportsAnything(report: LeftoversReport): boolean {
 
 /**
  * What the close left behind: a stop or a keep's remove that did not run
- * cleanly, or a program that survived. A job kept on purpose is not a leftover.
+ * cleanly, or a program that survived or was left because it may still be
+ * needed. A job kept on purpose is not a leftover.
  */
 export function leftoversKept(report: LeftoversReport): {
   stops: StopOutcome[];
@@ -152,7 +172,13 @@ export function leftoversKept(report: LeftoversReport): {
 } {
   return {
     stops: [...report.stops, ...(report.removed ?? [])].filter((stop) => stop.outcome !== "ran"),
-    programs: report.programs.filter((program) => program.outcome === "survived"),
+    programs: [
+      ...report.programs.filter((program) => program.outcome === "survived"),
+      ...(report.left ?? []).map(({ why: _why, ...program }) => ({
+        ...program,
+        outcome: "survived" as const,
+      })),
+    ],
   };
 }
 
@@ -174,6 +200,17 @@ const PROGRAM_WORDS: Record<ProgramOutcome["outcome"], string> = {
   killed: "ended after a kill",
   gone: "had already ended",
   survived: "is still running",
+};
+
+// i18n-exempt: fragments of the close's one line, saved in English whole; a translated part would mix two languages in it.
+const LEFT_WORDS: Record<LeftProgram["why"], string> = {
+  task: "was left running: another open task is connected to it",
+  connected: "was left running: another program is connected to it",
+  window: "was left running: it has a window on the desktop",
+  "kept-job": "was left running: it may belong to the kept job",
+  "carried-on": "was left running for the task that carries on",
+  unchecked: "was left running: its connections could not be read",
+  closed: "is still running after its task closed",
 };
 
 const REMOVE_WORDS: Record<StopOutcome["outcome"], string> = {
@@ -203,9 +240,11 @@ export function leftoversLine(report: LeftoversReport): string {
     parts.push(`stop "${stop.label}" ${STOP_WORDS[stop.outcome]}${exitOf(stop)}`);
   for (const job of report.removed ?? [])
     parts.push(`job "${job.label}" ${REMOVE_WORDS[job.outcome]}${exitOf(job)}`);
-  for (const program of report.programs) {
-    parts.push(`${program.name || "a program"} (${program.pid}) ${PROGRAM_WORDS[program.outcome]}`);
-  }
+  const named = ({ name, pid }: ProgramOutcome | LeftProgram) => `${name || "a program"} (${pid})`;
+  for (const program of report.programs)
+    parts.push(`${named(program)} ${PROGRAM_WORDS[program.outcome]}`);
+  for (const program of report.left ?? [])
+    parts.push(`${named(program)} ${LEFT_WORDS[program.why]}`);
   if (report.holders === "unreadable") parts.push("its folders could not be checked for programs");
   // A close that only kept jobs left nothing over: its line says what keeps running.
   const onlyKept = kept.length > 0 && parts.length === kept.length;

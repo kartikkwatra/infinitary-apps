@@ -636,6 +636,7 @@
         "!src/core/helper/sourceBuild.integration.test.ts",
         "!src/core/helper/background.reload.integration.test.ts",
         "!src/core/tasks/leftoverPrograms.integration.test.ts",
+        "!src/core/tasks/taskGroupPrograms.integration.test.ts",
         "!src/core/helper/cleanUp.test.ts",
         "!src/core/helper/runForce.test.ts",
         "!src/core/helper/serviceLifecycle.mounts.integration.test.ts",

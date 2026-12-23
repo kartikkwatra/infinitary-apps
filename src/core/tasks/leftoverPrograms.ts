@@ -5,6 +5,7 @@ import {
   keepsAtClose,
   LEFTOVERS_DATA_KEY,
   type LeftoversReport,
+  type LeftProgram,
   leftoversKept,
   leftoversLine,
   type ProgramOutcome,
@@ -12,6 +13,7 @@ import {
   type StopOutcome,
   type TaskStop,
 } from "@shared/leftoverPrograms";
+import { crewGroupsSettled, sliceOwners } from "../crewGroups";
 import { hostEnv } from "../hostEnv";
 import { windowsBash } from "../pi/windowsBash";
 import { type DiskPauses, diskPausesAt } from "../placed/diskPauses";
@@ -22,6 +24,7 @@ import { removeAll } from "../removeWhole";
 import type { TaskRecord } from "../storage/taskRecords";
 import { type KeptJobs, keptJobsAt } from "./keptJobs";
 import { keepLeftovers, LeftBehindHere, type LeftBehindOptions } from "./leftBehind";
+import { closedGroupPrograms, type GroupSweep, taskGroupPrograms } from "./taskGroupPrograms";
 import { handOverStops, takeKeeps, takeStops } from "./taskStops";
 import { TEMP_DIR_NAME } from "./taskTemp";
 import { endWindowsTree } from "./windowsTree";
@@ -31,7 +34,8 @@ import { endWindowsTree } from "./windowsTree";
  * that outlives the commands that started it. The close runs each stop the
  * crewmate registered, newest first, then ends the programs that still hold
  * the task's working copy or temporary folder and belong to no live task,
- * before either folder goes. A task carried on by a successor hands its
+ * before either folder goes, and those of its own group that nothing says are
+ * still needed. A task carried on by a successor hands its
  * stops to that task and stops nothing. The same sweep runs on a computer
  * that runs work, inside its close order, and answers its report home.
  */
@@ -53,6 +57,8 @@ export type LeftoverSweep = {
    */
   keeps?: "keep" | "remove";
   holders?: HolderOptions;
+  /** The systemd groups whose programs end with the task (`taskGroupPrograms`). */
+  group?: Omit<GroupSweep, "keptFolders"> & { keptFolders?: readonly string[] };
   stopTimeMs?: number;
   graceMs?: number;
   endDiskPauses?: () => Promise<ProgramOutcome[]>;
@@ -195,45 +201,65 @@ export async function sweepLeftovers(input: LeftoverSweep): Promise<LeftoversRep
     ...(removes.length > 0 ? { removed: removes.map((entry) => entry.outcome) } : {}),
   };
   const unfinished = [...ran, ...removes];
+  const group = input.group
+    ? await taskGroupPrograms({
+        ...input.group,
+        keptFolders: [...(input.group.keptFolders ?? []), ...kept.map((job) => job.folder)],
+      })
+    : undefined;
   // Its folders go either way, so what still holds them ends (the captain's
-  // answer on the review of INF-3447's piece 1).
+  // answer on the review of INF-3447's piece 1), save a job to keep and what
+  // another open task is connected to.
   const reading = await findFolderHolders(
     input.folders.filter((folder) => existsSync(folder)),
     input.holders,
   );
-  if (reading.status !== "checked") {
-    const keptInFile = keepLeftovers(input.taskFolder, unfinished, paused);
-    return {
-      stops,
-      programs: paused,
-      holders: reading.status,
-      ...handedTo,
-      ...keepsReport,
-      ...(keptInFile ? { keptInFile } : {}),
-    };
-  }
-  const checked = new Map(paused.map(({ pid, started }) => [pid, started]));
+  const spared = new Set(
+    [...(group?.jobs ?? []), ...(group?.left.filter(({ why }) => why === "task") ?? [])].map(
+      ({ pid }) => pid,
+    ),
+  );
+  const holding = reading.status === "checked" ? reading.holders : [];
+  const ending = new Map(
+    [
+      ...holding.filter(({ pid }) => !spared.has(pid)),
+      // The work goes on in another task, which may use what this one started.
+      ...(input.handTo ? [] : (group?.end ?? [])),
+    ].map((holder) => [holder.pid, holder]),
+  );
+  for (const { pid, started } of paused)
+    if (ending.get(pid)?.started === started) ending.delete(pid);
   const programs = [
     ...paused,
     ...(await Promise.all(
-      reading.holders
-        .filter(({ pid, started }) => checked.get(pid) !== started)
-        .map((holder) =>
-          endHolder(holder, input.graceMs !== undefined ? { graceMs: input.graceMs } : {}),
-        ),
+      [...ending.values()].map((holder) =>
+        endHolder(holder, input.graceMs !== undefined ? { graceMs: input.graceMs } : {}),
+      ),
     )),
   ];
+  const left = [
+    ...(group?.left ?? []),
+    ...(input.handTo ? (group?.end ?? []) : []).map((program) => ({
+      ...program,
+      why: "carried-on" as const,
+    })),
+  ].filter(({ pid }) => !ending.has(pid));
   // What it could not finish stays here, for a later look (docs/leftover-programs.md).
-  const keptInFile = keepLeftovers(input.taskFolder, unfinished, programs);
+  const keptInFile = keepLeftovers(input.taskFolder, unfinished, [...programs, ...survivors(left)]);
   return {
     stops,
     programs,
-    holders: "checked",
+    ...(left.length > 0 ? { left } : {}),
+    holders: group === null ? "unreadable" : reading.status,
     ...handedTo,
     ...keepsReport,
     ...(keptInFile ? { keptInFile } : {}),
   };
 }
+
+/** Programs left on purpose, as the kept file lists them beside a survivor. */
+const survivors = (left: readonly LeftProgram[]): ProgramOutcome[] =>
+  left.map(({ why: _why, ...program }) => ({ ...program, outcome: "survived" }));
 
 /**
  * A program in a group another live task declared (a heavy run,
@@ -273,6 +299,7 @@ export function placedLeftovers(
     keeps?: "keep" | "remove";
   },
 ) => Promise<LeftoversReport> {
+  const isOpen = (owner: string) => tasks.has(owner) && !tasks.state(owner).closed;
   return (task, { carriedTo, startedAt, keeps }) => {
     const folders = tasks.folders(task);
     return sweepLeftovers({
@@ -287,11 +314,9 @@ export function placedLeftovers(
         : {}),
       holders: {
         ...(startedAt !== undefined ? { startedAt } : {}),
-        ownedElsewhere: ownedByOtherTask(
-          task,
-          (owner) => tasks.has(owner) && !tasks.state(owner).closed,
-        ),
+        ownedElsewhere: ownedByOtherTask(task, isOpen),
       },
+      group: { owners: [task], isOpen },
       ...timing,
     });
   };
@@ -338,6 +363,8 @@ export type LeftoverProgramsOptions = {
   tasks: TasksPart;
   stopTimeMs?: number;
   graceMs?: number;
+  /** Whose descendants are the app's own, and how long a lone connection gets to close. */
+  group?: Pick<GroupSweep, "appPid" | "settleMs">;
   log?: (line: string) => void;
 };
 
@@ -428,6 +455,64 @@ export class LeftoverPrograms {
     });
   }
 
+  private readonly isOpen = (taskId: string): boolean => {
+    const record = this.options.tasks.get(taskId);
+    return record !== undefined && !closed(record);
+  };
+
+  private groupsOf(owners: readonly string[]): GroupSweep {
+    const keptFolders = this.keptJobs
+      .list()
+      .filter((job) => job.computer === null && owners.includes(job.task))
+      .map((job) => job.folder);
+    return { ...this.options.group, owners, isOpen: this.isOpen, keptFolders };
+  }
+
+  /** The closed tasks with a group here, and their records. */
+  private async closedOwners(): Promise<TaskRecord[]> {
+    const groups = await crewGroupsSettled();
+    if (groups.kind !== "on") return [];
+    return (await sliceOwners(groups.crewFolder)).flatMap((owner) => {
+      const record = this.options.tasks.get(owner);
+      return record && closed(record) ? [record] : [];
+    });
+  }
+
+  /** The superseded tasks whose work this one carried on, and so whose left programs end with it. */
+  private async carriedBy(taskId: string): Promise<string[]> {
+    const { graph } = this.options.tasks;
+    return (await this.closedOwners())
+      .filter((record) => record.id !== taskId && record.closedReason === "superseded")
+      .filter((record) => {
+        const retry = graph.escalatedTo(record.id).at(-1);
+        return graph.carrierOf(retry ?? record.id)?.id === taskId;
+      })
+      .map((record) => record.id);
+  }
+
+  /**
+   * At start: names each program still running in a closed task's group, on
+   * that task's timeline and in its kept file, once. It ends none: such a
+   * task closed before its group was swept, or a quit cut its sweep short,
+   * and what may lean on the program since is not known.
+   */
+  async nameLeft(): Promise<void> {
+    for (const record of await this.closedOwners()) {
+      if (this.sweeps.has(record.id) || openSuccessor(this.options.tasks, record)) continue;
+      const taskFolder = join(this.options.crewmatesDir, record.id);
+      const left = await closedGroupPrograms(this.groupsOf([record.id]), taskFolder);
+      if (left.length === 0 || this.sweeps.has(record.id)) continue;
+      const keptInFile = keepLeftovers(taskFolder, [], survivors(left));
+      noteLeftovers(this.options.tasks, record.id, {
+        stops: [],
+        programs: [],
+        left,
+        holders: "checked",
+        ...(keptInFile ? { keptInFile } : {}),
+      });
+    }
+  }
+
   private async sweep(taskId: string): Promise<void> {
     const { tasks, crewmatesDir } = this.options;
     const record = tasks.get(taskId);
@@ -461,11 +546,9 @@ export class LeftoverPrograms {
       keeps: keepsAtClose(record.closedReason),
       holders: {
         ...(record.startedAt !== null ? { startedAt: record.startedAt } : {}),
-        ownedElsewhere: ownedByOtherTask(taskId, (owner) => {
-          const other = tasks.get(owner);
-          return other !== undefined && other.status !== "done" && other.status !== "dropped";
-        }),
+        ownedElsewhere: ownedByOtherTask(taskId, this.isOpen),
       },
+      group: this.groupsOf([taskId, ...(await this.carriedBy(taskId))]),
       ...(this.options.stopTimeMs !== undefined ? { stopTimeMs: this.options.stopTimeMs } : {}),
       ...(this.options.graceMs !== undefined ? { graceMs: this.options.graceMs } : {}),
     });

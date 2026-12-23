@@ -862,6 +862,8 @@ export async function createServices(
   // its working copy and temporary folder go (docs/leftover-programs.md).
   const leftoverPrograms = leftoverProgramsAt(paths.crewmatesDir, placed.keptJobs, tasks);
   const leftBehind = leftoverPrograms.leftBehind(() => loadLine.snapshot().runs);
+  // Programs of tasks closed before this start are named, never ended here.
+  void leftoverPrograms.nameLeft().catch((caught) => console.warn("[leftovers]", caught));
   // Where the captain's input comes from, for a crewmate's card that needs
   // them at a named computer (docs/devices.md, "Where the captain is").
   const captainPlaces = new CaptainPlaces({

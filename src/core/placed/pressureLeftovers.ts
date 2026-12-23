@@ -19,7 +19,7 @@ export function recordedPressureLeftovers(
         id: timelineEventIdentity(event),
         taskId: task.id,
         key: task.key || task.id,
-        report: { ...report, ...kept },
+        report: { ...report, ...kept, left: undefined },
       },
     ];
   });

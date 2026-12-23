@@ -198612,6 +198612,45 @@
                     ]
                   }
                 },
+                "left": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "pid": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "started": {
+                        "type": "string",
+                        "maxLength": 64
+                      },
+                      "why": {
+                        "type": "string",
+                        "enum": [
+                          "task",
+                          "connected",
+                          "window",
+                          "kept-job",
+                          "carried-on",
+                          "unchecked",
+                          "closed"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pid",
+                      "name",
+                      "started",
+                      "why"
+                    ]
+                  }
+                },
                 "handedTo": {
                   "type": "string",
                   "minLength": 1,
