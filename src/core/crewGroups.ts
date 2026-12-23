@@ -249,6 +249,7 @@ function ownCgroup(host: CrewHost): string | undefined {
 }
 
 function meminfo(host: CrewHost, field: "MemTotal" | "SwapTotal"): number | undefined {
+  // i18n-exempt: a pattern for a line of the kernel's memory file
   const line = new RegExp(`^${field}:\\s+(\\d+) kB`, "m");
   const kib = host.read("/proc/meminfo")?.match(line)?.[1];
   return kib ? Number(kib) * 1024 : undefined;

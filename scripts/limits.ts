@@ -1497,6 +1497,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     MAX_LAUNCHED: physical(
       "the oldest program's name is forgotten; a hold or stop in its task is still told, as one of its programs",
     ),
+    SWAP_TOTAL_MAX_SHARE: physical(
+      "task programs past their swap stay within memory and are stopped one at a time; their crewmate is told and runs less at once",
+    ),
   },
   "src/core/placed/crewMemory.ts": {
     CREW_EVENTS_MAX: physical(
