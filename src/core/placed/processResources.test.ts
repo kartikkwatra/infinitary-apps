@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   linuxProcess,
+  memoryOf,
   ProcessAttribution,
   processesFromPs,
   processResources,
@@ -238,6 +239,14 @@ describe("a Linux process row from /proc", () => {
     expect(row(4171)?.stopped).toBe(true);
     expect(row(4170)?.stopped).toBeUndefined();
     expect(row(4170)?.exited).toBeUndefined();
+  });
+
+  it("counts the files and shared memory programs map together once (INA-42)", () => {
+    // Of 1272 and 50136 KiB resident, statm's third figures, 1188 and 40072 KiB, are shared.
+    const [shell, main] = [row(4170), row(4173)];
+    if (!shell || !main) throw new Error("both rows read");
+    expect(memoryOf([main])).toBe(50136 * 1024);
+    expect(memoryOf([main, main, shell])).toBe((2 * 10064 + 84 + 40072) * 1024);
   });
 
   it("gives processor time in ticks and the birth ps reads as 23:46:57", () => {

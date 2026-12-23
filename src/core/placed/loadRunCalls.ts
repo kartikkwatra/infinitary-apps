@@ -21,6 +21,10 @@ export const heldSchema = z.object({
    */
   joined: z.number().int().nonnegative().optional(),
   admitted: z.number().int().nonnegative().optional(),
+  /** Saved at its start: a digest naming its command (`commandOf`), which records its use and holds no word of it. */
+  command: z.string().optional(),
+  /** What the line reserves for it since its start; it only rises (`LoadLine.raiseReserves`). */
+  reserve: loadDemandSchema.optional(),
 });
 export type Held = z.infer<typeof heldSchema>;
 

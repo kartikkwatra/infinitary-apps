@@ -92,8 +92,8 @@ async function building(shared: boolean) {
 describe("the line with a daemon outside its runs' groups", () => {
   it("reserves a daemon two runs share once, and puts it in both peaks", async () => {
     const f = await building(true);
-    // 13.6 less the second run's 2: the first run's 3 are already used, past its declared 2.
-    expect(f.free()).toBe(11.6);
+    // 13.6 less the second run's 2 and the 0.3 margin over the first's 3, used past its declared 2.
+    expect(f.free()).toBe(11.3);
     await f.read([row(WAITS, 1, WAITS), row(DAEMON, 1, DAEMON, 3 * gib)]);
     expect(f.peaks()).toEqual([
       [`run-${A}`, 3],

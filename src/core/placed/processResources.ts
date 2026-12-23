@@ -33,10 +33,27 @@ export type ProcessReading = {
   bornMs?: number;
   cpuMs?: number;
   residentBytes: number;
+  /** Linux only: the part of `residentBytes` in files and shared memory, which other programs may map too. */
+  sharedBytes?: number;
   /** A zombie retains its identity but cannot witness a living payload launch. */
   exited?: boolean;
   stopped?: boolean;
 };
+
+/**
+ * The memory programs use together: each one's own, and the largest shared part
+ * once. A test browser's two dozen processes map the same files, and summing
+ * their resident memory reads about twice what they take (INA-42).
+ */
+export function memoryOf(programs: readonly ProcessReading[]): number {
+  let own = 0;
+  let shared = 0;
+  for (const { residentBytes, sharedBytes = 0 } of programs) {
+    own += residentBytes - sharedBytes;
+    shared = Math.max(shared, sharedBytes);
+  }
+  return own + shared;
+}
 
 /**
  * Whether `ancestor` is above `pid` in the table: it started the program,
@@ -211,7 +228,8 @@ export function linuxProcess(
   const parent = Number(fields[1]);
   const group = Number(fields[2]);
   const born = fields[19];
-  const pages = Number(statm.trim().split(/\s+/)[1]);
+  const [, resident, shared] = statm.trim().split(/\s+/);
+  const pages = Number(resident);
   if (
     !Number.isSafeInteger(pid) ||
     pid <= 0 ||
@@ -232,6 +250,7 @@ export function linuxProcess(
     group,
     started: `linux:${born}`,
     residentBytes: pages * pageSize,
+    ...(Number(shared) > 0 ? { sharedBytes: Number(shared) * pageSize } : {}),
     ...(time
       ? {
           cpuMs: time.cpuMs,

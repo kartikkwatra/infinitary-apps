@@ -56,12 +56,13 @@ import {
   PEAK_WAIT_MS,
 } from "./loadRunCalls";
 import { awaitsLinux, memoryUsedBytes } from "./memoryUsed";
-import { type ProcessReading, readProcesses } from "./processResources";
+import { memoryOf, type ProcessReading, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
 import { nextQuietStretch, type QuietStretch } from "./quietStretch";
 import { emptyCapacity, pressureBlocksAdmission, resourceCapacity } from "./resourceCapacity";
 import type { CpuWindow, ProcessWindow } from "./resourceSampler";
 import { type FindServers, RunPrograms } from "./runPrograms";
+import { RECORDS_FILE, RunRecords, withMargin } from "./runRecords";
 import { windowsJobs } from "./windowsProcesses";
 
 export { JOURNAL_FILE, JOURNAL_MAX_BYTES } from "./loadJournal";
@@ -112,10 +113,21 @@ export const ENDED_KEPT_MS = 2 * 60_000;
 /** One journal line: what the line did, to which run, and what it compared against. */
 export type LoadJournalEntry = {
   at: string;
-  event: "wait" | "admit" | "blocked" | "exited" | "lapse" | "release" | "refuse" | "unread";
+  event:
+    | "wait"
+    | "admit"
+    | "blocked"
+    | "raise"
+    | "exited"
+    | "lapse"
+    | "release"
+    | "refuse"
+    | "unread";
   taskId: string;
   hold?: string;
   demand?: LoadDemand;
+  /** What the line reserves for the run where that is not its declaration (`RunRecords`). */
+  reserve?: LoadDemand;
   /** What the line had left to give when it compared, or null without a fresh normal reading. */
   capacity?: LoadDemand | null;
   /** installed: judged against installed memory with nothing running; override: a recorded override passed it. */
@@ -134,6 +146,8 @@ export type LoadJournalEntry = {
   residentBytes?: number;
   /** A running hold's highest summed resident memory over the readings that measured it. */
   peakBytes?: number;
+  /** Processors a running hold used on average over its readings. */
+  usedCpu?: number;
   /** How many readings measured the running hold; 0 when the run ended before the first. */
   readings?: number;
   /** The app restarted while the hold ran, so its peak and readings count only readings since. */
@@ -218,6 +232,13 @@ export class LoadLine {
    * and those readings sorted. In memory only: after a restart a run counts from its first reading.
    */
   private readonly peaks = new Map<string, { bytes: number; readings: number; reads: number[] }>();
+  /** Each running hold's processor time over the tables that listed its programs before and after. */
+  private readonly spent = new Map<string, { cpuMs: number; overMs: number }>();
+  /**
+   * Every program's processor time at the newest measured table, by process number and
+   * birth: a run's too when it was no run's then, as a warm daemon one later uses.
+   */
+  private lastCpu: { at: number; ms: Map<string, number> } | undefined;
   /** Each running hold's quiet stretch; in memory only, so a restart starts each again. */
   private readonly quiet = new Map<string, QuietStretch>();
   /** Running holds that left the line, kept until `until` so their wrapper can read their peak. */
@@ -308,7 +329,7 @@ export class LoadLine {
   /** The restored waiting runs until priorities are known; idle: its task ran nothing then. */
   private restored: readonly { id: string; taskId: string; idle: boolean }[] | undefined;
   /** What the line had to give when it last compared the run first in line and it did not fit. */
-  private room: { id: string; free: LoadDemand } | undefined;
+  private room: { id: string; free: LoadDemand; reserve?: LoadDemand } | undefined;
   private failure: unknown;
   private stopped = false;
   /**
@@ -320,6 +341,9 @@ export class LoadLine {
   private readonly listeners = new Set<() => void>();
   /** Runs that left the line, oldest first, until the home keeps them (`loadEnded.ts`). */
   private readonly unkept: EndedRuns;
+  private readonly records: RunRecords;
+  /** Each asking caller's command, read again at every claim, since a system reuses process numbers. */
+  private readonly commands = new Map<number, string | undefined>();
   private readonly runCalls: LoadRunCalls;
   private readonly claims: LoadClaims;
 
@@ -336,6 +360,8 @@ export class LoadLine {
       jobs?: LoadJobs;
       /** Finds the programs that serve a run's own from outside its tree (`usedServers`). */
       servers?: FindServers;
+      /** A digest naming the command a run's leader waits to start (`commandOf`); without it every run reserves its request. */
+      command?: (pid: number) => Promise<string | undefined>;
       overridden?: (taskId: string) => boolean;
       /**
        * The task's priority, 0 urgent to 3 low, read on every pass: waiting runs
@@ -386,6 +412,7 @@ export class LoadLine {
       this.held = [];
     }
     this.unkept = new EndedRuns(options.endedFile ?? join(dirname(options.stateFile), ENDED_FILE));
+    this.records = new RunRecords(join(dirname(options.stateFile), RECORDS_FILE));
     this.programs = new RunPrograms(options.servers);
     const places = join(dirname(options.stateFile), RESTART_PLACES_FILE);
     this.away = new RestartPlaces(places, this.wallNow(), options.closed);
@@ -395,7 +422,7 @@ export class LoadLine {
       held: () => this.held,
       commit: (next, why, keep, ending) => this.commit(next, why, keep, ending),
       processes: () => (options.processes ?? readProcesses)(),
-      rowsFor: (pid) => this.rowsFor(pid),
+      rowsFor: (pid) => this.tableWith(pid),
       groupExists: (group) => (options.groupExists ?? loadGroupExists)(group),
       stopGroup: () => options.stopGroup ?? stopLoadGroup(this.jobs()),
       cancelling: this.cancelling,
@@ -587,6 +614,10 @@ export class LoadLine {
             this.held.filter((held) => !orphaned.includes(held)),
             "its caller ended",
           );
+        // A caller born after this table was read is not in it, but its run is held.
+        for (const pid of this.commands.keys())
+          if (!byPid.has(pid) && !this.held.some((held) => held.pid === pid))
+            this.commands.delete(pid);
         for (const key of this.left.keys())
           if (!byPid.has(Number(key.slice(0, key.indexOf(":"))))) this.left.delete(key);
         this.exited = new Map(
@@ -622,28 +653,37 @@ export class LoadLine {
         );
         // Resident memory is a reading of this table alone; processor use needs a window.
         const programs = this.programs.read(processes, this.held, this.latest.at);
-        const add = (to: Map<string, number>, id: string, bytes: number) =>
-          to.set(id, (to.get(id) ?? 0) + bytes);
+        const counted = new Map<string, ProcessReading[]>();
         // What each run works with, shared programs included, so its peak sizes a run of its own.
-        const whole = new Map<string, number>();
+        const whole = new Map<string, ProcessReading[]>();
+        const left: ProcessReading[] = [];
+        const add = (to: Map<string, ProcessReading[]>, id: string, row: ProcessReading) => {
+          const rows = to.get(id);
+          if (rows) rows.push(row);
+          else to.set(id, [row]);
+        };
         for (const row of processes) {
           const runs = programs.get(row.pid);
           if (!runs) continue;
-          if (runs[0]) add(this.measuredMemory, runs[0], row.residentBytes);
-          else this.leftMemory += row.residentBytes;
-          for (const id of runs) add(whole, id, row.residentBytes);
+          if (runs[0]) add(counted, runs[0], row);
+          else left.push(row);
+          for (const id of runs) add(whole, id, row);
         }
+        for (const [id, rows] of counted) this.measuredMemory.set(id, memoryOf(rows));
+        this.leftMemory = memoryOf(left);
+        this.measureProcessors(processes, programs, this.latest.at);
         this.measureQuiet(processes, owners, this.latest.at);
         for (const held of this.held) {
           const bytes = this.measuredMemory.get(held.id);
           if (held.state !== "running" || this.uncollected.has(held.id) || bytes === undefined)
             continue;
           const peak = this.peaks.get(held.id) ?? { bytes: 0, readings: 0, reads: [] };
-          peak.bytes = Math.max(peak.bytes, whole.get(held.id) ?? 0);
+          peak.bytes = Math.max(peak.bytes, memoryOf(whole.get(held.id) ?? []));
           peak.readings++;
           addReading(peak.reads, bytes);
           this.peaks.set(held.id, peak);
         }
+        this.raiseReserves();
       }
       for (const held of this.held) {
         if (!this.exited.has(held.id) || this.journaledExits.has(held.id)) continue;
@@ -665,6 +705,87 @@ export class LoadLine {
     }
     // A reading can change a waiting run's reason without changing the saved line.
     this.notify();
+  }
+
+  /** Adds the processor time each running hold's programs spent since the last measured table. */
+  private measureProcessors(
+    processes: ProcessReading[],
+    programs: ReadonlyMap<number, string[]>,
+    at: number,
+  ): void {
+    const last = this.lastCpu;
+    const ms = new Map<string, number>();
+    const cpuMs = new Map<string, number>();
+    for (const row of processes) {
+      if (row.cpuMs === undefined) continue;
+      const key = `${row.pid}:${row.started}`;
+      ms.set(key, row.cpuMs);
+      const spent = Math.max(0, row.cpuMs - (last?.ms.get(key) ?? 0));
+      for (const id of programs.get(row.pid) ?? []) cpuMs.set(id, (cpuMs.get(id) ?? 0) + spent);
+    }
+    this.lastCpu = { at, ms };
+    if (!last || at <= last.at) return;
+    for (const held of this.held) {
+      const spent = cpuMs.get(held.id);
+      if (held.state !== "running" || spent === undefined) continue;
+      const before = this.spent.get(held.id) ?? { cpuMs: 0, overMs: 0 };
+      this.spent.set(held.id, {
+        cpuMs: before.cpuMs + spent,
+        overMs: before.overMs + at - last.at,
+      });
+    }
+  }
+
+  /**
+   * A run using more memory than the line reserves for it, by its record or its
+   * request, reserves its whole request from then on, or what it uses with the
+   * margin where that is more. A reservation never comes back down while its run
+   * goes on: a run between two peaks needs its memory again (INA-42, the
+   * captain's choice over following a run's use).
+   */
+  private raiseReserves(): void {
+    const raised = new Map<string, LoadDemand>();
+    for (const held of this.held) {
+      const bytes = this.measuredMemory.get(held.id) ?? 0;
+      const reserve = reserveOf(held);
+      if (held.state !== "running" || this.exited.has(held.id) || bytes <= reserve.memoryBytes)
+        continue;
+      raised.set(held.id, {
+        cpu: reserve.cpu,
+        memoryBytes: Math.max(held.demand.memoryBytes, withMargin(bytes)),
+      });
+    }
+    if (!raised.size) return;
+    this.commit(
+      this.held.map((held): Held => {
+        const reserve = raised.get(held.id);
+        return reserve ? { ...held, reserve } : held;
+      }),
+    );
+    for (const held of this.held)
+      if (raised.has(held.id))
+        this.journal({
+          event: "raise",
+          taskId: held.taskId,
+          hold: held.id,
+          demand: held.demand,
+          ...moved(held.demand, held.reserve),
+          residentBytes: this.measuredMemory.get(held.id) ?? 0,
+        });
+  }
+
+  /** What the line reserves for a waiting run if it starts now: never more than any run can get, or it could not start. */
+  private askOf(held: Held, command: string | undefined): LoadDemand {
+    const { cpu, memoryBytes } = this.records.reserve(command, held.demand);
+    const most = this.empty();
+    if (!most) return held.demand;
+    return {
+      cpu,
+      memoryBytes: Math.min(
+        memoryBytes,
+        Math.max(held.demand.memoryBytes, this.most() ?? most.memoryBytes),
+      ),
+    };
   }
 
   /** Moves each running hold's quiet stretch on by one process table (`nextQuietStretch`). */
@@ -738,6 +859,7 @@ export class LoadLine {
             demand: held.demand,
             state: held.state,
             ahead: 0,
+            ...moved(held.demand, held.reserve),
             ...level(held),
             ...age(held),
             ...(held.admitted === undefined ? {} : { runningMs: elapsed(held.admitted) }),
@@ -775,7 +897,9 @@ export class LoadLine {
           ahead,
           ...level(held),
           reason,
-          ...(reason === "capacity" && this.room?.id === held.id ? { free: this.room.free } : {}),
+          ...(reason === "capacity" && this.room?.id === held.id
+            ? { ...moved(held.demand, this.room.reserve), free: this.room.free }
+            : {}),
           ...diskOf(held),
           ...age(held),
         };
@@ -803,11 +927,23 @@ export class LoadLine {
     for (const listener of [...this.listeners]) listener();
   }
 
+  /** The table for a claim. Its run's command is read with it, because the pass that compares the run cannot wait for a file. */
+  private async rowsFor(pid: number): Promise<ProcessReading[] | null> {
+    if (!this.options.command) return this.tableWith(pid);
+    const [rows, command] = await Promise.all([
+      this.tableWith(pid),
+      this.options.command(pid),
+      this.records.loaded,
+    ]);
+    this.commands.set(pid, command);
+    return rows;
+  }
+
   /**
    * The sampler's table when it is fresh and lists the caller; otherwise a
    * new listing, as for a wrapper born after the sampler's last reading.
    */
-  private async rowsFor(pid: number): Promise<ProcessReading[] | null> {
+  private async tableWith(pid: number): Promise<ProcessReading[] | null> {
     const table = this.table;
     const age = table ? this.now() - table.at : Number.NaN;
     if (
@@ -1039,8 +1175,12 @@ export class LoadLine {
     const remaining = this.capacity();
     const outside = this.outsideUsed();
     let running = 0;
-    // What the running runs hold together, each the larger of its declaration and its use.
+    // What the running runs hold together, each the larger of its reservation and its use.
     let reserved = 0;
+    // The most any one running run was lowered below its request. A run that needs more than
+    // its record takes its whole request back at once, so a start always leaves that much
+    // free; past one, the margin and the crew's ceiling carry the rest.
+    let lowered = 0;
     if (remaining) {
       const unused = new Map<string, number>();
       for (const held of this.held) {
@@ -1051,19 +1191,21 @@ export class LoadLine {
         running++;
         // Aggregate idle already excludes all real use. Only starts not yet
         // covered by a complete post-verification interval retain a CPU charge.
-        if (!this.covered.has(held.id)) remaining.cpu -= held.demand.cpu;
+        const reserve = reserveOf(held);
+        if (!this.covered.has(held.id)) remaining.cpu -= reserve.cpu;
         // The memory reading already lacks a running group's resident memory: add
-        // it back, then reserve the larger of declared and resident once (INF-2165).
-        // An unmeasured group reserves its declaration with nothing added back.
+        // it back, then reserve the larger of reserved and resident once (INF-2165).
+        // An unmeasured group keeps its reservation with nothing added back.
         const resident = this.measuredMemory.get(held.id) ?? 0;
-        remaining.memoryBytes += resident - Math.max(held.demand.memoryBytes, resident);
-        reserved += Math.max(held.demand.memoryBytes, resident);
-        unused.set(held.id, Math.max(0, held.demand.memoryBytes - resident));
+        remaining.memoryBytes += resident - Math.max(reserve.memoryBytes, resident);
+        reserved += Math.max(reserve.memoryBytes, resident);
+        lowered = Math.max(lowered, held.demand.memoryBytes - reserve.memoryBytes);
+        unused.set(held.id, Math.max(0, reserve.memoryBytes - resident));
       }
       // Memory a run uses outside its group, such as a model server's or GPU-only buffers,
       // is in the reading but not in its resident memory, so the line above charged it
-      // once as used and again inside the declaration (INF-7518). Growth in that outside
-      // memory since a run's admission is credited back up to its unused declaration,
+      // once as used and again inside the reservation (INF-7518). Growth in that outside
+      // memory since a run's admission is credited back up to its unused reservation,
       // newest run first, so no growth is credited twice and none from before its start.
       if (outside !== undefined) {
         let credited = 0;
@@ -1085,7 +1227,7 @@ export class LoadLine {
     let front: string | undefined;
     let frontPassing = false;
     let blocked: string | undefined;
-    let room: { id: string; free: LoadDemand } | undefined;
+    let room: typeof this.room;
     const entries: Omit<LoadJournalEntry, "at">[] = [];
     const pressure = this.observation()?.value.memory.memoryPressure;
     const priorities = this.priorities();
@@ -1094,13 +1236,13 @@ export class LoadLine {
     const order = this.ordered(priorities, holdings);
     let frontPriority = NORMAL_PRIORITY;
     let frontTask = "";
-    const compared = (): LoadDemand | null =>
+    const compared = (kept: number): LoadDemand | null =>
       remaining === null
         ? null
         : running === 0
           ? { cpu: round(remaining.cpu), memoryBytes: installed }
-          : { cpu: round(remaining.cpu), memoryBytes: Math.floor(remaining.memoryBytes) };
-    const started = new Map<string, number>();
+          : { cpu: round(remaining.cpu), memoryBytes: Math.floor(remaining.memoryBytes - kept) };
+    const started = new Map<string, Pick<Held, "admitted" | "reserve" | "command">>();
     const diskHeld = new Map<string, number>();
     const disk = this.disk.pass(this.now(), this.held);
     // Most urgent first, then least held, then in the order they joined; a running run is never in this order.
@@ -1115,11 +1257,14 @@ export class LoadLine {
           entries.push({ event: "blocked", taskId: held.taskId, hold: held.id, diskFreeBytes });
         continue;
       }
+      const command = this.commands.get(held.pid);
+      const ask = this.askOf(held, command);
+      const kept = Math.max(lowered, held.demand.memoryBytes - ask.memoryBytes);
       const measured =
         remaining !== null &&
         running > 0 &&
-        held.demand.cpu <= remaining.cpu &&
-        held.demand.memoryBytes <= remaining.memoryBytes;
+        ask.cpu <= remaining.cpu &&
+        ask.memoryBytes + kept <= remaining.memoryBytes;
       // Behind a blocked front only measured room counts: the lone-run rule is the front's.
       // Only a run of the front's own priority, whose task holds no more, passes it.
       const fits =
@@ -1136,8 +1281,9 @@ export class LoadLine {
         taskId: held.taskId,
         hold: held.id,
         demand: held.demand,
+        ...moved(held.demand, ask),
         ...(priority === NORMAL_PRIORITY ? {} : { priority }),
-        capacity: compared(),
+        capacity: compared(kept),
         ...(pressure ? { pressure } : {}),
         running,
       };
@@ -1157,6 +1303,7 @@ export class LoadLine {
           if (entry.capacity)
             room = {
               id: held.id,
+              reserve: ask,
               free: {
                 cpu: Math.max(0, entry.capacity.cpu),
                 memoryBytes: Math.max(0, entry.capacity.memoryBytes),
@@ -1180,18 +1327,23 @@ export class LoadLine {
         ...(fits && front !== undefined ? { passed: front } : {}),
       });
       if (remaining) {
-        remaining.cpu -= held.demand.cpu;
-        remaining.memoryBytes -= held.demand.memoryBytes;
+        remaining.cpu -= ask.cpu;
+        remaining.memoryBytes -= ask.memoryBytes;
       }
+      lowered = kept;
       holdings.set(held.taskId, (holdings.get(held.taskId) ?? 0) + held.demand.memoryBytes);
       running++;
       disk.start(held.taskId);
-      started.set(held.id, this.wallNow());
+      started.set(held.id, {
+        admitted: this.wallNow(),
+        reserve: ask,
+        ...(command ? { command } : {}),
+      });
     }
     this.commit(
       this.held.map((held): Held => {
-        const admitted = started.get(held.id);
-        return admitted === undefined ? held : { ...held, state: "running", admitted };
+        const start = started.get(held.id);
+        return start ? { ...held, state: "running", ...start } : held;
       }),
     );
     const now = this.now();
@@ -1229,7 +1381,7 @@ export class LoadLine {
     this.commit(
       this.held.map((held): Held => {
         if (!lapsed.includes(held)) return held;
-        const { admitted: _admitted, ...waiting } = held;
+        const { admitted: _admitted, reserve: _reserve, command: _command, ...waiting } = held;
         return { ...waiting, state: "waiting" };
       }),
     );
@@ -1237,6 +1389,7 @@ export class LoadLine {
       this.admittedAt.delete(held.id);
       this.uncollected.add(held.id);
       this.peaks.delete(held.id);
+      this.spent.delete(held.id);
       this.exited.delete(held.id);
       this.journaledExits.delete(held.id);
       this.baselines.delete(held.id);
@@ -1395,7 +1548,15 @@ export class LoadLine {
       // the cancel then finds nothing left to release: the reason stays the cancel.
       const reason = this.cancelling.has(held.id) ? CANCELLED_WHY : why;
       const peak = this.peakOf(held);
+      const usedCpu = this.usedCpu(held);
+      if (ran && held.command && peak.peakBytes && usedCpu)
+        this.records.add(held.command, {
+          cpu: usedCpu,
+          memoryBytes: peak.peakBytes,
+          ...(how === "cancelled" || peak.countedSinceRestart ? { part: true } : {}),
+        });
       this.peaks.delete(held.id);
+      this.spent.delete(held.id);
       this.restoredRunning.delete(held.id);
       this.startTold.delete(held.id);
       if (held.state === "running")
@@ -1415,7 +1576,9 @@ export class LoadLine {
         taskId: held.taskId,
         hold: held.id,
         demand: held.demand,
+        ...moved(held.demand, held.reserve),
         ...peak,
+        ...(usedCpu ? { usedCpu } : {}),
         why: held.state === "waiting" ? `it left the line: ${reason}` : reason,
       });
       const record = lineEndedOf(held, how, ran, peak, this.wallNow());
@@ -1439,6 +1602,11 @@ export class LoadLine {
     return held.state === "running" && this.restoredRunning.has(held.id)
       ? { ...peak, countedSinceRestart: true }
       : peak;
+  }
+
+  private usedCpu(held: Held): number | undefined {
+    const spent = this.spent.get(held.id);
+    return spent?.overMs ? round(spent.cpuMs / spent.overMs) : undefined;
   }
 
   /** The runs that left this line that no home has kept yet (`EndedRuns.read`). */
@@ -1500,6 +1668,18 @@ export class LoadLine {
   private wallNow(): number {
     return Math.floor((this.options.wallClock ?? Date.now)());
   }
+}
+
+/** What the line reserves for a running run: its own from its start, or its declaration where an older app saved none. */
+function reserveOf(held: Held): LoadDemand {
+  return held.reserve ?? held.demand;
+}
+
+/** The reservation, where it is not the declaration a reader already has beside it. */
+function moved(demand: LoadDemand, reserve: LoadDemand | undefined): { reserve?: LoadDemand } {
+  return !reserve || (reserve.cpu === demand.cpu && reserve.memoryBytes === demand.memoryBytes)
+    ? {}
+    : { reserve };
 }
 
 /**

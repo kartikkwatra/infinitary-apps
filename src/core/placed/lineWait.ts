@@ -127,7 +127,7 @@ export class LineWait {
       const lineRoom: LineRoom | undefined = first?.free && {
         id: first.id,
         key: keyed(first).key,
-        ask: first.demand,
+        ask: first.reserve ?? first.demand,
         free: first.free,
       };
       let running: TaskRun[] | undefined;

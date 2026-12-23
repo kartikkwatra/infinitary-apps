@@ -16094,6 +16094,24 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "reserve": {
+                            "type": "object",
+                            "properties": {
+                              "cpu": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "memoryBytes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "cpu",
+                              "memoryBytes"
+                            ]
+                          },
                           "priority": {
                             "type": "integer",
                             "minimum": 0,
@@ -190730,6 +190748,24 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "reserve": {
+                            "type": "object",
+                            "properties": {
+                              "cpu": {
+                                "type": "number",
+                                "exclusiveMinimum": 0
+                              },
+                              "memoryBytes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "cpu",
+                              "memoryBytes"
+                            ]
+                          },
                           "priority": {
                             "type": "integer",
                             "minimum": 0,
@@ -212956,6 +212992,24 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "reserve": {
+                    "type": "object",
+                    "properties": {
+                      "cpu": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      },
+                      "memoryBytes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "cpu",
+                      "memoryBytes"
+                    ]
                   },
                   "priority": {
                     "type": "integer",

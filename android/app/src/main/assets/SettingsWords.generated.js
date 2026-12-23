@@ -25835,6 +25835,13 @@ ${events}` : prompt;
     demand: loadDemandSchema,
     state: _enum(["waiting", "running"]),
     ahead: number().int().nonnegative(),
+    /**
+     * What the line reserves for it where earlier runs of its command, or its own
+     * use, moved that off its declaration (docs/heavy-runs.md, "What a run
+     * reserves"): on a running run, and on the waiting run `free` is compared
+     * with. Absent where it is the declaration, and from an older computer.
+     */
+    reserve: loadDemandSchema.optional(),
     /** Its task's priority when it is not normal (2); absent from an older computer. */
     priority: loadPrioritySchema.optional(),
     reason: _enum(["line", "capacity", "pressure", "unavailable"]).optional(),
@@ -26138,9 +26145,17 @@ ${events}` : prompt;
      */
     started: string().max(64).optional()
   });
+  const leftProgramSchema = object({
+    pid: number().int().positive(),
+    name: string().max(64),
+    started: string().max(64),
+    why: _enum(["task", "connected", "window", "kept-job", "carried-on", "unchecked", "closed"])
+  });
   const leftoversReportSchema = object({
     stops: array(stopOutcomeSchema),
     programs: array(programOutcomeSchema),
+    /** The programs of the task's own group left running on purpose, and why. */
+    left: array(leftProgramSchema).optional(),
     handedTo: string().min(1).max(64).optional(),
     handed: number().int().nonnegative().optional(),
     holders: _enum(["checked", "unsupported", "unreadable"]),

@@ -231,7 +231,7 @@ export const heavyRunWords = {
   asking: (kind: HeavyRunKind, needs = HEAVY_RUN_NEEDS[kind]) =>
     `Asking this computer's load line for ${needs.processors} processors and ${needs.memoryMib} MiB (${LOAD_COMMAND}).`,
   admitted: (kind: HeavyRunKind, needs = HEAVY_RUN_NEEDS[kind]) =>
-    `Admitted by this computer's load line; holding ${needs.processors} processors and ${needs.memoryMib} MiB until this run ends.`,
+    `Admitted by this computer's load line on a declaration of ${needs.processors} processors and ${needs.memoryMib} MiB.`,
   held: (hold: string) => `This run rides load hold ${hold}; not asking the load line.`,
   wrapped: (kind: keyof typeof SELF_PLACING_COMMAND, needs = HEAVY_RUN_NEEDS[kind]) =>
     `${SELF_PLACING_COMMAND[kind]} takes its own place in this computer's load line (${needs.processors} processors and ${needs.memoryMib} MiB at most); run it directly, without ${LOAD_COMMAND} run, whose hold it rides now and which declares more than it needs.`,

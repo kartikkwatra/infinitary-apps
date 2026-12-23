@@ -30,14 +30,14 @@ The waiting wrapper prints line facts on standard error, leaving the admitted pr
 They include `waitedMinutes`, the whole minutes since the run joined the line; the wrapper prints the whole answer again only when the rest of it changes, and otherwise one `waitedMinutes` line at each fifth minute, so a long quiet wait still says how long it has waited.
 When a run that waited starts, the wrapper prints one `state: running` line naming the whole minutes it waited, counted to its admission, before the program starts, so a crewmate reading the last line never takes a started run for one still waiting; a run admitted at its first claim prints no start line.
 When a run's program has started and then ends, however it ends, the outer wrapper prints one last line on standard error after everything the program printed: the run's peak memory as the line measured it beside its declaration, such as `peak memory 3994 MiB measured of 2048 MiB declared (summed resident memory of the run's processes, highest of 41 readings, one every 2 seconds)`.
-The line keeps each running hold's highest summed resident memory of its programs from every reading that lists its group, those outside the group included ("Programs outside the group"), and how many readings measured it; the figure is in memory only, so after a restart a run counts from its first reading, and its release entry and ended record say so (`countedSinceRestart`, "The journal").
+The line keeps each running hold's highest resident memory of its programs together from every reading that lists its group, those outside the group included ("Programs outside the group"), and how many readings measured it; the figure is in memory only, so after a restart a run counts from its first reading, and its release entry and ended record say so (`countedSinceRestart`, "The journal").
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
 When the cancel found the run's program still running, the answer's first line is `cancelled: true`, which the wrapper reads and does not print, whichever request or pass sees the group end first ("Cancelling a run").
 A run whose group the line finds ended leaves the line in that request rather than at the next pass, so the line prints the figure its release entry writes ("The journal"); a group whose program left processes running is waited for up to `PEAK_WAIT_MS` (5 seconds), then answered with its peak so far, saying the peak may still rise, that the run stays in the line until those processes end, and that `cancel` stops them.
 A run that left the line stays readable for `ENDED_KEPT_MS` (2 minutes); a failed request prints nothing, and a nested run prints none, since its outer run's end line covers it.
-The line only reports: it never resizes, warns about or refuses a declaration by its peak; the served load words say a later declaration of the same work may use it.
+The end line only reports: a peak never warns about or refuses a declaration, and the served load words say a later declaration of the same work may use it; what the line sets aside for the command's next runs follows it ("What a run reserves").
 Claim requests bypass the shell's kept-answer mechanism; the waiting wrapper is itself the shell job.
 Waiting is cheap, so a long line leaves the processors it waits for (INF-8835): the app answers a claim itself, with no command process ([AXI commands](axi-commands.md), "The command process").
 A run's first claim answers at once, so the wrapper shows where it waits.
@@ -109,29 +109,29 @@ Missing or stale readings admit nothing.
 The shared `resourceCapacity` owner retains the existing placement margins: 80 percent of observed idle processor capacity, and available memory minus the greater of 512 MiB or 10 percent of installed memory.
 With no admitted run, the first waiting request starts when its memory declaration is at most installed memory less that same memory margin, regardless of processor load or today's available memory (INF-1685 and INF-2165, direction A).
 It still needs a fresh reading with a memory figure and normal pressure.
-Where task programs run under the crew's memory ceiling, in groups of their own on Linux or in the crew job on Windows, the most is the lower of that and the crew's memory ceiling, which every task's programs share, and the room for a run beside others is never more than the ceiling less what the running runs hold, each the larger of its declaration and its use (`crewCeiling`, `src/core/crewGroups.ts`); a recorded override still passes it.
+Where task programs run under the crew's memory ceiling, in groups of their own on Linux or in the crew job on Windows, the most is the lower of that and the crew's memory ceiling, which every task's programs share, and the room for a run beside others is never more than the ceiling less what the running runs hold, each the larger of its reservation and its use (`crewCeiling`, `src/core/crewGroups.ts`); a recorded override still passes it.
 A claim that declares more memory than that, read from a fresh reading, can never start, so the line refuses it at once with words naming the most it may declare in MiB, unless a recorded override passes its task (INF-6381).
 A waiting run that can never fit, such as one saved before this rule or claimed without a fresh reading, leaves the line at the next fresh reading, and its next claim is refused.
-Further requests need 80 percent of whole-computer observed idle processors, minus the full processor declarations of admitted starts not yet covered by a qualifying aggregate interval.
+Further requests need 80 percent of whole-computer observed idle processors, minus the full processor reservations ("What a run reserves") of admitted starts not yet covered by a qualifying aggregate interval.
 There is no admitted-group CPU add-back or persistent maximum-of-declared-and-measured charge after coverage.
-Each admission spends and durably saves its startup declaration before answering, including repeated claims, observation callbacks, timer passes and reconsideration.
+Each admission spends and durably saves its reservation before answering, including repeated claims, observation callbacks, timer passes and reconsideration.
 The sampler supplies the actual aggregate CPU interval endpoints and sampler lifetime locally, independently of its process window and the callback's request-start time.
 An interval must begin strictly after the host verifies launch; a larger sample number, a reused endpoint or a process-window duration is not sufficient.
 A receipt verifies launch when the line saves it; on Windows the reading whose table first shows the program does, so the next reading, which begins where that one ended, does not cover it and the one after does.
 Duplicate, out-of-order or retired-lifetime intervals cannot advance coverage or refresh capacity.
 A new sampler lifetime requires new coverage; missing per-group CPU counters alone do not defeat trustworthy aggregate readings.
-Until coverage the full startup declaration remains, even when aggregate use already includes some startup work.
+Until coverage the full startup reservation remains, even when aggregate use already includes some startup work.
 A covered living group still counts as admitted for the no-admitted-run exception.
 Later processor bursts may slow running work; admission neither predicts them nor stops existing work.
 Memory counts each admitted run once (INF-2165).
-The available-memory reading already lacks a running group's resident memory, so the line adds that measured resident memory back to the headroom and then reserves the larger of the run's declared and resident memory.
+The available-memory reading already lacks a running group's resident memory, so the line adds that measured resident memory back to the headroom and then reserves the larger of the run's reserved and resident memory.
 Both count the run's programs outside its group too ("Programs outside the group").
 Resident memory comes from the same process-table reading and needs no processor window.
-A run with no measured memory reserves its declaration with nothing added back.
+A run with no measured memory keeps its reservation with nothing added back.
 Memory a run uses outside its own processes' resident memory, such as a model server the person runs or GPU-only buffers, is in the reading but not in the run's measurement (INF-7518).
-So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every run's programs, and credits growth in that figure back to running runs, each up to its declaration less its resident memory.
+So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every run's programs, and credits growth in that figure back to running runs, each up to its reservation less its resident memory.
 Runs take that credit newest first, each only from growth since its own start that newer runs did not take, so no growth is credited twice; without a process table there is no credit.
-Growth from programs outside the line can be taken for a run's declared memory, but never beyond the declarations of the runs running.
+Growth from programs outside the line can be taken for a run's reserved memory, but never beyond the reservations of the runs running.
 This memory starts again at a restart: a restored run's credit counts from its first reading after it.
 On Windows, a WSL 2 machine's file cache sits in its `vmmemWSL` program's working set, which Windows' available memory counts as used, so a run working inside WSL would count its memory once in that figure and again in its declaration.
 So while the line holds a run, the one memory figure (`memoryUsedBytes`) counts as available the part of that working set beyond what Linux inside uses, up to Linux's own available memory and never past installed memory; a run's real use then shows up as growth in Linux's used memory, which the growth credit above counts once.
@@ -302,10 +302,29 @@ A finished task's folder in Claude's scratch folder is a finished task's leftove
 It offers finished tasks' leftovers, recommended, and files a tool makes again, never recommended; anything else large with no established owner, the first mate's record, open tasks' files and personal files are named, never offered.
 It deletes only the captain's explicit picks, after reading each owner's status again and checking the folder is the one it measured, and then measures the free space again against the short figure.
 
+## What a run reserves
+
+A declaration is a guess made before the run, and most were well over what the run used while some were under it (INA-42).
+So the line reserves the most memory earlier runs of the same command used, plus the greater of 256 MiB and a tenth, and the run's declaration while its command has no record (`RunRecords`, `src/core/placed/runRecords.ts`).
+A record keeps a command's last 10 runs on that computer, for its 1,000 most recent commands, in `load/records.json`, and a run counts when a reading measured its memory and processors.
+One run is enough to reserve more memory than the declaration; reserving less takes two whole runs, since a run that failed at once used far less than its command needs, and a run cancelled or measured only since a restart never counts as whole.
+A record lowers a run's processors the same way, by the highest average an earlier run used plus the greater of a quarter processor and a tenth, but never raises them: too few processors slow a run and never fail it, while a raised request waits first in line for processors that are rarely free together.
+A reservation never goes above the most one run can get, and what the line refuses is judged by the declaration alone.
+A run that goes past its reservation takes its whole declaration, or what it uses plus the margin where that is more, from that reading on.
+A reservation is never lowered while its run goes on, since a run between two peaks needs its memory again.
+Every start leaves free the most any one running run was lowered by, its own lowering included, so one run can take its declaration back without passing the room.
+When several runs pass their records at once, each takes its declaration back, the room falls to nothing and no run starts beside them until one ends; they grow into the margin above and, where task programs run under it, are held at the crew's ceiling, which keeps memory for the app and the desktop.
+A lone run starts whatever its record says, and the order runs start in still goes by declarations.
+The command is its program and arguments, its folder within the working copy and its project, so another task's run of it in another worktree counts; a command that names different files is another command.
+The line saves a digest of it and no word of it.
+Records need a program's arguments, which only Linux gives without another listing, so runs on other systems reserve what they declare.
+`infinitary-load-axi`'s listing, the wrapper's wait and the journal give a run's reservation as `reserve` where it is not the declaration.
+
 ## Programs outside the group
 
 A build daemon, a test browser or a detached test server leaves its run's process group, yet its memory is the run's: a real Kotlin build held 2.5 GiB while its group held 0.3 (INA-38).
-So each process-table reading gives a run its group's programs and every program one of them started, at any depth, whatever group it moved to (`RunPrograms`, `src/core/placed/runPrograms.ts`).
+Each program's own memory counts in full, and the files and shared memory the programs map together count once, as the largest one program maps, on Linux, where the kernel tells them apart: a test browser's two dozen processes map the same files, and their plain sum reads about twice what they take (INA-42).
+Each process-table reading gives a run its group's programs and every program one of them started, at any depth, whatever group it moved to (`RunPrograms`, `src/core/placed/runPrograms.ts`).
 A program stays its run's until it ends or the run leaves the line, by its number and birth stamp, since a daemon loses its parent when the build that started it exits.
 On Linux with crew groups on, a run also has what it works through but did not start (`usedServers`, `src/core/placed/runServers.ts`), read from established connections as a task's close reads them ([Leftover programs](leftover-programs.md)): a program in any task's group that one of the run's programs connected to, such as a warm Gradle daemon, and that program's own children and servers.
 The person's own services and the app are in no task's group and never count, and neither does a program the run descends from, such as its crewmate's client.
@@ -373,8 +392,8 @@ It is additive: a hold saved without one takes the time the line first reads it 
 Only that join-time save is best-effort: when it fails, the restored holds still show and the time is saved with the line's next change, while a failure to save any change to the holds themselves still stops the line as before.
 It writes before answering admission and refuses admissions when its saved state cannot be read or written.
 A failed declaration store leaves independent measured Use available and marks last-known declarations unavailable, never ended.
-It stores no command, arguments, environment or credentials.
-A hold without verified launch evidence, such as one older code saved, keeps its processor declaration until the group ends; on Windows a hold restored running takes its launch from the table as a new one does, from a program born after its saved admission ("On Windows").
+It stores no command, arguments, environment or credentials, only the digest that names the command's record (`command`) and, on a running run, what the line reserves for it (`reserve`), which older code ignores and reserves the declaration.
+A hold without verified launch evidence, such as one older code saved, keeps its processor reservation until the group ends; on Windows a hold restored running takes its launch from the table as a new one does, from a program born after its saved admission ("On Windows").
 Restored verified launches retain their startup charge until a current-lifetime interval covers the restart boundary; saved monotonic times are never compared across restarts.
 Older code ignores the additive launch field and restores the full declaration conservatively.
 Disposal ends observation, not running work, and leaves the saved reservations for restart reconciliation.
@@ -501,7 +520,7 @@ A failed or slow read, or a `MemTotal` not below installed memory (a WSL 1 distr
 
 Beside its saved holds the line appends one JSON line per event to `load/journal.jsonl`, with the wall-clock time, task id, hold and declaration.
 Each line about a run whose task priority is not normal names it (`priority`).
-It records a run joining the line and how many runs wait ahead of it, each admission with the capacity it compared against and its basis (measured capacity, installed memory for a lone run, or a recorded override) and, for a run that passed the first in line, that run's hold, a blocked front with that capacity and which passing rule applied (`window` while smaller runs may pass, `closed` after `PASSING_WINDOW_MS`) or a null capacity and the pressure level, an admission that lapsed uncollected, a program that exited with its leftovers' resident memory and its peak so far, each release and why, a running run's release with its peak (`peakBytes` and `readings`, or `readings: 0` when no reading measured it), and each refused claim and its words.
+It records a run joining the line and how many runs wait ahead of it, each admission with the capacity it compared against and its basis (measured capacity, installed memory for a lone run, or a recorded override) and, for a run that passed the first in line, that run's hold, a blocked front with that capacity and which passing rule applied (`window` while smaller runs may pass, `closed` after `PASSING_WINDOW_MS`) or a null capacity and the pressure level, an admission that lapsed uncollected, a running run that passed its reservation with the one it holds from then on (`raise`), a program that exited with its leftovers' resident memory and its peak so far, each release and why, a running run's release with its peak (`peakBytes` and `readings`, or `readings: 0` when no reading measured it, and `usedCpu`, the processors it averaged), and each refused claim and its words.
 A running run's exit and release entries add `countedSinceRestart: true` when the app restarted while it ran: its peak and readings then count only the readings since, so `readings: 0` there means the restart came after its last reading, not that nothing ever measured it.
 A blocked front is written when the front, its reason or its passing rule changes, not on every two-second pass.
 A run the disk holds is written once when its hold begins, with its disk's free bytes (`diskFreeBytes`).

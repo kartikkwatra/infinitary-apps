@@ -28,6 +28,13 @@ export const loadRunSchema = z.object({
   demand: loadDemandSchema,
   state: z.enum(["waiting", "running"]),
   ahead: z.number().int().nonnegative(),
+  /**
+   * What the line reserves for it where earlier runs of its command, or its own
+   * use, moved that off its declaration (docs/heavy-runs.md, "What a run
+   * reserves"): on a running run, and on the waiting run `free` is compared
+   * with. Absent where it is the declaration, and from an older computer.
+   */
+  reserve: loadDemandSchema.optional(),
   /** Its task's priority when it is not normal (2); absent from an older computer. */
   priority: loadPrioritySchema.optional(),
   reason: z.enum(["line", "capacity", "pressure", "unavailable"]).optional(),
