@@ -197,9 +197,7 @@ export async function testWorkflow(
     const triggers = triggersOf(text);
     if (!text.includes(PROJECT_GITHUB_RUNS_PATH) || !triggers?.has("workflow_dispatch")) continue;
     // The first input takes the run's name.
-    const [input] = Object.keys(
-      record(record(triggers.get("workflow_dispatch"))?.inputs) ?? {},
-    );
+    const [input] = Object.keys(record(record(triggers.get("workflow_dispatch"))?.inputs) ?? {});
     const limits = [...text.matchAll(/^\s*timeout-minutes:\s*(\d+)/gm)].map((one) =>
       Number(one[1]),
     );

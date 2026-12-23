@@ -34,7 +34,10 @@ describe("startsOnRunBranch", () => {
   });
 
   it.each([
-    ["a manual dispatch", "on:\n  workflow_dispatch:\n    inputs:\n      test:\n        type: string"],
+    [
+      "a manual dispatch",
+      "on:\n  workflow_dispatch:\n    inputs:\n      test:\n        type: string",
+    ],
     ["a push to named branches", "on:\n  push:\n    branches: [main, release]"],
     ["a push of tags alone", 'on:\n  push:\n    tags: ["v*"]'],
     ["a pull request and a schedule", 'on:\n  pull_request:\n  schedule:\n    - cron: "0 3 * * *"'],

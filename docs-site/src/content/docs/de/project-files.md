@@ -17,7 +17,7 @@ source:
   "#what-stays-in-settings":
     "7f09783d1a143859"
   "#run-waiting-tests-on-github":
-    "5f8db939d932832c"
+    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":

@@ -429,6 +429,7 @@ export class GithubRuns {
     const copy = await snapshotCommit(listed.top, listed.sources);
     if ("outside" in copy) {
       const [first, ...more] = copy.outside;
+      // i18n-exempt: served to the crewmate by the load command
       const others = more.length ? ` and ${more.length} more` : "";
       // i18n-exempt: served to the crewmate by the load command
       candidate.why = `new, uncommitted files are outside the folders ${PROJECT_GITHUB_RUNS_PATH} lists as sources (${JSON.stringify(first)}${others}); commit them or list their folder`;
@@ -510,6 +511,7 @@ export class GithubRuns {
       return;
     }
     if (record.phase === "done") return;
+    // i18n-exempt: served to the crewmate by the load command
     if (!repo) throw new Error("the project's GitHub sign-in is gone");
     const { workflows } = repo.forge;
     const run =
