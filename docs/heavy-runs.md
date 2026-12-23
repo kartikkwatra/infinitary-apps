@@ -30,7 +30,7 @@ The waiting wrapper prints line facts on standard error, leaving the admitted pr
 They include `waitedMinutes`, the whole minutes since the run joined the line; the wrapper prints the whole answer again only when the rest of it changes, and otherwise one `waitedMinutes` line at each fifth minute, so a long quiet wait still says how long it has waited.
 When a run that waited starts, the wrapper prints one `state: running` line naming the whole minutes it waited, counted to its admission, before the program starts, so a crewmate reading the last line never takes a started run for one still waiting; a run admitted at its first claim prints no start line.
 When a run's program has started and then ends, however it ends, the outer wrapper prints one last line on standard error after everything the program printed: the run's peak memory as the line measured it beside its declaration, such as `peak memory 3994 MiB measured of 2048 MiB declared (summed resident memory of the run's processes, highest of 41 readings, one every 2 seconds)`.
-The line keeps each running hold's highest summed resident memory from every reading that lists its group, the same figure measured Use counts, and how many readings measured it; the figure is in memory only, so after a restart a run counts from its first reading, and its release entry and ended record say so (`countedSinceRestart`, "The journal").
+The line keeps each running hold's highest summed resident memory of its programs from every reading that lists its group, those outside the group included ("Programs outside the group"), and how many readings measured it; the figure is in memory only, so after a restart a run counts from its first reading, and its release entry and ended record say so (`countedSinceRestart`, "The journal").
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
@@ -125,10 +125,11 @@ A covered living group still counts as admitted for the no-admitted-run exceptio
 Later processor bursts may slow running work; admission neither predicts them nor stops existing work.
 Memory counts each admitted run once (INF-2165).
 The available-memory reading already lacks a running group's resident memory, so the line adds that measured resident memory back to the headroom and then reserves the larger of the run's declared and resident memory.
+Both count the run's programs outside its group too ("Programs outside the group").
 Resident memory comes from the same process-table reading and needs no processor window.
 A run with no measured memory reserves its declaration with nothing added back.
-Memory a run uses outside its own processes' resident memory, such as a local model server running in another process group or GPU-only buffers, is in the reading but not in the group's measurement (INF-7518).
-So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every held group, and credits growth in that figure back to running runs, each up to its declaration less its resident memory.
+Memory a run uses outside its own processes' resident memory, such as a model server the person runs or GPU-only buffers, is in the reading but not in the run's measurement (INF-7518).
+So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every run's programs, and credits growth in that figure back to running runs, each up to its declaration less its resident memory.
 Runs take that credit newest first, each only from growth since its own start that newer runs did not take, so no growth is credited twice; without a process table there is no credit.
 Growth from programs outside the line can be taken for a run's declared memory, but never beyond the declarations of the runs running.
 This memory starts again at a restart: a restored run's credit counts from its first reading after it.
@@ -301,6 +302,23 @@ A finished task's folder in Claude's scratch folder is a finished task's leftove
 It offers finished tasks' leftovers, recommended, and files a tool makes again, never recommended; anything else large with no established owner, the first mate's record, open tasks' files and personal files are named, never offered.
 It deletes only the captain's explicit picks, after reading each owner's status again and checking the folder is the one it measured, and then measures the free space again against the short figure.
 
+## Programs outside the group
+
+A build daemon, a test browser or a detached test server leaves its run's process group, yet its memory is the run's: a real Kotlin build held 2.5 GiB while its group held 0.3 (INA-38).
+So each process-table reading gives a run its group's programs and every program one of them started, at any depth, whatever group it moved to (`RunPrograms`, `src/core/placed/runPrograms.ts`).
+A program stays its run's until it ends or the run leaves the line, by its number and birth stamp, since a daemon loses its parent when the build that started it exits.
+On Linux with crew groups on, a run also has what it works through but did not start (`usedServers`, `src/core/placed/runServers.ts`), read from established connections as a task's close reads them ([Leftover programs](leftover-programs.md)): a program in any task's group that one of the run's programs connected to, such as a warm Gradle daemon, and that program's own children and servers.
+The person's own services and the app are in no task's group and never count, and neither does a program the run descends from, such as its crewmate's client.
+A container counts whole when one of the run's programs is connected into it and all of its programs began after the run was admitted, so an older container never does.
+Its programs are found by the connection when they run as the same user, and by the port `docker ps` lists as published when they do not; a container of another user's programs that shares the computer's network, or that nothing in the run connects to, is not found.
+Connections are read at each of a run's first four readings and then every 10 seconds.
+The line's reservation counts a program two runs share once, for the run that joined first and for the other once that one leaves; each run's own peak includes it, so either peak sizes that run alone.
+A Kotlin daemon two builds share calls back to both builds' Gradle daemons, so a run never follows a connection to a program nearer another run than the caller is to it.
+A daemon whose runs have all left the line is plain used memory, and never growth the credit above hands to another run.
+A program that lost its parent between two readings and that nothing in the run connects to is not found, nor is one a system service starts.
+On other systems only programs a run started count.
+A quiet run is still judged by its group's processor time alone ("A quiet run").
+
 ## A quiet run
 
 A running run whose processes use almost no processor for 10 minutes while another run waits in its line wakes its task's crewmate once (INF-11418, the captain's "the stuck-run wake").
@@ -361,7 +379,7 @@ Restored verified launches retain their startup charge until a current-lifetime 
 Older code ignores the additive launch field and restores the full declaration conservatively.
 Disposal ends observation, not running work, and leaves the saved reservations for restart reconciliation.
 
-Processes that escape the group, including work a system service starts, cannot be contained or attributed by a process-group reservation.
+Processes that escape the group are measured with the run ("Programs outside the group") but not contained: a cancel's signals reach the group alone.
 The caller includes that work's needs in its declaration and keeps the wrapped run alive until it finishes.
 This project's local virtual Macs borrow a virtual place through `borrow-virtual-mac` instead (`docs/testing.md`, "A virtual Mac as a runner").
 Their phone and journey gates reuse `BORROWED_PLACE` and do not ask this load line; the virtual Mac appears here only as measured load.

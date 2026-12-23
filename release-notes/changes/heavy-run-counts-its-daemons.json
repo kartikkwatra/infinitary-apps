@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-run-counts-its-daemons",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A heavy run's memory includes its build daemons and test browsers",
+      "body": "The memory measured for a heavy run now includes what it starts outside its own process group, such as a Gradle daemon, a test browser or a detached server. On Linux it also includes a warm daemon the run reuses and a container it started. A daemon two runs share is reserved once.",
+      "noPicture": "It changes a number the crew reads, with no new view.",
+      "noDocsSite": "No docs page describes how a heavy run's memory is measured.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
