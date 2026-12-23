@@ -15,6 +15,7 @@ const FILES = {
   rule: "docs-site/public/schemas/project-rule.schema.json",
   settings: "docs-site/public/schemas/project-settings.schema.json",
   runbook: "docs-site/public/schemas/project-runbook.schema.json",
+  githubRuns: "docs-site/public/schemas/project-github-runs.schema.json",
 } as const;
 const runner = await openModuleRunner();
 try {

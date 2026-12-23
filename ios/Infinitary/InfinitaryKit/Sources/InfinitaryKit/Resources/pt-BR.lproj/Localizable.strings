@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "A mesclagem deixa de exigir verificações nas solicitações de pull deste repositório.";
 "projectFilesMergeChecksOn" = "A mesclagem passa a exigir verificações nas solicitações de pull deste repositório.";
 "projectFilesMergeChecksRemoved" = "A mesclagem devolve Exigir verificações nas solicitações de pull ao valor salvo no app.";
+"projectFilesMergeGithubRuns" = "A mesclagem muda quais testes podem ir para o GitHub.";
 "projectFilesMergeOther" = "Mesclar altera %1$@, que o app não lê.";
 "projectFilesMergePanelAdd" = "Mesclar adiciona o painel %1$@ a %2$@, desativado.";
 "projectFilesMergePanelAddHere" = "Mesclar adiciona o painel %1$@ a este projeto, desativado.";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "Triar eventos de automações";
 "settingsDecisionUseEventScreenReads" = "Quando uma automação tem uma condição Somente se, os eventos que claramente não a cumprem não passam pelo seu imediato e ficam listados no histórico da automação. Para isso, lê o resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição da automação.";
 "settingsDecisionUseEventScreenShared" = "O resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição Somente se da automação vão para o modelo que responde às decisões.";
+"settingsDecisionUseGithubRunsName" = "Executar no GitHub os testes em espera";
+"settingsDecisionUseGithubRunsReads" = "Quando um teste listado pelo seu projeto espera 2 minutos na fila deste computador, ele roda no GitHub se o resultado sair mais cedo. Lê o nome do teste, a espera, as execuções à frente e os tempos habituais, nunca código nem comandos.";
 "settingsDecisionUseInsideJobChoice" = "Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.";
 "settingsDecisionUseInsideJobCost" = "Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.";
 "settingsDecisionUseInsideJobName" = "Triar pedidos de aprovação";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "esperar por ele se estiver ocupado";
 "settingsDecisionsAnswerEventMatch" = "pode ser o que ela espera";
 "settingsDecisionsAnswerEventUnrelated" = "claramente sem relação";
+"settingsDecisionsAnswerGithubRunsGithub" = "executar no GitHub";
+"settingsDecisionsAnswerGithubRunsHere" = "manter aqui";
 "settingsDecisionsAnswerJobInside" = "dentro do trabalho permitido";
 "settingsDecisionsAnswerJobOutside" = "fora do trabalho permitido";
 "settingsDecisionsAnswerOpeningSays" = "o começo diz o que significa";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "%1$@ está reiniciando";
 "taskStatusComputerUpdating" = "%1$@ está atualizando";
 "taskStatusFirstmateOnStart" = "Seu imediato faz quando você pressiona Iniciar";
+"taskStatusGithubMinutes" = "%1$@ min no GitHub";
 "taskStatusLineWait" = "%3$@ min · %1$@ GB pedidos, %2$@ GB livres";
 "taskStatusLineWaitAsked" = "%2$@ min · %1$@ GB pedidos";
+"taskStatusRunningOnGithub" = "Rodando no GitHub";
 "taskStatusStepBackOnAnyTag" = "O cartão aparece quando uma tag contiver o trabalho";
 "taskStatusStepBackOnEvent" = "O cartão aparece depois de %1$@";
 "taskStatusStepBackOnTag" = "O cartão aparece quando uma tag que corresponda a %1$@ contiver o trabalho";

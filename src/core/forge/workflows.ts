@@ -53,6 +53,9 @@ export type WorkflowJobLine = {
   failedAt: string | null;
   /** GitLab names allowed failures; GitHub's jobs API supplies no equivalent flag. */
   allowedToFail?: boolean;
+  /** When the job started on its machine and ended, epoch ms, where the host gives them. */
+  startedAt?: number;
+  finishedAt?: number;
 };
 
 /**
@@ -76,6 +79,20 @@ export const WORKFLOW_JOBS_PER_PAGE = 100;
  * archive, which `github_read` never follows; neither is JSON. Listing
  * runs and artifacts is `github_read`'s job. A named run's jobs are `jobs`.
  */
+/**
+ * Starting and stopping a run the app asked for (docs/heavy-runs.md, "Running
+ * on GitHub"); only GitHub has it.
+ */
+export interface ForgeWorkflowDispatch {
+  /** Starts `file` (a name under `.github/workflows`) on `ref`. */
+  dispatch(file: string, ref: string, inputs?: Record<string, string>): Promise<void>;
+  /** The newest run dispatched on `branch`. */
+  runOnBranch(branch: string): Promise<WorkflowRun | undefined>;
+  /** Asks the host to stop a run; a finished one is left as it is. */
+  cancel(runId: number): Promise<void>;
+  artifacts(runId: number): Promise<WorkflowArtifact[]>;
+}
+
 export interface ForgeWorkflows {
   run(id: number): Promise<WorkflowRun>;
   /** Latest-attempt jobs: GitHub `?filter=latest`, GitLab's list with retried jobs left out. */

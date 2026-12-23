@@ -4956,6 +4956,7 @@
     <string name="projectFilesMergeChecksOff">La fusion cesse d’exiger les vérifications des demandes de tirage pour ce dépôt.</string>
     <string name="projectFilesMergeChecksOn">La fusion exige les vérifications des demandes de tirage pour ce dépôt.</string>
     <string name="projectFilesMergeChecksRemoved">La fusion rend à « Exiger les vérifications des demandes de tirage » la valeur enregistrée dans l’app.</string>
+    <string name="projectFilesMergeGithubRuns">La fusion change les tests qui peuvent aller sur GitHub.</string>
     <string name="projectFilesMergeOther">La fusion modifie %1$s, que l\'app ne lit pas.</string>
     <string name="projectFilesMergePanelAdd">La fusion ajoute le panneau %1$s à %2$s, désactivé.</string>
     <string name="projectFilesMergePanelAddHere">La fusion ajoute le panneau %1$s à ce projet, désactivé.</string>
@@ -6118,6 +6119,8 @@
     <string name="settingsDecisionUseEventScreenName">Filtrer les événements des automatisations</string>
     <string name="settingsDecisionUseEventScreenReads">Quand une automatisation a une condition Seulement si, les événements qui ne la remplissent clairement pas ne passent pas par votre second et sont listés dans l’historique de l’automatisation. Pour cela, il lit le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition de l’automatisation.</string>
     <string name="settingsDecisionUseEventScreenShared">Le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition Seulement si de l’automatisation vont au modèle qui répond aux décisions.</string>
+    <string name="settingsDecisionUseGithubRunsName">Exécuter sur GitHub les tests en attente</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quand un test listé par votre projet attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute sur GitHub si le résultat doit arriver plus tôt. Sont lus le nom du test, l’attente, les exécutions devant lui et les durées habituelles, jamais de code ni de commandes.</string>
     <string name="settingsDecisionUseInsideJobChoice">Seule une demande qui fait clairement partie de ce travail s’exécute sans votre réponse, une fois, et l’historique de la tâche la mentionne. Les suppressions, les réglages d’un projet et tout ce qui est incertain vous sont toujours demandés. Vous pouvez désactiver ceci à tout moment.</string>
     <string name="settingsDecisionUseInsideJobCost">Pour chaque demande qui attendrait sinon votre réponse, au plus une courte question par travail que vous avez autorisé à cette tâche, le tout en 15 secondes. Si le modèle de décision choisi ne peut pas répondre, l’un de vos propres modèles peut répondre à sa place. Si vos propres modèles répondent, chaque question prend quelques secondes et un peu de l’allocation de votre forfait.</string>
     <string name="settingsDecisionUseInsideJobName">Filtrer les demandes d’approbation</string>
@@ -6154,6 +6157,8 @@
     <string name="settingsDecisionsAnswerComputerWait">l’attendre s’il est occupé</string>
     <string name="settingsDecisionsAnswerEventMatch">peut-être ce qu’elle attend</string>
     <string name="settingsDecisionsAnswerEventUnrelated">clairement sans rapport</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">l’exécuter sur GitHub</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">le garder ici</string>
     <string name="settingsDecisionsAnswerJobInside">dans le travail autorisé</string>
     <string name="settingsDecisionsAnswerJobOutside">hors du travail autorisé</string>
     <string name="settingsDecisionsAnswerOpeningSays">le début dit ce qu’elle signifie</string>
@@ -9163,8 +9168,10 @@
     <string name="taskStatusComputerRestarting">Redémarrage en cours : %1$s</string>
     <string name="taskStatusComputerUpdating">Mise à jour en cours : %1$s</string>
     <string name="taskStatusFirstmateOnStart">Votre second s’en charge quand vous appuyez sur Démarrer</string>
+    <string name="taskStatusGithubMinutes">%1$s min sur GitHub</string>
     <string name="taskStatusLineWait">%3$s min · %1$s Go demandés, %2$s Go libres</string>
     <string name="taskStatusLineWaitAsked">%2$s min · %1$s Go demandés</string>
+    <string name="taskStatusRunningOnGithub">En cours sur GitHub</string>
     <string name="taskStatusStepBackOnAnyTag">Sa carte apparaît quand un tag contient son travail</string>
     <string name="taskStatusStepBackOnEvent">Sa carte apparaît après %1$s</string>
     <string name="taskStatusStepBackOnTag">Sa carte apparaît quand un tag correspondant à %1$s contient son travail</string>

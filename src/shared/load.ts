@@ -66,6 +66,14 @@ export const loadRunSchema = z.object({
    */
   quietMs: z.number().int().nonnegative().optional(),
   /**
+   * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
+   * GitHub"): how long ago its GitHub machine started, and `done` once its
+   * result is ready. It keeps its place, and the line starts other runs past it.
+   */
+  onGithub: z
+    .object({ sinceMs: z.number().int().nonnegative(), done: z.literal(true).optional() })
+    .optional(),
+  /**
    * A running run whose program has ended while processes it left live on in its
    * group, keeping it in the line: how many the newest process table listed. Its
    * reservation is then only what they use, and its task's cancel stops them.
@@ -129,8 +137,14 @@ export function loadRunsKey(runs: readonly LoadRun[]): string {
         quietMs: _quiet,
         free: _free,
         diskFreeBytes,
+        onGithub,
         ...run
-      }) => (diskFreeBytes === undefined ? run : { ...run, diskHeld: true }),
+      }) => ({
+        ...run,
+        ...(diskFreeBytes === undefined ? {} : { diskHeld: true }),
+        // Its minutes are an age; only going to GitHub and its end are news.
+        ...(onGithub ? { onGithub: onGithub.done ? "done" : "running" } : {}),
+      }),
     ),
   );
 }
@@ -267,6 +281,10 @@ export function loadRunWords(run: LoadRun, computer: string): string {
     return run.processesLeft
       ? `${m.uiTaskResourceRunProgramEnded({ computer, processes: run.processesLeft })} · ${demand}`
       : `Running on ${computer} · ${demand}`;
+  if (run.onGithub)
+    return `${m.taskStatusRunningOnGithub()} · ${m.taskStatusGithubMinutes({
+      minutes: formatNumber(Math.floor(run.onGithub.sinceMs / 60_000)),
+    })}`;
   const reason =
     run.diskFreeBytes !== undefined
       ? m.uiTaskResourceRunDisk({ space: gigabytes(run.diskFreeBytes) })

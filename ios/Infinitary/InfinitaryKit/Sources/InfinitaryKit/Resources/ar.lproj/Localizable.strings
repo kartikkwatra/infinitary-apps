@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "الدمج يوقف طلب فحوصات طلبات السحب لهذا المستودع.";
 "projectFilesMergeChecksOn" = "الدمج يفعّل طلب فحوصات طلبات السحب لهذا المستودع.";
 "projectFilesMergeChecksRemoved" = "الدمج يعيد «طلب فحوصات طلبات السحب» إلى القيمة المحفوظة في التطبيق.";
+"projectFilesMergeGithubRuns" = "يغيّر الدمج تشغيلات الاختبار التي يجوز إرسالها إلى GitHub.";
 "projectFilesMergeOther" = "الدمج يغيّر %1$@، ولا يقرؤه التطبيق.";
 "projectFilesMergePanelAdd" = "الدمج يضيف اللوحة %1$@ إلى %2$@ وهي متوقفة.";
 "projectFilesMergePanelAddHere" = "الدمج يضيف اللوحة %1$@ إلى هذا المشروع وهي متوقفة.";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "فحص أحداث الأتمتة";
 "settingsDecisionUseEventScreenReads" = "حين تحدد أتمتة شرط «فقط إذا»، تتخطى الأحداث التي لا تحققه بوضوح نائب القبطان وتُدرج في سجل تلك الأتمتة. ويقرأ لذلك ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط الأتمتة.";
 "settingsDecisionUseEventScreenShared" = "يذهب ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط «فقط إذا» في الأتمتة، إلى النموذج الذي يجيب عن القرارات.";
+"settingsDecisionUseGithubRunsName" = "تشغيل الاختبارات المنتظرة على GitHub";
+"settingsDecisionUseGithubRunsReads" = "عندما ينتظر تشغيل اختبار مدرج في مشروعك دقيقتين في طابور هذا الكمبيوتر، يعمل على GitHub إن كانت النتيجة ستعود أسرع. يقرأ اسم الاختبار ومدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة، ولا يقرأ الشيفرة أو الأوامر أبدًا.";
 "settingsDecisionUseInsideJobChoice" = "لا يعمل دون ردك إلا طلب جزء من ذلك العمل بوضوح، ومرة واحدة، ويذكره سجل المهمة. وتبقى عمليات الحذف وإعدادات المشروع وكل ما هو غير مؤكد تسألك. يمكنك إيقاف هذا في أي وقت.";
 "settingsDecisionUseInsideJobCost" = "لكل طلب كان سينتظر ردك، سؤال قصير واحد على الأكثر عن كل مهمة سمحت بها لتلك المهمة، وكلها خلال 15 ثانية. وإن لم يستطع نموذج القرارات المختار أن يجيب، فقد يجيب أحد نماذجك بدلًا منه. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.";
 "settingsDecisionUseInsideJobName" = "فحص طلبات الموافقة";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "انتظاره إن كان مشغولًا";
 "settingsDecisionsAnswerEventMatch" = "قد يكون ما تنتظره";
 "settingsDecisionsAnswerEventUnrelated" = "لا علاقة له بوضوح";
+"settingsDecisionsAnswerGithubRunsGithub" = "تشغيله على GitHub";
+"settingsDecisionsAnswerGithubRunsHere" = "إبقاؤه هنا";
 "settingsDecisionsAnswerJobInside" = "ضمن العمل المسموح به";
 "settingsDecisionsAnswerJobOutside" = "خارج العمل المسموح به";
 "settingsDecisionsAnswerOpeningSays" = "البداية تقول ما تعنيه";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "%1$@ قيد إعادة التشغيل";
 "taskStatusComputerUpdating" = "%1$@ قيد التحديث";
 "taskStatusFirstmateOnStart" = "يتولاها نائب القبطان عندما تضغط على بدء";
+"taskStatusGithubMinutes" = "%1$@ د على GitHub";
 "taskStatusLineWait" = "%3$@ د · المطلوب %1$@ غيغابايت، المتاح %2$@ غيغابايت";
 "taskStatusLineWaitAsked" = "%2$@ د · المطلوب %1$@ غيغابايت";
+"taskStatusRunningOnGithub" = "يعمل على GitHub";
 "taskStatusStepBackOnAnyTag" = "تظهر بطاقتها عندما يتضمن وسم عملها";
 "taskStatusStepBackOnEvent" = "تظهر بطاقتها بعد %1$@";
 "taskStatusStepBackOnTag" = "تظهر بطاقتها عندما يتضمن وسم يطابق %1$@ عملها";

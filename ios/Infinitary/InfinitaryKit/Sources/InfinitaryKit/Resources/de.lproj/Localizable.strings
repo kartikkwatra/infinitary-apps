@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "Das Zusammenführen hebt die Pflicht zu Überprüfungen für Pull Requests in diesem Repository auf.";
 "projectFilesMergeChecksOn" = "Das Zusammenführen macht Überprüfungen für Pull Requests in diesem Repository zur Pflicht.";
 "projectFilesMergeChecksRemoved" = "Das Zusammenführen setzt „Überprüfungen für Pull Requests verlangen“ auf den in der App gespeicherten Wert zurück.";
+"projectFilesMergeGithubRuns" = "Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.";
 "projectFilesMergeOther" = "Das Zusammenführen ändert %1$@, das die App nicht liest.";
 "projectFilesMergePanelAdd" = "Das Zusammenführen fügt %2$@ das Panel %1$@ hinzu, ausgeschaltet.";
 "projectFilesMergePanelAddHere" = "Das Zusammenführen fügt diesem Projekt das Panel %1$@ hinzu, ausgeschaltet.";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "Automatisierungsereignisse prüfen";
 "settingsDecisionUseEventScreenReads" = "Wenn eine Automatisierung eine Nur-wenn-Bedingung hat, gehen Ereignisse, die sie eindeutig nicht erfüllen, an deinem ersten Offizier vorbei und stehen im Verlauf der Automatisierung. Gelesen werden die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Bedingung der Automatisierung.";
 "settingsDecisionUseEventScreenShared" = "Die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Nur-wenn-Bedingung der Automatisierung gehen an das Modell, das Entscheidungen beantwortet.";
+"settingsDecisionUseGithubRunsName" = "Wartende Tests auf GitHub ausführen";
+"settingsDecisionUseGithubRunsReads" = "Wenn ein in deinem Projekt aufgeführter Testlauf 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er auf GitHub, falls das Ergebnis dort früher da wäre. Gelesen werden Testname, Wartezeit, Läufe davor und übliche Zeiten, nie Code oder Befehle.";
 "settingsDecisionUseInsideJobChoice" = "Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.";
 "settingsDecisionUseInsideJobCost" = "Für jede Anfrage, die sonst auf deine Antwort warten würde, höchstens eine kurze Frage pro Auftrag, den du dieser Aufgabe erlaubt hast, alle zusammen innerhalb von 15 Sekunden. Kann das gewählte Entscheidungsmodell nicht antworten, antwortet stattdessen vielleicht eines deiner eigenen Modelle. Wenn deine eigenen Modelle antworten, dauert jede Frage ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.";
 "settingsDecisionUseInsideJobName" = "Freigabeanfragen prüfen";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "warten, wenn er ausgelastet ist";
 "settingsDecisionsAnswerEventMatch" = "vielleicht das Erwartete";
 "settingsDecisionsAnswerEventUnrelated" = "eindeutig unpassend";
+"settingsDecisionsAnswerGithubRunsGithub" = "auf GitHub ausführen";
+"settingsDecisionsAnswerGithubRunsHere" = "hier lassen";
 "settingsDecisionsAnswerJobInside" = "gehört zum erlaubten Auftrag";
 "settingsDecisionsAnswerJobOutside" = "außerhalb des erlaubten Auftrags";
 "settingsDecisionsAnswerOpeningSays" = "Anfang sagt, was es bedeutet";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "Wird neu gestartet: %1$@";
 "taskStatusComputerUpdating" = "Wird aktualisiert: %1$@";
 "taskStatusFirstmateOnStart" = "Dein erster Offizier erledigt sie, wenn du auf Starten drückst";
+"taskStatusGithubMinutes" = "%1$@ Min. auf GitHub";
 "taskStatusLineWait" = "%3$@ Min. · %1$@ GB angefragt, %2$@ GB frei";
 "taskStatusLineWaitAsked" = "%2$@ Min. · %1$@ GB angefragt";
+"taskStatusRunningOnGithub" = "Läuft auf GitHub";
 "taskStatusStepBackOnAnyTag" = "Ihre Karte erscheint, sobald ein Tag ihre Arbeit enthält";
 "taskStatusStepBackOnEvent" = "Ihre Karte erscheint nach %1$@";
 "taskStatusStepBackOnTag" = "Ihre Karte erscheint, sobald ein Tag passend zu %1$@ ihre Arbeit enthält";

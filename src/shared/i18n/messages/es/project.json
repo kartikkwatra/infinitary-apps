@@ -28,6 +28,7 @@
   "projectFilesMergeChecksOff": "Al fusionar, este repositorio deja de exigir comprobaciones en las solicitudes de incorporación de cambios.",
   "projectFilesMergeChecksOn": "Al fusionar, este repositorio exige comprobaciones en las solicitudes de incorporación de cambios.",
   "projectFilesMergeChecksRemoved": "Al fusionar, Exigir comprobaciones en las solicitudes de incorporación de cambios vuelve al valor guardado en la app.",
+  "projectFilesMergeGithubRuns": "La fusión cambia qué pruebas pueden enviarse a GitHub.",
   "projectFilesMergeOther": "Fusionar cambia {path}, que la app no lee.",
   "projectFilesMergePanelAdd": "Fusionar añade el panel {panel} a {project}, desactivado.",
   "projectFilesMergePanelAddHere": "Fusionar añade el panel {panel} a este proyecto, desactivado.",

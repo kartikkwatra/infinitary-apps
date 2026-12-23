@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "waiting-tests-run-on-github",
+      "kind": "feature",
+      "area": "Crewmates",
+      "title": "A test run stuck waiting can run on GitHub instead",
+      "body": "List test runs in your project's .infinitary/github-runs.json. One that has waited 2 minutes for your computer goes to GitHub when the decision model says it would finish sooner there, and the crewmate gets the log, result files and exit code. It needs a private repository and stops at 1,500 GitHub minutes a month.",
+      "noPicture": "The change is when and where a test runs; the screens gain only a status line and a Settings row.",
+      "docsSite": [
+        "project-files"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

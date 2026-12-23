@@ -13,6 +13,7 @@ A file can describe a setting, an automation, a runbook or a panel, but never ap
 ```
 .infinitary/
   settings.json
+  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -27,6 +28,7 @@ A file can describe a setting, an automation, a runbook or a panel, but never ap
 ```
 
 - `settings.json` sets the repository's own settings.
+- `github-runs.json` lists test runs that may go to GitHub while they wait for this computer.
 - Each automation is a pair of files in `rules`: a `.json` file with its name and when it runs, and a `.md` file with its prompt.
 - Each folder in `runbooks` is one runbook for the project.
 - Each folder in `panels` is one panel for the project.
@@ -155,6 +157,28 @@ A file can never turn an automation on, approve work, or widen what anyone may d
 Tags, **Where changes go**, **Ask before merging**, **Decision cards**, the cost limit, secrets, and the computer a project runs on stay in Settings.
 A file that names one of these is not used, and the project's page names the setting it tried to set.
 
+## Run waiting tests on GitHub
+
+Your computer runs only so much at once, so a test run can wait in line for a while.
+`github-runs.json` lists the runs that may go to GitHub instead:
+Each entry holds the exact command that waits in line, so list the inner command when your script asks for its own place.
+
+```json
+{
+  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
+  "version": 1,
+  "sources": ["src", "tests"],
+  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
+}
+```
+
+A crewmate's listed run that has waited 2 minutes goes to GitHub when the decision model says its result would come back sooner there.
+The task then reads **Running on GitHub**, and the crewmate gets the log, the result files and the exit code as if the run happened here.
+It works only for a private GitHub repository, up to 1,500 GitHub minutes a month.
+New files you have not committed go along only from the folders in `sources`; ignored files never do.
+Add to your default branch one workflow that you can start by hand (`workflow_dispatch`), that mentions `.infinitary/github-runs.json`, and that uploads one artifact with the tests' exit code in `exit-code.txt`.
+Turn **Run waiting tests on GitHub** off in **Settings → Intelligence** to keep every run here.
+
 ## When a file has a problem
 
 A file Infinitary cannot use, such as one that is not valid JSON, names a setting it does not know, has an automation file without its partner, has an empty prompt or runs more often than every 15 minutes, is named on the project's page in **Settings → Projects**, with the version Infinitary read.
@@ -166,6 +190,7 @@ A problem holds back only its own file: an automation keeps its last applied ver
 An editor that understands JSON Schema, such as Visual Studio Code, checks a file and suggests its fields when the file names its schema in `$schema`:
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` for `settings.json`
+- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` for `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` for each automation's `.json` file
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` for each runbook's `runbook.json`
 

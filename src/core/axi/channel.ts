@@ -337,7 +337,11 @@ async function within<T>(
 function loadOperation(argv: string[]): boolean {
   const flags = argv.includes("--") ? argv.slice(0, argv.indexOf("--")) : argv;
   return (
-    (argv[0] === "claim" || argv[0] === "receipt" || argv[0] === "peak" || argv[0] === "own") &&
+    (argv[0] === "claim" ||
+      argv[0] === "receipt" ||
+      argv[0] === "peak" ||
+      argv[0] === "own" ||
+      argv[0] === "listed") &&
     !flags.includes("--help")
   );
 }
@@ -826,7 +830,8 @@ export class AxiChannel {
       (message.op === "load.claim" ||
         message.op === "load.receipt" ||
         message.op === "load.peak" ||
-        message.op === "load.own")
+        message.op === "load.own" ||
+        message.op === "load.listed")
         ? `${tool}:${message.command}`
         : tool;
     const parked = grant.parked.get(parkedKey);
@@ -893,6 +898,8 @@ export class AxiChannel {
     if (!load) return { text: "This task has no load command.", refused: "refused" };
     try {
       if (message.op === "load.own") return { data: { commands: await ownPlaceCommands(cwd) } };
+      if (message.op === "load.listed")
+        return { data: { lines: (await load.github?.listed(cwd)) ?? "" } };
       if (message.op === "load.read") return { data: load.read() };
       if (message.op === "load.groups") return { data: { groups: load.groups() } };
       if (message.op === "load.cancel") {
@@ -928,10 +935,18 @@ export class AxiChannel {
       }
       if (message.op !== "load.claim")
         return { text: "That is not a load operation.", refused: "invalid" };
-      const run = await load.claim(message.input as LoadClaim, {
-        ...(signal ? { signal } : {}),
-        permitted: () => this.grants.get(grant.taskId) === grant,
-      });
+      // `listed` names the run the project lists that this program is (`githubRuns.ts`).
+      const claim = message.input as LoadClaim & { listed?: string };
+      const run = await load.claim(
+        claim,
+        load.github?.away(claim.pid)
+          ? undefined
+          : {
+              ...(signal ? { signal } : {}),
+              permitted: () => this.grants.get(grant.taskId) === grant,
+            },
+      );
+      const github = await load.github?.claimed(run, claim.listed, cwd, claim.pid);
       return {
         data: {
           state: run.state,
@@ -970,6 +985,7 @@ export class AxiChannel {
           ...("large" in run && run.large && run.id
             ? { warning: loadLargeWords(run.id, run.demand, run.large) }
             : {}),
+          ...github,
         },
       };
     } catch (error) {

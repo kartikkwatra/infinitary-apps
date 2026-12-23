@@ -28,6 +28,7 @@
   "projectFilesMergeChecksOff": "الدمج يوقف طلب فحوصات طلبات السحب لهذا المستودع.",
   "projectFilesMergeChecksOn": "الدمج يفعّل طلب فحوصات طلبات السحب لهذا المستودع.",
   "projectFilesMergeChecksRemoved": "الدمج يعيد «طلب فحوصات طلبات السحب» إلى القيمة المحفوظة في التطبيق.",
+  "projectFilesMergeGithubRuns": "يغيّر الدمج تشغيلات الاختبار التي يجوز إرسالها إلى GitHub.",
   "projectFilesMergeOther": "الدمج يغيّر {path}، ولا يقرؤه التطبيق.",
   "projectFilesMergePanelAdd": "الدمج يضيف اللوحة {panel} إلى {project} وهي متوقفة.",
   "projectFilesMergePanelAddHere": "الدمج يضيف اللوحة {panel} إلى هذا المشروع وهي متوقفة.",

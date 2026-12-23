@@ -284,6 +284,16 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
+    if (task.lineWait?.onGithub)
+      return {
+        mark: "working",
+        word: m.taskStatusRunningOnGithub(),
+        reason: m.taskStatusGithubMinutes({
+          minutes: formatNumber(Math.max(0, Math.floor((now - task.lineWait.since) / 60_000))),
+        }),
+        wait: "line",
+        since: task.lineWait.since,
+      };
     if (task.lineWait)
       return {
         mark: "working",

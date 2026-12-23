@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "После слияния проверки пул-реквестов для этого репозитория перестанут быть обязательными.";
 "projectFilesMergeChecksOn" = "После слияния проверки пул-реквестов для этого репозитория станут обязательными.";
 "projectFilesMergeChecksRemoved" = "Слияние вернёт настройке «Требовать проверки пул-реквестов» значение, сохранённое в приложении.";
+"projectFilesMergeGithubRuns" = "Слияние меняет, какие тесты можно отправлять на GitHub.";
 "projectFilesMergeOther" = "Слияние изменит файл %1$@, который приложение не читает.";
 "projectFilesMergePanelAdd" = "Слияние добавит панель %1$@ в проект %2$@ в выключенном состоянии.";
 "projectFilesMergePanelAddHere" = "Слияние добавит панель %1$@ в этот проект в выключенном состоянии.";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "Отсеивать события автоматизаций";
 "settingsDecisionUseEventScreenReads" = "Когда у автоматизации задано условие «Только если», события, которые явно ему не соответствуют, не доходят до вашего старпома и попадают в историю автоматизации. Читает сводку каждого нового события, например отправителя и тему письма, и условие автоматизации.";
 "settingsDecisionUseEventScreenShared" = "Сводка каждого нового события, например отправитель и тема письма, и условие «Только если» автоматизации передаются модели, отвечающей на решения.";
+"settingsDecisionUseGithubRunsName" = "Запускать ожидающие тесты на GitHub";
+"settingsDecisionUseGithubRunsReads" = "Когда тест, указанный в проекте, прождал 2 минуты в очереди этого компьютера, он запускается на GitHub, если там результат будет раньше. Читаются название теста, время ожидания, запуски впереди и обычная длительность, но не код и не команды.";
 "settingsDecisionUseInsideJobChoice" = "Без вашего ответа выполняется только запрос, который явно относится к этому заданию, — один раз, и журнал задачи это отмечает. Удаление, настройки проекта и всё сомнительное по-прежнему ждут вашего ответа. Это можно выключить в любой момент.";
 "settingsDecisionUseInsideJobCost" = "На каждый запрос, который иначе ждал бы вашего ответа, — не больше одного короткого вопроса на каждое задание, разрешённое этой задаче, и всё в пределах 15 секунд. Если выбранная модель решений не может ответить, вместо неё может ответить одна из ваших моделей. Когда отвечают ваши модели, каждый вопрос занимает несколько секунд и немного лимита вашего тарифа.";
 "settingsDecisionUseInsideJobName" = "Проверять запросы на одобрение";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "ждать, если занят";
 "settingsDecisionsAnswerEventMatch" = "может быть тем, чего она ждёт";
 "settingsDecisionsAnswerEventUnrelated" = "явно не относится";
+"settingsDecisionsAnswerGithubRunsGithub" = "запустить на GitHub";
+"settingsDecisionsAnswerGithubRunsHere" = "оставить здесь";
 "settingsDecisionsAnswerJobInside" = "в рамках разрешённого задания";
 "settingsDecisionsAnswerJobOutside" = "вне разрешённого задания";
 "settingsDecisionsAnswerOpeningSays" = "начало говорит, что это значит";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "Перезапускается: %1$@";
 "taskStatusComputerUpdating" = "Обновляется: %1$@";
 "taskStatusFirstmateOnStart" = "Ваш старпом сделает это, когда вы нажмёте «Запустить»";
+"taskStatusGithubMinutes" = "%1$@ мин на GitHub";
 "taskStatusLineWait" = "%3$@ мин · запрошено %1$@ ГБ, свободно %2$@ ГБ";
 "taskStatusLineWaitAsked" = "%2$@ мин · запрошено %1$@ ГБ";
+"taskStatusRunningOnGithub" = "Выполняется на GitHub";
 "taskStatusStepBackOnAnyTag" = "Карточка появится, когда тег будет содержать её работу";
 "taskStatusStepBackOnEvent" = "Карточка появится после %1$@";
 "taskStatusStepBackOnTag" = "Карточка появится, когда тег, подходящий под %1$@, будет содержать её работу";

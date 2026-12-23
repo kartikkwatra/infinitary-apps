@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "Po scaleniu kontrole pull requesta nie będą już wymagane w tym repozytorium.";
 "projectFilesMergeChecksOn" = "Po scaleniu kontrole pull requesta będą wymagane w tym repozytorium.";
 "projectFilesMergeChecksRemoved" = "Scalenie przywraca ustawieniu „Wymagaj kontroli pull requesta” wartość zapisaną w aplikacji.";
+"projectFilesMergeGithubRuns" = "Scalenie zmienia, które testy mogą trafić na GitHub.";
 "projectFilesMergeOther" = "Scalenie zmienia plik %1$@, którego aplikacja nie odczytuje.";
 "projectFilesMergePanelAdd" = "Scalenie dodaje panel %1$@ do projektu %2$@, wyłączony.";
 "projectFilesMergePanelAddHere" = "Scalenie dodaje panel %1$@ do tego projektu, wyłączony.";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "Filtrowanie zdarzeń automatyzacji";
 "settingsDecisionUseEventScreenReads" = "Gdy automatyzacja ma warunek „Tylko jeśli”, zdarzenia, które wyraźnie go nie spełniają, omijają twojego pierwszego oficera i są wymienione w historii automatyzacji. Odczytuje podsumowanie każdego nowego zdarzenia, na przykład nadawcę i temat e-maila, oraz warunek automatyzacji.";
 "settingsDecisionUseEventScreenShared" = "Podsumowanie każdego nowego zdarzenia, na przykład nadawca i temat e-maila, oraz warunek „Tylko jeśli” automatyzacji trafiają do modelu odpowiadającego na decyzje.";
+"settingsDecisionUseGithubRunsName" = "Uruchamiaj czekające testy na GitHubie";
+"settingsDecisionUseGithubRunsReads" = "Gdy test wymieniony w projekcie czeka 2 minuty w kolejce tego komputera, uruchamia się na GitHubie, jeśli wynik byłby tam szybciej. Czytane są nazwa testu, czas czekania, uruchomienia przed nim i zwykłe czasy, nigdy kod ani polecenia.";
 "settingsDecisionUseInsideJobChoice" = "Bez twojej odpowiedzi wykonywana jest, jeden raz, tylko prośba, która wyraźnie należy do tego procesu, a dziennik zadania ją wymienia. Usuwanie, ustawienia projektu i wszystko, co niepewne, nadal wymagają twojej odpowiedzi. Możesz to wyłączyć w każdej chwili.";
 "settingsDecisionUseInsideJobCost" = "Dla każdej prośby, która inaczej czekałaby na twoją odpowiedź: najwyżej jedno krótkie pytanie na każdy proces, na który zezwolono temu zadaniu, wszystkie w ciągu 15 sekund. Jeśli wybrany model decyzji nie może odpowiedzieć, zamiast niego może odpowiedzieć jeden z twoich własnych modeli. Gdy odpowiadają twoje własne modele, każde pytanie zajmuje kilka sekund i zużywa odrobinę limitu twojego planu.";
 "settingsDecisionUseInsideJobName" = "Filtrowanie próśb o zatwierdzenie";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "poczekaj na niego, gdy jest zajęty";
 "settingsDecisionsAnswerEventMatch" = "może być tym, na co czeka";
 "settingsDecisionsAnswerEventUnrelated" = "wyraźnie bez związku";
+"settingsDecisionsAnswerGithubRunsGithub" = "uruchomić na GitHubie";
+"settingsDecisionsAnswerGithubRunsHere" = "zostawić tutaj";
 "settingsDecisionsAnswerJobInside" = "w ramach dozwolonej pracy";
 "settingsDecisionsAnswerJobOutside" = "poza dozwoloną pracą";
 "settingsDecisionsAnswerOpeningSays" = "początek mówi, o co chodzi";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "%1$@ uruchamia się ponownie";
 "taskStatusComputerUpdating" = "%1$@ aktualizuje się";
 "taskStatusFirstmateOnStart" = "Twój pierwszy oficer zrobi to, gdy klikniesz „Uruchom”";
+"taskStatusGithubMinutes" = "%1$@ min na GitHubie";
 "taskStatusLineWait" = "%3$@ min · żąda %1$@ GB, wolne %2$@ GB";
 "taskStatusLineWaitAsked" = "%2$@ min · żąda %1$@ GB";
+"taskStatusRunningOnGithub" = "Działa na GitHubie";
 "taskStatusStepBackOnAnyTag" = "Jego karta wróci, gdy jakiś tag będzie zawierał jego pracę";
 "taskStatusStepBackOnEvent" = "Jego karta wróci po zdarzeniu: %1$@";
 "taskStatusStepBackOnTag" = "Jego karta wróci, gdy tag pasujący do %1$@ będzie zawierał jego pracę";

@@ -80,6 +80,7 @@ import { attachComputerNotices } from "./placed/computerNotices";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeAwake } from "./placed/homeAwake";
 import { startHomeFseventsd } from "./placed/homeFseventsd";
+import { startHomeGithubRuns } from "./placed/homeGithubRuns";
 import { servePlacedToCrew } from "./placed/homePlacedCrew";
 import { startHomePlacedSessions } from "./placed/homePlacedSessions";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
@@ -798,6 +799,14 @@ export async function createServices(
     recordUsage,
     broadcastEvent,
   });
+  const githubRuns = startHomeGithubRuns({
+    paths,
+    repoOfTask: (taskId) => tasks.get(taskId)?.repoId,
+    repos,
+    forgeFor,
+    line: loadLine,
+    decisions,
+  });
   const { browserData, readBrowsers, browserDisabled } = startHomeBrowsers({
     host,
     paths,
@@ -995,6 +1004,7 @@ export async function createServices(
     feedback: feedbackHost,
     leftBehind,
     loadLine,
+    githubRuns,
     files,
     availableModels,
     quota,
@@ -1721,6 +1731,7 @@ export async function createServices(
     computerResources,
     computerResourceFeed,
     loadLine,
+    githubRuns,
     computerLoads,
     automaticPlacement,
     computerDirections,

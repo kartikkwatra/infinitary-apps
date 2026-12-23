@@ -28,6 +28,7 @@
   "projectFilesMergeChecksOff": "Das Zusammenführen hebt die Pflicht zu Überprüfungen für Pull Requests in diesem Repository auf.",
   "projectFilesMergeChecksOn": "Das Zusammenführen macht Überprüfungen für Pull Requests in diesem Repository zur Pflicht.",
   "projectFilesMergeChecksRemoved": "Das Zusammenführen setzt „Überprüfungen für Pull Requests verlangen“ auf den in der App gespeicherten Wert zurück.",
+  "projectFilesMergeGithubRuns": "Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.",
   "projectFilesMergeOther": "Das Zusammenführen ändert {path}, das die App nicht liest.",
   "projectFilesMergePanelAdd": "Das Zusammenführen fügt {project} das Panel {panel} hinzu, ausgeschaltet.",
   "projectFilesMergePanelAddHere": "Das Zusammenführen fügt diesem Projekt das Panel {panel} hinzu, ausgeschaltet.",

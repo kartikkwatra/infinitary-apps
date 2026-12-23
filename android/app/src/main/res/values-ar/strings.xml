@@ -5433,6 +5433,7 @@
     <string name="projectFilesMergeChecksOff">الدمج يوقف طلب فحوصات طلبات السحب لهذا المستودع.</string>
     <string name="projectFilesMergeChecksOn">الدمج يفعّل طلب فحوصات طلبات السحب لهذا المستودع.</string>
     <string name="projectFilesMergeChecksRemoved">الدمج يعيد «طلب فحوصات طلبات السحب» إلى القيمة المحفوظة في التطبيق.</string>
+    <string name="projectFilesMergeGithubRuns">يغيّر الدمج تشغيلات الاختبار التي يجوز إرسالها إلى GitHub.</string>
     <string name="projectFilesMergeOther">الدمج يغيّر %1$s، ولا يقرؤه التطبيق.</string>
     <string name="projectFilesMergePanelAdd">الدمج يضيف اللوحة %1$s إلى %2$s وهي متوقفة.</string>
     <string name="projectFilesMergePanelAddHere">الدمج يضيف اللوحة %1$s إلى هذا المشروع وهي متوقفة.</string>
@@ -6754,6 +6755,8 @@
     <string name="settingsDecisionUseEventScreenName">فحص أحداث الأتمتة</string>
     <string name="settingsDecisionUseEventScreenReads">حين تحدد أتمتة شرط «فقط إذا»، تتخطى الأحداث التي لا تحققه بوضوح نائب القبطان وتُدرج في سجل تلك الأتمتة. ويقرأ لذلك ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط الأتمتة.</string>
     <string name="settingsDecisionUseEventScreenShared">يذهب ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط «فقط إذا» في الأتمتة، إلى النموذج الذي يجيب عن القرارات.</string>
+    <string name="settingsDecisionUseGithubRunsName">تشغيل الاختبارات المنتظرة على GitHub</string>
+    <string name="settingsDecisionUseGithubRunsReads">عندما ينتظر تشغيل اختبار مدرج في مشروعك دقيقتين في طابور هذا الكمبيوتر، يعمل على GitHub إن كانت النتيجة ستعود أسرع. يقرأ اسم الاختبار ومدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة، ولا يقرأ الشيفرة أو الأوامر أبدًا.</string>
     <string name="settingsDecisionUseInsideJobChoice">لا يعمل دون ردك إلا طلب جزء من ذلك العمل بوضوح، ومرة واحدة، ويذكره سجل المهمة. وتبقى عمليات الحذف وإعدادات المشروع وكل ما هو غير مؤكد تسألك. يمكنك إيقاف هذا في أي وقت.</string>
     <string name="settingsDecisionUseInsideJobCost">لكل طلب كان سينتظر ردك، سؤال قصير واحد على الأكثر عن كل مهمة سمحت بها لتلك المهمة، وكلها خلال 15 ثانية. وإن لم يستطع نموذج القرارات المختار أن يجيب، فقد يجيب أحد نماذجك بدلًا منه. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.</string>
     <string name="settingsDecisionUseInsideJobName">فحص طلبات الموافقة</string>
@@ -6790,6 +6793,8 @@
     <string name="settingsDecisionsAnswerComputerWait">انتظاره إن كان مشغولًا</string>
     <string name="settingsDecisionsAnswerEventMatch">قد يكون ما تنتظره</string>
     <string name="settingsDecisionsAnswerEventUnrelated">لا علاقة له بوضوح</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">تشغيله على GitHub</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">إبقاؤه هنا</string>
     <string name="settingsDecisionsAnswerJobInside">ضمن العمل المسموح به</string>
     <string name="settingsDecisionsAnswerJobOutside">خارج العمل المسموح به</string>
     <string name="settingsDecisionsAnswerOpeningSays">البداية تقول ما تعنيه</string>
@@ -9994,8 +9999,10 @@
     <string name="taskStatusComputerRestarting">%1$s قيد إعادة التشغيل</string>
     <string name="taskStatusComputerUpdating">%1$s قيد التحديث</string>
     <string name="taskStatusFirstmateOnStart">يتولاها نائب القبطان عندما تضغط على بدء</string>
+    <string name="taskStatusGithubMinutes">%1$s د على GitHub</string>
     <string name="taskStatusLineWait">%3$s د · المطلوب %1$s غيغابايت، المتاح %2$s غيغابايت</string>
     <string name="taskStatusLineWaitAsked">%2$s د · المطلوب %1$s غيغابايت</string>
+    <string name="taskStatusRunningOnGithub">يعمل على GitHub</string>
     <string name="taskStatusStepBackOnAnyTag">تظهر بطاقتها عندما يتضمن وسم عملها</string>
     <string name="taskStatusStepBackOnEvent">تظهر بطاقتها بعد %1$s</string>
     <string name="taskStatusStepBackOnTag">تظهر بطاقتها عندما يتضمن وسم يطابق %1$s عملها</string>

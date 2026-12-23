@@ -464,6 +464,7 @@
         "!src/core/placed/loadCancel.windows.integration.test.ts",
         "!src/core/placed/loadPeak.integration.test.ts",
         "!src/core/placed/loadOwnPlace.integration.test.ts",
+        "!src/core/placed/githubRuns.integration.test.ts",
         "!src/core/placed/loadRestart.integration.test.ts",
         "!src/core/placed/windowsJobRestart.integration.test.ts",
         "!src/core/placed/windowsCrew.integration.test.ts",

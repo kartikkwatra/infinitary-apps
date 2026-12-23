@@ -1089,7 +1089,9 @@ export class CrewFacts {
       return undefined;
     }
     // i18n-exempt: served to the first mate, which reads English
-    const words = `waiting ${formatDurationShort(run.ageMs)} in ${computer}'s heavy-run line, ${run.ahead} ahead`;
+    const words = run.onGithub
+      ? `its run is on GitHub for ${formatDurationShort(run.onGithub.sinceMs)}, after leaving ${computer}'s heavy-run line`
+      : `waiting ${formatDurationShort(run.ageMs)} in ${computer}'s heavy-run line, ${run.ahead} ahead`;
     const estimate = now - run.ageMs;
     // The age is the owning computer's; this computer's clock only places it in time.
     // A reading lags by up to its freshness window, so the anchor holds still while a

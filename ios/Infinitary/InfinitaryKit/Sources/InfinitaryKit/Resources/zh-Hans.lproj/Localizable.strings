@@ -4158,6 +4158,7 @@
 "projectFilesMergeChecksOff" = "合并后，此仓库不再要求拉取请求检查。";
 "projectFilesMergeChecksOn" = "合并后，此仓库要求拉取请求检查。";
 "projectFilesMergeChecksRemoved" = "合并后，“要求拉取请求检查”恢复为应用中保存的值。";
+"projectFilesMergeGithubRuns" = "合并会更改哪些测试可以发送到 GitHub。";
 "projectFilesMergeOther" = "合并会更改 %1$@，应用不会读取该文件。";
 "projectFilesMergePanelAdd" = "合并会把面板“%1$@”添加到 %2$@，并保持关闭。";
 "projectFilesMergePanelAddHere" = "合并会把面板“%1$@”添加到此项目，并保持关闭。";
@@ -5055,6 +5056,8 @@
 "settingsDecisionUseEventScreenName" = "筛查自动化事件";
 "settingsDecisionUseEventScreenReads" = "当某个自动化设置了“仅当”条件时，明显不符合条件的事件会跳过你的大副，并列在该自动化的记录中。它会读取每个新事件的摘要，例如邮件的发件人和主题，以及该自动化的条件。";
 "settingsDecisionUseEventScreenShared" = "每个新事件的摘要（例如邮件的发件人和主题）以及该自动化的“仅当”条件，会发送给回答判断的模型。";
+"settingsDecisionUseGithubRunsName" = "在 GitHub 上运行排队的测试";
+"settingsDecisionUseGithubRunsReads" = "当项目列出的测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub 上运行。读取测试名称、等待时间、排在前面的运行和通常耗时，从不读取代码或命令。";
 "settingsDecisionUseInsideJobChoice" = "只有明确属于那项工作的请求才会不经你答复运行一次，并记在任务记录里。删除、项目设置以及任何不确定的请求仍会问你。你可以随时关闭。";
 "settingsDecisionUseInsideJobCost" = "每个原本要等你答复的请求，会就你允许该任务的每项工作最多问一个简短问题，总共不超过 15 秒。若所选的决策模型无法回答，可能改由你自己的某个模型回答。由你自己的模型回答时，每个问题需要几秒钟和少量套餐额度。";
 "settingsDecisionUseInsideJobName" = "筛查批准请求";
@@ -5091,6 +5094,8 @@
 "settingsDecisionsAnswerComputerWait" = "忙时等它";
 "settingsDecisionsAnswerEventMatch" = "可能是它在等的事件";
 "settingsDecisionsAnswerEventUnrelated" = "明显无关";
+"settingsDecisionsAnswerGithubRunsGithub" = "在 GitHub 上运行";
+"settingsDecisionsAnswerGithubRunsHere" = "留在本机";
 "settingsDecisionsAnswerJobInside" = "属于已允许的工作";
 "settingsDecisionsAnswerJobOutside" = "不属于已允许的工作";
 "settingsDecisionsAnswerOpeningSays" = "开头说明了对你的意义";
@@ -7775,8 +7780,10 @@
 "taskStatusComputerRestarting" = "正在重启：%1$@";
 "taskStatusComputerUpdating" = "正在更新：%1$@";
 "taskStatusFirstmateOnStart" = "按下开始后由你的大副处理";
+"taskStatusGithubMinutes" = "在 GitHub 上 %1$@ 分钟";
 "taskStatusLineWait" = "%3$@ 分钟 · 申请 %1$@ GB，空闲 %2$@ GB";
 "taskStatusLineWaitAsked" = "%2$@ 分钟 · 申请 %1$@ GB";
+"taskStatusRunningOnGithub" = "正在 GitHub 上运行";
 "taskStatusStepBackOnAnyTag" = "有标签包含它的工作后会显示它的卡片";
 "taskStatusStepBackOnEvent" = "%1$@ 之后会显示它的卡片";
 "taskStatusStepBackOnTag" = "匹配 %1$@ 的标签包含它的工作后会显示它的卡片";

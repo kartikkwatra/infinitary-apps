@@ -4322,6 +4322,7 @@ public enum PhoneMessages {
     public static func `projectFilesMergeChecksOff`() -> String { PhoneWords.format("projectFilesMergeChecksOff", []) }
     public static func `projectFilesMergeChecksOn`() -> String { PhoneWords.format("projectFilesMergeChecksOn", []) }
     public static func `projectFilesMergeChecksRemoved`() -> String { PhoneWords.format("projectFilesMergeChecksRemoved", []) }
+    public static func `projectFilesMergeGithubRuns`() -> String { PhoneWords.format("projectFilesMergeGithubRuns", []) }
     public static func `projectFilesMergeOther`(`path`: String) -> String { PhoneWords.format("projectFilesMergeOther", [`path`]) }
     public static func `projectFilesMergePanelAdd`(`panel`: String, `project`: String) -> String { PhoneWords.format("projectFilesMergePanelAdd", [`panel`, `project`]) }
     public static func `projectFilesMergePanelAddHere`(`panel`: String) -> String { PhoneWords.format("projectFilesMergePanelAddHere", [`panel`]) }
@@ -5272,6 +5273,8 @@ public enum PhoneMessages {
     public static func `settingsDecisionUseEventScreenName`() -> String { PhoneWords.format("settingsDecisionUseEventScreenName", []) }
     public static func `settingsDecisionUseEventScreenReads`() -> String { PhoneWords.format("settingsDecisionUseEventScreenReads", []) }
     public static func `settingsDecisionUseEventScreenShared`() -> String { PhoneWords.format("settingsDecisionUseEventScreenShared", []) }
+    public static func `settingsDecisionUseGithubRunsName`() -> String { PhoneWords.format("settingsDecisionUseGithubRunsName", []) }
+    public static func `settingsDecisionUseGithubRunsReads`() -> String { PhoneWords.format("settingsDecisionUseGithubRunsReads", []) }
     public static func `settingsDecisionUseInsideJobChoice`() -> String { PhoneWords.format("settingsDecisionUseInsideJobChoice", []) }
     public static func `settingsDecisionUseInsideJobCost`() -> String { PhoneWords.format("settingsDecisionUseInsideJobCost", []) }
     public static func `settingsDecisionUseInsideJobName`() -> String { PhoneWords.format("settingsDecisionUseInsideJobName", []) }
@@ -5308,6 +5311,8 @@ public enum PhoneMessages {
     public static func `settingsDecisionsAnswerComputerWait`() -> String { PhoneWords.format("settingsDecisionsAnswerComputerWait", []) }
     public static func `settingsDecisionsAnswerEventMatch`() -> String { PhoneWords.format("settingsDecisionsAnswerEventMatch", []) }
     public static func `settingsDecisionsAnswerEventUnrelated`() -> String { PhoneWords.format("settingsDecisionsAnswerEventUnrelated", []) }
+    public static func `settingsDecisionsAnswerGithubRunsGithub`() -> String { PhoneWords.format("settingsDecisionsAnswerGithubRunsGithub", []) }
+    public static func `settingsDecisionsAnswerGithubRunsHere`() -> String { PhoneWords.format("settingsDecisionsAnswerGithubRunsHere", []) }
     public static func `settingsDecisionsAnswerJobInside`() -> String { PhoneWords.format("settingsDecisionsAnswerJobInside", []) }
     public static func `settingsDecisionsAnswerJobOutside`() -> String { PhoneWords.format("settingsDecisionsAnswerJobOutside", []) }
     public static func `settingsDecisionsAnswerOpeningSays`() -> String { PhoneWords.format("settingsDecisionsAnswerOpeningSays", []) }
@@ -8057,8 +8062,10 @@ public enum PhoneMessages {
     public static func `taskStatusComputerRestarting`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerRestarting", [`computer`]) }
     public static func `taskStatusComputerUpdating`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerUpdating", [`computer`]) }
     public static func `taskStatusFirstmateOnStart`() -> String { PhoneWords.format("taskStatusFirstmateOnStart", []) }
+    public static func `taskStatusGithubMinutes`(`minutes`: String) -> String { PhoneWords.format("taskStatusGithubMinutes", [`minutes`]) }
     public static func `taskStatusLineWait`(`asked`: String, `free`: String, `minutes`: String) -> String { PhoneWords.format("taskStatusLineWait", [`asked`, `free`, `minutes`]) }
     public static func `taskStatusLineWaitAsked`(`asked`: String, `minutes`: String) -> String { PhoneWords.format("taskStatusLineWaitAsked", [`asked`, `minutes`]) }
+    public static func `taskStatusRunningOnGithub`() -> String { PhoneWords.format("taskStatusRunningOnGithub", []) }
     public static func `taskStatusStepBackOnAnyTag`() -> String { PhoneWords.format("taskStatusStepBackOnAnyTag", []) }
     public static func `taskStatusStepBackOnEvent`(`event`: String) -> String { PhoneWords.format("taskStatusStepBackOnEvent", [`event`]) }
     public static func `taskStatusStepBackOnTag`(`tag`: String) -> String { PhoneWords.format("taskStatusStepBackOnTag", [`tag`]) }
@@ -12809,6 +12816,7 @@ extension PhoneWords {
         "projectFilesMergeChecksOff": [],
         "projectFilesMergeChecksOn": [],
         "projectFilesMergeChecksRemoved": [],
+        "projectFilesMergeGithubRuns": [],
         "projectFilesMergeOther": ["path"],
         "projectFilesMergePanelAdd": ["panel", "project"],
         "projectFilesMergePanelAddHere": ["panel"],
@@ -13759,6 +13767,8 @@ extension PhoneWords {
         "settingsDecisionUseEventScreenName": [],
         "settingsDecisionUseEventScreenReads": [],
         "settingsDecisionUseEventScreenShared": [],
+        "settingsDecisionUseGithubRunsName": [],
+        "settingsDecisionUseGithubRunsReads": [],
         "settingsDecisionUseInsideJobChoice": [],
         "settingsDecisionUseInsideJobCost": [],
         "settingsDecisionUseInsideJobName": [],
@@ -13795,6 +13805,8 @@ extension PhoneWords {
         "settingsDecisionsAnswerComputerWait": [],
         "settingsDecisionsAnswerEventMatch": [],
         "settingsDecisionsAnswerEventUnrelated": [],
+        "settingsDecisionsAnswerGithubRunsGithub": [],
+        "settingsDecisionsAnswerGithubRunsHere": [],
         "settingsDecisionsAnswerJobInside": [],
         "settingsDecisionsAnswerJobOutside": [],
         "settingsDecisionsAnswerOpeningSays": [],
@@ -16544,8 +16556,10 @@ extension PhoneWords {
         "taskStatusComputerRestarting": ["computer"],
         "taskStatusComputerUpdating": ["computer"],
         "taskStatusFirstmateOnStart": [],
+        "taskStatusGithubMinutes": ["minutes"],
         "taskStatusLineWait": ["asked", "free", "minutes"],
         "taskStatusLineWaitAsked": ["asked", "minutes"],
+        "taskStatusRunningOnGithub": [],
         "taskStatusStepBackOnAnyTag": [],
         "taskStatusStepBackOnEvent": ["event"],
         "taskStatusStepBackOnTag": ["tag"],

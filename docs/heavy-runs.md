@@ -86,6 +86,35 @@ Waiting first would gain nothing: the command asks the line for its own needs on
 A program that matches none, a shell chain such as `bash -c`, and every program under an app that answers no list wait in the line as before.
 A listed command whose own place-taking breaks therefore runs unheld; listing it is the project's word that it asks for itself.
 
+## Running on GitHub
+
+A project lists the test runs GitHub may take in its `.infinitary/github-runs.json` (`docs/project-files.md`, "Runs GitHub may take").
+`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it, on the home computer's line only: a computer that runs work has no GitHub sign-in or decision model of its own, so its runs wait as before.
+
+A list names the program the line is asked for: a script that asks for its own place lists the inner command, such as `npx vitest run`, not the script.
+The wrapper asks for the list with the hidden `listed` verb before its first claim, and matches the copy's top folder, its program and every argument in its own shell, so the program still never crosses the task channel; a match adds `--github <name>` to the claim.
+Windows runs never match.
+
+A listed run still waiting after 2 minutes is asked about, and again every 2 minutes.
+Nothing is asked unless GitHub could take it: the project is a private GitHub repository; the working copy's `.github/` is as on the default branch; no workflow there starts on a `tmp/run-*` branch; exactly one `workflow_dispatch` workflow names `.infinitary/github-runs.json`; every new, uncommitted file sits under one of the list's `sources`; and the month's minutes left hold that job's `timeout-minutes`.
+GitHub dispatches only a workflow its default branch holds, so both checks read that branch on origin, and the waiting command is told when the workflow is what keeps its run here.
+The `github-runs` decision use then reads the test's name, the minutes waited, the runs ahead, the further wait the line's journal suggests, the run's usual minutes here and on GitHub and the minutes left, and no code or command.
+Only `github` sends it: `local`, `unsure`, a use switched off or no answer keeps it here.
+
+The app commits the working copy as it stands, from a copy of its index so the task's own index never changes and ignored files never enter it, pushes that commit to `tmp/run-<id>` and dispatches the workflow there, passing the run's name as its one input where it has one.
+The run keeps its place in line until a GitHub job is in progress; the line starting it first cancels GitHub's.
+Handed over, it leaves the order, its claim answers `github`, and the task reads Running on GitHub with the minutes since.
+
+The workflow uploads exactly one artifact with `exit-code.txt` at its root.
+The app unpacks it under the task's temporary folder, and the waiting command prints its root `*.log` files, says where the files are and exits with that code.
+A run that completes with no such file is broken rather than a failed test: the run takes its old place in line again and is not sent a second time.
+Cancelling the task's run cancels GitHub's.
+The branch is deleted once GitHub's run ends.
+
+`userData/load/github-runs.json` keeps each open run, the billed minutes by month (each job rounded up to a whole minute) and recent durations.
+A run is saved before its branch is pushed, so after a restart the same command with the same files picks its GitHub run up again, and a branch nobody needs is still deleted.
+The app stops sending runs at 1,500 minutes a month, counting a job still out at its full time limit.
+
 ## Launch receipts
 
 After creating the payload, the supervisor starts a same-group receipt worker with no caller streams.
@@ -555,6 +584,7 @@ A waiting run says how long it has waited in whole minutes, or under a minute.
 A task with a run waiting and none running reads Waiting for that computer in place of Working, with the minutes its oldest run has waited, the memory it asks and the memory the line last had for its first waiting run, to a tenth of a GB (`TaskView.lineWait`, `taskStatusOf`).
 The Tasks row says so on a line of its own, the board tile as its status, and the status mark takes the dashed wait ring.
 The minutes repaint each minute; the free memory follows the line's reading once it moves by about half a GB.
+A task whose oldest waiting run GitHub took reads Running on GitHub, with the minutes since GitHub's machine started, and no line wait notice counts that run.
 The phone apps' own status words do not read this.
 Every run carries its age (`ageMs`), the milliseconds since it joined, which the computer that owns the line computes from its own saved join time, so no two computers' clocks are compared.
 A running hold also carries `runningMs`, the milliseconds since admission, when that time was saved, and `quietMs`, its quiet stretch ("A quiet run"), when its processor time is read.

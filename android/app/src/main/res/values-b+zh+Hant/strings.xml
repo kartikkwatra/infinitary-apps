@@ -4638,6 +4638,7 @@
     <string name="projectFilesMergeChecksOff">合併後，此存放庫不再要求 pull request 檢查。</string>
     <string name="projectFilesMergeChecksOn">合併後，此存放庫要求 pull request 檢查。</string>
     <string name="projectFilesMergeChecksRemoved">合併後，「要求 pull request 檢查」恢復為應用程式中儲存的值。</string>
+    <string name="projectFilesMergeGithubRuns">合併會變更哪些測試可以傳送到 GitHub。</string>
     <string name="projectFilesMergeOther">合併會變更 %1$s，App 不會讀取這個檔案。</string>
     <string name="projectFilesMergePanelAdd">合併會把面板「%1$s」加入 %2$s，並維持關閉。</string>
     <string name="projectFilesMergePanelAddHere">合併會把面板「%1$s」加入這個專案，並維持關閉。</string>
@@ -5694,6 +5695,8 @@
     <string name="settingsDecisionUseEventScreenName">篩查自動化事件</string>
     <string name="settingsDecisionUseEventScreenReads">當某個自動化設定了「僅當」條件時，明顯不符合條件的事件會略過你的大副，並列在該自動化的記錄中。它會讀取每個新事件的摘要，例如郵件的寄件者和主旨，以及該自動化的條件。</string>
     <string name="settingsDecisionUseEventScreenShared">每個新事件的摘要（例如郵件的寄件者和主旨）以及該自動化的「僅當」條件，會傳送給回答判斷的模型。</string>
+    <string name="settingsDecisionUseGithubRunsName">在 GitHub 上執行排隊的測試</string>
+    <string name="settingsDecisionUseGithubRunsReads">當專案列出的測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub 上執行。讀取測試名稱、等待時間、排在前面的執行和通常耗時，從不讀取程式碼或指令。</string>
     <string name="settingsDecisionUseInsideJobChoice">只有明確屬於那項工作的請求才會不經你答覆執行一次，並記在任務記錄裡。刪除、專案設定以及任何不確定的請求仍會詢問你。你可以隨時關閉。</string>
     <string name="settingsDecisionUseInsideJobCost">每個原本要等你答覆的請求，會就你允許該任務的每項工作最多問一個簡短問題，總共不超過 15 秒。若所選的決策模型無法回答，可能改由你自己的某個模型回答。由你自己的模型回答時，每個問題需要幾秒鐘和少量方案額度。</string>
     <string name="settingsDecisionUseInsideJobName">篩查核准請求</string>
@@ -5730,6 +5733,8 @@
     <string name="settingsDecisionsAnswerComputerWait">忙碌時等它</string>
     <string name="settingsDecisionsAnswerEventMatch">可能是它在等的事件</string>
     <string name="settingsDecisionsAnswerEventUnrelated">明顯無關</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">在 GitHub 上執行</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">留在本機</string>
     <string name="settingsDecisionsAnswerJobInside">屬於已允許的工作</string>
     <string name="settingsDecisionsAnswerJobOutside">不屬於已允許的工作</string>
     <string name="settingsDecisionsAnswerOpeningSays">開頭說明了對你的意義</string>
@@ -8609,8 +8614,10 @@
     <string name="taskStatusComputerRestarting">正在重新啟動：%1$s</string>
     <string name="taskStatusComputerUpdating">正在更新：%1$s</string>
     <string name="taskStatusFirstmateOnStart">按下開始後由你的大副處理</string>
+    <string name="taskStatusGithubMinutes">在 GitHub 上 %1$s 分鐘</string>
     <string name="taskStatusLineWait">%3$s 分鐘 · 要求 %1$s GB，可用 %2$s GB</string>
     <string name="taskStatusLineWaitAsked">%2$s 分鐘 · 要求 %1$s GB</string>
+    <string name="taskStatusRunningOnGithub">正在 GitHub 上執行</string>
     <string name="taskStatusStepBackOnAnyTag">有標籤包含它的工作後會顯示它的卡片</string>
     <string name="taskStatusStepBackOnEvent">%1$s 之後會顯示它的卡片</string>
     <string name="taskStatusStepBackOnTag">符合 %1$s 的標籤包含它的工作後會顯示它的卡片</string>

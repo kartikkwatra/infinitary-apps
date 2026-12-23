@@ -5115,6 +5115,7 @@
     <string name="projectFilesMergeChecksOff">После слияния проверки пул-реквестов для этого репозитория перестанут быть обязательными.</string>
     <string name="projectFilesMergeChecksOn">После слияния проверки пул-реквестов для этого репозитория станут обязательными.</string>
     <string name="projectFilesMergeChecksRemoved">Слияние вернёт настройке «Требовать проверки пул-реквестов» значение, сохранённое в приложении.</string>
+    <string name="projectFilesMergeGithubRuns">Слияние меняет, какие тесты можно отправлять на GitHub.</string>
     <string name="projectFilesMergeOther">Слияние изменит файл %1$s, который приложение не читает.</string>
     <string name="projectFilesMergePanelAdd">Слияние добавит панель %1$s в проект %2$s в выключенном состоянии.</string>
     <string name="projectFilesMergePanelAddHere">Слияние добавит панель %1$s в этот проект в выключенном состоянии.</string>
@@ -6330,6 +6331,8 @@
     <string name="settingsDecisionUseEventScreenName">Отсеивать события автоматизаций</string>
     <string name="settingsDecisionUseEventScreenReads">Когда у автоматизации задано условие «Только если», события, которые явно ему не соответствуют, не доходят до вашего старпома и попадают в историю автоматизации. Читает сводку каждого нового события, например отправителя и тему письма, и условие автоматизации.</string>
     <string name="settingsDecisionUseEventScreenShared">Сводка каждого нового события, например отправитель и тема письма, и условие «Только если» автоматизации передаются модели, отвечающей на решения.</string>
+    <string name="settingsDecisionUseGithubRunsName">Запускать ожидающие тесты на GitHub</string>
+    <string name="settingsDecisionUseGithubRunsReads">Когда тест, указанный в проекте, прождал 2 минуты в очереди этого компьютера, он запускается на GitHub, если там результат будет раньше. Читаются название теста, время ожидания, запуски впереди и обычная длительность, но не код и не команды.</string>
     <string name="settingsDecisionUseInsideJobChoice">Без вашего ответа выполняется только запрос, который явно относится к этому заданию, — один раз, и журнал задачи это отмечает. Удаление, настройки проекта и всё сомнительное по-прежнему ждут вашего ответа. Это можно выключить в любой момент.</string>
     <string name="settingsDecisionUseInsideJobCost">На каждый запрос, который иначе ждал бы вашего ответа, — не больше одного короткого вопроса на каждое задание, разрешённое этой задаче, и всё в пределах 15 секунд. Если выбранная модель решений не может ответить, вместо неё может ответить одна из ваших моделей. Когда отвечают ваши модели, каждый вопрос занимает несколько секунд и немного лимита вашего тарифа.</string>
     <string name="settingsDecisionUseInsideJobName">Проверять запросы на одобрение</string>
@@ -6366,6 +6369,8 @@
     <string name="settingsDecisionsAnswerComputerWait">ждать, если занят</string>
     <string name="settingsDecisionsAnswerEventMatch">может быть тем, чего она ждёт</string>
     <string name="settingsDecisionsAnswerEventUnrelated">явно не относится</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">запустить на GitHub</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">оставить здесь</string>
     <string name="settingsDecisionsAnswerJobInside">в рамках разрешённого задания</string>
     <string name="settingsDecisionsAnswerJobOutside">вне разрешённого задания</string>
     <string name="settingsDecisionsAnswerOpeningSays">начало говорит, что это значит</string>
@@ -9440,8 +9445,10 @@
     <string name="taskStatusComputerRestarting">Перезапускается: %1$s</string>
     <string name="taskStatusComputerUpdating">Обновляется: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Ваш старпом сделает это, когда вы нажмёте «Запустить»</string>
+    <string name="taskStatusGithubMinutes">%1$s мин на GitHub</string>
     <string name="taskStatusLineWait">%3$s мин · запрошено %1$s ГБ, свободно %2$s ГБ</string>
     <string name="taskStatusLineWaitAsked">%2$s мин · запрошено %1$s ГБ</string>
+    <string name="taskStatusRunningOnGithub">Выполняется на GitHub</string>
     <string name="taskStatusStepBackOnAnyTag">Карточка появится, когда тег будет содержать её работу</string>
     <string name="taskStatusStepBackOnEvent">Карточка появится после %1$s</string>
     <string name="taskStatusStepBackOnTag">Карточка появится, когда тег, подходящий под %1$s, будет содержать её работу</string>

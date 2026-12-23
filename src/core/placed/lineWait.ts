@@ -132,13 +132,19 @@ export class LineWait {
       };
       let running: TaskRun[] | undefined;
       const waiting = load.runs.flatMap((run) =>
-        run.state === "waiting" && run.ageMs !== undefined
+        run.state === "waiting" && !run.onGithub && run.ageMs !== undefined
           ? [{ ...keyed(run), ageMs: run.ageMs }]
           : [],
       );
       for (const run of load.runs) {
         const { ageMs } = run;
-        if (run.state !== "waiting" || ageMs === undefined || ageMs < LINE_WAIT_BOUND_MS) continue;
+        if (
+          run.state !== "waiting" ||
+          run.onGithub ||
+          ageMs === undefined ||
+          ageMs < LINE_WAIT_BOUND_MS
+        )
+          continue;
         running ??= load.runs.filter((other) => other.state === "running").map(keyed);
         const destinations = ready.filter(
           (other) =>

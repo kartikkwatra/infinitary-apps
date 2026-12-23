@@ -112050,6 +112050,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Merging returns Require pull request checks to the value saved in the app.`;
   }
+  function projectFilesMergeGithubRuns() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يغيّر الدمج تشغيلات الاختبار التي يجوز إرسالها إلى GitHub.`;
+      case "de":
+        return `Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.`;
+      case "es":
+        return `La fusión cambia qué pruebas pueden enviarse a GitHub.`;
+      case "fr":
+        return `La fusion change les tests qui peuvent aller sur GitHub.`;
+      case "ja":
+        return `マージすると、GitHub に送れるテストが変わります。`;
+      case "ko":
+        return `병합하면 GitHub로 보낼 수 있는 테스트가 바뀝니다.`;
+      case "pl":
+        return `Scalenie zmienia, które testy mogą trafić na GitHub.`;
+      case "pt-BR":
+        return `A mesclagem muda quais testes podem ir para o GitHub.`;
+      case "ru":
+        return `Слияние меняет, какие тесты можно отправлять на GitHub.`;
+      case "vi":
+        return `Việc hợp nhất thay đổi những bài kiểm thử nào được gửi lên GitHub.`;
+      case "zh-Hans":
+        return `合并会更改哪些测试可以发送到 GitHub。`;
+      case "zh-Hant":
+        return `合併會變更哪些測試可以傳送到 GitHub。`;
+      case "en-XA":
+        return `[Ṁéŕĝîñĝ çĥáñĝéš ŵĥîçĥ ţéšţ ŕûñš ɱáý ĝö ţö ĜîţĤûƀ. ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merging changes which test runs may go to GitHub.‬`;
+    }
+    return `Merging changes which test runs may go to GitHub.`;
+  }
   function projectFilesMergeOther(input2) {
     const path = input2.path;
     switch (currentLanguage()) {
@@ -148420,6 +148453,72 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Each new event's summary, such as an email's sender and subject, and the automation's Only if condition go to the model answering decisions.`;
   }
+  function settingsDecisionUseGithubRunsName() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تشغيل الاختبارات المنتظرة على GitHub`;
+      case "de":
+        return `Wartende Tests auf GitHub ausführen`;
+      case "es":
+        return `Ejecutar en GitHub las pruebas en espera`;
+      case "fr":
+        return `Exécuter sur GitHub les tests en attente`;
+      case "ja":
+        return `待っているテストを GitHub で実行`;
+      case "ko":
+        return `대기 중인 테스트를 GitHub에서 실행`;
+      case "pl":
+        return `Uruchamiaj czekające testy na GitHubie`;
+      case "pt-BR":
+        return `Executar no GitHub os testes em espera`;
+      case "ru":
+        return `Запускать ожидающие тесты на GitHub`;
+      case "vi":
+        return `Chạy các bài kiểm thử đang chờ trên GitHub`;
+      case "zh-Hans":
+        return `在 GitHub 上运行排队的测试`;
+      case "zh-Hant":
+        return `在 GitHub 上執行排隊的測試`;
+      case "en-XA":
+        return `[Ŕûñ ŵáîţîñĝ ţéšţš öñ ĜîţĤûƀ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Run waiting tests on GitHub‬`;
+    }
+    return `Run waiting tests on GitHub`;
+  }
+  function settingsDecisionUseGithubRunsReads() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عندما ينتظر تشغيل اختبار مدرج في مشروعك دقيقتين في طابور هذا الكمبيوتر، يعمل على GitHub إن كانت النتيجة ستعود أسرع. يقرأ اسم الاختبار ومدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
+      case "de":
+        return `Wenn ein in deinem Projekt aufgeführter Testlauf 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er auf GitHub, falls das Ergebnis dort früher da wäre. Gelesen werden Testname, Wartezeit, Läufe davor und übliche Zeiten, nie Code oder Befehle.`;
+      case "es":
+        return `Cuando una prueba que tu proyecto enumera lleva 2 minutos en la cola de este ordenador, se ejecuta en GitHub si el resultado llegaría antes. Lee el nombre de la prueba, la espera, las ejecuciones por delante y los tiempos habituales, nunca código ni comandos.`;
+      case "fr":
+        return `Quand un test listé par votre projet attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute sur GitHub si le résultat doit arriver plus tôt. Sont lus le nom du test, l’attente, les exécutions devant lui et les durées habituelles, jamais de code ni de commandes.`;
+      case "ja":
+        return `プロジェクトに登録されたテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub で実行します。テスト名、待ち時間、先に待つ実行数、通常の所要時間を読み取ります。コードやコマンドは読みません。`;
+      case "ko":
+        return `프로젝트에 등록된 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub에서 실행합니다. 테스트 이름, 대기 시간, 앞선 실행 수, 평소 소요 시간을 읽으며 코드나 명령은 읽지 않습니다.`;
+      case "pl":
+        return `Gdy test wymieniony w projekcie czeka 2 minuty w kolejce tego komputera, uruchamia się na GitHubie, jeśli wynik byłby tam szybciej. Czytane są nazwa testu, czas czekania, uruchomienia przed nim i zwykłe czasy, nigdy kod ani polecenia.`;
+      case "pt-BR":
+        return `Quando um teste listado pelo seu projeto espera 2 minutos na fila deste computador, ele roda no GitHub se o resultado sair mais cedo. Lê o nome do teste, a espera, as execuções à frente e os tempos habituais, nunca código nem comandos.`;
+      case "ru":
+        return `Когда тест, указанный в проекте, прождал 2 минуты в очереди этого компьютера, он запускается на GitHub, если там результат будет раньше. Читаются название теста, время ожидания, запуски впереди и обычная длительность, но не код и не команды.`;
+      case "vi":
+        return `Khi một bài kiểm thử được dự án liệt kê đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub nếu kết quả về sớm hơn. Đọc tên bài kiểm thử, thời gian chờ, số lượt chạy phía trước và thời gian thường lệ, không bao giờ đọc mã hay lệnh.`;
+      case "zh-Hans":
+        return `当项目列出的测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub 上运行。读取测试名称、等待时间、排在前面的运行和通常耗时，从不读取代码或命令。`;
+      case "zh-Hant":
+        return `當專案列出的測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub 上執行。讀取測試名稱、等待時間、排在前面的執行和通常耗時，從不讀取程式碼或指令。`;
+      case "en-XA":
+        return `[Ŵĥéñ á ţéšţ ŕûñ ýöûŕ þŕöĵéçţ ļîšţš ĥáš ŵáîţéð 2 ɱîñûţéš îñ ţĥîš çöɱþûţéŕ'š ļîñé, îţ ŕûñš öñ ĜîţĤûƀ îƒ ţĥé ŕéšûļţ ŵöûļð çöɱé ƀáçķ šööñéŕ. Îţ ŕéáðš ţĥé ţéšţ'š ñáɱé, ţĥé ŵáîţ, ţĥé ŕûñš áĥéáð áñð ûšûáļ ţîɱéš, ñéṽéŕ çöðé öŕ çöɱɱáñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮When a test run your project lists has waited 2 minutes in this computer's line, it runs on GitHub if the result would come back sooner. It reads the test's name, the wait, the runs ahead and usual times, never code or commands.‬`;
+    }
+    return `When a test run your project lists has waited 2 minutes in this computer's line, it runs on GitHub if the result would come back sooner. It reads the test's name, the wait, the runs ahead and usual times, never code or commands.`;
+  }
   function settingsDecisionUseInsideJobChoice() {
     switch (currentLanguage()) {
       case "ar":
@@ -149607,6 +149706,72 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮plainly unrelated‬`;
     }
     return `plainly unrelated`;
+  }
+  function settingsDecisionsAnswerGithubRunsGithub() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تشغيله على GitHub`;
+      case "de":
+        return `auf GitHub ausführen`;
+      case "es":
+        return `ejecutarla en GitHub`;
+      case "fr":
+        return `l’exécuter sur GitHub`;
+      case "ja":
+        return `GitHub で実行`;
+      case "ko":
+        return `GitHub에서 실행`;
+      case "pl":
+        return `uruchomić na GitHubie`;
+      case "pt-BR":
+        return `executar no GitHub`;
+      case "ru":
+        return `запустить на GitHub`;
+      case "vi":
+        return `chạy trên GitHub`;
+      case "zh-Hans":
+        return `在 GitHub 上运行`;
+      case "zh-Hant":
+        return `在 GitHub 上執行`;
+      case "en-XA":
+        return `[ŕûñ îţ öñ ĜîţĤûƀ ~~~~~~]`;
+      case "ar-XB":
+        return `‮run it on GitHub‬`;
+    }
+    return `run it on GitHub`;
+  }
+  function settingsDecisionsAnswerGithubRunsHere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إبقاؤه هنا`;
+      case "de":
+        return `hier lassen`;
+      case "es":
+        return `dejarla aquí`;
+      case "fr":
+        return `le garder ici`;
+      case "ja":
+        return `ここで待つ`;
+      case "ko":
+        return `여기서 대기`;
+      case "pl":
+        return `zostawić tutaj`;
+      case "pt-BR":
+        return `manter aqui`;
+      case "ru":
+        return `оставить здесь`;
+      case "vi":
+        return `giữ lại ở đây`;
+      case "zh-Hans":
+        return `留在本机`;
+      case "zh-Hant":
+        return `留在本機`;
+      case "en-XA":
+        return `[ķééþ îţ ĥéŕé ~~~~]`;
+      case "ar-XB":
+        return `‮keep it here‬`;
+    }
+    return `keep it here`;
   }
   function settingsDecisionsAnswerJobInside() {
     switch (currentLanguage()) {
@@ -247049,6 +247214,40 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Your first mate does it when you press Start`;
   }
+  function taskStatusGithubMinutes(input2) {
+    const minutes = input2.minutes;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${minutes} د على GitHub`;
+      case "de":
+        return `${minutes} Min. auf GitHub`;
+      case "es":
+        return `${minutes} min en GitHub`;
+      case "fr":
+        return `${minutes} min sur GitHub`;
+      case "ja":
+        return `GitHub で ${minutes} 分`;
+      case "ko":
+        return `GitHub에서 ${minutes}분`;
+      case "pl":
+        return `${minutes} min na GitHubie`;
+      case "pt-BR":
+        return `${minutes} min no GitHub`;
+      case "ru":
+        return `${minutes} мин на GitHub`;
+      case "vi":
+        return `${minutes} phút trên GitHub`;
+      case "zh-Hans":
+        return `在 GitHub 上 ${minutes} 分钟`;
+      case "zh-Hant":
+        return `在 GitHub 上 ${minutes} 分鐘`;
+      case "en-XA":
+        return `[${minutes} ɱîñ öñ ĜîţĤûƀ ~~~~~]`;
+      case "ar-XB":
+        return `${minutes}‮ min on GitHub‬`;
+    }
+    return `${minutes} min on GitHub`;
+  }
   function taskStatusLineWait(input2) {
     const asked = input2.asked;
     const free = input2.free;
@@ -247119,6 +247318,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${minutes}‮ min · ‬${asked}‮ GB asked‬`;
     }
     return `${minutes} min · ${asked} GB asked`;
+  }
+  function taskStatusRunningOnGithub() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `يعمل على GitHub`;
+      case "de":
+        return `Läuft auf GitHub`;
+      case "es":
+        return `Ejecutándose en GitHub`;
+      case "fr":
+        return `En cours sur GitHub`;
+      case "ja":
+        return `GitHub で実行中`;
+      case "ko":
+        return `GitHub에서 실행 중`;
+      case "pl":
+        return `Działa na GitHubie`;
+      case "pt-BR":
+        return `Rodando no GitHub`;
+      case "ru":
+        return `Выполняется на GitHub`;
+      case "vi":
+        return `Đang chạy trên GitHub`;
+      case "zh-Hans":
+        return `正在 GitHub 上运行`;
+      case "zh-Hant":
+        return `正在 GitHub 上執行`;
+      case "en-XA":
+        return `[Ŕûññîñĝ öñ ĜîţĤûƀ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Running on GitHub‬`;
+    }
+    return `Running on GitHub`;
   }
   function taskStatusStepBackOnAnyTag() {
     switch (currentLanguage()) {
@@ -265377,6 +265609,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     projectFilesMergeChecksOff,
     projectFilesMergeChecksOn,
     projectFilesMergeChecksRemoved,
+    projectFilesMergeGithubRuns,
     projectFilesMergeOther,
     projectFilesMergePanelAdd,
     projectFilesMergePanelAddHere,
@@ -266327,6 +266560,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDecisionUseEventScreenName,
     settingsDecisionUseEventScreenReads,
     settingsDecisionUseEventScreenShared,
+    settingsDecisionUseGithubRunsName,
+    settingsDecisionUseGithubRunsReads,
     settingsDecisionUseInsideJobChoice,
     settingsDecisionUseInsideJobCost,
     settingsDecisionUseInsideJobName,
@@ -266363,6 +266598,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDecisionsAnswerComputerWait,
     settingsDecisionsAnswerEventMatch,
     settingsDecisionsAnswerEventUnrelated,
+    settingsDecisionsAnswerGithubRunsGithub,
+    settingsDecisionsAnswerGithubRunsHere,
     settingsDecisionsAnswerJobInside,
     settingsDecisionsAnswerJobOutside,
     settingsDecisionsAnswerOpeningSays,
@@ -269112,8 +269349,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskStatusComputerRestarting,
     taskStatusComputerUpdating,
     taskStatusFirstmateOnStart,
+    taskStatusGithubMinutes,
     taskStatusLineWait,
     taskStatusLineWaitAsked,
+    taskStatusRunningOnGithub,
     taskStatusStepBackOnAnyTag,
     taskStatusStepBackOnEvent,
     taskStatusStepBackOnTag,
@@ -272471,6 +272710,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "projectFilesMergeChecksOff": [],
     "projectFilesMergeChecksOn": [],
     "projectFilesMergeChecksRemoved": [],
+    "projectFilesMergeGithubRuns": [],
     "projectFilesMergeOther": ["path"],
     "projectFilesMergePanelAdd": ["panel", "project"],
     "projectFilesMergePanelAddHere": ["panel"],
@@ -273421,6 +273661,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDecisionUseEventScreenName": [],
     "settingsDecisionUseEventScreenReads": [],
     "settingsDecisionUseEventScreenShared": [],
+    "settingsDecisionUseGithubRunsName": [],
+    "settingsDecisionUseGithubRunsReads": [],
     "settingsDecisionUseInsideJobChoice": [],
     "settingsDecisionUseInsideJobCost": [],
     "settingsDecisionUseInsideJobName": [],
@@ -273457,6 +273699,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDecisionsAnswerComputerWait": [],
     "settingsDecisionsAnswerEventMatch": [],
     "settingsDecisionsAnswerEventUnrelated": [],
+    "settingsDecisionsAnswerGithubRunsGithub": [],
+    "settingsDecisionsAnswerGithubRunsHere": [],
     "settingsDecisionsAnswerJobInside": [],
     "settingsDecisionsAnswerJobOutside": [],
     "settingsDecisionsAnswerOpeningSays": [],
@@ -276206,8 +276450,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskStatusComputerRestarting": ["computer"],
     "taskStatusComputerUpdating": ["computer"],
     "taskStatusFirstmateOnStart": [],
+    "taskStatusGithubMinutes": ["minutes"],
     "taskStatusLineWait": ["asked", "free", "minutes"],
     "taskStatusLineWaitAsked": ["asked", "minutes"],
+    "taskStatusRunningOnGithub": [],
     "taskStatusStepBackOnAnyTag": [],
     "taskStatusStepBackOnEvent": ["event"],
     "taskStatusStepBackOnTag": ["tag"],
@@ -288712,6 +288958,12 @@ ${FRAME_KEYBOARD_SCRIPT}
      */
     quietMs: number().int().nonnegative().optional(),
     /**
+     * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
+     * GitHub"): how long ago its GitHub machine started, and `done` once its
+     * result is ready. It keeps its place, and the line starts other runs past it.
+     */
+    onGithub: object({ sinceMs: number().int().nonnegative(), done: literal(true).optional() }).optional(),
+    /**
      * A running run whose program has ended while processes it left live on in its
      * group, keeping it in the line: how many the newest process table listed. Its
      * reservation is then only what they use, and its task's cancel stops them.
@@ -291349,6 +291601,18 @@ ${FRAME_KEYBOARD_SCRIPT}
     requireChecks: boolean().optional(),
     workingBranch: workingBranchSchema.optional(),
     ownPlaceCommands: array(string().trim().min(1)).optional()
+  });
+  strictObject({
+    $schema: string().optional(),
+    version: literal(1),
+    /** Folders whose new, not yet committed files go to GitHub with the run. */
+    sources: array(string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$)).+$/)).optional(),
+    runs: array(
+      strictObject({
+        name: string().trim().min(1).max(200),
+        argv: array(string()).min(1)
+      })
+    ).refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length)
   });
   const PROJECT_FILE_SETTING_KEYS = [
     "scope",
@@ -295007,6 +295271,16 @@ ${FRAME_KEYBOARD_SCRIPT}
     const reason = chain ? waitChainWords(chain, now) : dependency ? dependencyWaitWords(waits) : task.workPosture ? workPostureLabel(task.workPosture) : task.activity === "running" || task.activity === "starting" ? "Working" : task.activity === "interrupted" ? "Work was interrupted" : "No continuing work";
     if (task.workPosture?.state === "active" || !task.workPosture && (task.activity === "running" || task.activity === "starting")) {
       if (away) return awayReading("working", null);
+      if (task.lineWait?.onGithub)
+        return {
+          mark: "working",
+          word: taskStatusRunningOnGithub(),
+          reason: taskStatusGithubMinutes({
+            minutes: formatNumber(Math.max(0, Math.floor((now - task.lineWait.since) / 6e4)))
+          }),
+          wait: "line",
+          since: task.lineWait.since
+        };
       if (task.lineWait)
         return {
           mark: "working",
@@ -295684,7 +295958,9 @@ ${FRAME_KEYBOARD_SCRIPT}
       computer: string(),
       since: number(),
       askedBytes: number().int().nonnegative(),
-      freeBytes: number().int().nonnegative().optional()
+      freeBytes: number().int().nonnegative().optional(),
+      /** The run went to GitHub; `since` is then when GitHub's machine took it. */
+      onGithub: literal(true).optional()
     }).optional(),
     /** Accepted start, not yet a running crewmate. Absent otherwise. */
     startAttempt: startAttemptSchema.optional(),

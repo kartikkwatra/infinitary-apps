@@ -14,7 +14,8 @@ export type LoadOp =
   | "load.groups"
   | "load.cancel"
   | "load.peak"
-  | "load.own";
+  | "load.own"
+  | "load.listed";
 export type LoadConnection = {
   call: (
     command: string,
@@ -215,6 +216,21 @@ export function loadAxi(
         },
       },
       // i18n-exempt: command help served to a model in English
+      listed: {
+        usage: "listed",
+        description:
+          "The run wrapper's request, before it asks the line, for the runs the working copy's .infinitary/github-runs.json lists as ones GitHub may take: the copy's top folder, then each run's name and words. None where no run may go.",
+        flags: {},
+        run: async (args, connection) => {
+          if (args.positional.length)
+            throw new AxiError("listed takes no arguments.", "VALIDATION_ERROR");
+          const { lines } = answered(await connection.call("listed", "load.listed", {})) as {
+            lines: string;
+          };
+          return lines;
+        },
+      },
+      // i18n-exempt: command help served to a model in English
       groups: {
         usage: "groups",
         description:
@@ -277,7 +293,7 @@ export function loadAxi(
       },
       claim: {
         usage:
-          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>]",
+          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--github <run name>]",
         description:
           "The run wrapper's admission request. It registers only its live process group; it cannot release a running hold.",
         flags: {
@@ -286,6 +302,7 @@ export function loadAxi(
           "--memory-mib": "value",
           "--parent": "value",
           "--caller": "value",
+          "--github": "value",
         },
         run: async (args, connection) => {
           const pid = Number(args.flags["--pid"]);
@@ -306,11 +323,13 @@ export function loadAxi(
               "Name the caller by its positive process number.",
               "VALIDATION_ERROR",
             );
+          const listed = args.flags["--github"];
           const reply = await connection.call(`claim:${pid}:${parent ?? ""}`, "load.claim", {
             pid,
             demand: parsed.data,
             ...(typeof parent === "string" ? { parent } : {}),
             ...(caller !== undefined ? { caller } : {}),
+            ...(typeof listed === "string" ? { listed } : {}),
           });
           return `${output(reply)}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n`;
         },

@@ -22270,6 +22270,18 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     workingBranch: workingBranchSchema.optional(),
     ownPlaceCommands: array(string().trim().min(1)).optional()
   });
+  strictObject({
+    $schema: string().optional(),
+    version: literal(1),
+    /** Folders whose new, not yet committed files go to GitHub with the run. */
+    sources: array(string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$)).+$/)).optional(),
+    runs: array(
+      strictObject({
+        name: string().trim().min(1).max(200),
+        argv: array(string()).min(1)
+      })
+    ).refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length)
+  });
   const PROJECT_FILE_SETTING_KEYS = [
     "scope",
     "rigor",
@@ -25870,6 +25882,12 @@ ${events}` : prompt;
      * could not be read, and from an older computer.
      */
     quietMs: number().int().nonnegative().optional(),
+    /**
+     * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
+     * GitHub"): how long ago its GitHub machine started, and `done` once its
+     * result is ready. It keeps its place, and the line starts other runs past it.
+     */
+    onGithub: object({ sinceMs: number().int().nonnegative(), done: literal(true).optional() }).optional(),
     /**
      * A running run whose program has ended while processes it left live on in its
      * group, keeping it in the line: how many the newest process table listed. Its

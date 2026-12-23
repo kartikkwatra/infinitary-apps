@@ -791,6 +791,10 @@ const USE_WORDS: Record<
     ],
   },
   merge: { name: m.settingsDecisionUseMergeName, reads: m.settingsDecisionUseMergeReads },
+  "github-runs": {
+    name: m.settingsDecisionUseGithubRunsName,
+    reads: m.settingsDecisionUseGithubRunsReads,
+  },
   "action-review": {
     name: m.settingsDecisionUseActionReviewName,
     reads: m.settingsDecisionUseActionReviewReads,

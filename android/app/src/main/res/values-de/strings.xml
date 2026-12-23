@@ -4797,6 +4797,7 @@
     <string name="projectFilesMergeChecksOff">Das Zusammenführen hebt die Pflicht zu Überprüfungen für Pull Requests in diesem Repository auf.</string>
     <string name="projectFilesMergeChecksOn">Das Zusammenführen macht Überprüfungen für Pull Requests in diesem Repository zur Pflicht.</string>
     <string name="projectFilesMergeChecksRemoved">Das Zusammenführen setzt „Überprüfungen für Pull Requests verlangen“ auf den in der App gespeicherten Wert zurück.</string>
+    <string name="projectFilesMergeGithubRuns">Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.</string>
     <string name="projectFilesMergeOther">Das Zusammenführen ändert %1$s, das die App nicht liest.</string>
     <string name="projectFilesMergePanelAdd">Das Zusammenführen fügt %2$s das Panel %1$s hinzu, ausgeschaltet.</string>
     <string name="projectFilesMergePanelAddHere">Das Zusammenführen fügt diesem Projekt das Panel %1$s hinzu, ausgeschaltet.</string>
@@ -5906,6 +5907,8 @@
     <string name="settingsDecisionUseEventScreenName">Automatisierungsereignisse prüfen</string>
     <string name="settingsDecisionUseEventScreenReads">Wenn eine Automatisierung eine Nur-wenn-Bedingung hat, gehen Ereignisse, die sie eindeutig nicht erfüllen, an deinem ersten Offizier vorbei und stehen im Verlauf der Automatisierung. Gelesen werden die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Bedingung der Automatisierung.</string>
     <string name="settingsDecisionUseEventScreenShared">Die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Nur-wenn-Bedingung der Automatisierung gehen an das Modell, das Entscheidungen beantwortet.</string>
+    <string name="settingsDecisionUseGithubRunsName">Wartende Tests auf GitHub ausführen</string>
+    <string name="settingsDecisionUseGithubRunsReads">Wenn ein in deinem Projekt aufgeführter Testlauf 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er auf GitHub, falls das Ergebnis dort früher da wäre. Gelesen werden Testname, Wartezeit, Läufe davor und übliche Zeiten, nie Code oder Befehle.</string>
     <string name="settingsDecisionUseInsideJobChoice">Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.</string>
     <string name="settingsDecisionUseInsideJobCost">Für jede Anfrage, die sonst auf deine Antwort warten würde, höchstens eine kurze Frage pro Auftrag, den du dieser Aufgabe erlaubt hast, alle zusammen innerhalb von 15 Sekunden. Kann das gewählte Entscheidungsmodell nicht antworten, antwortet stattdessen vielleicht eines deiner eigenen Modelle. Wenn deine eigenen Modelle antworten, dauert jede Frage ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.</string>
     <string name="settingsDecisionUseInsideJobName">Freigabeanfragen prüfen</string>
@@ -5942,6 +5945,8 @@
     <string name="settingsDecisionsAnswerComputerWait">warten, wenn er ausgelastet ist</string>
     <string name="settingsDecisionsAnswerEventMatch">vielleicht das Erwartete</string>
     <string name="settingsDecisionsAnswerEventUnrelated">eindeutig unpassend</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">auf GitHub ausführen</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">hier lassen</string>
     <string name="settingsDecisionsAnswerJobInside">gehört zum erlaubten Auftrag</string>
     <string name="settingsDecisionsAnswerJobOutside">außerhalb des erlaubten Auftrags</string>
     <string name="settingsDecisionsAnswerOpeningSays">Anfang sagt, was es bedeutet</string>
@@ -8886,8 +8891,10 @@
     <string name="taskStatusComputerRestarting">Wird neu gestartet: %1$s</string>
     <string name="taskStatusComputerUpdating">Wird aktualisiert: %1$s</string>
     <string name="taskStatusFirstmateOnStart">Dein erster Offizier erledigt sie, wenn du auf Starten drückst</string>
+    <string name="taskStatusGithubMinutes">%1$s Min. auf GitHub</string>
     <string name="taskStatusLineWait">%3$s Min. · %1$s GB angefragt, %2$s GB frei</string>
     <string name="taskStatusLineWaitAsked">%2$s Min. · %1$s GB angefragt</string>
+    <string name="taskStatusRunningOnGithub">Läuft auf GitHub</string>
     <string name="taskStatusStepBackOnAnyTag">Ihre Karte erscheint, sobald ein Tag ihre Arbeit enthält</string>
     <string name="taskStatusStepBackOnEvent">Ihre Karte erscheint nach %1$s</string>
     <string name="taskStatusStepBackOnTag">Ihre Karte erscheint, sobald ein Tag passend zu %1$s ihre Arbeit enthält</string>

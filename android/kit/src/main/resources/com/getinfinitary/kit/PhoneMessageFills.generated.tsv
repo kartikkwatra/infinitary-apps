@@ -4316,6 +4316,7 @@ projectFilesMergeBoth	rule
 projectFilesMergeChecksOff		
 projectFilesMergeChecksOn		
 projectFilesMergeChecksRemoved		
+projectFilesMergeGithubRuns		
 projectFilesMergeOther	path	
 projectFilesMergePanelAdd	panel,project	
 projectFilesMergePanelAddHere	panel	
@@ -5266,6 +5267,8 @@ settingsDecisionUseEventScreenCost
 settingsDecisionUseEventScreenName		
 settingsDecisionUseEventScreenReads		
 settingsDecisionUseEventScreenShared		
+settingsDecisionUseGithubRunsName		
+settingsDecisionUseGithubRunsReads		
 settingsDecisionUseInsideJobChoice		
 settingsDecisionUseInsideJobCost		
 settingsDecisionUseInsideJobName		
@@ -5302,6 +5305,8 @@ settingsDecisionsAnswerComputerOther
 settingsDecisionsAnswerComputerWait		
 settingsDecisionsAnswerEventMatch		
 settingsDecisionsAnswerEventUnrelated		
+settingsDecisionsAnswerGithubRunsGithub		
+settingsDecisionsAnswerGithubRunsHere		
 settingsDecisionsAnswerJobInside		
 settingsDecisionsAnswerJobOutside		
 settingsDecisionsAnswerOpeningSays		
@@ -8051,8 +8056,10 @@ taskStatusComputerOutOfReach	computer
 taskStatusComputerRestarting	computer	
 taskStatusComputerUpdating	computer	
 taskStatusFirstmateOnStart		
+taskStatusGithubMinutes	minutes	
 taskStatusLineWait	asked,free,minutes	
 taskStatusLineWaitAsked	asked,minutes	
+taskStatusRunningOnGithub		
 taskStatusStepBackOnAnyTag		
 taskStatusStepBackOnEvent	event	
 taskStatusStepBackOnTag	tag	

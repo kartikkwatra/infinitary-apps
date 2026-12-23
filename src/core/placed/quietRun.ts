@@ -44,7 +44,7 @@ export class QuietRun {
   observe(view: ComputerResourcesView): void {
     for (const { computerId, label, load } of view.computers) {
       if (load?.status !== "fresh") continue;
-      const waiting = load.runs.filter((run) => run.state === "waiting").length;
+      const waiting = load.runs.filter((run) => run.state === "waiting" && !run.onGithub).length;
       if (waiting === 0) continue;
       for (const run of load.runs) {
         if (run.state !== "running" || (run.quietMs ?? 0) < QUIET_RUN_BOUND_MS) continue;

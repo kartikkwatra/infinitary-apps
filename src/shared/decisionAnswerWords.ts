@@ -86,6 +86,13 @@ function mergeWords(answers: readonly Answer[]): (string | null)[] {
 const USE_ANSWERS: Record<DecisionUseId, (answers: readonly Answer[]) => (string | null)[]> = {
   kind: byQuestion({ kind: workKindWord }),
   merge: mergeWords,
+  "github-runs": byQuestion({
+    where: options({
+      github: m.settingsDecisionsAnswerGithubRunsGithub,
+      local: m.settingsDecisionsAnswerGithubRunsHere,
+      unsure,
+    }),
+  }),
   "reply-checks": byQuestion({
     correction: options({
       review: m.settingsDecisionsAnswerProposeWorth,

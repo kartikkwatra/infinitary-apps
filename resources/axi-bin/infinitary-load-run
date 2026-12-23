@@ -339,6 +339,42 @@ if [ -r "/proc/$$/winpid" ]; then
     caller=(--caller "$outer")
   fi
 fi
+# A command the working copy lists in .infinitary/github-runs.json, run from its
+# top with exactly the listed words, may be sent to GitHub while it waits.
+listedName=()
+if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
+  runs=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+    /bin/sh "$launcher" listed 2>/dev/null) || runs=
+  top=${runs%%$'\n'*}
+  if [ -n "$top" ] && [ "$(pwd -P)" = "$top" ]; then
+    program=${1#"$top"/}
+    while IFS=$'\t' read -r name line; do
+      words=()
+      read -r -a words <<< "$line"
+      [ "${#words[@]}" -eq "$#" ] && [ "${words[0]#./}" = "${program#./}" ] || continue
+      at=1
+      for word in "${words[@]:1}"; do
+        at=$((at + 1))
+        [ "${!at}" = "$word" ] || continue 2
+      done
+      listedName=(--github "$name")
+      break
+    done <<< "${runs#*$'\n'}"
+  fi
+fi
+
+# What a run GitHub took prints: its logs, then where its files are.
+ran_on_github() {
+  case $1 in ''|*[!0-9]*) invalid 'The app answered without the GitHub run’s exit code.' ;; esac
+  folder=${2#\"}
+  folder=${folder%\"}
+  for log in "$folder"/*.log; do
+    [ ! -f "$log" ] || cat "$log"
+  done
+  printf 'state: ran on GitHub and exited %s; its result files are in %s\n' "$1" "$folder" >&2
+  exit "$1"
+}
+
 last=
 retryDelay=
 # Set once the crewmate was told the run waits, so its start is told too.
@@ -353,25 +389,30 @@ while :; do
   # /bin/sh starts the launcher rather than its path: macOS 26 keeps a 1 KB
   # kernel buffer each time a script starts another script by path.
   answer=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" 2>&1)
+    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" "${listedName[@]}" 2>&1)
   code=$?
   state=
   hold=
   delay=
   failure=
   waited=
+  exited=
+  results=
+  away=
   # The room the first in line waits for, a disk-held run's free disk and the
   # minutes waited change with readings and time; only the rest of the answer decides whether the
   # crewmate is shown it again.
   shown=
   while IFS=' ' read -r key value; do
-    case $key in free: | processors: | memoryMiB: | waitedMinutes: | diskFreeGiB:) ;; *) shown+="$key $value"$'\n' ;; esac
+    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | diskFreeGiB:) ;; *) shown+="$key $value"$'\n' ;; esac
     case $key in
       waitedMinutes:) waited=$value ;;
+      githubMinutes:) away=$value ;;
+      code:) failure=$value; exited=$value ;;
+      folder:) results=$value ;;
       state:) state=$value ;;
       hold:) hold=$value ;;
       retrySeconds:) delay=$value ;;
-      code:) failure=$value ;;
     esac
   done <<< "$answer"
   if [ "$code" -ne 0 ]; then
@@ -430,6 +471,23 @@ while :; do
       retryDelay=$delay
       sleep "$delay"
       ;;
+    github)
+      step=
+      case $away in ''|*[!0-9]*) ;; *) step=$((away / 5)) ;; esac
+      if [ "$shown" != "$last" ]; then
+        printf '%s\n' "$answer" >&2
+        last=$shown
+        queued=1
+        toldStep=$step
+      elif [ -n "$step" ] && [ "$step" != "$toldStep" ]; then
+        printf 'githubMinutes: %s\n' "$away" >&2
+        toldStep=$step
+      fi
+      case $delay in ''|*[!0-9]*|0) invalid 'The app answered without its reading cadence.' ;; esac
+      retryDelay=$delay
+      sleep "$delay"
+      ;;
+    github-done) ran_on_github "$exited" "$results" ;;
     *) invalid 'The app did not answer admission; nothing started.' ;;
   esac
 done

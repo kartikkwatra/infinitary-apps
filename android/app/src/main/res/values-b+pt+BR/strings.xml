@@ -4956,6 +4956,7 @@
     <string name="projectFilesMergeChecksOff">A mesclagem deixa de exigir verificações nas solicitações de pull deste repositório.</string>
     <string name="projectFilesMergeChecksOn">A mesclagem passa a exigir verificações nas solicitações de pull deste repositório.</string>
     <string name="projectFilesMergeChecksRemoved">A mesclagem devolve Exigir verificações nas solicitações de pull ao valor salvo no app.</string>
+    <string name="projectFilesMergeGithubRuns">A mesclagem muda quais testes podem ir para o GitHub.</string>
     <string name="projectFilesMergeOther">Mesclar altera %1$s, que o app não lê.</string>
     <string name="projectFilesMergePanelAdd">Mesclar adiciona o painel %1$s a %2$s, desativado.</string>
     <string name="projectFilesMergePanelAddHere">Mesclar adiciona o painel %1$s a este projeto, desativado.</string>
@@ -6118,6 +6119,8 @@
     <string name="settingsDecisionUseEventScreenName">Triar eventos de automações</string>
     <string name="settingsDecisionUseEventScreenReads">Quando uma automação tem uma condição Somente se, os eventos que claramente não a cumprem não passam pelo seu imediato e ficam listados no histórico da automação. Para isso, lê o resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição da automação.</string>
     <string name="settingsDecisionUseEventScreenShared">O resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição Somente se da automação vão para o modelo que responde às decisões.</string>
+    <string name="settingsDecisionUseGithubRunsName">Executar no GitHub os testes em espera</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quando um teste listado pelo seu projeto espera 2 minutos na fila deste computador, ele roda no GitHub se o resultado sair mais cedo. Lê o nome do teste, a espera, as execuções à frente e os tempos habituais, nunca código nem comandos.</string>
     <string name="settingsDecisionUseInsideJobChoice">Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.</string>
     <string name="settingsDecisionUseInsideJobCost">Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.</string>
     <string name="settingsDecisionUseInsideJobName">Triar pedidos de aprovação</string>
@@ -6154,6 +6157,8 @@
     <string name="settingsDecisionsAnswerComputerWait">esperar por ele se estiver ocupado</string>
     <string name="settingsDecisionsAnswerEventMatch">pode ser o que ela espera</string>
     <string name="settingsDecisionsAnswerEventUnrelated">claramente sem relação</string>
+    <string name="settingsDecisionsAnswerGithubRunsGithub">executar no GitHub</string>
+    <string name="settingsDecisionsAnswerGithubRunsHere">manter aqui</string>
     <string name="settingsDecisionsAnswerJobInside">dentro do trabalho permitido</string>
     <string name="settingsDecisionsAnswerJobOutside">fora do trabalho permitido</string>
     <string name="settingsDecisionsAnswerOpeningSays">o começo diz o que significa</string>
@@ -9163,8 +9168,10 @@
     <string name="taskStatusComputerRestarting">%1$s está reiniciando</string>
     <string name="taskStatusComputerUpdating">%1$s está atualizando</string>
     <string name="taskStatusFirstmateOnStart">Seu imediato faz quando você pressiona Iniciar</string>
+    <string name="taskStatusGithubMinutes">%1$s min no GitHub</string>
     <string name="taskStatusLineWait">%3$s min · %1$s GB pedidos, %2$s GB livres</string>
     <string name="taskStatusLineWaitAsked">%2$s min · %1$s GB pedidos</string>
+    <string name="taskStatusRunningOnGithub">Rodando no GitHub</string>
     <string name="taskStatusStepBackOnAnyTag">O cartão aparece quando uma tag contiver o trabalho</string>
     <string name="taskStatusStepBackOnEvent">O cartão aparece depois de %1$s</string>
     <string name="taskStatusStepBackOnTag">O cartão aparece quando uma tag que corresponda a %1$s contiver o trabalho</string>

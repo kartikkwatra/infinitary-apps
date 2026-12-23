@@ -28,6 +28,7 @@
   "projectFilesMergeChecksOff": "マージすると、このリポジトリでプルリクエストのチェックを必須にしなくなります。",
   "projectFilesMergeChecksOn": "マージすると、このリポジトリでプルリクエストのチェックが必須になります。",
   "projectFilesMergeChecksRemoved": "マージすると、「プルリクエストのチェックを必須にする」がアプリに保存された値に戻ります。",
+  "projectFilesMergeGithubRuns": "マージすると、GitHub に送れるテストが変わります。",
   "projectFilesMergeOther": "マージすると {path} が変わります。このファイルはアプリが読みません。",
   "projectFilesMergePanelAdd": "マージするとパネル「{panel}」がオフの状態で {project} に追加されます。",
   "projectFilesMergePanelAddHere": "マージするとパネル「{panel}」がオフの状態でこのプロジェクトに追加されます。",

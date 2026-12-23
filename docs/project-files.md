@@ -11,6 +11,7 @@ Everything the app grants stays in the app; a file can declare a rule but never 
 ```
 .infinitary/
   settings.json         the repository's scope, rigor, requireChecks, workingBranch and ownPlaceCommands
+  github-runs.json      the test runs a computer's line may send to GitHub
   rules/
     outside-intake.json  the rule's name and when it runs
     outside-intake.md    its prompt, as the first mate gets it
@@ -81,6 +82,23 @@ While a recorded no-checks finding would change Require pull request checks, a f
 A faulty `settings.json` keeps the settings last applied and clears a waiting change.
 Each applied or waiting change is an Activity line on the project.
 A push that leaves a waiting change's settings as they were moves the commit Apply takes to the new head, and Settings reads it again, with no further line.
+
+## Runs GitHub may take
+
+`.infinitary/github-runs.json` lists the test runs that may go to GitHub while they wait in this computer's line (`docs/heavy-runs.md`, "Running on GitHub"):
+
+```json
+{
+  "version": 1,
+  "sources": ["src", "tests"],
+  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
+}
+```
+
+Each run has a name, unique in the file, and the program with every argument it must be run with, from the top of the working copy.
+`sources` are the folders whose new, uncommitted files go with a run; a new file anywhere else keeps it on this computer.
+It is read from the working copy as checked out, like `ownPlaceCommands`, and is no setting: Settings shows nothing for it and no Apply waits on it, and a faulty one is named on the project's page.
+A merge card says when a change edits it.
 
 ## What stays in the app
 

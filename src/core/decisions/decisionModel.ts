@@ -680,7 +680,7 @@ export class DecisionModels {
     // asks nothing: no model is read, no key, and the person's own models
     // do not answer in its place. This runs before any model or key is read.
     if (!this.allowsUse(caller.use)) return off();
-    const native = this.nativeModel();
+    const native = this.nativeModel(caller.use);
     if (!native) return this.run(this.options.adapted, caller, state, questions, signal);
 
     const answers = await this.run(native, caller, state, questions, signal);
@@ -986,7 +986,7 @@ export class DecisionModels {
    * it, its egress is on, the consent covers what would be sent, a key is
    * stored, and the host serves a factory at all.
    */
-  private nativeModel(): DecisionModel | undefined {
+  private nativeModel(use?: DecisionUseId): DecisionModel | undefined {
     const settings = this.decisions();
     const pick = decisionProviderPick(settings.answerer);
     if (pick) {
@@ -1006,11 +1006,13 @@ export class DecisionModels {
     const keys = this.options.keys;
     const create = this.options.createNative;
     if (!keys?.has(id) || !create) return undefined;
-    if (this.cachedNative?.id === id) return this.cachedNative.model;
+    const override = use ? decisionUse(use)?.models?.[id] : undefined;
+    const cacheKey = override ? `${id}/${override}` : id;
+    if (this.cachedNative?.id === cacheKey) return this.cachedNative.model;
     const row = DECISION_MODEL_CATALOG.find((entry) => entry.id === id);
     if (!row) return undefined;
-    const model = keys.model(row, create);
-    if (model) this.cachedNative = { id, model };
+    const model = keys.model(override ? { ...row, model: override } : row, create);
+    if (model) this.cachedNative = { id: cacheKey, model };
     return model;
   }
 

@@ -1214,6 +1214,16 @@
     },
     {
       "from": "placed",
+      "to": "decisions",
+      "why": "asks whether a waiting test run should go to GitHub"
+    },
+    {
+      "from": "placed",
+      "to": "forge",
+      "why": "runs a waiting test on GitHub and reads its result"
+    },
+    {
+      "from": "placed",
       "to": "helper",
       "why": "reads whether git is there"
     },

@@ -51,6 +51,7 @@ export const DECISION_USE_IDS = [
   "inside-job",
   "action-review",
   "merge",
+  "github-runs",
 ] as const;
 export type DecisionUseId = (typeof DECISION_USE_IDS)[number];
 
@@ -63,6 +64,8 @@ export type DecisionUse = {
   kind: DecisionUseKind;
   /** The approval screen (`consentedVersion`) a Jev or OpenRouter approval needs for this use. */
   approval: number;
+  /** The API model this use asks in place of a native answerer's usual one, by catalog id. */
+  models?: Readonly<Record<string, string>>;
   /** A `needs-ok` use's own disclosure, agreed once at its version. */
   disclosure?: { version: number; text: DecisionConsentText };
 };
@@ -205,6 +208,18 @@ export const DECISION_USES: readonly DecisionUse[] = [
     // OpenRouter answerer reviews only once its current screen, which names
     // task details, replies, conversation and code, was approved.
     approval: DECISION_APPROVAL_VERSION,
+  },
+  {
+    id: "github-runs",
+    // The window shows the catalog's words in the person's language (DecisionsGroup).
+    name: englishOf(said("settingsDecisionUseGithubRunsName")),
+    reads: englishOf(said("settingsDecisionUseGithubRunsReads")),
+    // On like the computer use, whose kind of facts it reads; a run leaves
+    // this computer only where the project lists it (docs/heavy-runs.md).
+    kind: "default-on",
+    approval: DECISION_APPROVAL_VERSION,
+    // The person asked for Google's newer model for this question alone.
+    models: { gemini: "gemini-decision-2" },
   },
 ];
 

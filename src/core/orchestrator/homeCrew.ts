@@ -35,6 +35,7 @@ import type { PiAuthService } from "../pi/piAuth";
 import { accountLimits } from "../placed/accountLimits";
 import type { AutomaticPlacement } from "../placed/automaticPlacement";
 import { readsHours } from "../placed/computerChoice";
+import type { GithubRuns } from "../placed/githubRuns";
 import { accountKeyOn, accountOnKey } from "../placed/placedAccounts";
 import type { PlacedSessions } from "../placed/placedSessions";
 import { captainWords } from "../policy/actionGateService";
@@ -156,6 +157,7 @@ export function startHomeCrew({
   feedback,
   leftBehind,
   loadLine,
+  githubRuns,
   files,
   availableModels,
   quota,
@@ -238,6 +240,7 @@ export function startHomeCrew({
   feedback?: FeedbackHost;
   leftBehind: ReturnType<LeftoverPrograms["leftBehind"]>;
   loadLine: HomeDevices["loadLine"];
+  githubRuns: GithubRuns;
   files: ReturnType<typeof startHomeFiles>;
   availableModels: HomeRouting["availableModels"];
   quota: QuotaService;
@@ -570,7 +573,10 @@ export function startHomeCrew({
             : {}),
           load: {
             // A crewmate here stops its own background job with its run cancel.
-            forTask: (taskId: string) => withJobStop(loadLine.forTask(taskId), jobs, taskId),
+            forTask: (taskId: string) => ({
+              ...withJobStop(loadLine.forTask(taskId), jobs, taskId),
+              github: githubRuns.forTask(taskId),
+            }),
             available: (machine: string) =>
               machine === LOCAL_MACHINE_ID ||
               (placed.keepsTaskCommands(machine) && computerLoads.supports(machine)),

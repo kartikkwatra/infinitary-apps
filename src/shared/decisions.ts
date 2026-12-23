@@ -224,7 +224,9 @@ export const DECISION_MODEL_CATALOG = [
   },
 ] as const;
 
-export type DecisionModelCatalogRow = (typeof DECISION_MODEL_CATALOG)[number];
+/** A catalog row; `model` is open, since a use may ask another of its maker's (`decisionUses.ts`). */
+export type DecisionModelCatalogRow = CatalogRowAsking<(typeof DECISION_MODEL_CATALOG)[number]>;
+type CatalogRowAsking<Row> = Row extends unknown ? Omit<Row, "model"> & { model: string } : never;
 
 /**
  * The catalog rows a view may offer: only the models the home sends. An older

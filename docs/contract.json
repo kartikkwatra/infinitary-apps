@@ -16164,6 +16164,23 @@
                             "minimum": 0,
                             "maximum": 9007199254740991
                           },
+                          "onGithub": {
+                            "type": "object",
+                            "properties": {
+                              "sinceMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "done": {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "sinceMs"
+                            ]
+                          },
                           "processesLeft": {
                             "type": "integer",
                             "exclusiveMinimum": 0,
@@ -88102,6 +88119,10 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "onGithub": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -90552,6 +90573,10 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991
+              },
+              "onGithub": {
+                "type": "boolean",
+                "const": true
               }
             },
             "required": [
@@ -92906,6 +92931,10 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "onGithub": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -95236,6 +95265,10 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "onGithub": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -103199,6 +103232,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "onGithub": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -105551,6 +105588,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "onGithub": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -180990,6 +181031,10 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "onGithub": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -183391,6 +183436,10 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991
+                    },
+                    "onGithub": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [
@@ -190817,6 +190866,23 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 9007199254740991
+                          },
+                          "onGithub": {
+                            "type": "object",
+                            "properties": {
+                              "sinceMs": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "done": {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "sinceMs"
+                            ]
                           },
                           "processesLeft": {
                             "type": "integer",
@@ -213062,6 +213128,23 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "onGithub": {
+                    "type": "object",
+                    "properties": {
+                      "sinceMs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "done": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "sinceMs"
+                    ]
                   },
                   "processesLeft": {
                     "type": "integer",

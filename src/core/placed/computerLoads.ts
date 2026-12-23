@@ -176,10 +176,17 @@ export class ComputerLoads {
       return undefined;
     const run = this.oldestTaskRun(taskId, computerId);
     if (!run) return undefined;
+    // Ten seconds: an age read twice a few milliseconds apart must not republish the row.
+    const at = (ageMs: number) => Math.round((this.wallNow() - ageMs) / 10_000) * 10_000;
+    if (run.onGithub)
+      return {
+        since: at(run.onGithub.sinceMs),
+        askedBytes: run.demand.memoryBytes,
+        onGithub: true,
+      };
     const free = reading.runs.find((each) => each.state === "waiting" && each.free)?.free;
     return {
-      // Ten seconds: an age read twice a few milliseconds apart must not republish the row.
-      since: Math.round((this.wallNow() - run.ageMs) / 10_000) * 10_000,
+      since: at(run.ageMs),
       askedBytes: run.demand.memoryBytes,
       // Tenths of a GB, as the row draws it, so a smaller move republishes nothing.
       ...(free

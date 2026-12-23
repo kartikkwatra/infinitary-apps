@@ -21,6 +21,7 @@ import { z } from "zod";
 import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { JobStop } from "../jobs/jobManager";
 import { hostPlatform } from "../platform";
+import type { TaskGithubRuns } from "./githubRuns";
 import { DiskHold, type LineDisk } from "./lineDisk";
 import {
   CALLER_GONE,
@@ -171,6 +172,8 @@ export type TaskLoad = {
    * manager runs this task's shell.
    */
   stopJob?: (jobId: string) => Promise<JobStop | undefined>;
+  /** Listed runs that may go to GitHub. Absent on a computer with no GitHub sign-in of its own. */
+  github?: TaskGithubRuns;
 };
 
 export { type LoadJobs, loadGroupExists } from "./loadGroup";
@@ -298,6 +301,12 @@ export class LoadLine {
    * admission and the line's front skip until their wrapper's next verified claim.
    */
   private readonly uncollected = new Set<string>();
+  /**
+   * Waiting holds now running on GitHub (`handOver`), by when their GitHub
+   * machine started. Like `uncollected`, admission and the front skip them.
+   * In memory only: a restart ends their wrappers.
+   */
+  private readonly onGithub = new Map<string, { since: number; done?: true }>();
   /**
    * Holds their task is cancelling, each with whether its program still ran:
    * whichever pass sees the group end first, it keeps no place.
@@ -546,6 +555,37 @@ export class LoadLine {
       cancel: (hold) => this.runCalls.cancel(taskId, hold),
       peak: (caller) => this.runCalls.peak(taskId, caller),
     };
+  }
+
+  /**
+   * A waiting run's GitHub machine started first, so it leaves the order while
+   * keeping its place. False when the line already started it, or it left.
+   */
+  handOver(id: string): boolean {
+    if (!this.held.some((held) => held.id === id && held.state === "waiting")) return false;
+    this.onGithub.set(id, { since: this.wallNow() });
+    this.changedByGithub();
+    return true;
+  }
+
+  /** The GitHub result of a handed-over run is ready for its wrapper's claim. */
+  githubDone(id: string): void {
+    const github = this.onGithub.get(id);
+    if (!github) return;
+    github.done = true;
+    this.changedByGithub();
+  }
+
+  /** GitHub could not finish the run, so it takes its old place in the order again. */
+  takeBack(id: string): void {
+    if (this.onGithub.delete(id)) this.changedByGithub();
+  }
+
+  private changedByGithub(): void {
+    this.reconsider();
+    // A held claim answers on this: its run's order may be the same without it.
+    this.notify();
+    this.options.changed?.();
   }
 
   /** Reuses the sampler's completed reading and metadata; never starts another CPU window. */
@@ -867,6 +907,20 @@ export class LoadLine {
             ...(left ? { processesLeft: left } : {}),
           };
         }
+        const github = this.onGithub.get(held.id);
+        if (github)
+          return {
+            id: held.id,
+            taskId: held.taskId,
+            demand: held.demand,
+            state: held.state,
+            ahead: 0,
+            onGithub: {
+              sinceMs: elapsed(github.since),
+              ...(github.done ? { done: github.done } : {}),
+            },
+            ...age(held),
+          };
         // Not in line until its wrapper asks again, so no run behind it counts it.
         if (this.uncollected.has(held.id))
           return {
@@ -1446,7 +1500,10 @@ export class LoadLine {
   /** The waiting runs in line, in the order they may start (`compareInLine`). */
   private ordered(priorities = this.priorities(), holdings = this.holdings()): Held[] {
     return this.held
-      .filter((held) => held.state === "waiting" && !this.uncollected.has(held.id))
+      .filter(
+        (held) =>
+          held.state === "waiting" && !this.uncollected.has(held.id) && !this.onGithub.has(held.id),
+      )
       .map((held, index) => ({
         held,
         index,
@@ -1522,6 +1579,7 @@ export class LoadLine {
       this.granted.delete(held.id);
       this.admittedAt.delete(held.id);
       this.uncollected.delete(held.id);
+      this.onGithub.delete(held.id);
       this.covered.delete(held.id);
       this.exited.delete(held.id);
       this.journaledExits.delete(held.id);

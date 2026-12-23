@@ -336,7 +336,7 @@ function lineRuns(
   const runs = new Map<string, LineRunState>();
   if (load?.status !== "fresh") return runs;
   for (const run of load.runs) {
-    if (run.state === "waiting") runs.set(run.taskId, "waiting");
+    if (run.state === "waiting" && !run.onGithub) runs.set(run.taskId, "waiting");
     else if (run.state === "running" && !runs.has(run.taskId)) runs.set(run.taskId, "running");
   }
   return runs;
