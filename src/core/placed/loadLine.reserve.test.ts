@@ -95,7 +95,9 @@ describe("what a run reserves", () => {
     const GB = 1e9;
     const total = 32_433_610_752;
     const f = computer({ total, ceiling: crewCeiling(total).ceilingBytes });
-    f.read({ available: 29 * GB });
+    // What the runs do not hold was in use before they started (7.88 GB is theirs), so none
+    // of it counts as memory a run took outside its own programs.
+    f.read({ available: (17.2 + 7.88) * GB });
     const going = [];
     for (const [declared, resident] of [
       [6.29, 1.7],
