@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "crewmates",
       "title": "On Linux, crewmates' programs can use more swap",
-      "body": "On a Linux computer, crewmates' programs can now move more idle memory to swap, about 5 GB instead of 3 GB on a 32 GB computer, and never more than half of the computer's swap. A program that uses up memory can slow the computer for longer before the system stops it.",
+      "body": "On a Linux computer, crewmates' programs can now move more idle memory to swap, about 8 GB instead of 3 GB on a 32 GB computer, and never more than half of the computer's swap. A program that uses up memory can slow the computer for longer before the system stops it.",
       "noPicture": "No view changes: only the system's limit on crewmates' programs moves.",
       "noDocsSite": "The docs site does not describe how much swap crewmates' programs may use, and there is nothing to set or see.",
       "provenance": {
