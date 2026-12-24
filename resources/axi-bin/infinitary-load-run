@@ -1,6 +1,7 @@
 #!/bin/bash
-# The native half of infinitary-load-axi. No program or environment crosses
-# the task channel: the admitted group execs the caller's original argv here.
+# The native half of infinitary-load-axi. No environment value crosses the task
+# channel, and a program's words only for a run declared able to leave, which
+# the app may send to GitHub; the admitted group execs the caller's argv here.
 # Bash's job-control group works without a terminal on macOS and Linux.
 
 # The receipt worker never creates the payload. Its supervisor cancels it when
@@ -170,7 +171,9 @@ fi
 # WINCH is ignored by default, so an answer that arrives after the program
 # started changes nothing. An outer wrapper that ends, or that gives no answer
 # for about ten seconds, lets the program start without one.
-started_signal() {
+# USR1 says the program starts here, USR2 that GitHub took the run, and ALRM
+# that the status which follows is the program's own, from GitHub.
+tell_outer() {
   [ -n "$outerWrapper" ] || return 0
   parent=
   if [ -r "/proc/$$/ppid" ]; then
@@ -184,7 +187,7 @@ started_signal() {
   answered=
   trap 'answered=1' WINCH
   # An outer wrapper already gone leaves nothing to wait for.
-  kill -USR1 "$outerWrapper" 2>/dev/null || answered=1
+  kill "-$1" "$outerWrapper" 2>/dev/null || answered=1
   # Short pauses in the foreground, never a trap ending the wait builtin:
   # bash 3.2 can crash when a trap lands just as that wait begins.
   pause=0.01
@@ -264,6 +267,10 @@ fi
 say_ended() {
   if [ -n "$started" ]; then
     printf 'ended: signal %s from outside the program ended this run after its program started\n' "$1" >&2
+  elif [ -n "$returned" ]; then
+    return
+  elif [ -n "$sent" ]; then
+    printf 'ended: signal %s from outside the program ended this run after it was sent to GitHub\n' "$1" >&2
   else
     printf 'ended: signal %s from outside the program ended this run while it waited in line; its program never started\n' "$1" >&2
   fi
@@ -274,9 +281,13 @@ say_ended() {
 if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
   started=
   trapped=
-  # The group's program waits for this answer (started_signal). The trap names
+  sent=
+  returned=
+  # The group's program waits for this answer (tell_outer). The trap names
   # the group by $!, since it can run before the line that saves it as child.
   trap 'started=1; trapped=1; kill -WINCH "$!" 2>/dev/null' USR1
+  trap 'sent=1; trapped=1; kill -WINCH "$!" 2>/dev/null' USR2
+  trap 'returned=1; trapped=1; kill -WINCH "$!" 2>/dev/null' ALRM
   # Job control moves the child into its own group from both sides of the
   # fork. On macOS the child's own move can lose that race and bash prints
   # "child setpgid (N to N): Operation not permitted", though the parent's
@@ -382,10 +393,12 @@ ran_on_github() {
     [ ! -f "$log" ] || cat "$log"
   done
   printf 'state: ran on GitHub and exited %s; its result files are in %s\n' "$1" "$folder" >&2
+  tell_outer ALRM
   exit "$1"
 }
 
 last=
+toldAway=
 retryDelay=
 # Set once the crewmate was told the run waits, so its start is told too.
 queued=
@@ -459,7 +472,7 @@ while :; do
           *) printf 'state: running after %s minutes in line; the program starts now\n' "$waited" >&2 ;;
         esac
       fi
-      started_signal
+      tell_outer USR1
       export INFINITARY_LOAD_HOLD=$hold
       # Windows has no native supervisor or launch receipt: the program runs
       # in this job as this leader's child. Git Bash's exec of one of its own
@@ -488,6 +501,7 @@ while :; do
       sleep "$delay"
       ;;
     github)
+      [ -n "$toldAway" ] || { tell_outer USR2; toldAway=1; }
       step=
       case $away in ''|*[!0-9]*) ;; *) step=$((away / 5)) ;; esac
       if [ "$shown" != "$last" ]; then

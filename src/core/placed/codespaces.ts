@@ -46,10 +46,20 @@ export type CodespacesAccount = {
 export type Codespaces = {
   /** The signed-in account with its private runs repository, or why none. */
   account: () => Promise<CodespacesAccount | { why: string }>;
-  /** A started machine of at least `cores`, reachable over ssh. */
-  open: (cores: number, signal: AbortSignal) => Promise<RunMachine>;
+  /**
+   * A started machine of at least `cores`, reachable over ssh. `named` hears of
+   * it before the wait for it to start, so a machine given up on meanwhile is
+   * still counted and stopped.
+   */
+  open: (
+    cores: number,
+    named: (name: string, cores: number) => Promise<void>,
+    signal: AbortSignal,
+  ) => Promise<RunMachine>;
   /** The same machine again after a restart, started if GitHub stopped it. */
   reopen: (name: string, signal: AbortSignal) => Promise<RunMachine>;
+  /** The machine if it is up; a stopped one is left stopped and answers none. */
+  running: (name: string, signal: AbortSignal) => Promise<RunMachine | undefined>;
   stop: (name: string) => Promise<void>;
 };
 
@@ -173,13 +183,17 @@ export function ghCodespaces(options: {
         ...(used === undefined ? {} : { usedCoreHours: used }),
       };
     },
-    open: async (cores, signal) => {
+    open: async (cores, named, signal) => {
       const { login: owner } = await login();
       const repo = `repos/${owner}/${RUNS_REPOSITORY}`;
       const wanted = await displayName(cores);
       const { codespaces } = await api<{ codespaces: Listed[] }>(`${repo}/codespaces`, [], signal);
       const kept = codespaces.find((one) => one.display_name === wanted);
-      if (kept) return reach(kept.name, (await machineCores(kept.name, signal)) ?? cores, signal);
+      if (kept) {
+        const size = (await machineCores(kept.name, signal)) ?? cores;
+        await named(kept.name, size);
+        return reach(kept.name, size, signal);
+      }
       const { machines } = await api<{ machines: { name: string; cpus: number }[] }>(
         `${repo}/codespaces/machines`,
         [],
@@ -201,11 +215,18 @@ export function ghCodespaces(options: {
           "-F",
           `retention_period_minutes=${MACHINE_KEPT_MINUTES}`,
         ],
-        signal,
+        // Never cut short: GitHub makes the machine either way, and its name must be heard.
       );
+      await named(made.name, machine.cpus);
+      signal.throwIfAborted();
       return reach(made.name, machine.cpus, signal);
     },
     reopen: async (name, signal) => reach(name, (await machineCores(name, signal)) ?? 0, signal),
+    running: async (name, signal) => {
+      const { state } = await api<{ state: string }>(`user/codespaces/${name}`, [], signal);
+      if (state !== "Available") return undefined;
+      return reach(name, (await machineCores(name, signal)) ?? 0, signal);
+    },
     stop: async (name) => {
       await api(`user/codespaces/${name}/stop`, ["-X", "POST"]);
     },

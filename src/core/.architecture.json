@@ -1215,12 +1215,12 @@
     {
       "from": "placed",
       "to": "decisions",
-      "why": "asks whether a waiting test run should go to GitHub"
+      "why": "asks whether a waiting run should go to GitHub"
     },
     {
       "from": "placed",
       "to": "forge",
-      "why": "runs a waiting test on GitHub and reads its result"
+      "why": "finds the GitHub CLI that sends a waiting run to GitHub"
     },
     {
       "from": "placed",

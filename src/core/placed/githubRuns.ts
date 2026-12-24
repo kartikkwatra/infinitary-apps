@@ -38,6 +38,12 @@ export const GITHUB_GIVE_UP_MS = 5 * 60_000;
 export const MACHINE_STOP_AFTER_MS = 3 * 60_000;
 /** A result nobody collected, or a run nobody asked for again, is dropped after a day. */
 const RECORD_KEPT_MS = 24 * 60 * 60_000;
+/**
+ * After a restart, how long a run on GitHub waits for its command to be run
+ * again before it is stopped there; until then it holds its machine and the
+ * one send.
+ */
+export const REJOIN_WAIT_MS = 10 * 60_000;
 /** A run that left the line is remembered this long, for the words its wrapper says last. */
 const LEFT_KEPT_MS = 2 * 60_000;
 const SMALL_MACHINE = { cores: 2, memoryBytes: 6 * 1024 ** 3 };
@@ -148,6 +154,8 @@ type Candidate = {
   bring?: string;
   argv?: string[];
   askedAt?: number;
+  /** The working copy the scan last refused, and what it said. */
+  refusedCopy?: { tree: string; why: string };
   /** GitHub could not finish it, so it stays here. */
   refused?: string;
   /** Why the latest look did not send it; a later look may. */
@@ -204,6 +212,9 @@ export class GithubRuns {
   private readonly claimants = new Map<number, string>();
   /** The work going on for each record, by record id. */
   private readonly drives = new Map<string, AbortController>();
+  /** Machines being stopped, by name, so a run reopening one waits its turn. */
+  private readonly stopping = new Map<string, Promise<unknown>>();
+  private loadedAt = 0;
   private state: State = structuredClone(EMPTY);
   private readonly ready: Promise<void>;
   /** Writes run one at a time, each of the state as it was when asked for. */
@@ -216,6 +227,7 @@ export class GithubRuns {
     this.ready = this.load().then((saved) => {
       // A restart ended every wrapper and every preparation: a run is picked up
       // again by its next claim.
+      this.loadedAt = this.now();
       this.state = {
         ...saved,
         runs: saved.runs
@@ -457,7 +469,9 @@ export class GithubRuns {
     }
     for (const record of [...this.state.runs]) {
       if (!record.holdId) {
-        if (this.now() - record.dispatchedAt > RECORD_KEPT_MS) this.drop(record);
+        const kept = record.phase === "done" ? RECORD_KEPT_MS : REJOIN_WAIT_MS;
+        const since = record.phase === "done" ? record.dispatchedAt : this.loadedAt;
+        if (this.now() - since > kept) this.drop(record);
         continue;
       }
       const run = runs.get(record.holdId);
@@ -474,9 +488,11 @@ export class GithubRuns {
     this.drives.delete(record.id);
     if (record.phase === "running" && record.machine && record.pid) {
       const { machine, pid } = record;
+      const limit = AbortSignal.timeout(2 * 60_000);
+      // A stopped machine runs nothing, and starting one to say so would spend core-hours.
       void this.options.codespaces
-        .reopen(machine, AbortSignal.timeout(2 * 60_000))
-        .then((open) => killRemote(open, pid))
+        .running(machine, limit)
+        .then((open) => open && killRemote(open, pid))
         // i18n-exempt: a log line
         .catch((error) => this.warn(`a cancelled run may still run there: ${error.message}`));
     }
@@ -521,26 +537,37 @@ export class GithubRuns {
     for (const [name, machine] of Object.entries(this.state.machines)) {
       this.count(machine.cores, machine.at);
       machine.at = this.now();
-      if (this.state.runs.some((record) => record.phase !== "done" && record.machine === name)) {
+      const inUse = () =>
+        this.state.runs.some((record) => record.phase !== "done" && record.machine === name);
+      if (inUse()) {
         machine.used = this.now();
       } else if (this.now() - machine.used >= MACHINE_STOP_AFTER_MS) {
+        const stop = this.options.codespaces.stop(name);
+        this.stopping.set(
+          name,
+          stop.catch(() => {}),
+        );
         try {
-          await this.options.codespaces.stop(name);
-          delete this.state.machines[name];
+          await stop;
+          // A run that reopens it meanwhile keeps it counted.
+          if (!inUse()) delete this.state.machines[name];
         } catch (error) {
           // i18n-exempt: a log line
           this.warn(`a machine could not be stopped: ${(error as Error).message}`);
-          if (this.now() - machine.used >= MACHINE_IDLE_MINUTES * 60_000)
+          if (!inUse() && this.now() - machine.used >= MACHINE_IDLE_MINUTES * 60_000)
             delete this.state.machines[name];
+        } finally {
+          this.stopping.delete(name);
         }
       }
       void this.save();
     }
   }
 
-  private using(machine: RunMachine, since: number): void {
-    if (this.state.machines[machine.name]) return;
-    this.state.machines[machine.name] = { cores: machine.cores, at: since, used: this.now() };
+  private using(name: string, cores: number, since: number): void {
+    const known = this.state.machines[name];
+    if (known) known.used = this.now();
+    else this.state.machines[name] = { cores, at: since, used: this.now() };
     void this.save();
   }
 
@@ -611,11 +638,27 @@ export class GithubRuns {
     if (left < (cores * (REMOTE_RUN_MINUTES + MACHINE_STOP_AFTER_MS / 60_000)) / 60)
       // i18n-exempt: served to the crewmate by the load command
       return "this month's free GitHub core-hours are nearly used up";
+    const there = median(cores === LARGE_CORES ? command.github4 : command.github2);
+    const expected = expectedFurtherWaitMinutes(await this.options.journal(), waitedMs);
+    const here = median(command.here);
+    const github = await this.options.decide(candidate.taskId, {
+      minutesWaited: waitedMs / 60_000,
+      runsAhead: run.ahead,
+      ...(expected === undefined ? {} : { expectedFurtherWaitMinutes: expected }),
+      ...(here === undefined ? {} : { usualMinutesHere: here }),
+      ...(there === undefined ? {} : { usualMinutesOnGithub: there }),
+      githubCoreHoursLeft: left,
+      machineCores: cores,
+    });
+    if (!github) return undefined;
+    // Read before the copy: an output edited after this is never replaced.
+    const before = await fingerprints(candidate.top, outputs.outputs);
     const copy = await snapshotCopy(candidate.top);
     if ("keeps" in copy) return copy.keeps;
     if (command.failed === copy.tree)
       // i18n-exempt: served to the crewmate by the load command
       return "GitHub already failed it on this code";
+    if (candidate.refusedCopy?.tree === copy.tree) return candidate.refusedCopy.why;
 
     const folder = await mkdtemp(join(tmpdir(), "infinitary-sent-"));
     let handed = false;
@@ -626,25 +669,17 @@ export class GithubRuns {
       await writeFile(words, argv.join("\n"));
       const leaked = await this.options.scan(folder);
       await rm(words);
-      if (leaked === basename(words))
-        // i18n-exempt: served to the crewmate by the load command
-        return "the secret scan found a secret in the command";
-      if (leaked)
-        // i18n-exempt: served to the crewmate by the load command
-        return `the secret scan found a secret in ${JSON.stringify(leaked)}`;
-      const there = median(cores === LARGE_CORES ? command.github4 : command.github2);
-      const expected = expectedFurtherWaitMinutes(await this.options.journal(), waitedMs);
-      const here = median(command.here);
-      const github = await this.options.decide(candidate.taskId, {
-        minutesWaited: waitedMs / 60_000,
-        runsAhead: run.ahead,
-        ...(expected === undefined ? {} : { expectedFurtherWaitMinutes: expected }),
-        ...(here === undefined ? {} : { usualMinutesHere: here }),
-        ...(there === undefined ? {} : { usualMinutesOnGithub: there }),
-        githubCoreHoursLeft: left,
-        machineCores: cores,
-      });
-      if (!github || this.run(holdId)?.state !== "waiting") return undefined;
+      if (leaked) {
+        const why =
+          leaked === basename(words)
+            ? // i18n-exempt: served to the crewmate by the load command
+              "the secret scan found a secret in the command"
+            : // i18n-exempt: served to the crewmate by the load command
+              `the secret scan found a secret in ${JSON.stringify(leaked)}`;
+        candidate.refusedCopy = { tree: copy.tree, why };
+        return why;
+      }
+      if (this.run(holdId)?.state !== "waiting") return undefined;
       const record: GithubRunRecord = {
         id: randomUUID().slice(0, 8),
         taskId: candidate.taskId,
@@ -653,7 +688,7 @@ export class GithubRuns {
         top: candidate.top,
         cwd: candidate.cwd,
         outputs: outputs.outputs,
-        before: Object.fromEntries(await fingerprints(candidate.top, outputs.outputs)),
+        before: Object.fromEntries(before),
         cores,
         phase: "preparing",
         dispatchedAt: this.now(),
@@ -684,9 +719,15 @@ export class GithubRuns {
     signal: AbortSignal,
   ): Promise<void> {
     const opening = this.now();
-    const machine = await this.options.codespaces.open(record.cores, signal);
-    this.using(machine, opening);
-    record.machine = machine.name;
+    const machine = await this.options.codespaces.open(
+      record.cores,
+      async (name, cores) => {
+        record.machine = name;
+        this.using(name, cores, opening);
+        await this.stopping.get(name);
+      },
+      signal,
+    );
     const remote = remoteOf(record);
     await prepareRemote(machine, remote, folder, files, argv[0] as string, signal);
     signal.throwIfAborted();
@@ -703,7 +744,7 @@ export class GithubRuns {
     if (!record.machine) throw new Error("GitHub's run was lost");
     const opening = this.now();
     const machine = await this.options.codespaces.reopen(record.machine, signal);
-    this.using(machine, opening);
+    this.using(machine.name, machine.cores, opening);
     await this.watch(record, machine, signal);
   }
 

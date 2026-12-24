@@ -10,6 +10,7 @@ import { AxiChannel } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { type Codespaces, piped, type RunMachine, shellQuote, untar } from "./codespaces";
+import { prepareRemote } from "./githubRunRemote";
 import { GithubRuns } from "./githubRuns";
 import { LoadLine } from "./loadLine";
 
@@ -77,7 +78,13 @@ const filesUnder = (folder: string): string[] =>
     .filter((one) => one.isFile())
     .map((one) => join(one.parentPath, one.name));
 
-type Setup = { github?: boolean; usedCoreHours?: number; unreachable?: boolean };
+type Setup = {
+  github?: boolean;
+  usedCoreHours?: number;
+  unreachable?: boolean;
+  /** Runs while the copy is scanned, after it was read. */
+  scanning?: (top: string) => void;
+};
 
 async function setup(options: Setup = {}) {
   const dir = scratchDir("infinitary-github-runs-");
@@ -117,7 +124,13 @@ esac
   stops.push(() => line.dispose());
   line.observe(busy, null);
 
-  const github = { opened: [] as number[], stopped: [] as string[] };
+  const github = {
+    opened: [] as number[],
+    stopped: [] as string[],
+    scanned: 0,
+    /** A named machine does not finish starting until this is called. */
+    starting: undefined as Promise<void> | undefined,
+  };
   const machine = (cores: number): RunMachine => ({
     name: `machine-${cores}`,
     cores,
@@ -147,11 +160,15 @@ esac
               ? {}
               : { usedCoreHours: options.usedCoreHours }),
           },
-    open: async (cores) => {
+    open: async (cores, named, signal) => {
       github.opened.push(cores);
+      await named(`machine-${cores}`, cores);
+      await github.starting;
+      signal.throwIfAborted();
       return machine(cores);
     },
     reopen: async () => machine(2),
+    running: async () => machine(2),
     stop: async (name) => {
       github.stopped.push(name);
     },
@@ -172,10 +189,13 @@ esac
       },
       codespaces,
       home: join(dir, "home"),
-      scan: async (folder) =>
-        filesUnder(folder)
+      scan: async (folder) => {
+        github.scanned++;
+        options.scanning?.(top);
+        return filesUnder(folder)
           .find((file) => readFileSync(file, "utf8").includes("AKIAQ3EGRIT7ZLBXMN4P"))
-          ?.slice(folder.length + 1),
+          ?.slice(folder.length + 1);
+      },
       decide: async (_taskId, facts) => {
         asked.push(facts.machineCores);
         return options.github ?? true;
@@ -339,6 +359,94 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     expect(readFileSync(kept as string, "utf8")).toBe("from GitHub\n");
   });
 
+  it("protects an output edited after the copy was read, while it is still being scanned", async () => {
+    const f = await setup({
+      scanning: (top) => write(top, { "out/result.txt": "changed while scanned\n" }),
+    });
+    write(f.top, { "new.txt": "from GitHub\n", "out/result.txt": "as sent\n" });
+    const { listed } = await f.waiting();
+    await f.onGithub();
+    writeFileSync(f.gate, "0");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    expect(await listed.ended).toBe(0);
+    expect(readFileSync(join(f.top, "out", "result.txt"), "utf8")).toBe("changed while scanned\n");
+  });
+
+  it("asks the decision model before it reads or scans the copy", async () => {
+    const f = await setup({ github: false });
+    await f.waiting();
+    await f.until(() => expect(f.asked).toHaveLength(1));
+    expect(f.github.scanned).toBe(0);
+    expect(f.github.opened).toEqual([]);
+  });
+
+  it("gives an out-of-memory exit on GitHub as the program's own, not a signal here", async () => {
+    const f = await setup();
+    const { listed } = await f.waiting();
+    await f.onGithub();
+    writeFileSync(f.gate, "137");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    expect(await listed.ended).toBe(137);
+    expect(listed.errors()).toContain("state: ran on GitHub and exited 137");
+    expect(listed.errors()).not.toContain("ended: signal");
+  });
+
+  it("stops and counts a machine still starting when the line takes its run", async () => {
+    const f = await setup();
+    let started = () => {};
+    f.github.starting = new Promise<void>((done) => {
+      started = done;
+    });
+    const { listed, free } = await f.waiting();
+    await f.until(() => expect(f.github.opened).toEqual([2]));
+    await free();
+    expect(await listed.ended).toBe(0);
+    await f.until(() => expect(f.saved().runs).toEqual([]));
+    f.clock.wall += 3 * 60_000;
+    await f.until(() => expect(f.github.stopped).toEqual(["machine-2"]));
+    expect(f.saved().usage["2027-01"]).toBe(3 * 60 * 2);
+    started();
+  });
+
+  it("does not stop a kept machine a new run is waiting to start", async () => {
+    const f = await setup();
+    const first = await f.waiting();
+    await f.onGithub();
+    writeFileSync(f.gate, "0");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    await first.listed.ended;
+    await first.free();
+
+    let started = () => {};
+    f.github.starting = new Promise<void>((done) => {
+      started = done;
+    });
+    write(f.top, { "new.txt": "again\n" });
+    await f.waiting();
+    await f.until(() => expect(f.github.opened).toEqual([2, 2]));
+    f.clock.wall += 4 * 60_000;
+    for (let pass = 0; pass < 3; pass++) await f.until(() => {});
+    expect(f.github.stopped).toEqual([]);
+    started();
+  });
+
+  it("stops a run nobody asks for again after a restart, and then sends others", async () => {
+    const f = await setup();
+    const first = await f.waiting();
+    await f.onGithub();
+    f.restart();
+    await f.line.forTask(TASK).cancel(first.hold);
+    await first.listed.ended;
+    await first.free();
+    expect(f.remoteAlive()).toBe(true);
+    f.clock.wall += 10 * 60_000 + 1;
+    await f.until(() => expect(f.remoteAlive()).toBe(false));
+    f.clock.wall += 3 * 60_000;
+    await f.until(() => expect(f.github.stopped).toEqual(["machine-2"]));
+    await f.waiting({ argv: ["scripts/test.sh", "another"] });
+    await f.until(() => expect(f.github.opened).toHaveLength(2));
+  });
+
   it.each([
     ["the environment variable", { flags: [], env: { INFINITARY_LOAD_LEAVE: "out" } }],
     ["a late declaration by id", { flags: [] }],
@@ -470,8 +578,12 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     const { listed, hold } = await f.waiting();
     await f.onGithub();
     expect(f.remoteAlive()).toBe(true);
+    await vi.waitFor(() => expect(listed.errors()).toContain("state: github\n"), {
+      timeout: 10_000,
+    });
     await f.line.forTask(TASK).cancel(hold);
     await listed.ended;
+    expect(listed.errors()).toContain("ended this run after it was sent to GitHub");
     await f.until(() => expect(f.remoteAlive()).toBe(false));
     expect(existsSync(join(f.top, "out"))).toBe(false);
   });
@@ -504,5 +616,52 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     await f.until(() => expect(f.github.stopped).toEqual(["machine-2"]));
     // Counted by the clock the run used: the 3 idle minutes on 2 cores, in core-seconds.
     expect(f.saved().usage["2027-01"]).toBe(3 * 60 * 2);
+  });
+});
+
+describe("the files of other working copies on GitHub's machine", () => {
+  it.each([
+    ["removed when its disk is short", 1, false],
+    ["kept, with their caches, while it has room", 50 * 1024 * 1024, true],
+  ])("are %s", async (_how, freeKb, kept) => {
+    const dir = scratchDir("infinitary-github-disk-");
+    const root = join(dir, "remote");
+    const sent = join(dir, "sent");
+    write(sent, { "a.txt": "a\n" });
+    mkdirSync(root);
+    const machine: RunMachine = {
+      name: "machine-2",
+      cores: 2,
+      root,
+      // The disk's free space is the one fact a test cannot make; the script is the real one.
+      run: (script, signal) =>
+        piped(
+          "bash",
+          ["-s"],
+          `export HOME=${shellQuote(dir)}\ndf() { printf 'h\\nfs 1 1 %s 1%% /\\n' ${freeKb}; }\n${script}`,
+          signal,
+        ),
+      send: async (folder, to, files) => {
+        await piped(
+          "rsync",
+          ["-a", "--from0", "--files-from=-", `${folder}/`, `${to}/`],
+          files.join("\0"),
+        );
+      },
+      fetch: async () => {},
+    };
+    const prepare = (id: string, top: string) =>
+      prepareRemote(
+        machine,
+        { id, top, cwd: top, outputs: [] },
+        sent,
+        ["a.txt"],
+        "true",
+        AbortSignal.timeout(30_000),
+      );
+    await prepare("first", "/work/first");
+    await prepare("second", "/work/second");
+    expect(existsSync(join(root, "work", "first", "a.txt"))).toBe(kept);
+    expect(existsSync(join(root, "work", "second", "a.txt"))).toBe(true);
   });
 });

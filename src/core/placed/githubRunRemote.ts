@@ -10,6 +10,8 @@ import { shellQuote as quote, type RunMachine } from "./codespaces";
 export const REMOTE_RUN_MINUTES = 60;
 const LOG_MAX_BYTES = 20 * 1024 * 1024;
 const OUTPUTS_MAX_BYTES = 1024 ** 3;
+/** Below this much free disk, other working copies' files there are removed. */
+const LOW_DISK_KB = 10 * 1024 * 1024;
 export const MISE_VERSION = "v2026.12.16";
 
 export type RemoteRun = {
@@ -56,6 +58,17 @@ set -e
 mkdir -p ${d}
 mkdir -p ${top} 2>/dev/null || { sudo mkdir -p ${top} && sudo chown "$(id -u):$(id -g)" ${top}; }
 cd ${top}
+runs="$HOME"/.infinitary-run
+find "$runs" -mindepth 1 -maxdepth 1 -type d -mtime +0 -exec rm -rf {} +
+here=$(pwd -P)
+if [ "$(df -Pk . | awk 'NR == 2 { print $4 }')" -lt ${LOW_DISK_KB} ] && [ -f "$runs/checkouts" ]; then
+  while IFS= read -r other; do
+    case "$here/" in "$other"/*) continue ;; esac
+    rm -rf -- "$other" 2>/dev/null || sudo -n rm -rf -- "$other" || true
+  done <"$runs/checkouts"
+  : >"$runs/checkouts"
+fi
+grep -qxF -- "$here" "$runs/checkouts" 2>/dev/null || printf '%s\n' "$here" >>"$runs/checkouts"
 [ -d .git ] || git init -q
 if git rev-parse -q --verify HEAD >/dev/null; then git reset -q --hard; fi
 git clean -fdq`,

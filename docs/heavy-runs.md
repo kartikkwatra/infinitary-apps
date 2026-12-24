@@ -107,6 +107,8 @@ The person's own GitHub CLI sign-in needs the `codespace` permission (`gh auth r
 Every machine belongs to that repository, so the token GitHub puts on it can write nowhere else; public projects' runs go there too, and no project gets a branch or a workflow run.
 A light run takes a 2-core machine, and a 4-core one when it declares more than 2 processors or 6 GiB, when a 2-core machine ran out of memory on it, or when it has been more than twice as fast on 4 cores.
 One run is out at a time, and a machine unused for 3 minutes is stopped; GitHub stops it after 30 idle minutes if the app cannot.
+A machine is counted and stopped from the moment it is named, even when its run is given up while it starts.
+On a machine with under 10 GB free, other working copies' files there are removed before the files are sent.
 
 ### What keeps a run here
 
@@ -120,8 +122,8 @@ It stays when:
 - the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
 - it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
 
-Then the `github-runs` decision use reads the minutes waited, the runs ahead, the further wait the line's journal suggests, the command's usual minutes here and on GitHub, the machine's processors and the core-hours left, and no code or command.
-Only `github` sends it.
+Then, before any of the copy is read, the `github-runs` decision use reads the minutes waited, the runs ahead, the further wait the line's journal suggests, the command's usual minutes here and on GitHub, the machine's processors and the core-hours left, and no code or command.
+Only `github` sends it; the copy's own facts and the secret scan are checked after that answer.
 
 ### What is sent and brought back
 
@@ -144,7 +146,8 @@ Cancelling the task's run stops the command on GitHub.
 ### What is kept
 
 `userData/load/github-runs.json` keeps each open run, the core-seconds the app's machines ran by month, idle time included, and for each command its digest, recent durations and the facts above.
-A run already started there is saved, so after a restart the same command with the same files picks its result up again.
+A run already started there is saved, so after a restart the same command with the same files picks it up again.
+One not asked for within 10 minutes is stopped there; a finished result is kept a day.
 The app counts core-hours against GitHub's free 120 a month (180 on Pro), or GitHub's own usage figure where the sign-in can read it and it is higher.
 
 ## Launch receipts

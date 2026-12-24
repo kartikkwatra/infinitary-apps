@@ -15,18 +15,12 @@ import {
  * worktree. No file, a faulty one, or no working copy lists none.
  */
 export async function ownPlaceCommands(cwd: string): Promise<string[]> {
-  const top = await workingCopyTop(cwd);
-  return top ? readListed(join(top, PROJECT_SETTINGS_PATH)) : [];
-}
-
-/** The nearest folder at or above `cwd` holding `.git`; none outside a working copy. */
-export async function workingCopyTop(cwd: string): Promise<string | undefined> {
-  if (!cwd) return undefined;
+  if (!cwd) return [];
   let folder = resolve(cwd);
   for (;;) {
-    if (await exists(join(folder, ".git"))) return folder;
+    if (await exists(join(folder, ".git"))) return readListed(join(folder, PROJECT_SETTINGS_PATH));
     const parent = dirname(folder);
-    if (parent === folder) return undefined;
+    if (parent === folder) return [];
     folder = parent;
   }
 }
