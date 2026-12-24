@@ -95,7 +95,8 @@ Nothing leaves by default.
 ### Declaring
 
 - `--can-leave --bring <path>`, repeated for several, names the files or folders to bring back, relative to the run's folder; `--bring none` brings back the log and exit code alone.
-- A script that joins the line itself is declared through `INFINITARY_LOAD_LEAVE`, set to `none` or to paths joined by `:`. The wrapper sets it for a listed command it starts with no hold ("A listed command"), and a flag wins over it.
+- A script that joins the line itself is declared through `INFINITARY_LOAD_LEAVE`, set to `none` or to paths joined by `:`.
+  The wrapper sets it for a listed command it starts with no hold ("A listed command"), and a flag wins over it.
 - A run already waiting is declared by its id: `infinitary-load-axi leave <id> --bring <path|none>`.
 - `--here` keeps a run on this computer whatever the variable says.
 

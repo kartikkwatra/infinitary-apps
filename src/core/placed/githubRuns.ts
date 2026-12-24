@@ -15,8 +15,8 @@ import {
   pollRemote,
   prepareRemote,
   REMOTE_RUN_MINUTES,
-  type RemoteRun,
   remoteLog,
+  type SentRun,
 } from "./githubRunRemote";
 import { fingerprints, takeOutputs } from "./githubRunReturn";
 
@@ -823,7 +823,7 @@ export class GithubRuns {
   }
 }
 
-const remoteOf = ({ id, top, cwd, outputs }: GithubRunRecord): RemoteRun => ({
+const remoteOf = ({ id, top, cwd, outputs }: GithubRunRecord): SentRun => ({
   id,
   top,
   cwd,

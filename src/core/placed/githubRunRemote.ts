@@ -14,7 +14,7 @@ const OUTPUTS_MAX_BYTES = 1024 ** 3;
 const LOW_DISK_KB = 10 * 1024 * 1024;
 export const MISE_VERSION = "v2026.12.16";
 
-export type RemoteRun = {
+export type SentRun = {
   id: string;
   /** This computer's checkout and working folder. */
   top: string;
@@ -24,7 +24,7 @@ export type RemoteRun = {
 };
 
 const at = (machine: RunMachine, path: string) => quote(`${machine.root ?? ""}${path}`);
-const home = (run: RemoteRun) => `"$HOME"/.infinitary-run/${run.id}`;
+const home = (run: SentRun) => `"$HOME"/.infinitary-run/${run.id}`;
 
 async function done(
   machine: RunMachine,
@@ -43,7 +43,7 @@ async function done(
 /** Lays the copy in `folder` over the machine's checkout and installs its tools. */
 export async function prepareRemote(
   machine: RunMachine,
-  run: RemoteRun,
+  run: SentRun,
   folder: string,
   files: string[],
   command: string,
@@ -51,6 +51,7 @@ export async function prepareRemote(
 ): Promise<void> {
   const top = at(machine, run.top);
   const d = home(run);
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   await done(
     machine,
     `exec 2>&1
@@ -78,6 +79,7 @@ git clean -fdq`,
   await machine.send(folder, `${machine.root ?? ""}${run.top}`, files, signal);
   const list = files.map(quote).join(" ");
   const outputs = run.outputs.map(quote).join(" ");
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   await done(
     machine,
     `exec 2>&1
@@ -109,16 +111,18 @@ fi`,
 /** Starts the command there, answering its process group. */
 export async function launchRemote(
   machine: RunMachine,
-  run: RemoteRun,
+  run: SentRun,
   argv: string[],
   signal: AbortSignal,
 ): Promise<number> {
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   const script = [
     `cd ${at(machine, run.cwd)} || exit 127`,
     'export PATH="$HOME/.local/bin:$PATH"',
     `if command -v mise >/dev/null && mise current >/dev/null 2>&1; then exec mise exec -- ${argv.map(quote).join(" ")}; fi`,
     `exec ${argv.map(quote).join(" ")}`,
   ].join("\n");
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   const stdout = await done(
     machine,
     `set -e
@@ -140,10 +144,11 @@ echo $!`,
 /** The exit code, `running`, or `gone` when the process ended without one. */
 export async function pollRemote(
   machine: RunMachine,
-  run: RemoteRun,
+  run: SentRun,
   pid: number,
   signal: AbortSignal,
 ): Promise<number | "running" | "gone"> {
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   const stdout = await done(
     machine,
     `d=${home(run)}
@@ -160,6 +165,7 @@ else echo gone; fi`,
 }
 
 export async function killRemote(machine: RunMachine, pid: number): Promise<void> {
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   await machine.run(`kill -TERM -- -${pid} 2>/dev/null || exit 0
 for _ in 1 2 3 4 5; do kill -0 -- -${pid} 2>/dev/null || exit 0; sleep 1; done
 kill -KILL -- -${pid} 2>/dev/null || true`);
@@ -167,9 +173,10 @@ kill -KILL -- -${pid} 2>/dev/null || true`);
 
 export async function remoteLog(
   machine: RunMachine,
-  run: RemoteRun,
+  run: SentRun,
   signal: AbortSignal,
 ): Promise<string> {
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   return done(
     machine,
     `tail -c ${LOG_MAX_BYTES} ${home(run)}/log`,
@@ -181,11 +188,12 @@ export async function remoteLog(
 /** Copies what the run left at its declared outputs into `staging`. */
 export async function fetchOutputs(
   machine: RunMachine,
-  run: RemoteRun,
+  run: SentRun,
   staging: string,
   signal: AbortSignal,
 ): Promise<void> {
   if (run.outputs.length === 0) return;
+  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
   const stdout = await done(
     machine,
     `cd ${at(machine, run.top)} || exit 1

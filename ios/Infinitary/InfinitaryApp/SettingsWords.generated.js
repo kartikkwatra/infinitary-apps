@@ -22270,18 +22270,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     workingBranch: workingBranchSchema.optional(),
     ownPlaceCommands: array(string().trim().min(1)).optional()
   });
-  strictObject({
-    $schema: string().optional(),
-    version: literal(1),
-    /** Folders whose new, not yet committed files go to GitHub with the run. */
-    sources: array(string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$)).+$/)).optional(),
-    runs: array(
-      strictObject({
-        name: string().trim().min(1).max(200),
-        argv: array(string()).min(1)
-      })
-    ).refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length)
-  });
   const PROJECT_FILE_SETTING_KEYS = [
     "scope",
     "rigor",

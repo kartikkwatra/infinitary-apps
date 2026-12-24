@@ -167,6 +167,7 @@ export function ghCodespaces(options: {
         user = await login();
         const repo = await api<{ private?: boolean }>(`repos/${user.login}/${RUNS_REPOSITORY}`);
         if (repo.private !== true)
+          // i18n-exempt: served to the crewmate by the load command
           return { why: `${user.login}/${RUNS_REPOSITORY} is not a private repository` };
         // Refused without the codespace permission.
         await api(`repos/${user.login}/${RUNS_REPOSITORY}/codespaces`);
@@ -255,6 +256,7 @@ function sshMachine(name: string, cores: number, config: string, host: string): 
     "-o",
     "ServerAliveInterval=15",
   ];
+  // i18n-exempt: the shell that reads a script on GitHub's machine
   const run: RunMachine["run"] = (script, signal) =>
     piped("ssh", [...options, host, "bash -s"], script, signal);
   return {
@@ -280,6 +282,7 @@ function sshMachine(name: string, cores: number, config: string, host: string): 
       );
       if (code !== 0) throw new Error("The files could not be sent to GitHub's machine");
     },
+    // i18n-exempt: a shell command for GitHub's machine
     fetch: (from, paths, into, signal) =>
       untar(
         "ssh",

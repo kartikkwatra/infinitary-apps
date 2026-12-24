@@ -304,6 +304,29 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a part's xcodebuild still running a minute after its tests ended is ended and kept as hung-*.txt; the part fails naming it, retries nothing, and its failed job is requested again",
     ),
   },
+  "src/core/placed/codespaces.ts": {
+    OUTPUT_MAX_BYTES: physical(
+      "a command to GitHub printing more than the app holds in memory fails, and the run waits in line here",
+    ),
+  },
+  "src/core/placed/githubRunCopy.ts": {
+    // The task's approved ask: a file over 50 MB keeps a run on this computer.
+    SENT_FILE_MAX_BYTES: {
+      rests: "consent",
+      way: "a working copy with a file over 50 MB to send keeps its run here, and the wait names the file",
+    },
+    LFS_POINTER_MAX_BYTES: outside(
+      "Git LFS's pointer files are under 1024 bytes; a longer file is sent as the file it is",
+    ),
+  },
+  "src/core/placed/githubRunRemote.ts": {
+    LOG_MAX_BYTES: physical(
+      "a longer log comes back as its last 20 MB; a command that needs all of it writes a declared output",
+    ),
+    OUTPUTS_MAX_BYTES: physical(
+      "declared outputs over 1 GB are not fetched, and the run goes back in line here; declare a smaller folder",
+    ),
+  },
   "src/core/placed/diskBrakeWindow.ts": {
     DISK_BRAKE_FLOOR_BYTES: physical("the approved free disk space floor for pausing a sustained writer"),
   },

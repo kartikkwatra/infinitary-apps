@@ -112050,39 +112050,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Merging returns Require pull request checks to the value saved in the app.`;
   }
-  function projectFilesMergeGithubRuns() {
-    switch (currentLanguage()) {
-      case "ar":
-        return `يغيّر الدمج تشغيلات الاختبار التي يجوز إرسالها إلى GitHub.`;
-      case "de":
-        return `Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.`;
-      case "es":
-        return `La fusión cambia qué pruebas pueden enviarse a GitHub.`;
-      case "fr":
-        return `La fusion change les tests qui peuvent aller sur GitHub.`;
-      case "ja":
-        return `マージすると、GitHub に送れるテストが変わります。`;
-      case "ko":
-        return `병합하면 GitHub로 보낼 수 있는 테스트가 바뀝니다.`;
-      case "pl":
-        return `Scalenie zmienia, które testy mogą trafić na GitHub.`;
-      case "pt-BR":
-        return `A mesclagem muda quais testes podem ir para o GitHub.`;
-      case "ru":
-        return `Слияние меняет, какие тесты можно отправлять на GitHub.`;
-      case "vi":
-        return `Việc hợp nhất thay đổi những bài kiểm thử nào được gửi lên GitHub.`;
-      case "zh-Hans":
-        return `合并会更改哪些测试可以发送到 GitHub。`;
-      case "zh-Hant":
-        return `合併會變更哪些測試可以傳送到 GitHub。`;
-      case "en-XA":
-        return `[Ṁéŕĝîñĝ çĥáñĝéš ŵĥîçĥ ţéšţ ŕûñš ɱáý ĝö ţö ĜîţĤûƀ. ~~~~~~~~~~~~~~~~~]`;
-      case "ar-XB":
-        return `‮Merging changes which test runs may go to GitHub.‬`;
-    }
-    return `Merging changes which test runs may go to GitHub.`;
-  }
   function projectFilesMergeOther(input2) {
     const path = input2.path;
     switch (currentLanguage()) {
@@ -148456,68 +148423,68 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsDecisionUseGithubRunsName() {
     switch (currentLanguage()) {
       case "ar":
-        return `تشغيل الاختبارات المنتظرة على GitHub`;
+        return `تشغيل عمليات البناء والاختبار المنتظرة على GitHub`;
       case "de":
-        return `Wartende Tests auf GitHub ausführen`;
+        return `Wartende Builds und Tests auf GitHub ausführen`;
       case "es":
-        return `Ejecutar en GitHub las pruebas en espera`;
+        return `Ejecutar en GitHub las compilaciones y pruebas en espera`;
       case "fr":
-        return `Exécuter sur GitHub les tests en attente`;
+        return `Exécuter sur GitHub les builds et tests en attente`;
       case "ja":
-        return `待っているテストを GitHub で実行`;
+        return `待っているビルドとテストを GitHub で実行`;
       case "ko":
-        return `대기 중인 테스트를 GitHub에서 실행`;
+        return `대기 중인 빌드와 테스트를 GitHub에서 실행`;
       case "pl":
-        return `Uruchamiaj czekające testy na GitHubie`;
+        return `Uruchamiaj czekające kompilacje i testy na GitHubie`;
       case "pt-BR":
-        return `Executar no GitHub os testes em espera`;
+        return `Executar no GitHub as compilações e os testes em espera`;
       case "ru":
-        return `Запускать ожидающие тесты на GitHub`;
+        return `Запускать ожидающие сборки и тесты на GitHub`;
       case "vi":
-        return `Chạy các bài kiểm thử đang chờ trên GitHub`;
+        return `Chạy trên GitHub các bản dựng và bài kiểm thử đang chờ`;
       case "zh-Hans":
-        return `在 GitHub 上运行排队的测试`;
+        return `在 GitHub 上运行排队的构建和测试`;
       case "zh-Hant":
-        return `在 GitHub 上執行排隊的測試`;
+        return `在 GitHub 上執行排隊的建置和測試`;
       case "en-XA":
-        return `[Ŕûñ ŵáîţîñĝ ţéšţš öñ ĜîţĤûƀ ~~~~~~~~~]`;
+        return `[Ŕûñ ŵáîţîñĝ ƀûîļðš áñð ţéšţš öñ ĜîţĤûƀ ~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Run waiting tests on GitHub‬`;
+        return `‮Run waiting builds and tests on GitHub‬`;
     }
-    return `Run waiting tests on GitHub`;
+    return `Run waiting builds and tests on GitHub`;
   }
   function settingsDecisionUseGithubRunsReads() {
     switch (currentLanguage()) {
       case "ar":
-        return `عندما ينتظر تشغيل اختبار مدرج في مشروعك دقيقتين في طابور هذا الكمبيوتر، يعمل على GitHub إن كانت النتيجة ستعود أسرع. يقرأ اسم الاختبار ومدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
+        return `عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر، تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع. يتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
       case "de":
-        return `Wenn ein in deinem Projekt aufgeführter Testlauf 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er auf GitHub, falls das Ergebnis dort früher da wäre. Gelesen werden Testname, Wartezeit, Läufe davor und übliche Zeiten, nie Code oder Befehle.`;
+        return `Wenn ein Build oder Test, den ein Crewmitglied als anderswo ausführbar angibt, 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er in einem GitHub Codespace, falls das Ergebnis dort früher da wäre. Dafür braucht es die Codespaces-Berechtigung von GitHub CLI und dein privates Repository infinitary-runs. Für die Entscheidung werden Wartezeit, Läufe davor, übliche Zeiten und verbleibende Core-Stunden gelesen, nie Code oder Befehle.`;
       case "es":
-        return `Cuando una prueba que tu proyecto enumera lleva 2 minutos en la cola de este ordenador, se ejecuta en GitHub si el resultado llegaría antes. Lee el nombre de la prueba, la espera, las ejecuciones por delante y los tiempos habituales, nunca código ni comandos.`;
+        return `Cuando una compilación o prueba que un tripulante declara que puede ejecutarse en otro lugar lleva 2 minutos en la cola de este ordenador, se ejecuta en un GitHub Codespace si el resultado llegaría antes. Requiere el permiso de Codespaces de GitHub CLI y tu repositorio privado infinitary-runs. La decisión lee la espera, las ejecuciones por delante, los tiempos habituales y las horas de núcleo restantes, nunca código ni comandos.`;
       case "fr":
-        return `Quand un test listé par votre projet attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute sur GitHub si le résultat doit arriver plus tôt. Sont lus le nom du test, l’attente, les exécutions devant lui et les durées habituelles, jamais de code ni de commandes.`;
+        return `Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute dans un GitHub Codespace si le résultat doit arriver plus tôt. Il faut l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles et les heures-cœur restantes, jamais de code ni de commandes.`;
       case "ja":
-        return `プロジェクトに登録されたテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub で実行します。テスト名、待ち時間、先に待つ実行数、通常の所要時間を読み取ります。コードやコマンドは読みません。`;
+        return `乗組員がほかの場所でも実行できると宣言したビルドやテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub Codespace で実行します。GitHub CLI の Codespaces 権限と、非公開の infinitary-runs リポジトリが必要です。判断では待ち時間、先に待つ実行数、通常の所要時間、残りのコア時間を読み取ります。コードやコマンドは読みません。`;
       case "ko":
-        return `프로젝트에 등록된 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub에서 실행합니다. 테스트 이름, 대기 시간, 앞선 실행 수, 평소 소요 시간을 읽으며 코드나 명령은 읽지 않습니다.`;
+        return `선원이 다른 곳에서도 실행할 수 있다고 밝힌 빌드나 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub Codespace에서 실행해요. GitHub CLI의 Codespaces 권한과 비공개 infinitary-runs 저장소가 필요해요. 결정할 때는 대기 시간, 앞선 실행 수, 평소 소요 시간, 남은 코어 시간을 읽으며 코드나 명령은 읽지 않아요.`;
       case "pl":
-        return `Gdy test wymieniony w projekcie czeka 2 minuty w kolejce tego komputera, uruchamia się na GitHubie, jeśli wynik byłby tam szybciej. Czytane są nazwa testu, czas czekania, uruchomienia przed nim i zwykłe czasy, nigdy kod ani polecenia.`;
+        return `Gdy kompilacja lub test, które członek załogi oznaczy jako możliwe do uruchomienia gdzie indziej, czekają 2 minuty w kolejce tego komputera, uruchamiają się w GitHub Codespace, jeśli wynik byłby tam szybciej. Potrzebne są uprawnienie Codespaces w GitHub CLI i Twoje prywatne repozytorium infinitary-runs. Do decyzji czytane są czas czekania, uruchomienia przed nimi, zwykłe czasy i pozostałe godziny rdzeni, nigdy kod ani polecenia.`;
       case "pt-BR":
-        return `Quando um teste listado pelo seu projeto espera 2 minutos na fila deste computador, ele roda no GitHub se o resultado sair mais cedo. Lê o nome do teste, a espera, as execuções à frente e os tempos habituais, nunca código nem comandos.`;
+        return `Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador, ele roda em um GitHub Codespace se o resultado sair mais cedo. Requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais e as horas de núcleo restantes, nunca código nem comandos.`;
       case "ru":
-        return `Когда тест, указанный в проекте, прождал 2 минуты в очереди этого компьютера, он запускается на GitHub, если там результат будет раньше. Читаются название теста, время ожидания, запуски впереди и обычная длительность, но не код и не команды.`;
+        return `Когда сборка или тест, которые член экипажа объявил пригодными для запуска в другом месте, прождали 2 минуты в очереди этого компьютера, они запускаются в GitHub Codespace, если там результат будет раньше. Нужны разрешение Codespaces в GitHub CLI и ваш закрытый репозиторий infinitary-runs. Для решения читаются время ожидания, запуски впереди, обычная длительность и оставшиеся ядро-часы, но не код и не команды.`;
       case "vi":
-        return `Khi một bài kiểm thử được dự án liệt kê đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub nếu kết quả về sớm hơn. Đọc tên bài kiểm thử, thời gian chờ, số lượt chạy phía trước và thời gian thường lệ, không bao giờ đọc mã hay lệnh.`;
+        return `Khi một bản dựng hoặc bài kiểm thử mà thủy thủ khai báo là có thể chạy ở nơi khác đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub Codespace nếu kết quả về sớm hơn. Cần quyền Codespaces của GitHub CLI và kho riêng tư infinitary-runs của bạn. Quyết định đọc thời gian chờ, số lượt chạy phía trước, thời gian thường lệ và số giờ lõi còn lại, không bao giờ đọc mã hay lệnh.`;
       case "zh-Hans":
-        return `当项目列出的测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub 上运行。读取测试名称、等待时间、排在前面的运行和通常耗时，从不读取代码或命令。`;
+        return `当船员声明可以在别处运行的构建或测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub Codespace 上运行。这需要 GitHub CLI 的 Codespaces 权限和你的私有仓库 infinitary-runs。决策读取等待时间、排在前面的运行、通常耗时和剩余核心小时数，从不读取代码或命令。`;
       case "zh-Hant":
-        return `當專案列出的測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub 上執行。讀取測試名稱、等待時間、排在前面的執行和通常耗時，從不讀取程式碼或指令。`;
+        return `當船員宣告可以在別處執行的建置或測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub Codespace 上執行。這需要 GitHub CLI 的 Codespaces 權限和你的私人儲存庫 infinitary-runs。決策讀取等待時間、排在前面的執行、通常耗時和剩餘核心時數，從不讀取程式碼或指令。`;
       case "en-XA":
-        return `[Ŵĥéñ á ţéšţ ŕûñ ýöûŕ þŕöĵéçţ ļîšţš ĥáš ŵáîţéð 2 ɱîñûţéš îñ ţĥîš çöɱþûţéŕ'š ļîñé, îţ ŕûñš öñ ĜîţĤûƀ îƒ ţĥé ŕéšûļţ ŵöûļð çöɱé ƀáçķ šööñéŕ. Îţ ŕéáðš ţĥé ţéšţ'š ñáɱé, ţĥé ŵáîţ, ţĥé ŕûñš áĥéáð áñð ûšûáļ ţîɱéš, ñéṽéŕ çöðé öŕ çöɱɱáñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ŵĥéñ á ƀûîļð öŕ ţéšţ ţĥáţ á çŕéŵɱáţé ðéçļáŕéš áƀļé ţö ŕûñ éļšéŵĥéŕé ĥáš ŵáîţéð 2 ɱîñûţéš îñ ţĥîš çöɱþûţéŕ'š ļîñé, îţ ŕûñš öñ á ĜîţĤûƀ Çöðéšþáçé îƒ ţĥé ŕéšûļţ ŵöûļð çöɱé ƀáçķ šööñéŕ. Îţ ñééðš ĜîţĤûƀ ÇĻÎ'š Çöðéšþáçéš þéŕɱîššîöñ áñð ýöûŕ þŕîṽáţé îñƒîñîţáŕý-ŕûñš ŕéþöšîţöŕý. Ţĥé ðéçîšîöñ ŕéáðš ţĥé ŵáîţ, ţĥé ŕûñš áĥéáð, ûšûáļ ţîɱéš áñð çöŕé-ĥöûŕš ļéƒţ, ñéṽéŕ çöðé öŕ çöɱɱáñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮When a test run your project lists has waited 2 minutes in this computer's line, it runs on GitHub if the result would come back sooner. It reads the test's name, the wait, the runs ahead and usual times, never code or commands.‬`;
+        return `‮When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.‬`;
     }
-    return `When a test run your project lists has waited 2 minutes in this computer's line, it runs on GitHub if the result would come back sooner. It reads the test's name, the wait, the runs ahead and usual times, never code or commands.`;
+    return `When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.`;
   }
   function settingsDecisionUseInsideJobChoice() {
     switch (currentLanguage()) {
@@ -265609,7 +265576,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     projectFilesMergeChecksOff,
     projectFilesMergeChecksOn,
     projectFilesMergeChecksRemoved,
-    projectFilesMergeGithubRuns,
     projectFilesMergeOther,
     projectFilesMergePanelAdd,
     projectFilesMergePanelAddHere,
@@ -272710,7 +272676,6 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "projectFilesMergeChecksOff": [],
     "projectFilesMergeChecksOn": [],
     "projectFilesMergeChecksRemoved": [],
-    "projectFilesMergeGithubRuns": [],
     "projectFilesMergeOther": ["path"],
     "projectFilesMergePanelAdd": ["panel", "project"],
     "projectFilesMergePanelAddHere": ["panel"],
@@ -291601,18 +291566,6 @@ ${FRAME_KEYBOARD_SCRIPT}
     requireChecks: boolean().optional(),
     workingBranch: workingBranchSchema.optional(),
     ownPlaceCommands: array(string().trim().min(1)).optional()
-  });
-  strictObject({
-    $schema: string().optional(),
-    version: literal(1),
-    /** Folders whose new, not yet committed files go to GitHub with the run. */
-    sources: array(string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$)).+$/)).optional(),
-    runs: array(
-      strictObject({
-        name: string().trim().min(1).max(200),
-        argv: array(string()).min(1)
-      })
-    ).refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length)
   });
   const PROJECT_FILE_SETTING_KEYS = [
     "scope",

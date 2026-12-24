@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { hostEnv } from "../hostEnv";
+import { hostPlatform } from "../platform";
 
 /**
  * The secret scan a run's files pass before any leaves this computer
@@ -38,7 +39,7 @@ const LEAKS_EXIT = 3;
 
 /** Gitleaks in `folder`, downloaded there when it is not yet. */
 export async function gitleaksProgram(folder: string, get = fetch): Promise<string> {
-  const archive = ARCHIVES[`${process.platform}-${process.arch}`];
+  const archive = ARCHIVES[`${hostPlatform()}-${process.arch}`];
   if (!archive) throw new Error("Gitleaks has no release for this computer");
   const program = join(folder, `gitleaks-${GITLEAKS_VERSION}`);
   if (
@@ -88,6 +89,7 @@ export async function scanForSecrets(program: string, files: string): Promise<st
       if ((error as { code?: unknown }).code !== LEAKS_EXIT) throw error;
     }
     const [found] = JSON.parse(await readFile(report, "utf8")) as { File?: string }[];
+    // i18n-exempt: named to the crewmate by the load command
     return found?.File ?? "a file";
   } finally {
     await rm(work, { recursive: true, force: true });

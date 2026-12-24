@@ -11,6 +11,7 @@ import { APP_GIT_EMAIL, APP_GIT_NAME, git } from "../workspace/git";
 
 export const SENT_FILE_MAX_BYTES = 50 * 1024 * 1024;
 
+// i18n-exempt: the first line of a Git LFS pointer file, searched for
 const LFS_POINTER = "^version https://git-lfs\\.github\\.com/spec/";
 /** A pointer file is a few lines; a longer file quoting its first line is not one. */
 const LFS_POINTER_MAX_BYTES = 1024;
