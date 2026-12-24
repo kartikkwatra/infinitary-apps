@@ -6,8 +6,8 @@ import { DECIDE_TIMEOUT_MS, type DecisionModels } from "../decisions/decisionMod
 import { githubCliFor } from "../forge";
 import { ghCodespaces } from "./codespaces";
 import { githubRunQuestion, githubRunState } from "./githubRunChoice";
-import { GithubRuns } from "./githubRuns";
 import { gitleaksProgram, scanForSecrets } from "./githubRunScan";
+import { GithubRuns } from "./githubRuns";
 import { JOURNAL_FILE } from "./loadJournal";
 import type { LoadLine } from "./loadLine";
 

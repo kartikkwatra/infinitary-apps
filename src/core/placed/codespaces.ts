@@ -185,9 +185,7 @@ export function ghCodespaces(options: {
         [],
         signal,
       );
-      const [machine] = machines
-        .filter((one) => one.cpus >= cores)
-        .sort((a, b) => a.cpus - b.cpus);
+      const [machine] = machines.filter((one) => one.cpus >= cores).sort((a, b) => a.cpus - b.cpus);
       if (!machine) throw new Error(`GitHub offers this account no ${cores}-core machine`);
       const made = await api<Listed>(
         `${repo}/codespaces`,
@@ -246,7 +244,16 @@ function sshMachine(name: string, cores: number, config: string, host: string): 
       const shell = ["ssh", ...options].map((word) => `"${word}"`).join(" ");
       const { code } = await piped(
         "rsync",
-        ["-a", "--checksum", "--from0", "--files-from=-", "-e", shell, `${folder}/`, `${host}:${to}/`],
+        [
+          "-a",
+          "--checksum",
+          "--from0",
+          "--files-from=-",
+          "-e",
+          shell,
+          `${folder}/`,
+          `${host}:${to}/`,
+        ],
         files.join("\0"),
         signal,
       );

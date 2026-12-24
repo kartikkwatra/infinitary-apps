@@ -43,6 +43,7 @@ function programs(served: () => ServedBy[] = () => []) {
   });
   return {
     looks: () => looks,
+    containerRuns: () => known.takeContainerRuns(),
     /** One reading, and the look at connections it starts. */
     read: async (rows: ProcessReading[], held: Held[]) => {
       at += 2_000;
@@ -118,6 +119,9 @@ describe("a heavy run's programs", () => {
       undefined,
       undefined,
     ]);
+    // INA-64: a command a container served is kept on this computer.
+    expect(f.containerRuns()).toEqual(["a"]);
+    expect(f.containerRuns()).toEqual([]);
   });
 
   it("looks at each of a run's first readings, then every ten seconds, and never with no run", async () => {

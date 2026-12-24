@@ -119,7 +119,8 @@ echo $!`,
     "GitHub's machine could not start the command",
   );
   const pid = Number(stdout.trim().split("\n").at(-1));
-  if (!Number.isInteger(pid) || pid <= 1) throw new Error("GitHub's machine did not say it started");
+  if (!Number.isInteger(pid) || pid <= 1)
+    throw new Error("GitHub's machine did not say it started");
   return pid;
 }
 

@@ -199,7 +199,8 @@ export function loadAxi(
               "Name the run's caller by its positive process number.",
               "VALIDATION_ERROR",
             );
-          const code = args.flags["--code"] === undefined ? undefined : Number(args.flags["--code"]);
+          const code =
+            args.flags["--code"] === undefined ? undefined : Number(args.flags["--code"]);
           const peak = answered(
             await connection.call(`peak:${caller}`, "load.peak", {
               caller,
