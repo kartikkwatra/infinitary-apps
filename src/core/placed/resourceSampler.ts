@@ -386,10 +386,13 @@ export class ResourceSampler {
           if (!Number.isFinite(delta) || delta < 0) return unknown("interrupted");
           cpuTotal += delta;
         }
-        if (cpuTotal <= 0) return unknown("interrupted");
+        // Node leaves out a Linux core's iowait, softirq and steal time, so a core that
+        // spent the whole window there counted none and weighs nothing in the fraction.
+        if (cpuTotal <= 0 && hostPlatform() !== "linux") return unknown("interrupted");
         total += cpuTotal;
         idle += after.idle - before.idle;
       }
+      if (total <= 0) return unknown("interrupted");
       const fseventsd =
         this.daemonWatched && this.daemon && performance.now() - this.daemon.at < 90_000
           ? this.daemon.reading

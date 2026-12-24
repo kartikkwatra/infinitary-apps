@@ -387,3 +387,68 @@ describe("a process window measured from its passes", () => {
     expect(observation.processes.other.cpuCores).toBeCloseTo(500 / 3_250, 10);
   });
 });
+
+/**
+ * INA-55: a resource reading survives a Linux core that only waited on the disk.
+ * os.cpus() leaves out iowait, so such a core's counters do not move at all.
+ * Fixture: os.cpus() pairs 251 ms apart from a 16-core Linux computer. The middle
+ * core is one whose /proc/stat moved only in iowait (24 ticks) during its window.
+ */
+describe("a processor core whose counters did not move", () => {
+  const times = (user: number, nice: number, sys: number, idle: number): CpuInfo => ({
+    model: "Recorded CPU",
+    speed: 0,
+    times: { user, nice, sys, idle, irq: 0 },
+  });
+  const waiting = times(31_029_480, 8_490, 8_985_910, 86_481_920);
+  const first = [
+    times(45_191_740, 27_030, 9_843_170, 90_210_600),
+    waiting,
+    times(25_917_040, 5_410, 6_688_270, 112_331_240),
+  ];
+  const last = [
+    times(45_191_950, 27_030, 9_843_190, 90_210_620),
+    waiting,
+    times(25_917_190, 5_410, 6_688_290, 112_331_290),
+  ];
+
+  async function sampled(on: NodeJS.Platform, readings: CpuInfo[][]) {
+    vi.spyOn(platform, "hostPlatform").mockReturnValue(on);
+    let clock = 0;
+    let reads = 0;
+    return new ResourceSampler({
+      memory: () => ({ totalBytes: 8 * 1024 ** 3, freeBytes: 3 * 1024 ** 3 }),
+      cpus: () => readings[reads++] ?? [],
+      now: () => clock,
+      wait: async (ms) => {
+        clock += ms;
+      },
+    }).read();
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps a Linux reading, measured over the cores that counted time", async () => {
+    // Idle 20 + 50 ms of the 250 + 220 ms the two other cores counted.
+    expect(await sampled("linux", [first, last])).toMatchObject({
+      status: "sampled",
+      cpu: { logicalCpus: 3, idleFraction: 70 / 470 },
+    });
+  });
+
+  it("reads unknown when no core counted time", async () => {
+    expect(await sampled("linux", [first, first])).toMatchObject({
+      status: "unknown",
+      reason: "interrupted",
+    });
+  });
+
+  it.each(["darwin", "win32"] as const)("still reads unknown on %s", async (on) => {
+    expect(await sampled(on, [first, last])).toMatchObject({
+      status: "unknown",
+      reason: "interrupted",
+    });
+  });
+});
