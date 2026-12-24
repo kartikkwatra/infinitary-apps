@@ -18,7 +18,7 @@ The bare listing reads commands and folders through that wrapper in the same bas
 The launcher starts its waiting child in a native process group before asking, and the app verifies that group's live process identity.
 Bash's job control moves that child into its group from both sides of the fork, and on macOS the child's side can lose the race and print `child setpgid (N to N): Operation not permitted` though the group was made (INF-10643).
 So the child forks with its error output on `/dev/null` and the caller's on the first descriptor the caller left closed, and takes it back before it prints anything; the program gets the caller's descriptors as they were.
-The caller's program and arguments stay in that shell, never crossing the task channel.
+The caller's program and arguments stay in that shell; only a run declared able to leave sends its words over the task channel, for GitHub to run ("Running on GitHub").
 The wrapper cannot run inside a protected run with a secret (`docs/secrets.md`, "The crew's pre-check"): such a run starts outside the task's shell, so the wrapper finds no channel, and the crew's check refuses it as `task-command`; a heavy run that needs a secret runs without the wrapper.
 After fresh admission the group leader becomes a small native supervisor, which creates the payload once in the same group with inherited input, output, error, environment, arguments and working directory.
 The supervisor forwards termination and interrupt signals, waits for the payload and returns its exit status; it never stops a payload for load or a missing receipt.
@@ -80,7 +80,7 @@ An app restart refuses the old command keys, but restores the reservations of li
 A project lists the commands that take their own place in the line in its `.infinitary/settings.json`, as `ownPlaceCommands`: each the program and its leading arguments, such as `pnpm check:changed` ([Project files](project-files.md), "Settings").
 Before the wrapper starts its waiting child, it asks the app with the hidden `own` verb, which the app answers itself, with no command process, as it answers claims.
 The app reads the settings file at the top of the working copy around the wrapper's folder, the nearest folder holding `.git`, as checked out there, since the listed commands are that checkout's own scripts; no file, a faulty one, or no working copy lists none.
-Each listed command comes back as its words joined by single spaces, and the wrapper compares them with the leading words of its program and arguments in its own shell, so the program still never crosses the task channel.
+Each listed command comes back as its words joined by single spaces, and the wrapper compares them with the leading words of its program and arguments in its own shell, so this comparison sends no words over the task channel.
 A program whose leading words match one starts at once in the caller's shell, with no claim, hold or end line, after one `state: started at once with no hold` line on standard error naming the listed command.
 Waiting first would gain nothing: the command asks the line for its own needs once it starts, and a hold around it would only make it wait for the wrapper's declaration and then ride that one.
 A program that matches none, a shell chain such as `bash -c`, and every program under an app that answers no list wait in the line as before.
@@ -500,12 +500,13 @@ The job's end still wakes its owner once, marked as its own stop (`stopped: owne
 
 The bare command prints the app's view of the task's runs and then, for each run, its command and folder.
 For a running run whose program ended while processes it left still run, its help first names how many and the `cancel` that stops them, since the run keeps its place until they end.
-Those two are read in the crewmate's own shell from the run's group leader (the waiting wrapper or the running supervisor), only for groups the app names as this task's, so the program and its arguments still never cross the task channel.
+Those two are read in the crewmate's own shell from the run's group leader (the waiting wrapper or the running supervisor), only for groups the app names as this task's, so this listing sends no words over the task channel.
 They read as unknown where the leader cannot be read.
 
 A crewmate stopping a run by its command text (`pkill -f`) or by a process number read from a process list also stops other tasks' runs whose commands match, so the served load guidance names `cancel` as the only way to stop one.
-When a hangup, interrupt, quit, termination or kill signal ends a run, from `cancel` or any other program, the outer wrapper prints one `ended:` line on standard error naming the signal and whether the run's program had started or the run was still waiting in line.
-The admitted group sends its outer wrapper a USR1 signal just before its program starts, which is how the outer wrapper knows; it leaves nothing on disk, so a wrapper killed outright leaves nothing behind.
+When a hangup, interrupt, quit, termination or kill signal ends a run, from `cancel` or any other program, the outer wrapper prints one `ended:` line on standard error naming the signal and whether the run's program had started, the run had been sent to GitHub or it was still waiting in line.
+It prints none after a status GitHub's run returned, which is the program's own.
+The admitted group sends its outer wrapper a USR1 signal just before its program starts, a USR2 signal when GitHub takes the run and an ALRM signal with a status from GitHub, which is how the outer wrapper knows; it leaves nothing on disk, so a wrapper killed outright leaves nothing behind.
 The program starts only once the outer wrapper answers with a WINCH signal (INF-10840).
 Bash runs a trap in its `wait` builtin by jumping out of its bookkeeping of ended children, so a USR1 still pending as that wait reaps a quick run would lose the program's exit status, and the run would end 255 or 127 although its program passed; a busy computer that leaves the outer wrapper unscheduled between the signal and the program's end makes that happen.
 The group waits for the answer in short foreground pauses rather than in `wait`, since bash 3.2 can crash when a trap ends a `wait` just as it begins.

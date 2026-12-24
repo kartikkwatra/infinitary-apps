@@ -262,8 +262,8 @@ if [ -z "$group" ]; then
   done <<< "$listed"
 fi
 
-# The one line saying an outside signal ended the run, and whether its
-# program had started or the run still waited in line.
+# The one line saying an outside signal ended the run, and whether its program
+# had started, the run had gone to GitHub or it still waited in line.
 say_ended() {
   if [ -n "$started" ]; then
     printf 'ended: signal %s from outside the program ended this run after its program started\n' "$1" >&2

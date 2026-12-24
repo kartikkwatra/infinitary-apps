@@ -36,7 +36,7 @@ export const GITHUB_POLL_MS = 10_000;
 export const GITHUB_GIVE_UP_MS = 5 * 60_000;
 /** An unused machine is stopped this long after its last run. */
 export const MACHINE_STOP_AFTER_MS = 3 * 60_000;
-/** A result nobody collected, or a run nobody asked for again, is dropped after a day. */
+/** A finished result nobody collected is dropped after a day. */
 const RECORD_KEPT_MS = 24 * 60 * 60_000;
 /**
  * After a restart, how long a run on GitHub waits for its command to be run
@@ -395,6 +395,8 @@ export class GithubRuns {
     candidate.askedAt = this.now();
     const copy = await snapshotCopy(candidate.top).catch(() => undefined);
     for (const record of orphans) {
+      // Dropped, or taken by another wrapper of the command, while the copy was read.
+      if (record.holdId || !this.state.runs.includes(record)) continue;
       if (!copy || !("tree" in copy) || record.tree !== copy.tree || record.top !== candidate.top) {
         this.drop(record);
         continue;

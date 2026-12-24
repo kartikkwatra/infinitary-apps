@@ -1,4 +1,5 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -177,12 +178,12 @@ esac
   const asked: number[] = [];
   const contained: string[] = [];
   const stateFile = join(dir, "load", "github-runs.json");
-  const balancer = () =>
+  const balancer = (handOver = (id: string) => line.handOver(id)) =>
     new GithubRuns({
       stateFile,
       line: {
         snapshot: () => line.snapshot(),
-        handOver: (id) => line.handOver(id),
+        handOver,
         githubDone: (id) => line.githubDone(id),
         takeBack: (id) => line.takeBack(id),
         takeContainerRuns: () => contained.splice(0),
@@ -322,7 +323,7 @@ esac
   };
   return {
     ...{ dir, top, line, clock, github, asked, contained, gate },
-    ...{ command, waiting, until, onGithub, remoteAlive, restart },
+    ...{ command, waiting, until, onGithub, remoteAlive, restart, balancer },
     saved: () => JSON.parse(readFileSync(stateFile, "utf8")),
   };
 }
@@ -445,6 +446,29 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     await f.until(() => expect(f.github.stopped).toEqual(["machine-2"]));
     await f.waiting({ argv: ["scripts/test.sh", "another"] });
     await f.until(() => expect(f.github.opened).toHaveLength(2));
+  });
+
+  it("gives its GitHub run to one of two wrappers of the command rejoining after a restart", async () => {
+    const f = await setup();
+    await f.waiting();
+    await f.onGithub();
+    f.restart();
+    const handed: string[] = [];
+    const after = f.balancer((id) => {
+      handed.push(id);
+      return true;
+    });
+    stops.push(() => after.dispose());
+    // The digest the wrapper sends for `scripts/test.sh`, claimed by two at once.
+    const command = createHash("sha256").update("scripts/test.sh\0").digest("hex");
+    await Promise.all(
+      ["one", "two"].map((id, index) =>
+        after
+          .forTask(TASK)
+          .claimed({ id, state: "waiting" }, { command, leave: "out" }, f.top, index + 2),
+      ),
+    );
+    expect(handed).toEqual(["one"]);
   });
 
   it.each([
