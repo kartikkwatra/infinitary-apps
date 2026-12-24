@@ -37,7 +37,7 @@ A cancelled run's release keeps the cancel as its reason whichever request or pa
 When the cancel found the run's program still running, the answer's first line is `cancelled: true`, which the wrapper reads and does not print, whichever request or pass sees the group end first ("Cancelling a run").
 A run whose group the line finds ended leaves the line in that request rather than at the next pass, so the line prints the figure its release entry writes ("The journal"); a group whose program left processes running is waited for up to `PEAK_WAIT_MS` (5 seconds), then answered with its peak so far, saying the peak may still rise, that the run stays in the line until those processes end, and that `cancel` stops them.
 A run that left the line stays readable for `ENDED_KEPT_MS` (2 minutes); a failed request prints nothing, and a nested run prints none, since its outer run's end line covers it.
-The end line only reports: a peak never warns about or refuses a declaration, and the served load words say a later declaration of the same work may use it; what the line sets aside for the command's next runs follows it ("What a run reserves").
+The end line only reports: a peak never warns about or refuses a declaration, and the served load words say a later declaration of the same work may use it; the line learns nothing from it ("What a run reserves").
 Claim requests bypass the shell's kept-answer mechanism; the waiting wrapper is itself the shell job.
 Waiting is cheap, so a long line leaves the processors it waits for (INF-8835): the app answers a claim itself, with no command process ([AXI commands](axi-commands.md), "The command process").
 A run's first claim answers at once, so the wrapper shows where it waits.
@@ -105,7 +105,6 @@ Only `github` sends it: `local`, `unsure`, a use switched off or no answer keeps
 The app commits the working copy as it stands, from a copy of its index so the task's own index never changes and ignored files never enter it, pushes that commit to `tmp/run-<id>` and dispatches the workflow there, passing the run's name as its one input where it has one.
 The run keeps its place in line until a GitHub job is in progress; the line starting it first cancels GitHub's.
 Handed over, it leaves the order, its claim answers `github`, and the task reads Running on GitHub with the minutes since.
-It never started here, so it leaves no record of what its command uses; one that comes back and runs here is recorded like any run.
 
 The workflow uploads exactly one artifact with `exit-code.txt` at its root.
 The app unpacks it under the task's temporary folder, and the waiting command prints its root `*.log` files, says where the files are and exits with that code.
@@ -336,21 +335,19 @@ It deletes only the captain's explicit picks, after reading each owner's status 
 
 ## What a run reserves
 
-A declaration is a guess made before the run, and most were well over what the run used while some were under it (INA-42).
-So the line reserves the most memory earlier runs of the same command used, plus the greater of 256 MiB and a tenth, and the run's declaration while its command has no record (`RunRecords`, `src/core/placed/runRecords.ts`).
-A record keeps a command's last 10 runs on that computer, for its 1,000 most recent commands, in `load/records.json`, and a run counts when a reading measured its memory and processors.
-One run is enough to reserve more memory than the declaration; reserving less takes two whole runs, since a run that failed at once used far less than its command needs, and a run cancelled or measured only since a restart never counts as whole.
-A record lowers a run's processors the same way, by the highest average an earlier run used plus the greater of a quarter processor and a tenth, but never raises them: too few processors slow a run and never fail it, while a raised request waits first in line for processors that are rarely free together.
-A reservation never goes above the most one run can get, and what the line refuses is judged by the declaration alone.
-A run that goes past its reservation takes its whole declaration, or what it uses plus the margin where that is more, from that reading on.
-A reservation is never lowered while its run goes on, since a run between two peaks needs its memory again.
-Every start leaves free the most any one running run was lowered by, its own lowering included, so one run can take its declaration back without passing the room.
-When several runs pass their records at once, each takes its declaration back, the room falls to nothing and no run starts beside them until one ends; they grow into the margin above and, where task programs run under it, are held at the crew's ceiling, which keeps memory for the app and the desktop.
-A lone run starts whatever its record says, and the order runs start in still goes by declarations.
-The command is its program and arguments, its folder within the working copy and its project, so another task's run of it in another worktree counts; a command that names different files is another command.
-The line saves a digest of it and no word of it.
-Records need a program's arguments, which only Linux gives without another listing, so runs on other systems reserve what they declare.
+A declaration is a guess made before the run, and most are well over what the run uses (INA-42).
+So the line reserves 60% of the memory a run declares and all of its processors (`MEMORY_RESERVED_SHARE`, `src/core/placed/loadLine.ts`), the captain's choice, on every system.
+Nothing is learned from earlier runs: how much a command takes depends on what it is given, such as how many tests it runs, so another run of it says little.
+A run that goes past its reservation takes its whole declaration, or what it uses plus the greater of 256 MiB and a tenth where that is more, from that reading on.
+A reservation is never a limit on the program, and is never lowered while its run goes on, since a run between two peaks needs its memory again.
+What the line refuses is judged by the declaration alone, a lone run starts by its declaration, and the order runs start in goes by declarations too.
+Every start leaves room for the most any one running run is reserved below its declaration, its own included, so one run can take its declaration back.
+The margin kept off available memory ("Capacity and pressure") is room for that too, so only the part above the margin comes off the free memory.
+The crew's memory ceiling has no such margin under it, so all of it comes off the room left under the ceiling.
+When several runs pass their reservations at once, each takes its declaration back, the room falls and no run starts beside them until there is room again.
+They grow into the margin and swap and, where task programs run under it, are held at the crew's ceiling, which keeps memory for the app and the desktop ([The helper](helper.md)).
 `infinitary-load-axi`'s listing, the wrapper's wait and the journal give a run's reservation as `reserve` where it is not the declaration.
+An older app kept what each command used in `load/records.json`; the line deletes that file when it starts.
 
 ## Programs outside the group
 

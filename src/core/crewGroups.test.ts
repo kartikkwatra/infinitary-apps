@@ -62,7 +62,7 @@ describe("the crew's ceiling", () => {
       reserveBytes: 1_610_612_736,
       ceilingBytes: 1_421_201_408,
       highBytes: 1_279_081_267,
-      swapMaxBytes: 296_083_626,
+      swapMaxBytes: 473_733_802,
     });
     // A 16 GiB laptop keeps a fifth, 3.2 GiB.
     expect(crewCeiling(16 * GIB).ceilingBytes).toBe(13_743_895_347);
@@ -74,15 +74,17 @@ describe("the crew's ceiling", () => {
     expect(crewCeiling(1 * GIB).ceilingBytes).toBe(0);
   });
 
-  // The captain's "Raise it to 5 GB", and the task's rule that a runaway never
-  // fills the computer's swap.
-  it("gives the crew 5 GiB of swap on a 32 GiB computer, never past half of any computer's swap", () => {
+  // The captain's approval of the load line plan, "crew programs may use 8.1 GB
+  // of swap" (a third of the ceiling, never past half of the swap).
+  it("gives the crew 8.1 GB of swap on a 32 GB computer, never past half of any computer's swap", () => {
     // A 32 GB laptop with a 15.1 GiB zram device, its /proc/meminfo in kB.
     const laptop = crewCeiling(31_673_448 * 1024, 0, 15_836_668 * 1024);
-    expect((laptop.swapMaxBytes / GIB).toFixed(1)).toBe("5.0");
-    expect(crewCeiling(8 * GIB, 0, 4 * GIB).swapMaxBytes).toBe(1_431_655_765);
-    expect(crewCeiling(16 * GIB, 0, 8 * GIB).swapMaxBytes).toBe(2_863_311_530);
-    // 8 GiB of swap beside 64 GiB of memory: half of the swap, not the 10.7 GiB share.
+    // Half of its swap, under the third of its ceiling.
+    expect(laptop.swapMaxBytes).toBe(8_108_374_016);
+    // With as much swap as memory, a third of the ceiling is the smaller.
+    expect(crewCeiling(8 * GIB, 0, 8 * GIB).swapMaxBytes).toBe(2_290_649_224);
+    expect(crewCeiling(16 * GIB, 0, 16 * GIB).swapMaxBytes).toBe(4_581_298_449);
+    // 8 GiB of swap beside 64 GiB of memory: half of the swap, not the 17 GiB share.
     expect(crewCeiling(64 * GIB, 0, 8 * GIB).swapMaxBytes).toBe(4 * GIB);
     expect(crewCeiling(16 * GIB).swapMaxBytes).toBe(0);
   });
@@ -142,7 +144,7 @@ describe("starting the groups", () => {
         "CPUWeight=20",
         "MemoryHigh=1279081267",
         "MemoryMax=1421201408",
-        "MemorySwapMax=296083626",
+        "MemorySwapMax=473733802",
       ],
       ["systemctl", "--user", "set-property", "--runtime", "infinitary.slice", "CPUWeight=20"],
       [

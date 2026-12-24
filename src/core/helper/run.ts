@@ -92,7 +92,6 @@ import { workLoadLine } from "../placed/loadLine";
 import { answerPlacementFacts } from "../placed/placementFacts";
 import { readProcessPass } from "../placed/processResources";
 import { ResourceSampler } from "../placed/resourceSampler";
-import { commandOf } from "../placed/runRecords";
 import { usedServers } from "../placed/runServers";
 import { AwakeHold, answerAwakeOrder } from "../placed/stayAwake";
 import { hostPlatform } from "../platform";
@@ -340,7 +339,6 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     crewCeiling: crewWatch.ceiling,
     crew: crewWatch.crew,
     servers: usedServers,
-    command: commandOf,
   });
   // The one PlacedTasks of this run, which the conversations write through,
   // so the open tasks it keeps in memory see every close (docs/helper.md).

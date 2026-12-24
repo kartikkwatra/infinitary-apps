@@ -47,13 +47,13 @@ export const DESKTOP_RESERVE_BYTES = 1 * GIB;
 /** The share of the ceiling where the kernel starts slowing the crew's programs. */
 export const HIGH_SHARE = 0.9;
 /**
- * Swap the crew may use, as a share of its ceiling, to page out idle task
- * memory: 5 GiB on a 32 GiB computer. With compressed swap (zswap, zram) each
- * GiB swapped still keeps about 0.28 GiB in memory. A larger share lets a
- * runaway stall the computer longer before it is stopped (#759's comment, about
- * 12 minutes).
+ * Swap the crew may use, as a share of its ceiling: task programs page out idle
+ * memory, and take what runs past their line reservations need at once. With
+ * compressed swap (zswap, zram) each GiB swapped still keeps about 0.28 GiB in
+ * memory. A larger share lets a runaway stall the computer longer before it is
+ * stopped (#759's comment, about 12 minutes).
  */
-export const SWAP_SHARE = 5 / 24;
+export const SWAP_SHARE = 1 / 3;
 /**
  * The most of the computer's swap the crew may use, so a runaway task leaves the
  * desktop the rest and cannot by itself bring free swap near the 10% at which
