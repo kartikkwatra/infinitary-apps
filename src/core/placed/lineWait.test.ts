@@ -335,12 +335,13 @@ it("names the room the line compares its first waiting run against, not the samp
     const facts = notify.mock.calls[0]?.[0].facts;
     expect(facts.run).toMatchObject({ id: waiting.id, reason: "capacity" });
     // 24 GiB installed, 8 GiB used and the 2.4 GiB margin sample 13.6 GiB (14,602,888,806
-    // bytes); the running run's 12 GiB declaration less its measured 45,040 KiB is reserved.
+    // bytes); the running run declares 12 GiB, and its measured 45,040 KiB counts inside its 60%.
     expect(facts.lineRoom).toEqual({
       id: waiting.id,
       key: "INF-7904",
-      ask: ASK.demand,
-      free: { cpu: 4.96, memoryBytes: 14_602_888_806 + 45_040 * 1024 - 12 * GIB },
+      ask: { cpu: ASK.demand.cpu, memoryBytes: 5_153_960_756 },
+      // 7.2 GiB is reserved, and of the 4.8 the run may take back, 2.4 is past the margin.
+      free: { cpu: 4.96, memoryBytes: Math.floor(14_602_888_806 + 45_040 * 1024 - 9.6 * GIB) },
     });
     expect(renderWake({ facts })).toContain(
       "name that room beside that ask, never a sampled reading of free memory.",

@@ -144,11 +144,14 @@ describe("what a run reserves", () => {
 
 // 32 GiB keeps 3.2 GiB back, so with all of it available the line has 28.8 to give.
 describe("the room left for one run to take its request back", () => {
+  // The waiting run asks for more processors than are left and almost no memory, so the
+  // room it is shown is the one the running runs' requests leave.
   const waitingBeside = async (declared: number, ceiling?: number, available = 32 * GIB) => {
     const f = computer({ total: 32 * GIB, ...(ceiling ? { ceiling } : {}) });
-    const going = await f.claim("going", 1, declared);
+    // Memory in use before the start: a later fall would be credited to the running run.
     f.read({ available });
-    const waits = await f.claim("waits", 1, 28 * GIB);
+    const going = await f.claim("going", 1, declared);
+    const waits = await f.claim("waits", 12, GIB);
     expect(going.state()).toBe("running");
     expect(waits.state()).toBe("waiting");
     return { going, waits };
@@ -172,17 +175,16 @@ describe("the room left for one run to take its request back", () => {
     expect((waits.free() ?? 0) / GIB).toBeCloseTo(25.6 - 12 - 8, 6);
   });
 
-  it("starts nothing more once several runs pass their reservations together", async () => {
+  it("counts each whole request once several runs pass their reservations together", async () => {
     const f = computer({ total: 32 * GIB });
     f.read({ available: 24 * GIB });
     const going = [];
     for (let n = 0; n < 3; n++) going.push(await f.claim(`going-${n}`, 2, 7 * GIB));
-    const waits = await f.claim("waits", 1, 20 * GIB);
+    const waits = await f.claim("waits", 12, GIB);
     // 20.8 less three reservations of 4.2; the 2.8 one may take back fits in the margin.
     expect((waits.free() ?? 0) / GIB).toBeCloseTo(20.8 - 12.6, 6);
     for (const run of going) run.use(5 * GIB);
     // Each counts 7 now; the reading still says 24, so each one's 5 in use is added back.
-    expect(waits.state()).toBe("waiting");
     expect((waits.free() ?? 0) / GIB).toBeCloseTo(20.8 - 3 * 2, 6);
   });
 });

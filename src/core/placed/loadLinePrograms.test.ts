@@ -67,7 +67,8 @@ async function building(shared: boolean) {
     expect(run.state).toBe("running");
     await read();
   }
-  void line.forTask("waits").claim({ pid: WAITS, demand: { cpu: 1, memoryBytes: 13 * gib } });
+  // It waits for processors and asks almost no memory, so the room it is shown is the line's.
+  void line.forTask("waits").claim({ pid: WAITS, demand: { cpu: 11, memoryBytes: gib / 2 } });
   await read();
   await read();
   return {
@@ -92,8 +93,8 @@ async function building(shared: boolean) {
 describe("the line with a daemon outside its runs' groups", () => {
   it("reserves a daemon two runs share once, and puts it in both peaks", async () => {
     const f = await building(true);
-    // 13.6 less the second run's 2 and the 0.3 margin over the first's 3, used past its declared 2.
-    expect(f.free()).toBe(11.3);
+    // 13.6 less the second run's reserved 1.2 and the 0.3 margin over the first's 3, past its declared 2.
+    expect(f.free()).toBe(12.1);
     await f.read([row(WAITS, 1, WAITS), row(DAEMON, 1, DAEMON, 3 * gib)]);
     expect(f.peaks()).toEqual([
       [`run-${A}`, 3],
@@ -105,6 +106,6 @@ describe("the line with a daemon outside its runs' groups", () => {
     const f = await building(false);
     await f.read([row(B, 1, B), row(WAITS, 1, WAITS), row(DAEMON, 1, DAEMON, 3 * gib)]);
     expect(f.peaks()).toEqual([[`run-${A}`, 3]]);
-    expect(f.free()).toBe(11.6);
+    expect(f.free()).toBe(12.4);
   });
 });

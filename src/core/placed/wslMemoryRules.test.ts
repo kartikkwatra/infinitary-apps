@@ -120,14 +120,14 @@ async function roomBeside(shape: (grown: number) => Machine, grown: number): Pro
 }
 
 describe("rule 2: a running run's memory reduces the line's room once", () => {
-  it("leaves B's room unchanged while A grows within its declaration, on a fresh or a grown machine", async () => {
-    // A declares 2 GiB and measures 0.061 outside the machine, so it may grow 1.939 GiB inside.
+  it("leaves B's room unchanged while A grows within its reservation, on a fresh or a grown machine", async () => {
+    // A reserves 1.2 GiB and measures 0.061 outside the machine, so it may grow 1.139 GiB inside.
     for (const [name, shape] of [
       ["fresh", FRESH],
       ["retained", RETAINED],
     ] as const) {
       const start = await roomBeside(shape, 0);
-      for (const grown of steps(0, 1.9, 0.1)) {
+      for (const grown of steps(0, 1.1, 0.1)) {
         const room = await roomBeside(shape, grown);
         // Each GiB figure rounds to a byte, so a few bytes of difference are rounding.
         expect(Math.abs(room - start), `${name} machine, A grown ${grown} GiB`).toBeLessThan(8);

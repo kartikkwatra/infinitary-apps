@@ -148,9 +148,11 @@ describe("queued identity checks", () => {
     expect(line.snapshot().runs.map((run) => run.taskId)).toEqual(["queued", "following"]);
     line.observe(reading, null);
     expect(line.snapshot().runs[0]?.state).toBe("running");
-    expect(await task.claim(input)).toEqual({ ...first, reason: "unavailable" });
+    // An admitted run shows what it reserves: 60% of its GiB.
+    const admitted = { ...first, reserve: { cpu: 4, memoryBytes: 644_245_095 } };
+    expect(await task.claim(input)).toEqual({ ...admitted, reason: "unavailable" });
     rows = identities;
-    expect(await task.claim(input)).toEqual({ ...first, state: "running", reason: undefined });
+    expect(await task.claim(input)).toEqual({ ...admitted, state: "running", reason: undefined });
   });
 
   // Re-typed for INF-3192 (INF-3188's reproduction): while simulators booted, the

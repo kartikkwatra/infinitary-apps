@@ -119,7 +119,7 @@ export const ENDED_KEPT_MS = 2 * 60_000;
  * uses more (the captain's 60%). Most runs declare well over what they use, and
  * swap takes what several passing their share at once need.
  */
-const MEMORY_RESERVED_SHARE = 0.6;
+export const MEMORY_RESERVED_SHARE = 0.6;
 /** The margin over what a run past its reservation uses: a tenth, and never under 256 MiB. */
 const USE_MARGIN_SHARE = 0.1;
 const USE_MARGIN_BYTES = 256 * 1024 ** 2;

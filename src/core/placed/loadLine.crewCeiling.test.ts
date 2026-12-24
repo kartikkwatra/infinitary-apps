@@ -3,7 +3,7 @@ import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { crewCeiling } from "../crewGroups";
-import { LoadLine } from "./loadLine";
+import { LoadLine, MEMORY_RESERVED_SHARE } from "./loadLine";
 import { type ProcessReading, processesFromPs } from "./processResources";
 
 // #480, INF-11789's plan, part 2 (the captain's "Hold them at a ceiling"): on
@@ -77,8 +77,9 @@ describe("the line under the crew's memory ceiling", () => {
     const { claim, observe } = setup();
     observe();
     expect((await claim(8 * GIB)).state).toBe("running");
-    // 8 GiB free is left, but only 4.8 GiB under the ceiling.
-    expect(await claim(6 * GIB)).toMatchObject({ state: "waiting", reason: "capacity" });
+    // 9.6 GiB of free memory is left, room for this run's 6 and the 2.4 of its own take-back
+    // past the margin. Under the ceiling, 4.8 reserved, 6 more and 4 kept do not fit.
+    expect(await claim(10 * GIB)).toMatchObject({ state: "waiting", reason: "capacity" });
     expect((await claim(4 * GIB)).state).toBe("running");
   });
 
@@ -90,9 +91,9 @@ describe("the line under the crew's memory ceiling", () => {
 
   // Formal verification, bounded check: every sequence of four steps, each a
   // claim of one of four sizes or the end of the oldest running run, run on the
-  // real line. The rule: the memory the running runs declare never adds up past
-  // the ceiling.
-  it("never holds running runs whose declarations add up past the ceiling", async () => {
+  // real line. The rule: what the running runs reserve, with the most any one of
+  // them may take back, never adds up past the ceiling.
+  it("never holds running runs one of which cannot take its request back under the ceiling", async () => {
     const sizes = [1 * GIB, 4 * GIB, 9 * GIB, CEILING];
     const steps = [...sizes.map((size) => ({ claim: size })), { end: true as const }];
     let cases = 0;
@@ -114,8 +115,11 @@ describe("the line under the crew's memory ceiling", () => {
           }
           observe();
           const running = line.snapshot().runs.filter((run) => run.state === "running");
-          const declared = running.reduce((sum, run) => sum + run.demand.memoryBytes, 0);
-          expect(declared, JSON.stringify(prefix)).toBeLessThanOrEqual(CEILING);
+          const asked = running.map((run) => run.demand.memoryBytes);
+          const reserved = asked.map((bytes) => Math.ceil(bytes * MEMORY_RESERVED_SHARE));
+          const back = Math.max(0, ...asked.map((bytes, at) => bytes - (reserved[at] ?? bytes)));
+          const held = reserved.reduce((sum, bytes) => sum + bytes, back);
+          expect(held, JSON.stringify(prefix)).toBeLessThanOrEqual(CEILING);
         }
         line.dispose();
         return;
