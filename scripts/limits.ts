@@ -305,27 +305,16 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/core/placed/codespaces.ts": {
-    OUTPUT_MAX_BYTES: physical(
-      "a command to GitHub printing more than the app holds in memory fails, and the run waits in line here",
-    ),
+    OUTPUT_MAX_BYTES: physical("a command to GitHub printing more fails, and the run waits here"),
   },
   "src/core/placed/githubRunCopy.ts": {
     // The task's approved ask: a file over 50 MB keeps a run on this computer.
-    SENT_FILE_MAX_BYTES: {
-      rests: "consent",
-      way: "a working copy with a file over 50 MB to send keeps its run here, and the wait names the file",
-    },
-    LFS_POINTER_MAX_BYTES: outside(
-      "Git LFS's pointer files are under 1024 bytes; a longer file is sent as the file it is",
-    ),
+    SENT_FILE_MAX_BYTES: { rests: "consent", way: "the run waits here, and the wait names the file" },
+    LFS_POINTER_MAX_BYTES: outside("Git LFS pointer files are under 1024 bytes; longer files are sent"),
   },
   "src/core/placed/githubRunRemote.ts": {
-    LOG_MAX_BYTES: physical(
-      "a longer log comes back as its last 20 MB; a command that needs all of it writes a declared output",
-    ),
-    OUTPUTS_MAX_BYTES: physical(
-      "declared outputs over 1 GB are not fetched, and the run goes back in line here; declare a smaller folder",
-    ),
+    LOG_MAX_BYTES: physical("only the last 20 MB return; for all of it, declare an output file"),
+    OUTPUTS_MAX_BYTES: physical("over 1 GB is not fetched and the run waits here; declare less"),
   },
   "src/core/placed/diskBrakeWindow.ts": {
     DISK_BRAKE_FLOOR_BYTES: physical("the approved free disk space floor for pausing a sustained writer"),
