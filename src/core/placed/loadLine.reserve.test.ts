@@ -190,11 +190,11 @@ describe("the room left for one run to take its request back", () => {
 });
 
 // The learning from earlier runs is removed, and its saved file with it.
-it("deletes the figures an older app saved of each command's use", () => {
+it("deletes the figures an older app saved of each command's use", async () => {
   const dir = scratchDir("load-reserve-old-");
   const file = join(dir, "records.json");
   writeFileSync(file, JSON.stringify([["ab".repeat(32), [{ cpu: 1, memoryBytes: GIB }]]]));
   expect(readFileSync(file, "utf8")).toContain("memoryBytes");
   computer({ total: 32 * GIB, dir });
-  expect(existsSync(file)).toBe(false);
+  await expect.poll(() => existsSync(file)).toBe(false);
 });

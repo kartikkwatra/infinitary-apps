@@ -1,4 +1,5 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   LOAD_ORDER,
@@ -431,12 +432,9 @@ export class LoadLine {
       this.held = [];
     }
     this.unkept = new EndedRuns(options.endedFile ?? join(dirname(options.stateFile), ENDED_FILE));
+    // A file that cannot be removed only takes space: the line reads none of it.
     for (const file of OLD_RECORDS_FILES)
-      try {
-        rmSync(join(dirname(options.stateFile), file), { force: true });
-      } catch {
-        // A file that cannot be removed only takes space: the line reads none of it.
-      }
+      void rm(join(dirname(options.stateFile), file), { force: true }).catch(() => {});
     this.programs = new RunPrograms(options.servers);
     const places = join(dirname(options.stateFile), RESTART_PLACES_FILE);
     this.away = new RestartPlaces(places, this.wallNow(), options.closed);
