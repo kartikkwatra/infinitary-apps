@@ -39,10 +39,9 @@
       border: 0 !important; border-bottom: 1px solid var(--line-1) !important; }
     ${of("scroll")} tbody tr > :first-child, ${of("blocks")} tbody tr > :first-child { color: var(--fg-1); font-weight: 600; }
     ${of("scroll")}[data-inf-phone-pin] tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1;
-      padding-inline-start: 0 !important; box-shadow: inset -1px 0 var(--line-1);
+      box-shadow: inset -1px 0 var(--line-1);
       background: linear-gradient(var(--inf-shade, transparent), var(--inf-shade, transparent)),
         linear-gradient(var(--inf-under, transparent), var(--inf-under, transparent)), var(--bg-2) !important; }
-    ${of("scroll")}[data-inf-phone-pin] tr > [data-inf-phone-shade]:first-child { padding-inline-start: 6px !important; }
     /* A column can end exactly at the cut edge, so the edge is tinted as well as faded to say more lies beyond. */
     ${T}[data-inf-phone-more] { --inf-cut: right; --inf-fade: left;
       background-image: linear-gradient(to var(--inf-fade), color-mix(in srgb, var(--fg-1) 14%, transparent), transparent 24px);
@@ -53,10 +52,10 @@
     ${of("blocks")} ${CELL} { display: block !important; }
     ${of("blocks")} tr[data-inf-phone-head] { display: none !important; }
     ${of("blocks")} tr { border-top: 1px solid var(--line-1); padding: 12px 0 4px; }
-    ${of("blocks")} ${CELL} { border: 0 !important; padding: 0 0 8px !important; }
+    ${of("blocks")} ${CELL} { border: 0 !important; padding: 0 10px 8px !important; }
     ${of("blocks")} td[data-inf-phone-column]::before { content: attr(data-inf-phone-column); display: block;
       color: var(--fg-2); font-size: var(--text-sm); font-weight: 500; line-height: 1.4; }
-    ${of("blocks")} [data-inf-phone-shade] { border-radius: 8px; padding: 6px 8px !important; margin-bottom: 8px; }
+    ${of("blocks")} [data-inf-phone-shade] { border-radius: 8px; padding: 6px 10px !important; margin-bottom: 8px; }
   `;
 
   /** A script of the body's own outside every figure, or a canvas, makes a playable preview, which draws itself. */

@@ -7,7 +7,8 @@ import { commandChromiumOptions } from "./helpers/browserChromiumTemp";
 /**
  * The Android app's table drawing (`card-tables.js`; docs/android.md, "Home"), run as the app starts it: in every frame
  * of the app's own card page, drawn by the card runtime the Android app ships, at the body width of a 360 dp phone. The intent is the captain's ask that a
- * card's table reads on a Galaxy S23 without words broken into pieces, drawn as the approved plan chose.
+ * card's table reads on a Galaxy S23 without words broken into pieces, drawn as the approved plan chose, and the
+ * captain's later word that the redrawn text must not sit tight against the left and right edges.
  */
 const SCRIPT = readFileSync("android/app/src/main/assets/card-tables.js", "utf8");
 const RUNTIME = readFileSync("android/app/src/main/assets/cards/CardHost.generated.js", "utf8");
@@ -99,6 +100,18 @@ const brokenWords = (frame: Frame) =>
     return broken;
   });
 
+/** How far each cell's words stay from the table's left and right edges, in CSS pixels. */
+const margins = (frame: Frame, selector: string) =>
+  frame.locator(selector).evaluateAll((cells) =>
+    cells.map((cell) => {
+      const table = (cell.closest("table") as Element).getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      const words = range.getBoundingClientRect();
+      return { left: words.left - table.left, right: table.right - words.right };
+    }),
+  );
+
 const boxes = (frame: Frame, selector: string) =>
   frame.locator(selector).evaluateAll((cells) =>
     cells.map((cell) => {
@@ -126,6 +139,10 @@ test("a wordy table becomes a block per row, each value under its column's name,
     )
     .toEqual(['"iPhone"', '"Android"', '"Where"']);
   expect(await frame.locator("thead tr").isVisible()).toBe(false);
+  for (const { left, right } of await margins(frame, "tbody td")) {
+    expect(left).toBeGreaterThanOrEqual(10);
+    expect(right).toBeGreaterThanOrEqual(10);
+  }
   await page.close();
 });
 
@@ -134,6 +151,9 @@ test("a short wide table scrolls sideways while its first column stays in place"
   const table = frame.locator("table");
   const before = await boxes(frame, "tr > :first-child");
   const [last] = await boxes(frame, "tr:first-child > :last-child");
+  for (const { left } of await margins(frame, "tr > :first-child")) {
+    expect(left).toBeGreaterThanOrEqual(10);
+  }
 
   await table.evaluate((element) => element.scrollBy({ left: 1_000 }));
 
