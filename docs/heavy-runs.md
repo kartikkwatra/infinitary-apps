@@ -105,6 +105,7 @@ Only `github` sends it: `local`, `unsure`, a use switched off or no answer keeps
 The app commits the working copy as it stands, from a copy of its index so the task's own index never changes and ignored files never enter it, pushes that commit to `tmp/run-<id>` and dispatches the workflow there, passing the run's name as its one input where it has one.
 The run keeps its place in line until a GitHub job is in progress; the line starting it first cancels GitHub's.
 Handed over, it leaves the order, its claim answers `github`, and the task reads Running on GitHub with the minutes since.
+It never started here, so it leaves no record of what its command uses; one that comes back and runs here is recorded like any run.
 
 The workflow uploads exactly one artifact with `exit-code.txt` at its root.
 The app unpacks it under the task's temporary folder, and the waiting command prints its root `*.log` files, says where the files are and exits with that code.

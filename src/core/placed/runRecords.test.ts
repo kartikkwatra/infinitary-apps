@@ -12,6 +12,8 @@ import type { ProcessReading } from "./processResources";
  * run going above its record raises its reservation, a running run's is never
  * shrunk to its current use, and a command with no record keeps its request.
  * 24 GiB are available of 32, so the line has 24 less 3.2 to give: 20.8.
+ * INA-50's landing: a run GitHub took did not run whole here, so it must not count
+ * as a whole run; one that came back and ran here does.
  */
 
 const mib = 1024 ** 2;
@@ -80,6 +82,8 @@ function computer() {
     return {
       id: answer.id ?? "",
       state: () => run()?.state,
+      /** Its wrapper asks again, as a waiting one does on each cadence. */
+      again: () => line.forTask("task").claim({ pid, demand: { cpu, memoryBytes } }),
       reserve: () => run()?.reserve ?? run()?.demand,
       free: () => run()?.free?.memoryBytes,
       /** One reading later: its programs hold `bytes` and have used `processors` since the last. */
@@ -105,6 +109,7 @@ function computer() {
       await run.end();
     },
     cancel: (id: string) => line.forTask("task").cancel(id),
+    line: () => line,
     /** Once `runs` ended runs are on disk: the line saves them after it answers. */
     restart: async (runs: number) => {
       await vi.waitFor(() => {
@@ -183,5 +188,28 @@ describe("what a run reserves from earlier runs of its command", () => {
     // The reading still says 24 available, so each run's 2 GiB is added back: 20.8 + 6 less 21.
     expect(waits.state()).toBe("waiting");
     expect(Math.round((waits.free() ?? 0) / mib)).toBe(5939);
+  });
+
+  it("records nothing for a run GitHub took, and a whole run for one that came back", async () => {
+    const f = await computer();
+    await f.ran("build", 1 * gib);
+    // Leaves no room beside it for a 4 GiB run.
+    const blocker = await f.claim("other", 1, 20 * gib);
+    const away = await f.claim("build", 4, 4 * gib);
+    const back = await f.claim("build", 4, 4 * gib);
+    expect(f.line().handOver(away.id)).toBe(true);
+    expect(f.line().handOver(back.id)).toBe(true);
+    await blocker.end();
+    await away.again();
+    // Only its wrapper runs here while GitHub runs the tests.
+    await away.use(40 * mib);
+    await away.end();
+    expect((await f.claim("build", 4, 4 * gib)).reserve()?.memoryBytes).toBe(4 * gib);
+
+    f.line().takeBack(back.id);
+    await back.again();
+    await back.use(1 * gib);
+    await back.end();
+    expect((await f.claim("build", 4, 4 * gib)).reserve()?.memoryBytes).toBe(1280 * mib);
   });
 });
