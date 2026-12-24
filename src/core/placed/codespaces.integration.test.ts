@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -13,7 +13,13 @@ import { ghCodespaces } from "./codespaces";
 /** The longest socket path macOS keeps, without its closing zero. */
 const SOCKET_PATH_LIMIT = 103;
 
-afterEach(() => vi.unstubAllEnvs());
+// Names this run's socket folder apart, so it can be removed.
+const install = `test-${process.pid}`;
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  rmSync(`/tmp/infinitary-cs-${install}`, { recursive: true, force: true });
+});
 
 function script(path: string, body: string): string {
   writeFileSync(path, `#!/bin/sh\n${body}\n`);
@@ -39,7 +45,7 @@ esac`,
   await ghCodespaces({
     program: () => gh,
     folder: join(folder, "settings"),
-    install: async () => "one",
+    install: async () => install,
   }).reopen("machine", new AbortController().signal);
   const path = /^ControlPath=(.*)$/m.exec(readFileSync(log, "utf8"))?.[1] ?? "";
   // %C is a 40-character digest, and SSH binds a dot and 16 more letters first.

@@ -1,7 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { hostEnv } from "../hostEnv";
 
@@ -150,7 +149,8 @@ export function ghCodespaces(options: {
     await mkdir(options.folder, { recursive: true, mode: 0o700 });
     const file = join(options.folder, `${name}.ssh`);
     await writeFile(file, config, { mode: 0o600 });
-    const machine = sshMachine(name, cores, file, host);
+    const sockets = await socketsFolder(await options.install());
+    const machine = sshMachine(name, cores, file, host, sockets);
     // The machine answers ssh some seconds after GitHub reads it available.
     for (let attempt = 0; ; attempt++) {
       const { code } = await machine.run("true", signal);
@@ -234,30 +234,34 @@ export function ghCodespaces(options: {
   };
 }
 
-let socketFolder: string | undefined;
-
 /**
- * A folder only this user reads, under `/tmp` and not the temporary folder:
- * a socket's path holds about a hundred bytes, and macOS's temporary folder
+ * A folder only this user reads, under `/tmp` and not the temporary folder: a
+ * socket's path holds about a hundred bytes, and macOS's temporary folder
  * alone is half of them.
  */
-function sockets(): string {
-  if (socketFolder) return socketFolder;
-  const made = mkdtempSync("/tmp/infinitary-cs-");
-  process.once("exit", () => rmSync(made, { recursive: true, force: true }));
-  socketFolder = made;
-  return made;
+async function socketsFolder(install: string): Promise<string> {
+  const folder = `/tmp/infinitary-cs-${install}`;
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  // Refused when another user made the folder first.
+  await chmod(folder, 0o700);
+  return folder;
 }
 
 /** One machine over `ssh` with GitHub's settings for it, files by `rsync` and `tar`. */
-function sshMachine(name: string, cores: number, config: string, host: string): RunMachine {
+function sshMachine(
+  name: string,
+  cores: number,
+  config: string,
+  host: string,
+  sockets: string,
+): RunMachine {
   const options = [
     "-F",
     config,
     "-o",
     "ControlMaster=auto",
     "-o",
-    `ControlPath=${join(sockets(), "%C")}`,
+    `ControlPath=${join(sockets, "%C")}`,
     "-o",
     "ControlPersist=60",
     // No environment value or agent of this computer goes along.
