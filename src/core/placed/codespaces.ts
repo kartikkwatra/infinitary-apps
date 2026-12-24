@@ -1,7 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hostEnv } from "../hostEnv";
 
@@ -234,6 +234,21 @@ export function ghCodespaces(options: {
   };
 }
 
+let socketFolder: string | undefined;
+
+/**
+ * A folder only this user reads, under `/tmp` and not the temporary folder:
+ * a socket's path holds about a hundred bytes, and macOS's temporary folder
+ * alone is half of them.
+ */
+function sockets(): string {
+  if (socketFolder) return socketFolder;
+  const made = mkdtempSync("/tmp/infinitary-cs-");
+  process.once("exit", () => rmSync(made, { recursive: true, force: true }));
+  socketFolder = made;
+  return made;
+}
+
 /** One machine over `ssh` with GitHub's settings for it, files by `rsync` and `tar`. */
 function sshMachine(name: string, cores: number, config: string, host: string): RunMachine {
   const options = [
@@ -242,8 +257,7 @@ function sshMachine(name: string, cores: number, config: string, host: string): 
     "-o",
     "ControlMaster=auto",
     "-o",
-    // A socket's path has about a hundred bytes.
-    `ControlPath=${join(tmpdir(), "inf-cs-%C")}`,
+    `ControlPath=${join(sockets(), "%C")}`,
     "-o",
     "ControlPersist=60",
     // No environment value or agent of this computer goes along.
