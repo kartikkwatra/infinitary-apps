@@ -37,7 +37,6 @@
     ${of("scroll")} tr:not([hidden]) { display: grid !important; grid-template-columns: var(--inf-columns); width: var(--inf-width); }
     ${of("scroll")} ${CELL} { display: block !important; box-sizing: border-box; padding: 8px 10px !important;
       border: 0 !important; border-bottom: 1px solid var(--line-1) !important; }
-    ${of("scroll")} thead ${CELL} { color: var(--fg-2); font-weight: 500 !important; }
     ${of("scroll")} tbody tr > :first-child, ${of("blocks")} tbody tr > :first-child { color: var(--fg-1); font-weight: 600; }
     ${of("scroll")}[data-inf-phone-pin] tr > :first-child { position: sticky; inset-inline-start: 0; z-index: 1;
       padding-inline-start: 0 !important; box-shadow: inset -1px 0 var(--line-1);
