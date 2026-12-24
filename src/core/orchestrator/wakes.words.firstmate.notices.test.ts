@@ -44,15 +44,6 @@ const diskWarning = {
   ],
 };
 
-// The ask these words serve: no task sits waiting for a computer unless the captain is told,
-// on one card per line that offers real choices even when no task can move.
-const lineCard = (card: string) =>
-  `Keep one card for this computer's line, with id ${card}: put it up now, or revise it in place with the same id if it is up. Never raise a second card for this line, and never take it down to raise another; take it down once no run waits there. It names who waits (each run under waiting: its task, minutes waited and ask), what holds the processors and memory (each run under running: its task and ask), and real choices with what each gives up, such as: keep waiting; start a waiting run past the line, which can overload the computer (only on the captain's click, update_task override of load-line citing that card); start one waiting task ahead of the others (update_task priority); or ask a waiting task to run with less (steer_crewmate).`;
-const lineMoves = (card: string) =>
-  `Before offering a move, judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call move_task with stay_from that direction's d: id and leave it off the card's moves. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. Leaving a task off takes away only its move: the card still names it while it waits. For each task left, the card offers a move to its destinations by label and says what the move would wait for, from its waitsFor. Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card ${card}; for each task their choice keeps here, call move_task with stay_from ${card}.`;
-const NO_MOVE_OFFERED =
-  "No other computer is offered for these runs; the card still goes up with its other choices.";
-
 const CASES: WordsCases<FirstmateNoticeWakeKind> = {
   "disk-filling": [
     {
@@ -304,8 +295,7 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-2413 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini"),
-        lineMoves("line-move-mac-mini"),
+        "First judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call move_task with stay_from that direction's d: id and leave it off the card. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. If any task under movable is left, offer the captain one card for this computer's line, with id line-move-mac-mini, listing each task left as a choice and its destinations by label. If that card is up, revise it in place with the same id; never take it down to raise another. Say what each move would wait for, from its waitsFor. Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card line-move-mac-mini; for each task their choice keeps here, call move_task with stay_from line-move-mac-mini.",
         'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":1,"reason":"line","ageMs":1800000,"key":"INF-2413","taskState":"open"},"running":[],"destinations":[{"computerId":null,"label":"This computer","room":{"cpu":8,"memoryBytes":16000000000}}],"card":"line-move-mac-mini","movable":[{"taskId":"479823ee","key":"INF-2413","ageMs":1800000,"to":[{"computerId":null,"label":"This computer","moveTo":"this-mac"}],"waitsFor":["its independent review finishes"]}]}',
       ].join("\n"),
     },
@@ -340,8 +330,7 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-2413 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini"),
-        lineMoves("line-move-mac-mini"),
+        "First judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call move_task with stay_from that direction's d: id and leave it off the card. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. If any task under movable is left, offer the captain one card for this computer's line, with id line-move-mac-mini, listing each task left as a choice and its destinations by label. If that card is up, revise it in place with the same id; never take it down to raise another. Say what each move would wait for, from its waitsFor. Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card line-move-mac-mini; for each task their choice keeps here, call move_task with stay_from line-move-mac-mini.",
         'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":1,"reason":"line","ageMs":1800000,"key":"INF-2413","taskState":"open"},"running":[],"moveDestinations":[{"computerId":null,"label":"This computer"}],"destinations":[{"computerId":null,"label":"This computer","room":{"cpu":8,"memoryBytes":16000000000}}],"card":"line-move-mac-mini","movable":[{"taskId":"479823ee","key":"INF-2413","ageMs":1800000,"to":[{"computerId":null,"label":"This computer","moveTo":"this-mac"}]}]}',
       ].join("\n"),
     },
@@ -387,14 +376,13 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-12178 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini-4"),
-        lineMoves("line-move-mac-mini-4"),
-        "Tasks under kept were already kept on this computer by the captain and stay off the card. That takes away only their move: the card still names them while they wait.",
+        "First judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call move_task with stay_from that direction's d: id and leave it off the card. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. If any task under movable is left, offer the captain one card for this computer's line, with id line-move-mac-mini-4, listing each task left as a choice and its destinations by label. If that card is up, revise it in place with the same id; never take it down to raise another. Say what each move would wait for, from its waitsFor. Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card line-move-mac-mini-4; for each task their choice keeps here, call move_task with stay_from line-move-mac-mini-4.",
+        "Tasks under kept were already kept on this computer by the captain and stay off the card.",
         'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":1,"reason":"line","ageMs":1800000,"key":"INF-12178","taskState":"open"},"running":[],"destinations":[{"computerId":null,"label":"This computer","room":{"cpu":8,"memoryBytes":16000000000}}],"card":"line-move-mac-mini-4","movable":[{"taskId":"479823ee","key":"INF-12178","ageMs":1800000,"to":[{"computerId":null,"label":"This computer","moveTo":"this-mac"}]}],"kept":["INF-11061","INF-12185"]}',
       ].join("\n"),
     },
     {
-      name: "a line whose every movable task the captain kept still has its card, with no move",
+      name: "a line whose every movable task the captain kept shows no card",
       wake: {
         facts: {
           kind: "line-wait",
@@ -424,10 +412,8 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-12185 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini"),
-        NO_MOVE_OFFERED,
-        "Tasks under kept were already kept on this computer by the captain and stay off the card. That takes away only their move: the card still names them while they wait.",
-        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":1,"reason":"line","ageMs":1800000,"key":"INF-12185","taskState":"open"},"running":[],"destinations":[{"computerId":null,"label":"This computer","room":{"cpu":8,"memoryBytes":16000000000}}],"kept":["INF-12185"],"card":"line-move-mac-mini"}',
+        "Each task in this line that could move is under kept: the captain already kept it on this computer. Show no card unless a run holding the line looks stuck; then name that run without stopping it.",
+        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":1,"reason":"line","ageMs":1800000,"key":"INF-12185","taskState":"open"},"running":[],"destinations":[{"computerId":null,"label":"This computer","room":{"cpu":8,"memoryBytes":16000000000}}],"kept":["INF-12185"]}',
       ].join("\n"),
     },
     {
@@ -457,10 +443,9 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-12185 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini"),
-        NO_MOVE_OFFERED,
+        "No computer with room is known to be able to take this task. Show no card unless a run holding the line looks stuck; then name that run without stopping it.",
         "This run waits for disk space: run.diskFreeBytes is the free space on the disk holding its task's work, under the 10 GiB floor below which the line starts one heavy run at a time on that disk; it starts once the run going there ends or that disk reads more. Say so beside its wait. While Computer cleanup is enabled, this wait alone is reason for one card offering its read-only disk look on this computer, unless an offer or look for disk space there is already open.",
-        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":0,"reason":"capacity","diskFreeBytes":3650722201,"ageMs":1800000,"key":"INF-12185","taskState":"open"},"running":[],"destinations":[],"card":"line-move-mac-mini"}',
+        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":4,"memoryBytes":8589934592},"state":"waiting","ahead":0,"reason":"capacity","diskFreeBytes":3650722201,"ageMs":1800000,"key":"INF-12185","taskState":"open"},"running":[],"destinations":[]}',
       ].join("\n"),
     },
     {
@@ -497,10 +482,9 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words: [
         "[fm-op] On Mac mini, a heavy run of task INF-2413 has waited 30 minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.",
-        lineCard("line-move-mac-mini"),
-        NO_MOVE_OFFERED,
+        "No computer with room is known to be able to take this task. Show no card unless a run holding the line looks stuck; then name that run without stopping it.",
         "lineRoom is the room this computer's line compares its first waiting run's ask against, after what running runs reserve; name that room beside that ask, never a sampled reading of free memory.",
-        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":6,"memoryBytes":12582912000},"state":"waiting","ahead":0,"reason":"capacity","free":{"cpu":7.2,"memoryBytes":2684354560},"ageMs":1800000,"key":"INF-2413","taskState":"open"},"running":[],"lineRoom":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","key":"INF-2413","ask":{"cpu":6,"memoryBytes":12582912000},"free":{"cpu":7.2,"memoryBytes":2684354560}},"destinations":[],"moveDestinations":[],"card":"line-move-mac-mini"}',
+        'Facts: {"kind":"line-wait","computerId":"mac-mini","label":"Mac mini","run":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","taskId":"479823ee","demand":{"cpu":6,"memoryBytes":12582912000},"state":"waiting","ahead":0,"reason":"capacity","free":{"cpu":7.2,"memoryBytes":2684354560},"ageMs":1800000,"key":"INF-2413","taskState":"open"},"running":[],"lineRoom":{"id":"6f1c2b7e-1f0a-4c55-9d3e-2b8a4f6c9e10","key":"INF-2413","ask":{"cpu":6,"memoryBytes":12582912000},"free":{"cpu":7.2,"memoryBytes":2684354560}},"destinations":[],"moveDestinations":[]}',
       ].join("\n"),
     },
   ],

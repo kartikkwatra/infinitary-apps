@@ -1007,21 +1007,18 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
     return [
       // i18n-exempt: instructions served to the first mate
       `[fm-op] On ${facts.label}, a heavy run of task ${facts.run.key} has waited ${Math.floor(facts.run.ageMs / 60_000)} minutes. Nothing was stopped. Never kill, pause or slow running work in response to this notice.`,
-      // i18n-exempt: instructions served to the first mate
-      `Keep one card for this computer's line, with id ${card}: put it up now, or revise it in place with the same id if it is up. Never raise a second card for this line, and never take it down to raise another; take it down once no run waits there. It names who waits (each run under waiting: its task, minutes waited and ask), what holds the processors and memory (each run under running: its task and ask), and real choices with what each gives up, such as: keep waiting; start a waiting run past the line, which can overload the computer (only on the captain's click, ${seatTool("update_task")} override of load-line citing that card); start one waiting task ahead of the others (${seatTool("update_task")} priority); or ask a waiting task to run with less (${seatTool("steer_crewmate")}).`,
-      ...(movable.length > 0
+      movable.length > 0
+        ? // i18n-exempt: instructions served to the first mate
+          `First judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call ${seatTool("move_task")} with stay_from that direction's d: id and leave it off the card. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. If any task under movable is left, offer the captain one card for this computer's line, with id ${card}, listing each task left as a choice and its destinations by label. If that card is up, revise it in place with the same id; never take it down to raise another. Say what each move would wait for, from its waitsFor. Call ${seatTool("move_task")} only on the captain's ask, with the destination's moveTo as computer and from_card ${card}; for each task their choice keeps here, call ${seatTool("move_task")} with stay_from ${card}.`
+        : facts.kept?.length
+          ? // i18n-exempt: instructions served to the first mate
+            "Each task in this line that could move is under kept: the captain already kept it on this computer. Show no card unless a run holding the line looks stuck; then name that run without stopping it."
+          : // i18n-exempt: instructions served to the first mate
+            "No computer with room is known to be able to take this task. Show no card unless a run holding the line looks stuck; then name that run without stopping it.",
+      ...(movable.length > 0 && facts.kept?.length
         ? [
             // i18n-exempt: instructions served to the first mate
-            `Before offering a move, judge, for each task under movable, whether a standing direction already says where such work runs. For each task one does, call ${seatTool("move_task")} with stay_from that direction's d: id and leave it off the card's moves. Leave off the card, too, each task whose crewmate said its next steps need the computer it is on. Leaving a task off takes away only its move: the card still names it while it waits. For each task left, the card offers a move to its destinations by label and says what the move would wait for, from its waitsFor. Call ${seatTool("move_task")} only on the captain's ask, with the destination's moveTo as computer and from_card ${card}; for each task their choice keeps here, call ${seatTool("move_task")} with stay_from ${card}.`,
-          ]
-        : [
-            // i18n-exempt: instructions served to the first mate
-            "No other computer is offered for these runs; the card still goes up with its other choices.",
-          ]),
-      ...(facts.kept?.length
-        ? [
-            // i18n-exempt: instructions served to the first mate
-            "Tasks under kept were already kept on this computer by the captain and stay off the card. That takes away only their move: the card still names them while they wait.",
+            "Tasks under kept were already kept on this computer by the captain and stay off the card.",
           ]
         : []),
       ...(facts.run.diskFreeBytes !== undefined
@@ -1037,7 +1034,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
           ]
         : []),
       // i18n-exempt: structured facts served to the first mate
-      `Facts: ${JSON.stringify({ ...facts, card, ...(movable.length > 0 ? { movable } : {}) })}`,
+      `Facts: ${JSON.stringify(movable.length > 0 ? { ...facts, card, movable } : facts)}`,
     ].join("\n");
   },
   "freeze-recorded": (facts) => renderFreezeRecorded(facts),

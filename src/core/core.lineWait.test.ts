@@ -137,7 +137,7 @@ it("serves one heavy-run wait and bounds the same hold by join time after admiss
       .claim({ pid: 119, demand: { cpu: 4, memoryBytes: 8 * 1024 ** 3 } });
     const joinedAt = clock.now;
     const bound = 2 * 60 * 60_000;
-    const wait = 5 * 60_000;
+    const wait = 30 * 60_000;
     clock.now = joinedAt + wait - 1;
     await core.services.computerResourceFeed.readCurrent();
     expect(onceNames("", "line-wait:")).toEqual([]);
@@ -150,11 +150,11 @@ it("serves one heavy-run wait and bounds the same hold by join time after admiss
     // Advance the seat clock only after the feed has queued the wake.
     clock.now += 5_000;
     core.services.firstmate.pokeInbox();
-    await waitFor(() => segments("has waited 5 minutes").length === 1, 20_000);
-    expect(segments("has waited 5 minutes")[0]).toContain(
+    await waitFor(() => segments("has waited 30 minutes").length === 1, 20_000);
+    expect(segments("has waited 30 minutes")[0]).toContain(
       "Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card line-move-home; for each task their choice keeps here, call move_task with stay_from line-move-home.",
     );
-    const facts = JSON.parse(segments("has waited 5 minutes")[0]?.split("\nFacts: ")[1] ?? "null");
+    const facts = JSON.parse(segments("has waited 30 minutes")[0]?.split("\nFacts: ")[1] ?? "null");
     // The line has no reading of its own yet, so it compared no room and the wake names none.
     expect(facts.run.reason).toBe("unavailable");
     expect(facts).not.toHaveProperty("lineRoom");
@@ -229,7 +229,7 @@ it("serves one heavy-run wait and bounds the same hold by join time after admiss
     ]);
     core.services.firstmate.pokeInbox();
     await waitFor(() => segments("Nothing stopped the run.").length === 1, 20_000);
-    expect(segments("has waited 5 minutes", beforeRestart)).toEqual([]);
+    expect(segments("has waited 30 minutes", beforeRestart)).toEqual([]);
     expect(segments("Nothing stopped the run.")[0]).toContain("is running after 2h in its line");
     const evidence = process.env.INFINITARY_LINE_WAIT_EVIDENCE;
     if (evidence)
@@ -237,7 +237,7 @@ it("serves one heavy-run wait and bounds the same hold by join time after admiss
         join(evidence, "home-line-wake.json"),
         JSON.stringify(
           {
-            wait: segments("has waited 5 minutes"),
+            wait: segments("has waited 30 minutes"),
             bound: segments("Nothing stopped the run."),
             lineAfterAdmission,
             elapsedSinceAdmission: clock.now - admittedAt,

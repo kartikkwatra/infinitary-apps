@@ -210,20 +210,18 @@ The wake carries the reading's tied machines with each one's task keys (`machine
 The crewmate decides whether shutting down costs more than it frees; the app stops nothing, and a working or waiting task is never asked this way.
 When a finished task's run still counts as running in a computer's line while another run waits there, the first mate hears it once for that run (`line-blocked`, `LineBlocked` in `src/core/placed/leftBehindNotices.ts`), with the same list; this reads the line facts the resource feed already carries and stops nothing.
 It tells only once that computer's own list names the run, which it does only after the task's close has finished its own cleanup there; a list that cannot be read, or a computer without the list, tells nothing.
-A fresh line reading with a run still waiting after 5 minutes queues a first-mate wake (`line-wait`).
+A fresh line reading with a run still waiting after 30 minutes queues a first-mate wake (`line-wait`).
 The home remembers the wake by computer and hold ID, including across restarts.
-It names the run's declaration, wait, place and reason, every run waiting in that line (`waiting`), and the running holds with their task state, declarations and time since admission when known.
+It names the run's declaration, wait, place and reason, and the running holds with their task state, declarations and time since admission when known.
 When the line last compared its first waiting run for room, the wake names that run's ask beside the room the line compared it against (`lineRoom`): the sampled room less what running runs reserve, or installed memory less the margin when nothing runs, never the sampled room alone, which can show many gigabytes the line does not have.
 It also names other computers that take work, have a fresh empty line, have no reported pressure that blocks admission, and whose fresh processor and memory room fit the declaration.
-After checking where each task waiting past 5 minutes in that line can move, the notice rereads the line and room.
+After checking where each task waiting past 30 minutes in that line can move, the notice rereads the line and room.
 It offers every such task that a computer with room takes and whose move checks pass (`movable`), not only the run it is about, each with its oldest wait, its destinations and what its move would wait for beyond its turn and commands, which end once its waiting runs leave the line: its merge, its browser, its open independent review (`ComputerMoveEligibility.moveWouldWaitFor`).
 Each destination carries `moveTo`, the value `move_task` takes for it: `this-mac` for this computer, otherwise its device id.
 If the run itself is no longer known to be waiting, the notice keeps the observed wait but omits the line’s room and offers its own task no move.
-The first mate keeps one card per computer's line, by the id the notice names (`lineMoveCard`, `line-move-home` for this computer), revising it in place as later waits in that line come, rather than raising a card per wait, and takes it down once no run waits there.
-The card names who waits, what holds the processors and memory, and real choices: keep waiting, start a run past the line (the captain's `load-line` override), start one task ahead by its priority, ask a waiting task to run with less, and, where the notice offers `movable`, a move.
-The notice asks for that card when no computer can take the task too.
-Only the captain's choice can request a move or a start past the line, and the first mate names that card as `move_task`'s `from_card`.
+The first mate keeps one card per computer's line, by the id the notice names (`lineMoveCard`, `line-move-home` for this computer), revising it in place as later waits in that line come, rather than raising a card per wait; only the captain's choice can request a move, and the first mate names that card as `move_task`'s `from_card`.
 A wake saved before `movable` offers its own run's destinations the same way.
+With no such computer the first mate shows no card unless a run holding the line looks stuck.
 
 #### A keep
 
@@ -296,7 +294,7 @@ The captain's recorded `load-line` override passes the disk hold as it passes th
 A held waiting run carries its disk's free bytes (`diskFreeBytes` on the run); the task record's Run row says it waits for disk space with that free space ("What the task shows"), and the waiting wrapper prints the free space in GiB (`diskFreeGiB`) and `disk`, words saying the line starts one heavy run at a time on that disk until it reads more, that runs going keep going, and that the first mate can offer a look for space to free (`loadDiskWords`).
 The free space moves with every reading, so neither the wrapper's reprint nor `loadRunsKey` counts it; the start and end of the hold count.
 The journal writes one `blocked` line with `diskFreeBytes` when a run's hold begins.
-A run still held after 5 minutes reaches the first mate through the `line-wait` wake, which tells it to say the run waits for disk space and, while Computer cleanup is enabled, lets that wait alone carry one card offering the disk look on that computer unless an offer or look for disk space there is already open.
+A run still held after 30 minutes reaches the first mate through the `line-wait` wake, which tells it to say the run waits for disk space and, while Computer cleanup is enabled, lets that wait alone carry one card offering the disk look on that computer unless an offer or look for disk space there is already open.
 The `disk-filling` wake says the same hold: work starts and places as usual, and only new heavy runs of a task on a disk under the floor wait.
 
 On a Mac, the computer checks open writers every 15 seconds while free space falls below the 10 GiB floor, even when a helper loses its link to the home.

@@ -13,7 +13,7 @@ import { LoadLine } from "./loadLine";
 import { processesFromPs } from "./processResources";
 
 const GIB = 1024 ** 3;
-const WAIT = 5 * 60_000;
+const WAIT = 30 * 60_000;
 const ASK = { pid: 119, demand: { cpu: 4, memoryBytes: 8 * GIB } };
 const HOME = { computerId: null, label: "This computer" };
 const reading = {
@@ -37,7 +37,7 @@ const reading = {
 
 // INF-7916 part 2 / INF-7904 step 4b. The process rows use the recorded Mac
 // identities from loadLine.test.ts; the real line owns their admission and ages.
-it("queues only a fresh waiting hold at five minutes and remembers it after restart", async () => {
+it("queues only a fresh waiting hold at thirty minutes and remembers it after restart", async () => {
   const dir = scratchDir("line-wait-");
   const clock = { now: Date.parse("2026-11-30T05:59:00Z") };
   const now = () => clock.now;
@@ -145,7 +145,7 @@ it("queues only a fresh waiting hold at five minutes and remembers it after rest
       run: {
         id: waiting.id,
         key: "INF-7904",
-        ageMs: 300_000,
+        ageMs: 1_800_000,
         ahead: 0,
         reason: "unavailable",
         demand: { cpu: 8, memoryBytes: 8 * GIB },
@@ -155,18 +155,17 @@ it("queues only a fresh waiting hold at five minutes and remembers it after rest
           key: "INF-2413",
           taskState: "finished",
           demand: ASK.demand,
-          ageMs: 301_000,
-          runningMs: 300_000,
+          ageMs: 1_801_000,
+          runningMs: 1_800_000,
         },
       ],
       destinations: [{ computerId: "Work computer" }, { computerId: "no-account" }],
-      waiting: [{ id: waiting.id, key: "INF-7904", ageMs: 300_000 }],
       card: "line-move-home",
       movable: [
         {
           taskId: "479823ee",
           key: "INF-7904",
-          ageMs: 300_000,
+          ageMs: 1_800_000,
           to: [{ computerId: "Work computer", label: "Work computer", moveTo: "Work computer" }],
         },
       ],
@@ -188,17 +187,13 @@ it("queues only a fresh waiting hold at five minutes and remembers it after rest
     // A different computer has its own hold namespace and knows of no destination.
     watcher().observe({ computers: [{ ...row(current), computerId: "work-computer" }] });
     const [withoutRoom] = inbox.allFor(FIRSTMATE_RECIPIENT);
-    expect(withoutRoom?.facts).toMatchObject({
-      kind: "line-wait",
-      destinations: [],
-      card: "line-move-work-computer",
-    });
+    expect(withoutRoom?.facts).toMatchObject({ kind: "line-wait", destinations: [] });
     if (!withoutRoom) throw new Error("No wake reached the inbox for the second computer");
     const noMoveBrief = renderWake(withoutRoom);
     // Its run waits on an unread line, which compared no room, so the wake names none.
     expect(JSON.parse(noMoveBrief.split("\nFacts: ")[1] ?? "null")).not.toHaveProperty("lineRoom");
     expect(noMoveBrief).toContain(
-      "Keep one card for this computer's line, with id line-move-work-computer: put it up now",
+      "Show no card unless a run holding the line looks stuck; then name that run without stopping it.",
     );
     const evidence = process.env.INFINITARY_LINE_WAIT_EVIDENCE;
     if (evidence) {

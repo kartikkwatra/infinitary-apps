@@ -5,7 +5,7 @@
       "kind": "improvement",
       "area": "tasks",
       "title": "A task waiting for a computer says so instead of Working",
-      "body": "When a task's test or build waits its turn on a computer, its status now reads Waiting for that computer, with the minutes waited and the memory it asks and finds free. Your first mate hears of the wait after 5 minutes instead of 30, and shows one card per computer with what you can do about it.",
+      "body": "When a task's test or build waits its turn on a computer, its status now reads Waiting for that computer, with the minutes waited and the memory it asks and finds free.",
       "noPicture": "The status shows only while a run waits its turn on a computer.",
       "noDocsSite": "The page on other computers says the task record shows a run waiting its turn, which stays true, and names no status word.",
       "provenance": { "origin": "change" }
