@@ -213,8 +213,7 @@ async function setup(options: { github?: boolean; spentMinutes?: number } = {}) 
       ...line.forTask(TASK),
       github: {
         listed: (cwd) => current.forTask(TASK).listed(cwd),
-        claimed: (claim, name, cwd, pid) =>
-          current.forTask(TASK).claimed(claim, name, cwd, pid),
+        claimed: (claim, name, cwd, pid) => current.forTask(TASK).claimed(claim, name, cwd, pid),
         away: (pid) => current.forTask(TASK).away(pid),
       },
     },
