@@ -801,9 +801,7 @@ export async function createServices(
   });
   const githubRuns = startHomeGithubRuns({
     paths,
-    repoOfTask: (taskId) => tasks.get(taskId)?.repoId,
-    repos,
-    forgeFor,
+    packaged: host.app.packaged,
     line: loadLine,
     decisions,
   });

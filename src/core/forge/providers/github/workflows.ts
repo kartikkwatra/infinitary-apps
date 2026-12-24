@@ -1,7 +1,6 @@
 import { checkTimes, ForgeError } from "../../forge";
 import {
   type ArchiveRanges,
-  type ForgeWorkflowDispatch,
   type ForgeWorkflows,
   WORKFLOW_ARTIFACT_MAX_BYTES,
   WORKFLOW_JOB_PAGES,
@@ -38,8 +37,6 @@ type JobJson = {
   status: string;
   conclusion: string | null;
   steps?: WorkflowJob["steps"];
-  started_at?: string | null;
-  completed_at?: string | null;
 };
 type ArtifactJson = {
   id: number;
@@ -51,45 +48,13 @@ type ArtifactJson = {
 };
 
 /** GitHub Actions reads share the forge's app-owned sign-in and typed failures. */
-export class GitHubWorkflows implements ForgeWorkflows, ForgeWorkflowDispatch {
+export class GitHubWorkflows implements ForgeWorkflows {
   constructor(
     private readonly repoPath: () => string,
     private readonly json: (path: string) => Promise<unknown>,
     private readonly bytes: (path: string, maxBytes: number) => Promise<Uint8Array>,
     private readonly ranges: (path: string, size: number) => Promise<ArchiveRanges>,
-    private readonly post: (path: string, body?: unknown) => Promise<unknown>,
   ) {}
-
-  async dispatch(file: string, ref: string, inputs?: Record<string, string>) {
-    await this.post(`${this.repoPath()}/actions/workflows/${encodeURIComponent(file)}/dispatches`, {
-      ref,
-      ...(inputs ? { inputs } : {}),
-    });
-  }
-
-  async runOnBranch(branch: string) {
-    const answer = (await this.json(
-      `${this.repoPath()}/actions/runs?branch=${encodeURIComponent(branch)}&event=workflow_dispatch&per_page=1`,
-    )) as { workflow_runs?: RunJson[] };
-    const run = answer.workflow_runs?.[0];
-    return run ? runOf(run) : undefined;
-  }
-
-  async cancel(runId: number) {
-    try {
-      await this.post(`${this.repoPath()}/actions/runs/${runId}/cancel`);
-    } catch (caught) {
-      // GitHub answers 409 for a run that already finished.
-      if ((await this.run(runId)).status !== "completed") throw caught;
-    }
-  }
-
-  async artifacts(runId: number) {
-    const answer = (await this.json(
-      `${this.repoPath()}/actions/runs/${runId}/artifacts?per_page=100`,
-    )) as { artifacts?: ArtifactJson[] };
-    return (answer.artifacts ?? []).map(artifactOf);
-  }
 
   async run(id: number) {
     return runOf((await this.json(`${this.repoPath()}/actions/runs/${id}`)) as RunJson);
@@ -199,7 +164,6 @@ function lineOf(job: JobJson): WorkflowJobLine {
     status: typeof job.status === "string" ? job.status : "unknown",
     conclusion: job.conclusion ?? null,
     failedAt: failed,
-    ...checkTimes(job.started_at, job.completed_at),
   };
 }
 

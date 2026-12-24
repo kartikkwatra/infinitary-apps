@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: プロジェクトのファイル
@@ -38,7 +36,6 @@ Infinitary はこのフォルダーをリポジトリのデフォルトブラン
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ Infinitary はこのフォルダーをリポジトリのデフォルトブラン
 ```
 
 - `settings.json` は、リポジトリ自身の設定を決めます。
-- `github-runs.json` は、このコンピューターを待つ間に GitHub へ送ってよいテストを登録します。
 - 自動化はそれぞれ `rules` の中の 2 つのファイルの組です。名前と実行するタイミングを書いた `.json` ファイルと、メッセージを書いた `.md` ファイルです。
 - `runbooks` の中のフォルダーは、それぞれがプロジェクトのランブック 1 つです。
 - `panels` の中のフォルダーは、それぞれがプロジェクトのパネル 1 つです。
@@ -186,30 +182,6 @@ Infinitary はそのバージョンのコピーを保存し、このプロジェ
 タグ、**変更の届け先**、**マージ前に確認**、**判断カード**、コスト上限、シークレット、プロジェクトを実行するコンピューターは設定に残ります。
 これらを指定したファイルは使われず、プロジェクトのページに、そのファイルが決めようとした設定の名前が表示されます。
 
-## 待っているテストを GitHub で実行する {#run-waiting-tests-on-github}
-
-コンピューターが同時に実行できる量には限りがあるため、テストが順番待ちで待たされることがあります。
-`github-runs.json` には、代わりに GitHub へ送ってよい実行を登録します。
-各項目には順番待ちに入るコマンドをそのまま書きます。スクリプト自身が順番を取る場合は、内側のコマンドを登録してください。
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-クルーの登録済みの実行が 2 分待ち、GitHub のほうが早く結果が出ると判断モデルが判定すると、GitHub で実行されます。
-タスクには **GitHub で実行中** と表示され、クルーはここで実行した場合と同じようにログ、結果ファイル、終了コードを受け取ります。
-非公開の GitHub リポジトリでのみ使え、GitHub の利用は月 1,500 分までです。
-コミットしていない新しいファイルは `sources` のフォルダーにあるものだけが送られ、無視されたファイルは送られません。
-それ以外の場所に新しいファイルがあると実行はここに残り、待機中のコマンドがそのファイル名を示します。
-GitHub に接続できない状態が続くか、結果を読み取れない場合、実行は列の元の位置に戻ります。
-手動で開始できる (`workflow_dispatch`) ワークフローを 1 つ、既定のブランチに追加してください。`.infinitary/github-runs.json` に触れ、テストの終了コードを `exit-code.txt` に入れたアーティファクトを 1 つアップロードするものです。
-すべての実行をここに残すには、**設定 → インテリジェンス** で **待っているテストを GitHub で実行** をオフにします。
-
 ## ファイルに問題があるとき {#when-a-file-has-a-problem}
 
 Infinitary が使えないファイルは、**設定 → プロジェクト**のプロジェクトのページに、Infinitary が読んだバージョンとともに表示されます。たとえば、正しい JSON でないファイル、知らない設定を指定したファイル、対になるファイルがない自動化のファイル、メッセージが空のファイル、15 分より短い間隔で実行するファイルです。
@@ -221,7 +193,6 @@ Infinitary が使えないファイルは、**設定 → プロジェクト**の
 Visual Studio Code のように JSON Schema を理解するエディターは、ファイルが `$schema` でスキーマを指定していれば、そのファイルを確認し、項目を提案します。
 
 - `settings.json` には `https://docs.getinfinitary.com/schemas/project-settings.schema.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` `github-runs.json` 用
 - 各自動化の `.json` ファイルには `https://docs.getinfinitary.com/schemas/project-rule.schema.json`
 - 各ランブックの `runbook.json` には `https://docs.getinfinitary.com/schemas/project-runbook.schema.json`
 

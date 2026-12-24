@@ -4638,7 +4638,6 @@
     <string name="projectFilesMergeChecksOff">Gộp sẽ ngừng yêu cầu các kiểm tra pull request cho kho lưu trữ này.</string>
     <string name="projectFilesMergeChecksOn">Gộp sẽ yêu cầu các kiểm tra pull request cho kho lưu trữ này.</string>
     <string name="projectFilesMergeChecksRemoved">Gộp sẽ đưa mục Yêu cầu các kiểm tra pull request về giá trị đã lưu trong ứng dụng.</string>
-    <string name="projectFilesMergeGithubRuns">Việc hợp nhất thay đổi những bài kiểm thử nào được gửi lên GitHub.</string>
     <string name="projectFilesMergeOther">Gộp sẽ thay đổi %1$s, tệp mà ứng dụng không đọc.</string>
     <string name="projectFilesMergePanelAdd">Gộp sẽ thêm bảng %1$s vào %2$s ở trạng thái tắt.</string>
     <string name="projectFilesMergePanelAddHere">Gộp sẽ thêm bảng %1$s vào dự án này ở trạng thái tắt.</string>
@@ -5695,8 +5694,8 @@
     <string name="settingsDecisionUseEventScreenName">Sàng lọc sự kiện tự động hóa</string>
     <string name="settingsDecisionUseEventScreenReads">Khi một tự động hóa có điều kiện “Chỉ khi”, các sự kiện rõ ràng không thỏa mãn sẽ bỏ qua thuyền phó và được ghi vào lịch sử tự động hóa. Nó đọc bản tóm tắt của từng sự kiện mới, chẳng hạn người gửi và tiêu đề email, cùng điều kiện của tự động hóa.</string>
     <string name="settingsDecisionUseEventScreenShared">Bản tóm tắt của từng sự kiện mới, chẳng hạn người gửi và tiêu đề email, cùng điều kiện “Chỉ khi” của tự động hóa sẽ được gửi tới mô hình trả lời quyết định.</string>
-    <string name="settingsDecisionUseGithubRunsName">Chạy các bài kiểm thử đang chờ trên GitHub</string>
-    <string name="settingsDecisionUseGithubRunsReads">Khi một bài kiểm thử được dự án liệt kê đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub nếu kết quả về sớm hơn. Đọc tên bài kiểm thử, thời gian chờ, số lượt chạy phía trước và thời gian thường lệ, không bao giờ đọc mã hay lệnh.</string>
+    <string name="settingsDecisionUseGithubRunsName">Chạy trên GitHub các bản dựng và bài kiểm thử đang chờ</string>
+    <string name="settingsDecisionUseGithubRunsReads">Khi một bản dựng hoặc bài kiểm thử mà thủy thủ khai báo là có thể chạy ở nơi khác đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub Codespace nếu kết quả về sớm hơn. Cần quyền Codespaces của GitHub CLI và kho riêng tư infinitary-runs của bạn. Quyết định đọc thời gian chờ, số lượt chạy phía trước, thời gian thường lệ và số giờ lõi còn lại, không bao giờ đọc mã hay lệnh.</string>
     <string name="settingsDecisionUseInsideJobChoice">Chỉ những yêu cầu rõ ràng thuộc công việc đó mới chạy một lần mà không cần bạn trả lời, và hồ sơ tác vụ sẽ ghi tên yêu cầu đó. Các thao tác gỡ bỏ, cài đặt của dự án và mọi điều chưa chắc chắn vẫn hỏi bạn. Bạn có thể tắt bất cứ lúc nào.</string>
     <string name="settingsDecisionUseInsideJobCost">Với mỗi yêu cầu vốn phải chờ bạn trả lời, hệ thống hỏi tối đa một câu ngắn cho mỗi công việc bạn đã cho phép tác vụ đó thực hiện, tất cả trong vòng 15 giây. Nếu mô hình quyết định đã chọn không thể trả lời, một trong các mô hình của bạn có thể trả lời thay. Khi dùng mô hình của bạn, mỗi câu hỏi tốn vài giây và một ít hạn mức gói của bạn.</string>
     <string name="settingsDecisionUseInsideJobName">Sàng lọc yêu cầu phê duyệt</string>

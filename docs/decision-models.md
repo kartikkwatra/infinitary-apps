@@ -200,7 +200,7 @@ Settings words each row from the catalog in the window's language (`DecisionsGro
 Each entry has a kind:
 
 - `always-on`: Infinitary needs it to work; its switch shows on and locked (task classification).
-- `default-on`: on until the person turns it off (reply checks, which Settings names Propose standing direction, the computer question, the awake question, the reviewer question, the saved-reset question, the merge question, the action review and waiting test runs on GitHub).
+- `default-on`: on until the person turns it off (reply checks, which Settings names Propose standing direction, the computer question, the awake question, the reviewer question, the saved-reset question, the merge question, the action review and waiting builds and tests on GitHub).
 - `needs-ok`: off until the person agrees to its own disclosure in the consent dialog, once (the event screen, the reader check and requests inside a job, below).
 
 The person's switches are their own settings row, `decision-uses`, holding only the uses they switched.
@@ -223,7 +223,7 @@ The listed uses are:
   It needs the person's OK because it asks four questions on every crewmate card, which on the person's own models costs a few seconds and some allowance each time.
 - `saved-reset`, Use a saved reset or wait: when work waits on a Codex account whose Use saved resets on their own is on, and no account at that level has room, the question reads the account's plan, each allowance's percent left and hours until it refills, its saved resets and which work waits, and answers `use` or `wait`; an abstention waits (`docs/quota.md`, "Saved resets on their own").
   It is asked once per spent allowance and only for an account whose switch the person turned on, and its facts are allowance numbers, so it is on by default like the reviewer question.
-- `github-runs`, Run waiting tests on GitHub: a listed test run still waiting in this computer's line is asked `github`, `local` or `unsure`, reading its name, times and counts and never code or commands (`docs/heavy-runs.md`, "Running on GitHub").
+- `github-runs`, Run waiting builds and tests on GitHub: a run declared able to leave and still waiting in this computer's line is asked `github`, `local` or `unsure`, reading times, counts and machine figures and never code or commands (`docs/heavy-runs.md`, "Running on GitHub").
   On a Gemini answerer it asks `gemini-decision-2`, where every other use asks `gemini-decision-1` (`DecisionUse.models`).
   It is on by default like the computer question, and asks nothing for a project that lists no runs.
 - `tags`, Tag tasks automatically: each new task in a project with tags is asked, one request per task, which of the project's tags fit it, reading its project, title, goal, the person's words and its parent's title, and Check existing tasks asks older tasks the same way (`docs/task-tags.md`, "Automatic tagging").

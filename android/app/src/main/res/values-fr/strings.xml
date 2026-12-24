@@ -4956,7 +4956,6 @@
     <string name="projectFilesMergeChecksOff">La fusion cesse d’exiger les vérifications des demandes de tirage pour ce dépôt.</string>
     <string name="projectFilesMergeChecksOn">La fusion exige les vérifications des demandes de tirage pour ce dépôt.</string>
     <string name="projectFilesMergeChecksRemoved">La fusion rend à « Exiger les vérifications des demandes de tirage » la valeur enregistrée dans l’app.</string>
-    <string name="projectFilesMergeGithubRuns">La fusion change les tests qui peuvent aller sur GitHub.</string>
     <string name="projectFilesMergeOther">La fusion modifie %1$s, que l\'app ne lit pas.</string>
     <string name="projectFilesMergePanelAdd">La fusion ajoute le panneau %1$s à %2$s, désactivé.</string>
     <string name="projectFilesMergePanelAddHere">La fusion ajoute le panneau %1$s à ce projet, désactivé.</string>
@@ -6119,8 +6118,8 @@
     <string name="settingsDecisionUseEventScreenName">Filtrer les événements des automatisations</string>
     <string name="settingsDecisionUseEventScreenReads">Quand une automatisation a une condition Seulement si, les événements qui ne la remplissent clairement pas ne passent pas par votre second et sont listés dans l’historique de l’automatisation. Pour cela, il lit le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition de l’automatisation.</string>
     <string name="settingsDecisionUseEventScreenShared">Le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition Seulement si de l’automatisation vont au modèle qui répond aux décisions.</string>
-    <string name="settingsDecisionUseGithubRunsName">Exécuter sur GitHub les tests en attente</string>
-    <string name="settingsDecisionUseGithubRunsReads">Quand un test listé par votre projet attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute sur GitHub si le résultat doit arriver plus tôt. Sont lus le nom du test, l’attente, les exécutions devant lui et les durées habituelles, jamais de code ni de commandes.</string>
+    <string name="settingsDecisionUseGithubRunsName">Exécuter sur GitHub les builds et tests en attente</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute dans un GitHub Codespace si le résultat doit arriver plus tôt. Il faut l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles et les heures-cœur restantes, jamais de code ni de commandes.</string>
     <string name="settingsDecisionUseInsideJobChoice">Seule une demande qui fait clairement partie de ce travail s’exécute sans votre réponse, une fois, et l’historique de la tâche la mentionne. Les suppressions, les réglages d’un projet et tout ce qui est incertain vous sont toujours demandés. Vous pouvez désactiver ceci à tout moment.</string>
     <string name="settingsDecisionUseInsideJobCost">Pour chaque demande qui attendrait sinon votre réponse, au plus une courte question par travail que vous avez autorisé à cette tâche, le tout en 15 secondes. Si le modèle de décision choisi ne peut pas répondre, l’un de vos propres modèles peut répondre à sa place. Si vos propres modèles répondent, chaque question prend quelques secondes et un peu de l’allocation de votre forfait.</string>
     <string name="settingsDecisionUseInsideJobName">Filtrer les demandes d’approbation</string>

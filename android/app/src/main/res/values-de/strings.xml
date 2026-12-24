@@ -4797,7 +4797,6 @@
     <string name="projectFilesMergeChecksOff">Das Zusammenführen hebt die Pflicht zu Überprüfungen für Pull Requests in diesem Repository auf.</string>
     <string name="projectFilesMergeChecksOn">Das Zusammenführen macht Überprüfungen für Pull Requests in diesem Repository zur Pflicht.</string>
     <string name="projectFilesMergeChecksRemoved">Das Zusammenführen setzt „Überprüfungen für Pull Requests verlangen“ auf den in der App gespeicherten Wert zurück.</string>
-    <string name="projectFilesMergeGithubRuns">Das Zusammenführen ändert, welche Testläufe zu GitHub dürfen.</string>
     <string name="projectFilesMergeOther">Das Zusammenführen ändert %1$s, das die App nicht liest.</string>
     <string name="projectFilesMergePanelAdd">Das Zusammenführen fügt %2$s das Panel %1$s hinzu, ausgeschaltet.</string>
     <string name="projectFilesMergePanelAddHere">Das Zusammenführen fügt diesem Projekt das Panel %1$s hinzu, ausgeschaltet.</string>
@@ -5907,8 +5906,8 @@
     <string name="settingsDecisionUseEventScreenName">Automatisierungsereignisse prüfen</string>
     <string name="settingsDecisionUseEventScreenReads">Wenn eine Automatisierung eine Nur-wenn-Bedingung hat, gehen Ereignisse, die sie eindeutig nicht erfüllen, an deinem ersten Offizier vorbei und stehen im Verlauf der Automatisierung. Gelesen werden die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Bedingung der Automatisierung.</string>
     <string name="settingsDecisionUseEventScreenShared">Die Zusammenfassung jedes neuen Ereignisses, etwa Absender und Betreff einer E-Mail, und die Nur-wenn-Bedingung der Automatisierung gehen an das Modell, das Entscheidungen beantwortet.</string>
-    <string name="settingsDecisionUseGithubRunsName">Wartende Tests auf GitHub ausführen</string>
-    <string name="settingsDecisionUseGithubRunsReads">Wenn ein in deinem Projekt aufgeführter Testlauf 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er auf GitHub, falls das Ergebnis dort früher da wäre. Gelesen werden Testname, Wartezeit, Läufe davor und übliche Zeiten, nie Code oder Befehle.</string>
+    <string name="settingsDecisionUseGithubRunsName">Wartende Builds und Tests auf GitHub ausführen</string>
+    <string name="settingsDecisionUseGithubRunsReads">Wenn ein Build oder Test, den ein Crewmitglied als anderswo ausführbar angibt, 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er in einem GitHub Codespace, falls das Ergebnis dort früher da wäre. Dafür braucht es die Codespaces-Berechtigung von GitHub CLI und dein privates Repository infinitary-runs. Für die Entscheidung werden Wartezeit, Läufe davor, übliche Zeiten und verbleibende Core-Stunden gelesen, nie Code oder Befehle.</string>
     <string name="settingsDecisionUseInsideJobChoice">Nur eine Anfrage, die eindeutig zu diesem Auftrag gehört, läuft ohne deine Antwort, einmal, und das Protokoll der Aufgabe nennt sie. Löschungen, die Einstellungen eines Projekts und alles Unsichere fragen dich weiterhin. Du kannst das jederzeit ausschalten.</string>
     <string name="settingsDecisionUseInsideJobCost">Für jede Anfrage, die sonst auf deine Antwort warten würde, höchstens eine kurze Frage pro Auftrag, den du dieser Aufgabe erlaubt hast, alle zusammen innerhalb von 15 Sekunden. Kann das gewählte Entscheidungsmodell nicht antworten, antwortet stattdessen vielleicht eines deiner eigenen Modelle. Wenn deine eigenen Modelle antworten, dauert jede Frage ein paar Sekunden und kostet etwas vom Kontingent deines Tarifs.</string>
     <string name="settingsDecisionUseInsideJobName">Freigabeanfragen prüfen</string>

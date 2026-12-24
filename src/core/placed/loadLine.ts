@@ -188,7 +188,7 @@ export type TaskLoad = {
    * manager runs this task's shell.
    */
   stopJob?: (jobId: string) => Promise<JobStop | undefined>;
-  /** Listed runs that may go to GitHub. Absent on a computer with no GitHub sign-in of its own. */
+  /** Declared runs that may go to GitHub. Absent on a work computer. */
   github?: TaskGithubRuns;
 };
 
@@ -568,6 +568,10 @@ export class LoadLine {
       cancel: (hold) => this.runCalls.cancel(taskId, hold),
       peak: (caller) => this.runCalls.peak(taskId, caller),
     };
+  }
+
+  takeContainerRuns(): string[] {
+    return this.programs.takeContainerRuns();
   }
 
   /**

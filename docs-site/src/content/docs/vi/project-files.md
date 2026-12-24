@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: Tệp của dự án
@@ -38,7 +36,6 @@ Một tệp có thể mô tả một cài đặt, một tự động hóa, một
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ Một tệp có thể mô tả một cài đặt, một tự động hóa, một
 ```
 
 - `settings.json` đặt các cài đặt của riêng kho lưu trữ.
-- `github-runs.json` liệt kê các bài kiểm thử có thể được gửi lên GitHub trong khi chờ máy tính này.
 - Mỗi tự động hóa là một cặp tệp trong `rules`: một tệp `.json` chứa tên và thời điểm chạy, và một tệp `.md` chứa yêu cầu của nó.
 - Mỗi thư mục trong `runbooks` là một quy trình của dự án.
 - Mỗi thư mục trong `panels` là một bảng của dự án.
@@ -182,30 +178,6 @@ Một tệp không bao giờ có thể bật một tự động hóa, duyệt c�
 Nhãn, **Nơi chuyển các thay đổi**, **Hỏi trước khi gộp**, **Thẻ quyết định**, giới hạn chi phí, các bí mật, và máy tính mà một dự án chạy trên đó vẫn nằm trong Cài đặt.
 Một tệp nêu một trong những thứ này sẽ không được dùng, và trang của dự án nêu tên cài đặt mà nó đã cố đặt.
 
-## Chạy các bài kiểm thử đang chờ trên GitHub {#run-waiting-tests-on-github}
-
-Máy tính của bạn chỉ chạy được một lượng nhất định cùng lúc, nên một bài kiểm thử có thể phải chờ trong hàng đợi.
-`github-runs.json` liệt kê các lượt chạy có thể chuyển sang GitHub:
-Mỗi mục ghi đúng lệnh đang chờ trong hàng đợi, nên hãy liệt kê lệnh bên trong khi script của bạn tự xin chỗ.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-Một lượt chạy được liệt kê của thành viên đội đã chờ 2 phút sẽ chuyển sang GitHub khi mô hình quyết định cho rằng kết quả từ đó sẽ về sớm hơn.
-Khi đó tác vụ hiển thị **Đang chạy trên GitHub**, và thành viên đội nhận nhật ký, tệp kết quả và mã thoát như thể lượt chạy diễn ra ở đây.
-Chỉ áp dụng cho kho GitHub riêng tư, tối đa 1.500 phút GitHub mỗi tháng.
-Tệp mới chưa commit chỉ được gửi kèm từ các thư mục trong `sources`; tệp bị bỏ qua thì không bao giờ.
-Một tệp mới ở nơi khác sẽ giữ lượt chạy ở đây, và lệnh đang chờ sẽ nêu tên tệp đó.
-Nếu GitHub vẫn không truy cập được hoặc không đọc được kết quả, lượt chạy trở lại vị trí của nó trong hàng đợi.
-Thêm vào nhánh mặc định một workflow bạn có thể khởi chạy bằng tay (`workflow_dispatch`), có nhắc đến `.infinitary/github-runs.json` và tải lên một artifact chứa mã thoát của bài kiểm thử trong `exit-code.txt`.
-Tắt **Chạy các bài kiểm thử đang chờ trên GitHub** trong **Cài đặt → Trí tuệ** để giữ mọi lượt chạy ở đây.
-
 ## Khi một tệp có vấn đề {#when-a-file-has-a-problem}
 
 Một tệp Infinitary không dùng được, chẳng hạn một tệp không phải JSON hợp lệ, nêu một cài đặt mà Infinitary không biết, có một tệp tự động hóa thiếu tệp đi cùng, có yêu cầu trống hoặc chạy thường xuyên hơn 15 phút một lần, sẽ được nêu tên trên trang của dự án trong **Cài đặt → Dự án**, cùng với phiên bản mà Infinitary đã đọc.
@@ -217,7 +189,6 @@ Một vấn đề chỉ giữ lại tệp của chính nó: một tự động h
 Một trình soạn thảo hiểu JSON Schema, chẳng hạn Visual Studio Code, sẽ kiểm tra một tệp và gợi ý các trường của nó khi tệp nêu lược đồ của nó trong `$schema`:
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` cho `settings.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` cho `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` cho tệp `.json` của mỗi tự động hóa
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` cho `runbook.json` của mỗi quy trình
 

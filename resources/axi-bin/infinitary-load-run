@@ -140,8 +140,9 @@ invalid() {
   exit 2
 }
 usage() {
-  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\n'
+  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]\n'
   printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
+  printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to GitHub.\n'
 }
 
 group=
@@ -201,12 +202,20 @@ shift
 cpu=
 memory=
 separator=
+canLeave=
+bring=
+here=
 while [ "$#" -gt 0 ]; do
   case $1 in
     --help|-h) usage; exit 0 ;;
     --processors)
       [ "$#" -ge 2 ] && [ -z "$cpu" ] || invalid 'Name processors once, with a value.'
       cpu=$2; shift 2 ;;
+    --can-leave) canLeave=1; shift ;;
+    --here) here=1; shift ;;
+    --bring)
+      [ "$#" -ge 2 ] && [ -n "$2" ] || invalid 'Name a file or folder to bring back, or none.'
+      bring=${bring:+$bring:}$2; shift 2 ;;
     --memory-mib)
       [ "$#" -ge 2 ] && [ -z "$memory" ] || invalid 'Name memory once, in MiB.'
       memory=$2; shift 2 ;;
@@ -215,6 +224,16 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ -n "$cpu" ] && [ -n "$memory" ] && [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name processors, memory and the program after --.'
+if [ -n "$canLeave" ] && [ -z "$bring" ]; then invalid '--can-leave needs --bring <path|none>.'; fi
+if [ -z "$canLeave" ] && [ -n "$bring" ]; then invalid '--bring goes with --can-leave.'; fi
+if [ -n "$here" ] && [ -n "$canLeave" ]; then invalid '--here keeps the run on this computer; leave out --can-leave.'; fi
+# What the run declares it brings back, or nothing where it may not leave. A
+# script that joins the line itself passes the variable on to the line it joins.
+leave=
+if [ -z "$here" ]; then leave=${bring:-${INFINITARY_LOAD_LEAVE:-}}; fi
+declared=()
+[ -z "$canLeave" ] || declared=(--can-leave --bring "$bring")
+[ -z "$here" ] || declared=(--here)
 
 # A program whose leading words match a command the working copy's project
 # lists as taking its own place (.infinitary/settings.json, ownPlaceCommands)
@@ -234,6 +253,8 @@ if [ -z "$group" ]; then
       [ "${!at}" = "$word" ] || continue 2
     done
     printf 'state: started at once with no hold, since its project lists "%s" as taking its own place in this computer'"'"'s line\n' "$line" >&2
+    [ -z "$canLeave" ] || export INFINITARY_LOAD_LEAVE="$bring"
+    [ -z "$here" ] || unset INFINITARY_LOAD_LEAVE
     exec -- "$@"
   done <<< "$listed"
 fi
@@ -269,7 +290,7 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
     eval "exec $spare>&2 2>/dev/null"
   fi
   set -m
-  "$BASH" "$0" _group "$$" "$spare" run --processors "$cpu" --memory-mib "$memory" -- "$@" <&0 &
+  "$BASH" "$0" _group "$$" "$spare" run --processors "$cpu" --memory-mib "$memory" "${declared[@]}" -- "$@" <&0 &
   child=$!
   set +m
   [ -z "$spare" ] || eval "exec 2>&$spare $spare>&-"
@@ -303,7 +324,7 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
       windows=
       if [ -r "/proc/$$/winpid" ]; then read -r asker < "/proc/$$/winpid"; windows=1; fi
       peak=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-        /bin/sh "${0%/*}/infinitary-load-axi" peak --caller "$asker" 2>/dev/null) || peak=
+        /bin/sh "${0%/*}/infinitary-load-axi" peak --caller "$asker" --code "$code" 2>/dev/null) || peak=
       case $peak in
         cancelled:*)
           peak=${peak#*$'\n'}
@@ -339,27 +360,16 @@ if [ -r "/proc/$$/winpid" ]; then
     caller=(--caller "$outer")
   fi
 fi
-# A command the working copy lists in .infinitary/github-runs.json, run from its
-# top with exactly the listed words, may be sent to GitHub while it waits.
-listedName=()
+# The app tells commands apart by this digest; their words go to it only for a
+# run declared able to leave, when it asks for them.
+declaration=()
 if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
-  runs=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-    /bin/sh "$launcher" listed 2>/dev/null) || runs=
-  top=${runs%%$'\n'*}
-  if [ -n "$top" ] && [ "$(pwd -P)" = "$top" ]; then
-    program=${1#"$top"/}
-    while IFS=$'\t' read -r name line; do
-      words=()
-      read -r -a words <<< "$line"
-      [ "${#words[@]}" -eq "$#" ] && [ "${words[0]#./}" = "${program#./}" ] || continue
-      at=1
-      for word in "${words[@]:1}"; do
-        at=$((at + 1))
-        [ "${!at}" = "$word" ] || continue 2
-      done
-      listedName=(--github "$name")
-      break
-    done <<< "${runs#*$'\n'}"
+  if command -v sha256sum >/dev/null 2>&1; then digest=$(printf '%s\0' "$@" | sha256sum)
+  else digest=$(printf '%s\0' "$@" | shasum -a 256 2>/dev/null); fi
+  digest=${digest%% *}
+  if [ -n "$digest" ]; then
+    declaration=(--command "$digest")
+    [ -z "$leave" ] || declaration+=(--leave "$leave")
   fi
 fi
 
@@ -389,7 +399,7 @@ while :; do
   # /bin/sh starts the launcher rather than its path: macOS 26 keeps a 1 KB
   # kernel buffer each time a script starts another script by path.
   answer=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" "${listedName[@]}" 2>&1)
+    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" "${declaration[@]}" 2>&1)
   code=$?
   state=
   hold=
@@ -398,13 +408,15 @@ while :; do
   waited=
   results=
   away=
+  wanted=
   # The room the first in line waits for, a disk-held run's free disk and the
   # minutes waited change with readings and time; only the rest of the answer decides whether the
   # crewmate is shown it again.
   shown=
   while IFS=' ' read -r key value; do
-    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | diskFreeGiB:) ;; *) shown+="$key $value"$'\n' ;; esac
+    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | diskFreeGiB: | program:) ;; *) shown+="$key $value"$'\n' ;; esac
     case $key in
+      program:) wanted=$value ;;
       waitedMinutes:) waited=$value ;;
       githubMinutes:) away=$value ;;
       code:) failure=$value ;;
@@ -414,6 +426,11 @@ while :; do
       retrySeconds:) delay=$value ;;
     esac
   done <<< "$answer"
+  if [ "$wanted" = wanted ]; then
+    INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+      /bin/sh "$launcher" program --hold "$hold" -- "$@" >/dev/null 2>&1
+    answer=${answer//program: wanted$'\n'/}
+  fi
   if [ "$code" -ne 0 ]; then
     # Only the claim's typed interruption is recoverable. Keep this group and
     # its declaration; a late host reply cannot launch the payload from here.

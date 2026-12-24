@@ -21,8 +21,6 @@ import { workingBranchSchema } from "./workingBranch";
 
 export const PROJECT_FOLDER = ".infinitary";
 export const PROJECT_SETTINGS_PATH = `${PROJECT_FOLDER}/settings.json`;
-/** The listed test runs that may run on GitHub instead of waiting here (docs/heavy-runs.md). */
-export const PROJECT_GITHUB_RUNS_PATH = `${PROJECT_FOLDER}/github-runs.json`;
 export const PROJECT_RULES_FOLDER = `${PROJECT_FOLDER}/rules`;
 /**
  * Where a repository's own runbooks live (docs/project-files.md, "Runbooks"):
@@ -178,33 +176,6 @@ export function ownPlaceCommandsOf(text: string): string[] {
   if (jsonFaults(PROJECT_SETTINGS_PATH, text, projectSettingsFileSchema).length > 0) return [];
   const { ownPlaceCommands } = projectSettingsFileSchema.parse(JSON.parse(text));
   return (ownPlaceCommands ?? []).map((command) => command.split(/\s+/).join(" "));
-}
-
-// Its own file, since settings.json refuses unknown keys and older apps would hold every setting.
-export const projectGithubRunsFileSchema = z.strictObject({
-  $schema: z.string().optional(),
-  version: z.literal(1),
-  /** Folders whose new, not yet committed files go to GitHub with the run. */
-  sources: z.array(z.string().regex(/^(?!\/)(?!.*(^|\/)\.\.(\/|$)).+$/)).optional(),
-  runs: z
-    .array(
-      z.strictObject({
-        name: z.string().trim().min(1).max(200),
-        argv: z.array(z.string()).min(1),
-      }),
-    )
-    .refine((runs) => new Set(runs.map((run) => run.name)).size === runs.length),
-});
-export type ProjectGithubRuns = z.infer<typeof projectGithubRunsFileSchema>;
-export type ProjectGithubRun = ProjectGithubRuns["runs"][number];
-
-/** What a github-runs file says; none for a faulty file. */
-export function githubRunsOf(text: string): ProjectGithubRuns | undefined {
-  try {
-    return projectGithubRunsFileSchema.safeParse(JSON.parse(text)).data;
-  } catch {
-    return undefined;
-  }
 }
 
 /** The settings a file may set, in the order every surface lists them. */
@@ -488,7 +459,6 @@ export function parseProjectFolder(
   for (const path of files.keys()) {
     if (
       path === PROJECT_SETTINGS_PATH ||
-      path === PROJECT_GITHUB_RUNS_PATH ||
       runbookFolderOf(path) !== undefined ||
       panelFolderOf(path) !== undefined
     )
@@ -503,15 +473,6 @@ export function parseProjectFolder(
   for (const key of [...keys].sort()) rules.set(key, ruleOf(key, files, context));
   const read = settingsOf(files.get(PROJECT_SETTINGS_PATH));
   if ("faults" in read) faults.push(...read.faults);
-  const listed = files.get(PROJECT_GITHUB_RUNS_PATH);
-  if (listed) {
-    const fault = blobFault(PROJECT_GITHUB_RUNS_PATH, listed);
-    if (fault) faults.push(fault);
-    else if ("text" in listed)
-      faults.push(
-        ...jsonFaults(PROJECT_GITHUB_RUNS_PATH, listed.text, projectGithubRunsFileSchema),
-      );
-  }
   return { rules, settings: "settings" in read ? read.settings : undefined, faults };
 }
 
@@ -558,16 +519,9 @@ function ruleOf(
   return { rule: { key, name: file.name, spec: when.spec, prompt, paths } };
 }
 
-/** The JSON Schemas editors read for a project's files (docs/project-files.md). */
-export function projectFileJsonSchemas(): Record<
-  "rule" | "settings" | "runbook" | "githubRuns",
-  unknown
-> {
+/** The JSON Schemas editors read for the two kinds of file (docs/project-files.md). */
+export function projectFileJsonSchemas(): Record<"rule" | "settings" | "runbook", unknown> {
   return {
-    githubRuns: z.toJSONSchema(projectGithubRunsFileSchema, {
-      target: "draft-2020-12",
-      io: "input",
-    }),
     rule: z.toJSONSchema(projectRuleFileSchema, { target: "draft-2020-12", io: "input" }),
     settings: z.toJSONSchema(projectSettingsFileSchema, { target: "draft-2020-12", io: "input" }),
     // A project's runbook.json: the bundle's manifest less what a project's runbook may not declare,
@@ -607,7 +561,6 @@ export type ProjectFileReach =
       part: "prompt" | "times" | "both";
     }
   | { kind: "settings" }
-  | { kind: "github-runs" }
   | {
       kind: "runbook";
       folder: string;
@@ -652,8 +605,7 @@ export function projectFileReach(changes: readonly ProjectFileChange[]): Project
       rules.set(key, pair);
     } else if (path === PROJECT_SETTINGS_PATH) {
       if (!reach.some((each) => each.kind === "settings")) reach.push({ kind: "settings" });
-    } else if (path === PROJECT_GITHUB_RUNS_PATH) reach.push({ kind: "github-runs" });
-    else reach.push({ kind: "other", path });
+    } else reach.push({ kind: "other", path });
   }
   const ruled = [...rules.entries()]
     .sort(([a], [b]) => a.localeCompare(b))

@@ -53,9 +53,6 @@ export type WorkflowJobLine = {
   failedAt: string | null;
   /** GitLab names allowed failures; GitHub's jobs API supplies no equivalent flag. */
   allowedToFail?: boolean;
-  /** When the job started on its machine and ended, epoch ms, where the host gives them. */
-  startedAt?: number;
-  finishedAt?: number;
 };
 
 /**
@@ -72,20 +69,6 @@ export type WorkflowJobList = {
 /** Both hosts list 100 jobs a page; ten pages is the read, and a remainder is named. */
 export const WORKFLOW_JOB_PAGES = 10;
 export const WORKFLOW_JOBS_PER_PAGE = 100;
-
-/**
- * Starting and stopping a run the app asked for (docs/heavy-runs.md, "Running
- * on GitHub"); only GitHub has it.
- */
-export interface ForgeWorkflowDispatch {
-  /** Starts `file` (a name under `.github/workflows`) on `ref`. */
-  dispatch(file: string, ref: string, inputs?: Record<string, string>): Promise<void>;
-  /** The newest run dispatched on `branch`. */
-  runOnBranch(branch: string): Promise<WorkflowRun | undefined>;
-  /** Asks the host to stop a run; a finished one is left as it is. */
-  cancel(runId: number): Promise<void>;
-  artifacts(runId: number): Promise<WorkflowArtifact[]>;
-}
 
 /**
  * What the crewmate's job-log and artifact tools need beyond the JSON gateway:

@@ -8,7 +8,6 @@
  */
 
 import {
-  githubRunsOf,
   ownPlaceCommandsOf,
   type ProjectFileBlob,
   parseProjectFolder,
@@ -127,27 +126,6 @@ describe("project files", () => {
       ]),
     );
     expect(parsed.faults).toHaveLength(2);
-  });
-
-  // INA-40's approved plan: a project lists the test runs GitHub may take in
-  // .infinitary/github-runs.json, which Settings → Projects must accept, and
-  // a malformed list is still reported.
-  it("accepts a list of runs GitHub may take, and names a malformed one", () => {
-    const listed = JSON.stringify({
-      version: 1,
-      runs: [{ name: "android", argv: ["scripts/gradle.sh", "test"] }],
-    });
-    expect(folder({ ".infinitary/github-runs.json": listed }).faults).toEqual([]);
-    const path = ".infinitary/github-runs.json";
-    expect(
-      folder({ [path]: JSON.stringify({ version: 1, runs: [{ name: "android", argv: [] }] }) })
-        .faults,
-    ).toEqual([expect.objectContaining({ path })]);
-    expect(folder({ [path]: "{" }).faults).toEqual([expect.objectContaining({ path })]);
-    expect(githubRunsOf(listed)?.runs).toEqual([
-      { name: "android", argv: ["scripts/gradle.sh", "test"] },
-    ]);
-    expect(projectFileReach([{ path, change: "edit" }])).toEqual([{ kind: "github-runs" }]);
   });
 
   // Turning a rule on sends its saved moment back unchanged, so a file's

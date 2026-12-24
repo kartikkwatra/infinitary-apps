@@ -88,34 +88,64 @@ A listed command whose own place-taking breaks therefore runs unheld; listing it
 
 ## Running on GitHub
 
-A project lists the test runs GitHub may take in its `.infinitary/github-runs.json` (`docs/project-files.md`, "Runs GitHub may take").
-`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it, on the home computer's line only: a computer that runs work has no GitHub sign-in or decision model of its own, so its runs wait as before.
+A run still waiting in line can run on a GitHub Codespace instead, when whoever starts it says it can leave this computer: `infinitary-load-axi run --can-leave --bring <path|none>`.
+Nothing leaves by default.
+`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it, on the home computer's line only: a computer that runs work has no GitHub sign-in or decision model of its own, so its runs wait as before, and Windows runs never leave.
 
-A list names the program the line is asked for: a script that asks for its own place lists the inner command, such as `npx vitest run`, not the script.
-The wrapper asks for the list with the hidden `listed` verb before its first claim, and matches the copy's top folder, its program and every argument in its own shell, so the program still never crosses the task channel; a match adds `--github <name>` to the claim.
-Windows runs never match.
+### Declaring
 
-A listed run still waiting after 2 minutes is asked about, and again every 2 minutes.
-Nothing is asked unless GitHub could take it: the project is a private GitHub repository; the working copy's `.github/` is as on the default branch; no workflow there starts on a `tmp/run-*` branch, after another workflow's run on one (`workflow_run`) included; exactly one `workflow_dispatch` workflow names `.infinitary/github-runs.json`; every new, uncommitted file sits under one of the list's `sources`; and the month's minutes left hold that job's `timeout-minutes`.
-A new file elsewhere keeps the run here, and the waiting command names it.
-GitHub dispatches only a workflow its default branch holds, so both checks read that branch on origin, and the waiting command is told when the workflow is what keeps its run here.
-The `github-runs` decision use then reads the test's name, the minutes waited, the runs ahead, the further wait the line's journal suggests, the run's usual minutes here and on GitHub and the minutes left, and no code or command.
-Only `github` sends it: `local`, `unsure`, a use switched off or no answer keeps it here.
+- `--can-leave --bring <path>`, repeated for several, names the files or folders to bring back, relative to the run's folder; `--bring none` brings back the log and exit code alone.
+- A script that joins the line itself is declared through `INFINITARY_LOAD_LEAVE`, set to `none` or to paths joined by `:`. The wrapper sets it for a listed command it starts with no hold ("A listed command"), and a flag wins over it.
+- A run already waiting is declared by its id: `infinitary-load-axi leave <id> --bring <path|none>`.
+- `--here` keeps a run on this computer whatever the variable says.
 
-The app commits the working copy as it stands, from a copy of its index so the task's own index never changes and ignored files never enter it, pushes that commit to `tmp/run-<id>` and dispatches the workflow there, passing the run's name as its one input where it has one.
-The run keeps its place in line until a GitHub job is in progress; the line starting it first cancels GitHub's.
+The wrapper sends each claim a digest of the program and its arguments, and the words themselves only for a declared run.
+
+### Where it runs
+
+The person's own GitHub CLI sign-in needs the `codespace` permission (`gh auth refresh -h github.com -s codespace`), and their account a private repository named `infinitary-runs`, which holds only the machine setup.
+Every machine belongs to that repository, so the token GitHub puts on it can write nowhere else; public projects' runs go there too, and no project gets a branch or a workflow run.
+A light run takes a 2-core machine, and a 4-core one when it declares more than 2 processors or 6 GiB, when a 2-core machine ran out of memory on it, or when it has been more than twice as fast on 4 cores.
+One run is out at a time, and a machine unused for 3 minutes is stopped; GitHub stops it after 30 idle minutes if the app cannot.
+
+### What keeps a run here
+
+A declared run still waiting after 2 minutes is looked at, and again every 2 minutes; the waiting command says why it stays.
+It stays when:
+
+- an argument names a path in the home folder outside the working copy,
+- an earlier run of the command used a container,
+- the working copy has submodules, a large-file pointer or a file over 50 MB,
+- Gitleaks finds a secret in the files or the command,
+- the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
+- it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
+
+Then the `github-runs` decision use reads the minutes waited, the runs ahead, the further wait the line's journal suggests, the command's usual minutes here and on GitHub, the machine's processors and the core-hours left, and no code or command.
+Only `github` sends it.
+
+### What is sent and brought back
+
+The files are the working copy as it stands, tracked and new unignored ones, never ignored files, environment values or sign-ins.
+They go to the checkout's own absolute path, so tools that record paths agree with this computer.
+A project with a `mise.toml`, `.mise.toml` or `.tool-versions` gets its tools from [mise](https://mise.jdx.dev), then its `setup` task; others use what the machine has.
+Caches the project ignores stay on the machine between runs.
+
+The run keeps its place in line until the machine is ready to start the command; the line starting it first wins.
 Handed over, it leaves the order, its claim answers `github`, and the task reads Running on GitHub with the minutes since.
+The waiting command then prints the log, says where the results are and exits with the run's code.
+Only declared paths come back, up to 1 GB, unpacked aside under the task's temporary folder and then moved into place.
+A file changed here since the run was sent is left as it is; GitHub's version goes under `kept` in the results folder, and the log names it.
+A file the run deleted stays here.
 
-The workflow uploads exactly one artifact with `exit-code.txt` at its root.
-The app unpacks it under the task's temporary folder, and the waiting command prints its root `*.log` files, says where the files are and exits with that code.
-A run that completes with no such file is broken rather than a failed test: the run takes its old place in line again and is not sent a second time.
-A run GitHub took goes back the same way when every pass for 5 minutes fails to read it (an outage, a lost sign-in, a result that cannot be downloaded or unpacked), or when GitHub has not finished it 15 minutes past its job's time limit; GitHub's run is still cancelled and its branch deleted once GitHub answers.
-Cancelling the task's run cancels GitHub's.
-The branch is deleted once GitHub's run ends.
+A run that could not start on GitHub (a missing tool, a failed setup), lost contact for 5 minutes or ran 60 minutes takes its old place in line again and is not sent a second time.
+A failing exit code is the run's result, not such a failure.
+Cancelling the task's run stops the command on GitHub.
 
-`userData/load/github-runs.json` keeps each open run, the billed minutes by month (each job rounded up to a whole minute) and recent durations.
-A run is saved before its branch is pushed, so after a restart the same command with the same files picks its GitHub run up again, and a branch nobody needs is still deleted.
-The app stops sending runs at 1,500 minutes a month, counting a job still out at its full time limit.
+### What is kept
+
+`userData/load/github-runs.json` keeps each open run, the core-seconds the app's machines ran by month, idle time included, and for each command its digest, recent durations and the facts above.
+A run already started there is saved, so after a restart the same command with the same files picks its result up again.
+The app counts core-hours against GitHub's free 120 a month (180 on Pro), or GitHub's own usage figure where the sign-in can read it and it is higher.
 
 ## Launch receipts
 

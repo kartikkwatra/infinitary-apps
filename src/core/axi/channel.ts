@@ -330,7 +330,7 @@ async function within<T>(
 }
 
 /**
- * The load wrapper's own operations, its listed commands, claims, launch
+ * The load wrapper's own operations, its own-place commands, claims, words, launch
  * receipt and end-of-run peak, which the host answers without a command process; their help is the
  * dispatcher's, in a command process as before.
  */
@@ -341,7 +341,7 @@ function loadOperation(argv: string[]): boolean {
       argv[0] === "receipt" ||
       argv[0] === "peak" ||
       argv[0] === "own" ||
-      argv[0] === "listed") &&
+      argv[0] === "program") &&
     !flags.includes("--help")
   );
 }
@@ -831,7 +831,8 @@ export class AxiChannel {
         message.op === "load.receipt" ||
         message.op === "load.peak" ||
         message.op === "load.own" ||
-        message.op === "load.listed")
+        message.op === "load.program" ||
+        message.op === "load.leave")
         ? `${tool}:${message.command}`
         : tool;
     const parked = grant.parked.get(parkedKey);
@@ -898,8 +899,21 @@ export class AxiChannel {
     if (!load) return { text: "This task has no load command.", refused: "refused" };
     try {
       if (message.op === "load.own") return { data: { commands: await ownPlaceCommands(cwd) } };
-      if (message.op === "load.listed")
-        return { data: { lines: (await load.github?.listed(cwd)) ?? "" } };
+      if (message.op === "load.program") {
+        const { hold, argv } = message.input as { hold: string; argv: string[] };
+        load.github?.program(hold, argv);
+        return { data: {} };
+      }
+      if (message.op === "load.leave") {
+        const { hold, bring } = message.input as { hold: string; bring: string };
+        const refused = load.github
+          ? load.github.leave(hold, bring)
+          : // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+            "Runs cannot go to GitHub from this computer.";
+        if (refused) return { text: refused, refused: "refused" };
+        // i18n-exempt: a command answer served to a model in English
+        return { data: { declared: hold, bring } };
+      }
       if (message.op === "load.read") return { data: load.read() };
       if (message.op === "load.groups") return { data: { groups: load.groups() } };
       if (message.op === "load.cancel") {
@@ -920,11 +934,13 @@ export class AxiChannel {
         return { data: await load.cancel(hold) };
       }
       if (message.op === "load.peak") {
-        const caller = (message.input as { caller?: unknown } | undefined)?.caller;
+        const { caller, code } = (message.input ?? {}) as { caller?: unknown; code?: number };
         if (typeof caller !== "number" || !Number.isSafeInteger(caller) || caller <= 0)
           // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
           return { text: "Name the run's caller by its process number.", refused: "invalid" };
-        return { data: await load.peak(caller) };
+        const peak = await load.peak(caller);
+        if (code !== undefined) load.github?.ended(peak.id, code);
+        return { data: peak };
       }
       if (message.op === "load.receipt") {
         await load.receipt(
@@ -935,8 +951,8 @@ export class AxiChannel {
       }
       if (message.op !== "load.claim")
         return { text: "That is not a load operation.", refused: "invalid" };
-      // `listed` names the run the project lists that this program is (`githubRuns.ts`).
-      const claim = message.input as LoadClaim & { listed?: string };
+      // `command` and `leave` say what may go to GitHub (`githubRuns.ts`).
+      const claim = message.input as LoadClaim & { command?: string; leave?: string };
       const run = await load.claim(
         claim,
         load.github?.away(claim.pid)
@@ -946,7 +962,12 @@ export class AxiChannel {
               permitted: () => this.grants.get(grant.taskId) === grant,
             },
       );
-      const github = await load.github?.claimed(run, claim.listed, cwd, claim.pid);
+      const github = await load.github?.claimed(
+        run,
+        { command: claim.command, leave: claim.leave },
+        cwd,
+        claim.pid,
+      );
       return {
         data: {
           state: run.state,

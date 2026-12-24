@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "合并后，此仓库不再要求拉取请求检查。",
   "projectFilesMergeChecksOn": "合并后，此仓库要求拉取请求检查。",
   "projectFilesMergeChecksRemoved": "合并后，“要求拉取请求检查”恢复为应用中保存的值。",
-  "projectFilesMergeGithubRuns": "合并会更改哪些测试可以发送到 GitHub。",
   "projectFilesMergeOther": "合并会更改 {path}，应用不会读取该文件。",
   "projectFilesMergePanelAdd": "合并会把面板“{panel}”添加到 {project}，并保持关闭。",
   "projectFilesMergePanelAddHere": "合并会把面板“{panel}”添加到此项目，并保持关闭。",

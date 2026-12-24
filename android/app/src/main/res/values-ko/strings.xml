@@ -4638,7 +4638,6 @@
     <string name="projectFilesMergeChecksOff">병합하면 이 저장소에서 끌어오기 요청 검사를 더 이상 요구하지 않습니다.</string>
     <string name="projectFilesMergeChecksOn">병합하면 이 저장소에서 끌어오기 요청 검사를 요구합니다.</string>
     <string name="projectFilesMergeChecksRemoved">병합하면 \'끌어오기 요청 검사 요구\'가 앱에 저장된 값으로 돌아갑니다.</string>
-    <string name="projectFilesMergeGithubRuns">병합하면 GitHub로 보낼 수 있는 테스트가 바뀝니다.</string>
     <string name="projectFilesMergeOther">병합하면 %1$s이(가) 바뀌어요. 앱은 이 파일을 읽지 않아요.</string>
     <string name="projectFilesMergePanelAdd">병합하면 패널 %1$s이(가) 꺼진 상태로 %2$s에 추가돼요.</string>
     <string name="projectFilesMergePanelAddHere">병합하면 패널 %1$s이(가) 꺼진 상태로 이 프로젝트에 추가돼요.</string>
@@ -5695,8 +5694,8 @@
     <string name="settingsDecisionUseEventScreenName">자동화 이벤트 검토하기</string>
     <string name="settingsDecisionUseEventScreenReads">자동화에 조건이 있으면, 조건에 분명히 맞지 않는 이벤트는 일등항해사에게 가지 않고 그 자동화의 기록에 남아요. 새 이벤트마다 요약(이메일의 보낸 사람과 제목 등)과 자동화의 조건을 읽어요.</string>
     <string name="settingsDecisionUseEventScreenShared">새 이벤트마다 요약(이메일의 보낸 사람과 제목 등)과 자동화의 조건이 결정에 답하는 모델로 가요.</string>
-    <string name="settingsDecisionUseGithubRunsName">대기 중인 테스트를 GitHub에서 실행</string>
-    <string name="settingsDecisionUseGithubRunsReads">프로젝트에 등록된 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub에서 실행합니다. 테스트 이름, 대기 시간, 앞선 실행 수, 평소 소요 시간을 읽으며 코드나 명령은 읽지 않습니다.</string>
+    <string name="settingsDecisionUseGithubRunsName">대기 중인 빌드와 테스트를 GitHub에서 실행</string>
+    <string name="settingsDecisionUseGithubRunsReads">선원이 다른 곳에서도 실행할 수 있다고 밝힌 빌드나 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub Codespace에서 실행해요. GitHub CLI의 Codespaces 권한과 비공개 infinitary-runs 저장소가 필요해요. 결정할 때는 대기 시간, 앞선 실행 수, 평소 소요 시간, 남은 코어 시간을 읽으며 코드나 명령은 읽지 않아요.</string>
     <string name="settingsDecisionUseInsideJobChoice">그 일에 분명히 속하는 요청만 내 답 없이 한 번 실행되고, 작업 기록에 남아요. 삭제, 프로젝트 설정, 확실하지 않은 요청은 계속 물어봐요. 언제든 끌 수 있어요.</string>
     <string name="settingsDecisionUseInsideJobCost">내 답을 기다리게 될 요청마다, 그 작업에 허락한 일 하나당 짧은 질문을 최대 하나씩, 모두 15초 안에 해요. 고른 결정 모델이 답하지 못하면 내 모델 중 하나가 대신 답할 수 있어요. 내 모델이 답하면 질문마다 몇 초와 사용 한도를 조금 써요.</string>
     <string name="settingsDecisionUseInsideJobName">승인 요청 검토하기</string>

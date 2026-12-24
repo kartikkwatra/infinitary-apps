@@ -4797,7 +4797,6 @@
     <string name="projectFilesMergeChecksOff">Merging stops requiring pull request checks for this repository.</string>
     <string name="projectFilesMergeChecksOn">Merging requires pull request checks for this repository.</string>
     <string name="projectFilesMergeChecksRemoved">Merging returns Require pull request checks to the value saved in the app.</string>
-    <string name="projectFilesMergeGithubRuns">Merging changes which test runs may go to GitHub.</string>
     <string name="projectFilesMergeOther">Merging changes %1$s, which the app does not read.</string>
     <string name="projectFilesMergePanelAdd">Merging adds the %1$s panel to %2$s; it arrives off.</string>
     <string name="projectFilesMergePanelAddHere">Merging adds the %1$s panel to this project; it arrives off.</string>
@@ -5907,8 +5906,8 @@
     <string name="settingsDecisionUseEventScreenName">Screen automation events</string>
     <string name="settingsDecisionUseEventScreenReads">When an automation sets an Only if condition, events that plainly do not meet it skip your first mate and are listed in the automation\'s history. It reads each new event\'s summary, such as an email\'s sender and subject, and the automation\'s condition.</string>
     <string name="settingsDecisionUseEventScreenShared">Each new event\'s summary, such as an email\'s sender and subject, and the automation\'s Only if condition go to the model answering decisions.</string>
-    <string name="settingsDecisionUseGithubRunsName">Run waiting tests on GitHub</string>
-    <string name="settingsDecisionUseGithubRunsReads">When a test run your project lists has waited 2 minutes in this computer\'s line, it runs on GitHub if the result would come back sooner. It reads the test\'s name, the wait, the runs ahead and usual times, never code or commands.</string>
+    <string name="settingsDecisionUseGithubRunsName">Run waiting builds and tests on GitHub</string>
+    <string name="settingsDecisionUseGithubRunsReads">When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer\'s line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI\'s Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.</string>
     <string name="settingsDecisionUseInsideJobChoice">Only a request that plainly belongs to that job runs without your answer, once, and the task\'s record names it. Removals, a project\'s settings and anything unsure still ask you. Turn this off at any time.</string>
     <string name="settingsDecisionUseInsideJobCost">For each request that would otherwise wait for your answer, up to one short question for each job you allowed that task, all within 15 seconds. If the chosen decision model cannot answer, one of your own models may answer instead. With your own models answering, each question takes a few seconds and a little of your plan\'s allowance.</string>
     <string name="settingsDecisionUseInsideJobName">Screen approval requests</string>

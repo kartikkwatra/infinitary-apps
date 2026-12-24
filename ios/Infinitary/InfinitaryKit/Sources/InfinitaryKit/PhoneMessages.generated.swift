@@ -4322,7 +4322,6 @@ public enum PhoneMessages {
     public static func `projectFilesMergeChecksOff`() -> String { PhoneWords.format("projectFilesMergeChecksOff", []) }
     public static func `projectFilesMergeChecksOn`() -> String { PhoneWords.format("projectFilesMergeChecksOn", []) }
     public static func `projectFilesMergeChecksRemoved`() -> String { PhoneWords.format("projectFilesMergeChecksRemoved", []) }
-    public static func `projectFilesMergeGithubRuns`() -> String { PhoneWords.format("projectFilesMergeGithubRuns", []) }
     public static func `projectFilesMergeOther`(`path`: String) -> String { PhoneWords.format("projectFilesMergeOther", [`path`]) }
     public static func `projectFilesMergePanelAdd`(`panel`: String, `project`: String) -> String { PhoneWords.format("projectFilesMergePanelAdd", [`panel`, `project`]) }
     public static func `projectFilesMergePanelAddHere`(`panel`: String) -> String { PhoneWords.format("projectFilesMergePanelAddHere", [`panel`]) }
@@ -12816,7 +12815,6 @@ extension PhoneWords {
         "projectFilesMergeChecksOff": [],
         "projectFilesMergeChecksOn": [],
         "projectFilesMergeChecksRemoved": [],
-        "projectFilesMergeGithubRuns": [],
         "projectFilesMergeOther": ["path"],
         "projectFilesMergePanelAdd": ["panel", "project"],
         "projectFilesMergePanelAddHere": ["panel"],

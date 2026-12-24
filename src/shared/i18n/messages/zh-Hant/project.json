@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "合併後，此存放庫不再要求 pull request 檢查。",
   "projectFilesMergeChecksOn": "合併後，此存放庫要求 pull request 檢查。",
   "projectFilesMergeChecksRemoved": "合併後，「要求 pull request 檢查」恢復為應用程式中儲存的值。",
-  "projectFilesMergeGithubRuns": "合併會變更哪些測試可以傳送到 GitHub。",
   "projectFilesMergeOther": "合併會變更 {path}，App 不會讀取這個檔案。",
   "projectFilesMergePanelAdd": "合併會把面板「{panel}」加入 {project}，並維持關閉。",
   "projectFilesMergePanelAddHere": "合併會把面板「{panel}」加入這個專案，並維持關閉。",

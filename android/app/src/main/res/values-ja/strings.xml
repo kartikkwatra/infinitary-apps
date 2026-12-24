@@ -4638,7 +4638,6 @@
     <string name="projectFilesMergeChecksOff">マージすると、このリポジトリでプルリクエストのチェックを必須にしなくなります。</string>
     <string name="projectFilesMergeChecksOn">マージすると、このリポジトリでプルリクエストのチェックが必須になります。</string>
     <string name="projectFilesMergeChecksRemoved">マージすると、「プルリクエストのチェックを必須にする」がアプリに保存された値に戻ります。</string>
-    <string name="projectFilesMergeGithubRuns">マージすると、GitHub に送れるテストが変わります。</string>
     <string name="projectFilesMergeOther">マージすると %1$s が変わります。このファイルはアプリが読みません。</string>
     <string name="projectFilesMergePanelAdd">マージするとパネル「%1$s」がオフの状態で %2$s に追加されます。</string>
     <string name="projectFilesMergePanelAddHere">マージするとパネル「%1$s」がオフの状態でこのプロジェクトに追加されます。</string>
@@ -5695,8 +5694,8 @@
     <string name="settingsDecisionUseEventScreenName">自動化のイベントを審査する</string>
     <string name="settingsDecisionUseEventScreenReads">自動化に条件が設定されているとき、明らかに条件に当てはまらないイベントは一等航海士に届かず、その自動化の履歴に一覧されます。新しいイベントごとの概要（メールの送信者や件名など）と、自動化の条件を読み取ります。</string>
     <string name="settingsDecisionUseEventScreenShared">新しいイベントごとの概要（メールの送信者や件名など）と自動化の条件が、判断に答えるモデルに送られます。</string>
-    <string name="settingsDecisionUseGithubRunsName">待っているテストを GitHub で実行</string>
-    <string name="settingsDecisionUseGithubRunsReads">プロジェクトに登録されたテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub で実行します。テスト名、待ち時間、先に待つ実行数、通常の所要時間を読み取ります。コードやコマンドは読みません。</string>
+    <string name="settingsDecisionUseGithubRunsName">待っているビルドとテストを GitHub で実行</string>
+    <string name="settingsDecisionUseGithubRunsReads">乗組員がほかの場所でも実行できると宣言したビルドやテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub Codespace で実行します。GitHub CLI の Codespaces 権限と、非公開の infinitary-runs リポジトリが必要です。判断では待ち時間、先に待つ実行数、通常の所要時間、残りのコア時間を読み取ります。コードやコマンドは読みません。</string>
     <string name="settingsDecisionUseInsideJobChoice">その作業にはっきり含まれるリクエストだけが、あなたの返事なしに一度だけ実行され、タスクの記録に残ります。削除、プロジェクトの設定、確信の持てないものは引き続きあなたに確認します。いつでもオフにできます。</string>
     <string name="settingsDecisionUseInsideJobCost">返事を待つことになるリクエストごとに、そのタスクに許可した作業1つにつき短い質問を最大1つ、合わせて15秒以内に行います。選んだ判断モデルが答えられない場合は、代わりにあなた自身のモデルが答えることがあります。あなた自身のモデルが答える場合、質問ごとに数秒とプランの利用枠を少し使います。</string>
     <string name="settingsDecisionUseInsideJobName">承認リクエストを審査する</string>

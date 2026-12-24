@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "A mesclagem deixa de exigir verificações nas solicitações de pull deste repositório.",
   "projectFilesMergeChecksOn": "A mesclagem passa a exigir verificações nas solicitações de pull deste repositório.",
   "projectFilesMergeChecksRemoved": "A mesclagem devolve Exigir verificações nas solicitações de pull ao valor salvo no app.",
-  "projectFilesMergeGithubRuns": "A mesclagem muda quais testes podem ir para o GitHub.",
   "projectFilesMergeOther": "Mesclar altera {path}, que o app não lê.",
   "projectFilesMergePanelAdd": "Mesclar adiciona o painel {panel} a {project}, desativado.",
   "projectFilesMergePanelAddHere": "Mesclar adiciona o painel {panel} a este projeto, desativado.",

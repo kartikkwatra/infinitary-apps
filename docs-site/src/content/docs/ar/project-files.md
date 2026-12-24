@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: ملفات المشروع
@@ -38,7 +36,6 @@ description: احتفظ بأتمتة المستودع وأدلة تشغيله و
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ description: احتفظ بأتمتة المستودع وأدلة تشغيله و
 ```
 
 - يضبط `settings.json` إعدادات المستودع الخاصة.
-- يسرد `github-runs.json` تشغيلات الاختبارات التي يمكن إرسالها إلى GitHub أثناء انتظارها هذا الكمبيوتر.
 - كل أتمتة زوج من الملفات في `rules`: ملف `.json` فيه اسمها ومتى تعمل، وملف `.md` فيه رسالتها.
 - كل مجلد في `runbooks` دليل تشغيل واحد للمشروع.
 - كل مجلد في `panels` لوحة واحدة للمشروع.
@@ -182,30 +178,6 @@ Say which ones to drop.
 تبقى الوسوم و**إلى أين تذهب التغييرات** و**السؤال قبل الدمج** و**بطاقات القرار** وحد التكلفة والأسرار والحاسوب الذي يعمل عليه المشروع في الإعدادات.
 لا يُستخدم الملف الذي يسمّي أيًّا منها، وتذكر صفحة المشروع الإعداد الذي حاول ضبطه.
 
-## شغّل الاختبارات المنتظرة على GitHub {#run-waiting-tests-on-github}
-
-لا يشغّل كمبيوترك إلا قدرًا محدودًا في الوقت نفسه، لذلك قد ينتظر تشغيل اختبار في الطابور مدة.
-يسرد `github-runs.json` التشغيلات التي يمكن إرسالها إلى GitHub بدلًا من ذلك:
-يحوي كل مدخل الأمر نفسه الذي ينتظر في الطابور، فاسرد الأمر الداخلي عندما يطلب سكربتك مكانه بنفسه.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-يذهب تشغيل مدرج لأحد أفراد الطاقم انتظر دقيقتين إلى GitHub عندما يرى نموذج القرار أن نتيجته ستعود أسرع من هناك.
-تظهر المهمة عندئذ بالحالة **يعمل على GitHub**، ويحصل فرد الطاقم على السجل وملفات النتائج ورمز الخروج كأن التشغيل تم هنا.
-يعمل ذلك مع مستودع GitHub خاص فقط، وحتى 1,500 دقيقة GitHub في الشهر.
-الملفات الجديدة التي لم تودعها لا ترافق التشغيل إلا من المجلدات المذكورة في `sources`، أما الملفات المتجاهَلة فلا ترافقه أبدًا.
-أي ملف جديد في مكان آخر يُبقي التشغيل هنا، ويذكر الأمرُ المنتظر اسمه.
-إذا بقي GitHub غير متاح أو تعذرت قراءة نتيجته، يعود التشغيل إلى مكانه في الطابور.
-أضف إلى فرعك الافتراضي سير عمل واحدًا يمكنك بدؤه يدويًا (`workflow_dispatch`)، يذكر `.infinitary/github-runs.json` ويرفع أداة ناتجة واحدة فيها رمز خروج الاختبارات في `exit-code.txt`.
-أوقف **تشغيل الاختبارات المنتظرة على GitHub** من **الإعدادات → الذكاء** لإبقاء كل تشغيل هنا.
-
 ## حين تكون في الملف مشكلة {#when-a-file-has-a-problem}
 
 يُذكر الملف الذي لا يستطيع Infinitary استخدامه في صفحة المشروع ضمن **الإعدادات ← المشاريع**، مع الإصدار الذي قرأه Infinitary، مثل ملف ليس JSON صالحًا، أو يسمّي إعدادًا لا يعرفه، أو فيه ملف أتمتة بلا شريكه، أو رسالة فارغة، أو يعمل أكثر من مرة كل 15 دقيقة.
@@ -217,7 +189,6 @@ Say which ones to drop.
 المحرر الذي يفهم JSON Schema، مثل Visual Studio Code، يفحص الملف ويقترح حقوله حين يسمّي الملف مخططه في `$schema`:
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` لملف `settings.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` لملف `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` لملف `.json` الخاص بكل أتمتة
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` لملف `runbook.json` الخاص بكل دليل تشغيل
 

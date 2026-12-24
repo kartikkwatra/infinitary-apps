@@ -4158,7 +4158,6 @@
 "projectFilesMergeChecksOff" = "Al fusionar, este repositorio deja de exigir comprobaciones en las solicitudes de incorporación de cambios.";
 "projectFilesMergeChecksOn" = "Al fusionar, este repositorio exige comprobaciones en las solicitudes de incorporación de cambios.";
 "projectFilesMergeChecksRemoved" = "Al fusionar, Exigir comprobaciones en las solicitudes de incorporación de cambios vuelve al valor guardado en la app.";
-"projectFilesMergeGithubRuns" = "La fusión cambia qué pruebas pueden enviarse a GitHub.";
 "projectFilesMergeOther" = "Fusionar cambia %1$@, que la app no lee.";
 "projectFilesMergePanelAdd" = "Fusionar añade el panel %1$@ a %2$@, desactivado.";
 "projectFilesMergePanelAddHere" = "Fusionar añade el panel %1$@ a este proyecto, desactivado.";
@@ -5056,8 +5055,8 @@
 "settingsDecisionUseEventScreenName" = "Filtrar eventos de automatizaciones";
 "settingsDecisionUseEventScreenReads" = "Cuando una automatización tiene una condición Solo si, los eventos que claramente no la cumplen no llegan a tu primer oficial y quedan en el historial de la automatización. Para ello, lee el resumen de cada evento nuevo, como el remitente y el asunto de un correo, y la condición de la automatización.";
 "settingsDecisionUseEventScreenShared" = "El resumen de cada evento nuevo, como el remitente y el asunto de un correo, y la condición Solo si de la automatización van al modelo que responde las decisiones.";
-"settingsDecisionUseGithubRunsName" = "Ejecutar en GitHub las pruebas en espera";
-"settingsDecisionUseGithubRunsReads" = "Cuando una prueba que tu proyecto enumera lleva 2 minutos en la cola de este ordenador, se ejecuta en GitHub si el resultado llegaría antes. Lee el nombre de la prueba, la espera, las ejecuciones por delante y los tiempos habituales, nunca código ni comandos.";
+"settingsDecisionUseGithubRunsName" = "Ejecutar en GitHub las compilaciones y pruebas en espera";
+"settingsDecisionUseGithubRunsReads" = "Cuando una compilación o prueba que un tripulante declara que puede ejecutarse en otro lugar lleva 2 minutos en la cola de este ordenador, se ejecuta en un GitHub Codespace si el resultado llegaría antes. Requiere el permiso de Codespaces de GitHub CLI y tu repositorio privado infinitary-runs. La decisión lee la espera, las ejecuciones por delante, los tiempos habituales y las horas de núcleo restantes, nunca código ni comandos.";
 "settingsDecisionUseInsideJobChoice" = "Solo una solicitud que claramente pertenece a ese trabajo se ejecuta sin tu respuesta, una vez, y el registro de la tarea la nombra. Las eliminaciones, los ajustes de un proyecto y todo lo dudoso te siguen preguntando. Puedes desactivarlo en cualquier momento.";
 "settingsDecisionUseInsideJobCost" = "Por cada solicitud que de otro modo esperaría tu respuesta, como mucho una pregunta breve por cada trabajo que permitiste a esa tarea, todas en 15 segundos. Si el modelo de decisiones elegido no puede responder, puede responder en su lugar uno de tus propios modelos. Si responden tus propios modelos, cada pregunta tarda unos segundos y gasta un poco de la asignación de tu plan.";
 "settingsDecisionUseInsideJobName" = "Revisar solicitudes de aprobación";

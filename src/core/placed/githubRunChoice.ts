@@ -1,23 +1,23 @@
 import type { DecisionQuestion, DecisionState } from "@shared/decisions";
 
 /**
- * The GitHub question (docs/decision-models.md, "The uses"): whether a listed
- * test run still waiting in line would finish sooner on GitHub. The facts are
- * a test's name and numbers; no command or code is in them.
+ * The GitHub question (docs/decision-models.md, "The uses"): whether a run
+ * still waiting in line would finish sooner on GitHub. The facts are numbers;
+ * no command or code is in them.
  */
 
-export const GITHUB_RUN_QUESTION_VERSION = "gh1";
+export const GITHUB_RUN_QUESTION_VERSION = "gh2";
 
 export type GithubRunFacts = {
-  test: string;
   minutesWaited: number;
   runsAhead: number;
   /** How much longer runs that had waited this long went on waiting; unknown with too few. */
   expectedFurtherWaitMinutes?: number;
   usualMinutesHere?: number;
-  /** From dispatch to a finished result, waiting for GitHub's machine included. */
+  /** From dispatch to a finished result, the machine's start included. */
   usualMinutesOnGithub?: number;
-  githubMinutesLeft: number;
+  githubCoreHoursLeft: number;
+  machineCores: number;
 };
 
 const UNKNOWN = "unknown";
@@ -28,13 +28,13 @@ export function githubRunState(facts: GithubRunFacts): DecisionState {
   // i18n-exempt: served only to the decision model, never shown to a person
   return {
     facts: {
-      test: facts.test,
       minutes_waited_in_line: minutes(facts.minutesWaited),
       runs_ahead_in_line: String(facts.runsAhead),
       expected_further_wait_here_minutes: minutes(facts.expectedFurtherWaitMinutes),
       usual_run_minutes_here: minutes(facts.usualMinutesHere),
       usual_minutes_on_github_to_result: minutes(facts.usualMinutesOnGithub),
-      github_minutes_left_this_month: String(Math.floor(facts.githubMinutesLeft)),
+      github_machine_processors: String(facts.machineCores),
+      github_core_hours_left_this_month: String(Math.floor(facts.githubCoreHoursLeft)),
     },
   };
 }
@@ -45,8 +45,8 @@ export function githubRunQuestion(): DecisionQuestion {
     type: "choice",
     version: GITHUB_RUN_QUESTION_VERSION,
     instructions: [
-      "A test run is waiting in line for processors and memory on the person's computer. It can keep waiting there, or run now on a GitHub machine, which spends some of a monthly allowance of minutes.",
-      "Answer where its result would come back sooner. Waiting here takes the further wait plus the run here. GitHub takes the usual minutes to a result, about 5 when unknown.",
+      "A build or test run is waiting in line for processors and memory on the person's computer. It can keep waiting there, or run now on a GitHub machine, which spends some of a monthly free allowance of core-hours.",
+      "Answer where its result would come back sooner. Waiting here takes the further wait plus the run here. GitHub takes the usual minutes to a result, about 6 when unknown.",
     ].join("\n"),
     criteria: {
       github: "GitHub returns the result clearly sooner than waiting here.",

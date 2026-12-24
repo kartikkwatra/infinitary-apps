@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "La fusion cesse d’exiger les vérifications des demandes de tirage pour ce dépôt.",
   "projectFilesMergeChecksOn": "La fusion exige les vérifications des demandes de tirage pour ce dépôt.",
   "projectFilesMergeChecksRemoved": "La fusion rend à « Exiger les vérifications des demandes de tirage » la valeur enregistrée dans l’app.",
-  "projectFilesMergeGithubRuns": "La fusion change les tests qui peuvent aller sur GitHub.",
   "projectFilesMergeOther": "La fusion modifie {path}, que l'app ne lit pas.",
   "projectFilesMergePanelAdd": "La fusion ajoute le panneau {panel} à {project}, désactivé.",
   "projectFilesMergePanelAddHere": "La fusion ajoute le panneau {panel} à ce projet, désactivé.",

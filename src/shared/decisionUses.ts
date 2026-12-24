@@ -215,7 +215,7 @@ export const DECISION_USES: readonly DecisionUse[] = [
     name: englishOf(said("settingsDecisionUseGithubRunsName")),
     reads: englishOf(said("settingsDecisionUseGithubRunsReads")),
     // On like the computer use, whose kind of facts it reads; a run leaves
-    // this computer only where the project lists it (docs/heavy-runs.md).
+    // this computer only where its starter declares it can (docs/heavy-runs.md).
     kind: "default-on",
     approval: DECISION_APPROVAL_VERSION,
     // The person asked for Google's newer model for this question alone.

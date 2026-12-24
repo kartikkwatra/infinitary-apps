@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: 프로젝트 파일
@@ -38,7 +36,6 @@ Infinitary는 이 폴더를 저장소의 기본 브랜치에서만 읽어요. �
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ Infinitary는 이 폴더를 저장소의 기본 브랜치에서만 읽어요. �
 ```
 
 - `settings.json`은 저장소 자신의 설정을 정해요.
-- `github-runs.json`은 이 컴퓨터를 기다리는 동안 GitHub로 보내도 되는 테스트를 나열해요.
 - 자동화 하나는 `rules` 안의 파일 두 개예요. 이름과 실행 시점을 담은 `.json` 파일과, 메시지를 담은 `.md` 파일이에요.
 - `runbooks` 안의 폴더 하나는 프로젝트의 런북 하나예요.
 - `panels` 안의 폴더 하나는 프로젝트의 패널 하나예요.
@@ -182,30 +178,6 @@ Infinitary는 그 버전의 사본을 보관하고, 이 프로젝트에서만 �
 태그, **변경이 가는 곳**, **병합 전에 묻기**, **결정 카드**, 비용 한도, 비밀 정보, 프로젝트가 실행되는 컴퓨터는 설정에 남아요.
 이 중 하나를 지정한 파일은 쓰이지 않고, 프로젝트 페이지에 그 파일이 정하려 한 설정의 이름이 나와요.
 
-## 대기 중인 테스트를 GitHub에서 실행 {#run-waiting-tests-on-github}
-
-컴퓨터는 한 번에 실행할 수 있는 양이 정해져 있어서, 테스트가 대기열에서 한동안 기다릴 수 있어요.
-`github-runs.json`에는 대신 GitHub로 보내도 되는 실행을 나열해요.
-각 항목에는 대기열에서 기다리는 명령을 그대로 적어요. 스크립트가 스스로 자리를 요청한다면 안쪽 명령을 나열하세요.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-크루의 등록된 실행이 2분을 기다렸고 판단 모델이 GitHub에서 결과가 더 빨리 나온다고 보면 GitHub로 가요.
-그러면 작업에 **GitHub에서 실행 중**이라고 표시되고, 크루는 여기서 실행한 것처럼 로그, 결과 파일, 종료 코드를 받아요.
-비공개 GitHub 저장소에서만 동작하며, GitHub 사용은 한 달에 1,500분까지예요.
-커밋하지 않은 새 파일은 `sources`의 폴더에 있는 것만 함께 가고, 무시된 파일은 절대 가지 않아요.
-다른 곳에 새 파일이 있으면 실행은 여기에 남고, 기다리는 명령이 그 파일 이름을 알려 줘요.
-GitHub에 계속 연결할 수 없거나 결과를 읽을 수 없으면 실행은 대기열의 원래 자리로 돌아가요.
-직접 시작할 수 있는(`workflow_dispatch`) 워크플로 하나를 기본 브랜치에 추가하세요. `.infinitary/github-runs.json`을 언급하고, 테스트의 종료 코드를 `exit-code.txt`에 담은 아티팩트 하나를 올려야 해요.
-모든 실행을 여기에 두려면 **설정 → 지능**에서 **대기 중인 테스트를 GitHub에서 실행**을 끄세요.
-
 ## 파일에 문제가 있을 때 {#when-a-file-has-a-problem}
 
 Infinitary가 쓸 수 없는 파일은 **설정 → 프로젝트**의 프로젝트 페이지에 Infinitary가 읽은 버전과 함께 이름이 나와요. 예를 들어 올바른 JSON이 아닌 파일, 모르는 설정을 지정한 파일, 짝 파일이 없는 자동화 파일, 메시지가 빈 파일, 15분보다 자주 실행되는 파일이에요.
@@ -217,7 +189,6 @@ Infinitary가 쓸 수 없는 파일은 **설정 → 프로젝트**의 프로젝�
 Visual Studio Code처럼 JSON Schema를 이해하는 편집기는, 파일이 `$schema`에 스키마를 적어 두면 그 파일을 확인하고 항목을 제안해요.
 
 - `settings.json`에는 `https://docs.getinfinitary.com/schemas/project-settings.schema.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` `github-runs.json`용
 - 각 자동화의 `.json` 파일에는 `https://docs.getinfinitary.com/schemas/project-rule.schema.json`
 - 각 런북의 `runbook.json`에는 `https://docs.getinfinitary.com/schemas/project-runbook.schema.json`
 

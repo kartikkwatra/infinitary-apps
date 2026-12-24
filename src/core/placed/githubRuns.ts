@@ -1,112 +1,136 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { LoadRun, LoadSnapshot } from "@shared/load";
-import { PROJECT_GITHUB_RUNS_PATH } from "@shared/projectFiles";
 import { z } from "zod";
-import {
-  type ForgeWorkflowDispatch,
-  type ForgeWorkflows,
-  WORKFLOW_ARTIFACT_MAX_BYTES,
-} from "../forge/workflows";
-import { zipFile } from "../forge/zipFile";
-import { zipEntries } from "../forge/zipParts";
 import { git } from "../workspace/git";
+import { type Codespaces, MACHINE_IDLE_MINUTES, type RunMachine } from "./codespaces";
 import { expectedFurtherWaitMinutes, type GithubRunFacts } from "./githubRunChoice";
+import { declaredOutputs, exportTree, homePathOutside, snapshotCopy } from "./githubRunCopy";
 import {
-  listedGithubRuns,
-  listedLines,
-  RUN_BRANCH_PREFIX,
-  snapshotCommit,
-  testWorkflow,
-} from "./githubRunCopy";
+  fetchOutputs,
+  killRemote,
+  launchRemote,
+  pollRemote,
+  prepareRemote,
+  REMOTE_RUN_MINUTES,
+  type RemoteRun,
+  remoteLog,
+} from "./githubRunRemote";
+import { fingerprints, takeOutputs } from "./githubRunReturn";
 
 /**
- * Sends a listed test run still waiting in this computer's line to GitHub
- * when the decision model says it would finish sooner there, and hands the
- * result back to the run's own wrapper (docs/heavy-runs.md, "Running on
- * GitHub"). The run keeps its place until GitHub's machine starts, and the
- * line's own admission wins any tie. Sole writer of `github-runs.json`.
+ * Sends a heavy run its starter declared able to leave, still waiting in this
+ * computer's line, to a GitHub Codespace when the decision model says it would
+ * finish sooner there, and hands the result back to the run's own wrapper
+ * (docs/heavy-runs.md, "Running on GitHub"). The run keeps its place until
+ * GitHub's machine starts it, and the line's own admission wins any tie. Sole
+ * writer of `github-runs.json`.
  */
 
 /** How long a run waits here before it is asked about, and between asks. */
 export const GITHUB_ASK_AFTER_MS = 2 * 60_000;
-export const GITHUB_MINUTES_A_MONTH = 1500;
 export const GITHUB_POLL_MS = 10_000;
 /** A run GitHub took whose reads have all failed this long goes back to its place. */
 export const GITHUB_GIVE_UP_MS = 5 * 60_000;
-/** A job GitHub should have stopped at its time limit this long ago will not finish. */
-const OVERDUE_GRACE_MS = 15 * 60_000;
-/** A dispatched run GitHub never lists by then will not start. */
-const NEVER_LISTED_MS = 10 * 60_000;
-/** A result nobody collected, or a run nobody asked for again, is dropped after GitHub's own day. */
+/** An unused machine is stopped this long after its last run. */
+export const MACHINE_STOP_AFTER_MS = 3 * 60_000;
+/** A result nobody collected, or a run nobody asked for again, is dropped after a day. */
 const RECORD_KEPT_MS = 24 * 60 * 60_000;
+/** A run that left the line is remembered this long, for the words its wrapper says last. */
+const LEFT_KEPT_MS = 2 * 60_000;
+const SMALL_MACHINE = { cores: 2, memoryBytes: 6 * 1024 ** 3 };
+/** A run declaring more memory than this does not fit a 4-core machine's 16 GB. */
+const LARGEST_MEMORY_BYTES = 14 * 1024 ** 3;
+const LARGE_CORES = 4;
 const DURATIONS_KEPT = 10;
+const COMMANDS_KEPT = 500;
+/** The kernel's out-of-memory kill, as a shell reports it. */
+const KILLED_EXIT = 137;
 
-export type GithubRepo = {
-  /** `owner/name`. */
-  fullName: string;
-  repoId: string;
-  forge: {
-    workflows: ForgeWorkflows & ForgeWorkflowDispatch;
-    findProject: (fullName: string) => Promise<{ private: boolean } | null>;
-    defaultBranch: () => Promise<string>;
-    branchHead: (branch: string) => Promise<string>;
-    deleteBranch: (branch: string) => Promise<void>;
-  };
-};
+const commandSchema = z.object({
+  at: z.number(),
+  /** An earlier run of the command used a container. */
+  container: z.boolean().optional(),
+  /** The working copy GitHub's last failing run of it had. */
+  failed: z.string().optional(),
+  /** It failed on GitHub and passed here with the same code. */
+  stays: z.boolean().optional(),
+  /** A 2-core machine ran out of memory on it. */
+  large: z.boolean().optional(),
+  /** Recent minutes: here, and to a result on each machine size. */
+  here: z.array(z.number()).optional(),
+  github2: z.array(z.number()).optional(),
+  github4: z.array(z.number()).optional(),
+});
+type Command = z.infer<typeof commandSchema>;
 
 const recordSchema = z.object({
   id: z.string(),
   taskId: z.string(),
-  repoId: z.string(),
-  repo: z.string(),
-  name: z.string(),
+  key: z.string(),
   tree: z.string(),
-  branch: z.string(),
+  top: z.string(),
+  cwd: z.string(),
+  outputs: z.array(z.string()),
+  /** The outputs as they stood here when the run was sent. */
+  before: z.record(z.string(), z.string()),
+  cores: z.number(),
+  /** `preparing` keeps its place in line, `running` took the run over, `done` holds a result. */
+  phase: z.enum(["preparing", "running", "done"]),
   dispatchedAt: z.number(),
-  timeoutMinutes: z.number(),
-  /**
-   * `dispatched` waits for GitHub's machine while the run keeps its place;
-   * `running` took the run over; `done` holds a result to hand back;
-   * `cancelling` waits for GitHub to stop a run nobody needs.
-   */
-  phase: z.enum(["dispatched", "running", "done", "cancelling"]),
   holdId: z.string().optional(),
-  runId: z.number().optional(),
+  machine: z.string().optional(),
+  pid: z.number().int().optional(),
+  startedAt: z.number().optional(),
   exitCode: z.number().int().optional(),
   folder: z.string().optional(),
 });
 type GithubRunRecord = z.infer<typeof recordSchema>;
 
 const stateSchema = z.object({
-  /** Billed minutes by UTC month, `2027-01`. */
-  minutes: z.record(z.string(), z.number()),
-  /** Recent minutes per run, keyed `owner/name#run`. */
-  usual: z.record(z.string(), z.object({ here: z.array(z.number()), github: z.array(z.number()) })),
+  /** Core-seconds this app's machines have run, by UTC month, `2027-01`. */
+  usage: z.record(z.string(), z.number()),
+  /** Machines started and not yet stopped, with when their time was last counted. */
+  machines: z.record(z.string(), z.object({ cores: z.number(), at: z.number(), used: z.number() })),
+  commands: z.record(z.string(), commandSchema),
   runs: z.array(recordSchema),
 });
 type State = z.infer<typeof stateSchema>;
+
+const EMPTY: State = { usage: {}, machines: {}, commands: {}, runs: [] };
 
 /** What a handed-over run's claim answers. */
 export type GithubRunAnswer =
   | { state: "github" }
   | { state: "github-done"; code: number; folder: string };
 
-/** What a claim's answer gains from GitHub; `github` says why a run waits here again. */
+/**
+ * What a claim's answer gains from GitHub. `program` asks the wrapper for the
+ * run's own words, and `github` says why a run waits here.
+ */
 export type GithubClaim = Partial<
   (GithubRunAnswer & { githubMinutes: number }) | { github: string }
->;
+> & { program?: "wanted" };
+
+/** What a claim says of its run: its command's digest and its declaration. */
+export type GithubDeclared = { command?: string; leave?: string };
 
 /** One task's reach of the runs GitHub may take. */
 export type TaskGithubRuns = {
-  listed: (cwd: string) => Promise<string>;
   claimed: (
     run: { id?: string; state: string },
-    name: string | undefined,
+    declared: GithubDeclared,
     cwd: string,
     pid: number,
   ) => Promise<GithubClaim>;
+  /** The words of a run that declared it can leave. */
+  program: (holdId: string, argv: string[]) => void;
+  /** Declares a waiting run late; answers why it was not taken. */
+  leave: (holdId: string, bring: string) => string | undefined;
+  /** The exit code of a run that ran here. */
+  ended: (holdId: string, code: number) => void;
   /**
    * Whether this wrapper's run is on GitHub. Its claim is then answered at once:
    * kept, a result or a hand-over between two claims would reach it only when
@@ -115,17 +139,23 @@ export type TaskGithubRuns = {
   away: (pid: number) => boolean;
 };
 
+/** A run in the line whose command is known. */
 type Candidate = {
   taskId: string;
-  name: string;
   cwd: string;
+  top: string;
+  key: string;
+  bring?: string;
+  argv?: string[];
   askedAt?: number;
   /** GitHub could not finish it, so it stays here. */
   refused?: string;
-  /** Why the latest look could not send it; a later look may. */
+  /** Why the latest look did not send it; a later look may. */
   why?: string;
   runningSince?: number;
-  repo?: string;
+  /** The working copy it started here with, for a command GitHub failed. */
+  passTree?: string;
+  leftAt?: number;
 };
 
 export type GithubRunsOptions = {
@@ -135,48 +165,63 @@ export type GithubRunsOptions = {
     handOver: (holdId: string) => boolean;
     githubDone: (holdId: string) => void;
     takeBack: (holdId: string) => void;
+    /** The runs a container served since the last look. */
+    takeContainerRuns: () => string[];
   };
-  /** The task's project on GitHub with a sign-in, or none. */
-  repo: (taskId: string) => GithubRepo | undefined;
-  /** The project's repository by its id, for a run whose task has closed. */
-  repoById: (repoId: string) => GithubRepo | undefined;
+  codespaces: Codespaces;
+  home: string;
+  /** The first file of `folder` with a secret in it, or none. */
+  scan: (folder: string) => Promise<string | undefined>;
   /** Whether the decision model says GitHub; false for any other answer or a failure. */
   decide: (taskId: string, facts: GithubRunFacts) => Promise<boolean>;
   journal: () => string | Promise<string>;
-  /** Where a task's results are unpacked; removed with the task's temporary folder. */
+  /** Where a task's results are put; removed with the task's temporary folder. */
   resultsDir: (taskId: string, id: string) => string;
-  push?: (top: string, commit: string, branch: string) => Promise<void>;
+  pollMs?: number;
   wallNow?: () => number;
   warn?: (words: string) => void;
 };
 
-async function pushRunBranch(top: string, commit: string, branch: string): Promise<void> {
-  await git(top, ["push", "--quiet", "origin", `${commit}:refs/heads/${branch}`], {
-    timeoutMs: 5 * 60_000,
-  });
-}
-
 const month = (at: number) => new Date(at).toISOString().slice(0, 7);
-const median = (values: readonly number[]) =>
-  values.length ? [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] : undefined;
+const median = (values: readonly number[] | undefined) =>
+  values?.length ? [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] : undefined;
+
+/** The command of one folder of one repository, whichever of its working copies runs it. */
+async function commandOf(cwd: string, digest: string) {
+  const [top, common] = (
+    await git(cwd, ["rev-parse", "--show-toplevel", "--git-common-dir"])
+  ).split("\n") as [string, string];
+  const folder = relative(await realpath(top), await realpath(cwd));
+  const key = createHash("sha256")
+    .update([await realpath(resolve(cwd, common)), folder, digest].join("\0"))
+    .digest("hex");
+  return { top: resolve(top), key };
+}
 
 export class GithubRuns {
   private readonly candidates = new Map<string, Candidate>();
   /** The hold each wrapper process last claimed (`away`). */
   private readonly claimants = new Map<number, string>();
-  private state: State = { minutes: {}, usual: {}, runs: [] };
+  /** The work going on for each record, by record id. */
+  private readonly drives = new Map<string, AbortController>();
+  private state: State = structuredClone(EMPTY);
   private readonly ready: Promise<void>;
   /** Writes run one at a time, each of the state as it was when asked for. */
   private writing: Promise<unknown> = Promise.resolve();
   private ticking: Promise<void> | undefined;
-  /** When each record's passes began failing, by record id. */
-  private readonly failingSince = new Map<string, number>();
   private timer: ReturnType<typeof setInterval> | undefined;
+  private disposed = false;
 
   constructor(private readonly options: GithubRunsOptions) {
     this.ready = this.load().then((saved) => {
-      // A restart ended every wrapper: a run is picked up again by its next claim.
-      this.state = { ...saved, runs: saved.runs.map(({ holdId: _holdId, ...record }) => record) };
+      // A restart ended every wrapper and every preparation: a run is picked up
+      // again by its next claim.
+      this.state = {
+        ...saved,
+        runs: saved.runs
+          .filter((record) => record.phase !== "preparing")
+          .map(({ holdId: _holdId, ...record }) => record),
+      };
     });
   }
 
@@ -187,27 +232,27 @@ export class GithubRuns {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT")
         // i18n-exempt: a log line
         this.warn(`the saved GitHub runs could not be read: ${(error as Error).message}`);
-      return { minutes: {}, usual: {}, runs: [] };
+      return structuredClone(EMPTY);
     }
   }
 
-  /** Whether the state reached disk. */
-  private save(): Promise<boolean> {
+  private save(): Promise<void> {
+    const commands = Object.entries(this.state.commands);
+    if (commands.length > COMMANDS_KEPT)
+      this.state.commands = Object.fromEntries(
+        commands.sort(([, a], [, b]) => b.at - a.at).slice(0, COMMANDS_KEPT),
+      );
     const text = JSON.stringify(this.state);
-    const written = this.writing.then(async () => {
-      await mkdir(dirname(this.options.stateFile), { recursive: true, mode: 0o700 });
-      const temporary = `${this.options.stateFile}.new`;
-      await writeFile(temporary, text, { mode: 0o600 });
-      await rename(temporary, this.options.stateFile);
-      return true;
-    });
-    const settled = written.catch((error) => {
+    this.writing = this.writing
+      .then(async () => {
+        await mkdir(dirname(this.options.stateFile), { recursive: true, mode: 0o700 });
+        const temporary = `${this.options.stateFile}.new`;
+        await writeFile(temporary, text, { mode: 0o600 });
+        await rename(temporary, this.options.stateFile);
+      })
       // i18n-exempt: a log line
-      this.warn(`the GitHub runs could not be saved: ${(error as Error).message}`);
-      return false;
-    });
-    this.writing = settled;
-    return settled;
+      .catch((error) => this.warn(`the GitHub runs could not be saved: ${error.message}`));
+    return this.writing.then(() => undefined);
   }
 
   private warn(words: string): void {
@@ -218,6 +263,22 @@ export class GithubRuns {
     return (this.options.wallNow ?? Date.now)();
   }
 
+  private run(holdId: string): LoadRun | undefined {
+    return this.options.line.snapshot().runs.find((one) => one.id === holdId);
+  }
+
+  private command(key: string): Command {
+    const known = this.state.commands[key] ?? { at: this.now() };
+    known.at = this.now();
+    this.state.commands[key] = known;
+    return known;
+  }
+
+  private remember(key: string, where: "here" | "github2" | "github4", ms: number): void {
+    const command = this.command(key);
+    command[where] = [...(command[where] ?? []), ms / 60_000].slice(-DURATIONS_KEPT);
+  }
+
   start(): void {
     void this.tick();
     this.timer = setInterval(() => void this.tick(), GITHUB_POLL_MS);
@@ -225,71 +286,123 @@ export class GithubRuns {
   }
 
   dispose(): void {
+    this.disposed = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    for (const drive of this.drives.values()) drive.abort();
   }
 
   forTask(taskId: string): TaskGithubRuns {
+    const own = (holdId: string) => {
+      const candidate = this.candidates.get(holdId);
+      return candidate?.taskId === taskId ? candidate : undefined;
+    };
     return {
-      listed: (cwd) => this.listed(taskId, cwd),
       away: (pid) => {
         const id = this.claimants.get(pid);
         if (!id) return false;
-        const run = this.options.line.snapshot().runs.find((one) => one.id === id);
+        const run = this.run(id);
         if (!run) this.claimants.delete(pid);
         return run?.onGithub !== undefined;
       },
-      claimed: async (run, name, cwd, pid) => {
-        if (!run.id || run.state !== "waiting") return {};
+      claimed: async (run, declared, cwd, pid) => {
+        if (!run.id || !declared.command) return {};
         this.claimants.set(pid, run.id);
         await this.ready;
-        if (name) await this.note(taskId, run.id, name, cwd);
+        await this.note(taskId, run.id, declared, cwd);
+        const candidate = own(run.id);
+        if (!candidate) return {};
+        if (run.state === "running") await this.startedHere(candidate);
+        if (run.state !== "waiting") return {};
         // Read again: picking up an earlier GitHub run hands the run over here.
-        const onGithub = this.options.line
-          .snapshot()
-          .runs.find((one) => one.id === run.id)?.onGithub;
+        const onGithub = this.run(run.id)?.onGithub;
         if (onGithub)
           return { ...this.answer(run.id), githubMinutes: Math.floor(onGithub.sinceMs / 60_000) };
-        const candidate = this.candidates.get(run.id);
-        const why = candidate?.refused ?? candidate?.why;
-        // i18n-exempt: a line the crewmate's shell reads, served to a model in English
-        return why ? { github: `not used for this run, which waits here: ${why}` } : {};
+        const why = candidate.refused ?? candidate.why;
+        return {
+          ...(candidate.bring !== undefined && !candidate.argv
+            ? { program: "wanted" as const }
+            : {}),
+          // i18n-exempt: a line the crewmate's shell reads, served to a model in English
+          ...(why ? { github: `not used for this run, which waits here: ${why}` } : {}),
+        };
+      },
+      program: (holdId, argv) => {
+        const candidate = own(holdId);
+        if (candidate && argv.length) candidate.argv = argv;
+      },
+      leave: (holdId, bring) => {
+        const candidate = own(holdId);
+        const run = this.run(holdId);
+        if (!candidate || run?.state !== "waiting" || run.onGithub)
+          // i18n-exempt: served to the crewmate by the load command
+          return "Only a run of yours that is waiting in line here can be declared.";
+        const outputs = declaredOutputs(bring, candidate.top, candidate.cwd);
+        // i18n-exempt: served to the crewmate by the load command
+        if ("invalid" in outputs) return outputs.invalid;
+        candidate.bring = bring;
+        delete candidate.refused;
+        delete candidate.why;
+        return undefined;
+      },
+      ended: (holdId, code) => {
+        const candidate = own(holdId);
+        if (!candidate?.passTree || code !== 0) return;
+        const command = this.command(candidate.key);
+        if (command.failed !== candidate.passTree) return;
+        command.stays = true;
+        delete command.failed;
+        void this.save();
       },
     };
   }
 
-  /** The wrapper's lines for the runs its working copy lists; empty when none may go. */
-  private async listed(taskId: string, cwd: string): Promise<string> {
-    if (!this.options.repo(taskId)) return "";
-    const listed = await listedGithubRuns(cwd);
-    return listed ? listedLines(listed) : "";
-  }
-
-  /** A claim named a listed run: remember it, and pick up its earlier GitHub run. */
-  private async note(taskId: string, holdId: string, name: string, cwd: string): Promise<void> {
-    if (this.candidates.has(holdId)) return;
-    const candidate: Candidate = { taskId, name, cwd };
+  /** A claim named a command: remember the run, and pick up its earlier GitHub run. */
+  private async note(
+    taskId: string,
+    holdId: string,
+    declared: GithubDeclared,
+    cwd: string,
+  ): Promise<void> {
+    const known = this.candidates.get(holdId);
+    if (known) return;
+    const where = await commandOf(cwd, declared.command ?? "").catch(() => undefined);
+    if (!where || this.candidates.has(holdId)) return;
+    const candidate: Candidate = {
+      taskId,
+      cwd: resolve(cwd),
+      ...where,
+      ...(declared.leave === undefined ? {} : { bring: declared.leave }),
+    };
     this.candidates.set(holdId, candidate);
     const orphans = this.state.runs.filter(
-      (record) => !record.holdId && record.taskId === taskId && record.name === name,
+      (record) => !record.holdId && record.taskId === taskId && record.key === where.key,
     );
     if (orphans.length === 0) return;
-    // Not asked about while the earlier run is matched, or a pass between would dispatch another.
+    // Not asked about while the earlier run is matched, or a pass between would send another.
     candidate.askedAt = this.now();
-    const listed = await listedGithubRuns(cwd);
-    const copy =
-      listed && (await snapshotCommit(listed.top, listed.sources).catch(() => undefined));
+    const copy = await snapshotCopy(candidate.top).catch(() => undefined);
     for (const record of orphans) {
-      if (record.phase === "cancelling") continue;
-      if (!copy || "outside" in copy || record.tree !== copy.tree) {
-        record.phase = "cancelling";
+      if (!copy || !("tree" in copy) || record.tree !== copy.tree || record.top !== candidate.top) {
+        this.drop(record);
         continue;
       }
       record.holdId = holdId;
-      if (record.phase !== "dispatched") this.options.line.handOver(holdId);
+      if (!this.options.line.handOver(holdId)) {
+        this.drop(record);
+        continue;
+      }
       if (record.phase === "done") this.options.line.githubDone(holdId);
+      else this.drive(record, (signal) => this.rejoin(record, signal));
+      void this.save();
     }
-    this.save();
+  }
+
+  /** The working copy a command GitHub failed starts here with, read before it starts. */
+  private async startedHere(candidate: Candidate): Promise<void> {
+    if (!this.state.commands[candidate.key]?.failed || candidate.passTree) return;
+    const copy = await snapshotCopy(candidate.top).catch(() => undefined);
+    if (copy && "tree" in copy) candidate.passTree = copy.tree;
   }
 
   /** What the claim of a run the line shows as on GitHub answers. */
@@ -300,7 +413,7 @@ export class GithubRuns {
     return { state: "github-done", code: record.exitCode, folder: record.folder };
   }
 
-  /** One pass over waiting candidates and open GitHub runs; passes never overlap. */
+  /** One pass over the line, the open records and the machines; passes never overlap. */
   tick(): Promise<void> {
     this.ticking ??= this.pass()
       .catch((error) => this.warn((error as Error).message))
@@ -313,25 +426,18 @@ export class GithubRuns {
   private async pass(): Promise<void> {
     await this.ready;
     const runs = new Map(this.options.line.snapshot().runs.map((run) => [run.id, run]));
-    this.follow(runs);
-    for (const record of [...this.state.runs]) {
-      try {
-        await this.advance(record);
-        this.failingSince.delete(record.id);
-      } catch (error) {
-        const { message } = error as Error;
-        this.warn(`${record.repo} ${record.name}: ${message}`);
-        const since = this.failingSince.get(record.id) ?? this.now();
-        this.failingSince.set(record.id, since);
-        if (this.now() - since >= GITHUB_GIVE_UP_MS)
-          // i18n-exempt: served to the crewmate by the load command
-          this.takeHome(record, `its result could not be read from GitHub (${message})`);
-      }
+    for (const holdId of this.options.line.takeContainerRuns()) {
+      const candidate = this.candidates.get(holdId);
+      if (!candidate || this.command(candidate.key).container) continue;
+      this.command(candidate.key).container = true;
+      void this.save();
     }
+    this.follow(runs);
     for (const [holdId, candidate] of this.candidates) {
       const run = runs.get(holdId);
       if (run) await this.consider(holdId, candidate, run);
     }
+    await this.machines();
     await this.writing;
   }
 
@@ -341,216 +447,46 @@ export class GithubRuns {
       const run = runs.get(holdId);
       if (run?.state === "running") candidate.runningSince ??= this.now() - (run.runningMs ?? 0);
       if (run) continue;
-      if (candidate.runningSince !== undefined && candidate.repo)
-        this.remember(candidate.repo, candidate.name, "here", this.now() - candidate.runningSince);
-      this.candidates.delete(holdId);
+      if (candidate.leftAt === undefined) {
+        candidate.leftAt = this.now();
+        if (candidate.runningSince !== undefined) {
+          this.remember(candidate.key, "here", this.now() - candidate.runningSince);
+          void this.save();
+        }
+      } else if (this.now() - candidate.leftAt > LEFT_KEPT_MS) this.candidates.delete(holdId);
     }
     for (const record of [...this.state.runs]) {
-      if (!record.holdId) continue;
+      if (!record.holdId) {
+        if (this.now() - record.dispatchedAt > RECORD_KEPT_MS) this.drop(record);
+        continue;
+      }
       const run = runs.get(record.holdId);
       // The line started it first, or its run was cancelled or ended: GitHub's copy goes.
-      if (run && run.state === "waiting") continue;
-      if (record.phase === "done") this.drop(record);
-      else if (record.phase !== "cancelling") {
-        record.phase = "cancelling";
-        delete record.holdId;
-        this.save();
-      }
+      if (run?.state !== "waiting") this.drop(record);
     }
   }
 
-  /**
-   * A run GitHub took waits here again. Its record stays, so GitHub's run is
-   * still cancelled and its branch deleted once GitHub answers.
-   */
-  private takeHome(record: GithubRunRecord, why: string): void {
-    if (record.phase !== "running" || !record.holdId) return;
-    const candidate = this.candidates.get(record.holdId);
-    if (candidate) candidate.refused = why;
-    this.options.line.takeBack(record.holdId);
-    record.phase = "cancelling";
-    delete record.holdId;
-    this.save();
-  }
-
+  /** Ends a record's work, stopping its command on GitHub if it may still run. */
   private drop(record: GithubRunRecord): void {
-    this.failingSince.delete(record.id);
+    if (!this.state.runs.includes(record)) return;
     this.state.runs = this.state.runs.filter((other) => other !== record);
-    this.save();
-  }
-
-  private remember(repo: string, name: string, where: "here" | "github", ms: number): void {
-    const key = `${repo}#${name}`;
-    const usual = this.state.usual[key] ?? { here: [], github: [] };
-    usual[where] = [...usual[where], ms / 60_000].slice(-DURATIONS_KEPT);
-    this.state.usual[key] = usual;
-    this.save();
-  }
-
-  private minutesLeft(): number {
-    const open = this.state.runs.filter((record) => record.phase !== "done");
-    return (
-      GITHUB_MINUTES_A_MONTH -
-      (this.state.minutes[month(this.now())] ?? 0) -
-      open.reduce((sum, record) => sum + record.timeoutMinutes, 0)
-    );
-  }
-
-  private async consider(holdId: string, candidate: Candidate, run: LoadRun): Promise<void> {
-    const waitedMs = run.ageMs ?? 0;
-    if (
-      run.state !== "waiting" ||
-      run.onGithub ||
-      candidate.refused ||
-      waitedMs < GITHUB_ASK_AFTER_MS ||
-      this.now() - (candidate.askedAt ?? Number.NEGATIVE_INFINITY) < GITHUB_ASK_AFTER_MS ||
-      this.state.runs.some((record) => record.holdId === holdId)
-    )
-      return;
-    candidate.askedAt = this.now();
-    try {
-      await this.send(holdId, candidate, run, waitedMs);
-    } catch (error) {
-      // i18n-exempt: a log line
-      this.warn(`${candidate.name} stays here: ${(error as Error).message}`);
+    this.drives.get(record.id)?.abort();
+    this.drives.delete(record.id);
+    if (record.phase === "running" && record.machine && record.pid) {
+      const { machine, pid } = record;
+      void this.options.codespaces
+        .reopen(machine, AbortSignal.timeout(2 * 60_000))
+        .then((open) => killRemote(open, pid))
+        // i18n-exempt: a log line
+        .catch((error) => this.warn(`a cancelled run may still run there: ${error.message}`));
     }
-  }
-
-  private async send(
-    holdId: string,
-    candidate: Candidate,
-    run: LoadRun,
-    waitedMs: number,
-  ): Promise<void> {
-    const repo = this.options.repo(candidate.taskId);
-    const listed = await listedGithubRuns(candidate.cwd);
-    if (!repo || !listed?.runs.some((one) => one.name === candidate.name)) return;
-    candidate.repo = repo.fullName;
-    const copy = await snapshotCommit(listed.top, listed.sources);
-    if ("outside" in copy) {
-      const [first, ...more] = copy.outside;
-      // i18n-exempt: served to the crewmate by the load command
-      const others = more.length ? ` and ${more.length} more` : "";
-      // i18n-exempt: served to the crewmate by the load command
-      candidate.why = `new, uncommitted files are outside the folders ${PROJECT_GITHUB_RUNS_PATH} lists as sources (${JSON.stringify(first)}${others}); commit them or list their folder`;
-      return;
-    }
-    candidate.why = undefined;
-    const base = await repo.forge.branchHead(await repo.forge.defaultBranch());
-    const known = await git(listed.top, ["cat-file", "-e", `${base}^{commit}`]).then(
-      () => true,
-      () => false,
-    );
-    if (!known) await git(listed.top, ["fetch", "--quiet", "origin", base], { timeoutMs: 60_000 });
-    const workflow = await testWorkflow(listed.top, base, copy.commit);
-    // Asked again later, since the workflow may reach the default branch while the run waits.
-    candidate.why = "why" in workflow ? workflow.why : undefined;
-    if ("why" in workflow) return;
-    if (!workflow.input && listed.runs.length !== 1) return;
-    const left = this.minutesLeft();
-    if (left < workflow.timeoutMinutes) return;
-    if ((await repo.forge.findProject(repo.fullName))?.private !== true) return;
-    const key = `${repo.fullName}#${candidate.name}`;
-    const usual = this.state.usual[key];
-    const expected = expectedFurtherWaitMinutes(await this.options.journal(), waitedMs);
-    const here = median(usual?.here ?? []);
-    const there = median(usual?.github ?? []);
-    const github = await this.options.decide(candidate.taskId, {
-      test: candidate.name,
-      minutesWaited: waitedMs / 60_000,
-      runsAhead: run.ahead,
-      ...(expected === undefined ? {} : { expectedFurtherWaitMinutes: expected }),
-      ...(here === undefined ? {} : { usualMinutesHere: here }),
-      ...(there === undefined ? {} : { usualMinutesOnGithub: there }),
-      githubMinutesLeft: left,
-    });
-    const still = this.options.line.snapshot().runs.find((one) => one.id === holdId);
-    if (!github || still?.state !== "waiting") return;
-    const id = randomUUID().slice(0, 8);
-    const record: GithubRunRecord = {
-      id,
-      taskId: candidate.taskId,
-      repoId: repo.repoId,
-      repo: repo.fullName,
-      name: candidate.name,
-      tree: copy.tree,
-      branch: `${RUN_BRANCH_PREFIX}${id}`,
-      dispatchedAt: this.now(),
-      timeoutMinutes: workflow.timeoutMinutes,
-      phase: "dispatched",
-      holdId,
-    };
-    // Saved before the push, so a quit part way still finds the branch to delete.
-    this.state.runs.push(record);
-    if (!(await this.save())) return this.drop(record);
-    try {
-      await (this.options.push ?? pushRunBranch)(listed.top, copy.commit, record.branch);
-      await repo.forge.workflows.dispatch(
-        workflow.file,
-        record.branch,
-        workflow.input ? { [workflow.input]: candidate.name } : undefined,
-      );
-    } catch (error) {
-      // i18n-exempt: served to the crewmate by the load command
-      candidate.refused = `GitHub could not start it (${(error as Error).message})`;
-      await repo.forge.deleteBranch(record.branch);
-      this.drop(record);
-    }
-  }
-
-  private async advance(record: GithubRunRecord): Promise<void> {
-    const age = this.now() - record.dispatchedAt;
-    if (age > record.timeoutMinutes * 60_000 + OVERDUE_GRACE_MS)
-      // i18n-exempt: served to the crewmate by the load command
-      this.takeHome(record, "GitHub did not finish it within its time limit");
-    const repo = this.options.repo(record.taskId) ?? this.options.repoById(record.repoId);
-    if (record.phase === "done" && age <= RECORD_KEPT_MS) return;
-    // Kept without a sign-in, so its branch is still deleted once one is back.
-    // i18n-exempt: served to the crewmate by the load command
-    if (!repo && record.phase !== "done") throw new Error("the project's GitHub sign-in is gone");
-    if (age > RECORD_KEPT_MS) {
-      if (record.phase !== "done") await repo?.forge.deleteBranch(record.branch);
-      if (record.holdId) this.options.line.takeBack(record.holdId);
-      this.drop(record);
-      return;
-    }
-    if (!repo) return;
-    const { workflows } = repo.forge;
-    const run =
-      record.runId === undefined
-        ? await workflows.runOnBranch(record.branch)
-        : await workflows.run(record.runId);
-    if (!run) {
-      // GitHub lists a run some seconds after its dispatch, so a cancelled one is waited for too.
-      if (age > NEVER_LISTED_MS) {
-        await repo.forge.deleteBranch(record.branch);
-        // i18n-exempt: served to the crewmate by the load command
-        this.giveBack(record, "GitHub never started it");
-      }
-      return;
-    }
-    if (record.runId !== run.id) {
-      record.runId = run.id;
-      this.save();
-    }
-    if (run.status !== "completed") {
-      if (record.phase === "cancelling") await workflows.cancel(run.id);
-      else if (record.phase === "dispatched") {
-        const { jobs } = await workflows.jobs(run.id);
-        if (!jobs.some((job) => job.status === "in_progress")) return;
-        if (record.holdId && !this.options.line.handOver(record.holdId))
-          record.phase = "cancelling";
-        else record.phase = "running";
-        this.save();
-      }
-      return;
-    }
-    await this.finish(record, repo, run.id);
+    void this.save();
   }
 
   /** The record goes and its run, if still waiting, takes its old place again. */
   private giveBack(record: GithubRunRecord, why: string): void {
-    if (record.holdId && record.phase !== "cancelling") {
+    if (!this.state.runs.includes(record)) return;
+    if (record.holdId) {
       const candidate = this.candidates.get(record.holdId);
       if (candidate) candidate.refused = why;
       this.options.line.takeBack(record.holdId);
@@ -558,86 +494,310 @@ export class GithubRuns {
     this.drop(record);
   }
 
-  private async finish(record: GithubRunRecord, repo: GithubRepo, runId: number): Promise<void> {
-    const { workflows } = repo.forge;
-    const { jobs } = await workflows.jobs(runId);
-    // GitHub bills each job's time rounded up to a whole minute.
-    const billed = jobs.reduce(
-      (sum, job) =>
-        job.startedAt !== undefined && job.finishedAt !== undefined && job.conclusion !== "skipped"
-          ? sum + Math.ceil(Math.max(0, job.finishedAt - job.startedAt) / 60_000)
-          : sum,
-      0,
-    );
-    const result =
-      record.phase === "cancelling" ? undefined : await this.collect(record, repo, runId);
-    await repo.forge.deleteBranch(record.branch);
+  private drive(record: GithubRunRecord, work: (signal: AbortSignal) => Promise<void>): void {
+    const controller = new AbortController();
+    this.drives.set(record.id, controller);
+    void work(controller.signal).catch((error) => {
+      // A quit leaves the record, and GitHub's run, for the next start.
+      if (controller.signal.aborted || this.disposed) return;
+      this.warn((error as Error).message);
+      this.giveBack(record, (error as Error).message);
+    });
+  }
+
+  private coreHoursCounted(): number {
+    return (this.state.usage[month(this.now())] ?? 0) / 3600;
+  }
+
+  private count(cores: number, since: number): void {
+    // GitHub stopped it by then if nothing has touched it since.
+    const ms = Math.min(Math.max(0, this.now() - since), MACHINE_IDLE_MINUTES * 60_000);
     const at = month(this.now());
-    this.state.minutes[at] = (this.state.minutes[at] ?? 0) + billed;
-    if (!result) {
-      // i18n-exempt: served to the crewmate by the load command
-      this.giveBack(record, "GitHub's run ended without the tests' exit code");
-      return;
+    this.state.usage[at] = (this.state.usage[at] ?? 0) + (cores * ms) / 1000;
+  }
+
+  /** Counts what each started machine uses, idle time too, and stops the unused. */
+  private async machines(): Promise<void> {
+    for (const [name, machine] of Object.entries(this.state.machines)) {
+      this.count(machine.cores, machine.at);
+      machine.at = this.now();
+      if (this.state.runs.some((record) => record.phase !== "done" && record.machine === name)) {
+        machine.used = this.now();
+      } else if (this.now() - machine.used >= MACHINE_STOP_AFTER_MS) {
+        try {
+          await this.options.codespaces.stop(name);
+          delete this.state.machines[name];
+        } catch (error) {
+          // i18n-exempt: a log line
+          this.warn(`a machine could not be stopped: ${(error as Error).message}`);
+          if (this.now() - machine.used >= MACHINE_IDLE_MINUTES * 60_000)
+            delete this.state.machines[name];
+        }
+      }
+      void this.save();
     }
-    // A machine that started and finished between two passes takes the run over now.
+  }
+
+  private using(machine: RunMachine, since: number): void {
+    if (this.state.machines[machine.name]) return;
+    this.state.machines[machine.name] = { cores: machine.cores, at: since, used: this.now() };
+    void this.save();
+  }
+
+  private async consider(holdId: string, candidate: Candidate, run: LoadRun): Promise<void> {
+    const waitedMs = run.ageMs ?? 0;
     if (
-      record.holdId &&
-      record.phase === "dispatched" &&
-      !this.options.line.handOver(record.holdId)
-    ) {
-      this.drop(record);
+      candidate.bring === undefined ||
+      !candidate.argv ||
+      run.state !== "waiting" ||
+      run.onGithub ||
+      candidate.refused ||
+      waitedMs < GITHUB_ASK_AFTER_MS ||
+      this.now() - (candidate.askedAt ?? Number.NEGATIVE_INFINITY) < GITHUB_ASK_AFTER_MS ||
+      // One sent run at a time.
+      this.state.runs.some((record) => record.phase !== "done")
+    )
       return;
+    candidate.askedAt = this.now();
+    try {
+      candidate.why = await this.send(holdId, candidate, run, waitedMs);
+    } catch (error) {
+      candidate.why = (error as Error).message;
+      // i18n-exempt: a log line
+      this.warn(`a run stays here: ${candidate.why}`);
     }
-    record.phase = "done";
-    record.exitCode = result.code;
-    record.folder = result.folder;
-    this.remember(record.repo, record.name, "github", this.now() - record.dispatchedAt);
-    if (record.holdId) this.options.line.githubDone(record.holdId);
-    this.save();
   }
 
-  /** The artifact unpacked, when it says how the tests exited; anything less is a broken run. */
-  private async collect(
+  /** Sends the run, or answers why it waits here. */
+  private async send(
+    holdId: string,
+    candidate: Candidate,
+    run: LoadRun,
+    waitedMs: number,
+  ): Promise<string | undefined> {
+    const argv = candidate.argv ?? [];
+    const command = this.state.commands[candidate.key] ?? { at: this.now() };
+    // i18n-exempt: served to the crewmate by the load command
+    if (command.stays) return "it failed on GitHub and passed here with the same code";
+    // i18n-exempt: served to the crewmate by the load command
+    if (command.container) return "an earlier run of this command used a container";
+    const outputs = declaredOutputs(candidate.bring ?? "none", candidate.top, candidate.cwd);
+    if ("invalid" in outputs) return outputs.invalid;
+    const outside = await homePathOutside(argv, {
+      home: this.options.home,
+      top: candidate.top,
+      cwd: candidate.cwd,
+    });
+    if (outside)
+      // i18n-exempt: served to the crewmate by the load command
+      return `it names ${outside}, which GitHub's machine does not have`;
+    if (run.demand.memoryBytes > LARGEST_MEMORY_BYTES)
+      // i18n-exempt: served to the crewmate by the load command
+      return "it declares more memory than GitHub's machine has";
+    const two = median(command.github2);
+    const four = median(command.github4);
+    const cores =
+      run.demand.cpu > SMALL_MACHINE.cores ||
+      run.demand.memoryBytes > SMALL_MACHINE.memoryBytes ||
+      command.large ||
+      // Twice as fast on twice the cores costs the same, so faster than that costs less.
+      (two !== undefined && four !== undefined && two > 2 * four)
+        ? LARGE_CORES
+        : SMALL_MACHINE.cores;
+    const account = await this.options.codespaces.account();
+    if ("why" in account) return account.why;
+    const used = Math.max(this.coreHoursCounted(), account.usedCoreHours ?? 0);
+    const left = account.freeCoreHours - used;
+    if (left < (cores * (REMOTE_RUN_MINUTES + MACHINE_STOP_AFTER_MS / 60_000)) / 60)
+      // i18n-exempt: served to the crewmate by the load command
+      return "this month's free GitHub core-hours are nearly used up";
+    const copy = await snapshotCopy(candidate.top);
+    if ("keeps" in copy) return copy.keeps;
+    if (command.failed === copy.tree)
+      // i18n-exempt: served to the crewmate by the load command
+      return "GitHub already failed it on this code";
+
+    const folder = await mkdtemp(join(tmpdir(), "infinitary-sent-"));
+    let handed = false;
+    try {
+      const files = await exportTree(candidate.top, copy.tree, folder);
+      // The words go to GitHub too, so the scan reads them with the files.
+      const words = join(folder, `.infinitary-command-${randomUUID()}`);
+      await writeFile(words, argv.join("\n"));
+      const leaked = await this.options.scan(folder);
+      await rm(words);
+      if (leaked === basename(words))
+        // i18n-exempt: served to the crewmate by the load command
+        return "the secret scan found a secret in the command";
+      if (leaked)
+        // i18n-exempt: served to the crewmate by the load command
+        return `the secret scan found a secret in ${JSON.stringify(leaked)}`;
+      const there = median(cores === LARGE_CORES ? command.github4 : command.github2);
+      const expected = expectedFurtherWaitMinutes(await this.options.journal(), waitedMs);
+      const here = median(command.here);
+      const github = await this.options.decide(candidate.taskId, {
+        minutesWaited: waitedMs / 60_000,
+        runsAhead: run.ahead,
+        ...(expected === undefined ? {} : { expectedFurtherWaitMinutes: expected }),
+        ...(here === undefined ? {} : { usualMinutesHere: here }),
+        ...(there === undefined ? {} : { usualMinutesOnGithub: there }),
+        githubCoreHoursLeft: left,
+        machineCores: cores,
+      });
+      if (!github || this.run(holdId)?.state !== "waiting") return undefined;
+      const record: GithubRunRecord = {
+        id: randomUUID().slice(0, 8),
+        taskId: candidate.taskId,
+        key: candidate.key,
+        tree: copy.tree,
+        top: candidate.top,
+        cwd: candidate.cwd,
+        outputs: outputs.outputs,
+        before: Object.fromEntries(await fingerprints(candidate.top, outputs.outputs)),
+        cores,
+        phase: "preparing",
+        dispatchedAt: this.now(),
+        holdId,
+      };
+      this.state.runs.push(record);
+      await this.save();
+      handed = true;
+      // The pass does not wait: it goes on following the line while GitHub prepares.
+      this.drive(record, async (signal) => {
+        try {
+          await this.dispatch(record, argv, folder, files, signal);
+        } finally {
+          await rm(folder, { recursive: true, force: true });
+        }
+      });
+      return undefined;
+    } finally {
+      if (!handed) await rm(folder, { recursive: true, force: true });
+    }
+  }
+
+  private async dispatch(
     record: GithubRunRecord,
-    repo: GithubRepo,
-    runId: number,
-  ): Promise<{ code: number; folder: string } | undefined> {
-    const { workflows } = repo.forge;
-    const [artifact, ...more] = await workflows.artifacts(runId);
-    if (!artifact || more.length || artifact.expired) return undefined;
-    const { bytes } = await workflows.download(runId, artifact.id);
+    argv: string[],
+    folder: string,
+    files: string[],
+    signal: AbortSignal,
+  ): Promise<void> {
+    const opening = this.now();
+    const machine = await this.options.codespaces.open(record.cores, signal);
+    this.using(machine, opening);
+    record.machine = machine.name;
+    const remote = remoteOf(record);
+    await prepareRemote(machine, remote, folder, files, argv[0] as string, signal);
+    signal.throwIfAborted();
+    const { holdId } = record;
+    if (!holdId || !this.options.line.handOver(holdId)) return this.drop(record);
+    record.pid = await launchRemote(machine, remote, argv, signal);
+    record.phase = "running";
+    record.startedAt = this.now();
+    await this.save();
+    await this.watch(record, machine, signal);
+  }
+
+  private async rejoin(record: GithubRunRecord, signal: AbortSignal): Promise<void> {
+    if (!record.machine) throw new Error("GitHub's run was lost");
+    const opening = this.now();
+    const machine = await this.options.codespaces.reopen(record.machine, signal);
+    this.using(machine, opening);
+    await this.watch(record, machine, signal);
+  }
+
+  /** Polls a started command until it ends, then brings its result back. */
+  private async watch(
+    record: GithubRunRecord,
+    machine: RunMachine,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const remote = remoteOf(record);
+    const pid = record.pid as number;
+    let failingSince: number | undefined;
+    for (;;) {
+      await pause(this.options.pollMs ?? GITHUB_POLL_MS, signal);
+      let state: number | "running" | "gone";
+      try {
+        state = await pollRemote(machine, remote, pid, signal);
+        failingSince = undefined;
+      } catch (error) {
+        signal.throwIfAborted();
+        failingSince ??= this.now();
+        if (this.now() - failingSince < GITHUB_GIVE_UP_MS) continue;
+        // i18n-exempt: served to the crewmate by the load command
+        throw new Error(`GitHub's machine could not be reached (${(error as Error).message})`);
+      }
+      if (typeof state === "number") return this.finish(record, machine, state, signal);
+      // i18n-exempt: served to the crewmate by the load command
+      if (state === "gone") throw new Error("GitHub's run ended without an exit code");
+      if (this.now() - (record.startedAt ?? record.dispatchedAt) > REMOTE_RUN_MINUTES * 60_000) {
+        await killRemote(machine, pid);
+        // i18n-exempt: served to the crewmate by the load command
+        throw new Error(`GitHub did not finish it within ${REMOTE_RUN_MINUTES} minutes`);
+      }
+    }
+  }
+
+  private async finish(
+    record: GithubRunRecord,
+    machine: RunMachine,
+    code: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const remote = remoteOf(record);
     const folder = this.options.resultsDir(record.taskId, record.id);
-    await unpack(bytes, folder);
-    const code = await exitCodeIn(folder);
-    return code === undefined ? undefined : { code, folder };
+    const staging = join(folder, "returned");
+    await rm(folder, { recursive: true, force: true });
+    await mkdir(staging, { recursive: true });
+    await writeFile(join(folder, "run.log"), await remoteLog(machine, remote, signal));
+    await fetchOutputs(machine, remote, staging, signal);
+    signal.throwIfAborted();
+    const before = new Map(Object.entries(record.before));
+    const left = await takeOutputs(record.top, staging, before, join(folder, "kept"));
+    await rm(staging, { recursive: true, force: true });
+    if (left.length)
+      await writeFile(
+        join(folder, "run.notes.log"),
+        // i18n-exempt: served to the crewmate by the load command
+        `These files changed here after the run was sent, so they were left as they are. GitHub's versions are in ${join(folder, "kept")}:\n${left.join("\n")}\n`,
+      );
+    const command = this.command(record.key);
+    if (code === KILLED_EXIT && record.cores < LARGE_CORES) command.large = true;
+    else if (code !== 0) command.failed = record.tree;
+    this.remember(
+      record.key,
+      record.cores < LARGE_CORES ? "github2" : "github4",
+      this.now() - record.dispatchedAt,
+    );
+    record.phase = "done";
+    record.exitCode = code;
+    record.folder = folder;
+    this.drives.delete(record.id);
+    if (record.holdId) this.options.line.githubDone(record.holdId);
+    await this.save();
   }
 }
 
-async function unpack(bytes: Uint8Array, folder: string): Promise<void> {
-  const archive = {
-    size: bytes.length,
-    read: async (start: number, end: number) => bytes.subarray(start, end),
-  };
-  await rm(folder, { recursive: true, force: true });
-  await mkdir(folder, { recursive: true });
-  let unpacked = 0;
-  for (const entry of await zipEntries(archive, WORKFLOW_ARTIFACT_MAX_BYTES)) {
-    if (entry.name.endsWith("/")) continue;
-    const path = resolve(folder, entry.name);
-    unpacked += entry.size;
-    // A name that climbs out, or an archive far past its download, is not the workflow's.
-    if (!path.startsWith(`${resolve(folder)}${sep}`) || unpacked > 8 * WORKFLOW_ARTIFACT_MAX_BYTES)
-      throw new Error(`The result file ${basename(entry.name)} could not be unpacked safely.`);
-    await mkdir(dirname(path), { recursive: true });
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of zipFile(archive, entry)) chunks.push(chunk);
-    await writeFile(path, Buffer.concat(chunks));
-  }
-}
+const remoteOf = ({ id, top, cwd, outputs }: GithubRunRecord): RemoteRun => ({
+  id,
+  top,
+  cwd,
+  outputs,
+});
 
-async function exitCodeIn(folder: string): Promise<number | undefined> {
-  const names = await readdir(folder);
-  if (!names.includes("exit-code.txt")) return undefined;
-  const text = (await readFile(join(folder, "exit-code.txt"), "utf8")).trim();
-  return /^\d{1,3}$/.test(text) ? Number(text) : undefined;
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  signal.throwIfAborted();
+  return new Promise((done, fail) => {
+    const aborted = () => {
+      clearTimeout(timer);
+      fail(signal.reason as Error);
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener("abort", aborted);
+      done();
+    }, ms);
+    signal.addEventListener("abort", aborted, { once: true });
+  });
 }

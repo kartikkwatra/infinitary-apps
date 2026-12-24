@@ -4322,7 +4322,6 @@ object PhoneMessages {
     fun `projectFilesMergeChecksOff`(): String = PhoneWords.format("projectFilesMergeChecksOff", listOf())
     fun `projectFilesMergeChecksOn`(): String = PhoneWords.format("projectFilesMergeChecksOn", listOf())
     fun `projectFilesMergeChecksRemoved`(): String = PhoneWords.format("projectFilesMergeChecksRemoved", listOf())
-    fun `projectFilesMergeGithubRuns`(): String = PhoneWords.format("projectFilesMergeGithubRuns", listOf())
     fun `projectFilesMergeOther`(`path`: String): String = PhoneWords.format("projectFilesMergeOther", listOf(`path`))
     fun `projectFilesMergePanelAdd`(`panel`: String, `project`: String): String = PhoneWords.format("projectFilesMergePanelAdd", listOf(`panel`, `project`))
     fun `projectFilesMergePanelAddHere`(`panel`: String): String = PhoneWords.format("projectFilesMergePanelAddHere", listOf(`panel`))

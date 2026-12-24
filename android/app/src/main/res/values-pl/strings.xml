@@ -5115,7 +5115,6 @@
     <string name="projectFilesMergeChecksOff">Po scaleniu kontrole pull requesta nie będą już wymagane w tym repozytorium.</string>
     <string name="projectFilesMergeChecksOn">Po scaleniu kontrole pull requesta będą wymagane w tym repozytorium.</string>
     <string name="projectFilesMergeChecksRemoved">Scalenie przywraca ustawieniu „Wymagaj kontroli pull requesta” wartość zapisaną w aplikacji.</string>
-    <string name="projectFilesMergeGithubRuns">Scalenie zmienia, które testy mogą trafić na GitHub.</string>
     <string name="projectFilesMergeOther">Scalenie zmienia plik %1$s, którego aplikacja nie odczytuje.</string>
     <string name="projectFilesMergePanelAdd">Scalenie dodaje panel %1$s do projektu %2$s, wyłączony.</string>
     <string name="projectFilesMergePanelAddHere">Scalenie dodaje panel %1$s do tego projektu, wyłączony.</string>
@@ -6331,8 +6330,8 @@
     <string name="settingsDecisionUseEventScreenName">Filtrowanie zdarzeń automatyzacji</string>
     <string name="settingsDecisionUseEventScreenReads">Gdy automatyzacja ma warunek „Tylko jeśli”, zdarzenia, które wyraźnie go nie spełniają, omijają twojego pierwszego oficera i są wymienione w historii automatyzacji. Odczytuje podsumowanie każdego nowego zdarzenia, na przykład nadawcę i temat e-maila, oraz warunek automatyzacji.</string>
     <string name="settingsDecisionUseEventScreenShared">Podsumowanie każdego nowego zdarzenia, na przykład nadawca i temat e-maila, oraz warunek „Tylko jeśli” automatyzacji trafiają do modelu odpowiadającego na decyzje.</string>
-    <string name="settingsDecisionUseGithubRunsName">Uruchamiaj czekające testy na GitHubie</string>
-    <string name="settingsDecisionUseGithubRunsReads">Gdy test wymieniony w projekcie czeka 2 minuty w kolejce tego komputera, uruchamia się na GitHubie, jeśli wynik byłby tam szybciej. Czytane są nazwa testu, czas czekania, uruchomienia przed nim i zwykłe czasy, nigdy kod ani polecenia.</string>
+    <string name="settingsDecisionUseGithubRunsName">Uruchamiaj czekające kompilacje i testy na GitHubie</string>
+    <string name="settingsDecisionUseGithubRunsReads">Gdy kompilacja lub test, które członek załogi oznaczy jako możliwe do uruchomienia gdzie indziej, czekają 2 minuty w kolejce tego komputera, uruchamiają się w GitHub Codespace, jeśli wynik byłby tam szybciej. Potrzebne są uprawnienie Codespaces w GitHub CLI i Twoje prywatne repozytorium infinitary-runs. Do decyzji czytane są czas czekania, uruchomienia przed nimi, zwykłe czasy i pozostałe godziny rdzeni, nigdy kod ani polecenia.</string>
     <string name="settingsDecisionUseInsideJobChoice">Bez twojej odpowiedzi wykonywana jest, jeden raz, tylko prośba, która wyraźnie należy do tego procesu, a dziennik zadania ją wymienia. Usuwanie, ustawienia projektu i wszystko, co niepewne, nadal wymagają twojej odpowiedzi. Możesz to wyłączyć w każdej chwili.</string>
     <string name="settingsDecisionUseInsideJobCost">Dla każdej prośby, która inaczej czekałaby na twoją odpowiedź: najwyżej jedno krótkie pytanie na każdy proces, na który zezwolono temu zadaniu, wszystkie w ciągu 15 sekund. Jeśli wybrany model decyzji nie może odpowiedzieć, zamiast niego może odpowiedzieć jeden z twoich własnych modeli. Gdy odpowiadają twoje własne modele, każde pytanie zajmuje kilka sekund i zużywa odrobinę limitu twojego planu.</string>
     <string name="settingsDecisionUseInsideJobName">Filtrowanie próśb o zatwierdzenie</string>

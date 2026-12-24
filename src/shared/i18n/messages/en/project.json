@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "Merging stops requiring pull request checks for this repository.",
   "projectFilesMergeChecksOn": "Merging requires pull request checks for this repository.",
   "projectFilesMergeChecksRemoved": "Merging returns Require pull request checks to the value saved in the app.",
-  "projectFilesMergeGithubRuns": "Merging changes which test runs may go to GitHub.",
   "projectFilesMergeOther": "Merging changes {path}, which the app does not read.",
   "projectFilesMergePanelAdd": "Merging adds the {panel} panel to {project}; it arrives off.",
   "projectFilesMergePanelAddHere": "Merging adds the {panel} panel to this project; it arrives off.",

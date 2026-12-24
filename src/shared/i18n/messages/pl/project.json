@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "Po scaleniu kontrole pull requesta nie będą już wymagane w tym repozytorium.",
   "projectFilesMergeChecksOn": "Po scaleniu kontrole pull requesta będą wymagane w tym repozytorium.",
   "projectFilesMergeChecksRemoved": "Scalenie przywraca ustawieniu „Wymagaj kontroli pull requesta” wartość zapisaną w aplikacji.",
-  "projectFilesMergeGithubRuns": "Scalenie zmienia, które testy mogą trafić na GitHub.",
   "projectFilesMergeOther": "Scalenie zmienia plik {path}, którego aplikacja nie odczytuje.",
   "projectFilesMergePanelAdd": "Scalenie dodaje panel {panel} do projektu {project}, wyłączony.",
   "projectFilesMergePanelAddHere": "Scalenie dodaje panel {panel} do tego projektu, wyłączony.",

@@ -28,7 +28,6 @@
   "projectFilesMergeChecksOff": "Gộp sẽ ngừng yêu cầu các kiểm tra pull request cho kho lưu trữ này.",
   "projectFilesMergeChecksOn": "Gộp sẽ yêu cầu các kiểm tra pull request cho kho lưu trữ này.",
   "projectFilesMergeChecksRemoved": "Gộp sẽ đưa mục Yêu cầu các kiểm tra pull request về giá trị đã lưu trong ứng dụng.",
-  "projectFilesMergeGithubRuns": "Việc hợp nhất thay đổi những bài kiểm thử nào được gửi lên GitHub.",
   "projectFilesMergeOther": "Gộp sẽ thay đổi {path}, tệp mà ứng dụng không đọc.",
   "projectFilesMergePanelAdd": "Gộp sẽ thêm bảng {panel} vào {project} ở trạng thái tắt.",
   "projectFilesMergePanelAddHere": "Gộp sẽ thêm bảng {panel} vào dự án này ở trạng thái tắt.",

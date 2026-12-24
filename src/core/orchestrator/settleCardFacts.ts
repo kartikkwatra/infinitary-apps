@@ -976,7 +976,6 @@ export class SettleFacts {
         return settings.length > 0
           ? settings.map(projectSettingSaid)
           : [said("projectFilesMergeSettings")];
-      if (reach.kind === "github-runs") return said("projectFilesMergeGithubRuns");
       if (reach.kind === "other") return said("projectFilesMergeOther", { path: reach.path });
       if (reach.kind === "runbook") return this.projectRunbookSaid(repoId, reach);
       if (reach.kind === "panel") return this.projectPanelSaid(repoId, reach);

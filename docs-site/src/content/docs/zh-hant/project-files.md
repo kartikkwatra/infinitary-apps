@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: 專案檔案
@@ -38,7 +36,6 @@ Infinitary 只從存放庫的預設分支讀取這個資料夾，所以在其他
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ Infinitary 只從存放庫的預設分支讀取這個資料夾，所以在其他
 ```
 
 - `settings.json` 設定存放庫自己的設定。
-- `github-runs.json` 列出在等待這台電腦時可以交給 GitHub 的測試執行。
 - 每個自動化是 `rules` 裡的一對檔案：一個寫著名稱和執行時間的 `.json` 檔案，一個寫著提示的 `.md` 檔案。
 - `runbooks` 裡的每個資料夾是專案的一份作業手冊。
 - `panels` 裡的每個資料夾是專案的一個面板。
@@ -182,30 +178,6 @@ Infinitary 會保留那個版本的副本，只在這個專案中顯示它，並
 標籤、**變更去向**、**合併前先問過你**、**決定卡片**、費用上限、機密，以及專案執行所在的電腦，都留在設定中。
 指定了其中任何一項的檔案不會被使用，專案頁面會列出它試圖設定的那一項。
 
-## 在 GitHub 上執行排隊的測試 {#run-waiting-tests-on-github}
-
-電腦同時能執行的內容有限，因此測試執行可能要在佇列中等上一會兒。
-`github-runs.json` 列出可以改到 GitHub 上進行的執行：
-每一項寫的是在佇列中等待的確切指令；如果你的指令稿自己申請位置，請列出內層指令。
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-團隊成員列出的執行等待滿 2 分鐘後，如果決策模型認為 GitHub 能更早給出結果，它就會交給 GitHub。
-任務隨後顯示 **正在 GitHub 上執行**，團隊成員會像在本機執行一樣拿到記錄、結果檔案和結束代碼。
-僅適用於私人 GitHub 儲存庫，每月最多使用 1,500 GitHub 分鐘。
-尚未提交的新檔案只有位於 `sources` 所列資料夾中的才會一起傳送；被忽略的檔案永遠不會傳送。
-其他位置的新檔案會讓執行留在本機，等待中的命令會指出該檔案。
-如果 GitHub 一直無法連線或結果無法讀取，執行會回到佇列中原本的位置。
-在預設分支中加入一個可以手動啟動（`workflow_dispatch`）的工作流程，它要提到 `.infinitary/github-runs.json`，並上傳一個在 `exit-code.txt` 中包含測試結束代碼的成品。
-在「**設定 → 智慧等級**」中關閉**在 GitHub 上執行排隊的測試**，即可讓所有執行都留在本機。
-
 ## 檔案有問題時 {#when-a-file-has-a-problem}
 
 Infinitary 無法使用的檔案，例如不是有效 JSON 的檔案、指定了未知設定的檔案、缺少配對檔案的自動化檔案、提示為空的檔案，或執行頻率高於每 15 分鐘一次的檔案，會在 **設定 → 專案** 的專案頁面上列出，並附上 Infinitary 讀取的版本。
@@ -217,7 +189,6 @@ Infinitary 無法使用的檔案，例如不是有效 JSON 的檔案、指定了
 能理解 JSON Schema 的編輯器（例如 Visual Studio Code）會在檔案以 `$schema` 指定其結構描述時檢查檔案，並提示它的欄位：
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` 用於 `settings.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` 用於 `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` 用於每個自動化的 `.json` 檔案
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` 用於每份作業手冊的 `runbook.json`
 

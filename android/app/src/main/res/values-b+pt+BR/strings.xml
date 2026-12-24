@@ -4956,7 +4956,6 @@
     <string name="projectFilesMergeChecksOff">A mesclagem deixa de exigir verificações nas solicitações de pull deste repositório.</string>
     <string name="projectFilesMergeChecksOn">A mesclagem passa a exigir verificações nas solicitações de pull deste repositório.</string>
     <string name="projectFilesMergeChecksRemoved">A mesclagem devolve Exigir verificações nas solicitações de pull ao valor salvo no app.</string>
-    <string name="projectFilesMergeGithubRuns">A mesclagem muda quais testes podem ir para o GitHub.</string>
     <string name="projectFilesMergeOther">Mesclar altera %1$s, que o app não lê.</string>
     <string name="projectFilesMergePanelAdd">Mesclar adiciona o painel %1$s a %2$s, desativado.</string>
     <string name="projectFilesMergePanelAddHere">Mesclar adiciona o painel %1$s a este projeto, desativado.</string>
@@ -6119,8 +6118,8 @@
     <string name="settingsDecisionUseEventScreenName">Triar eventos de automações</string>
     <string name="settingsDecisionUseEventScreenReads">Quando uma automação tem uma condição Somente se, os eventos que claramente não a cumprem não passam pelo seu imediato e ficam listados no histórico da automação. Para isso, lê o resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição da automação.</string>
     <string name="settingsDecisionUseEventScreenShared">O resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição Somente se da automação vão para o modelo que responde às decisões.</string>
-    <string name="settingsDecisionUseGithubRunsName">Executar no GitHub os testes em espera</string>
-    <string name="settingsDecisionUseGithubRunsReads">Quando um teste listado pelo seu projeto espera 2 minutos na fila deste computador, ele roda no GitHub se o resultado sair mais cedo. Lê o nome do teste, a espera, as execuções à frente e os tempos habituais, nunca código nem comandos.</string>
+    <string name="settingsDecisionUseGithubRunsName">Executar no GitHub as compilações e os testes em espera</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador, ele roda em um GitHub Codespace se o resultado sair mais cedo. Requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais e as horas de núcleo restantes, nunca código nem comandos.</string>
     <string name="settingsDecisionUseInsideJobChoice">Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.</string>
     <string name="settingsDecisionUseInsideJobCost">Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.</string>
     <string name="settingsDecisionUseInsideJobName">Triar pedidos de aprovação</string>

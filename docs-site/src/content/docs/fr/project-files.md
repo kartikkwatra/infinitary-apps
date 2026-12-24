@@ -3,7 +3,7 @@ source:
   start:
     "387883508b51896f"
   "#the-folder":
-    "4fecfc4814f6a428"
+    "3c560b0722f4484d"
   "#settings":
     "410f90d783108b00"
   "#automations":
@@ -16,12 +16,10 @@ source:
     "835bd4a6d485728e"
   "#what-stays-in-settings":
     "7f09783d1a143859"
-  "#run-waiting-tests-on-github":
-    "35ba2603034264fa"
   "#when-a-file-has-a-problem":
     "a0f7f73d81d41b2d"
   "#check-a-file-as-you-write-it":
-    "1297348a4b43dce5"
+    "82d785a704dcf902"
   "#next":
     "d3a924d5333736bd"
 title: Fichiers du projet
@@ -38,7 +36,6 @@ Un fichier peut décrire un réglage, une automatisation, une procédure ou un p
 ```
 .infinitary/
   settings.json
-  github-runs.json
   rules/
     weekly-tidy.json
     weekly-tidy.md
@@ -53,7 +50,6 @@ Un fichier peut décrire un réglage, une automatisation, une procédure ou un p
 ```
 
 - `settings.json` définit les réglages propres au dépôt.
-- `github-runs.json` liste les tests qui peuvent partir sur GitHub pendant qu’ils attendent cet ordinateur.
 - Chaque automatisation est une paire de fichiers dans `rules` : un fichier `.json` avec son nom et le moment où elle s’exécute, et un fichier `.md` avec sa consigne.
 - Chaque dossier dans `runbooks` est une procédure du projet.
 - Chaque dossier dans `panels` est un panneau du projet.
@@ -182,30 +178,6 @@ Un fichier ne peut jamais activer une automatisation, approuver du travail ni é
 Les étiquettes, **Où vont les modifications**, **Demander avant de fusionner**, **Cartes de décision**, la limite de coût, les secrets et l’ordinateur sur lequel tourne un projet restent dans les Réglages.
 Un fichier qui nomme l’un d’eux n’est pas utilisé, et la page du projet nomme le réglage qu’il a tenté de définir.
 
-## Exécuter sur GitHub les tests en attente {#run-waiting-tests-on-github}
-
-Votre ordinateur n’exécute qu’une quantité limitée à la fois : un test peut donc attendre un moment dans la file.
-`github-runs.json` liste les exécutions qui peuvent partir sur GitHub à la place :
-Chaque entrée contient la commande exacte qui attend dans la file ; listez donc la commande intérieure quand votre script demande lui-même sa place.
-
-```json
-{
-  "$schema": "https://docs.getinfinitary.com/schemas/project-github-runs.schema.json",
-  "version": 1,
-  "sources": ["src", "tests"],
-  "runs": [{ "name": "unit", "argv": ["scripts/test.sh", "unit"] }]
-}
-```
-
-Une exécution listée d’un membre d’équipage qui attend depuis 2 minutes part sur GitHub quand le modèle de décision estime que son résultat arrivera plus tôt de là-bas.
-La tâche affiche alors **En cours sur GitHub**, et le membre d’équipage reçoit le journal, les fichiers de résultats et le code de sortie comme si l’exécution avait eu lieu ici.
-Cela ne fonctionne qu’avec un dépôt GitHub privé, jusqu’à 1 500 minutes GitHub par mois.
-Les nouveaux fichiers non validés ne partent que depuis les dossiers de `sources` ; les fichiers ignorés, jamais.
-Un nouveau fichier placé ailleurs garde l’exécution ici, et la commande en attente le nomme.
-Si GitHub reste injoignable ou si son résultat ne peut pas être lu, l’exécution reprend sa place dans la file.
-Ajoutez à votre branche par défaut un workflow que vous pouvez lancer à la main (`workflow_dispatch`), qui mentionne `.infinitary/github-runs.json` et qui téléverse un artefact contenant le code de sortie des tests dans `exit-code.txt`.
-Désactivez **Exécuter sur GitHub les tests en attente** dans **Réglages → Intelligence** pour garder toutes les exécutions ici.
-
 ## Quand un fichier pose problème {#when-a-file-has-a-problem}
 
 Un fichier qu’Infinitary ne peut pas utiliser, par exemple parce qu’il n’est pas du JSON valide, nomme un réglage inconnu, a un fichier d’automatisation sans son partenaire, a une consigne vide ou s’exécute plus souvent que toutes les 15 minutes, est nommé sur la page du projet dans **Réglages → Projets**, avec la version qu’Infinitary a lue.
@@ -217,7 +189,6 @@ Un problème ne retient que son propre fichier : une automatisation garde sa der
 Un éditeur qui comprend JSON Schema, comme Visual Studio Code, vérifie un fichier et suggère ses champs quand le fichier nomme son schéma dans `$schema` :
 
 - `https://docs.getinfinitary.com/schemas/project-settings.schema.json` pour `settings.json`
-- `https://docs.getinfinitary.com/schemas/project-github-runs.schema.json` pour `github-runs.json`
 - `https://docs.getinfinitary.com/schemas/project-rule.schema.json` pour le fichier `.json` de chaque automatisation
 - `https://docs.getinfinitary.com/schemas/project-runbook.schema.json` pour le `runbook.json` de chaque procédure
 

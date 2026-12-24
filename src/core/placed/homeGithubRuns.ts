@@ -1,61 +1,35 @@
-import { readFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import { join } from "node:path";
-import { forgeOf } from "@shared/forge";
-import type { RepoView } from "@shared/repos";
 import { DECIDE_TIMEOUT_MS, type DecisionModels } from "../decisions/decisionModel";
-import type { Forge } from "../forge";
-import type { ForgeWorkflowDispatch, ForgeWorkflows } from "../forge/workflows";
+import { githubCliFor } from "../forge";
+import { ghCodespaces } from "./codespaces";
 import { githubRunQuestion, githubRunState } from "./githubRunChoice";
-import { type GithubRepo, GithubRuns } from "./githubRuns";
+import { GithubRuns } from "./githubRuns";
+import { gitleaksProgram, scanForSecrets } from "./githubRunScan";
 import { JOURNAL_FILE } from "./loadJournal";
 import type { LoadLine } from "./loadLine";
 
-/** The home computer's `GithubRuns`, on its projects, sign-ins and decision models. */
+/** The home computer's `GithubRuns`, on its GitHub CLI sign-in and decision models. */
 export function startHomeGithubRuns(host: {
   paths: { userData: string; crewmatesDir: string };
-  repoOfTask: (taskId: string) => string | null | undefined;
-  repos: { get: (id: string) => RepoView | undefined };
-  forgeFor: (repo: RepoView) => Forge;
+  packaged: boolean;
   line: LoadLine;
   decisions: Pick<DecisionModels, "decide">;
 }): GithubRuns {
-  const repoById = (repoId: string): GithubRepo | undefined => {
-    const repo = host.repos.get(repoId);
-    if (!repo) return undefined;
-    const forge = host.forgeFor(repo);
-    const { kind, owner, name } = forgeOf(repo.origin);
-    const { findProject, branchHead, deleteBranch, workflows } = forge;
-    if (
-      (forge.kind !== "github" && kind !== "github") ||
-      !owner ||
-      !name ||
-      !findProject ||
-      !branchHead ||
-      !deleteBranch ||
-      !dispatches(workflows)
-    )
-      return undefined;
-    return {
-      fullName: `${owner}/${name}`,
-      repoId,
-      forge: {
-        workflows,
-        findProject: findProject.bind(forge),
-        defaultBranch: forge.defaultBranch.bind(forge),
-        branchHead: branchHead.bind(forge),
-        deleteBranch: deleteBranch.bind(forge),
-      },
-    };
-  };
   const folder = join(host.paths.userData, "load");
+  const cli = githubCliFor({ packaged: host.packaged });
   const runs = new GithubRuns({
     stateFile: join(folder, "github-runs.json"),
     line: host.line,
-    repo: (taskId) => {
-      const repoId = host.repoOfTask(taskId);
-      return repoId ? repoById(repoId) : undefined;
-    },
-    repoById,
+    codespaces: ghCodespaces({
+      program: () => cli.find(),
+      folder: join(folder, "ssh"),
+      install: () => installName(folder),
+    }),
+    home: homedir(),
+    scan: async (files) => scanForSecrets(await gitleaksProgram(join(folder, "tools")), files),
     decide: async (taskId, facts) => {
       const { where } = await host.decisions.decide(
         { purpose: "github-runs", use: "github-runs", taskId },
@@ -72,8 +46,13 @@ export function startHomeGithubRuns(host: {
   return runs;
 }
 
-function dispatches(
-  workflows: ForgeWorkflows | undefined,
-): workflows is ForgeWorkflows & ForgeWorkflowDispatch {
-  return !!workflows && "dispatch" in workflows;
+/** A random name kept with this app's data, never the computer's own name. */
+async function installName(folder: string): Promise<string> {
+  const file = join(folder, "github-runs-name");
+  const kept = await readFile(file, "utf8").catch(() => "");
+  if (kept) return kept;
+  const name = createHash("sha256").update(randomUUID()).digest("hex").slice(0, 6);
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+  await writeFile(file, name, { mode: 0o600 });
+  return name;
 }

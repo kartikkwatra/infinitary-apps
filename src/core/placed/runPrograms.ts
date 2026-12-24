@@ -31,8 +31,16 @@ export class RunPrograms {
   private readonly readings = new Map<string, number>();
   private lookedAt = -Infinity;
   private looking = false;
+  private containerRuns = new Set<string>();
 
   constructor(private readonly find?: FindServers) {}
+
+  /** The runs a container served since this was last asked. */
+  takeContainerRuns(): string[] {
+    const runs = [...this.containerRuns];
+    this.containerRuns.clear();
+    return runs;
+  }
 
   /**
    * Each program's runs, the one the line counts it for first. A program of
@@ -128,6 +136,7 @@ export class RunPrograms {
     );
     for (const [id, steps] of this.known.get(client)?.steps ?? []) {
       const run = running.get(id);
+      if (run && container) this.containerRuns.add(id);
       if (!run || known.steps.has(id)) continue;
       // A Kotlin daemon two builds share calls back to both builds' daemons:
       // following it there would give each build the other's daemon.
