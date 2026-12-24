@@ -917,6 +917,7 @@
         "!src/core/freeze/watchdog.integration.test.ts",
         "!src/core/panels/panelRuntimes.integration.test.ts",
         "!tests/scale-check.test.ts",
+        "!tests/android-card-tables.test.ts",
         "!tests/browser-fresh-home.test.ts",
         "!tests/bundled-packages.test.ts",
         "!tests/window-loads-no-core.test.ts",
