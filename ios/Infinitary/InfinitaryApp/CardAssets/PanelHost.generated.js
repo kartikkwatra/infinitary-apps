@@ -342574,7 +342574,11 @@ ${FRAME_TAG_SCRIPT}
   const V6_BEFORE = String.raw`(?:(?<![\p{L}\p{N}_:])|(?<=[\p{L}\p{N}_]:))`;
   const V6_AFTER = String.raw`(?![\p{L}\p{N}_]|:[\p{L}\p{N}_:])`;
   const NUMBERED_ADDRESSES = [
-    new RegExp(String.raw`(?<![\d.])${OCTET}(?:\.${OCTET}){3}(?![\d.]*\d)`, "gu"),
+    // No computer has an address under 0. but `0.0.0.0`, so `0.8.21.1` is a version: a fork's build of 0.8.21.
+    new RegExp(
+      String.raw`(?<![\d.])(?!0\.(?!0\.0\.0(?!\d)))${OCTET}(?:\.${OCTET}){3}(?![\d.]*\d)`,
+      "gu"
+    ),
     new RegExp(`${V6_BEFORE}(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}${V6_AFTER}`, "gu"),
     new RegExp(
       `${V6_BEFORE}[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*::(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4})*)?${V6_AFTER}`,
