@@ -1,7 +1,15 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -11,6 +19,7 @@ import { AxiChannel } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { type Codespaces, piped, type RunMachine, shellQuote, untar } from "./codespaces";
+import { snapshotCopy } from "./githubRunCopy";
 import { prepareRemote } from "./githubRunRemote";
 import { GithubRuns } from "./githubRuns";
 import { LoadLine } from "./loadLine";
@@ -72,6 +81,37 @@ function write(root: string, files: Record<string, string>): void {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text, { mode: path.endsWith(".sh") ? 0o755 : 0o644 });
   }
+}
+
+/**
+ * A checked-out submodule with a submodule of its own, as a Gradle build that
+ * includes another repository's library has it.
+ */
+function addSubmodules(top: string): void {
+  const library = (name: string, files: Record<string, string>) => {
+    const at = join(dirname(top), name);
+    mkdirSync(at);
+    sh(at, "init", "--quiet", "--initial-branch=main");
+    write(at, files);
+    sh(at, "add", "-A");
+    sh(at, "commit", "--quiet", "-m", name);
+    return at;
+  };
+  const add = (into: string, from: string, path: string) =>
+    sh(into, "-c", "protocol.file.allow=always", "submodule", "add", "--quiet", from, path);
+  const inner = library("inner", { "schema.json": "{}\n" });
+  const outer = library("library", {
+    ".gitignore": "local.properties\n",
+    "build.gradle.kts": "plugins {}\n",
+  });
+  add(outer, inner, "spec");
+  sh(outer, "commit", "--quiet", "-am", "spec");
+  add(top, outer, "third_party/library");
+  sh(
+    join(top, "third_party/library"),
+    ...["-c", "protocol.file.allow=always", "submodule", "update", "--init", "--quiet"],
+  );
+  sh(top, "commit", "--quiet", "-am", "library");
 }
 
 const filesUnder = (folder: string): string[] =>
@@ -346,6 +386,60 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     expect(f.github.opened).toEqual([2]);
   });
 
+  // INA-93: "include a checked-out submodule's files in snapshotCopy and exportTree".
+  it("sends a checked-out submodule's files as they stand, its own submodules' too", async () => {
+    const f = await setup();
+    addSubmodules(f.top);
+    write(f.top, {
+      "third_party/library/build.gradle.kts": 'plugins { id("edited") }\n',
+      "third_party/library/New.kt": "uncommitted\n",
+      "third_party/library/local.properties": "sdk.dir=/opt/sdk\n",
+    });
+    const before = sh(f.top, "status", "--porcelain");
+    const { listed } = await f.waiting();
+    await f.onGithub();
+    const there = (path: string) => join(f.dir, "remote", f.top, "third_party/library", path);
+    expect(readFileSync(there("build.gradle.kts"), "utf8")).toBe('plugins { id("edited") }\n');
+    expect(readFileSync(there("New.kt"), "utf8")).toBe("uncommitted\n");
+    expect(readFileSync(there("spec/schema.json"), "utf8")).toBe("{}\n");
+    expect(existsSync(there("local.properties"))).toBe(false);
+    writeFileSync(f.gate, "0");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    expect(await listed.ended).toBe(0);
+    expect(sh(f.top, "status", "--porcelain")).toBe(before);
+  });
+
+  // The same code is what a failure on GitHub and a restart are matched by.
+  it("reads an edit inside a submodule's submodule as different code", async () => {
+    const f = await setup();
+    addSubmodules(f.top);
+    const committed = await snapshotCopy(f.top);
+    write(f.top, { "third_party/library/spec/schema.json": "[]\n" });
+    const edited = await snapshotCopy(f.top);
+    expect(committed).toHaveProperty("tree");
+    expect(edited).toHaveProperty("tree");
+    expect(edited).not.toEqual(committed);
+  });
+
+  // "The working copy as it stands" (docs/heavy-runs.md, "What is sent and brought back").
+  it("reads a same-size edit made in the second git last wrote its index", async () => {
+    const f = await setup();
+    // Git's own record of the file then matches it in size and second, as after a quick edit.
+    sh(f.top, "config", "core.trustctime", "false");
+    const second = new Date(START - 365 * 86_400_000);
+    const stamp = (path: string) => utimesSync(join(f.top, path), second, second);
+    write(f.top, { "schema.json": "{}\n" });
+    stamp("schema.json");
+    sh(f.top, "add", "schema.json");
+    stamp(".git/index");
+    const added = await snapshotCopy(f.top);
+    write(f.top, { "schema.json": "[]\n" });
+    stamp("schema.json");
+    const edited = await snapshotCopy(f.top);
+    expect(added).toHaveProperty("tree");
+    expect(edited).not.toEqual(added);
+  });
+
   it("leaves a file changed here since the send, and keeps GitHub's version beside the log", async () => {
     const f = await setup();
     write(f.top, { "new.txt": "from GitHub\n", "out/result.txt": "as sent\n" });
@@ -529,6 +623,28 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
         return ["scripts/test.sh"];
       },
       "is over 50 MB",
+    ],
+    [
+      "has a submodule that is not checked out",
+      {},
+      (f: Awaited<ReturnType<typeof setup>>) => {
+        addSubmodules(f.top);
+        sh(f.top, "submodule", "deinit", "--quiet", "--force", "third_party/library");
+        return ["scripts/test.sh"];
+      },
+      `third_party/library\\" is a submodule that is not checked out`,
+    ],
+    [
+      "has a repository inside it that is no submodule",
+      {},
+      (f: Awaited<ReturnType<typeof setup>>) => {
+        const clone = join(f.top, "clone");
+        mkdirSync(clone);
+        sh(clone, "init", "--quiet");
+        sh(clone, "commit", "--quiet", "--allow-empty", "-m", "own");
+        return ["scripts/test.sh"];
+      },
+      `clone\\" is a repository inside the working copy, not a submodule`,
     ],
     [
       "cannot reach GitHub",
