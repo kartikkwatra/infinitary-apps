@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Build an Arch package of the tip of a branch of this repository, with no
-# replay: the branch already carries every change, so nothing is cherry-picked.
+# replay: nothing is cherry-picked, so the branch must already carry every change.
+# Until main holds the desktop changes, PATCHED_REF must name the working branch
+# that does; the default, main, builds the makers' release without them.
 #
-#   ./own-main-build/build-patched.sh v0.8.20
 #   PATCHED_REF=my-branch ./own-main-build/build-patched.sh v0.8.20
+#   ./own-main-build/build-patched.sh v0.8.20   # once main holds the changes
 #
 # The argument is the upstream stable tag the branch contains; it sets the
 # package version. The branch (PATCHED_REF, default main) must contain that tag.

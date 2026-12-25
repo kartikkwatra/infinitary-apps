@@ -453,7 +453,7 @@ It is additive: a hold saved without one takes the time the line first reads it 
 Only that join-time save is best-effort: when it fails, the restored holds still show and the time is saved with the line's next change, while a failure to save any change to the holds themselves still stops the line as before.
 It writes before answering admission and refuses admissions when its saved state cannot be read or written.
 A failed declaration store leaves independent measured Use available and marks last-known declarations unavailable, never ended.
-It stores no command, arguments, environment or credentials, only the digest that names the command's record (`command`) and, on a running run, what the line reserves for it (`reserve`), which older code ignores and reserves the declaration.
+It stores no command, arguments, environment or credentials; only, on a running run, what the line reserves for it (`reserve`), which older code ignores and reserves the declaration.
 A hold without verified launch evidence, such as one older code saved, keeps its processor reservation until the group ends; on Windows a hold restored running takes its launch from the table as a new one does, from a program born after its saved admission ("On Windows").
 Restored verified launches retain their startup charge until a current-lifetime interval covers the restart boundary; saved monotonic times are never compared across restarts.
 Older code ignores the additive launch field and restores the full declaration conservatively.
