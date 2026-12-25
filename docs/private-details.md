@@ -10,6 +10,7 @@ Names, computer names, user names, a user name at a computer's local name (`sam@
 
 - `PrivateDetailFinder` finds what a shared card's page hides (`docs/card-links.md`, "The Share panel"): paths, emails, network addresses, local network names and the first mate's computers' names, and keys by `KEY_FORMATS` (`src/shared/keyFormats.ts`).
 - `onScreenDetails` finds what the screen hides, from `ON_SCREEN_PATTERNS`: keys first, then emails, then numbered addresses, an earlier pattern winning where two overlap, then the longer find.
+  Four numbers starting with 0, such as the fork's build number 0.8.21.1, stay drawn as a version, since no computer but `0.0.0.0` has such an address.
   Paths are not among them, so an email inside a path is hidden while the rest of the path stays drawn.
   `ON_SCREEN_HINT` names a character run every pattern needs, so text without one is skipped unread.
 - The `/feedback` guard (`docs/feedback.md`, "The guard") refuses what `onScreenDetails` finds, a user name at a local computer (`SSH_ADDRESS`) and home-folder paths.

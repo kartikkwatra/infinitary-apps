@@ -77,6 +77,14 @@ describe("details hidden on screen", () => {
     expect(onScreen(text)).toEqual([]);
   });
 
+  // A fork's build of 0.8.21 is named 0.8.21.1 (own-main-build/README.md); the screen hid it as an address.
+  it("leaves a four-number version under 0. drawn, and hides the one address there", () => {
+    expect(onScreen("Stable 0.8.21.1. It listens on 0.0.0.0, not 10.8.21.1.")).toEqual([
+      ["address", "0.0.0.0"],
+      ["address", "10.8.21.1"],
+    ]);
+  });
+
   it("hides an IPv6 address that a colon follows", () => {
     expect(onScreen("It answered on fd7a:115c:a1e0::1: then stopped.")).toEqual([
       ["address", "fd7a:115c:a1e0::1"],
@@ -151,11 +159,13 @@ describe("every counted detail lies in a hidden range", () => {
   const ALNUM = `${LOWER}ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
   const HEX = "0123456789abcdef";
   const octet = () => String(Math.floor(next() * 256));
+  // No computer's address starts with 0, so such numbers are drawn as a version.
+  const firstOctet = () => String(1 + Math.floor(next() * 255));
   const group = () => run(HEX, 1, 4);
   const PLANTED: Record<string, () => string> = {
     email: () =>
       `${run(`${LOWER}0123456789éü`, 1, 8)}${pick(["", ".", "+", "_"])}${run(LOWER, 1, 6)}@${run(`${LOWER}ü`, 1, 8)}${pick(["", `-${run(LOWER, 1, 4)}`])}.${pick(["com", "io", "de", "co.uk", "example", "studio"])}`,
-    ipv4: () => [octet(), octet(), octet(), octet()].join("."),
+    ipv4: () => [firstOctet(), octet(), octet(), octet()].join("."),
     ipv6Full: () => Array.from({ length: 8 }, group).join(":"),
     ipv6Short: () => `${group()}:${group()}::${group()}`,
     anthropic: () => `sk-ant-api03-${run(ALNUM, 12, 40)}`,

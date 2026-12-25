@@ -61,6 +61,8 @@ describe("every counted detail leaves as its stand-in", () => {
   const ALNUM = `${LOWER}ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
   const HEX = "0123456789abcdef";
   const octet = () => String(Math.floor(next() * 256));
+  // No computer's address starts with 0, so such numbers are drawn as a version.
+  const firstOctet = () => String(1 + Math.floor(next() * 255));
   const group = () => run(HEX, 1, 4);
   const PLANTED: ReadonlyArray<[string, () => string]> = [
     [
@@ -68,7 +70,7 @@ describe("every counted detail leaves as its stand-in", () => {
       () =>
         `${run(LOWER, 1, 8)}${pick(["", ".", "+"])}${run(LOWER, 1, 6)}@${run(LOWER, 2, 8)}.${pick(["com", "io", "co.uk", "example"])}`,
     ],
-    [ADDRESS, () => [octet(), octet(), octet(), octet()].join(".")],
+    [ADDRESS, () => [firstOctet(), octet(), octet(), octet()].join(".")],
     [ADDRESS, () => Array.from({ length: 8 }, group).join(":")],
     [ADDRESS, () => `${group()}:${group()}::${group()}`],
     [KEY, () => `sk-ant-api03-${run(ALNUM, 12, 40)}`],
