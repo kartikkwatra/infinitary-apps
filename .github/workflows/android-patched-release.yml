@@ -1,20 +1,24 @@
 name: Patched Android release
 
-# Builds, signs and publishes this fork's patched Android app: the stable release this branch is based on plus the
-# fork's own patches (the commits on the android-patches branch). It runs on GitHub's hosted Ubuntu, not on a person's
-# computer. A push to android-patches or a manual dispatch publishes a GitHub release marked Latest, which Obtainium
-# offers as an update.
+# Builds, signs and publishes this fork's patched Android app from the fork's main: the stable version it is based on
+# plus the fork's own patches, which are merged into main. It runs on GitHub's hosted Ubuntu, not on a person's
+# computer. Only a manual dispatch from main runs it, and it publishes a GitHub release marked Latest, which Obtainium
+# offers as an update. A push never runs it, so pushing main publishes nothing.
 #
 # The APK is signed with the repository's committed debug key (android/app/debug.keystore, the key every debug build
 # uses and the one Firebase's API key restriction already lists), so a patched build installs over the stable one.
 # The key's password is the public "android" in android/app/build.gradle.kts; no secret is involved.
 #
-# To move to a new stable release: rebase android-patches onto that release's tag and change STABLE_VERSION and
-# STABLE_CODE below.
+# The version code is STABLE_CODE times 1000 plus the build number, so every build from main is above the last
+# android-patches build (version code 8024, 0.8.20.4) and each later build of the same stable version is higher.
+# To move to a new stable release: merge its tag into main and change STABLE_VERSION and STABLE_CODE below.
 on:
-  push:
-    branches: [android-patches]
   workflow_dispatch:
+    inputs:
+      build:
+        description: Build number after the stable version, from 1 to 999; the first build from main is 1
+        required: true
+        type: number
 
 permissions:
   contents: write
@@ -24,11 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STABLE_VERSION: 0.8.20
-  # The stable release's version code; a patched build adds its build number to it, so it is always above the stable
-  # build and above the previous patched build (the manual release 0.8.20.1 was 8021, so numbering starts at 2).
-  STABLE_CODE: 8020
-  FIRST_BUILD: 2
+  STABLE_VERSION: 0.8.21
+  STABLE_CODE: 8021
 
 jobs:
   release:
@@ -41,10 +42,24 @@ jobs:
           persist-credentials: false
       - id: version
         name: Number this build
+        env:
+          BUILD: ${{ inputs.build }}
         run: |
-          build=$(( FIRST_BUILD + GITHUB_RUN_NUMBER - 1 ))
+          set -euo pipefail
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Publish from main only; this run is on $GITHUB_REF" >&2
+            exit 1
+          fi
+          case "$BUILD" in
+            ''|*[!0-9]*) echo "The build number must be a whole number, not $BUILD" >&2; exit 1 ;;
+          esac
+          build=$(( 10#$BUILD ))
+          if [ "$build" -lt 1 ] || [ "$build" -gt 999 ]; then
+            echo "The build number must be from 1 to 999, not $build" >&2
+            exit 1
+          fi
           echo "name=${STABLE_VERSION}.${build}" >> "$GITHUB_OUTPUT"
-          echo "code=$(( STABLE_CODE + build ))" >> "$GITHUB_OUTPUT"
+          echo "code=$(( STABLE_CODE * 1000 + build ))" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
@@ -95,4 +110,4 @@ jobs:
           gh release create "android-v$NAME" "dist/infinitary-android-$NAME.apk" dist/LICENSE dist/Font-licenses.txt \
             --target "$GITHUB_SHA" --latest \
             --title "Infinitary for Android $NAME" \
-            --notes "Stable $STABLE_VERSION plus this fork's patches, built from commit $GITHUB_SHA. Version code $CODE. Signed with the repository's debug key, so it installs over the earlier builds."
+            --notes "Built from this fork's main at commit $GITHUB_SHA: stable $STABLE_VERSION line plus this fork's patches. Version code $CODE. Signed with the repository's debug key, so it installs over the earlier builds."
