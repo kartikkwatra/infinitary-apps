@@ -1171,7 +1171,7 @@ internal fun CardPage(
     }
     val surface = Modifier.padding(vertical = if (snug) 0.dp else PhoneTheme.space2)
         .shadow(shadow?.blur?.div(2) ?: 8.dp, shape, ambientColor = shadow?.color ?: palette.background, spotColor = shadow?.color ?: palette.background)
-        .clip(shape).background(palette.raised).border(1.dp, palette.line, shape)
+        .cardFill(palette, shape)
     // The turn: the face swings away about its upright middle while the back swings in, each shown only on its own half.
     val angle by animateFloatAsState(
         if (showsBack) 180f else 0f, tween(PhoneTheme.surfaceMillis, easing = PhoneTheme.surfaceMove), label = "card-turn",
@@ -1323,7 +1323,8 @@ internal fun CardPage(
                 // attached to an owner") as a card drew its body again.
                 else if (CardBody.supported) key(bodyKey) { Box(placesBody.fillMaxWidth().heightIn(min = bodyPlace)
                     .then(if (height > 0) Modifier.testTag("card-body-laid-out") else Modifier)) { AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(bodyHeight).padding(horizontal = PhoneTheme.space4)
+                    // The card page pads its own body by 4 dp (--space-1), so the view sits 4 dp wider each side and the words start at the title's edge.
+                    modifier = Modifier.fillMaxWidth().height(bodyHeight).padding(horizontal = PhoneTheme.space4 - 4.dp)
                         .onSizeChanged { bodyWidth = it.width / density }.testTag("card-body")
                         .onGloballyPositioned { placed -> placedIn(placed)?.let { bodyAt = it.top } }
                         .focusLeavesPageOnPress(inputMode),
@@ -1665,7 +1666,7 @@ internal fun ComputerPanel(home: PhoneHome, session: PhoneSession, onClose: () -
                         )
                         Spacer(Modifier.size(PhoneTheme.space2))
                         reached?.let {
-                            Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            Text(it, style = PhoneFonts.micro, color = palette.small, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("reached-address"))
                         }
                     }

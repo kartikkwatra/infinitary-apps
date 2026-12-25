@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-readability",
+      "reason": "On Android, a card is filled with the theme's card surface as on the desktop, its words start at its title's edge, and 12 sp and smaller grey text is darker in light themes; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

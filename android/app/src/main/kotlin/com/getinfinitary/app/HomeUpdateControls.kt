@@ -244,7 +244,7 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
 private fun StopsSection(title: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2 / 2)) {
-        Text(title.uppercase(PhoneFormats.locale), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.semantics { heading() })
+        Text(title.uppercase(PhoneFormats.locale), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.semantics { heading() })
         rows()
     }
 }

@@ -1,5 +1,6 @@
 package com.getinfinitary.app.scene
 
+import com.getinfinitary.app.small
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -382,7 +383,7 @@ fun CrewStage(
                     ) {
                         Text(computer.name, style = PhoneFonts.caption, color = palette.secondary, textAlign = TextAlign.Center)
                     }
-                    if (!computer.reachable) Text(PhoneMessages.`phoneSceneActivityUnknown`(), style = PhoneFonts.caption, color = palette.muted)
+                    if (!computer.reachable) Text(PhoneMessages.`phoneSceneActivityUnknown`(), style = PhoneFonts.caption, color = palette.small)
                 }
             }
         }

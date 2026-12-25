@@ -10,6 +10,13 @@ import androidx.compose.runtime.collectAsState
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -21,6 +28,16 @@ import androidx.compose.ui.unit.sp
 val LocalPalette = staticCompositionLocalOf { PhonePalette.Dark }
 val LocalDark = staticCompositionLocalOf { true }
 /** What a card's page takes as `colorTheme` under the look on screen: a built-in theme's id, own tokens, or null. */
+/** The grey for text at 12 sp and below: light themes use the darker secondary, because muted reaches only about 3:1 there. */
+val PhonePalette.small: Color
+    @Composable get() = if (LocalDark.current) muted else secondary
+
+/** A card's fill: the theme's card surface (--bg-2), as the desktop and the iPhone draw it, so its grey words keep 4.5:1 in every light theme. */
+fun Modifier.cardFill(palette: PhonePalette, shape: Shape): Modifier =
+    clip(shape).background(cardFillColor(palette)).border(1.dp, palette.line, shape)
+
+fun cardFillColor(palette: PhonePalette): Color = palette.surface
+
 val LocalColorTheme = staticCompositionLocalOf<JsonElement> { JsonNull }
 
 /** Space Grotesk for words and JetBrains Mono for data, as on the iPhone; both are variable fonts set by weight. */
