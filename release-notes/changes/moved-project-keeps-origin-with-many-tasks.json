@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "moved-project-keeps-origin-with-many-tasks",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A project with many tasks keeps its origin when you move your first mate",
+      "body": "When you move your first mate to another computer, each project folder there now always keeps its origin, the address it fetches from and pushes to, along with its other remotes you added. Before, a project with 32 or more tasks in progress could arrive with no origin at all.",
+      "noPicture": "No screen changes: the moved project folder keeps its origin remote.",
+      "noDocsSite": "No docs site page describes which remotes a moved project folder keeps; docs/devices.md does, and this change updates it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

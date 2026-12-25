@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { LOCAL_DOOR_FOLDER } from "../shared/connection";
 import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
 
@@ -78,7 +78,7 @@ export type AppPaths = {
   claudeRenewalRecordPath: string;
   /** Each failed try at a direct Mac copy's update on this computer, newest last (`macUpdateFailures.ts`); never sent. */
   updateFailureRecordPath: string;
-  /** The call-start traces on the first mate's computer (`callTrace.ts`), kept a week; never sent. */
+  /** The call traces on the first mate's computer (`callTrace.ts`), kept a week; never sent. */
   callTracesDir: string;
   /**
    * The task channel's keys (docs/axi-commands.md, "The channel"): 0700,
@@ -249,8 +249,57 @@ export function appPathsFor(userData: string): AppPaths {
   };
 }
 
+// These declarations use relative paths so another record nested in the app
+// folder (a move or a standby copy) cannot inherit the live record's reach.
+const local = appPathsFor(".");
+
+export function readableAppPath(path: string): boolean {
+  const [top, ...rest] = path.split(sep);
+  if (top === "work") return readableWorkPath(rest.join(sep));
+  return (
+    path === local.updateFailureRecordPath ||
+    path === "firstmate.db" ||
+    path === "firstmate.db-wal" ||
+    path === "firstmate.db-shm" ||
+    top === local.fleetDir ||
+    readableWorkingData(top, rest, local.crewmatesDir)
+  );
+}
+
+export function readableWorkPath(path: string): boolean {
+  const [top, ...rest] = path.split(sep);
+  return readableWorkingData(top, rest, "tasks");
+}
+
+function readableWorkingData(top: string | undefined, rest: string[], tasks: string): boolean {
+  if (top === local.worktreesDir || top === local.defaultWorkspaceDir || top === local.keptFilesDir)
+    return true;
+  if (top !== tasks) return false;
+  // An Antigravity session has a link to the account token, a hard link on Windows.
+  return !(rest[1]?.toLowerCase() === "sessions" && rest[2]?.toLowerCase() === "antigravity");
+}
+
 export function crewmateSessionsDir(paths: Pick<AppPaths, "crewmatesDir">, taskId: string): string {
   return join(paths.crewmatesDir, taskId, "sessions");
+}
+
+/** The name of a task's kept captain's words in its folder (`crewmateCaptainWordsFile`). */
+export const CAPTAIN_WORDS_FILE = "captain-words.json";
+/** The file the reader writes a task's next words to before they replace them whole (`keepWords`, `crewTranscript.ts`). */
+export const CAPTAIN_WORDS_NEXT_FILE = `${CAPTAIN_WORDS_FILE}.next`;
+
+/**
+ * The captain's words the merge question last read from a task's sessions, with the revision of
+ * the files and record they were read at (`CrewTranscripts.captainSent`):
+ * `crewmates/<taskId>/captain-words.json`, 0600. The app derives it and reads it again whenever a
+ * session moves, so it goes with the task's leftover files and is never kept longer
+ * (`NEVER_KEPT_PARTS`).
+ */
+export function crewmateCaptainWordsFile(
+  paths: Pick<AppPaths, "crewmatesDir">,
+  taskId: string,
+): string {
+  return join(paths.crewmatesDir, taskId, CAPTAIN_WORDS_FILE);
 }
 
 /**

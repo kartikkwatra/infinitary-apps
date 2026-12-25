@@ -229,6 +229,54 @@ describe("owed-items.mjs, what a round lists", () => {
     expect(result.batches).toEqual([[8]]);
   });
 
+  // Formal verification, bounded check. Rule: an account GitHub names owner, member, collaborator or
+  // contributor counts as the crew exactly when its collaborator permission can write, whichever of
+  // the four names it carries. Intent: the shadow's first run on GitHub listed 1,659 items, 592 of
+  // them already answered, because a workflow's token cannot see a private membership and reads the
+  // crew's own comments as CONTRIBUTOR.
+  it("counts an account as the crew by its permission alone, over every association that may write and every permission", () => {
+    let cases = 0;
+    for (const association of ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"])
+      for (const permission of ["admin", "write", "read", "none"])
+        for (const reporter of ["NONE", "FIRST_TIME_CONTRIBUTOR", "CONTRIBUTOR"])
+          for (const replyIsNewest of [true, false]) {
+            const crewCanWrite = permission === "admin" || permission === "write";
+            const saved = {
+              open: [
+                item(700, "2026-12-01T00:00:00Z", { association: reporter, comments: 2 }),
+                item(701, "2026-12-01T01:00:00Z", { author: "account-1", association }),
+              ],
+              comments: [
+                comment(
+                  700,
+                  "2026-12-02T00:00:00Z",
+                  replyIsNewest ? "reporter-700" : "account-1",
+                  replyIsNewest ? reporter : association,
+                ),
+                comment(
+                  700,
+                  "2026-12-03T00:00:00Z",
+                  replyIsNewest ? "account-1" : "reporter-700",
+                  replyIsNewest ? association : reporter,
+                ),
+              ],
+            };
+            const label = JSON.stringify({ association, permission, reporter, replyIsNewest });
+            expect(loginsToRead(saved), label).toEqual(
+              reporter === "CONTRIBUTOR" ? ["account-1", "reporter-700"] : ["account-1"],
+            );
+            const listed = owedItems({
+              ...saved,
+              permissions: { "account-1": permission, "reporter-700": "read" },
+            }).batches.flat();
+            // 700 is answered only when the newest act is a crew reply; 701 is the crew's own item.
+            expect(listed.includes(700), label).toBe(!(crewCanWrite && replyIsNewest));
+            expect(listed.includes(701), label).toBe(!crewCanWrite);
+            cases++;
+          }
+    expect(cases).toBe(96);
+  });
+
   it("lists a pull request its author pushed to after the crew's reply, and every open accepted one", () => {
     const result = owedItems({
       since: "2026-12-04T00:00:00Z",
@@ -335,7 +383,7 @@ describe("owed-items.mjs, what a round lists", () => {
     const logins = execFileSync(process.execPath, [OWED_CLI, "logins", "--dir", dir], {
       encoding: "utf8",
     });
-    expect(logins.trim()).toBe("maintainer-1");
+    expect(logins.trim()).toBe("maintainer-1\nreporter-99");
     const refused = spawnSync(
       process.execPath,
       [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
@@ -343,13 +391,14 @@ describe("owed-items.mjs, what a round lists", () => {
     );
     expect(refused.status).toBe(2);
     expect(refused.stderr).toContain(
-      "1 GitHub read is not saved, such as permission-maintainer-1: run owed-items.mjs reads",
+      "2 GitHub reads are not saved, such as permission-maintainer-1: run owed-items.mjs reads",
     );
     writeFileSync(
       join(dir, "permission-maintainer-1"),
       "status: 200\nok: true\npermission: admin\n",
     );
-    expect(readSaved(dir).permissions).toEqual({ "maintainer-1": "admin" });
+    writeFileSync(join(dir, "permission-reporter-99"), "status: 200\nok: true\npermission: read\n");
+    expect(readSaved(dir).permissions).toEqual({ "maintainer-1": "admin", "reporter-99": "read" });
     const out = execFileSync(
       process.execPath,
       [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
@@ -569,6 +618,26 @@ describe("owed-items.mjs, what a round lists", () => {
     const help = spawnSync(process.execPath, [OWED_CLI, "--help"], { encoding: "utf8" });
     expect(help.status).toBe(0);
     expect(help.stdout).toContain("owed-items.mjs reads --dir DIR --repo OWNER/REPO --since");
+  });
+
+  // INF-17395: `Date.parse` reads INF-9394 as the year 9394, so a brief naming the earlier list's
+  // key in place of its start time would have the round find no comment newer than that.
+  it("reads --since as the brief's line gives it, and refuses a task key in its place", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-since-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "open-1"), "status: 200\nok: true\ncount: 0\nitems: 0 items\n");
+    const reads = (since: string) =>
+      spawnSync(
+        process.execPath,
+        [OWED_CLI, "reads", "--dir", dir, "--repo", "example-org/infinitary", "--since", since],
+        { encoding: "utf8" },
+      );
+    expect(reads("2026-12-24 09:56 UTC (INF-13590)").stdout).toContain(
+      "/issues/comments?since=2026-12-24T09:56:00Z&",
+    );
+    const key = reads("INF-9394");
+    expect(key.status).toBe(2);
+    expect(key.stderr).toContain("--since INF-9394 is not a time with its date");
   });
 
   // A live list run saved the runs read with fields head_sha and created_at, which match nothing
@@ -802,7 +871,9 @@ describe("owed-items.mjs reads, bounded: following it saves every page the round
               const comments = Array.from({ length: commentCount }, (_, i) => {
                 const on = i === 0 || openCount === 0 ? 1 : 10 + (i % openCount);
                 const time = on === 1 ? hours(i - 1) : hours(5 * (i % openCount) + 1 + i);
-                return i % 2 === 0 ? crew(on, time) : comment(on, time, `reporter-${i}`);
+                return i % 2 === 0
+                  ? crew(on, time)
+                  : comment(on, time, `reporter-${i}`, i === 1 ? "CONTRIBUTOR" : "NONE");
               }).sort((a, b) => a.created_at.localeCompare(b.created_at));
               const pulls = Array.from({ length: pullCount }, (_, i) => ({
                 number: 100 + i,
@@ -887,7 +958,9 @@ describe("owed-items.mjs reads, bounded: following it saves every page the round
                 ...new Set(
                   [...open, ...closed, ...comments.filter((c) => c.created_at >= commentsFrom)]
                     .filter((t) =>
-                      ["OWNER", "MEMBER", "COLLABORATOR"].includes(String(t.author_association)),
+                      ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"].includes(
+                        String(t.author_association),
+                      ),
                     )
                     .map((t) => String(t.user?.login)),
                 ),

@@ -1,4 +1,9 @@
-import { BATCH_CHECK, type BatchSendBackFact, batchKindOf } from "@shared/batches";
+import {
+  BATCH_CHECK,
+  type BatchSendBackFact,
+  batchKindOf,
+  waitingUntilWords,
+} from "@shared/batches";
 import {
   type Card,
   MERGE_HELD_MARK,
@@ -18,7 +23,9 @@ import type { ChangeReceipt, ChangeRecord } from "@shared/change";
 import {
   CHECKS_ABSENT_WORDS,
   CHECKS_UNREADABLE_WORDS,
+  checkQueuedWords,
   checkSnapshotState,
+  checkSnapshotStateSaid,
   currentCheckSummary,
   ownChecks,
 } from "@shared/checkSnapshot";
@@ -36,6 +43,7 @@ import { overrideCellWords, overrideWords, standingOverride } from "@shared/hold
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  cardWordsMark,
   englishOf,
   type Said,
   said,
@@ -67,13 +75,15 @@ import {
   changeLinesShortWords,
   changeLinesWords,
   DEFAULT_WORKSPACE_WORD,
+  MERGE_ANYWAY_SAID,
   MERGE_ANYWAY_WORDS,
+  MERGE_NOT_NOW_SAID,
+  REVIEW_CAREFULLY_SAID,
   REVIEW_EARLIER_WORDS,
   REVIEW_WORDS,
-  RIGOR_REFERENCE_WORD,
-  RIGOR_WORDS,
   RUN_WATCH_WORDS,
   reviewSameFilesWords,
+  rigorReferenceSaid,
 } from "@shared/vocabulary";
 import { goesIntoOwnBranch } from "@shared/workingBranch";
 import { changeLineBatchBases } from "../batches/line";
@@ -87,6 +97,7 @@ import { escapeCardText } from "./cardText";
 import { checkVerdicts } from "./checkVerdicts";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { currentHandoff } from "./draftHandoff";
+import { ownChangeLines } from "./ownChangeLines";
 import { offeredDraftReview, offeredPullReview } from "./pullReviews";
 import { reviewCoversHead, reviewPassesUnpushed, reviewSameFilesAt } from "./reviewCarry";
 
@@ -141,7 +152,8 @@ export type MergeBehind = {
    * `committed`: a local-only change's working copy is at a newer commit
    * than the card's version (#483), which no push ever names.
    */
-  why: "pushed" | "other" | "earlier" | "unpushed" | "committed" | "story";
+  why: "conflict" | "pushed" | "other" | "earlier" | "unpushed" | "committed" | "story";
+  conflict?: { into: string; files: string[] };
   /** The version the card showed. */
   shown?: string;
   /** The change's version now, when the record names one. */
@@ -157,23 +169,30 @@ export function holdsMerge(behind: MergeBehind | null | undefined): behind is Me
   return behind != null && behind.why !== "story";
 }
 
+export function localConflictFills(conflict: { into: string; files: string[] }) {
+  return { branch: conflict.into, files: conflict.files.join(", ") };
+}
+
 /** The held line itself, keeping the merges it took off. */
 export function heldLine(
-  why: "pushed" | "other" | "earlier" | "unpushed" | "committed",
+  why: Exclude<MergeBehind["why"], "story">,
   merges: Card["actions"],
+  conflict?: MergeBehind["conflict"],
 ): string {
   const kept = escapeCardText(JSON.stringify(merges));
-  const words = said(
-    why === "pushed"
-      ? "mergeHeldPushed"
-      : why === "earlier"
-        ? "mergeHeldEarlier"
-        : why === "unpushed"
-          ? "mergeHeldUnpushed"
-          : why === "committed"
-            ? "mergeHeldCommitted"
-            : "mergeHeldOther",
-  );
+  const words = conflict
+    ? said("mergeLocalConflict", localConflictFills(conflict))
+    : said(
+        why === "pushed"
+          ? "mergeHeldPushed"
+          : why === "earlier"
+            ? "mergeHeldEarlier"
+            : why === "unpushed"
+              ? "mergeHeldUnpushed"
+              : why === "committed"
+                ? "mergeHeldCommitted"
+                : "mergeHeldOther",
+      );
   return `<p class="inf-panel" ${MERGE_HELD_MARK}="${kept}">${saidMark(words, "strong")}</p>`;
 }
 
@@ -192,6 +211,18 @@ function reviewQuestionsLine(titles: readonly string[]): string {
 
 /** The work-filed rows a merge card carries (`SettleFacts.followupNotice`): each row closes on its last span. */
 const FOLLOWUPS = /<div class="inf-followups" data-followups>[\s\S]*?<\/span><\/div><\/div>/;
+
+/**
+ * A card's body as its author wrote it: without the fact strip, the
+ * follow-up rows, the held line and the review-questions line, which the
+ * host draws on the card and keeps current itself.
+ */
+export function authorWrittenBody(body: string): string {
+  return (splitSettleFacts(body)?.body ?? body)
+    .replace(FOLLOWUPS, "")
+    .replace(HELD_LINE, "")
+    .replace(REVIEW_QUESTIONS_LINE, "");
+}
 
 /**
  * A card with the facts the record holds now: its strip replaced in place,
@@ -233,7 +264,9 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
     // card held for unpushed commits says a newer version was pushed once
     // the push lands, never that the commits still need pushing.
     const why = behind.why === "story" ? "pushed" : behind.why;
-    const body = card.body.replace(HELD_LINE, () => heldLine(why, heldMerges(card.body) ?? []));
+    const body = card.body.replace(HELD_LINE, () =>
+      heldLine(why, heldMerges(card.body) ?? [], behind.conflict),
+    );
     if (body !== card.body) card = { ...card, body };
   } else if (holdsMerge(behind) && card.actions.some(merges)) {
     const taken = card.actions.filter(merges);
@@ -241,7 +274,7 @@ export function settleCardFacts(card: Card, read: SettleFactsReading): Card {
       ...card,
       body: line
         ? card.body
-        : `${heldLine(behind.why === "story" ? "pushed" : behind.why, taken)}${card.body}`,
+        : `${heldLine(behind.why === "story" ? "pushed" : behind.why, taken, behind.conflict)}${card.body}`,
       actions: card.actions.filter((action) => !merges(action) && action.passes !== "checks"),
     };
   }
@@ -538,7 +571,8 @@ export class SettleFacts {
     const state = (
       fact: SettleFact,
       dot: FactDotState,
-      label: string | undefined,
+      /** Words, or a fact each window words in its own language. */
+      label: string | Said | undefined,
       value: string,
       rest?: string,
       /** More attributes for the state, such as which section it counts. */
@@ -547,9 +581,12 @@ export class SettleFacts {
       const level = LEVEL_OF_DOT[dot];
       const stop = rest && !value.includes("<a ") ? ' tabindex="0"' : "";
       const title = rest ? ` title="${escapeCardText(rest)}"` : "";
+      const named = !label
+        ? ""
+        : `${typeof label === "string" ? `<span class="inf-foot-k">${label}</span>` : saidMark(label, "span", 'class="inf-foot-k"')} `;
       states.push({
         level,
-        html: `<span class="inf-foot-state${label ? "" : " inf-foot-alone"}" data-fact="${fact}"${attributes ? ` ${attributes}` : ""} data-level="${level}"${title}${stop}>${statusDot(dot)}${label ? `<span class="inf-foot-k">${label}</span> ` : ""}<span class="${SETTLE_FACT_VALUE_CLASS}">${value}</span></span>${rest ? `<span class="inf-foot-rest" data-rest="${fact}" aria-hidden="true">${escapeCardText(rest)}</span>` : ""}`,
+        html: `<span class="inf-foot-state${label ? "" : " inf-foot-alone"}" data-fact="${fact}"${attributes ? ` ${attributes}` : ""} data-level="${level}"${title}${stop}>${statusDot(dot)}${named}<span class="${SETTLE_FACT_VALUE_CLASS}">${value}</span></span>${rest ? `<span class="inf-foot-rest" data-rest="${fact}" aria-hidden="true">${escapeCardText(rest)}</span>` : ""}`,
       });
     };
     const ci = factsDelivery?.ci;
@@ -581,24 +618,32 @@ export class SettleFacts {
           ? own.checks
           : undefined;
       const word = reading ? checkSnapshotState(reading) : counts;
-      const words = span && word === CHECK_WORDS.pending ? checksSpanWords(word, span, now) : word;
+      const timed = word === CHECK_WORDS.pending || word === checkQueuedWords();
+      const words = span && timed ? checksSpanWords(word, span, now) : word;
       const detail = span ? checksSpanWords(counts, span, now) : counts;
       const age =
         span?.finishedAt != null
           ? `<span class="inf-foot-age"> · ${checksFinishedAgo(span.finishedAt, now)}</span>`
           : "";
       const alone = STANDALONE_CHECK_WORDS.has(word);
+      // The state alone carries its fact, so each window words it in its own
+      // language; with how long the checks have run beside it, it stays as
+      // the crew reads it.
+      const value =
+        reading && words === word
+          ? saidMark(checkSnapshotStateSaid(reading))
+          : escapeCardText(words);
       state(
         "checks",
         dot,
-        alone ? undefined : "Checks",
-        `${escapeCardText(words)}${age}`,
+        alone ? undefined : CHECKS_LABEL_SAID,
+        `${value}${age}`,
         checksRestWords(span, ciAt, detail === words ? undefined : detail),
       );
       // Why the app could not read them all, in the open under the line.
       if (observed?.problem) needs.push(why("checks", escapeCardText(observed.problem)));
     } else if (opensPullRequest(delivery)) {
-      state("checks", "idle", "Checks", CHECKS_NOT_READ_WORDS);
+      state("checks", "idle", CHECKS_LABEL_SAID, saidMark(said("settleChecksNotRead")));
     }
     // Each requested run the app watches for the version on offer, such as
     // a phone check, in a state of its own named by the run: the Checks
@@ -829,7 +874,7 @@ export class SettleFacts {
     // shows only when it is not Default (the captain's answer 3).
     const policies = this.options.tasks.policiesOf(record);
     if (policies && policies.rigor.value !== "standard")
-      ref("care", RIGOR_WORDS[policies.rigor.value], undefined, ` ${RIGOR_REFERENCE_WORD}`);
+      ref("care", saidMark(rigorReferenceSaid(policies.rigor.value)));
     // A Review finding card names the change it asks about and none of its
     // states or what needs the captain under them.
     const shown = part === "whole" ? states : [];
@@ -847,7 +892,12 @@ export class SettleFacts {
             .join("")}</span>`
         : ""
     }<span class="inf-foot-ref">${refs.join("")}</span></p>${filesLine}`;
-    return `${SETTLE_FACTS_OPEN}${line}${needed.length > 0 ? `<section class="inf-foot-needs">${needed.join("")}</section>` : ""}</div>`;
+    // The host's own buttons beside the merge carry English labels, which
+    // the served record and the crew read; the facts they were worded from
+    // ride the strip, so each window and phone words them in its own
+    // language (`wordedCardText`).
+    const buttons = part === "whole" ? HOST_BUTTONS_MARK : "";
+    return `${SETTLE_FACTS_OPEN}${buttons}${line}${needed.length > 0 ? `<section class="inf-foot-needs">${needed.join("")}</section>` : ""}</div>`;
   }
 
   /**
@@ -1007,36 +1057,37 @@ export class SettleFacts {
     this.readingLines.add(record.id);
     void (async () => {
       const workspace = this.options.workspace;
-      // Counted from the approved version a part started on while its version still builds on it.
-      const builtOn = this.options.tasks.graph.startedOn(record);
       const batch = record.repoId ? this.options.repos.get(record.repoId)?.batch : undefined;
       const batchBases = batch
         ? changeLineBatchBases(batch, record.id, record.delivery?.headSha)
         : [];
-      const remote = record.deviceId
-        ? await this.options.machines?.revision(
-            record.deviceId,
-            record.id,
-            record.delivery?.headSha,
-            builtOn?.head,
-            ...(batchBases.length ? [batchBases] : []),
-          )
+      const { deviceId } = record;
+      const there = deviceId
+        ? await this.options.machines
+            ?.revision(
+              deviceId,
+              record.id,
+              record.delivery?.headSha,
+              this.options.tasks.graph.startedOn(record)?.head,
+              ...(batchBases.length ? [batchBases] : []),
+            )
+            .then((reading) => ({ machine: deviceId, reading }))
         : undefined;
       const head = record.deviceId
-        ? remote?.headSha
+        ? there?.reading.headSha
         : (record.delivery?.headSha ??
           (await workspace.branchHead(record.repoDir, record.branch as string)));
       if (!head || (record.delivery?.headSha && record.delivery.headSha !== head)) return;
-      const reading = record.deviceId
-        ? remote?.changeLines
-        : await workspace.changeLines(
-            record.repoDir,
-            head,
-            builtOn?.head,
-            // A task's own branch is counted from, as its review reads it.
-            await workspace.taskReviewBase(record.repoDir, record.id, false),
-            batchBases,
-          );
+      const reading = await ownChangeLines(this.options, record, {
+        head,
+        batchBases,
+        ...(there
+          ? { there }
+          : {
+              // A task's own branch is counted from, as its review reads it.
+              defaultBranch: await workspace.taskReviewBase(record.repoDir, record.id, false),
+            }),
+      });
       if (!reading) return;
       const current = this.options.tasks.get(record.id);
       // A read crossing the connection may finish after the offered version or placement moved.
@@ -1324,10 +1375,13 @@ function batchCheck(
       ...(history ? { history } : {}),
     };
   }
+  // The kept words are served text; a person reads the next batch's time in their own form.
+  const rest =
+    kept?.startsAt !== undefined ? waitingUntilWords(kept.startsAt, "shown") : kept?.words;
   return {
     dot,
     value: run ? `<a href="${run}">${word}</a>` : word,
-    ...(kept?.words ? { rest: kept.words } : {}),
+    ...(rest ? { rest } : {}),
     ...(history ? { history } : {}),
   };
 }
@@ -1370,6 +1424,14 @@ const LEVEL_OF_DOT: Record<FactDotState, SettleLevel> = {
   idle: "waiting",
   ok: "ok",
 };
+
+const CHECKS_LABEL_SAID = said("settleChecksLabel");
+
+const HOST_BUTTONS_MARK = cardWordsMark([
+  MERGE_NOT_NOW_SAID,
+  REVIEW_CAREFULLY_SAID,
+  MERGE_ANYWAY_SAID,
+]);
 
 /**
  * Checks words that say the whole state by themselves, so the status line

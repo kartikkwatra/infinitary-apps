@@ -430,6 +430,63 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     }
   });
 
+  // INF-17304: a refused, reset or cut connection (curl's exits 7, 18, 52, 55 and 56) got a
+  // claim no whole answer, so it may ask again; a key file that went (exit 26) is a refusal,
+  // and no other command may repeat. INF-17308: a started run's receipt may ask again too, under
+  // its own code.
+  it("marks a lost connection recoverable only for native load claims and receipts", async () => {
+    const dir = scratchDir("infinitary-axi-transport-lost-");
+    const curl = join(dir, "curl");
+    // A reply cut off after its first words, as a claim the app had already admitted.
+    writeFileSync(
+      curl,
+      '#!/bin/sh\nprintf "0\\nstate: running\\n"\necho "curl: ($LOST) lost" >&2\nexit "$LOST"\n',
+      { mode: 0o700 },
+    );
+    const launcher = readFileSync(join(BIN_DIR, "infinitary-axi"), "utf8").replace(
+      "curl=/usr/bin/curl",
+      `curl='${curl.replaceAll("'", "'\"'\"'")}'`,
+    );
+    for (const name of ["infinitary-load-axi", "infinitary-browser-axi"])
+      writeFileSync(join(dir, name), launcher, { mode: 0o700 });
+    const channel = await openChannel();
+    const lost = { ...channel.grant("transport", { browser: standIn("Sign up") }), path: [dir] };
+    const claim = ["claim", "--pid", "1", "--processors", "2", "--memory-mib", "2048"];
+    const receipt = ["receipt", "--hold", "saved-hold", "--pid", "1", "--payload", "118"].concat([
+      "--started",
+      "utc:Tue Oct 27 11:03:36 2026",
+    ]);
+    const codesOf = async (operation: string[]) => {
+      const codes: Record<string, unknown> = {};
+      for (const exit of ["7", "18", "52", "55", "56", "26"]) {
+        const answer = await shell(lost, operation, { LOST: exit }, "infinitary-load-axi");
+        expect(answer.exitCode).toBe(1);
+        expect(answer.stdout).not.toContain("state: running");
+        codes[exit] = (decode(answer.stdout) as { code: unknown }).code;
+      }
+      return codes;
+    };
+    expect(await codesOf(receipt)).toEqual({
+      "7": "RECEIPT_UNREACHED",
+      "18": "RECEIPT_UNREACHED",
+      "52": "RECEIPT_UNREACHED",
+      "55": "RECEIPT_UNREACHED",
+      "56": "RECEIPT_UNREACHED",
+      "26": "NO_CHANNEL",
+    });
+    expect(await codesOf(claim)).toEqual({
+      "7": "CLAIM_UNREACHED",
+      "18": "CLAIM_UNREACHED",
+      "52": "CLAIM_UNREACHED",
+      "55": "CLAIM_UNREACHED",
+      "56": "CLAIM_UNREACHED",
+      "26": "NO_CHANNEL",
+    });
+    const click = await shell(lost, ["click", "@g1:e2"], { LOST: "56" });
+    expect(click.exitCode).toBe(1);
+    expect(decode(click.stdout)).toMatchObject({ code: "NO_CHANNEL" });
+  });
+
   // INF-8835: a command process per ask cost waiting runs about four processors.
   // The wrapper's claims, receipts and peak requests are answered by the app itself; its other
   // commands still run in a process of their own.
@@ -904,7 +961,7 @@ describe("the Secrets command's disposable operation proof", () => {
     expect(macChannel.grant("mac-task", {}).env[AXI_BASH_ENV]).toBeUndefined();
   });
 
-  it("runs all 22 bridged app-tool verbs a launcher runs through the real launchers, blocks forged keys, enforces exit codes, and parks slow verbs", async () => {
+  it("runs all 24 bridged app-tool verbs a launcher runs through the real launchers, blocks forged keys, enforces exit codes, and parks slow verbs", async () => {
     // Intent: INF-9584 part 1 (command-bridge) — every verb through the real launcher,
     // forged key reaches nothing, refusals exit 1, malformed calls exit 2, slow verbs park.
     const channel = await openChannel();
@@ -977,6 +1034,29 @@ describe("the Secrets command's disposable operation proof", () => {
         tool: "tasks",
         argv: ["--status", "open", "--limit", "5", "--no-side-effect"],
         expected: { status: "open", limit: 5, side_effect: false },
+      },
+      {
+        command: "infinitary-task-axi",
+        verb: "conversation",
+        tool: "conversation",
+        argv: ["--since", "7", "--limit", "20"],
+        expected: { since: "7", limit: 20 },
+      },
+      {
+        command: "infinitary-task-axi",
+        verb: "sql",
+        tool: "sql",
+        argv: [
+          "--query",
+          "SELECT project_key, COUNT(*) AS merged FROM v_tasks_v1 WHERE closed_at > ? GROUP BY project_key",
+          "--param",
+          "1797379200000",
+        ],
+        expected: {
+          query:
+            "SELECT project_key, COUNT(*) AS merged FROM v_tasks_v1 WHERE closed_at > ? GROUP BY project_key",
+          param: ["1797379200000"],
+        },
       },
       {
         command: "infinitary-card-axi",
@@ -1193,7 +1273,7 @@ describe("the Secrets command's disposable operation proof", () => {
       },
     ];
 
-    expect(cases).toHaveLength(22);
+    expect(cases).toHaveLength(24);
 
     for (const c of cases) {
       calls.length = 0;

@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "모든 자동화 일시 중지",
   "panelChangeAutomationState": "자동화 일시 중지 또는 재개",
   "panelChangeCardSize": "카드 크기",
+  "panelChangeCardView": "대기 중인 카드를 스택이나 목록으로 표시",
   "panelChangeCopyStop": "다른 컴퓨터의 사본 보관 중지",
   "panelChangeCostLimit": "작업이 더 쓰기 전에 묻는 시점",
   "panelChangeCrewGrouping": "선원 애니메이션이 선원을 묶는 방식",
@@ -103,6 +104,7 @@
     "other": "{place}에서 읽기가 {time}부터 실패하고 있어요. {count}번 연속이에요."
   },
   "panelFailingStillShows": "패널은 마지막으로 읽은 내용을 계속 보여 줘요.",
+  "panelHeaderSearchTasks": "작업 검색",
   "panelHide": "숨기기",
   "panelIntegrationAskAgain": "다시 요청",
   "panelIntegrationAsking": "이 패널이 {place}에서 다음을 하려고 요청해요: {action}. 승인 카드가 올라와 있어요.",
@@ -157,5 +159,14 @@
   "panelSettingsUsage": "사용량",
   "panelStillWorking": "아직 작업 중이에요",
   "panelStoppedLine": "이 패널이 그리기를 멈췄어요.",
-  "panelUnresponsiveLine": "이 패널이 응답을 멈췄어요."
+  "panelTitleActivity": "활동",
+  "panelTitleAutomation": "자동화",
+  "panelTitleBatches": "일괄 끌어오기 요청",
+  "panelTitleKnowledge": "지식",
+  "panelTitleTasks": "작업",
+  "panelUnresponsiveLine": "이 패널이 응답을 멈췄어요.",
+  "panelViewCaptainMessages": "일등항해사에게 보낸 메시지",
+  "panelViewCardAnswers": "카드에서 한 답",
+  "panelViewCardThreads": "카드의 스레드",
+  "panelViewCards": "카드와 카드에서 고른 내용"
 }

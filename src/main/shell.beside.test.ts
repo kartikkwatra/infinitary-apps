@@ -288,6 +288,56 @@ describe("the window beside a command's first mate", () => {
     ).toEqual([]);
   });
 
+  // Outside issue #873, reproduced in INF-12339: on Linux the command draws on a hidden
+  // display of its own, so its Copy value reached no desktop app. This window writes it with
+  // its own writer, on the person's display, and clears it as the first mate's copy does.
+  it("writes a Copy value the first mate asks for with this program's own writer", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir);
+    await at.start();
+    const VALUE = "lab-dummy-873-value";
+    command.there.secretCopies.set("token-1", VALUE);
+    command.run.core.events.emit("inf:own-window:ask", {
+      id: "copy-1",
+      ask: { kind: "secret-copy", step: "write", token: "token-1" },
+    });
+    await expect
+      .poll(() => command.there.answers.at(-1))
+      .toEqual(["copy-1", { kind: "secret-copy", written: true }]);
+    expect(at.program.clipboard).toBe(VALUE);
+    expect(command.asked("inf:own-window:secret-copy")).toEqual([["token-1"]]);
+    // A token already taken writes nothing, and the window says it could not.
+    command.run.core.events.emit("inf:own-window:ask", {
+      id: "copy-2",
+      ask: { kind: "secret-copy", step: "write", token: "token-1" },
+    });
+    await expect
+      .poll(() => command.there.answers.at(-1))
+      .toEqual(["copy-2", { kind: "failed", message: "No copy waits for this window." }]);
+    expect(at.program.clipboard).toBe(VALUE);
+    // Clear now, or the first mate's 90 seconds, clears this program's clipboard.
+    command.run.core.events.emit("inf:own-window:ask", {
+      id: "copy-3",
+      ask: { kind: "secret-copy", step: "clear" },
+    });
+    await expect
+      .poll(() => command.there.answers.at(-1))
+      .toEqual(["copy-3", { kind: "secret-copy", written: false }]);
+    expect(at.program.clipboard).toBeNull();
+    // A copy still there when the window closes leaves with it, whatever the first mate can ask.
+    command.there.secretCopies.set("token-2", VALUE);
+    command.run.core.events.emit("inf:own-window:ask", {
+      id: "copy-4",
+      ask: { kind: "secret-copy", step: "write", token: "token-2" },
+    });
+    await expect.poll(() => at.program.clipboard).toBe(VALUE);
+    // Nothing of it reached this window's page.
+    expect(JSON.stringify(at.pushes)).not.toContain(VALUE);
+    await at.shell.dispose();
+    await expect.poll(() => at.program.clipboard).toBeNull();
+  });
+
   // The captain's answer notifications=window: "This computer's window, while Infinitary is
   // running; the run never posts".
   it("posts the first mate's new card on this computer", async () => {
@@ -992,6 +1042,23 @@ describe("the window beside a command's first mate", () => {
     // The review of INF-5409: it stops the run its agent started, by that run's process.
     expect(at.starter.stop.mock.calls).toEqual([[{ forget: true, run: OWNED }]]);
     expect(at.starter.stopped).toEqual([OWNED]);
+    expect(at.startCore).not.toHaveBeenCalled();
+  });
+
+  // Outside report #1721: Leave after that join started a first mate in this program, whose
+  // browser profile is not the data folder, so the window showed a first launch until the app
+  // was opened again. The first mate here is the command's, which a new launch starts again.
+  it("starts the app again on Leave after that join, never a first mate of its own", async () => {
+    const pro = await otherMac();
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir, { starts: true });
+    await at.start();
+    await expect(at.shell.join(await pro.link())).resolves.toEqual({ ok: true });
+    await expect.poll(() => at.shell.thisMac().role).toBe("view");
+    await expect(at.shell.leave()).resolves.toBe(true);
+    expect(pro.pairing.list()).toEqual([]);
+    expect(at.relaunch).toHaveBeenCalledTimes(1);
     expect(at.startCore).not.toHaveBeenCalled();
   });
 

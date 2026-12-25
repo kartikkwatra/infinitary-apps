@@ -1,66 +1,18 @@
 ---
-source:
-  start:
-    "d12644a3b9a4eb38"
-  "#add-a-subscription":
-    "94df10e72b4de4bf"
-  "#name-your-accounts":
-    "3efac4dd913976b8"
-  "#more-than-one-claude-subscription":
-    "038426480d37ea99"
-  "#your-google-ai-plan-through-antigravity":
-    "a07c13bd659ada50"
-  "#read-your-plans-allowance":
-    "1ec09ec4907e7315"
-  "#claude-code-access-through-a-hub":
-    "d07234a332419e52"
-  "#amazon-bedrock-through-your-organization":
-    "8464fa1f5f52c2cd"
-  "#choose-which-account-does-what":
-    "1a1ef5874691e74d"
-  "#new-models":
-    "90a694ffbd954c35"
-  "#crew-speed":
-    "5ecb43eed8fed359"
-  "#when-an-allowance-runs-out":
-    "16dffff33b0481de"
-  "#saved-codex-resets":
-    "3df18a1eafaf612a"
-  "#sign-in-again":
-    "8db1c0aa66b73938"
-  "#custom-api":
-    "2e1518e1d11daa32"
-  "#your-organizations-certificates":
-    "59b035e615342af2"
-  "#reasoning-on-your-own-server":
-    "84555c2cd7666ab4"
-  "#a-custom-apis-allowance":
-    "cb66cde74bd78cbc"
-  "#a-spending-budget":
-    "1394d738e506ba7f"
-  "#connections-from-a-file":
-    "a9227c279d801e6a"
-  "#on-your-other-computers":
-    "f3ad5a719e688fde"
-  "#usage":
-    "b5ee4ecde9b11381"
-  "#web-search":
-    "10c7499e6c2c21a0"
-  "#image-generation":
-    "64ceed9b489525de"
-  "#long-conversations":
-    "f756a03c1df3f4c5"
 title: Assinaturas e franquia
 description: Como adicionar suas assinaturas de IA, ver quanto ainda resta da franquia do seu plano e o que sua tripulação faz quando ela acaba.
 ---
 
 Seu imediato e sua tripulação trabalham com as assinaturas de IA que você já tem.
 Você as gerencia nos Ajustes, em **Inteligência**, na lista **Assinaturas de IA**.
+Com um computador que executa trabalho para você, a lista mostra um computador por vez: escolha o nome de um computador no topo da lista para ver as contas dele.
+Um ponto depois do nome de um computador quer dizer que uma conta lá precisa que você faça login, ou que esse computador está fora de alcance.
 
 ## Adicionar uma assinatura {#add-a-subscription}
 
 1. Abra os Ajustes e escolha **Inteligência**.
 2. No pé de **Assinaturas de IA**, em **Adicionar conta**, escolha seu provedor: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter ou Amazon Bedrock.
+   Se faltar o Claude Code ou a CLI do Codex, escolha **Instalar** ao lado do provedor para iniciar uma tarefa que executa o instalador dele no computador indicado sem direitos de administrador.
 3. Faça login do jeito que o provedor pedir.
    Alguns abrem seu navegador, alguns mostram um código para digitar no site deles, e alguns pedem uma chave que você cola.
 4. Quando o login terminar, a nova conta aparece na lista.
@@ -91,12 +43,15 @@ Quando você move seu imediato para outro provedor a partir de um cartão de pau
 Se nenhuma conta que o projeto pode usar tiver cota, o trabalho espera a redefinição.
 Quando seu imediato oferece num cartão mover o trabalho do Claude em espera para outra conta, o cartão conta as tarefas paradas até a redefinição separadas das ociosas, que mudam com o mesmo clique.
 
+Ao desconectar uma conta do Claude, cada tarefa iniciada mantém a conversa se o projeto puder usar outra conta do Claude com cota disponível nesse computador.
+Se a desconexão interromper um turno, o Infinitary tentará de novo automaticamente na outra conta.
+
 ## Mais de uma assinatura do Claude {#more-than-one-claude-subscription}
 
 No computador onde seu imediato mora, adicione uma conta do Claude para cada assinatura do Claude que você tem: cada uma faz login em uma pasta própria, como explicado acima, e assim sua tripulação pode usá-las lado a lado.
 
 Um computador que roda trabalho para você guarda as contas do Claude dele do mesmo jeito.
-Abaixo desse computador em **Ajustes → Inteligência**, aperte **Claude** em **Adicionar conta**, abra o link, faça login no Claude no seu navegador e cole na caixa o código que o Claude mostra: ele vai para esse computador uma vez só.
+Na aba desse computador em **Ajustes → Inteligência**, aperte **Claude** em **Adicionar conta**, abra o link, faça login no Claude no seu navegador e cole na caixa o código que o Claude mostra: ele vai para esse computador uma vez só.
 Cada conta guarda o login dela em uma pasta própria ali, e assim o login do Claude que um terminal ali usa continua como está.
 Para adicionar outra assinatura do Claude ali, aperte **Adicionar outra conta do Claude** e faça login do mesmo jeito.
 O trabalho que roda nesse computador usa as contas do Claude dele: primeiro a conta marcada com **Preferir para o trabalho da tripulação**, depois a que tiver mais franquia para gastar.
@@ -229,8 +184,11 @@ Uma verificação não envia nenhum prompt, então não gasta nada da sua franqu
 Conexões do Amazon Bedrock e de API personalizada não são verificadas assim.
 Para verificar uma conta na hora, abra o menu **⋯** dela e escolha **Verificar novos modelos**.
 Isso não usa a franquia, e a linha mostra **Verificado agora mesmo** ou por que a verificação não pôde ser feita.
+A verificação acontece mesmo enquanto seu imediato ou sua tripulação trabalham nessa conta; ela só espera enquanto o login da conta está sendo atualizado, e depois verifica de novo sozinha.
 Em uma conta do Codex ou do Grok, a linha também dá a data da lista de modelos que o Infinitary pode usar.
 Em uma conta do Codex, ela diz a versão do Codex com que o Infinitary perguntou, qualquer modelo que sua conta oferece e que o Infinitary ainda não pode usar, e qualquer um que nunca funciona com uma conta do ChatGPT, como o GPT-5.5.
+Em uma conta do Claude, ela diz a versão do Claude Code que respondeu.
+Em qualquer conta, ela nomeia cada modelo novo no quadro de modelos e onde ele está, ou diz que não há modelos novos.
 
 ## Velocidade da tripulação {#crew-speed}
 
@@ -245,11 +203,38 @@ O trabalho da tripulação e os resumos das conversas dela usam essa escolha; se
 Cada resposta do Grok informa a velocidade com que foi atendida, e o painel do modelo mostra qual velocidade o Grok atendeu por último no último dia.
 Quando a velocidade escolhida não está disponível, a tarefa usa **Standard** no mesmo modelo e conta e explica o motivo na Atividade dela.
 
+## Raciocínio Persistent {#persistent-reasoning}
+
+Alguns modelos GPT oferecem **Persistent** com um login do ChatGPT, o nível de raciocínio da OpenAI acima de **Máximo** para trabalhos de longa duração, como o GPT-6.3 Astra.
+Em **Modelos**, abra o menu de raciocínio desse modelo em um nível e escolha **Persistent**, depois de **Máximo**, ou peça ao seu imediato que dê raciocínio Persistent a uma tarefa.
+Só você o escolhe: seu imediato nunca escolhe Persistent por conta própria.
+
+Uma tarefa em Persistent trabalha por até 24 horas a partir do primeiro turno em Persistent, e cada turno informa ao tripulante o prazo e a hora atual.
+Depois do prazo, a tarefa continua em **Máximo**.
+O cuidado Rápido executa em **Máximo** uma escolha de Persistent feita em **Modelos**, enquanto uma tarefa para a qual você nomeou Persistent a mantém.
+Os resumos de conversa, seu imediato e Decisões continuam no nível que usam hoje.
+Quando a OpenAI recusa Persistent, ou a lista da sua conta deixa de oferecê-lo, a tarefa usa **Máximo** no mesmo modelo e conta e explica o motivo na Atividade dela.
+Uma versão anterior do Infinitary, ou outro computador que ainda não foi atualizado, executa a escolha como **Máximo**.
+
+## Modelos de decisão {#decision-models}
+
+Em Ajustes → **Inteligência** → **Modelos** → **Decisões** você escolhe o modelo que responde às perguntas de decisão do Infinitary, como que tipo de trabalho uma tarefa é.
+Ali cada opção aparece à vista: **Automático**, seu modelo posicionado mais barato; **Um modelo específico** dos seus modelos posicionados; **Jev** da TypeSafe e **Gemini Decision 1** do Google, cada um com sua própria chave; e os modelos de decisão do **OpenRouter** e do **OpenCode Go**, com quantos cada um oferece.
+Uma opção que você ainda não pode usar diz do que precisa, como uma chave ou um login, e o botão dela começa esse passo.
+Quando a opção que você salvou ainda não pode responder, a linha no topo do grupo diz isso e qual modelo responde até lá.
+Veja [O que sai do seu computador](/pt-br/what-leaves-your-computer/#decision-models-you-turn-on) para o que é enviado a um modelo que você ativa.
+
 ## Quando uma franquia acaba {#when-an-allowance-runs-out}
 
 Sua tripulação segue em frente sozinha.
 O trabalho novo vai para um modelo que ainda tem franquia.
 Se não sobrar nenhum nesse nível, o trabalho da tripulação passa para um modelo mais fraco ou espera até a franquia renovar.
+
+O trabalho que já começou espera a franquia renovar, a menos que seu imediato o continue.
+Ele pesa quanto falta para a renovação e o próprio trabalho: uma tarefa que esperaria dias pode seguir com outra conta ou outro modelo do mesmo nível, nunca de um nível inferior, enquanto uma renovação em poucos minutos geralmente vale a espera.
+Uma revisão continua evitando o provedor que fez o trabalho.
+A tarefa mantém o branch, os arquivos e o registro, e a atividade dela informa a franquia que acabou e quando ela renova.
+Para decidir isso você mesmo, diga ao seu imediato para esperar as renovações ou perguntar a você antes.
 
 Quando a conta do próprio imediato acaba, ele primeiro passa para outra conta do mesmo provedor que ainda tenha franquia.
 Se não houver nenhuma, um cartão diz **Seu imediato esgotou a franquia**.

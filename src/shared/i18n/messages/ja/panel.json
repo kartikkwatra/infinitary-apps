@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "すべての自動化を一時停止",
   "panelChangeAutomationState": "自動化の一時停止と再開",
   "panelChangeCardSize": "カードのサイズ",
+  "panelChangeCardView": "待っているカードをスタックまたはリストで表示",
   "panelChangeCopyStop": "別のコンピュータでのコピー保持をやめる",
   "panelChangeCostLimit": "タスクが追加の支出前に確認するタイミング",
   "panelChangeCrewGrouping": "乗組員のアニメーションのまとめ方",
@@ -103,6 +104,7 @@
     "other": "{place} からの読み込みが {time} から失敗しています（{count} 回連続）。"
   },
   "panelFailingStillShows": "パネルには最後に読み込んだ内容が表示されたままです。",
+  "panelHeaderSearchTasks": "タスクを検索",
   "panelHide": "隠す",
   "panelIntegrationAskAgain": "もう一度尋ねる",
   "panelIntegrationAsking": "このパネルが {place} で「{action}」の許可を求めています。承認カードが表示されています。",
@@ -157,5 +159,14 @@
   "panelSettingsUsage": "使用量",
   "panelStillWorking": "まだ作業中です",
   "panelStoppedLine": "このパネルは描画を停止しました。",
-  "panelUnresponsiveLine": "このパネルは応答しなくなりました。"
+  "panelTitleActivity": "アクティビティ",
+  "panelTitleAutomation": "自動化",
+  "panelTitleBatches": "一括プルリクエスト",
+  "panelTitleKnowledge": "ナレッジ",
+  "panelTitleTasks": "タスク",
+  "panelUnresponsiveLine": "このパネルは応答しなくなりました。",
+  "panelViewCaptainMessages": "一等航海士へのメッセージ",
+  "panelViewCardAnswers": "カードでの回答",
+  "panelViewCardThreads": "カードのスレッド",
+  "panelViewCards": "カードと、そこで選んだ内容"
 }

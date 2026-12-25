@@ -1148,6 +1148,43 @@ describe("adding runbooks through the panel installer's consent", () => {
       }
     });
   }
+  // The captain's ask that a panel pressed in once may start sound afterwards
+  // with no new press, until the panel goes (docs/live-prototype-security.md,
+  // "Sound"): removing the runbook that brings a panel is its going too.
+  it("forgets the captain's press in a runbook's panel when the runbook is removed", async () => {
+    const h = await harness();
+    const id = "studio-workflows";
+    try {
+      const dir = h.plugin(id, {
+        "runbook.json": JSON.stringify({
+          id,
+          name: "Studio workflows",
+          description: "Plan and build with the studio's guidance.",
+          author: "Studio",
+          version: "1.0.0",
+          panels: ["panels/token-watch"],
+        }),
+        "panels/token-watch/manifest.json": manifest(),
+        "panels/token-watch/panel.tsx": PANEL,
+      });
+      const add = async () => {
+        await h.installer.install({ source: "path", spec: dir });
+        h.supervisor.cardActions.act(consentCardId(id), "add");
+        await h.settled();
+      };
+      const pressed = () => h.installed().map((panel) => [panel.id, panel.pressed === true]);
+      await add();
+      expect(pressed()).toEqual([["studio-workflows-token-watch", false]]);
+      expect(h.personal.notePressed("studio-workflows-token-watch")).toBe(true);
+      expect(pressed()).toEqual([["studio-workflows-token-watch", true]]);
+      await h.installer.install({ source: "path", spec: id, action: "remove" });
+      expect(h.installed()).toEqual([]);
+      await add();
+      expect(pressed()).toEqual([["studio-workflows-token-watch", false]]);
+    } finally {
+      h.personal.dispose();
+    }
+  });
   for (const source of ["path", "git", "npm"] as const) {
     it(`pins a ${source} runbook, serves nothing before consent, and shows its agreed panel only while on, and keeps a separate panel door`, async () => {
       const h = await harness();

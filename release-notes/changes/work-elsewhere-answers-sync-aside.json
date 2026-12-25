@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "work-elsewhere-answers-sync-aside",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "The app pauses less while crewmates work on another computer",
+      "body": "Each answer your first mate's computer gives a crewmate working on another computer is still saved to disk before it goes back, but the app no longer stops to wait for the disk. While the disk is busy, your window and phone keep answering instead of pausing for a moment at each of that crewmate's steps.",
+      "noPicture": "Nothing on screen changes; the app waits for the disk out of the way of the window instead of in front of it.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noDocsSite": "No docs site page describes how the app saves a crewmate's answers on another computer, and every view shows the same as before."
+    }
+  ]
+}

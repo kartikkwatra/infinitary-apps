@@ -91,7 +91,7 @@ describe("cardBodyMarkup", () => {
 
   it("builds a page born held, so its animations wait until the card is shown (FI3-871)", () => {
     expect(buildPrototypeSrcdoc("<p>Plain.</p>", "light")).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" data-theme="light" data-inf-held>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" data-theme="light" data-inf-held data-inf-private>`,
     );
   });
 

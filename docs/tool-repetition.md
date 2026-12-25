@@ -62,7 +62,8 @@ The first mate's wake includes the first/latest inspectable calls, count and ela
 It also says whether the repeated calls worked or failed: their results are identical, error flag included, so the latest completion's flag holds for every one of them.
 A repeat of calls that worked is said to have worked, so the first mate does not read it as a failure to stop retrying.
 A work computer built before the field (`repetition-outcome`) leaves it out, and the wake then says the outcome is not known rather than guessing.
-That reading is the newest by reading time, with the last recorded row breaking a tie; the existing task/time usage index serves the lookup.
+That reading is the newest of the crewmate's own requests by reading time, with the last recorded row breaking a tie; the existing task/time usage index serves the lookup.
+A decision question asked about the task, such as the action review of the repeated call, is booked under the task's id and answers before the call runs, so its row is often the task's newest; it names its question, and the reading leaves it out (`UsageStore.latestForTask`, `docs/usage.md`, "What the ledger records").
 That reading is labeled as a reading, not a lifetime total; absent measurements and cost remain unknown.
 Raw pictures and argument values never appear in the wake.
 

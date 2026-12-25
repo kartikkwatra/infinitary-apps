@@ -32,7 +32,8 @@ The demo shows a phone joining with **Paste its link**, then answering a card fr
 
 The code works once, for ten minutes.
 If the camera is not allowed, paste the link instead.
-**Join by its address** takes the address you use with SSH for your computer, such as `you@studio.local`, when Remote Login is on there.
+**Join by its address** reaches a Mac or a Linux computer.
+It takes the address you use with SSH for it, such as `you@desktop.local`, when Remote Login is on for a Mac or the SSH server is on for Linux.
 
 Your phone and your computer need to share a network: the same Wi-Fi, or the same private network when you are away.
 Only join your own computer.
@@ -201,6 +202,7 @@ The phone keeps the address only if your computer answers there with its own key
 Before your first mate moves to another computer, your phone also checks that it can reach that computer, as your other devices do.
 
 With notifications on, your phone shows a notification for each new card, even while Infinitary is closed there.
+The notifications are end-to-end encrypted, so only your phone can read them: Infinitary Labs and Apple can tell one arrived, but never what it says.
 Your phone follows only its own notification setting: **Notify me when my first mate needs me** in your computer's Settings covers your computers alone.
 While you are at a computer that shows your first mate, your phone stays quiet; the cards that came meanwhile reach it once you leave, after five minutes without the keyboard or mouse or as soon as the screen locks, and a card you already saw there never does.
 With more than one computer kept, each one sends its own, and the notification names the computer it came from; tapping it shows that computer and opens the card.

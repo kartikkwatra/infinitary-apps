@@ -1,7 +1,8 @@
-import type { ChangeRecord } from "@shared/change";
+import type { ChangeHandle, ChangeRecord } from "@shared/change";
 import { type DecisionCards, decisionCardsFor, taskDecisionCards } from "@shared/decisionCards";
 import type { OverridableHold } from "@shared/holds";
-import type { ReasoningChoice } from "@shared/modelSlots";
+import { type Said, said, saidLine } from "@shared/i18n/said";
+import type { ReasoningPick } from "@shared/modelSlots";
 import type { PlacementRequirements } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
@@ -25,9 +26,13 @@ import type { RepetitionNotice, ToolObservation } from "@shared/toolCompletion";
 import type { BriefPart, SpawnIntent } from "../orchestrator/intentBrief";
 import { isHostRaisedShape } from "../storage/changeStore";
 import type { AppDatabase } from "../storage/db";
+import { withPresentationReads } from "../storage/presentationReads";
+import type { HeldRecords } from "../storage/projectedRecords";
 import type { ProjectRecord, ProjectStore } from "../storage/projectStore";
+import { writeStamp } from "../storage/statements";
 import type {
   ConcernedTaskEvent,
+  StartMove,
   TaskConcern,
   TaskEvent,
   TaskEventActor,
@@ -56,7 +61,7 @@ import {
   selectTasks,
   type TaskSelectionInput,
 } from "../storage/taskSelection";
-import { isLean } from "./boardRecords";
+import { isLean, wholeRows } from "./boardRecords";
 import { compactBrief, expandBrief, reportHash } from "./briefReceipt";
 import { admitUnderParent, type ContainerLoop, reopenHeldContainers } from "./containerParents";
 import { CrewFilings, type FileFollowupInput, type FileFollowupResult } from "./crewFilings";
@@ -86,6 +91,7 @@ import { type TaskCardClick, taskCardClicksSince } from "./taskCardClicks";
 import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
+import { liveBlocker } from "./taskHolds";
 import { TaskPlacement } from "./taskPlacement";
 import { TaskStarts } from "./taskStarts";
 import {
@@ -228,7 +234,7 @@ export type UpdateTaskPatch = {
    * yet, stored as the shape's `override_reasoning`, so its crewmate opens
    * at it in place of the Settings → Models choice. Null clears it.
    */
-  reasoning?: ReasoningChoice | null;
+  reasoning?: ReasoningPick | null;
   /**
    * Where the task runs, on the captain's words before it starts
    * (docs/helper.md, "A task's own Runs on"): stored as the shape's
@@ -350,6 +356,8 @@ export class TaskService {
   readonly projects: ProjectStore;
   private readonly writer: TaskWriter;
   private readonly moves: ProjectMoveContext;
+  /** What `keepTimeAtClose` set to read a close's time ahead. */
+  private aheadOfClose?: (record: TaskRecord) => Promise<void> | undefined;
 
   constructor(private readonly options: TaskServiceOptions) {
     this.writer = new TaskWriter(options);
@@ -426,16 +434,25 @@ export class TaskService {
     return this.writer.store.boardSeq();
   }
 
+  /** Moves with every write to the saved record, whatever wrote it (`writeStamp`). */
+  writeStamp(): string {
+    return writeStamp(this.options.db);
+  }
+
   /** Reads ahead, into the current projection, what a pass reads of each of these tasks (`readAheadLive`). */
   readAhead(ids: readonly string[]): void {
     readAheadLive(this.writer, ids);
   }
 
+  presentationReads<T>(run: () => T): T {
+    return withPresentationReads(this.options.db, run);
+  }
+
   /** One synchronous projection shares task reads, never a conversation or turn's writes. */
-  readProjection<T>(read: () => T, known: readonly TaskRecord[] = []): T {
+  readProjection<T>(read: () => T, known: readonly TaskRecord[] | HeldRecords = []): T {
     // A lean board row reads its left-out words through `get`, so serving it
     // as the record would read it back from itself (`boardRecords.ts`).
-    const whole = known.some(isLean) ? known.filter((record) => !isLean(record)) : known;
+    const whole = "get" in known ? wholeRows(known) : known.filter((record) => !isLean(record));
     const project = () => this.writer.store.readProjection(read, whole);
     const run = () => (this.options.readFacts ? this.options.readFacts(project) : project());
     if (this.writer.projection) return run();
@@ -510,9 +527,19 @@ export class TaskService {
     return this.writer.store.changes.forTask(taskId);
   }
 
+  /** `changeFor`'s handle alone, read without the change's versions (`ChangeStore.handleForTask`). */
+  changeHandleFor(taskId: string): ChangeHandle | null | undefined {
+    return this.writer.store.changes.handleForTask(taskId);
+  }
+
   /** Every change a task names, its own first, then each other pull request (INF-2490). */
   changesFor(taskId: string): ChangeRecord[] {
     return this.writer.store.changes.allForTask(taskId);
+  }
+
+  /** The tasks whose change in a project recorded any of these commits as a version (`ChangeStore.recordedAt`). */
+  changesAt(repoId: string, commits: readonly string[]): { taskId: string; head: string }[] {
+    return this.writer.store.changes.recordedAt(repoId, commits);
   }
 
   byKey(key: string): TaskRecord | undefined {
@@ -576,6 +603,10 @@ export class TaskService {
     return this.writer.store.listByStatus("active");
   }
 
+  liveIdsOn(deviceId: string): string[] {
+    return this.writer.store.liveIdsOn(deviceId);
+  }
+
   listLive(): TaskRecord[] {
     return this.writer.store.listByStatus("open", "active");
   }
@@ -613,6 +644,11 @@ export class TaskService {
   /** Every row holding a computer move, open or closed, oldest first, read without the rest. */
   listWithComputerMove(): TaskRecord[] {
     return this.writer.store.listWithComputerMove();
+  }
+
+  /** What `read` answers from task records, kept until a write (`TaskStore.keptUntilWrite`). */
+  keptUntilWrite<T>(key: string, read: () => T): T {
+    return this.writer.store.keptUntilWrite(key, read);
   }
 
   movingOffComputer(computerId: string): string[] {
@@ -662,6 +698,10 @@ export class TaskService {
     return this.writer.store.heldByLiveWork();
   }
 
+  retentionHolds(candidates: readonly string[]) {
+    return this.writer.store.retentionHolds(candidates);
+  }
+
   /** The closed tasks on this computer whose working copy the record still counts as present. */
   closedPresentOn(deviceId: string): string[] {
     return this.writer.store.closedPresentOn(deviceId);
@@ -705,6 +745,11 @@ export class TaskService {
     return this.writer.store.countFinishedCrewmates(upTo);
   }
 
+  /** `TaskEventStore.startMoves`: the task's typed backlog and start-policy moves after `after`. */
+  startMoves(id: string, after: number): StartMove[] {
+    return this.writer.events.startMoves(id, after);
+  }
+
   /** These rows, oldest first; an unknown id reads as nothing. */
   getMany(ids: readonly string[]): TaskRecord[] {
     return this.writer.store.getMany(ids);
@@ -724,6 +769,29 @@ export class TaskService {
     return this.writer.events.listFor(id);
   }
 
+  /** The task's events of these kinds in timeline order, decoding no other. */
+  eventsOfKinds(id: string, kinds: readonly TaskEvent["kind"][]): TaskEvent[] {
+    return this.writer.events.listOfKinds(id, kinds);
+  }
+
+  /** Whether the task closed at or after `since`, read from its history: opening it again clears `closedAt`. */
+  closedSince(id: string, since: number): boolean {
+    return this.timeline(id).some(
+      ({ at, data }) =>
+        at >= since && (data?.status === "done" || data?.status === "dropped") && !!data.reason,
+    );
+  }
+
+  /** The task's events of `kind` dated inside [since, until], decoding no other. */
+  eventsOfKindBetween(
+    id: string,
+    kind: TaskEvent["kind"],
+    since: number,
+    until: number,
+  ): TaskEvent[] {
+    return this.writer.events.listOfKindBetween(id, kind, since, until);
+  }
+
   /** The task's oldest event of `kind` holding an object under `key` (and text under `textKey`), decoding no other. */
   firstWithObject(
     id: string,
@@ -732,6 +800,11 @@ export class TaskService {
     textKey?: string,
   ): TaskEvent | undefined {
     return this.writer.events.firstWithObject(id, kind, key, textKey);
+  }
+
+  /** The task's newest event of `kind` holding an object under `key`, decoding no other. */
+  latestWithObject(id: string, kind: TaskEvent["kind"], key: string): TaskEvent | undefined {
+    return this.writer.events.latestWithObject(id, kind, key);
   }
 
   /** Whether one of the task's notes holds `value` under `key` in its data, decoding none of its history. */
@@ -773,11 +846,8 @@ export class TaskService {
   }
 
   /** Every report on the task as its typed entry, oldest first (docs/task-record.md). */
-  reportEntries(id: string): ReportEntry[] {
-    return this.writer.events
-      .listFor(id)
-      .filter((event) => event.kind === "report")
-      .map(reportEntryOf);
+  reportEntries(id: string, events: readonly TaskEvent[] = this.timeline(id)): ReportEntry[] {
+    return events.filter((event) => event.kind === "report").map(reportEntryOf);
   }
 
   /** Current and previous reports, the two entries the report sorter compares. */
@@ -916,11 +986,6 @@ export class TaskService {
     return this.writer.events.listFeed(limit);
   }
 
-  /** A blocker clears its wait only when done; a dropped one can never clear. */
-  static blockerCleared(blocker: Pick<TaskRecord, "status">): boolean {
-    return blocker.status === "done";
-  }
-
   isClosed(record: Pick<TaskRecord, "status">): boolean {
     return TaskService.isClosed(record);
   }
@@ -970,7 +1035,7 @@ export class TaskService {
    * reads open rows), so it would strand with no way out.
    */
   static blockerHoldsClose(blocker: Pick<TaskRecord, "status">): boolean {
-    return blocker.status === "open" || blocker.status === "active";
+    return liveBlocker(blocker);
   }
 
   create(input: CreateTaskInput): TaskRecord {
@@ -1133,13 +1198,14 @@ export class TaskService {
       if (parentId === null) {
         if (record.parentId === null) return;
         this.writer.patch(id, { parentId: null, updatedAt: at });
+        const line = saidLine(said("recordMovedNoParent"));
         this.writer.addEvent({
           taskId: id,
           at,
           actor,
           kind: "moved",
-          text: "no longer under a parent",
-          data: { parentId: null, previousParentId: record.parentId },
+          text: line.text,
+          data: { parentId: null, previousParentId: record.parentId, said: line.said },
           feed: false,
         });
         return;
@@ -1169,13 +1235,16 @@ export class TaskService {
         moveIntoProject(this.moves, record, parent.projectId, actor, at, parent.repoId);
       }
       this.writer.patch(id, { parentId, updatedAt: at });
+      const line = saidLine(
+        said("recordMovedUnder", { title: parent.title, key: keyOrId(parent) }),
+      );
       this.writer.addEvent({
         taskId: id,
         at,
         actor,
         kind: "moved",
-        text: `now under "${parent.title}" (${keyOrId(parent)})`,
-        data: { parentId, previousParentId: record.parentId },
+        text: line.text,
+        data: { parentId, previousParentId: record.parentId, said: line.said },
         ref: parentId,
         feed: false,
       });
@@ -1329,15 +1398,17 @@ export class TaskService {
         if ((record.pinnedAt != null) === pinned) return { ok: true, changed: false };
         const at = this.writer.now();
         this.writer.patch(id, { pinnedAt: pinned ? at : null, updatedAt: at });
+        const line = pinActivity(input.actor, pinned);
         this.writer.addEvent({
           taskId: id,
           at,
           actor: input.actor,
           kind: "note",
-          text: pinActivity(input.actor, pinned),
+          text: line.text,
           data: {
             pin: pinned ? "pinned" : "unpinned",
             ...(input.panel ? { panel: input.panel } : {}),
+            said: line.said,
           },
           feed: false,
         });
@@ -1397,11 +1468,14 @@ export class TaskService {
    * A host or watchdog line on the timeline (quiet notices, dispatch
    * failures). Its writer declares what it is: `news` is a row of the
    * record's Activity, anything else bookkeeping, folded under the row it
-   * led to (docs/task-record.md, "What Activity holds").
+   * led to (docs/task-record.md, "What Activity holds"). A line given as a
+   * fact saves its English as the text agents read and the fact as `said`,
+   * which the record words in the reader's language (docs/i18n.md, "Saved
+   * facts"); a line given as words reads as written in every language.
    */
   note(
     id: string,
-    text: string,
+    line: string | Said,
     options: {
       news: boolean;
       actor?: TaskEventActor;
@@ -1415,6 +1489,8 @@ export class TaskService {
     },
   ): void {
     const at = this.writer.now();
+    const saved: { text: string; said?: Said } =
+      typeof line === "string" ? { text: line } : saidLine(line);
     const run = this.writer.write(() => {
       this.writer.patch(id, { updatedAt: at });
       this.writer.addEvent(
@@ -1423,8 +1499,12 @@ export class TaskService {
           at,
           actor: options.actor ?? "host",
           kind: "note",
-          text,
-          data: { ...options.data, news: options.news },
+          text: saved.text,
+          data: {
+            ...options.data,
+            news: options.news,
+            ...(saved.said ? { said: saved.said } : {}),
+          },
           feed: options.feed ?? false,
         },
         options.about,
@@ -1444,10 +1524,29 @@ export class TaskService {
   /**
    * How a close reads the task's time to keep its totals (docs/task-record.md,
    * "A finished task's time, kept"): the read its Timeline tab draws, which
-   * needs owners built after this service.
+   * needs owners built after this service. `ahead` reads the long part of it
+   * a slice at a time, leaving `read` only what was written since; it answers
+   * undefined when nothing is left to read.
    */
-  keepTimeAtClose(read: (record: TaskRecord) => TaskTime): void {
+  keepTimeAtClose(
+    read: (record: TaskRecord) => TaskTime,
+    ahead?: (record: TaskRecord) => Promise<void> | undefined,
+  ): void {
     this.writer.timeAtClose = read;
+    this.aheadOfClose = ahead;
+  }
+
+  /**
+   * Reads ahead what this open task's close will keep (`keepTimeAtClose`);
+   * undefined when a close now would wait for nothing. A read ahead that
+   * fails leaves the whole read to the close, so it never rejects.
+   */
+  readAheadOfClose(id: string): Promise<void> | undefined {
+    const record = this.get(id);
+    if (!record || TaskService.isClosed(record)) return undefined;
+    return this.aheadOfClose?.(record)?.catch((caught: unknown) => {
+      console.warn("[tasks] reading a closing task's sessions ahead failed:", caught);
+    });
   }
 
   /** Close the record (`recordCloses.ts`). */

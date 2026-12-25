@@ -15,6 +15,10 @@ Let the tools, the merge card and a review name the change by its id, and let ev
 
 ## When to use it, and when not
 
+The shared [send step](../src/core/forge/sendMerge.ts) distinguishes a merge, a queue handoff, an unconfirmed send and a refusal.
+The [receipt writer](../src/core/storage/mergeReceipt.ts) compares a host reading with the sent version or live queue handoff and records whether the app made the merge, found it made or lacks evidence of its origin.
+A click identifies who asked, not what landed; the change keeps its receipt across later readings, and a replacement request starts without it.
+
 Use the change whenever a feature needs a fact about a pushed version: a check reading, a verdict, a story, a consent or a receipt.
 Do not put a judgment in it: every value is a fact the host held or was told, and the crew's readiness, flake, settlement and stopping judgments stay in the delivery guidance (`resources/runbooks/delivery`), what each care asks in the care guidance (`resources/runbooks/care`).
 Do not keep a second copy of a version's facts on a card, a feed line or a feature's own row; read the change.

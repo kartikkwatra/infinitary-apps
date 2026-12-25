@@ -236,7 +236,7 @@ test("a crewmate's follow-up is its own task, not a child, and the Firstmate hea
     (mockProvider?.requestBodies() ?? [])
       .filter((body) => body.includes(FIRSTMATE_PERSONA))
       .at(-1) ?? "";
-  expect(latestContext(latest)?.backlog?.projects).toEqual(
+  expect(latestContext(latest)?.backlog).toEqual(
     expect.arrayContaining([expect.objectContaining({ project: "SCR", on_request: 1 })]),
   );
   expect(latestContext(latest)?.crew.map((entry) => entry.task_id)).not.toContain(followup?.id);

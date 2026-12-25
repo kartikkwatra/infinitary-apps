@@ -1,4 +1,4 @@
-import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
+import { needsOwnSettings, opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
 import type { CardAction } from "@shared/cards";
 import type { ComposerNotice } from "@shared/composer";
 import type { JoinOutcome, ThisMac } from "@shared/devices";
@@ -84,7 +84,7 @@ export function changesOffWords(mac: ViewMac): string {
   return m.shellCardSearchWaitForComputer({ mac: mac.name });
 }
 
-/** What this app says of an act only the first mate's own computer's Settings has. */
+/** Where to choose when a pairing cannot show this Settings control in the viewing window. */
 export function fromHomeWords(mac: ViewMac): string {
   return m.viewFromHomeOnly({ mac: mac.name });
 }
@@ -155,13 +155,11 @@ export function browserWaitsForUpdate(thisMac: ThisMac | null): thisMac is ViewM
  * sent, and the card stays on both computers. Null for every other button.
  */
 export function doneThereWords(mac: ViewMac, action: Pick<CardAction, "effect">): string | null {
-  // An act Settings shows only on the first mate's own computer: moving it,
-  // keeping a copy, keeping one of two (docs/view.md). Its Secrets open here
-  // once the first mate there answers them from a view.
   if (
-    action.effect?.kind === "open" &&
-    action.effect.fromHome &&
-    !(action.effect.section === "secrets" && !mac.secretsNeedUpdateThere)
+    needsOwnSettings(action.effect, {
+      move: mac.moveFromView === true,
+      secrets: !mac.secretsNeedUpdateThere,
+    })
   )
     return fromHomeWords(mac);
   if (

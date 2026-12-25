@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-checkout-blobless",
+      "reason": "Each branch check job fetches main's history without file contents, which only shortens how long this repository's own checks take; nothing in the app changes."
+    }
+  ]
+}

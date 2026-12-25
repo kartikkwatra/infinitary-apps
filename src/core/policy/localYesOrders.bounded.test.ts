@@ -38,7 +38,15 @@ import { gateHomeOrder } from "./localYesOrders";
 
 /** The orders the rule names, typed from its words. */
 const SESSION = ["inf:session:open", "inf:session:prompt", "inf:session:steer"];
-const FILES = ["inf:files:list", "inf:files:snapshot", "inf:files:read"];
+const FILES = [
+  "inf:files:list",
+  "inf:files:snapshot",
+  "inf:files:read",
+  // A folder's facts, its bundle and a search for it by name each read that computer's files too.
+  "inf:files:folder",
+  "inf:files:bundle",
+  "inf:files:find",
+];
 const UPDATES = [
   "fm:firstmate:update",
   "fm:firstmate:update-download",

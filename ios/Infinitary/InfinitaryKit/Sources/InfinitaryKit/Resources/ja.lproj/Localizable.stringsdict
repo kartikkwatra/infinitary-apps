@@ -269,6 +269,20 @@
       <string>%1$ld 件が競合</string>
     </dict>
   </dict>
+  <key>batchesPanelPracticeClashesWith</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%2$ld 件が %1$@ と競合</string>
+    </dict>
+  </dict>
   <key>batchesPanelPracticeFits</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -281,6 +295,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%1$ld 件適合</string>
+    </dict>
+  </dict>
+  <key>batchesPanelPracticeMoved</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件が承認後に変更</string>
     </dict>
   </dict>
   <key>batchesPanelPracticeRebuilding</key>
@@ -675,6 +703,20 @@
       <string>%2$@、イベント %3$@。</string>
     </dict>
   </dict>
+  <key>cardContributionUncredited</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld 件のコミットは誰の功績にもなりません。作成者またはコミッターのアドレスがどの人にも結び付いていません</string>
+    </dict>
+  </dict>
   <key>cardFilesAll</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -885,6 +927,48 @@
       <string>ほか%1$ldセクション</string>
     </dict>
   </dict>
+  <key>cardRevisionLineNamedNumbered</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@number@</string>
+    <key>number</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>「%1$@ %2$ld」</string>
+    </dict>
+  </dict>
+  <key>cardRevisionLinkChange</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@number@</string>
+    <key>number</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>変更 %1$ld</string>
+    </dict>
+  </dict>
+  <key>cardRevisionLinkNumbered</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@number@</string>
+    <key>number</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$@ %2$ld</string>
+    </dict>
+  </dict>
   <key>cardRunFinished</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -939,6 +1023,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%1$@ には今すぐ使える保存済みのリセットが %2$ld 回分あり、利用枠を回復できます。</string>
+    </dict>
+  </dict>
+  <key>cardShareAllowanceUnlimited</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>無料リンク：%1$ld件を使用中。件数に上限はありません。</string>
     </dict>
   </dict>
   <key>cardShareDayCount</key>
@@ -1205,6 +1303,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%1$ld 件のプロジェクト</string>
+    </dict>
+  </dict>
+  <key>feedBatchAnswerSendBack</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>保留中の一括プルリクエストから変更を%1$ld件差し戻しました</string>
     </dict>
   </dict>
   <key>feedBatchFormedMany</key>
@@ -2229,6 +2341,20 @@
       <string>%1$ld件作業中</string>
     </dict>
   </dict>
+  <key>projectFilesFaultLongKey</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@limit@</string>
+    <key>limit</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%2$@ の名前が %1$ld 文字を超えています。短い名前なら読み込まれます。</string>
+    </dict>
+  </dict>
   <key>projectSummaryIdle</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2523,6 +2649,20 @@
       <string>%1$ld分前</string>
     </dict>
   </dict>
+  <key>recordCompacted</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>以前の項目%1$ld件を折りたたみました</string>
+    </dict>
+  </dict>
   <key>recordFoldedMore</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2577,6 +2717,160 @@
       <string>ld</string>
       <key>other</key>
       <string>ナレッジ%1$ld件</string>
+    </dict>
+  </dict>
+  <key>recordNoteCrewAnsweringAgain</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>プロバイダーでの試行に%1$ld回失敗したため、もう一度回答しています</string>
+    </dict>
+  </dict>
+  <key>recordNoteCrewLintAtCommit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>コミット時の lint：指摘%1$ld件 - %2$@</string>
+    </dict>
+  </dict>
+  <key>recordNoteCrewQuietSteersUnread</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>未読のメッセージ%1$ld件</string>
+    </dict>
+  </dict>
+  <key>recordNoteHostKeptCommits</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>まだマージされていないコミット%1$ld件</string>
+    </dict>
+  </dict>
+  <key>recordNoteHostKeptCommitsAndEdits</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>まだマージされていないコミット%1$ld件と未コミットの変更</string>
+    </dict>
+  </dict>
+  <key>recordNoteMergeBatchSentBack</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>保留中の一括プルリクエストから変更%1$ld件を差し戻しました：%2$@</string>
+    </dict>
+  </dict>
+  <key>recordNoteMergeBatchSentBackFix</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>保留中の一括プルリクエストから変更%1$ld件を差し戻し、このタスクの変更をその修正として宣言しました：%2$@</string>
+    </dict>
+  </dict>
+  <key>recordNoteTaskLeftoverKeepsHanded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>残しているジョブ%1$ld件を %2$@ に引き継ぎました</string>
+    </dict>
+  </dict>
+  <key>recordNoteTaskLeftoverStopsHanded</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>停止処理%1$ld件を %2$@ に引き継ぎました</string>
+    </dict>
+  </dict>
+  <key>recordNoteTaskLeftoversRemoved</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>残りのファイルを削除しました：乗組員が残した%1$ld件、%2$@</string>
+    </dict>
+  </dict>
+  <key>recordNoteTaskLeftoversRemovedEvidenceAnd</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>残りのファイルを削除しました：証拠フォルダと、乗組員が残したほかの%1$ld件、%2$@</string>
     </dict>
   </dict>
   <key>recordPartsClosedFold</key>
@@ -2731,6 +3025,20 @@
       <string>ld</string>
       <key>other</key>
       <string>ほか%1$ld件。</string>
+    </dict>
+  </dict>
+  <key>refuseNoCardInThisProjectIsPutAside</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>このプロジェクトで脇に置いたカードはありません。ほかのプロジェクトで%1$ld枚を脇に置いています</string>
     </dict>
   </dict>
   <key>secretsAllowShort</key>
@@ -2929,6 +3237,48 @@
       <string>%1$@ · %2$ld件はサインインが必要</string>
     </dict>
   </dict>
+  <key>settingsAutomationCostDay</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>1日に約%1$ld回実行します。何も変わっていなくても、実行のたびに一等航海士の1ターンになります。</string>
+    </dict>
+  </dict>
+  <key>settingsAutomationCostWatch</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%1$ld分ごとに確認し、利用枠は使いません。変化があるたびに一等航海士の1ターンになり、1時間に最大%2$@回です。</string>
+    </dict>
+  </dict>
+  <key>settingsAutomationCostWeek</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>週に約%1$ld回実行します。何も変わっていなくても、実行のたびに一等航海士の1ターンになります。</string>
+    </dict>
+  </dict>
   <key>settingsAutomationRunCatchingUpMissed</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2983,6 +3333,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%1$ld個のタグが当てはまる</string>
+    </dict>
+  </dict>
+  <key>settingsDecisionsModelCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>判断用モデル %1$ld 個</string>
     </dict>
   </dict>
   <key>settingsDevicesCarryAsk</key>
@@ -3053,6 +3417,20 @@
       <string>ld</string>
       <key>other</key>
       <string>%2$@ の%1$ld件のタスクが停止します。そのあと Infinitary が、そちらで準備したものをサインインとともに削除します。</string>
+    </dict>
+  </dict>
+  <key>settingsDevicesSchedulerOffWaiting</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>そこで待っている%1$ld件の実行がすぐに始まります。</string>
     </dict>
   </dict>
   <key>settingsDevicesStandbyCatchingUp</key>
@@ -3851,6 +4229,230 @@
       <string>ld</string>
       <key>other</key>
       <string>ほか%1$ld件のプロジェクト</string>
+    </dict>
+  </dict>
+  <key>shellProjectWaitingElsewhere</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>ほかに%1$ld件があなた待ち</string>
+    </dict>
+  </dict>
+  <key>taskChecksAllowedToFailCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>失敗を許容 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksCancelledCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>キャンセル %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksDidNotStartCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>開始されず %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksErrorCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>エラー %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksFailedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>失敗 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksNeedsDecisionCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>判断が必要 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksNeutralCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>中立 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksOutOfDateCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>最新ではない %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksPassedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>合格 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksRequiredNotReportedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>必須、未報告 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksRunningCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>実行中 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksSkippedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>スキップ %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksTimedOutCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>タイムアウト %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksWaitingInQueueCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>CI のキューで待機中 %1$ld件</string>
+    </dict>
+  </dict>
+  <key>taskChecksWaitingToStartCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>開始待ち %1$ld件</string>
     </dict>
   </dict>
   <key>taskLeftoversEvidenceAnd</key>

@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, realpathSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { access, mkdir } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
 import { git } from "./git";
+import { OPERATION_UNDER_WAY } from "./operationUnderWay";
 
 /**
  * The warm worktree pool (scout fm3000-warm-worktree-pool-s1, captain's
@@ -63,17 +64,6 @@ const KEPT_DIR = "node_modules";
  * of the repository lists it.
  */
 const HANDOVER_REF = "refs/worktree/infinitary/handed-over";
-
-/** The files git keeps in a checkout's own git directory while an operation waits to be finished there. */
-const OPERATION_UNDER_WAY = [
-  "rebase-merge",
-  "rebase-apply",
-  "MERGE_HEAD",
-  "CHERRY_PICK_HEAD",
-  "REVERT_HEAD",
-  "BISECT_LOG",
-  "sequencer",
-];
 
 type IdleSlot = { dir: string; key: string; parkedAt: number };
 
@@ -207,6 +197,11 @@ export class WorktreePool {
       // -x: ignored files go too (build output, .env, reports from the last
       // task); -e keeps every node_modules, at any depth, out of the clean.
       await git(staging, ["clean", "-ffdxq", "-e", KEPT_DIR]);
+      // The next task reads this tree's HEAD log as its own, to tell the
+      // commits it made from the ones it only checked out (`unmergedWork`,
+      // #1600); the task before it already had its work saved. Only this
+      // tree's log goes: a linked worktree's HEAD log is its own.
+      await git(staging, ["reflog", "expire", "--expire=all", "--expire-unreachable=all", "HEAD"]);
       await this.serial(async () => {
         if (!(await isPristineSlot(staging, common))) {
           await this.retire(staging);
@@ -363,6 +358,52 @@ export async function copyToTakeBack(dir: string, repoDir: string): Promise<"poo
     return marked ? "pool" : "new";
   } catch {
     return null;
+  }
+}
+
+/**
+ * Whether a copy of `repoDir`'s repository at `dir` is detached on exactly
+ * the commit `branch` points at, with no git operation waiting to be
+ * finished in it: what a crewmate's own `git checkout <sha>` of its branch's
+ * commit leaves, so checking the branch out again changes no file and loses
+ * no commit. Edits are the caller's to read. False for anything else, a copy
+ * git cannot read included.
+ */
+export async function detachedOnBranch(
+  dir: string,
+  repoDir: string,
+  branch: string,
+): Promise<boolean> {
+  try {
+    if ((await ownCheckout(dir)) !== (await commonDir(repoDir))) return false;
+    if ((await git(dir, ["rev-parse", "--abbrev-ref", "HEAD"])) !== "HEAD") return false;
+    const head = await git(dir, ["rev-parse", "HEAD"]);
+    const tip = await git(repoDir, [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      `refs/heads/${branch}^{commit}`,
+    ]);
+    if (!tip || head !== tip) return false;
+    const operations = await git(dir, [
+      "rev-parse",
+      "--path-format=absolute",
+      ...OPERATION_UNDER_WAY.flatMap((name) => ["--git-path", name]),
+    ]);
+    const found = await Promise.all(
+      operations
+        .split("\n")
+        .filter(Boolean)
+        .map((path) =>
+          access(path).then(
+            () => true,
+            () => false,
+          ),
+        ),
+    );
+    return !found.includes(true);
+  } catch {
+    return false;
   }
 }
 

@@ -801,6 +801,7 @@ struct PhoneCardSide: Equatable {
 }
 
 struct PhoneCardPane: View {
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     let card: PhoneCard
     let session: ReadOnlySession
     /// INF-3460: the row's kept bodies; none for a past card, which stands alone.
@@ -876,6 +877,7 @@ struct PhoneCardPane: View {
     @State var retry = 0
     /// INF-1524: the choice pressed and still on its way, which shows its pending mark.
     @State var pending: String?
+    @State var discardOffer: PhoneSwipeCardVersion?
     @State var photoSelection: [NSItemProvider] = []
     @State var libraryOpen = false
     @State var look = PhonePhotoLook()
@@ -920,6 +922,9 @@ struct PhoneCardPane: View {
     @State var scrollFrame: CGFloat = 0
     /// A scroll that began on the card while the keyboard was up is still moving: dragged, settling, or following the caret.
     @State var bouncesUntilRest = false
+    #if targetEnvironment(simulator)
+    @State var journeyMotion = PhoneCardMotion()
+    #endif
     /// Whether this pane is the shown card at rest, as its body's drawing reads it (`markSeen`).
     @State var atRest = PhoneCardAtRest()
 
@@ -1085,8 +1090,13 @@ struct PhoneCardPane: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            front.modifier(PhoneCardTurn(angle: turnAngle, back: false))
-            if backMounted && hasBack { back.modifier(PhoneCardTurn(angle: turnAngle, back: true)) }
+            PhoneCardFace(pane: self).modifier(PhoneCardTurn(angle: turnAngle, back: false))
+            if backMounted && hasBack { PhoneCardBack(pane: self).modifier(PhoneCardTurn(angle: turnAngle, back: true)) }
+        }
+        // A container identifier can replace the face’s card-frame or card-scroll. Keep the journey marker
+        // beside the face, outside its measurements and out of VoiceOver’s focus order.
+        .overlay {
+            if shown && !voiceOver { journeySignals }
         }
         // INF-3106 direction B: a pull down that starts anywhere on the card, its head included, puts the keyboard away.
         .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { value in
@@ -1127,9 +1137,10 @@ struct PhoneCardPane: View {
         }
         // INF-3460: a body the row kept loaded beside the shown card has drawn already, so a card opened from the count's
         // menu shows drawn and its first drawing never comes to mark it read.
-        .onAppear { connectHost(); readThread(); if let facts = host.facts { showFacts(facts) }; markSeen() }
+        .onAppear { connectHost(); if let facts = host.facts { showFacts(facts) }; markSeen() }
         .onChange(of: host.facts) { _, facts in if let facts { showFacts(facts) } }
-        .onChange(of: session.contact) { _, contact in if contact == "in-reach" { readThread(); markSeen() } }
+        .task(id: card.id) { await session.follow { await readThread() } }
+        .onChange(of: session.contact) { _, contact in if contact == "in-reach" { markSeen() } }
         .onChange(of: phase) { _, phase in if phase == .active { markSeen() } }
         .onChange(of: visible) { _, visible in connectHost(); if visible { markSeen() } }
         // The card's sound stops when the card leaves the front: another card shows, it is answered, or it goes.
@@ -1157,6 +1168,8 @@ struct PhoneCardPane: View {
         .onDisappear { CardSound.shared.stop(card: card.id) }
         // A same-offer answer keeps the drawn body and local drafts, but reports its new released identity.
         .onChange(of: card.currentUpdateID) { _, _ in connectHost(); markSeen() }
+        .onChange(of: shown ? PhoneSwipeCardVersion(card) : nil) { _, _ in discardOffer = nil }
+        .onChange(of: showsBack) { _, _ in discardOffer = nil }
         // INF-1919: a reply that lands while the face shows lights the latest line and never turns the card.
         .onChange(of: card.isPast || session.threads[card.id] != nil, initial: true) { _, read in
             if read && readCount == nil { readCount = messages.count }
@@ -1267,6 +1280,9 @@ struct PhoneCardPane: View {
 
     /// A card's scroller closes the keyboard as a person starts to scroll it, never as the scroller follows the caret.
     func scrolled(_ phase: ScrollPhase) {
+        #if targetEnvironment(simulator)
+        if PhoneCardMotion.enabled { journeyMotion.scrolling = phase != .idle }
+        #endif
         // INF-7482: the pane re-runs its whole body when this changes, 3 to 8 ms at every scroll start and stop, so it
         // is written only when the bounce it holds changes.
         let bounces = Self.bouncesUntilRest(after: phase, keyboardUp: messageContext.keyboardUp, bouncing: bouncesUntilRest)
@@ -1335,15 +1351,15 @@ struct PhoneCardPane: View {
         // rest of the head and the body scroll under it in this one native scroller, the choices at the frame's foot when
         // they fit (shapeFrame). The body's web view never scrolls on its own.
         return VStack(alignment: .leading, spacing: 0) {
-            if barStays { measuredBar }
+            if barStays { PhoneCardBar(pane: self) }
             ScrollViewReader { scroller in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        if !barStays { measuredBar }
-                        headRest
-                        content.padding([.horizontal], PhoneTheme.space4).padding(.bottom, PhoneTheme.space4)
+                        if !barStays { PhoneCardBar(pane: self) }
+                        PhoneCardHeadRest(pane: self)
+                        PhoneCardContent(pane: self).padding([.horizontal], PhoneTheme.space4).padding(.bottom, PhoneTheme.space4)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                        if hasFoot && !pinsFrame { measuredFoot }
+                        if hasFoot && !pinsFrame { PhoneCardFoot(pane: self) }
                         Color.clear.frame(height: 0).id(Self.contentEnd)
                         // INF-3468: the reply, or a text box at the body's foot, sits a little less than the margin above
                         // the end of the card's content, so while a card's box types in a card that runs past its scroller,
@@ -1394,7 +1410,7 @@ struct PhoneCardPane: View {
                     if !pinsFrame { scroller.scrollTo(restsWithChoices ? Self.contentEnd : Self.replyRest, anchor: .bottom) }
                 }
             }
-            if hasFoot && pinsFrame { measuredFoot }
+            if hasFoot && pinsFrame { PhoneCardFoot(pane: self) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .clipShape(shape)
@@ -1463,7 +1479,7 @@ struct PhoneCardPane: View {
                                 onNote: card.isPast ? nil : { note in await revealNote(note) })
                 .frame(maxHeight: threadHeight > 0 ? threadHeight : nil)
             Spacer(minLength: 0)
-            backFoot.fixedSize(horizontal: false, vertical: true)
+            PhoneCardBackFoot(pane: self).fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { backFootHeight = $0 }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1479,9 +1495,9 @@ struct PhoneCardPane: View {
     var backFoot: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             if let problem { Text(problem).foregroundStyle(PhoneTheme.warning) }
-            if takesReply { replyField(.back) }
+            if takesReply { PhoneCardReplyField(pane: self, side: .back) }
             PhoneCarryLine(carry: carry)
-            choiceRow
+            PhoneCardChoices(pane: self, back: true)
         }
         .padding(.horizontal, PhoneTheme.space4).padding(.top, PhoneTheme.space2).padding(.bottom, PhoneTheme.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1712,7 +1728,7 @@ struct PhoneCardPane: View {
                         } catch {}
                     }
                 }.buttonStyle(PhoneChoiceStyle(.primary)).accessibilityIdentifier("answer-done")
-                    .disabled(host.changing || !session.canChange || !footReady)
+                    .disabled(host.changing || !session.canChange || !host.cardReady)
             }
         }
     }

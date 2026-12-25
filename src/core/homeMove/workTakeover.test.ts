@@ -249,7 +249,7 @@ describe("a first mate arriving over a computer's work service", () => {
   );
 
   it(
-    "keeps the part files a display's start left beside its key in the work folder, where the files command refuses them",
+    "sets display key parts aside without letting the files command read them",
     async () => {
       // INF-15970: a start writes its key whole beside the display key and
       // links it into place; one that ended before removing that part file
@@ -270,23 +270,17 @@ describe("a first mate arriving over a computer's work service", () => {
       const own = authority();
       writeFileSync(join(at.workDir, "display.auth.4187.part"), own, { mode: 0o600 });
       await handOver(at);
-      expect(readFileSync(join(at.workDir, "display.auth.4101.part"))).toEqual(live);
-      expect(readFileSync(join(at.workDir, "display.auth.4187.part"))).toEqual(own);
-      expect(
-        readdirSync(join(at.homeData, "moved-away", MOVE, "work")).filter((name) =>
-          name.endsWith(".part"),
-        ),
-      ).toEqual([]);
+      const aside = join(at.homeData, "moved-away", MOVE, "work");
+      expect(readFileSync(join(aside, "display.auth.4101.part"))).toEqual(live);
+      expect(readFileSync(join(aside, "display.auth.4187.part"))).toEqual(own);
+      expect(readdirSync(at.workDir).filter((name) => name.endsWith(".part"))).toEqual([]);
       const files = new FileReach({
         home: at.root,
         protectedPlaces: protectedPlaces({ userData: at.homeData, home: at.root }),
         stagingDir: join(at.root, "file-reach"),
       });
-      const work = await files.answer("inf:files:list", [{ path: at.workDir }]);
-      expect(work.entries.filter((entry) => entry.name.endsWith(".part"))).toEqual([
-        { name: "display.auth.4101.part", kind: "protected" },
-        { name: "display.auth.4187.part", kind: "protected" },
-      ]);
+      for (const name of ["display.auth.4101.part", "display.auth.4187.part"])
+        await expect(files.snapshot(join(aside, name))).rejects.toThrow("never copies");
     },
     TIMEOUT_MS,
   );
@@ -350,10 +344,9 @@ describe("a first mate arriving over a computer's work service", () => {
         protectedPlaces: protectedPlaces({ userData: at.homeData, home: at.root }),
         stagingDir: join(at.root, "file-reach"),
       });
-      const work = await files.answer("inf:files:list", [{ path: at.workDir }]);
-      expect(work.entries.filter((entry) => entry.name === "display.auth")).toEqual([
-        { name: "display.auth", kind: "protected" },
-      ]);
+      await expect(files.snapshot(join(at.workDir, "display.auth"))).rejects.toThrow(
+        "never copies",
+      );
     },
     TIMEOUT_MS,
   );

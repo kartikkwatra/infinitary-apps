@@ -1,3 +1,6 @@
+import { readdir } from "node:fs/promises";
+import { join } from "node:path";
+
 const HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -71,4 +74,36 @@ export class GitCleanups {
       this.running.delete(gitFolder);
     }
   }
+}
+
+/**
+ * Git's own test for too many loose objects (`too_many_loose_objects` in its
+ * `builtin/gc.c`): one of the 256 folders stands for them all, and `limit` is
+ * its `gc.auto`, where 0 or less turns the test off.
+ */
+export async function tooManyLooseObjects(gitFolder: string, limit: number): Promise<boolean> {
+  if (limit <= 0) return false;
+  const names = await readdir(join(gitFolder, "objects", "17")).catch((): string[] => []);
+  return names.filter((name) => /^[0-9a-f]+$/.test(name)).length > Math.ceil(limit / 256);
+}
+
+/**
+ * Packs the loose objects a cleanup that ended well left behind. Git's
+ * automatic cleanup packs only what a branch or a history still names, and
+ * keeps every other loose object for two weeks. Once those alone pass its
+ * limit, each cleanup ends well, changes nothing, and is due again at the
+ * next fetch (INF-17710). Git's own day-long wait for this case is noted only
+ * by a cleanup git itself puts in the background, never by one the app or
+ * `git maintenance` runs. Packing keeps every object: the second command
+ * removes only loose copies a pack holds, and the old ones go when git next
+ * repacks the whole project.
+ */
+export async function packLeftLooseObjects(
+  gitFolder: string,
+  run: (args: string[]) => Promise<string>,
+): Promise<void> {
+  const limit = Number(await run(["config", "--type=int", "--default=6700", "--get", "gc.auto"]));
+  if (!(await tooManyLooseObjects(gitFolder, limit))) return;
+  await run(["maintenance", "run", "--task=loose-objects", "--quiet"]);
+  await run(["prune-packed", "--quiet"]);
 }

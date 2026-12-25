@@ -62,7 +62,7 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
      * is scrolled away.
      */
     private fun kept(card: Listed, what: String, step: String, drawn: BySelector, place: () -> Rect?): List<String> {
-        settled(card)
+        CardNodes.awaitSettled()
         val read = inScroller(card, place) ?: return listOf("$what is not in view before the window is made again\n${dump()}")
         picture("turn-place-$step-0-read")
         val problems = mutableListOf<String>()
@@ -119,14 +119,9 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
             fail("The window was never made again after $why\n${dump()}")
         if (!remakes && !CardNodes.waitUntil(REACH_MS) { device.displayRotation != rotation })
             fail("The screen never turned after $why\n${dump()}")
+        waitForBody(card, REACH_MS)
         waitFor(By.res("card-${card.id}").hasDescendant(drawn), REACH_MS)
-        settled(card)
-    }
-
-    /** Waits until what the card's scroller shows holds still. */
-    private fun settled(card: Listed) {
-        val frame = frame(card) ?: run { fail("The card is gone\n${dump()}"); error("unreachable") }
-        steady(scroller(frame).visibleBounds)
+        CardNodes.awaitSettled()
     }
 
     /** The bounds `place` reads, only while they stand wholly inside the card's scroller. */

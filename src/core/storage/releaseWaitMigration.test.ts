@@ -10,6 +10,7 @@ import { addCardWriterColumns } from "./cardMigrations";
 import { CardStore } from "./cardStore";
 import { openDatabase, RELEASE_WAITS_TO_TAGS_VERSION } from "./db";
 import { InboxStore } from "./inboxStore";
+import { addCardRowEndings } from "./migration-steps/card-row-endings";
 import { type ScheduleRecord, ScheduleStore } from "./scheduleStore";
 import type { TaskDelivery } from "./taskRecords";
 
@@ -30,6 +31,8 @@ describe("moving release waits to tags (INF-7716 Part 3)", () => {
     const dir = tmpUserData();
     const older = openDatabase(dir, RELEASE_WAITS_TO_TAGS_VERSION - 1);
     addCardWriterColumns(older);
+    // Today's card writer saves how a row ended, lent to the older schema the same way.
+    addCardRowEndings(older);
     const tasks = new TaskService({ db: older, now: () => 1_000 });
     seedTask(tasks, { id: "fix", title: "Fix the negative reading", status: "idle" });
     tasks.close("fix", { status: "done", reason: "merged", actor: "host" });

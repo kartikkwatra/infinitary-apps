@@ -9,6 +9,7 @@ import {
   type WorkDeviceVersion,
 } from "../connection/connection";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { STAY_NUMBERS, stampStay } from "./stays";
 
 /**
  * A working copy there confirms the project's approved address before each
@@ -71,6 +72,17 @@ export class WorkDevices {
   private readonly copyLanes = new Map<string, Promise<void>>();
 
   /**
+   * `stayFor` is the stay an order about a task to a computer is about
+   * (`stays.ts`), named on every order to a computer that lists
+   * `stay-numbers.md`; without it, no order names one.
+   */
+  constructor(
+    private readonly options: {
+      stayFor?: (deviceId: string, task: string, landing?: boolean) => number | undefined;
+    } = {},
+  ) {}
+
+  /**
    * The connection listens now: asks go through it and its contacts are
    * heard. Returns the detach, which says every device in reach went.
    */
@@ -116,9 +128,14 @@ export class WorkDevices {
     options?: { anyVersion?: boolean; secret?: boolean },
   ): Promise<unknown> {
     if (!this.link) return Promise.reject(new DeviceOutOfReachError());
+    const stayFor = this.options.stayFor;
+    const named =
+      stayFor && listsChange(this.versions.get(deviceId)?.changes, STAY_NUMBERS)
+        ? stampStay(channel, args, (task, landing) => stayFor(deviceId, task, landing))
+        : args;
     return options
-      ? this.link.ask(deviceId, channel, args, options)
-      : this.link.ask(deviceId, channel, args);
+      ? this.link.ask(deviceId, channel, named, options)
+      : this.link.ask(deviceId, channel, named);
   }
 
   /**
@@ -132,12 +149,14 @@ export class WorkDevices {
    */
   askCopy(
     deviceId: string,
-    order: () => WorkOrderRequest<"inf:session:copy">,
+    order: () =>
+      | WorkOrderRequest<"inf:session:copy">
+      | Promise<WorkOrderRequest<"inf:session:copy">>,
   ): Promise<WorkOrderResponse<"inf:session:copy">> {
     const before = this.copyLanes.get(deviceId) ?? Promise.resolve();
     const run = before.then(
-      () =>
-        this.ask(deviceId, "inf:session:copy", order()) as Promise<
+      async () =>
+        this.ask(deviceId, "inf:session:copy", await order()) as Promise<
           WorkOrderResponse<"inf:session:copy">
         >,
     );

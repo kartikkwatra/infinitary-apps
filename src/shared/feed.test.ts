@@ -249,6 +249,7 @@ describe("whether an event changes Activity", () => {
     },
     { type: "device_left", deviceId: "air", name: "MacBook Air", kind: "mac" },
     { type: "device_ability", deviceId: "air", name: "MacBook Air", ability: "work", on: false },
+    { type: "device_scheduler", deviceId: "air", name: "MacBook Air", on: true },
     { type: "device_reset_removal", deviceId: "air", name: "MacBook Air", outcome: "stayed" },
     { type: "device_signed_in", deviceId: "air", who: "Sam", provider: "Claude" },
     { type: "device_signed_out", deviceId: "air", who: "Sam", provider: "Claude" },

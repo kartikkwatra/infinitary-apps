@@ -1,21 +1,4 @@
 ---
-source:
-  start:
-    "fbd0ab74252b686a"
-  "#the-sections":
-    "08a7ecd211af637e"
-  "#general":
-    "0b527c3fb40bd1dd"
-  "#appearance":
-    "639faa02c09bcb75"
-  "#fonts":
-    "1aabbfb466bd221d"
-  "#language":
-    "37425fed18206a47"
-  "#sound":
-    "ce8c318fad843683"
-  "#runbooks":
-    "c087bb55ce4698c1"
 title: Cài đặt
 description: Mỗi mục của Cài đặt chứa gì, với Chung và Giao diện được giải thích tại đây và một liên kết cho các mục còn lại.
 ---
@@ -60,10 +43,15 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 
 ## Chung {#general}
 
-- **Khởi chạy khi đăng nhập** mở Infinitary khi bạn đăng nhập vào máy tính.
+- **Khởi chạy khi đăng nhập** khởi chạy thuyền phó khi bạn đăng nhập vào máy tính nơi thuyền phó sống.
 - **Hiện trên Dock**, trên máy Mac, ẩn biểu tượng trên Dock khi tắt, còn cửa sổ vẫn giữ nguyên.
 - **Thông báo khi thuyền phó cần tôi** gửi một thông báo nhẹ nhàng cho các quyết định và báo cáo khi cửa sổ đang ở chế độ nền.
   Tùy chọn này chỉ áp dụng cho máy tính của bạn: điện thoại và máy tính bảng theo cài đặt thông báo của riêng chúng.
+- **Hiện thông tin cá nhân** tắt ngay từ đầu, nên email, địa chỉ mạng và khóa hiện thành thanh xám, và bạn có thể chia sẻ, ghi hoặc phát trực tiếp màn hình mà không để lộ chúng.
+  Trỏ vào một thanh để xem nó ẩn gì, rồi bấm vào nó, hoặc nhấn Return trên nó, để hiện; Esc ẩn lại.
+  ⌥⌘S (Ctrl+Alt+S trên Linux và Windows) bật hoặc tắt công tắc.
+  Hình ảnh giữ nguyên như đã vẽ, và những gì thuyền phó và thủy thủ đoàn của bạn đọc không thay đổi.
+  Thông báo và các yêu cầu Touch ID, mật khẩu hay Windows Hello ghi [email đã ẩn] và những chữ tương tự thay vào đó.
 - **Hook** chạy hook Claude Code của riêng bạn trước và sau mỗi lệnh gọi của thủy thủ, như nhau trên các mô hình Claude, Pi và Antigravity.
   Ban đầu mục này tắt; khi bật, nó liệt kê từng hook trong cài đặt người dùng Claude Code của bạn, trong cài đặt `.claude` của các dự án và những hook bạn thêm ở đó, kèm lệnh chính xác và các tệp mà hook chạy.
   Không hook nào chạy cho đến khi bạn nhấn **Bật** của nó, và một hook có thể dừng lệnh gọi hoặc đánh dấu kết quả của nó là thất bại.
@@ -139,7 +127,7 @@ Mỗi mục cho phép chọn phông chữ riêng của Infinitary, **Phông ch�
 
 **Ngôn ngữ** đặt chữ Infinitary hiển thị, và ngôn ngữ thuyền phó và thủy thủ đoàn dùng để viết cho bạn.
 Tiếng Anh là mặc định.
-Các ngôn ngữ khác là tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp, tiếng Đức, tiếng Bồ Đào Nha theo cách viết ở Brazil, tiếng Việt, tiếng Ả Rập, tiếng Nga và tiếng Ba Lan, mỗi ngôn ngữ được gọi bằng chính tên của nó.
+Các ngôn ngữ khác là tiếng Trung giản thể, tiếng Trung phồn thể, tiếng Nhật, tiếng Hàn, tiếng Tây Ban Nha, tiếng Pháp, tiếng Đức, tiếng Bồ Đào Nha theo cách viết ở Brazil, tiếng Việt, tiếng Ả Rập, tiếng Nga, tiếng Ba Lan và tiếng Séc, mỗi ngôn ngữ được gọi bằng chính tên của nó.
 Một số phần của Infinitary vẫn hiện tiếng Anh.
 
 ### Âm thanh {#sound}

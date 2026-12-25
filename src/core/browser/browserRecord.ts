@@ -1,5 +1,6 @@
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
+import type { Said } from "@shared/i18n/said";
 import type {
   TaskBrowserAskKind,
   TaskBrowserControl,
@@ -53,6 +54,7 @@ export type PageEntry = {
   lastUrl?: string;
   /** The page's request for a file that its crewmate has not answered yet. */
   chooser?: HostFileChooser;
+  captainChooser?: HostFileChooser;
 };
 
 /**
@@ -139,6 +141,8 @@ export type Browser = {
    * site's asks"): only there can Chrome show the captain a passkey's prompt.
    */
   here?: boolean;
+  picker?: { deviceId: string; ask: import("./captainFiles").FilePicker };
+  releasePicks?: Set<() => void>;
   /** What a page asks the captain now, while the captain holds it: one ask at a time. */
   asking?: PageAsk;
   /**
@@ -207,7 +211,7 @@ export type Browser = {
  * How the captain handed a browser back to its crewmate: the notice its
  * next answer opens with, the task's timeline line, and its one wake.
  */
-export type HandBack = { notice: string; note: string; returned: BrowserReturned };
+export type HandBack = { notice: string; note: Said; returned: BrowserReturned };
 
 /**
  * What the task browsers' owners share: each of them, such as
@@ -240,7 +244,7 @@ export type BrowsersCore = {
   start(
     taskId: string,
     url: string,
-    opened: string,
+    opened: Said,
     options?: {
       captains?: boolean;
       kept?: boolean;

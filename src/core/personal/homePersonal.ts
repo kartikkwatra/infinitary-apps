@@ -25,12 +25,14 @@ import type { ProjectRunbooks } from "../projectFiles/projectRunbooks";
 import type { Runbooks } from "../runbooks/runbooks";
 import type { SqlService } from "../sql/sqlService";
 import type { AppDatabase } from "../storage/db";
+import type { SettingsStore } from "../storage/settingsStore";
 import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { agreedGrant, type RunbookPanelEntry } from "./framedPanels";
 import { carryPanelInstructions } from "./panelInstructions";
 import { PanelKeptFiles } from "./panelKeptFiles";
 import { PanelMountsHolder } from "./panelMounts";
+import { PanelPresses } from "./panelPresses";
 import { PanelReadFailures } from "./panelReadFailures";
 import { PersonalExtensions } from "./personalExtensions";
 import type { PersonalStore } from "./personalStore";
@@ -71,6 +73,8 @@ export async function startHomePersonal(options: {
     | "userData"
   >;
   db: AppDatabase;
+  /** Where the panels the captain has pressed in are kept (`PanelPresses`). */
+  settings: Pick<SettingsStore, "getPressedPanels" | "setPressedPanels">;
   /** The installed plugins' and panels' saved data. */
   store: PersonalStore;
   repos: Pick<RepoRegistry, "ensurePersonal" | "personal">;
@@ -147,8 +151,7 @@ export async function startHomePersonal(options: {
     ...(host.capture ? { capture: host.capture } : {}),
     captureDirFor: (taskId) => join(paths.crewmatesDir, taskId, "captures"),
     mounts: panelMounts,
-    // The files the captain's own panels keep to show in the app's viewer,
-    // never the app's own sign-ins or keys (docs/personal-panels.md, "Files a panel shows").
+    // Keeping a file for the viewer must not bypass the files command’s closed places.
     keptFiles: new PanelKeptFiles({
       root: paths.panelFilesDir,
       protectedPlaces: protectedPlaces({
@@ -166,6 +169,7 @@ export async function startHomePersonal(options: {
       ...(host.panelProcess ? { spawner: host.panelProcess } : {}),
       stops: new PanelStops(options.db),
     }),
+    presses: new PanelPresses(options.settings),
     askUpdate: (ask) => {
       const repoId = repos.personal()?.id;
       tellFirstmate({

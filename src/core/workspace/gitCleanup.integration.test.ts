@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { APP_GIT_IDENTITY, git, holdCleanups } from "./git";
+import { tooManyLooseObjects } from "./gitCleanup";
 
 // This file chains real git and is not about the utility-QoS clamp (tests/helpers/unclampedQos.ts).
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -27,8 +28,10 @@ vi.mock("../utilityQos", async (importOriginal) =>
 const asked = vi.hoisted((): Promise<void>[] => []);
 
 vi.mock("./gitCleanup", async (importOriginal) => {
-  const { GitCleanups } = await importOriginal<typeof import("./gitCleanup")>();
+  const original = await importOriginal<typeof import("./gitCleanup")>();
+  const { GitCleanups } = original;
   return {
+    ...original,
     GitCleanups: class extends GitCleanups {
       override ask(gitFolder: string): Promise<void> {
         const asking = super.ask(gitFolder);
@@ -239,4 +242,43 @@ it("removes an empty lock a stopped git left days ago, so the cleanup drops old 
     },
     { interval: 50 },
   );
+});
+
+// INF-17710: a project with more unnamed loose objects than git's limit was
+// cleaned up again at every fetch, each time to no effect, for hours.
+it("does not clean up again at the next fetch when only objects nothing names are left loose", async () => {
+  const root = realpathSync(scratchDir("infinitary-cleanup-"));
+  const [origin, project] = [join(root, "origin"), join(root, "project")];
+  byHand(root, "init", "--quiet", "--initial-branch=main", origin);
+  byHand(origin, "commit", "--quiet", "--allow-empty", "-m", "first");
+  byHand(root, "clone", "--quiet", origin, project);
+  byHand(project, "config", "maintenance.strategy", "gc");
+  byHand(project, "config", "gc.auto", "256");
+  // What an amended commit or a dropped stash leaves: 1,500 file versions nothing names.
+  const files = Array.from({ length: 1_500 }, (_, at) => join(root, `version-${at}`));
+  for (const [at, file] of files.entries()) writeFileSync(file, `unnamed ${at}`);
+  const versions = execFileSync("git", ["-C", project, "hash-object", "-w", "--stdin-paths"], {
+    encoding: "utf8",
+    input: files.join("\n"),
+    env: { ...process.env, GIT_TRACE2_EVENT: "0" },
+  })
+    .trim()
+    .split("\n");
+  expect(await tooManyLooseObjects(join(project, ".git"), 256)).toBe(true);
+
+  await fetched(project);
+  await vi.waitFor(() => expect(asked).toHaveLength(1));
+  await Promise.all(asked);
+  const collected = () =>
+    readFileSync(trace, "utf8")
+      .split("\n")
+      .filter((line) => line.includes('"event":"start"') && /"gc","--auto"/.test(line)).length;
+  expect(collected()).toBe(1);
+
+  await fetched(project);
+  await vi.waitFor(() => expect(asked).toHaveLength(2));
+  await Promise.all(asked);
+  expect(collected()).toBe(1);
+  expect(byHand(project, "cat-file", "-p", versions[0] ?? "")).toBe("unnamed 0");
+  expect(byHand(project, "cat-file", "-p", versions[1_499] ?? "")).toBe("unnamed 1499");
 });

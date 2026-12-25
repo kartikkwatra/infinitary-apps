@@ -93,6 +93,17 @@ class PhoneScreensTest : PhoneScreenFixture() {
         picture("join-light")
     }
 
+    /**
+     * A person noted the welcome told them their first mate lives on a Mac. Before joining, the phone cannot know what
+     * kind of computer that is, so the welcome names none; joining by an address reaches Macs and Linux alone, so its
+     * row names those two.
+     */
+    @Test fun joiningNamesNoKindOfComputerThePhoneCannotKnow() {
+        compose.setContent { PhoneLook(dark = false) { JoinScreen(PhoneHome(context, scope, "1.0.0")) } }
+        compose.onNodeWithText("Your first mate lives on your computer. Join it to read your cards and Activity here.").assertIsDisplayed()
+        compose.onNodeWithText("A Mac or Linux computer you sign in to over SSH.").assertIsDisplayed()
+    }
+
     @Test @Config(qualifiers = "+night") fun joiningInDark() {
         compose.setContent { PhoneLook(dark = true) { JoinScreen(PhoneHome(context, scope, "1.0.0")) } }
         compose.onNodeWithText(PhoneMessages.`phoneJoinScanTitle`()).assertIsDisplayed()

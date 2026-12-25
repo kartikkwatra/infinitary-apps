@@ -45,7 +45,7 @@ import {
   spentAttemptOf,
 } from "./hostCards";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
-import type { SeatMoveReason, WakeSeat } from "./noticeWakes";
+import type { SeatMoveReason, SeatMover, WakeSeat } from "./noticeWakes";
 import {
   ALLOWANCE_CHECKING_WORDS,
   allowanceCheckedWords,
@@ -114,8 +114,13 @@ type FirstmateSeatHost = {
     commands: boolean,
   ): ReturnType<typeof buildFirstmateTools>;
   sequences(): ServedSequences;
-  /** A new session read no context of this app's: the next input is complete. */
+  /** What the conversation read is no longer vouched for: the next input is complete. */
   contextChanged(): void;
+  /**
+   * A session opened on this conversation (`seatIdentity`): the same
+   * conversation keeps what it read, and another one reads it all again.
+   */
+  sessionOpened(conversation: string): void;
   onSessionEvent(event: SessionEvent): void;
   /** One delivery attempt of the first mate's inbox lane. */
   drain(): Promise<void>;
@@ -171,11 +176,12 @@ export class FirstmateSeat {
   /** The attached seat: its session's identity on the digest, provider and model. */
   boundSeat: { identity: string; provider: string; model: string } | undefined;
   /**
-   * A move the captain chose, waiting for the attachment that carries it
-   * out: that attachment's first turn gets the `seat-moved` wake.
+   * A move waiting for the attachment that carries it out: that
+   * attachment's first turn gets the `seat-moved` wake, which says who
+   * chose it.
    */
   private pendingMove:
-    | { from: WakeSeat; fromIdentity: string | undefined; reason?: SeatMoveReason }
+    | { from: WakeSeat; fromIdentity: string | undefined; by: SeatMover; reason?: SeatMoveReason }
     | undefined;
 
   constructor(
@@ -220,6 +226,18 @@ export class FirstmateSeat {
     this.unsubscribe = undefined;
     this.session?.dispose();
     this.session = undefined;
+  }
+
+  /**
+   * Let go of the session and wait for its last write, so a pass can rewrite
+   * the files this conversation reopens from. What it read is no longer
+   * vouched for then, so the next input is complete.
+   */
+  async releaseForRewrite(): Promise<void> {
+    const session = this.session;
+    this.detach();
+    this.host.contextChanged();
+    await session?.closed().catch(() => {});
   }
 
   /**
@@ -429,9 +447,11 @@ export class FirstmateSeat {
       session.dispose();
       throw new Error(QUIT_STOPPED_ATTACH);
     }
-    // A session opened here - new, resumed or replaced - has read no
-    // context this app can vouch for: its next input is complete.
-    this.host.contextChanged();
+    // A session resumed on the conversation the delivery view was read in
+    // keeps that view; a new id (a fresh start, a move, a context recovery,
+    // a client with no transcript) reads the whole context again, and a
+    // renewal below resets it too.
+    this.host.sessionOpened(seatIdentity(binding.backend, session.sessionId));
     writer = session;
     this.rememberResume(session);
     this.unsubscribe = session.subscribe((event) => this.host.onSessionEvent(event));
@@ -479,7 +499,8 @@ export class FirstmateSeat {
     this.pendingMove = {
       from: { provider: this.providerNameOf(left.provider), model: left.id },
       fromIdentity: seatIdentity(backend, fromId),
-      reason: "unavailable",
+      by: "app",
+      reason: "crew_only",
     };
     this.options.supervisor.cards.hostCards.raiseHostCard(
       firstmateCrewOnlyCard({ provider: this.providerNameOf(left.provider), model: name(model) }),
@@ -504,6 +525,7 @@ export class FirstmateSeat {
     this.rememberResume(session);
     this.noteRenewal(renewal, backend, seat);
     const renewed = { ...seat, identity: seatIdentity(backend, session.sessionId) };
+    this.host.sessionOpened(renewed.identity);
     this.boundSeat = renewed;
     this.announceMove(renewed);
   }
@@ -530,17 +552,18 @@ export class FirstmateSeat {
     this.pendingMove ??= {
       from: { provider: this.providerNameOf(from.provider), model: from.model },
       fromIdentity: seatIdentity(backend, renewal.from),
+      by: "app",
       reason: "instructions",
     };
   }
 
   /**
-   * The attachment that carries out the captain's move (W1 S9): its first
-   * turn gets the typed `seat-moved` wake - and, when the move changed
-   * sessions, the bounded digest of the turns this session has not seen
-   * (the owner's Q4 b, `seatDigest.ts`) - and the feed says where
-   * Firstmate went. The context block every turn carries is the host's
-   * truth either way.
+   * The attachment that carries out a move, the captain's (W1 S9) or the
+   * app's own: its first turn gets the typed `seat-moved` wake - and, when
+   * the move changed sessions, the bounded digest of the turns this session
+   * has not seen (the owner's Q4 b, `seatDigest.ts`) - and the feed says
+   * where Firstmate went. The context block every turn carries is the
+   * host's truth either way.
    */
   private announceMove(seat: { identity: string; provider: string; model: string }): void {
     const move = this.pendingMove;
@@ -555,6 +578,7 @@ export class FirstmateSeat {
           kind: "seat-moved",
           from: move.from,
           to,
+          by: move.by,
           ...(move.reason ? { reason: move.reason } : {}),
           carried,
           recent: carried
@@ -569,6 +593,16 @@ export class FirstmateSeat {
       type: "firstmate_note",
       ...saidLine(seatMovedSaid(to, { reason: move.reason, carried })),
     });
+  }
+
+  /**
+   * The app's own move can still wait here when its account could not
+   * attach. A captain who then picks where the seat goes chose the move, so
+   * the wake must not say the app did; why the seat left stays as it was.
+   * An attach already in flight still opens where the app chose.
+   */
+  private captainChoseWaitingMove(): void {
+    if (this.pendingMove && !this.creating) this.pendingMove.by = "captain";
   }
 
   private providerNameOf(providerId: string): string {
@@ -681,8 +715,10 @@ export class FirstmateSeat {
       this.pendingMove = {
         from: { provider: this.providerNameOf(seat.provider), model: seat.model },
         fromIdentity: seat.identity,
+        by: "captain",
       };
     }
+    this.captainChoseWaitingMove();
     this.options.settings.setFirstmateBinding(model, accountId ?? null);
     // The captain chose the seat outright: a pending way back is moot.
     if (this.options.settings.getFirstmateMovedFrom()) {
@@ -1334,9 +1370,11 @@ export class FirstmateSeat {
           model: this.boundSeat.model,
         },
         fromIdentity: this.boundSeat.identity,
+        by: "captain",
         ...(pause ? { reason: pause.class } : {}),
       };
     }
+    this.captainChoseWaitingMove();
     this.paused = undefined;
     this.options.supervisor.cards.hostCards.withdrawFirstmatePauseCards("moved");
     this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_MOVE_BACK_CARD_ID, "moved");

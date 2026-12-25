@@ -467,6 +467,7 @@ test("a crewmate asks the captain to sign in, and he takes its browser, signs in
       );
       await shoot(page.locator(SHOWN_ENTRY), "card-back-with-answer-dark.png");
       await taskKeyPart(cardRegion.locator("[data-card-key] [data-task-key]"), "number").click();
+      await expectRecordBody(page);
       await taskFact(recordCard(page), "browser").locator("[data-browser-open]").click();
       await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "captain");
       await expect(view(page, task.id).locator("[data-browser-request]")).toContainText(

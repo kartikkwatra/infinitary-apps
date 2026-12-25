@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { createServer, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import { hostOfSignInKey } from "@shared/forgeAccounts";
 import type { ValidationForgeWrite } from "@shared/liveValidation";
 import type { ForgeWriteAsk } from "@shared/writeAsk";
 import { vi } from "vitest";
@@ -422,6 +423,8 @@ export async function fixture(
     /** Someone else dispatches the same workflow on the same ref with each dispatch. */
     raceDispatch?: boolean;
     watchRun?: (taskId: string, runId: number) => string;
+    /** The host's number for the account each sign-in key holds (`accountOfSignIn`). */
+    accountOfSignIn?: (key: string) => string | undefined;
     /** The project directions a named yes is checked against (`keptYeses`). */
     directions?: Pick<StandingDirections, "standing">;
     beforeValidationWrite?: (
@@ -711,6 +714,27 @@ export async function fixture(
     branch: "fm/task-operation",
     shape: { kind: "unclear", deliverable: "operation" },
   });
+  // The two kinds of task whose crewmate has no github_read or github_write (`holdsGithubPair`).
+  seedTask(tasks, {
+    id: "task-folder-repair",
+    title: "Bring the project's folder up to date",
+    status: "idle",
+    repoId: "repo-1",
+    shape: { kind: "unclear", in_place: { cause: "fetch-failed" } },
+  });
+  seedProject(db, {
+    id: "repo-personal",
+    name: "workspace",
+    path: join(dir, "workspace"),
+    kind: "personal",
+    addedAt: 2,
+  });
+  seedTask(tasks, {
+    id: "task-personal",
+    title: "Tidy the notes",
+    status: "idle",
+    repoId: "repo-personal",
+  });
   // The check reading arms the watch only once the rerun reads as running.
   let readings = 0;
   const readChecks = vi.fn(async () => {
@@ -726,17 +750,22 @@ export async function fixture(
     tasks,
     repos,
     forgeFor: () => forge,
-    accountForge: (host = "github.com") =>
-      new GitHubForge(
-        { kind: "github", host, dir: "" },
+    accountForge: (signIn = "github.com") => {
+      const account = new GitHubForge(
+        { kind: "github", host: hostOfSignInKey(signIn), dir: "" },
         {
           apiBaseUrl: base,
           token: async () => "gho_fixture_owned_by_app",
         },
-      ),
+      );
+      // As the home's forges name the account that sends (`createHomeForges`).
+      Object.assign(account, { signInKey: () => signIn });
+      return account;
+    },
     readChecks,
     beforeValidationWrite: options.beforeValidationWrite,
     ...(options.watchRun ? { watchRun: options.watchRun } : {}),
+    ...(options.accountOfSignIn ? { accountOfSignIn: options.accountOfSignIn } : {}),
     ...(options.directions ? { directions: options.directions } : {}),
     now: () => 1234,
     sleep: async () => {},

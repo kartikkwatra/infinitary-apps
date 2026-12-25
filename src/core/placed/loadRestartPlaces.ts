@@ -4,7 +4,7 @@ import { type LoadDemand, loadDemandSchema } from "@shared/load";
 import { z } from "zod";
 import type { Held } from "./loadRunCalls";
 
-/** Where the line saves the places of waiting runs an app restart ended, beside `holds.json`. */
+/** Where the line saves the places of runs an app restart ended, beside `holds.json`. */
 export const RESTART_PLACES_FILE = "restart-places.json";
 /**
  * How long after the app opens a place an app restart ended waits for its
@@ -30,7 +30,7 @@ const restartPlaceSchema = z.object({
 export type RestartPlace = z.infer<typeof restartPlaceSchema>;
 
 /**
- * The places of waiting runs whose wrapper an app restart ended (docs/heavy-runs.md,
+ * The places of waiting and running runs an app restart ended (docs/heavy-runs.md,
  * "A whole group's lifetime"). Kept apart from `holds.json`, whose shape older
  * code reads, so a version without them restores the holds as before and
  * leaves this file alone. Each place goes when its task's claim takes it,
@@ -54,6 +54,11 @@ export class RestartPlaces {
     this.places = saved.map((place) => ({ ...place, until: opened + RESTART_PLACE_MS }));
     this.prune(opened);
     if (saved.length) this.save();
+  }
+
+  /** Whether any place is kept, as read at this open. */
+  any(): boolean {
+    return this.places.length > 0;
   }
 
   /**

@@ -10,6 +10,7 @@ import type { RepoView } from "@shared/repos";
 import { Batches, type BatchesOptions } from "../batches/batches";
 import { StalledBatches } from "../batches/stalled";
 import type { WorkflowRun } from "../forge";
+import { currentRequest } from "../session/requestLimit";
 import { answerAsks } from "../storage/decisionStore";
 import type { InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, TaskRecord } from "../storage/taskRecords";
@@ -149,6 +150,11 @@ export function createOwnBatches(owners: {
     repos: owners.repos,
     forgeFor,
     now: owners.ticker.now,
+    request: currentRequest,
+    // A pass asks the merge question for every approved change, and each answer reads the
+    // project, whose row holds the whole batch, and its standing directions: one projection
+    // reads each once for the pass.
+    readApprovals: (read) => tasks.readProjection(read),
     approved: (taskId, head, repo) => {
       const kept = approval(taskId, head);
       const record = tasks.get(taskId);
@@ -456,7 +462,7 @@ export function createOwnBatches(owners: {
           facts: { ...facts, fix: target?.key || taskId },
         });
     },
-    repairRefused: ({ repo, open, kind, taskId, head, reason, cause, base, trial }) => {
+    repairRefused: ({ repo, open, kind, taskId, head, reason, cause, base, trial, repairOnly }) => {
       const label =
         open.number === undefined
           ? undefined
@@ -479,7 +485,8 @@ export function createOwnBatches(owners: {
         ...(trial ? { trial } : {}),
       };
       const target = tasks.get(taskId);
-      if (target && !TaskService.isClosed(target)) owners.inbox.enqueue(taskId, { facts });
+      if (!repairOnly && target && !TaskService.isClosed(target))
+        owners.inbox.enqueue(taskId, { facts });
       const repair = open.repair ? tasks.get(open.repair) : undefined;
       if (repair && repair.id !== taskId && !TaskService.isClosed(repair))
         owners.inbox.enqueue(repair.id, {
@@ -579,7 +586,7 @@ export function createOwnBatches(owners: {
       ),
     note: owners.note,
     ...(owners.checksRead ? { checksRead: owners.checksRead } : {}),
-    taskNote: (taskId, text) => tasks.note(taskId, text, { news: true }),
+    taskNote: (taskId, line) => tasks.note(taskId, line, { news: true }),
     ...owners.git,
   });
   owners.ticker.register("batches", TICK_PERIOD_MS, () => batches.sweep());

@@ -1,11 +1,9 @@
 package com.getinfinitary.app
 
-import android.annotation.SuppressLint
 import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.view.accessibility.AccessibilityManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -63,7 +61,6 @@ import java.security.SecureRandom
  * `app-frame://<host>/`: a System WebView frame at a custom scheme runs no module script, since a module needs CORS,
  * which only http and https carry. The page is told the site (`site`) and maps the panel's own addresses there.
  */
-@SuppressLint("SetJavaScriptEnabled")
 class PanelPage(
     panel: PhonePanel,
     card: PhonePanelCardEntry? = null,
@@ -127,6 +124,8 @@ class PanelPage(
     private var reloaded = false
     /** The granted settings its page was mounted with; a change of grant mounts it again. Null before its first load. */
     private var granted: List<String>? = null
+    /** The captain's tap went to the computer as the panel's press, once a page; a send that failed lets the next tap send it. */
+    private var pressSent = false
 
     /** The panel's one view for this generation: made the first time it is asked for, then the same view. */
     fun makeView(context: Context, dark: Boolean, colorTheme: JsonElement, textScale: Double): WebView {
@@ -137,42 +136,18 @@ class PanelPage(
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { "This System WebView cannot host a panel" }
         val served = Assets(context, mount)
         assets = served
-        val web = PressWebView(context)
-        web.settings.javaScriptEnabled = true
-        web.settings.allowFileAccess = false
-        web.settings.allowContentAccess = false
-        web.settings.domStorageEnabled = false
-        web.settings.setSupportZoom(false)
-        web.settings.builtInZoomControls = false
-        web.settings.setGeolocationEnabled(false)
-        web.settings.mediaPlaybackRequiresUserGesture = true
-        web.settings.setSupportMultipleWindows(false)
-        // The page sizes its text from textScale alone; WebView would otherwise multiply it by the font scale again.
-        web.settings.textZoom = 100
-        web.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        // The frost redraws the screen under each floating surface in an offscreen layer. Android's GL renderer draws a
-        // WebView it meets there through a scratch surface the size of the WebView's part inside that layer, and ends the
-        // app in its render thread when that part is empty, as for a panel in the wide sidebar clear of the Settings
-        // button. A page on a layer of its own is copied instead, as a card body is from its card's rounded corners; a
-        // page too tall for any layer turns the frost off (PhoneGpu).
-        web.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
-        // The column's scroller is the only one: a content panel is as tall as it draws, a fill panel scrolls inside itself.
-        web.isVerticalScrollBarEnabled = false
-        web.isHorizontalScrollBarEnabled = false
-        web.overScrollMode = WebView.OVER_SCROLL_NEVER
+        val web = PressWebView(context, ownLayer = true)
+        // A panel the captain has pressed in before may start sound on its page with no tap, as the desktop hands such a
+        // panel's frame the window's press (docs/live-prototype-security.md, "Sound"). The rule is set only as the view is
+        // made, as on the iPhone, whose WebKit reads it only then: a press counts from the panel's next page on.
+        web.settings.mediaPlaybackRequiresUserGesture = !panel.playsUntapped(card != null)
+        web.onLift = ::tapped
         web.webViewClient = Client(served)
         WebViewCompat.addWebMessageListener(web, BRIDGE, setOf(ORIGIN)) { source, message, _, isMainFrame, reply ->
             // The sandboxed frame never reaches native code, even if a WebView gave it the listener.
             if (isMainFrame && source === view) receive(message, reply)
         }
         view = web
-        // Chromium's Android accessibility (System WebView 133 among others) remembers which nodes it shows as leaves by
-        // their memory address, and forgets only when a node's children change in a WebView whose accessibility has
-        // started. A page first asked about only once it has loaded and drawn, as a panel card's page often is when Home
-        // makes it again, could take a closed page's "a leaf, no children" answer for its frame: the panel's buttons stand
-        // drawn, but TalkBack and the journeys read only the frame's title. Started before the page loads, the load's own
-        // changes clear those answers, as a card body's do (CardBody).
-        if (context.getSystemService(AccessibilityManager::class.java)?.isEnabled == true) web.getAccessibilityNodeProvider()
         load()
         return web
     }
@@ -200,6 +175,7 @@ class PanelPage(
                 assets?.serve(library.files, files.files)
                 val fields = mutableMapOf<String, JsonElement>(
                     "mount" to JsonPrimitive(mount),
+                    "language" to JsonPrimitive(view?.context?.getString(R.string.catalog_language) ?: return@launch),
                     "site" to JsonPrimitive(SITE),
                     "panel" to PhoneJson.obj(
                         "id" to JsonPrimitive(panel.id), "source" to JsonPrimitive(panel.filesSource), "title" to JsonPrimitive(panel.title),
@@ -291,6 +267,24 @@ class PanelPage(
     /** The finger on the panel moved with the column's scroller: the page leaves that press alone. */
     fun pressMoved() {
         if (stand == Stand.Drawn) call("window.phonePanel?.pressMoved()")
+    }
+
+    /**
+     * The captain tapped the panel's page: the panel's first tap goes to the computer, which keeps it as the panel's press
+     * (`inf:plugins:pressed`) and serves it on the panel's entry, so its later pages are drawn with sound.
+     */
+    private fun tapped() {
+        if (stand != Stand.Drawn || pressSent || !panel.sendsPress(card != null, session.keepsPanelPresses)) return
+        pressSent = true
+        val id = panel.id
+        scope.launch {
+            try { session.panelAsk(PhonePanelRequest.`pluginsPressed`, listOf(JsonPrimitive(id))) } catch (error: CancellationException) {
+                pressSent = false
+                throw error
+            } catch (error: Exception) {
+                pressSent = false
+            }
+        }
     }
 
     /** The device's font scale: a page not yet mounted takes it with its mount, and a shown one redraws at it in place. */

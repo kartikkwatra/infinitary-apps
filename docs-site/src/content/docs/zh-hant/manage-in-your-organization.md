@@ -1,77 +1,4 @@
 ---
-source:
-  start:
-    "996347c04e756ac3"
-  "#what-you-can-turn-off":
-    "8ee3f598bb8cade7"
-  "#allow-only-some-kinds-of-remote-connection":
-    "b459c032b5882e9b"
-  "#ask-the-person-before-another-device-drives-a-computer":
-    "afd182ab4ca0e4e3"
-  "#approval-modes-and-automatic-review":
-    "74c2ed780ebd2606"
-  "#the-reviewers-rules":
-    "e5a1fb566fedc593"
-  "#run-your-organizations-hooks":
-    "74aa58461781c436"
-  "#allow-only-some-mcp-servers":
-    "43eda37d3572713d"
-  "#the-addresses-of-infinitarys-own-mcp-connections":
-    "4c5abda72eb12768"
-  "#mcp-servers-on-this-computer":
-    "eadece9f0b8894eb"
-  "#turn-off-skills-and-the-persons-own-resources":
-    "5fe18e9916fc6466"
-  "#limit-what-the-crews-browser-opens":
-    "f66158fa7677477e"
-  "#keep-sign-ins-to-your-organizations-accounts":
-    "e0c30b9396bd948f"
-  "#allow-runbooks-and-panels-only-from-places-you-choose":
-    "b9786bafc9b58378"
-  "#download-the-samples":
-    "08f91a2323145966"
-  "#where-the-policy-lives":
-    "02e77818291fbab3"
-  "#on-a-mac":
-    "645ff194b2de3ae1"
-  "#on-windows":
-    "c23dbab501f94316"
-  "#on-linux-or-as-a-file-on-any-computer":
-    "eaa7155044bb5e4b"
-  "#the-strictest-value-wins":
-    "1318ffac50392861"
-  "#serve-the-policy-from-your-own-address":
-    "ee0604c45b0b09a0"
-  "#what-the-address-answers":
-    "4d92d93e26ab946a"
-  "#how-each-computer-reads-it":
-    "191d5d4a4676b70b"
-  "#what-people-see-on-a-managed-computer":
-    "bcfe0124791f5e50"
-  "#what-the-keys-leave-out":
-    "cd605f70e0780c4b"
-  "#send-usage-errors-and-an-audit-log-to-your-collector":
-    "f8a79c67f5187092"
-  "#the-managed-settings-file":
-    "79c91f2078ffd095"
-  "#keep-the-collectors-token-out-of-the-file":
-    "3e2e6bce455f7caa"
-  "#what-arrives":
-    "89c997088b75a360"
-  "#the-audit-events":
-    "4fdab5b94a3bacad"
-  "#forward-audit-events-to-your-siem":
-    "abc321695ed3b305"
-  "#notice-a-computer-that-stops-reporting":
-    "bab1f76afa9a90de"
-  "#what-the-audit-log-leaves-out":
-    "b8c39dcd133b423f"
-  "#infinitary-is-its-own-harness":
-    "d9d106eb6360d399"
-  "#carry-over-a-claude-code-or-codex-policy":
-    "574e2da20251fd52"
-  "#what-claude-code-and-antigravity-still-enforce":
-    "f7acfe4a30d37eb2"
 title: 在你的組織中管理 Infinitary
 description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原則或原則檔案，在你管理的電腦上關閉船員的瀏覽器、遠端存取、診斷，以及個人自己的用量回報，限制船員的瀏覽器開啟的網站和登入的帳號，在其他裝置操作某台電腦之前先取得許可，限制船員自行處理的範圍，在船員的每項操作之前執行你自己的 Hook，限制船員連線的 MCP 伺服器、讀取的技能以及作業手冊和面板的來源，並把用量、錯誤和稽核日誌傳送到你自己的收集器。
 ---
@@ -132,6 +59,7 @@ description: 給管理員看的。透過 Mac 設定描述檔、Windows 群組原
 - 另一台電腦上的視窗，或手機、平板，操作住在那裡的大副。
 
 那個人可以在那台電腦的 Infinitary 視窗中回答，也可以在有 **允許** 和 **暫時不要** 的系統通知中回答；在沒有螢幕的電腦上，則在終端機中用 `work allow` 和 `work end` 回答。
+若要允許視窗或手機控制沒有螢幕的大副，請在大副電腦的終端機中執行 `infinitary allow`。
 船員啟動的程式無法回答。
 許可會寫明提出請求的裝置，持續 8 小時，除非那個人提前在設定中或用 `work end` 結束它。
 更新每次都會詢問，並寫明那裡的版本和將要更新到的版本。

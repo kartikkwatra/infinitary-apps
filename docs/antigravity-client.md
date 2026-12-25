@@ -80,7 +80,7 @@ Every turn it sorts those items largest first, ties by name, and cuts them until
 Nothing in the protocol names the budget or the cut: this was read from the 1.5.23 program and its own records (issue #324).
 So the server lists each schema bare, and the instructions carry every field description it leaves out, tool by tool (`agyFieldGuide`), since most of a schema's weight is its field descriptions.
 Every session runs the program in a folder of the app's own, so the person's own Antigravity skills and servers never share the budget ("Instructions").
-A crewmate, in alpha and release builds, is served most of the app's tools as commands in its shell, outside the budget, so only the few tools it is still served whole share it with a project's own skills; the first mate is served commands only in alpha builds (`docs/axi-commands.md`, "The switch").
+A crewmate, in alpha and release builds, is served most of the app's tools as commands in its shell, outside the budget, so only the few tools it is still served whole share it with a project's own skills (`docs/axi-commands.md`, "The switch"); Antigravity seats no first mate.
 `tests/antigravity-tool-budget.test.ts` holds each list, as the server serves it, to 17,000 or less, so what the program still loads, such as a project's own Antigravity skills, keeps room; a tool that grows past it fails there before it ships.
 Two checks fail loud rather than run without a tool:
 

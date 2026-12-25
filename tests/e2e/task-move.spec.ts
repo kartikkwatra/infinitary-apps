@@ -18,7 +18,7 @@ import { NOTICE_WORDS } from "../../src/core/orchestrator/noticeWakes";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import { MOVING_KEEPS_PLACE } from "../../src/core/placed/loadLine";
-import { HERE } from "../../src/shared/deviceNames";
+import { HERE, HOME } from "../../src/shared/deviceNames";
 import { deviceLabel } from "../../src/shared/devices";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
@@ -46,7 +46,12 @@ import { seedQuotaFixture } from "./quotaFixtures";
 import { expandDock, nowRow, recordBar, recordCard } from "./rails";
 import { readSavedData } from "./savedData";
 import { HELD_MOVE_TURN_MARKER, heldMoveTurn } from "./scenarios/heldMoveTurn";
-import { LOAD_RUN_DEMAND, LOAD_RUN_READY, LOAD_RUN_RELEASE } from "./scenarios/loadRun";
+import {
+  homeSchedulerOn,
+  LOAD_RUN_DEMAND,
+  LOAD_RUN_READY,
+  LOAD_RUN_RELEASE,
+} from "./scenarios/loadRun";
 import {
   MOVED_RUN_HOLD,
   MOVED_RUN_MARKER,
@@ -228,10 +233,13 @@ async function started(page: Page, title: string): Promise<{ key: string; id: st
   return { key: task.key, id: task.id };
 }
 
-/** Whether the stand-in served a moved crewmate's own turn on `computer`: the restart words, then the carry-on line. */
-function carriedOn(app: LaunchedApp, computer: string): boolean {
+/**
+ * Whether the stand-in served a moved crewmate's own turn on `computer`, moved off `left`:
+ * the restart words, then the carry-on line.
+ */
+function carriedOn(app: LaunchedApp, computer: string, left: { on: string; home?: true }): boolean {
   const [moved = ""] = crewmateRestartText({
-    restart: { from: "earlier", changed: "computer", to: computer },
+    restart: { from: "earlier", changed: "computer", to: computer, left },
     taskKey: "",
   }).split("\n\n");
   return (app.mockProvider?.requestBodies() ?? []).some((body) => {
@@ -346,7 +354,9 @@ test("a started task moves to another computer and back from its record, by keys
   // INF-14952 part A, the captain: "moving a task should not break continuity
   // of anything". With nothing sent to it, its crewmate there goes on at once.
   await test.step("its crewmate goes on there at once, told it moved", async () => {
-    await expect.poll(() => carriedOn(app, MINI), { timeout: 60_000 }).toBe(true);
+    await expect
+      .poll(() => carriedOn(app, MINI, { on: HOME.the, home: true }), { timeout: 60_000 })
+      .toBe(true);
   });
 
   // The plan's return move: a computer the task ran on before takes it back
@@ -381,7 +391,9 @@ test("a started task moves to another computer and back from its record, by keys
     expect(detail.events.map((event) => event.text)).toContain(
       `the captain moved it from ${MINI} to ${HERE.this}; it keeps its key, branch, working copy and files`,
     );
-    await expect.poll(() => carriedOn(app, HERE.this), { timeout: 60_000 }).toBe(true);
+    await expect
+      .poll(() => carriedOn(app, HERE.this, { on: MINI }), { timeout: 60_000 })
+      .toBe(true);
     expect(await moveFeedLines(page, key)).toEqual([]);
   });
 });
@@ -1043,8 +1055,9 @@ const servedWords = (app: LaunchedApp, words: string): number =>
     return results.length === 0 && user.includes(words);
   }).length;
 
-/** The first mate's own memory reading fails until `restore`, so its line keeps runs waiting. */
+/** With its scheduler on, the first mate's own memory reading fails until `restore`, so its line keeps runs waiting. */
 async function failHomeReading(app: LaunchedApp) {
+  await homeSchedulerOn(app.page);
   await app.app.evaluate(() => {
     const kept = globalThis as typeof globalThis & {
       keptMemory?: typeof process.getSystemMemoryInfo;

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "move-checks-before-it-starts",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task moves only once the other computer can take it",
+      "body": "Before a started task moves to another computer, that computer now checks that it can take the work: room on its disk, the task's branch and folder free there, the project reachable, and an account that serves the task's model with allowance left. If it cannot, the task stays where it is with its crewmate's work untouched, and the move says why and what lets it go. Before, such a move found out only when the work arrived, after the crewmate had already stopped.",
+      "noPicture": "No view changes: the reason appears in the move's existing answer and in the task's Activity.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

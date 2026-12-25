@@ -18,7 +18,13 @@ import {
 } from "@shared/deviceUpdateNudge";
 import type { FmEvent } from "@shared/events";
 import { forgeSignInCardId } from "@shared/forges";
-import { AUTOMATIC_COMPUTER, AUTOMATIC_WORD, UNCOMPARED_WAIT } from "@shared/placement";
+import { inLanguage } from "@shared/i18n/current";
+import {
+  AUTOMATIC_COMPUTER,
+  AUTOMATIC_WORD,
+  placementSnapshotSchema,
+  UNCOMPARED_WAIT,
+} from "@shared/placement";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerSignIns, signInPlace } from "@shared/signIns";
 import { RUNS_ON_SOURCE_WORDS } from "@shared/taskPolicies";
@@ -387,6 +393,51 @@ describe("where a task runs", () => {
       source: "task",
       reason: "Your first mate chooses a computer when this task starts. It stays there.",
     });
+  });
+
+  // INF-16993: Details' Computer choice named the first mate's own computer
+  // by its placement row's English name, "This computer", whatever language
+  // the person chose.
+  it("says in Details that Automatic chose this computer, in the person's chosen language", () => {
+    const { machines } = oneComputer();
+    const { supervisor, tasks } = setup(fakeCrewmate(), {
+      automatic: { choose: async () => undefined },
+      machines,
+    });
+    seedTask(tasks, {
+      id: "t-home",
+      title: "Fix the ledger footer",
+      status: "queued",
+      repoId: null,
+      shape: { kind: "unclear", runs_on_ask: AUTOMATIC_COMPUTER },
+    });
+    tasks.placement.commitPlacement("t-home", () =>
+      placementSnapshotSchema.parse({
+        version: 1,
+        at: Date.parse("2026-12-14T10:40:00Z"),
+        computerId: null,
+        computerName: HERE.This,
+        physicalComputerId: "a".repeat(64),
+        orderId: "order-1",
+        demand: { cpu: 0.5, memoryBytes: 2 * 1024 ** 3 },
+        model: { provider: "fm-mock", id: "mock-1" },
+        acceptedFallback: false,
+        requirements: { tools: [] },
+        candidateCount: 1,
+        candidates: [],
+      }),
+    );
+    const details = () => {
+      const record = tasks.get("t-home");
+      return record && supervisor.placement.runsOnFact(record)?.reason;
+    };
+
+    expect(details()).toBe(
+      "Automatic chose this computer: it can run this project and had room to start.",
+    );
+    expect(inLanguage("de", details)).toBe(
+      "Automatisch hat die Aufgabe diesem Computer zugewiesen: Dort läuft dieses Projekt, und es gab Platz zum Starten.",
+    );
   });
 
   it("tells a crewmate and the first mate to hand the captain files on a card only where that computer takes them (INF-3757)", () => {

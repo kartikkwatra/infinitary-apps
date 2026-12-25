@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "personal-resources-crew-start-wait",
+      "reason": "Test-only repair: the personal resources journey gives its two waits for a crewmate's first model request a crew start's budget in place of Playwright's 5 s default, which a crew start overlapping other journeys' crew starts on a hosted Linux runner outlasted; no app behavior or assertion changes."
+    }
+  ]
+}

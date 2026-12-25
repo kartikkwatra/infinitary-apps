@@ -162,7 +162,9 @@ test("Settings -> Integrations offers the GitHub sign-in as optional, and each w
   await expect(row).toContainText(STUB_LOGIN);
   await expect(row).toHaveAttribute("data-forge-state", "ok");
   await expect(page.locator("[data-integrations-quiet]")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Sign in to GitHub", exact: true })).toHaveCount(0);
+  // Several accounts on one host (docs/forge.md, "Several accounts on one host"): the chip
+  // stays to sign in another, and is free again once this code's sign-in ended.
+  await expect(chip).toBeEnabled();
   await page.screenshot({ path: test.info().outputPath("forge-signin-signed-in.png") });
 
   // The sign-in lives in its own 0700 folder and 0600 file, and no surface

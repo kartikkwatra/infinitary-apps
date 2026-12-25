@@ -3,16 +3,18 @@ import { Worker } from "node:worker_threads";
 /**
  * The thread that writes every task's outbox on a computer that runs work
  * (`PlacedTasks`, docs/helper.md "Holding a conversation"): its appends, its
- * syncs to disk and its trims, and the task's `state.json` after them, in
+ * syncs to disk and its trims, and the task's `state.json` between them, in
  * order per task, so none of them costs the helper's main thread, where a
  * crew's event stream is read and every resource reading and shell claim is
  * answered (#740).
  *
  * - One task's writes go in the order they were asked, and what is asked of
  *   it while one of its writes runs goes into its next one: a burst costs
- *   one sync per task, not one per event. Each write appends first, trims
- *   next and saves the newest state asked last, so a state never names an
- *   event its outbox does not hold yet.
+ *   one sync per task, not one per event. Each write appends first, saves
+ *   the newest state asked next and trims last: a state never names an event
+ *   its outbox does not hold yet, and no event leaves the outbox before the
+ *   state that counts it is saved, so a run killed between any two of these
+ *   leaves the next one every turn's start and end (`PlacedTasks.recovered`).
  * - The thread calls the file system itself, never through Node's shared
  *   file pool, so 30 files waiting on a sync hold up no other file read.
  * - A line is said synced only once it is on disk; a write that fails is
@@ -178,8 +180,8 @@ function outboxWriter(fs, post, now, retryMs) {
         append(file, entry, lines);
         appended = true;
       }
-      if (trim) rewrite(file, entry, trim);
       if (state) save(state);
+      if (trim) rewrite(file, entry, trim);
     } catch (error) {
       if (appended) post({ kind: "synced", file, through });
       if (error && error.code === "ENOENT") {
@@ -293,9 +295,6 @@ export const outboxThread: OutboxTransportFactory = (news, lost) => {
     eval: true,
     workerData: { retryMs: OUTBOX_RETRY_MS },
   });
-  // It holds nothing open: the helper's stop drains it (`close`), and a
-  // process that ends without one keeps what was synced, as after a crash.
-  worker.unref();
   let closing: (() => void) | undefined;
   let ended = false;
   worker.on("message", (message: OutboxNews | { kind: "closed" }) => {
@@ -311,6 +310,11 @@ export const outboxThread: OutboxTransportFactory = (news, lost) => {
     // i18n-exempt: a line in this computer's own log, read in English like its others
     else lost("the outbox writer stopped");
   });
+  // It holds nothing open but its close: the helper's stop drains it, and a
+  // process that ends without one keeps what was synced, as after a crash.
+  // After the listeners: adding a worker's first "message" listener refs it
+  // again in Node.
+  worker.unref();
   return {
     send: (order) => worker.postMessage(order),
     close: () =>
@@ -318,6 +322,7 @@ export const outboxThread: OutboxTransportFactory = (news, lost) => {
         ? Promise.resolve()
         : new Promise<void>((resolve) => {
             closing = resolve;
+            worker.ref();
             worker.postMessage({ kind: "close" });
           }),
   };

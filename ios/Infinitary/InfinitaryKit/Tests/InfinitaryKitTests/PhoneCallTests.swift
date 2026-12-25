@@ -24,6 +24,8 @@ import Testing
         func showOnCall(_ callID: String, card: String?) async throws { cards.append(card) }
         var moved: [String: PhoneVoiceMoved] = [:]
         func answerMove(_ callID: String, _ moveID: String, _ moved: PhoneVoiceMoved) async throws { self.moved[moveID] = moved }
+        var outputs: [String] = []
+        func tellOutput(_ callID: String, _ output: PhoneCallOutput) async throws { outputs.append("\(callID) \(output.rawValue)") }
         func endCall(_ callID: String) async throws { ended.append(callID) }
     }
 
@@ -32,20 +34,25 @@ import Testing
         var asked: [CheckedContinuation<Bool, Never>] = []
         var opening: [CheckedContinuation<Void, Error>] = []
         var open = false
+        /// On from the moment the sound starts to open, as a phone's is.
+        var microphone = false
         var hear: (@MainActor ([Float]) -> Void)?
         var lost: (@MainActor () -> Void)?
+        var output: (@MainActor (PhoneCallOutput) -> Void)?
         var played: [Data] = []
         var cuts = 0
         var speaking: Bool { false }
         var level: Double { 0 }
         func allowed() async -> Bool { await withCheckedContinuation { asked.append($0) } }
-        func start(hear: @escaping @MainActor ([Float]) -> Void, lost: @escaping @MainActor () -> Void) async throws {
-            try await withCheckedThrowingContinuation { opening.append($0) }
-            open = true; self.hear = hear; self.lost = lost
+        func start(hear: @escaping @MainActor ([Float]) -> Void, lost: @escaping @MainActor () -> Void,
+                   played: @escaping @MainActor (PhoneCallOutput) -> Void) async throws {
+            microphone = true; self.hear = hear; self.lost = lost; output = played
+            do { try await withCheckedThrowingContinuation { opening.append($0) } } catch { microphone = false; throw error }
+            open = true
         }
         func play(_ pcm: Data) { played.append(pcm) }
         func cut() { cuts += 1 }
-        func stop() { open = false }
+        func stop() { open = false; microphone = false }
     }
 
     @MainActor final class Bench {
@@ -96,12 +103,15 @@ import Testing
     final class Computer: PhoneSocket, @unchecked Sendable {
         private let build: Build, home = PhoneSampleHome(), socket: PhoneSampleSocket
         private let lock = NSLock()
-        private var greetings = 0, questions = 0, lists: [String] = []
+        private let takesOutput: Bool
+        private var greetings = 0, questions = 0, lists: [String] = [], outputs: [String] = []
+        /// The `inf:call:output` requests the phone sent it, by call and output.
+        var toldOutputs: [String] { lock.withLock { outputs } }
         /// The contract changes the phone's greeting lists.
         var phoneReads: [String] { lock.withLock { lists } }
         var greeted: Bool { lock.withLock { greetings > 0 } }
         var askedOfCalls: Bool { lock.withLock { questions > 0 } }
-        init(_ build: Build) { self.build = build; socket = home.connect() }
+        init(_ build: Build, takesOutput: Bool = false) { self.build = build; self.takesOutput = takesOutput; socket = home.connect() }
 
         func send(_ message: URLSessionWebSocketTask.Message) async throws {
             guard case .string(let text) = message,
@@ -110,10 +120,14 @@ import Testing
                 lock.withLock { greetings += 1; lists = frame["changes"] as? [String] ?? [] }
                 try say(["t": "welcome", "epoch": UUID().uuidString, "seq": 0, "catchUp": "reload", "access": "full",
                          "protocolVersion": PhoneContract.version,
-                         "changes": build == .beforeCalls ? [] : [PhoneContract.callsOffered]])
+                         "changes": (build == .beforeCalls ? [] : [PhoneContract.callsOffered]) + (takesOutput ? [PhoneContract.callOutput] : [])])
             } else if frame["channel"] as? String == PhoneRequest.callShown.rawValue {
                 lock.withLock { questions += 1 }
                 try say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["shown": build == .alpha]])
+            } else if frame["channel"] as? String == PhoneRequest.callOutput.rawValue {
+                let args = frame["args"] as? [String] ?? []
+                lock.withLock { outputs.append(args.joined(separator: " ")) }
+                try say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["ok": true]])
             } else { try await socket.send(message) }
         }
         private func say(_ frame: [String: Any]) throws {
@@ -135,7 +149,7 @@ import Testing
         }
         #expect(orders.count == 3 + 9 + 27)
         for order in orders {
-            let computers = order.map(Computer.init)
+            let computers = order.map { Computer($0) }
             var dials = computers[...]
             let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
                                           phone: nil, sampleHome: nil, dialer: { dials.popFirst() ?? Computer(.beforeCalls) })
@@ -175,6 +189,42 @@ import Testing
         // INF-15533's plan, part voice-phone-calls: the home sends this phone's call the voice's moves and lights.
         #expect(computer.phoneReads.contains(PhoneContract.callVoiceMoves))
         #expect(computer.phoneReads.contains(PhoneContract.callVoiceHeldPresses))
+    }
+
+    // INF-16277's plan, part iphone-call-speaker: the phone tells the home "their output kind at the call's start and on
+    // each change (loudspeaker, earpiece, wired, Bluetooth, other; never a device name)".
+    @Test func tellsTheHomeWhereTheVoicePlaysAtTheStartAndOnEachChange() async {
+        let bench = Bench()
+        await bench.connect()
+        bench.sound.output?(.loudspeaker)
+        bench.sound.output?(.loudspeaker)
+        bench.sound.output?(.bluetooth)
+        await bench.settle()
+        bench.call.hangUp()
+        bench.sound.output?(.wired)
+        await bench.settle()
+        #expect(bench.home.outputs == ["call-1 loudspeaker", "call-1 bluetooth"])
+    }
+
+    // The same part: "follow docs/contract.md for any new call field", so a home whose welcome lacks `call-output`, which
+    // answers no such request, is never asked it.
+    @Test func tellsWhereTheVoicePlaysOnlyToAHomeThatKeepsIt() async throws {
+        for takes in [true, false] {
+            let computer = Computer(.alpha, takesOutput: takes)
+            let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                          phone: nil, sampleHome: nil, dialer: { computer })
+            session.start()
+            defer { session.stop() }
+            let deadline = ContinuousClock.now + .seconds(20)
+            while !computer.greeted || session.contact != "in-reach" {
+                try #require(ContinuousClock.now < deadline, "Not reached")
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            try await session.tellOutput("call-1", .earpiece)
+            // Answers come in order, so once this one is read any request before it has reached the computer.
+            _ = try await session.ask(.thread, [.string("sample-photo")])
+            #expect(computer.toldOutputs == (takes ? ["call-1 earpiece"] : []), "A home that keeps it: \(takes)")
+        }
     }
 
     // INF-15533's plan, part voice-phone-calls: the phone holding the call runs the voice's moves on its own cards and
@@ -296,13 +346,16 @@ import Testing
                     if said != (event == .speak && wasOpen && mutePresses % 2 == 0) {
                         Issue.record("speech sent \(said) after \(tail) from step \(steps)"); return
                     }
-                    if [.hangUp, .left, .drop].contains(event), call.on || bench.sound.open {
+                    if [.hangUp, .left, .drop].contains(event), call.on {
                         Issue.record("still on after \(event) in \(tail) from step \(steps)"); return
+                    }
+                    if !call.on, bench.sound.microphone {
+                        Issue.record("the microphone is on with no call after \(event) in \(tail) from step \(steps)"); return
                     }
                 }
                 while bench.owes { await bench.answer() }
-                if bench.sound.open != call.on {
-                    Issue.record("microphone open \(bench.sound.open) with the call on \(call.on) after \(tail) from step \(steps)"); return
+                if bench.sound.open != call.on || bench.sound.microphone != call.on {
+                    Issue.record("sound open \(bench.sound.open) and microphone \(bench.sound.microphone) with the call on \(call.on) after \(tail) from step \(steps)"); return
                 }
                 // The home ends a call itself when its phone goes; every other call hung up here is ended there.
                 call.hangUp(); await bench.settle()
@@ -366,6 +419,8 @@ import Testing
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.push(.ended("hung-up")) } == nil)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.call.left() } == .left)
         #expect(await problem { for _ in 0..<4 { await $0.answer() }; $0.sound.lost?() } == .dropped)
+        // The phone took the sound away while it opened, so the call never came on.
+        #expect(await problem { for _ in 0..<3 { await $0.answer() }; $0.sound.lost?() } == .notStarted)
     }
 
     @Test func speechThatArrivesBeforeTheLoudspeakerOpensIsPlayedOnceItDoesUnlessTheCaptainTalkedOverIt() async {

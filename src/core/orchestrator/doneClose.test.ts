@@ -17,6 +17,7 @@ import type { Card } from "@shared/cards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it } from "vitest";
+import { activityWords, lastLine } from "../../../tests/helpers/activityWords";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import {
   HEAD,
@@ -92,6 +93,12 @@ describe("the task's own pull request", () => {
     expect(closed).toMatchObject({ ok: true });
     expect(closed.text).toContain("as finished on the captain's word");
     expect(world.tasks.get(TASK)).toMatchObject({ status: "done", closedReason: "finished" });
+    // A window in another language words the close; agents read its English.
+    expect(lastLine(activityWords(world.tasks, TASK, "status", "fr"))).toEqual({
+      english: `finished: ${EVIDENCE}`,
+      worded: `terminée\u00a0: ${EVIDENCE}`,
+      factsMatch: true,
+    });
     // Left open where the project lives: the close sends nothing to it.
     expect(world.log).not.toContain("close pull request: active/none");
     const { data, facts } = recorded(world);
@@ -504,6 +511,12 @@ describe("why the work is done", () => {
     expect(closed).toMatchObject({ ok: true });
     expect(closed.text).toContain("Merged in pull request #65");
     expect(world.tasks.get(TASK)).toMatchObject({ status: "done", closedReason: "merged" });
+    // A merged close is the record's merged line.
+    expect(lastLine(activityWords(world.tasks, TASK, "merged", "fr"))).toEqual({
+      english: "Merged in pull request #65.",
+      worded: "Fusionnée dans la demande de tirage #65.",
+      factsMatch: true,
+    });
     expect(recorded(world).facts).toContainEqual(
       expect.objectContaining({ kind: "pull-request", basis: "checked" }),
     );

@@ -165,6 +165,10 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * change), so Settings → General offers that row (docs/reset.md).
      */
     homeResets: z.literal(true).optional(),
+    /** Login, panel recovery and runbook files on the first mate's computer. */
+    homeSettings: z.literal(true).optional(),
+    /** The home checks the steps this computer can run over its own SSH. */
+    adminSteps: z.literal(true).optional(),
     /**
      * The first mate takes a whole set of pictures in one message (the
      * `message-picture-sets` contract change), so a message from this Mac may
@@ -272,6 +276,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * waits for an update there (docs/view.md, "A first mate on an older version").
      */
     devicesNeedUpdateThere: z.literal(true).optional(),
+    /** The home lists `move-from-a-view`: this window can offer the move, copy and keep-one controls. */
+    moveFromView: z.literal(true).optional(),
     /**
      * This computer dials the first mate at addresses it keeps, rather than
      * only through that computer's own SSH, so while it is out of reach
@@ -322,6 +328,10 @@ export const thisMacSchema = z.discriminatedUnion("role", [
   }),
 ]);
 export type ThisMac = z.infer<typeof thisMacSchema>;
+
+export function screenSharingHost(window: ThisMac | null, mac: boolean): string | null {
+  return mac && window?.role === "view" ? window.address : null;
+}
 
 /**
  * How joining another Mac with a pasted link went (docs/view.md). A refusal

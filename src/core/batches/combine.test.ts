@@ -698,7 +698,7 @@ describe("a change rebuilt on an open batch's version", () => {
   // Intent: INF-6147's accepted plan, piece 1, from the captain's ask that batches stop paying
   // again and again to bring a large change up to date that never gets in: a change that
   // clashes with the open batch is rebuilt on its version while it runs, then goes right
-  // behind that batch's changes, or first in the next batch once they merge, as one commit of
+  // behind that batch's changes, or in the next batch once they merge, as one commit of
   // its own difference, and never with work that is not approved.
   const ROWS = {
     taskId: "task-rows",

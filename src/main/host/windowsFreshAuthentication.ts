@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import koffi from "koffi";
 import { hostPlatform } from "../../core/platform";
 import type { FreshAuthentication } from "../../core/secrets/approvals";
+import { outsideWords } from "./outsideWords";
 
 /**
  * Fresh system authentication on Windows (docs/secrets.md, "Trusted
@@ -112,7 +113,7 @@ export function createWindowsFreshAuthentication(
     available: async () => !(await lacksPassword()),
     lacksPassword,
     confirm: (reason) => {
-      const turn = queue.then(() => confirmOnce(reason)).catch(() => false);
+      const turn = queue.then(() => confirmOnce(outsideWords(reason))).catch(() => false);
       queue = turn;
       return turn;
     },

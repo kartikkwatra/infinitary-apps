@@ -43,6 +43,7 @@ import {
 } from "@shared/windowAsks";
 import { addedPrivateSite } from "../browser/privateSites";
 import { keepSeveralTimes } from "../connection/automationCompatibility";
+import { contractChange } from "../connection/contractChanges";
 import type { CoreServices } from "../coreServices";
 import { unstepped } from "../freeze/passSteps";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
@@ -80,18 +81,25 @@ export function heardFromActor<A extends readonly unknown[]>(
 
 /**
  * Lines whose trail only the first mate writes: the captain's own card
- * moves (the window's minus and show, the phone's, the command's) leave no
- * line, so they run on their direct path, never queued behind Settings
- * writes or reading the stack's places before and after.
+ * moves and view switches leave no line. The direct card moves also avoid
+ * the Settings queue and the reads of the stack before and after.
  */
-const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set(["show-card", "card-aside"]);
+const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set([
+  "show-card",
+  "card-aside",
+  "card-view",
+]);
+const CARD_VIEW_FOLLOWS = contractChange("card-view-follows");
 
 /** The catalog lines a request runs for this actor, which `createCoreDispatcher` orders. */
 export function catalogLines(channel: CoreInvokeChannel, actor: ActionActor): ActionName[] {
   return ACTION_NAMES.filter(
     (name) =>
       (ACTIONS[name].change === channel ||
-        (ACTIONS[name].alwaysTrail && ACTIONS[name].channels?.includes(channel))) &&
+        // Login writes directly. Forwarders such as crew grouping must enter the queue
+        // only through their inner setter, or that setter waits behind its own caller.
+        ((ACTIONS[name].alwaysTrail || name === "start-at-login") &&
+          ACTIONS[name].channels?.includes(channel))) &&
       (actor.kind === "firstmate" || !FIRST_MATE_TRAILS.has(name)),
   );
 }
@@ -168,7 +176,19 @@ export function createCatalogDispatch({
     const call = (asked: string, callArgs: readonly unknown[]): Promise<unknown> =>
       window && isWindowChannel(asked)
         ? viewWindows
-            .ask(window, asked, callArgs, asked === channel ? changes : undefined)
+            .ask(
+              window,
+              asked,
+              callArgs,
+              asked === channel ? changes : undefined,
+              windowAction === "card-view"
+                ? {
+                    change: CARD_VIEW_FOLLOWS,
+                    // i18n-exempt: app_change refusal for the first mate, never shown
+                    unavailable: `Infinitary on ${window.name} must be connected and updated before its card view can be switched.`,
+                  }
+                : undefined,
+            )
             .then(({ result, before }) => {
               if (asked === channel && before !== undefined) windowBefore = before;
               return result;

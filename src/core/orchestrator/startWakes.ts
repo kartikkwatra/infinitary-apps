@@ -693,9 +693,9 @@ export const START_WORDS: KindWords<StartFacts> = {
 };
 
 /**
- * The one wake for queued side-effect work whose every wait closed with
- * nothing merged: told once for that set of waits, so a wait moved or added
- * since is new information.
+ * The wake for queued side-effect work whose every wait closed with nothing
+ * merged, named for that set of waits, so a wait moved or added since is new
+ * information; its repeats carry the same words (`carryWaitsOn`).
  */
 export function nothingMergedWake(
   record: Pick<TaskRecord, "id" | "key" | "title" | "shape">,
@@ -721,9 +721,9 @@ export function nothingMergedWake(
 }
 
 /**
- * The one wake for queued tag-moment work whose waits merged in more than one
- * project: told once for that merged work, so a wait moved, added or removed
- * since is new information.
+ * The wake for queued tag-moment work whose waits merged in more than one
+ * project, named for that merged work, so a wait moved, added or removed
+ * since is new information; its repeats carry the same words (`carryWaitsOn`).
  */
 export function tagProjectsWake(
   record: Pick<TaskRecord, "id" | "key" | "title">,
@@ -748,9 +748,10 @@ export function tagProjectsWake(
 }
 
 /**
- * The one wake for queued work an answered plan's parts still hold: told
- * once for each plan and whether its chain was filed, so a filing that
- * leaves the wait in place is new information.
+ * The wake for queued work an answered plan's parts still hold, named for
+ * each plan and whether its chain was filed, so a filing that leaves the
+ * wait in place is new information; its repeats carry the same words
+ * (`carryWaitsOn`).
  */
 export function planPartsWaitWake(
   record: Pick<TaskRecord, "id" | "key" | "title">,
@@ -815,10 +816,10 @@ export function planUnfiledWake(
  * A side-effect task's wait whose answer carries on in other work moves there
  * before anything reads it as finished; one whose every wait then closed with
  * nothing merged, or whose tag-moment waits merged in more than one project,
- * stays unstarted and is one wake (docs/task-graph.md, "A side-effect task").
+ * stays unstarted and wakes the first mate (docs/task-graph.md, "A side-effect task").
  *
  * A wait on an answered plan whose card declared parts moves to the parts it
- * filed; one no part took stays unstarted and is one wake (docs/task-graph.md,
+ * filed; one no part took stays unstarted and wakes the first mate (docs/task-graph.md,
  * "A wait on a later plan").
  *
  * Each wake waits until the first mate has finished a turn on each wait's
@@ -829,21 +830,32 @@ export function carryWaitsOn(
   host: {
     closeUnhandled(taskId: string): boolean;
     notify(wake: TypedWake, record: TaskRecord): void;
+    /**
+     * The once-name of the wake's next repeat, when one is due: only while
+     * the go is still the first mate's own (`WaitOwners`), so a wait the
+     * captain holds is told once (`firstmateRepeat`).
+     */
+    again?(record: TaskRecord, once: string): string | undefined;
   },
 ): void {
+  const tell = (wake: TypedWake & { once: string }, record: TaskRecord) => {
+    host.notify(wake, record);
+    const again = host.again?.(record, wake.once);
+    if (again) host.notify({ ...wake, once: again }, record);
+  };
   graph.carryAnswers("host");
   for (const { record, waits } of graph.listNothingMerged()) {
     if (waits.some((wait) => host.closeUnhandled(wait.id))) continue;
-    host.notify(nothingMergedWake(record, waits), record);
+    tell(nothingMergedWake(record, waits), record);
   }
   for (const { record, projects } of graph.listMergedApart()) {
     if (graph.blockers(record.id).some((wait) => host.closeUnhandled(wait.id))) continue;
-    host.notify(tagProjectsWake(record, projects), record);
+    tell(tagProjectsWake(record, projects), record);
   }
   graph.carryLatePlanWaits("host");
   for (const { record, plans } of graph.listAwaitingPlanParts()) {
     if (plans.some((plan) => host.closeUnhandled(plan.id))) continue;
-    host.notify(
+    tell(
       planPartsWaitWake(
         record,
         plans.map((plan) => planPartsOf(plan, graph.filedPlanParts(plan))),

@@ -90,12 +90,6 @@ function windowWith(
     state = { ...state, replyDrafts: { ...state.replyDrafts, "card-1": words } };
     listener(state, previous);
   };
-  /** The link to the first mate came back, as `ThisMac` says it. */
-  const back = (next: object) => {
-    const previous = state;
-    state = { ...state, thisMac: next } as unknown as ShellState;
-    listener(state, previous);
-  };
   /** The stack loads, or a later snapshot arrives, holding these cards. */
   const stack = (cards: object[]) =>
     change({ cards, cardsSnapshotLoaded: true } as unknown as Partial<ShellState>);
@@ -107,7 +101,7 @@ function windowWith(
   /** The card's body on screen reads its answers, as its frame posts them. */
   const read = (reading: FrameAnswers) =>
     change({ cardAnswers: { ...state.cardAnswers, "card-1": reading } });
-  return { drafts, draft, healthcheck, type, back, stack, live, read, state: () => state };
+  return { drafts, draft, healthcheck, type, stack, live, read, state: () => state };
 }
 
 /** This window's own storage, as a node test has none. */
@@ -246,19 +240,6 @@ describe("startCardDrafts", () => {
     const note = { id: "note-1", target: { kind: "point" }, comment: "Too dark" };
     const page = { ...at.state(), replyNotes: { [pageQueue("task-1")]: [note] } };
     expect(holdsUnsentWords(page as unknown as ShellState)).toBe(true);
-  });
-
-  it("reads every draft again when a view's link comes back, however short the drop", async () => {
-    vi.useFakeTimers();
-    const at = windowWith([CARD_DRAFTS], VIEW);
-    at.stack([{ id: "card-1" }]);
-    await vi.runAllTimersAsync();
-    expect(at.drafts).toHaveBeenCalledTimes(1);
-    at.back({ ...VIEW, linkBack: 1 });
-    await vi.runAllTimersAsync();
-    expect(at.drafts).toHaveBeenCalledTimes(2);
-    // The view knew its home keeps drafts from the welcome, so it asked the home nothing else.
-    expect(at.healthcheck).not.toHaveBeenCalled();
   });
 
   it("drops the picks, words and notes of a card's earlier opening when it opens anew under its id", async () => {

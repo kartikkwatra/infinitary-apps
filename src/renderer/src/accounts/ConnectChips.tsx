@@ -4,17 +4,19 @@ import {
   ANTIGRAVITY_SIGN_IN_WORDS,
   antigravityMissingText,
 } from "@shared/antigravity";
+import type { SetupClient } from "@shared/clientSetup";
 import * as m from "@shared/i18n/messages.generated";
 import type { AuthPromptView, ProviderView, SignInWarning } from "@shared/providers";
 import {
   API_KEY_LABEL,
   CLAUDE_PROVIDER_ID,
+  CODEX_PROVIDER_ID,
   catalogEntry,
   catalogServesRole,
   providerSignInNote,
 } from "@shared/providers";
 import type React from "react";
-import { Fragment, useId, useState } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { Button, Input } from "../design";
 import { useRestLabel } from "../design/core/restLabel";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
@@ -170,12 +172,20 @@ export type ProviderChipsProps = {
    */
   place?: "here" | "there";
   placeName?: string;
+  setup?: { deviceId?: string; onInstalled?: () => void };
   /**
    * A computer's Custom API chip. `onOpen` absent keeps it disabled, with
    * `note` (an older Firstmate there).
    */
   custom?: { onOpen?: () => void; note?: string };
 };
+
+function installerFor(provider: ProviderView): SetupClient | undefined {
+  if (provider.unavailable?.comingSoon) return undefined;
+  if (provider.id === CLAUDE_PROVIDER_ID) return "claude";
+  if (provider.id === CODEX_PROVIDER_ID) return "codex";
+  return undefined;
+}
 
 export function ProviderChips({
   providers,
@@ -186,9 +196,42 @@ export function ProviderChips({
   variant,
   place = "here",
   placeName,
+  setup: clientSetup,
   custom,
 }: ProviderChipsProps) {
   const [customOpen, setCustomOpen] = useState(false);
+  const [missing, setMissing] = useState<SetupClient[]>([]);
+  const [installing, setInstalling] = useState<SetupClient>();
+  const [failed, setFailed] = useState<SetupClient>();
+  const deviceId = clientSetup?.deviceId;
+  const canInstall = !!clientSetup && !signInOff && providers.some(installerFor);
+  useEffect(() => {
+    let live = true;
+    setMissing([]);
+    if (canInstall)
+      void window.infinitary.auth
+        .missingClients?.(deviceId)
+        .then((answer) => {
+          if (live) setMissing(answer);
+        })
+        .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [canInstall, deviceId]);
+  const setup = async (client: SetupClient) => {
+    setInstalling(client);
+    setFailed(undefined);
+    try {
+      if (!(await window.infinitary.auth.installClient(client, deviceId))) setFailed(client);
+      setMissing(await window.infinitary.auth.missingClients(deviceId));
+      clientSetup?.onInstalled?.();
+    } catch {
+      setFailed(client);
+    } finally {
+      setInstalling(undefined);
+    }
+  };
   const home = useFirstMatePlace();
   const groups = groupProviders(providers);
   const connected = new Map<string, AccountView>();
@@ -255,8 +298,11 @@ export function ProviderChips({
     // account and the row follows it (docs/quota.md, "A changed login").
     // Neither names the client behind Claude (tests/e2e/phase5-quota.spec.ts).
     const claudeTaken = loginTaken && provider.id === CLAUDE_PROVIDER_ID;
-    const note =
-      unavailable && provider.id === CLAUDE_PROVIDER_ID && place === "there"
+    const client = installerFor(provider);
+    const setupClient = client && canInstall && missing.includes(client) ? client : undefined;
+    const note = setupClient
+      ? undefined
+      : unavailable && provider.id === CLAUDE_PROVIDER_ID && place === "there"
         ? CONNECT_CHIP_NOTES.installClaudeThere
         : (unavailable?.note ?? (claudeTaken ? m.accountsConnectClaudeSignInNote() : undefined));
     const name = oneTaken
@@ -307,6 +353,26 @@ export function ProviderChips({
         )}
       </ProviderChip>
     );
+    if (setupClient)
+      return (
+        <Fragment key={provider.id}>
+          {chipElement}
+          <button
+            type="button"
+            className="fm-connect-chip"
+            data-install-client={setupClient}
+            disabled={!!installing}
+            onClick={() => void setup(setupClient)}
+          >
+            {installing === setupClient
+              ? m.accountsInstalling()
+              : setupClient === "claude"
+                ? m.accountsInstallClaude()
+                : m.accountsInstallCodex()}
+          </button>
+          {failed === setupClient && <span role="status">{m.accountsInstallFailed()}</span>}
+        </Fragment>
+      );
     const install = unavailable?.link;
     if (!install) return chipElement;
     // Where to install what is missing sits beside the chip, never inside

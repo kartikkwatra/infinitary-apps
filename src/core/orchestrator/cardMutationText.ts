@@ -84,6 +84,38 @@ export function ownCardLineWords(write: OwnCardWrite): string {
   return write.line ? lineWords(write.line, write.stillOpen) : "";
 }
 
+/**
+ * Whether a write added a thread line alone that ends no question and is no
+ * closed card's clarification: on someone else's card, a comment (INF-8644).
+ */
+export function isCommentLine(mutation: CardMutation): boolean {
+  return (
+    mutation.effect === "reply-only" &&
+    mutation.replyId !== undefined &&
+    mutation.answered === undefined &&
+    mutation.alreadyAnswered === undefined &&
+    mutation.clarification !== true
+  );
+}
+
+/**
+ * What answering true did on the first mate's comment line on someone else's
+ * card, and the messages typed to it in the main message box that the line
+ * leaves open, each with no answering card up and no work running. Told only
+ * "a comment; it ends no question", a first mate took such a line for its
+ * answer, and the message got its retry (INF-16917).
+ */
+export function answeringOnCommentWords(open: readonly { id: string; excerpt: string }[]): string {
+  // i18n-exempt: a receipt served only to the first mate
+  const mark = "Your answering true did nothing: a line on someone else's card marks no answer.";
+  const left = open.map(
+    (ask) =>
+      // i18n-exempt: a receipt served only to the first mate
+      ` Your line does not answer the captain's message ${ask.id} ("${ask.excerpt}"), typed to you in the main message box, which is still open: send your own card with answering true to answer it.`,
+  );
+  return `${mark}${left.join("")}`;
+}
+
 /** What the thread line a write added does to the captain's questions. */
 function lineWords(
   mutation: Pick<

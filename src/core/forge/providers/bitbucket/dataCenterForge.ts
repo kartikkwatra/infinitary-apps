@@ -8,6 +8,7 @@ import type { ForgeApi } from "../../api";
 import {
   checkTimes,
   type Forge,
+  ForgeBranchMissing,
   type ForgeChange,
   type ForgeCheck,
   type ForgeCheckState,
@@ -365,12 +366,9 @@ export class DataCenterForge implements Forge {
     const listed = await this.read<{ values?: RefJson[] } | null>(
       `${repositoryPath}/branches?filterText=${encodeURIComponent(branch)}&boostMatches=true&limit=25`,
     );
-    const found = listed?.values?.find((ref) => ref.id === `refs/heads/${branch}`);
-    if (!found)
-      throw new ForgeError(
-        "refused",
-        `The story's branch has not been confirmed on ${this.place}. Push the reviewed version first.`,
-      );
+    if (!Array.isArray(listed?.values)) throw unreadableError(this.place, "its branches");
+    const found = listed.values.find((ref) => ref.id === `refs/heads/${branch}`);
+    if (!found) throw new ForgeBranchMissing(this.place);
     const sha = found.latestCommit;
     if (typeof sha !== "string" || !isFullCommitId(sha))
       throw new ForgeError("refused", `${this.place} did not confirm the branch's code version.`);

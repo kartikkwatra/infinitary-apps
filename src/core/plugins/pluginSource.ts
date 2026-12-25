@@ -34,7 +34,11 @@ const FETCH_TIMEOUT_MS = 120_000;
 const SKIPPED_DIRS = new Set([".git", "node_modules"]);
 
 export class PluginSourceError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** The file at fault and what to change, where a file is; the listing check prints them. */
+    readonly at?: { file: string; fix: string },
+  ) {
     super(message);
     this.name = "PluginSourceError";
   }
@@ -56,6 +60,8 @@ export type PluginFetchRequest = {
   spec: string;
   /** A fresh directory the fetch may fill; the caller removes it. */
   workDir: string;
+  /** For git, the folder of the repository that holds the files; its name is then the id. */
+  folder?: string;
   /**
    * The registry an npm pack must name, which an administrator's install
    * sources chose: given on the command line for the package's scope and
@@ -79,7 +85,7 @@ export const fetchPluginSource: PluginFetcher = async (request) => {
     case "path":
       return fetchFolder(spec, dest);
     case "git":
-      return fetchGit(spec, request.workDir, dest);
+      return fetchGit(spec, request.workDir, dest, request.folder);
     case "npm":
       return fetchNpm(spec, request.workDir, dest, request.registry);
   }
@@ -126,7 +132,12 @@ export async function gitFetchAddress(address: string, cwd: string): Promise<str
   return (await git(cwd, ["ls-remote", "--get-url", "--", address])).trim();
 }
 
-async function fetchGit(spec: string, workDir: string, dest: string): Promise<FetchedPlugin> {
+async function fetchGit(
+  spec: string,
+  workDir: string,
+  dest: string,
+  folder?: string,
+): Promise<FetchedPlugin> {
   const hash = spec.lastIndexOf("#");
   const address = hash > 0 ? spec.slice(0, hash) : spec;
   const ref = hash > 0 ? spec.slice(hash + 1) : "";
@@ -156,9 +167,9 @@ async function fetchGit(spec: string, workDir: string, dest: string): Promise<Fe
     );
   }
   const commit = await git(clone, ["rev-parse", "HEAD"]);
-  await copyPlainTree(clone, dest);
+  await copyPlainTree(folder ? await folderInside(clone, folder) : clone, dest);
   const name =
-    address
+    (folder ?? address)
       .replace(/[/\\]+$/, "")
       .split(/[/:\\]/)
       .pop() ?? "";
@@ -168,6 +179,23 @@ async function fetchGit(spec: string, workDir: string, dest: string): Promise<Fe
     suggestedId: name.replace(/\.git$/, ""),
     identity: address,
   };
+}
+
+/**
+ * `folder` inside a checkout, as real folders all the way: a link on the way
+ * could lead out of the repository.
+ */
+async function folderInside(clone: string, folder: string): Promise<string> {
+  let at = clone;
+  for (const part of folder.split("/")) {
+    if (!part || part === "." || part === ".." || part.includes("\\") || SKIPPED_DIRS.has(part))
+      throw new PluginSourceError(`"${folder}" is not a folder inside the repository.`);
+    at = join(at, part);
+    const info = await lstat(at).catch(() => null);
+    if (!info?.isDirectory())
+      throw new PluginSourceError(`The repository has no folder ${folder} at that version.`);
+  }
+  return at;
 }
 
 async function fetchNpm(
@@ -305,12 +333,22 @@ export async function copyPlainTree(from: string, to: string): Promise<string> {
         if (files.length > PLUGIN_FILE_CAP || total > PLUGIN_BYTES_CAP) {
           throw new PluginSourceError(
             `It is too big for a panel: at most ${PLUGIN_FILE_CAP} files and ${PLUGIN_BYTES_CAP / 1024 / 1024} MB.`,
+            // i18n-exempt: read by an author at the listing check, in English
+            { file: ".", fix: "Take out files it does not need." },
           );
         }
       } else if (entry.isSymbolicLink()) {
-        throw new PluginSourceError(`It holds a link (${child}); a panel is plain files.`);
+        throw new PluginSourceError(`It holds a link (${child}); a panel is plain files.`, {
+          file: child,
+          // i18n-exempt: read by an author at the listing check, in English
+          fix: "Put the file itself there instead of a link.",
+        });
       } else {
-        throw new PluginSourceError(`It holds something that is not a file (${child}).`);
+        throw new PluginSourceError(`It holds something that is not a file (${child}).`, {
+          file: child,
+          // i18n-exempt: read by an author at the listing check, in English
+          fix: "Take it out.",
+        });
       }
     }
   };

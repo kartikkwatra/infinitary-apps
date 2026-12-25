@@ -59,6 +59,9 @@ import {
 } from "./providerRequest";
 import { starterFor } from "./starters";
 
+/** The token use the stand-in provider reports for every request it answers. */
+export const MOCK_USAGE = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
+
 /**
  * A minimal OpenAI-completions-compatible server so e2e runs exercise the
  * real Pi pipeline (session -> provider request -> streamed deltas -> card)
@@ -679,7 +682,7 @@ export async function startMockProvider(
           body.lastIndexOf('"role": "user"'),
         );
         const latestUserTail = lastUserIndex >= 0 ? body.slice(lastUserIndex) : body;
-        const usage = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
+        const usage = MOCK_USAGE;
         const hasToolResults =
           latestUserTail.includes('"tool_call_id"') ||
           latestUserTail.includes('"tool_use_id"') ||
@@ -1365,6 +1368,14 @@ export async function startMockProvider(
                   goal: mockSpawnGoal(title),
                   user_words: `${SPAWN_PROMPT_MARKER} ${title}`,
                   ...(bound ? { repo_id: bound[1] } : {}),
+                  // No scripted direction lets a change merge on its own as it
+                  // starts, so a spawn that does not ask who merges leaves its
+                  // merging to the project and its merge offer, which a project
+                  // that asks first with a heard direction requires
+                  // (START_DIRECTION_UNSET, src/core/prompts/startDirection.ts).
+                  ...(title.includes(AUTONOMY_ASK_MARKER)
+                    ? {}
+                    : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
                   ...(title.includes(WRITE_ASK_ANSWER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_MARKER) ||

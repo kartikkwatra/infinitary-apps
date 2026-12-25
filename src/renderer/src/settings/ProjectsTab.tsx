@@ -352,7 +352,7 @@ export function ProjectsTab() {
   };
 
   const computersFor = (repo: RepoView) =>
-    computers?.length || (repo.kind === "project" && repo.origin) ? (computers ?? []) : null;
+    computers?.length || repo.kind === "project" ? (computers ?? []) : null;
 
   if (shown) {
     const actions: ProjectPageActions = {

@@ -68,9 +68,13 @@ export function integrationRowTitle(
   integration: Pick<IntegrationView, "name" | "account">,
   place: IntegrationRowPlace = {},
 ): string {
-  return place.codeHost && integration.account
-    ? `${integration.name} · ${integration.account}`
+  if (!place.codeHost || !integration.account) return integration.name;
+  // One of several accounts on a host is named "GitHub (octo)"; its title says the login once.
+  const suffix = ` (${integration.account})`;
+  const name = integration.name.endsWith(suffix)
+    ? integration.name.slice(0, -suffix.length)
     : integration.name;
+  return `${name} · ${integration.account}`;
 }
 
 /** A row's dot and its words: a sign-in's for a kind that signs in, a connection's for an MCP server. */

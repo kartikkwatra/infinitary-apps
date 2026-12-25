@@ -133,9 +133,11 @@ export const placedSecretUseAnswerSchema = z.union([
         firstInPlace: z.literal(true).optional(),
         /**
          * Every secret it names is set to Always allowed, so it runs with no
-         * card, only to a computer listing `secret-always-allowed`.
+         * card, only to a computer listing `secret-always-allowed`; or the
+         * asking task's allowance covers it, `task`, only to a computer that
+         * also lists `secret-task-any-program`.
          */
-        allowedBy: z.literal("setting").optional(),
+        allowedBy: z.enum(["setting", "task"]).optional(),
       }),
     ]),
   }),

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "stable-reads-play-production",
+      "reason": "Release work: a stable desktop release reads the Android builds Google Play has published on its production track, through a read-only job in the main-only Android release environment, and waits until every one keeps changing things on its contract, so a production move made in Play Console counts like the workflow's; nothing in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,269 @@
+/**
+ * The fences of GitHub's intake shadow (docs/outside-intake.md, "On GitHub, in shadow";
+ * docs/public-ci.md, "Intake"). The intent is the approved plan's shadow part (INF-15909): it starts
+ * only on new issues, new comments, a timer and a manual start, never on a pull request event or a
+ * pull request's code; every job runs on GitHub's hosted Ubuntu with no cache; no job writes to
+ * GitHub; the plan's token is named only by the agent steps of jobs in the intake environment; and
+ * the agents hold no shell, web or write tool.
+ */
+
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, join, normalize } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import {
+  claudeArgs,
+  claudeEnv,
+  FORBIDDEN_TOOLS,
+  ROLES,
+  settingsFor,
+} from "../scripts/intake/shadow/agent.mjs";
+import { BATCHES_PER_RUN } from "../scripts/intake/shadow/list.mjs";
+import { type Artifact, newestArtifact } from "../scripts/intake/shadow/newest-artifact.mjs";
+import { artifactReader, OWN_RUN } from "./helpers/intakeArtifacts";
+import { loadYamlFile } from "./helpers/releaseWorkflows";
+
+type Step = {
+  id?: string;
+  uses?: string;
+  run?: string;
+  with?: Record<string, unknown>;
+  env?: Record<string, string>;
+};
+type Job = {
+  "runs-on": string;
+  environment?: string;
+  permissions?: Record<string, string>;
+  "timeout-minutes"?: number;
+  strategy?: { "max-parallel"?: number; matrix?: unknown };
+  steps: Step[];
+};
+const FILE = ".github/workflows/intake-shadow.yml";
+const workflow = loadYamlFile(FILE) as {
+  on: Record<string, unknown>;
+  permissions: Record<string, string>;
+  concurrency: { group: string; "cancel-in-progress": boolean };
+  jobs: Record<string, Job>;
+};
+const jobs = Object.entries(workflow.jobs);
+const TOKEN = "secrets.CLAUDE_CODE_OAUTH_TOKEN";
+const AGENT_JOBS = ["read", "draft", "check"];
+
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+
+describe("the intake shadow's workflow", () => {
+  it("starts on new issues, new comments, a timer and a manual start, and nothing else", () => {
+    expect(Object.keys(workflow.on).sort()).toEqual([
+      "issue_comment",
+      "issues",
+      "schedule",
+      "workflow_dispatch",
+    ]);
+    expect(workflow.on.issues).toEqual({ types: ["opened", "reopened"] });
+    expect(workflow.on.issue_comment).toEqual({ types: ["created"] });
+    expect(workflow.on.schedule).toEqual([{ cron: "7,37 * * * *" }]);
+  });
+
+  it("never checks out a pull request's code: every checkout is the default branch's own", () => {
+    for (const [id, job] of jobs) {
+      for (const step of job.steps.filter((s) => s.uses?.startsWith("actions/checkout@"))) {
+        expect(step.with?.ref, id).toBeUndefined();
+        expect(step.with?.repository, id).toBeUndefined();
+        expect(step.with?.["persist-credentials"], id).toBe(false);
+      }
+    }
+  });
+
+  it("runs every job on GitHub's hosted Ubuntu, with a time cap and no cache", () => {
+    for (const [id, job] of jobs) {
+      expect(job["runs-on"], id).toBe("ubuntu-24.04");
+      expect(job["timeout-minutes"], id).toBeGreaterThan(0);
+      for (const step of job.steps) {
+        expect(step.uses ?? "", id).not.toMatch(/^actions\/cache/);
+        expect(step.with?.cache, id).toBeUndefined();
+      }
+    }
+  });
+
+  it("gives no job a write to GitHub", () => {
+    expect(workflow.permissions).toEqual({ contents: "read" });
+    for (const [id, job] of jobs) {
+      for (const [scope, level] of Object.entries(job.permissions ?? {}))
+        expect(`${scope}: ${level}`, id).toMatch(/: (read|none)$/);
+    }
+  });
+
+  it("names the plan's token only in the agent steps of jobs in the intake environment", () => {
+    for (const [id, job] of jobs) {
+      const naming = job.steps.filter((step) => JSON.stringify(step).includes(TOKEN));
+      if (AGENT_JOBS.includes(id)) {
+        expect(job.environment, id).toBe("intake-agents");
+        expect(naming, id).toHaveLength(1);
+        expect(naming[0]!.run, id).toMatch(
+          /node scripts\/intake\/shadow\/agent\.mjs --role (reader|drafter|checker)\b/,
+        );
+        expect(Object.keys(naming[0]!.env ?? {}), id).toEqual(["CLAUDE_CODE_OAUTH_TOKEN"]);
+      } else {
+        expect(job.environment, id).toBeUndefined();
+        expect(naming, id).toEqual([]);
+      }
+    }
+    expect(JSON.stringify(workflow).split(TOKEN)).toHaveLength(AGENT_JOBS.length + 1);
+  });
+
+  // The review of the shadow part: the gate's sparse checkout once left out a file its scripts
+  // import, which only a run on GitHub would have shown.
+  it("checks out every file each sparse job's scripts import", () => {
+    const importsOf = (file: string): string[] =>
+      [...readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g)].map(
+        (m) => normalize(join(dirname(file), m[1]!)),
+      );
+    for (const [id, job] of jobs) {
+      const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+      const sparse = String(checkout?.with?.["sparse-checkout"] ?? "")
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (!sparse.length) continue;
+      const covered = (file: string) =>
+        sparse.some((entry) => file === entry || file.startsWith(`${entry}/`));
+      const scripts = job.steps.flatMap((step) =>
+        [...(step.run ?? "").matchAll(/\bnode (scripts\/\S+\.mjs)/g)].map((m) => m[1]!),
+      );
+      expect(scripts.length, id).toBeGreaterThan(0);
+      const seen = new Set<string>();
+      const queue = [...scripts];
+      while (queue.length) {
+        const file = queue.pop()!;
+        if (seen.has(file)) continue;
+        seen.add(file);
+        expect(existsSync(file), `${id}: ${file}`).toBe(true);
+        expect(covered(file), `${id} imports ${file} outside its sparse checkout`).toBe(true);
+        queue.push(...importsOf(file));
+      }
+    }
+  });
+
+  // A bot's comment starts a run whose list is skipped, and a failed cursor job would sit on
+  // main's newest commit as a failed check (docs/forge.md, "A main failure's wake").
+  it("keeps the list's cursor only after a list ran and no job failed or was stopped", () => {
+    const keep = workflow.jobs["keep-cursor"] as Job & { needs: string[]; if: string };
+    expect(keep.needs).toEqual(["list", "read", "draft", "check", "gate"]);
+    expect(keep.if).toBe(
+      "${{ !cancelled() && needs.list.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}",
+    );
+  });
+
+  // A cursor is renewed only by a whole successful run and kept 2 days, so after 2 days of failed
+  // runs the newest one has expired, and downloading it would fail every later list.
+  it("takes the ledger and cursor only from artifacts that have not expired", async () => {
+    const row = (id: number, created_at: string, expired: boolean) => ({
+      id,
+      created_at,
+      expired,
+      workflow_run: { id: 51540246865 },
+    });
+    const newest = (artifacts: Artifact[]) =>
+      newestArtifact(
+        artifactReader(artifacts, { runs: { 51540246865: OWN_RUN } }),
+        "intake-shadow-cursor",
+      );
+    const expired = row(17748559947, "2026-12-24T07:55:40Z", true);
+    expect(await newest([expired])).toBeNull();
+    expect((await newest([expired, row(17747039678, "2026-12-24T07:26:10Z", false)]))?.id).toBe(
+      17747039678,
+    );
+  });
+
+  // Intent: run 51522606652 counted 25 batches and failed each, since Claude Code could not start.
+  it("checks that Claude Code starts, with no token, before the ledger counts a batch", () => {
+    const steps = workflow.jobs.list!.steps;
+    const at = (part: string) => steps.findIndex((step) => JSON.stringify(step).includes(part));
+    const install = at("install-claude.sh");
+    const check = at("start-check.mjs");
+    const list = steps.findIndex((step) => step.id === "list");
+    expect(list).toBeGreaterThanOrEqual(0);
+    expect(install).toBeGreaterThan(list);
+    expect(check).toBeGreaterThan(install);
+    expect(at("list/ledger.json")).toBeGreaterThan(check);
+    expect(steps[check]!.env).toBeUndefined();
+    for (const id of ["draft", "check", "gate"])
+      expect((workflow.jobs[id] as Job & { if: string }).if, id).toContain(
+        "needs.list.result == 'success'",
+      );
+  });
+
+  it("installs Claude Code with what it needs to start in every job that runs it", () => {
+    for (const id of ["list", ...AGENT_JOBS]) {
+      const steps = workflow.jobs[id]!.steps;
+      const install = steps.findIndex((s) => s.run?.includes("shadow/install-claude.sh"));
+      const run = steps.findIndex((s) => s.run?.includes("claude-code/node_modules/.bin/claude"));
+      expect(install, id).toBeGreaterThanOrEqual(0);
+      expect(run, id).toBeGreaterThan(install);
+    }
+  });
+
+  it("reads at most 25 batches at once, and runs one list at a time", () => {
+    for (const id of ["read", "draft", "check", "gate"])
+      expect(workflow.jobs[id]!.strategy?.["max-parallel"], id).toBe(BATCHES_PER_RUN);
+    expect(workflow.concurrency).toEqual({ group: "intake-shadow", "cancel-in-progress": false });
+  });
+});
+
+describe("the shadow's agents", () => {
+  it("give the reader no tool and the drafter and checker file reads alone", () => {
+    expect(ROLES.reader.tools).toEqual([]);
+    expect(ROLES.drafter.tools).toEqual(["Read", "Glob", "Grep"]);
+    expect(ROLES.checker.tools).toEqual(["Read", "Glob", "Grep"]);
+    for (const tool of ["Bash", "WebFetch", "WebSearch", "Write", "Edit", "Task"])
+      expect(FORBIDDEN_TOOLS).toContain(tool);
+  });
+
+  it("start Claude Code with only the role's tools, refusing every other and loading no project settings", () => {
+    for (const role of ["reader", "drafter", "checker"] as const) {
+      const args = claudeArgs(role, { settingsFile: "/s.json", promptFile: "/p.md" });
+      const flag = (name: string) => args[args.indexOf(name) + 1];
+      expect(flag("--tools"), role).toBe(ROLES[role].tools.join(","));
+      expect(flag("--disallowed-tools"), role).toBe(FORBIDDEN_TOOLS.join(","));
+      expect(flag("--permission-mode"), role).toBe("dontAsk");
+      expect(flag("--setting-sources"), role).toBe("user");
+      expect(args, role).toContain("--strict-mcp-config");
+    }
+  });
+
+  it("deny every forbidden tool and every folder outside the checkout, and never switch model on a flag", () => {
+    const checkout = mkdtempSync(join(tmpdir(), "intake-checkout-"));
+    dirs.push(checkout);
+    const settings = settingsFor("drafter", checkout);
+    expect(settings.permissions.defaultMode).toBe("dontAsk");
+    expect(settings.permissions.allow).toEqual(["Read(./**)", "Glob", "Grep"]);
+    for (const tool of FORBIDDEN_TOOLS) expect(settings.permissions.deny).toContain(tool);
+    mkdirSync(join(checkout, "..", `${basename(checkout)}-runner-temp`));
+    dirs.push(join(checkout, "..", `${basename(checkout)}-runner-temp`));
+    expect(settingsFor("drafter", checkout).permissions.deny).toContain(
+      `Read(/${checkout}-runner-temp/**)`,
+    );
+    expect(settings.switchModelsOnFlag).toBe(false);
+  });
+
+  it("hand Claude Code the plan's token and a scratch home, and none of the job's other variables", () => {
+    const env = claudeEnv({ token: "plan-token", home: "/tmp/agent-home", path: "/usr/bin" });
+    expect(Object.keys(env).sort()).toEqual([
+      "CLAUDE_CODE_DISABLE_CLAUDE_MDS",
+      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+      "CLAUDE_CODE_OAUTH_TOKEN",
+      "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB",
+      "CLAUDE_CONFIG_DIR",
+      "DISABLE_AUTOUPDATER",
+      "HOME",
+      "LANG",
+      "PATH",
+    ]);
+    expect(() => claudeEnv({ token: "", home: "/tmp/agent-home" })).toThrow(
+      /CLAUDE_CODE_OAUTH_TOKEN/,
+    );
+  });
+});

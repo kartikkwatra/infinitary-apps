@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decode } from "@toon-format/toon";
 import { describe, expect, it, vi } from "vitest";
@@ -11,7 +11,10 @@ import {
   serializeAppToolCall,
 } from "../../../tests/helpers/generatedCalls";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { dropLine, SEAT_TEMPLATES_FILE, seatTemplates } from "../../../tests/helpers/seatTemplates";
 import { createProjectReadTools } from "../pi/projectReadTools";
+import { createFirstmateSqlTool } from "../pi/sqlTool";
+import { CARD_PARAMS } from "../prompts/cardContract";
 import { validateToolArgs } from "../session/toolArgs";
 import type { BoundTool } from "../session/tools";
 import { fieldToFlag, fieldToKebab, type JsonSchema } from "./appToolCommands";
@@ -37,11 +40,14 @@ import { SEAT_COMMANDS } from "./seatRegistry";
 vi.setConfig({ testTimeout: 60_000 });
 
 /**
- * Every tool a first mate on commands holds: its typed tools and the reads of a project's folder,
- * which it holds only on commands (`projectReadTools.ts`).
+ * Every tool a first mate on commands holds: its typed tools, and the reads of a project's folder
+ * and the record query, which it holds only on commands (`projectReadTools.ts`, `sqlTool.ts`).
  */
 async function firstmateTools(): Promise<BoundTool[]> {
-  return [...(await typedTools()), ...createProjectReadTools(() => undefined)];
+  const sql = createFirstmateSqlTool({
+    query: async () => ({ columns: ["n"], rows: [{ n: 1 }], truncated: false, elapsedMs: 1 }),
+  });
+  return [...(await typedTools()), ...createProjectReadTools(() => undefined), sql];
 }
 
 type Ran = { tool: string; params: unknown };
@@ -126,6 +132,37 @@ describe("the first mate's commands", () => {
     );
   });
 
+  // Intent: a first mate on commands reads the reply alone's rules on body and title, which its
+  // prompt gives only as emit's placeholders, since it carries no field descriptions. Worded past a
+  // placeholder's limit, body's rule showed as `--body "<body>"`, and a Claude first mate on
+  // commands sent the card's body with every sign-off and settle reply (INF-16635).
+  it("show emit's body and title rules as their placeholders in its template", async () => {
+    const note = seatCommandsNote(await firstmateTools());
+    const line = note.split("\n").find((candidate) => candidate.startsWith("- emit_card: `")) ?? "";
+    const template = line.slice(0, line.indexOf("` - "));
+    expect(template).toContain(`--title "<${CARD_PARAMS.firstmateTitle}>"`);
+    expect(template).toContain(`--body "<${CARD_PARAMS.firstmateBody}>"`);
+  });
+
+  // Intent: INF-16308's approved plan, part `template-words-check`: a description past
+  // TEMPLATE_PLACEHOLDER_MAX showed as its bare name with no warning, and INF-16278's body words
+  // reached no check on their way there. Every seat's served templates are listed in a generated
+  // file, so a template change shows in review and fails here until the list is regenerated.
+  it("match the generated list of every seat's served call templates", async () => {
+    const built = await seatTemplates();
+    const listed = readFileSync(join(process.cwd(), SEAT_TEMPLATES_FILE), "utf8");
+    const was = new Set(listed.split("\n"));
+    const bare = built.drops
+      .map(dropLine)
+      .filter((line) => !was.has(line))
+      .map((line) => `${line}: its words became its bare name`);
+    expect(
+      built.text === listed ? [] : [...new Set(bare)],
+      `${SEAT_TEMPLATES_FILE} is out of step with the built templates; run node scripts/generate-seat-templates.ts`,
+    ).toEqual([]);
+    expect(built.text).toBe(listed);
+  });
+
   // Intent: INF-14311's card, where the captain chose to give the first mate the crew's call
   // templates so that a command's first use in a conversation no longer costs a help read. A line
   // copied from a verb's template, each placeholder filled with a value its field takes, must run
@@ -177,6 +214,45 @@ describe("the first mate's commands", () => {
         expect(ran, written).toEqual([{ tool: name, params: call }]);
       }
     }
+  });
+
+  // Intent: INF-15553's approved plan, part templates-show-fields: on a day of the captain's first
+  // mate on commands, 20 lines named a field the verb lacks (update given repo_id, create given
+  // repository, project search given pattern or glob, spawn given shape's review_of or
+  // runs_on_ask at its top) and 30 calls left out origin or ask_id where the turn read several
+  // sources. Each verb's template shows the fields its tool takes for these, under their own
+  // names, with no alias.
+  it("show in templates the fields a day of first mate calls guessed or left out", async () => {
+    const lines = seatCommandsNote(await firstmateTools()).split("\n");
+    const template = (tool: string) => {
+      const line = lines.find((candidate) => candidate.startsWith(`- ${tool}: \``)) ?? "";
+      return line.slice(`- ${tool}: \``.length, line.indexOf("` - "));
+    };
+    const bracketed = (tool: string) => template(tool).match(/(?<=\[)--[a-z][a-z0-9-]*/g) ?? [];
+    expect(bracketed("update_task")).toEqual(
+      expect.arrayContaining(["--project", "--repository", "--origin", "--ask-id"]),
+    );
+    expect(bracketed("create_task")).toEqual(
+      expect.arrayContaining(["--repo-id", "--origin", "--ask-id"]),
+    );
+    expect(bracketed("search_project")).toEqual(["--names", "--text", "--under"]);
+    for (const tool of ["spawn_crewmate", "steer_crewmate", "settle_task"])
+      expect(bracketed(tool), tool).toEqual(expect.arrayContaining(["--origin", "--ask-id"]));
+    expect(template("spawn_crewmate")).toContain(
+      "--shape-json <{runs_on_ask?: string; review_of?: string; ...}>",
+    );
+    // The guessed names stay refused, running nothing: no verb takes a second name for a field.
+    const { ran, run } = await recording();
+    for (const [guessed, flag] of [
+      ["infinitary-task-axi update --task INF-12 --repo-id r1", "--repo-id"],
+      ["infinitary-project-axi search --project meterlab --pattern litres", "--pattern"],
+      [
+        `infinitary-crew-axi spawn --title "Review the meter fix" --goal "Review it." --review-of INF-12`,
+        "--review-of",
+      ],
+    ] as const)
+      await expect(run(guessed), guessed).rejects.toThrow(`Unknown flag: ${flag}`);
+    expect(ran).toEqual([]);
   });
 
   // Intent: the same card's answer. A first mate copying templates with no help read had calls

@@ -752,7 +752,7 @@ jobs:
   # It waits for the phone check, as the Linux packages do, so a failed phone
   # check spends no desktop check minutes.
   verify:
-    if: ${{ needs.resolve.outputs.verify_required == 'true' && needs.resolve.outputs.main_journeys != 'true' }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' && needs.resolve.outputs.verify_required == 'true' && needs.resolve.outputs.main_journeys != 'true' }}
     needs: [resolve, notes, phone]
     name: ${{ format('{0} · Desktop checks', needs.resolve.outputs.trigger) }}
     uses: ./.github/workflows/verify.yml
@@ -853,6 +853,27 @@ jobs:
       project_mac_runner: *cut-project-mac
       lanes: ${{ needs.read-mac-retry.outputs.lanes }}
 
+  # The live pi.dev catalog probe as the alpha's own gate, for an alpha that
+  # reuses a batch's or main's Mac unit lane: a merge batch runs the probe
+  # only as a warning (verify.yml's live_catalog), so without this job a
+  # pi.dev drift a batch let through would ship. An alpha that runs every
+  # lane itself gates on the probe in its Mac unit lane, and a stable relies
+  # on its alpha's run.
+  live-catalog:
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' && needs.resolve.outputs.verify_required == 'true' && needs.resolve.outputs.main_run != '' }}
+    needs: [resolve, notes, phone]
+    name: ${{ format('{0} · Live pi.dev catalog', needs.resolve.outputs.trigger) }}
+    uses: ./.github/workflows/verify.yml
+    with:
+      trigger: ${{ needs.resolve.outputs.trigger }}
+      ref: ${{ needs.resolve.outputs.source_commit }}
+      hosted: true
+      profile: ${{ needs.resolve.outputs.channel }}
+      mac_runner: *cut-mac
+      native_runner: *cut-mac
+      lanes: '["mac-unit"]'
+      live_catalog: only
+
   # The Linux packages of this release (docs/linux-packages.md), for both
   # channels, a stable promotion included: built at the release's version
   # from its one source commit, with the notes job's catalog, and installed
@@ -863,6 +884,7 @@ jobs:
   # the packages and their install checks, which could never publish.
   linux:
     needs: [resolve, notes, phone]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' }}
     name: ${{ format('{0} · Linux packages', needs.resolve.outputs.trigger) }}
     uses: ./.github/workflows/linux-packages.yml
     with:
@@ -941,6 +963,7 @@ jobs:
   # the Linux packages do, so a failed one spends no Windows place.
   windows:
     needs: [resolve, notes, phone]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' }}
     name: ${{ format('{0} · Windows installer', needs.resolve.outputs.trigger) }}
     uses: ./.github/workflows/windows.yml
     with:
@@ -952,18 +975,74 @@ jobs:
       # queue, as its Mac jobs do.
       queue: ${{ needs.resolve.outputs.dry_run == 'false' && 'release' || '' }}
 
+  # The Android builds Play has published on its production track, which a
+  # stable waits for whatever moved them there, the Android release's move or
+  # Play Console (docs/alpha.md, "The phone goes first"). Play's service account
+  # lives only in the main-only android-release environment, so this job alone
+  # holds it and the phone job holds none: it runs the workflow's own commit,
+  # lists the track's releases without opening an edit, so nothing on Play
+  # changes, and hands the phone job what Play listed. An alpha reads no Play
+  # track here.
+  play:
+    environment: android-release
+    name: ${{ format('{0} · Read the Android builds on Play''s production track', needs.resolve.outputs.trigger) }}
+    needs: resolve
+    if: ${{ needs.resolve.outputs.skip != 'true' && needs.resolve.outputs.channel == 'stable' && github.ref == 'refs/heads/main' }}
+    # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
+    runs-on: ubuntu-24.04
+    # The read waits out Play not answering for up to 30 minutes
+    # (scripts/phone-order.ts, readPlayReleases); the limit leaves room for it.
+    timeout-minutes: 40
+    # The job that holds Play's service account reads and writes nothing on the repository.
+    permissions:
+      contents: read
+    outputs:
+      releases: ${{ steps.read.outputs.releases }}
+    steps:
+      - id: checkout
+        name: Check out this workflow's commit
+        continue-on-error: true
+        env: &play-checkout
+          TOKEN: ${{ github.token }}
+          COMMIT: ${{ github.sha }}
+        run: *narrow-checkout
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: *wait-for-token
+      - name: Check out this workflow's commit again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env: *play-checkout
+        run: *narrow-checkout
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - id: read
+        name: List the releases on Play's production track
+        env:
+          DRY_RUN: ${{ needs.resolve.outputs.dry_run }}
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/phone-order.ts play
+
   # The phone goes first (INF-1649; docs/alpha.md, "The phone goes first"): an
   # alpha waits for a phone build on TestFlight that keeps changing things on
   # it, and a stable for such a build live in the App Store once any version
   # of Infinitary is live there. The Android app goes first the same way, on
-  # Play's internal track and in production (docs/android.md, "Releases on
-  # Google Play"). It runs from the workflow's own commit and reads each
-  # contract from git; a rehearsal says what it would wait for.
+  # Play's internal track and, for a stable, every build Play published in
+  # production, which the Play job read (docs/android.md, "Releases on Google
+  # Play"). It runs from the workflow's own commit and reads each contract
+  # from git; a rehearsal says what it would wait for.
   phone:
     environment: desktop-release
     name: ${{ format('{0} · Check compatible phone release', needs.resolve.outputs.trigger) }}
-    needs: resolve
-    if: ${{ needs.resolve.outputs.skip != 'true' }}
+    needs: [resolve, play]
+    # An alpha skips the Play job; a stable's phone check runs only on its reading.
+    # A condition with no status function is read as success(), which fails
+    # when any job above, at any depth, was skipped, so every job after this
+    # one names its own needs' results with !cancelled() or always() instead:
+    # otherwise an alpha's skipped Play job skips it and nothing publishes.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.skip != 'true' && (needs.play.result == 'success' || needs.play.result == 'skipped') }}
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
     # Each GitHub read waits out GitHub not answering for up to 30 minutes
@@ -1003,6 +1082,7 @@ jobs:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.COMPANY_APP_STORE_CONNECT_KEY_ID }}
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.COMPANY_APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_API_KEY: ${{ secrets.COMPANY_APP_STORE_CONNECT_API_KEY }}
+          PLAY_PRODUCTION: ${{ needs.play.outputs.releases }}
         run: node scripts/phone-order.ts
 
   release:
@@ -1713,8 +1793,8 @@ jobs:
   # still waits for both, and refuses a zip the update check did not test.
   zip:
     name: ${{ format('{0} · Find the signed zip', needs.resolve.outputs.trigger) }}
-    needs: [resolve, notes, verify, mac-retry, linux, phone]
-    if: ${{ always() && !cancelled() && needs.resolve.outputs.verify_required == 'true' && needs.resolve.result == 'success' && needs.notes.result == 'success' && (needs.verify.result == 'success' || needs.mac-retry.result == 'success' || (needs.resolve.outputs.main_journeys == 'true' && needs.verify.result == 'skipped')) && needs.linux.result == 'success' && needs.phone.result == 'success' }}
+    needs: [resolve, notes, verify, mac-retry, live-catalog, linux, phone]
+    if: ${{ always() && !cancelled() && needs.resolve.outputs.verify_required == 'true' && needs.resolve.result == 'success' && needs.notes.result == 'success' && (needs.verify.result == 'success' || needs.mac-retry.result == 'success' || (needs.resolve.outputs.main_journeys == 'true' && needs.verify.result == 'skipped')) && (needs.live-catalog.result == 'success' || (needs.resolve.outputs.main_run == '' && needs.live-catalog.result == 'skipped')) && needs.linux.result == 'success' && needs.phone.result == 'success' }}
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
     # The signing job's own limit.
@@ -1783,7 +1863,7 @@ jobs:
   signed-installer:
     name: ${{ format('{0} · Signed installer publication gate', needs.resolve.outputs.trigger) }}
     needs: [resolve, notes, phone]
-    if: ${{ needs.resolve.outputs.installer_source != '' }}
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' && needs.resolve.outputs.installer_source != '' }}
     uses: ./.github/workflows/mac-installer.yml
     permissions:
       contents: read
@@ -1880,9 +1960,9 @@ jobs:
   # mac-installer.yml's build and mac-update.yml's update. The cut never
   # requests reused installer copies, so their separate check needs no stop.
   # The resolve, phone and notes jobs end before any of these start, the
-  # verification request ends in seconds, and the upload and publication
-  # never start after a failure, so none has a stop. Each stop passes, so
-  # the stops add no red line of their own.
+  # verification request ends in seconds, and the upload, the publication
+  # and the last job never start after a failure, so none has a stop. Each
+  # stop passes, so the stops add no red line of their own.
   stop:
     needs: [resolve, watch]
     if: ${{ !cancelled() && needs.watch.outputs.stop == 'failed' }}
@@ -2665,9 +2745,10 @@ jobs:
     name: ${{ format(inputs.dry_run && '{0} · Check every copy; switch nothing' || '{0} · Check every copy and switch downloads', needs.resolve.outputs.trigger) }}
     needs: [resolve, notes, verify, mac-retry, linux, windows, phone, release, update, signed-installer, upload]
     if: ${{ always() && !cancelled() && needs.upload.result == 'success' && needs.resolve.result == 'success' && (needs.resolve.outputs.installer_source == '' || needs.signed-installer.result == 'success') && needs.notes.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.phone.result == 'success' && needs.release.result == 'success' && ((needs.resolve.outputs.verify_required == 'true' && (needs.verify.result == 'success' || needs.mac-retry.result == 'success' || (needs.resolve.outputs.main_journeys == 'true' && needs.verify.result == 'skipped')) && needs.update.result == 'success') || (needs.resolve.outputs.verify_required == 'false' && needs.verify.result == 'skipped' && needs.update.result == 'skipped')) }}
-    # The light kind's virtual-only queue once MAC_QUEUES names it, and
-    # release_light for a publishing run (docs/testing.md, "Each Mac job's kind and size").
-    runs-on: ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_light || fromJSON(vars.MAC_QUEUES || '{}').light || 'mini-mac-virtual' }}
+    # A publishing run asks for release_publish, the one queue that starts this
+    # job only where the disk its copies fill is free, then release_light; a dry
+    # run asks for light (docs/testing.md, "Each Mac job's kind and size").
+    runs-on: ${{ needs.resolve.outputs.dry_run == 'false' && (fromJSON(vars.MAC_QUEUES || '{}').release_publish || fromJSON(vars.MAC_QUEUES || '{}').release_light) || fromJSON(vars.MAC_QUEUES || '{}').light || 'mini-mac-virtual' }}
     timeout-minutes: 90
     # Its token only reads: it fetches the record back and writes nothing.
     permissions:
@@ -3076,3 +3157,32 @@ jobs:
               echo '```'
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # A run the gate did not skip either publishes, a rehearsal's publication
+  # checking every copy, or fails. A job skipped where it should have run,
+  # as the stable-only Play job once skipped every alpha's Linux and Windows
+  # jobs, skips the upload and the publication with nothing failed, and the
+  # run would end green without a release; this job fails it instead. A run
+  # with a failed job is red already, so this job needs every other job and
+  # skips when any of their results is a failure. It reads those results
+  # rather than failure(): in the alpha cut of main run 249 a Linux package
+  # check failed and the watch stopped the cut, yet failure() read false and
+  # this job ran, saying no job failed. The watch fails once it stopped the
+  # cut; otherwise it ends once a reading lists the upload by its name, or
+  # once two readings in a row find every other listed job ended, as when the
+  # upload skipped and GitHub lists it under its unrendered name, so waiting
+  # for it adds at most two of its half-minute readings.
+  published:
+    name: ${{ format('{0} · Fail a release that skipped its publication', needs.resolve.outputs.trigger) }}
+    needs: [resolve, notes, verify, read-mac-retry, mac-retry, live-catalog, linux, share-page, windows, play, phone, release, zip, update, signed-installer, watch, stop, upload, publish]
+    if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.resolve.outputs.skip != 'true' && needs.publish.result != 'success' && !contains(needs.*.result, 'failure') }}
+    # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          PUBLISH: ${{ needs.publish.result }}
+        run: |
+          echo "::error title=Nothing published::No job failed, yet the publication job's result is ${PUBLISH:-unknown}, so this run published nothing. A job it waits for was skipped; the run's graph shows which."
+          exit 1

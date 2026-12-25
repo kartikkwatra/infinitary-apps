@@ -14,6 +14,10 @@
   "refuseFirstMateShownNow": "Thuyền phó này đang được hiện",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary không thể xác nhận bản sao này đã được cài đặt theo cách nào",
   "refuseNoCallIsOn": "Không có cuộc gọi nào",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "other": "Không có thẻ nào trong dự án này được gác lại; {count} thẻ đang được gác lại ở các dự án khác"
+  },
   "refuseNoCardIsShown": "Không có thẻ nào đang hiển thị",
   "refuseNoCardIsShownOrPutAside": "Không có thẻ nào đang hiển thị hoặc được gác lại",
   "refuseNoCardThreadIsReadAboveIts": "Không có chuỗi trao đổi nào của thẻ đang được xem phía trên tin nhắn mới nhất",

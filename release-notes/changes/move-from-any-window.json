@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "move-from-any-window",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Move your first mate from any controlling window",
+      "body": "In Settings → Devices, move your first mate, keep a copy or choose which of two first mates to keep. You can move it to the computer you’re using if it runs work. Your window follows the move. An approving Mac or Windows PC can confirm bringing Secrets along without a visit to the computer your first mate leaves.",
+      "picture": {
+        "dark": "move-from-any-window-dark.webp",
+        "light": "move-from-any-window-light.webp",
+        "alt": "The Mac mini row in Devices shows Can run your first mate and Runs your first mate in a controlling window."
+      },
+      "docsSite": ["your-other-computers", "secrets"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

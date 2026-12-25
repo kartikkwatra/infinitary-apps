@@ -17,6 +17,7 @@ export const ASK_SECRET_TOOL_DESCRIPTION =
 
 /** What the first mate's ask reaches: the Secrets owner's ask, for the first mate. */
 export type SecretAskReach = {
+  restartLocked?: () => boolean;
   ask: (input: SecretAskInput) => Promise<SecretAskAnswer>;
   cancel: (id: string) => boolean;
 };

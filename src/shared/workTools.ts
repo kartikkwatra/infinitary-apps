@@ -8,8 +8,10 @@ import { checkChangeInputSchema } from "./checkRepair";
 import { crewResponseSchema } from "./crewResponses";
 import { CREW_STOP_OWNERS } from "./crewStopOwners";
 import { keptValidationInputSchema } from "./liveValidation";
+import { putOffUntilSchema } from "./putOff";
 import { keptRecoveryWaySchema, workWaitSchema } from "./recovery";
 import { requiredActionRevisionInputSchema } from "./requiredActions";
+import { SQL_LIMITS, sqlAnswerSchema } from "./sql";
 import { placedCardAnswerSchema, placedCardSchema } from "./workCards";
 import { asked } from "./workIdentity";
 import { knowledgeReadInputSchema, recordKnowledgeInputSchema } from "./workKnowledge";
@@ -198,6 +200,8 @@ export const WORK_TOOL_REQUESTS = {
       signsOff: z.boolean().optional(),
       /** What the captain's message decided, settling the card (`reply-settles.md`). */
       settles: z.string().optional(),
+      /** When the captain's message asked to see the card again, putting it off (`reply-puts-off.md`). */
+      putsOff: putOffUntilSchema.optional(),
       operationId: z.string().optional(),
       response: crewResponseSchema.optional(),
     }),
@@ -245,6 +249,9 @@ export const WORK_TOOL_REQUESTS = {
         tag: z.string().optional(),
         // Only side-effect tasks, or none of them (`tasks-side-effect.md`).
         side_effect: z.boolean().optional(),
+        // A review window, in milliseconds (`review-window-reads.md`).
+        since: z.number().optional(),
+        until: z.number().optional(),
       }),
     }),
     response: z.object({
@@ -264,7 +271,47 @@ export const WORK_TOOL_REQUESTS = {
         )
         .optional(),
       order: z.array(z.string()).optional(),
+      // A review window's first page (`review-window-reads.md`).
+      summary: z.record(z.string(), z.unknown()).optional(),
     }),
+  },
+  /** The captain's own rounds in a review window (`review-window-reads.md`); an older home lacks it. */
+  "inf:work:conversation": {
+    tool: "conversation",
+    slot: "onReadConversation",
+    carries: ["input"],
+    effect: "read",
+    request: asked({
+      input: z.object({
+        since: z.number(),
+        until: z.number(),
+        before: z.object({ at: z.number(), id: z.string().max(200) }).optional(),
+        limit: z.number().int().min(1).max(100),
+      }),
+    }),
+    response: z.object({
+      rounds: z.array(z.record(z.string(), z.unknown())),
+      more: z.boolean(),
+    }),
+  },
+  /**
+   * sql: the home runs a crewmate's read-only query over the record's views
+   * on its agents' query process and answers the engine's rows, which the
+   * computer that runs work shows or writes with `--out` itself
+   * (`agent-sql.md`; docs/ui-plugins.md, "Agents' queries").
+   */
+  "inf:work:sql": {
+    tool: "sql",
+    slot: "onSql",
+    carries: ["input"],
+    effect: "read",
+    request: asked({
+      input: z.object({
+        query: z.string().min(1),
+        param: z.array(z.string()).max(SQL_LIMITS.params).optional(),
+      }),
+    }),
+    response: sqlAnswerSchema,
   },
   "inf:work:read-workflow": {
     tool: "read_workflow",

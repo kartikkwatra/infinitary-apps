@@ -192,6 +192,13 @@ export class MergeCardSteps {
           "crewmate",
         );
       }
+      try {
+        await this.publication.checkLocalMerge(taskId, head);
+      } catch (caught) {
+        const given = takeStory();
+        if (given) await presentations.discardStaged(taskId, given);
+        return stop("commit", wordsOf(caught), "crewmate");
+      }
       branch = await this.publication.presentationBranch(taskId).catch(() => undefined);
     } else {
       const own = this.context.locate(taskId, "open", "own");

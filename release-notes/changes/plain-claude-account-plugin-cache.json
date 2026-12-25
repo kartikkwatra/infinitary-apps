@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "plain-claude-account-plugin-cache",
+      "reason": "Developer-only paired Claude Code comparison: the plain side's account-folder guard now lets through the plugin cache the Claude client writes into every account folder, and also refuses AGENTS.md and rules files the current client loads; nothing in the app changes."
+    }
+  ]
+}

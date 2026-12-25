@@ -14,7 +14,7 @@ import {
   FSEVENTSD_RESTART_OP,
 } from "@shared/hostOps";
 import * as m from "@shared/i18n/messages.generated";
-import { said, saidLine } from "@shared/i18n/said";
+import { type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { slotSchema } from "@shared/modelSlots";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import {
@@ -23,7 +23,7 @@ import {
   closeDoneNotStartedRefusal,
 } from "@shared/recordCloseDone";
 import {
-  DROP_REVIEW_STALE,
+  DROP_WORDS,
   dropIneligibleRefusal,
   dropMissingRefusal,
   dropStartedRefusal,
@@ -41,6 +41,7 @@ import { seatTool, seatWords } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
+import { liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { QUEUED_GO_LINE } from "../tasks/taskStarts";
 import type { TerminalStepRefusal, TerminalSteps } from "../terminalStep/terminalSteps";
@@ -56,6 +57,7 @@ import { REQUIRED_ACTION_TERMINAL } from "./requiredActionCard";
 import { describeStatus } from "./settleService";
 import { planUnfiledWake } from "./startWakes";
 import type { ChoiceSource } from "./voiceClickOnly";
+import { chainHead } from "./waitOwner";
 
 function startWaitRefusal(
   record: TaskRecord,
@@ -63,13 +65,20 @@ function startWaitRefusal(
   blockers: TaskRecord[],
   audience: "tool" | "captain",
   backlog = false,
+  head?: TaskRecord,
 ): string {
   const named = blockers.map(
     (blocker) =>
       `${blocker.key || blocker.id} "${blocker.title}"${blocker.status === "dropped" ? " (dropped)" : ""}`,
   );
-  const waits = `Cannot start ${handle} now: it waits on ${named.join(", ")}.`;
-  if (audience !== "tool") return waits;
+  const direct = `Cannot start ${handle} now: it waits on ${named.join(", ")}.`;
+  if (audience !== "tool") return direct;
+  // The chain's head (`chainHead`): work further down that the wait above
+  // reaches, whose own move ends every wait behind it.
+  const waits =
+    head && !blockers.some((blocker) => blocker.id === head.id)
+      ? `${direct} That work waits in turn; the end of the chain is ${head.key || head.id} "${head.title}", which is ${describeStatus(head)}: its move ends every wait behind it, so give that task its move rather than this one.`
+      : direct;
   const plural = (list: TaskRecord[]) => (list.length === 1 ? "" : "s");
   const dead = blockers.filter((blocker) => blocker.status === "dropped");
   if (dead.length === 0 && backlog) {
@@ -638,6 +647,7 @@ export class HostOps {
       .drop(taskId, input)
       .then((result) => {
         if (!result.ok) this.reportCardEffectFailure(taskId, new Error(result.text));
+        else this.forgetPendingStart(taskId);
       })
       .catch((caught: unknown) => this.reportCardEffectFailure(taskId, caught));
     return undefined;
@@ -657,7 +667,7 @@ export class HostOps {
     const record = this.core.options.tasks.get(taskId);
     const key = record?.key || taskId;
     if (!record) return dropMissingRefusal(key);
-    if (!review) return DROP_REVIEW_STALE;
+    if (!review) return DROP_WORDS.stale;
     if (this.starting.has(taskId) || this.pendingStarts.has(taskId) || this.core.tasks.has(taskId))
       return dropStartedRefusal(key);
     if (!isUnstartedWork(record) || record.worktreeDir || record.assignee != null)
@@ -884,25 +894,20 @@ export class HostOps {
    * makes before its first await. `handle` names the task as the one the
    * answer goes to reads it.
    */
-  /**
-   * Why the first mate's start of started work in the backlog is refused:
-   * an uncleared wait holds it, as it holds open work's start (INF-15889,
-   * part backlog-waits). The captain's own Start is never refused here.
-   */
-  backlogStartRefusal(record: TaskRecord, handle: string): string | undefined {
-    const blockers = this.core.options.tasks.graph
-      .blockers(record.id)
-      .filter((blocker) => !TaskService.blockerCleared(blocker));
-    return blockers.length > 0
-      ? startWaitRefusal(record, handle, blockers, "tool", true)
-      : undefined;
-  }
-
   startRefusal(
     record: TaskRecord,
     audience: "tool" | "captain",
     handle = `${record.key || record.id} "${record.title}"`,
   ): string | undefined {
+    const graph = this.core.options.tasks.graph;
+    const backlog = record.status === "active" && record.backlogSince != null;
+    const waits = () => graph.requestedStartHolds(record, audience);
+    if (backlog) {
+      const { blockers } = waits();
+      return blockers.length
+        ? startWaitRefusal(record, handle, blockers, audience, true, chainHead(graph, record))
+        : undefined;
+    }
     if (
       record.status === "open" &&
       assignedToFirstmate(record) &&
@@ -922,16 +927,10 @@ export class HostOps {
       (this.core.options.tasks.starts.startAttemptOf(record.id) && !awaitsFirstmate)
     )
       return `${handle} is already starting.`;
-    const blockers = this.core.options.tasks.graph
-      .blockers(record.id)
-      .filter((blocker) => !TaskService.blockerCleared(blocker));
-    // The ready query starts a part whose only waits are its approved prerequisite and what that
-    // base carries (`approvedBase`). Refused here, the ready-start wake's start_now could not
-    // start it, and the turn's end started it without the captain's directions (INF-16076).
-    if (blockers.length > 0 && !this.core.options.tasks.graph.approvedBase(record))
-      return startWaitRefusal(record, handle, blockers, audience);
-    if (!this.core.options.tasks.graph.tagStartable(record))
-      return tagWaitRefusal(handle, audience);
+    const { blockers, holds } = waits();
+    if (blockers.length)
+      return startWaitRefusal(record, handle, blockers, audience, false, chainHead(graph, record));
+    if (holds.some((hold) => hold.reason === "tag")) return tagWaitRefusal(handle, audience);
     return undefined;
   }
 
@@ -999,7 +998,7 @@ export class HostOps {
     // ask, and the task follows the ready query from here, as start_now's
     // start does: the sweep's gate cases start it whatever its policy or
     // waits say, so a hold would never hold and the ask would repeat.
-    if (record.gate) this.core.options.tasks.placement.setGate(record.id, null);
+    if (liveGate(record)) this.core.options.tasks.placement.setGate(record.id, null);
     if (record.startPolicy !== "when-ready")
       this.core.options.tasks.updateFields(record.id, { startPolicy: "when-ready" }, "host");
     const waits = this.unfinishedWaits(record.id);
@@ -1051,7 +1050,7 @@ export class HostOps {
   private stillReady(taskId: string, asked: { waits: string[] }): boolean {
     const record = this.core.options.tasks.get(taskId);
     if (record?.status !== "open" || record.kind !== "work") return false;
-    if (record.startPolicy !== "when-ready" || record.gate) return false;
+    if (record.startPolicy !== "when-ready" || liveGate(record)) return false;
     if (this.unfinishedWaits(taskId).some((wait) => !asked.waits.includes(wait))) return false;
     return !this.cardQuestionHolds(taskId);
   }
@@ -1127,19 +1126,22 @@ export class HostOps {
     return true;
   }
 
-  private sayStartedAsIs(taskId: string, why: string): void {
-    const text = `started without applying your standing directions: ${why}`;
+  private sayStartedAsIs(taskId: string, why: string | SaidPart): void {
+    const line = saidLine(said("recordNoteCrewStartedAsIs", { why }));
     // The first start's go is this line; a later Start only says it.
     if (!this.core.options.tasks.starts.hadGo(taskId))
-      this.core.options.tasks.starts.recordGo(taskId, "as-is", { text }, true);
-    else this.core.options.tasks.note(taskId, text, { news: true });
+      this.core.options.tasks.starts.recordGo(taskId, "as-is", line, true);
+    else this.core.options.tasks.note(taskId, line.said, { news: true });
   }
 
-  private startPendingAsIs(taskId: string, why: string): void {
+  private startPendingAsIs(taskId: string, why: string | SaidPart): void {
     const pending = this.pendingStarts.get(taskId);
     if (!pending) return;
     this.pendingStarts.delete(taskId);
     this.core.options.tasks.starts.clearStartAttempt(taskId);
+    // A task dropped before the first mate read its Start is not started.
+    const record = this.core.options.tasks.get(taskId);
+    if (!record || this.core.options.tasks.isClosed(record)) return;
     if (pending.ready) {
       // The Firstmate's hold stands; anything else starts as the sweep would have.
       if (!this.stillReady(taskId, pending.ready)) return;
@@ -1149,9 +1151,8 @@ export class HostOps {
       });
       return;
     }
-    const record = this.core.options.tasks.get(taskId);
-    const plan = record ? this.unfiledPlanOf(record) : undefined;
-    if (record && plan) {
+    const plan = this.unfiledPlanOf(record);
+    if (plan) {
       // Approve and build after a missed start_plan files nothing else either: one reminder, no build.
       const offer = plan.delivery?.requiredActionOffer;
       this.core.hooks().notifyOp(
@@ -1196,10 +1197,10 @@ export class HostOps {
       this.startPendingAsIs(
         taskId,
         outcome === "clean"
-          ? "your first mate finished its turn without starting it"
+          ? saidPart("recordNoteCrewWhyFirstmateFinishedTurn")
           : outcome === "failed"
-            ? "your first mate's turn failed"
-            : "your first mate's turn broke",
+            ? saidPart("recordNoteCrewWhyFirstmateTurnFailed")
+            : saidPart("recordNoteCrewWhyFirstmateTurnBroke"),
       );
     }
     return handled;
@@ -1214,7 +1215,7 @@ export class HostOps {
     this.restoreSavedStarts();
     for (const [taskId, pending] of [...this.pendingStarts]) {
       if (this.core.options.inbox.get(pending.rowId)) continue;
-      this.startPendingAsIs(taskId, "your first mate's request for it was lost");
+      this.startPendingAsIs(taskId, saidPart("recordNoteCrewWhyFirstmateRequestLost"));
     }
   }
 

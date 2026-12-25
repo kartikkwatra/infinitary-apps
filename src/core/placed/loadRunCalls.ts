@@ -23,6 +23,11 @@ export const heldSchema = z.object({
   admitted: z.number().int().nonnegative().optional(),
   /** What the line reserves for it since its start; it only rises (`LoadLine.raiseReserves`). */
   reserve: loadDemandSchema.optional(),
+  /**
+   * Its program was seen to end, or its task cancelled it, while the app ran: what is left of
+   * its group may outlive the app, and an app restart that ends it keeps no place for the run.
+   */
+  over: z.literal(true).optional(),
 });
 export type Held = z.infer<typeof heldSchema>;
 
@@ -182,6 +187,15 @@ export class LoadRunCalls {
     // on Windows a waiting wrapper outlives the termination and reads this refusal.
     this.host.left.set(`${held.pid}:${held.started}`, CANCELLED_GONE[state]);
     try {
+      // Saved before the signal: the app may stop during the grace, and the next start
+      // would otherwise read this run as ended by that stop.
+      try {
+        this.host.commit(
+          this.host.held().map((each) => (each.id === hold ? { ...each, over: true } : each)),
+        );
+      } catch {
+        // A line that cannot save, as on a full disk, must still let its task stop the run.
+      }
       if (same) {
         const stop = this.host.stopGroup();
         if (await this.sent(stop, held.pid, "SIGTERM")) {

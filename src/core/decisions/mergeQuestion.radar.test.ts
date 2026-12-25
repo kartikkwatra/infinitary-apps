@@ -146,7 +146,7 @@ it("serves each direction's risk condition already met or not, across every decl
     captainWords: "Fix the meter export's date format.",
     automation: null,
     batchFix: false,
-    care: "default",
+    care: "standard",
     reviewAtHead: null,
     directions: [radar],
   };

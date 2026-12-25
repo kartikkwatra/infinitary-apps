@@ -39,6 +39,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 
 - The Subscriptions tab is the Instruments direction (captain's pick from the three-way prototype review, 2026-09-05; spec and evidence in the mini's `fm3000-subscriptions-ux-proto-s1/report.md`, handoff section): ONE flat list of accounts in catalog order then age - status dot, provider, label + plan/identity, every window as a `QuotaMicroMeter` with the row's one verdict, actions behind a `RowMenu` kebab - providers with no account are chips in the "Add account" foot, and Models is a disclosure expanded by default.
   Claude's row follows the current identity from the shared store reader, including when that reading arrives with its allowance, and has no Rename action; other providers retain their account labels and Rename.
+  A row's second line names the identity only when it differs from the row's name (`readRow` in `src/renderer/src/settings/accountRows.ts`), so a Claude row says its email once and stays two lines tall, while a renamed account keeps its email there; the phone's Intelligence page reads the same line.
   On the first mate's computer its second line ends "signed in for Infinitary only" for an account with a Claude Code folder of its own, or "the Claude sign-in your terminal uses" for one from before those folders (`claudeLogin`, `docs/claude-client.md`); a signed-out row names no login, and the foot's Claude chip stays a live way to add another account.
   On a computer that runs work whose Claude rows name their login (`claudeLogin`, sent on every Claude subscription row there, signed in or not), an account in a folder of its own ends "signed in for Infinitary only" as here, and the chip there stays a live way to add another account.
   One still on that computer's terminal login, or any on an older computer, ends "Claude sign-in on" that computer, since its terminal shares that one sign-in and switching it switches the row (`docs/quota.md`, "A changed login"); on an older computer the chip there is off with a mono "one sign-in per computer" note, and its reason on rest names the account and says to sign in to another in a terminal there; neither names the client, which the hide-the-machinery check in `tests/e2e/phase5-quota.spec.ts` holds.
@@ -50,6 +51,20 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   While a panel is open under a row (Use on, Reset model slots, the allowance reader, the spending budget, or a sign-in step or refusal; `.fm-subs-panel`), the row and panel read as one block: a `--bg-2` tint and a 2px accent edge on the leading side, mirrored right to left, run from the row through the panel's buttons, and the panel starts where the row's name does, past a one-at-a-time group's stop, with the group's rail running through it.
   A `RowMenu` swallows its own Escape so the shell's Escape-closes-Settings listener does not fire.
   An account row's menu (`accountMenu`) lists its on/off settings first as switches that keep one name and leave the menu open when picked (Prefer for crew work, Keep going on credits, Use saved resets on their own, Paused; design skill `RowMenu`, "Settings"), then a line and its actions (Use a saved reset, Rename, Check for new models, Model slots, Reset model slots), then a line and Disconnect; a computer that runs work's account keeps the same order without Check for new models (`docs/model-lists.md`, "Checking one account now").
+
+## One computer at a time
+
+With a computer that runs work, AI subscriptions is one list box whose top edge is a tab strip, one tab per computer: the first mate's computer first, then each computer that runs work in Devices order, each named by its place label (`ComputerAccountGroups` in `src/renderer/src/settings/DeviceSignIns.tsx`).
+With none there is no strip, and the first mate's computer's list and its Custom API connections draw as they always did.
+The strip is the shared `TabStrip` (design skill `components/core/TabStrip`); the as-of time and Refresh stay above the box and still read every computer.
+A tab's panel is that computer's `AccountGroup` as it draws alone, inside the box: another computer's opens with "Its own sign-ins.
+A task that runs on … uses only these." and its away or waiting note, then its rows, custom connections and Add account foot; the first mate's computer's own Custom API connections sit under its rows.
+Every panel stays mounted and the others are hidden, so a sign-in step, a rename or a refusal open in one survives a switch.
+A tab carries a `--warn` dot while a row there needs a sign-in, or its computer is out of reach, connecting or updating; its accessible name adds why, in the words the phone's Intelligence row uses ("1 account · 1 needs a sign-in", `accountsSummary`) or the away note (`computerTabWhy`, which reads each row as its group draws it, `groupRowView`).
+Settings opens on the first mate's computer's tab and keeps the pick while it stays open (`subscriptionsComputer` in the shell store).
+A card's landing on a row or Add account foot (`accountArrival`), a saved reset's use, a run-out card's saved resets, an account's allowance reader sheet and a host card naming `computer:<device id>` as its item, as a computer's setup card's Add a subscription does, show that computer's tab first, in the same render, so the group's own landing finds its row drawn.
+The phone's Intelligence page picks one computer at a time the same way, read only, with the same order, mark and words (`docs/ios.md`, "Settings pages in the computer's words").
+`tests/browser/subscriptions-computer-tabs.test.tsx` holds the order, the marks, the hidden panels, the keys and a landing; journeys that reach another computer's group pick its tab first (`showComputerAccounts` in `tests/e2e/deviceFixtures.ts`).
 
 ## Allowance forecasts
 
@@ -174,7 +189,15 @@ The key and headers go there once, and this Mac keeps no copy.
 A saved connection shows in the group with each model's status, Edit and Disconnect, and never offers the first mate's own model.
 Its checked models join the one Models board tagged with the computer, start not in use, and only a task on that computer routes to a placed one.
 While that computer runs an older Infinitary, the chip stays and reads "update Infinitary there first".
-Its Claude chip says "install Claude Code there first" when Claude Code is not there.
+In **Add account**, every desktop window offers **Install Claude Code** or **Install Codex CLI** for a missing client on the computer named by that group.
+A click starts a setup task, an operation that needs no model account, and runs the vendor’s own installer as that computer’s user without asking for administrator rights.
+The installer is fixed by the choice of client; the window sends no command, path or URL.
+The installer gets no input, and `CODEX_NON_INTERACTIVE=1` keeps Codex from asking to start on the terminal that launched Infinitary.
+A fresh client check and a new reading of the group follow installation; signing in is a separate choice.
+A first mate that restarts before it hears the result closes the setup task as failed, even for an install on another computer.
+It cannot resume the installer, and a new click checks for the client before running it again.
+Codex subscriptions still work without the CLI, which is needed for saved resets.
+An older work computer keeps the installation note and receives no install order.
 The sign-in runs there and is drawn by the same sign-in step under the row or foot that started it, headed "Sign in to Codex on Mac mini": a code to read with Copy code and Copy code and open, and Get a new code once it runs out, a code to paste back, the address the browser ends on, or a key, with "It goes to Mac mini once.
 This computer keeps no copy." under a box that takes typing.
 Claude signs each account in into a folder of its own there, the first included, and on Sign in again after Anthropic refused it, so the step is a code to paste back: Claude Code's sign-in link opens here, and the code its page shows goes there once.

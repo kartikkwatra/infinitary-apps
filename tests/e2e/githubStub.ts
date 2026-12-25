@@ -12,6 +12,7 @@ import { presentationBodyLimit, presentationCommentLimit } from "../../src/core/
 import {
   type GitHubStub,
   STUB_REVIEW_REFUSAL,
+  type StubAccount,
   type StubAsyncMerge,
   type StubCheckRun,
   type StubDispatch,
@@ -52,6 +53,7 @@ import {
 
 export type {
   GitHubStub,
+  StubAccount,
   StubAsyncMerge,
   StubDispatch,
   StubMerge,
@@ -66,6 +68,8 @@ export const STUB_USER_CODE = "WDJB-MJHT";
 export const STUB_LOGIN = "octo";
 /** The stand-in account's permanent number, which GitHub answers beside its login. */
 export const STUB_USER_ID = 583231;
+/** The stand-in account's display name, which GitHub answers beside its login. */
+export const STUB_NAME = "Octo Example";
 /** The one open issue every stand-in project holds, which a reader's Build row names. */
 export const STUB_OPEN_ISSUE = 14;
 /** The notification `/notifications` answers with, and the pull request on a listing's second page. */
@@ -196,6 +200,17 @@ export async function startGitHubStub(
     };
   };
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
+  /** Further accounts (`addAccount`), by the token each one's sign-in carries. */
+  const accounts = new Map<string, StubAccount>();
+  const signedRequests: { request: string; token: string }[] = [];
+  const listed = (list: { fullName: string; private?: boolean; updatedAt?: string }[]) =>
+    list.map((project) => ({
+      full_name: project.fullName,
+      clone_url: `https://${webHost}/${project.fullName}.git`,
+      html_url: `https://${webHost}/${project.fullName}`,
+      updated_at: project.updatedAt ?? null,
+      private: project.private === true,
+    }));
   let headOf: ((branch: string) => string) | null = null;
   let onMergeRequest: () => void = () => {};
   let onPutIn: (sha: string) => void = () => {};
@@ -382,6 +397,10 @@ export async function startGitHubStub(
           send(401, { message: STUB_BAD_CREDENTIALS });
           return;
         }
+        const token = auth.slice("Bearer ".length);
+        signedRequests.push({ request: `${method} ${url.pathname}`, token });
+        /** The further account this request's sign-in is, if it is one. */
+        const account = accounts.get(token);
         // INF-285 F4: native evidence uses the same local endpoint override as the API.
         if (webHost === "github.com" && method === "POST" && path === "/user-attachments/assets") {
           const projectId = Number(url.searchParams.get("repository_id"));
@@ -413,20 +432,16 @@ export async function startGitHubStub(
           return;
         }
         if (method === "GET" && path === "/user") {
-          send(200, { login: STUB_LOGIN, id: STUB_USER_ID });
+          send(
+            200,
+            account
+              ? { login: account.login, id: account.id }
+              : { login: STUB_LOGIN, id: STUB_USER_ID, name: STUB_NAME },
+          );
           return;
         }
         if (method === "GET" && path === "/user/repos") {
-          send(
-            200,
-            projects.map((project) => ({
-              full_name: project.fullName,
-              clone_url: `https://${webHost}/${project.fullName}.git`,
-              html_url: `https://${webHost}/${project.fullName}`,
-              updated_at: project.updatedAt ?? null,
-              private: project.private === true,
-            })),
-          );
+          send(200, listed(account ? account.projects : projects));
           return;
         }
         if (method === "POST" && path === "/graphql") {
@@ -569,6 +584,25 @@ export async function startGitHubStub(
           return;
         }
         const [, owner, name, rest = ""] = repo as unknown as [string, string, string, string?];
+        // A further account's project answers its own token alone, and that
+        // token answers nothing else, as GitHub answers a private repository
+        // an account cannot see; one it shares with the first account answers
+        // the first account's token too.
+        const holder = [...accounts.values()].find((each) =>
+          each.projects.some((project) => project.fullName === `${owner}/${name}`),
+        );
+        const held = holder?.projects.find((project) => project.fullName === `${owner}/${name}`);
+        const sharedWithFirst = !account && held?.sharedWithFirst !== undefined;
+        if (holder !== account && (holder || account) && !sharedWithFirst) {
+          send(404, { message: "Not Found" });
+          return;
+        }
+        /** Whether this request's account may push here, as GitHub's `permissions.push` says. */
+        const canPush = account
+          ? (held?.push ?? true)
+          : sharedWithFirst
+            ? (held?.sharedWithFirst?.push ?? true)
+            : true;
         if (
           method === "GET" &&
           rest === "/actions/runs" &&
@@ -829,7 +863,7 @@ export async function startGitHubStub(
             default_branch: "main",
             private: project?.private ?? true,
             visibility: (project?.private ?? true) ? "private" : "public",
-            permissions: { push: true },
+            permissions: { push: canPush },
             allow_squash_merge: mergeButtons.squash,
             allow_merge_commit: mergeButtons.merge,
             allow_rebase_merge: mergeButtons.rebase,
@@ -1076,9 +1110,7 @@ export async function startGitHubStub(
             ...branchOf(number),
             pull_requests: target ? [{ number: target.number }] : [],
             head_sha: url.searchParams.get("head_sha"),
-            status: checkRuns.every((check) => check.run !== number || check.status === "completed")
-              ? "completed"
-              : "in_progress",
+            status: runStatus(checkRuns.filter((check) => check.run === number)),
           }));
           send(200, { total_count: runs.length, workflow_runs: runs });
           return;
@@ -1527,6 +1559,10 @@ export async function startGitHubStub(
         updatedAt: project.updatedAt ?? "2026-09-20T10:00:00Z",
       }));
     },
+    addAccount: (next) => {
+      accounts.set(next.token, { ...next, projects: [...next.projects] });
+    },
+    signedRequests: () => signedRequests.map((entry) => ({ ...entry })),
     setOpenChanges: (next) => {
       openChanges = next;
     },
@@ -1579,6 +1615,18 @@ export async function startGitHubStub(
     },
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
+}
+
+/**
+ * A workflow run's status from its check runs, as GitHub reads one: finished
+ * once every check run is, in progress once a machine runs one, and otherwise
+ * what its check runs say - `pending` for a run a concurrency group holds,
+ * `queued` for one waiting for a machine.
+ */
+function runStatus(checks: readonly StubCheckRun[]): string {
+  if (checks.every((check) => check.status === "completed")) return "completed";
+  if (checks.some((check) => check.status === "in_progress")) return "in_progress";
+  return checks.find((check) => check.status !== "completed")?.status ?? "in_progress";
 }
 
 /**

@@ -298,6 +298,12 @@
   },
   "cardConsentUsesLine": "Usa {integration}: {names}",
   "cardConsentUsesWhy": "Por quê, nas palavras dele: “{why}”",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "one": "{count} commit não credita ninguém: o endereço do autor ou de quem fez o commit não pertence a nenhuma pessoa",
+    "many": "{count} commits não creditam ninguém: o endereço do autor ou de quem fez o commit não pertence a nenhuma pessoa",
+    "other": "{count} commits não creditam ninguém: o endereço do autor ou de quem fez o commit não pertence a nenhuma pessoa"
+  },
   "cardCreditsKeepWaiting": "Continuar esperando",
   "cardCrewRefusedHeld": "Nenhum trabalho novo da tripulação começa nesta conta, e o que já está nela espera, até você retomá-la. Pausar ou remover a conta continua nos Ajustes.",
   "cardCrewRefusedKeep": "Manter retida",
@@ -317,6 +323,10 @@
   "cardEndedLineCrewmateReason": "O tripulante encerrou este cartão: {reason}. Nada nele aguarda você.",
   "cardEndedLineFirstmate": "Seu imediato encerrou este cartão. Nada nele aguarda você.",
   "cardEndedLineFirstmateReason": "Seu imediato encerrou este cartão: {reason}. Nada nele aguarda você.",
+  "cardEndedPutOffCloseLine": "Adiado pela sua resposta até {task} ser encerrada. Ele volta nesse momento.",
+  "cardEndedPutOffEventLine": "Adiado pela sua resposta até um evento de {source}. Ele volta nesse momento.",
+  "cardEndedPutOffTimeLine": "Adiado pela sua resposta até {time}. Ele volta nesse momento.",
+  "cardEndedPutOffWordLine": "Adiado pela sua resposta até você dizer. Seu imediato o traz de volta quando você pedir.",
   "cardEndedSettledLine": "Resolvido pela sua resposta: {reason}. Nada nele aguarda você.",
   "cardFileInChange": "na mudança",
   "cardFileInFolder": "salvo na pasta {folder}",
@@ -433,6 +443,8 @@
     "many": "{count} de votos pelo link",
     "other": "{count} votos pelo link"
   },
+  "cardMergeDiscard": "Descartar",
+  "cardMergeDiscardConfirm": "A tarefa termina sem mesclar as alterações, mas seu trabalho fica salvo.",
   "cardModelAndEffort": "{model} · Raciocínio: {level}",
   "cardModelCreditsMove": "Mudar seu imediato para {model} até lá?",
   "cardModelCreditsOthers": "Os outros modelos ainda têm franquia, e suas mensagens ficam guardadas.",
@@ -515,6 +527,8 @@
   "cardPlanCritiqueFailed": "Crítica: não feita, porque o app não conseguiu iniciá-la.",
   "cardPlanCritiqueNoModel": "Crítica: não feita, porque nenhum modelo pode assumi-la agora.",
   "cardPlanCritiqueRunning": "Crítica: em andamento no {model}.",
+  "cardPlanCritiqueStarted": "Crítica iniciada. Este cartão volta quando a crítica chegar.",
+  "cardPlanCritiqueStartedWords": "Crítica iniciada, com suas palavras: {words}. Este cartão volta quando a crítica chegar.",
   "cardPlanCritiqueStarting": "Crítica: começando.",
   "cardPlanCritiqueStopped": "Crítica: não feita, porque parou antes de relatar.",
   "cardQuickAnswer": "Resposta rápida",
@@ -579,6 +593,9 @@
   "cardRequiredActionCrewBrowser": "Fazer no navegador da tripulação",
   "cardRequiredActionMergedApart": "{task} foi mesclada em {project} e o resto do trabalho em {rest}, então nenhuma tag vai conter tudo.",
   "cardRequiredActionNothingMerged": "{task} foi fechada sem merge, então nenhuma tag vai conter o trabalho dela.",
+  "cardRequiredActionSshOpen": "Esta etapa já está em execução via SSH em {computer}.",
+  "cardRequiredActionSshRan": "O comando foi executado via SSH em {computer} e terminou com o código {exit}.",
+  "cardRequiredActionSshResult": "Executado via SSH",
   "cardRequiredActionTagFound": "A tag {tag} contém o trabalho que esta etapa esperava.",
   "cardRequiredActionTerminalClosed": "Nada foi executado: o terminal foi fechado antes de você pressionar Return.",
   "cardRequiredActionTerminalCompletes": "A etapa é concluída quando o comando termina com status 0, ou quando você escolhe Executei por conta própria.",
@@ -626,11 +643,35 @@
     "other": "mais {count} seções"
   },
   "cardRevisionLineNamed": "“{name}”",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "one": "“{name} {number}”",
+    "many": "“{name} {number}”",
+    "other": "“{name} {number}”"
+  },
   "cardRevisionLinePreview": "a prévia",
   "cardRevisionLineQuestion": "a pergunta",
   "cardRevisionLineQuiet": "Alterações: {parts}; a pergunta e as opções não mudaram",
+  "cardRevisionLineSaved": "revisado: {title}",
   "cardRevisionLineText": "o texto",
   "cardRevisionLineTitle": "o título",
+  "cardRevisionLinkBlankHeading": "Alteração",
+  "cardRevisionLinkButtons": "Botões",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "one": "Alteração {number}",
+    "many": "Alteração {number}",
+    "other": "Alteração {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "one": "{name} {number}",
+    "many": "{name} {number}",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "Prévia atualizada",
+  "cardRevisionLinkTitle": "Título",
+  "cardRevisionLinkWhole": "Cartão inteiro",
   "cardRevisionLinksUnavailable": "Links de alteração indisponíveis",
   "cardRevisionMore": "mais {count}",
   "cardRevisionShowFewer": "Mostrar menos",
@@ -674,6 +715,12 @@
   },
   "cardSavedResetsOpenPage": "Abrir a página de uso em {site}",
   "cardShareAllowance": "{inUse} de {links} links gratuitos em uso.",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "one": "{count} link gratuito em uso, sem limite.",
+    "many": "{count} de links gratuitos em uso, sem limite.",
+    "other": "{count} links gratuitos em uso, sem limite."
+  },
   "cardShareChanged": "O cartão mudou desde que você o compartilhou, e “Atualizar link” envia esta versão.",
   "cardShareClose": "Fechar",
   "cardShareClosed": "O compartilhamento por link está fechado por enquanto",
@@ -759,6 +806,7 @@
   "cardSinceSeenApproved": "Você aprovou uma versão anterior · {when}",
   "cardSinceSeenChose": "Você escolheu “{button}” · {when}",
   "cardSinceSeenSaw": "Desde o cartão que você viu · {when}",
+  "cardSkipStripCallLine": "{change} em {version} · squash · ignorando",
   "cardSkipStripExempt": {
     "plural": "count",
     "one": "{place} informa que seu login está isento do conjunto de regras {names}, então nenhuma das regras dele se aplica a esta mesclagem.",

@@ -124,12 +124,12 @@ export function entryView(
     width: openingCardWidth(pastCard?.width ?? entry.width, facts.defaultCardSize),
     dragged: facts.cardDrags[entry.id] ?? (entry.conversation ? CONVERSATION_WIDTH : undefined),
   };
-  const { windowWidth, railsWidth } = facts.layout;
+  const { windowWidth, railsWidth, panelsWidth } = facts.layout;
   const request = facts.cards ? dockedCardOf(facts.cards, entry)?.card : undefined;
   if (request || entry.browserTaskId) {
     const at = requestPlacement(
       windowWidth,
-      railsWidth,
+      maximized ? panelsWidth : railsWidth,
       sized,
       request ? facts.requestColumns?.[request.id] : (facts.requestColumns?.[entry.id] ?? "folded"),
       maximized,
@@ -147,7 +147,7 @@ export function entryView(
     };
   }
   if (maximized) {
-    const at = maximizedPlacement(windowWidth, railsWidth, threadOpen);
+    const at = maximizedPlacement(windowWidth, panelsWidth, threadOpen);
     return {
       replyable,
       threadOpen,

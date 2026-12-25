@@ -264,6 +264,10 @@
   },
   "cardConsentUsesLine": "使用 {integration}：{names}",
   "cardConsentUsesWhy": "原因，用它自己的话说：“{why}”",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "other": "{count} 个提交未计入任何人名下：其作者或提交者地址不属于任何人"
+  },
   "cardCreditsKeepWaiting": "继续等待",
   "cardCrewRefusedHeld": "在你恢复之前，这个账户不会开始新的乘组工作，已在其上的乘组工作也会等待。暂停或移除账户仍在设置中进行。",
   "cardCrewRefusedKeep": "继续保留",
@@ -283,6 +287,10 @@
   "cardEndedLineCrewmateReason": "它的船员结束了这张卡片：{reason}。这张卡片上没有等你处理的事。",
   "cardEndedLineFirstmate": "你的大副结束了这张卡片。这张卡片上没有等你处理的事。",
   "cardEndedLineFirstmateReason": "你的大副结束了这张卡片：{reason}。这张卡片上没有等你处理的事。",
+  "cardEndedPutOffCloseLine": "已按你的回复推迟到 {task} 关闭。届时会回来。",
+  "cardEndedPutOffEventLine": "已按你的回复推迟到 {source} 传来事件。届时会回来。",
+  "cardEndedPutOffTimeLine": "已按你的回复推迟到 {time}。届时会回来。",
+  "cardEndedPutOffWordLine": "已按你的回复推迟，等你发话。你开口后，大副会把它放回来。",
   "cardEndedSettledLine": "已按你的回复定下：{reason}。这张卡片上没有等你处理的事。",
   "cardFileInChange": "在这次更改中",
   "cardFileInFolder": "已保存到文件夹 {folder}",
@@ -383,6 +391,8 @@
     "plural": "count",
     "other": "来自链接的 {count} 票"
   },
+  "cardMergeDiscard": "丢弃",
+  "cardMergeDiscardConfirm": "任务将结束，不会合并，但工作成果会保留。",
   "cardModelAndEffort": "{model} · 推理：{level}",
   "cardModelCreditsMove": "在那之前把你的大副改用 {model} 吗？",
   "cardModelCreditsOthers": "它的其他模型仍有额度，你的消息也已保存。",
@@ -459,6 +469,8 @@
   "cardPlanCritiqueFailed": "评审：未进行，因为应用无法启动它。",
   "cardPlanCritiqueNoModel": "评审：未进行，因为现在没有模型能接手。",
   "cardPlanCritiqueRunning": "评审：正在 {model} 上进行。",
+  "cardPlanCritiqueStarted": "评审已开始。评审结果出来后，这张卡片会回来。",
+  "cardPlanCritiqueStartedWords": "评审已开始，附上你的话：{words}。评审结果出来后，这张卡片会回来。",
   "cardPlanCritiqueStarting": "评审：正在开始。",
   "cardPlanCritiqueStopped": "评审：未进行，因为它在报告前停止了。",
   "cardQuickAnswer": "快速回答",
@@ -521,6 +533,9 @@
   "cardRequiredActionCrewBrowser": "在船员的浏览器中完成",
   "cardRequiredActionMergedApart": "{task} 合并到了 {project}，其余工作合并到了 {rest}，因此不会有一个标签包含全部工作。",
   "cardRequiredActionNothingMerged": "{task} 未合并就已关闭，因此不会有标签包含它的工作。",
+  "cardRequiredActionSshOpen": "此步骤正在 {computer} 上通过 SSH 运行。",
+  "cardRequiredActionSshRan": "命令已在 {computer} 上通过 SSH 运行，退出状态为 {exit}。",
+  "cardRequiredActionSshResult": "已通过 SSH 运行",
   "cardRequiredActionTagFound": "标签 {tag} 已包含此步骤等待的工作。",
   "cardRequiredActionTerminalClosed": "什么都没有运行：在你按下 Return 键之前终端已关闭。",
   "cardRequiredActionTerminalCompletes": "命令以状态 0 退出，或你选择“我已自行运行”时，此步骤即完成。",
@@ -562,11 +577,29 @@
     "other": "另外 {count} 个小节"
   },
   "cardRevisionLineNamed": "“{name}”",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "other": "“{name} {number}”"
+  },
   "cardRevisionLinePreview": "预览",
   "cardRevisionLineQuestion": "问题",
   "cardRevisionLineQuiet": "修改了{parts}；问题和选项没有变化",
+  "cardRevisionLineSaved": "已修改：{title}",
   "cardRevisionLineText": "正文",
   "cardRevisionLineTitle": "标题",
+  "cardRevisionLinkBlankHeading": "改动",
+  "cardRevisionLinkButtons": "按钮",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "other": "改动 {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "预览已更新",
+  "cardRevisionLinkTitle": "标题",
+  "cardRevisionLinkWhole": "整张卡片",
   "cardRevisionLinksUnavailable": "改动链接不可用",
   "cardRevisionMore": "还有 {count} 个",
   "cardRevisionShowFewer": "收起",
@@ -602,6 +635,10 @@
   },
   "cardSavedResetsOpenPage": "在 {site} 打开用量页面",
   "cardShareAllowance": "已使用 {inUse} 个免费链接，共 {links} 个。",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "other": "已使用 {count} 个免费链接，数量不限。"
+  },
   "cardShareChanged": "你分享之后卡片有了变化，点按“更新链接”会发送这个版本。",
   "cardShareClose": "关闭",
   "cardShareClosed": "链接分享暂时关闭",
@@ -679,6 +716,7 @@
   "cardSinceSeenApproved": "你批准了较早的版本 · {when}",
   "cardSinceSeenChose": "你选择了“{button}” · {when}",
   "cardSinceSeenSaw": "自你看过的卡片以来 · {when}",
+  "cardSkipStripCallLine": "{change}（{version}）· 压缩合并 · 跳过",
   "cardSkipStripExempt": {
     "plural": "count",
     "other": "{place} 表示你的登录不受规则集 {names} 约束，因此其中的规则都不会用于这次合并。"

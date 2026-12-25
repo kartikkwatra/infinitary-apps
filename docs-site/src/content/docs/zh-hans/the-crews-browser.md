@@ -1,29 +1,4 @@
 ---
-source:
-  start:
-    "97a4321c6dc93ec5"
-  "#a-tasks-own-browser":
-    "3ee678d55900e96f"
-  "#how-it-finds-pages":
-    "07592330cd06580f"
-  "#watch-it-work":
-    "5c437ad4a0b07294"
-  "#take-control":
-    "80e0d46038b47f19"
-  "#point-at-a-place-on-the-page":
-    "510b7d8da72dba9b"
-  "#when-a-page-needs-you":
-    "00899ce5117f2c30"
-  "#signed-in-sites":
-    "bdf09ef89570d32c"
-  "#private-sites":
-    "06be0830f254c7a1"
-  "#purchases-and-bookings-are-yours":
-    "9ddf67213f52de9a"
-  "#files-and-downloads":
-    "e5a532ba7dfc59d5"
-  "#on-your-other-computers":
-    "3c5b77fe6edff70f"
 title: 船员的浏览器
 description: 船员可以为它的任务在自己的浏览器中打开网站。你可以看着它工作，在网页需要你时接管控制，并决定以后的任务可以使用你的哪些登录。
 ---
@@ -115,6 +90,7 @@ Antigravity 上的船员用它们自己的搜索工具搜索。
 - 如果网站无法通过 https 访问，或链接指向未加密的 http，地址栏下方的提示行会提供 **通过 http 打开**；点击后，在你交还控制之前都可以通过 http 打开该网站，期间地址栏显示 **不安全**，而船员仍然只通过 https 打开网站。
 - 请求使用你的摄像头、麦克风、剪贴板或通知的网页，会在网页上方的一行中询问你，提供**允许一次**和**暂不**，交还控制权会收回你允许的权限；
 - 请求文件的网页会为你打开 Infinitary 自己的文件选择器。
+  如果网页在大副的电脑上打开，请在你正在使用的电脑上选择文件。
 
 你交还之后，船员会重新查看网页。
 它不会读取你在网页字段中输入的内容：这些字段显示为已填写，文字是隐藏的。

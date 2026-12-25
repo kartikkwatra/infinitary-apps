@@ -1,29 +1,4 @@
 ---
-source:
-  start:
-    "92b4fe206b063c18"
-  "#what-your-first-mate-does":
-    "445bb8c333154838"
-  "#what-it-leaves-to-the-crew":
-    "b5449effe754d86b"
-  "#talking-to-your-first-mate":
-    "112ae9108f936249"
-  "#take-back-a-message":
-    "582900af3a0f234f"
-  "#add-pictures-and-files":
-    "87bff9dba19626ee"
-  "#talk-instead-of-typing":
-    "3adc744187b46873"
-  "#call-your-first-mate":
-    "d48caadd371bf438"
-  "#answer-it-on-a-card":
-    "677d2fa50dbf1d37"
-  "#the-whole-conversation":
-    "4b139bdd46dd4da0"
-  "#choosing-its-model":
-    "1c170c380fa1cb10"
-  "#keep-its-computer-on":
-    "08c683de7b7b2fe4"
 title: Der erste Offizier
 description: Wer dein erster Offizier ist, was er tut und was nicht, wie du mit ihm sprichst und wie du das Modell wählst, mit dem er antwortet.
 ---
@@ -106,20 +81,35 @@ Um die Taste zu ändern oder das Diktat auszuschalten, nutz **Diktat** unter [Ei
 
 Bei einem Anruf sprichst du laut mit deinem ersten Offizier, und er antwortet laut.
 Er weiß, welche Karte vor dir liegt, und tut, worum du ihn bittest, wie bei einer getippten Nachricht.
+Fragst du nach dieser Karte, antwortet er aus dem, was auf der Karte steht; sagt der Teil, den er hört, es nicht, etwa was ein Knopf einer langen Karte tun wird, schaut er zuerst auf der Karte nach und antwortet in wenigen Sekunden, statt zu sagen, dass er es nicht weiß.
 Bei einem Anruf blättert er außerdem sofort durch deine Karten, sobald du darum bittest: die nächste, vorherige oder nächste neue Karte, eine Karte nach ihrem Titel, die Karte vor dir scrollen, sie maximieren, ihren Verlauf und die Tabs einer Aufgabenkarte, und die Karte vor dir beiseitelegen oder alle Karten zurückholen.
-Es beantwortet auch die Karte vorne für dich: Es wählt Optionen, tippt in ihre Felder und ihr Antwortfeld, antwortet in ihrem Verlauf und drückt eine Schaltfläche, deren Worte es dabei sagt; eine Schaltfläche, die auf deinen Klick wartet, etwa ein Merge, braucht dein Ja: Dein erster Offizier hebt sie hervor, liest sie dir vor und fragt, ob du sicher bist, und drückt sie erst, wenn du als Nächstes Ja sagst.
+Es beantwortet auch die Karte vorne für dich: Es wählt Optionen, tippt in ihre Felder und ihr Antwortfeld, antwortet in ihrem Verlauf und drückt eine Schaltfläche, deren Worte es dabei sagt.
+Es drückt eine Schaltfläche oder wählt eine Option nur, wenn du genau um das bittest, was sie tut.
+Bittest du um etwas, das keine davon tut, etwa um einen Teil dessen, was eine Schaltfläche täte, schreibt es deine Worte stattdessen in den Verlauf der Karte, und dein erster Offizier oder das Crewmitglied, dem die Karte gehört, handelt danach, wie du sie gesagt hast.
+Eine Schaltfläche, die auf deinen Klick wartet, etwa ein Merge, braucht dein Ja: Dein erster Offizier hebt sie hervor, liest sie dir vor und fragt, ob du sicher bist, und drückt sie erst, wenn du als Nächstes Ja sagst.
 Alles andere dazwischen, etwa eine andere Karte vorne oder eine geänderte Karte, löscht die Hervorhebung und drückt nichts.
 Einige Schaltflächen bleiben auch dann dein eigener Klick: immer erlauben oder ein Ja dauerhaft machen, ein Merge an den Branch-Regeln vorbei, ein Schritt, den du im Terminal ausführst, Geheimnisse speichern oder hereinholen und Schaltflächen, die die Einstellungen öffnen.
 Mit den Live-Modellen von Gemini und Nova Sonic, die nicht markieren, wo deine Redebeiträge beginnen, bleibt eine Schaltfläche, die auf deinen Klick wartet, dein Klick.
 Bei einem Anruf vom Telefon warten Schaltflächen, die die Einstellungen öffnen, dir den Browser einer Aufgabe übergeben oder über eine Anfrage zu Geheimnissen entscheiden, auf deinen Klick am Computer.
 Eine Karte, die du nach ihrem Titel nennst, kommt nach vorn, wo immer sie ist, auch wenn du sie beiseitegelegt hast oder sie in der Karte einer Automatisierung gezeigt wird.
+Bei einem Anruf vom Computer kannst du dir die Karten als Liste oder Stapel anzeigen lassen oder das Gespräch öffnen. Stehen die Ansichten nebeneinander, wechselt der Tastaturfokus in die gewünschte Spalte.
 Das klappt mit jedem Live-Sprachmodell außer GPT-Live, das nur spricht.
 
 Wähl zuerst ein Live-Sprachmodell unter Einstellungen → **Intelligenz** → **Modelle** → **Live-Sprache**.
-Dort stehen die Stimmen, die deine Anmeldungen erreichen: Grok Voice mit einem Grok-Abo, die Live-Modelle von Gemini mit einem Gemini-Schlüssel, den du dort hinzufügst, GPT-Live und GPT-Realtime mit einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt, Nova Sonic mit einem Amazon-Bedrock-Konto und Grok Voice über OpenRouter.
+Dort steht jeder Anbieter, über den Infinitary einen Anruf führen kann, ob du dich schon bei ihm angemeldet hast oder nicht:
+
+- **Grok**: Grok Voice, mit einem Grok-Abo. Ein Grok-API-Schlüssel umfasst es nicht.
+- **Google**: die Live-Modelle von Gemini, mit einem Gemini-Schlüssel, den du dort hinzufügst. Er bleibt getrennt vom Gemini-Schlüssel für Entscheidungen.
+- **OpenAI**: GPT-Live und GPT-Realtime, mit einer [eigenen API](/de/subscriptions-and-quota/#custom-api), die deinen OpenAI-Schlüssel unter `https://api.openai.com/v1` nutzt. Ein Codex-Abo umfasst sie nicht.
+- **Amazon Bedrock**: Nova 2.5 Sonic und Nova 2 Sonic, mit einer Amazon-Bedrock-Anmeldung, die ein AWS-Profil in einer Region verwendet, in der Nova Sonic angeboten wird.
+- **OpenRouter**: Grok Voice über OpenRouter, mit einer OpenRouter-Anmeldung.
+
+Jede Stimme, die du wählen kannst, sagt, was sie bei einem Anruf kann und wer dafür bezahlt.
+Ein Anbieter, den du noch nicht nutzen kannst, sagt, was er braucht und warum eine Anmeldung, die du schon hast, nicht zählt, und hat eine Schaltfläche, die den Schritt startet: eine Anmeldung unter Intelligenz, den Gemini-Schlüssel oder das für OpenAI ausgefüllte Formular für eine eigene API.
+Seine Stimmen erscheinen, sobald dieser Schritt erledigt ist.
 Deine erste Wahl bei jedem Anbieter zeigt, was an ihn geht und wer den Anruf abrechnet.
-Danach folgt auf jede Wahl ein kurzer Testanruf, und das Modell bleibt nur gewählt, wenn dieser Anruf klappt.
-**Anrufe ausschalten** an derselben Stelle vergisst die Wahl.
+Danach folgt auf jede Wahl ein kurzer Testanruf, und das Modell bleibt nur gewählt, wenn dieser Anruf klappt; bleibt es nicht gewählt, sagt die Zeile darunter, warum.
+**Anrufe aus** oben in der Liste vergisst die Wahl.
 
 Zum Anrufen drück auf das Telefonsymbol am Ende des leeren Nachrichtenfelds oder drück ⌥⌘C (Ctrl+Alt+C unter Linux und Windows).
 Während der Anruf läuft:
@@ -131,6 +121,7 @@ Während der Anruf läuft:
 
 Drück **Anruf beenden** oder noch einmal ⌥⌘C, um aufzulegen; Esc beendet nie einen Anruf.
 Wenn ein Anruf abbricht oder nicht starten kann, sagt eine Zeile unter dem Nachrichtenfeld, warum, mit einer Schaltfläche für den nächsten Schritt.
+Mit **Ausblenden** verschwindet die Zeile.
 Die Apps für iPhone, iPad und Android rufen deinen ersten Offizier genauso an, über deinen Computer ([iPhone und iPad](/de/iphone-and-ipad/#talk-to-your-first-mate)).
 Was ein Anruf sendet und an wen, steht unter [Was deinen Computer verlässt](/de/what-leaves-your-computer/#calls-with-your-first-mate).
 

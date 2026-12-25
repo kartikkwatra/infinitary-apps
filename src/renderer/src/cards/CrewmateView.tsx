@@ -16,6 +16,7 @@ import { taskFactsOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { bringForwardHeld } from "../app/bringForwardHeld";
 import { ComposerNoticeView } from "../app/ComposerNotice";
 import { picturesRefusal, takesAnyFiles, takesPictureSets } from "../app/composer";
 import { useDictationField } from "../app/dictationField";
@@ -36,6 +37,7 @@ import {
   PendingFileChips,
   useFileDrop,
 } from "../design/core/FileControls";
+import { standsAtEnd } from "../design/core/windowedRows";
 import { AttachedFileChip, DictationMark, PastedTextChip } from "../design/voice/VoiceInput";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import "./crewmate.css";
@@ -82,8 +84,9 @@ const SURFACE: React.CSSProperties = {
 };
 
 /**
- * How close to its end the transcript must be read for it to keep following
- * new lines; a card's thread follows with the same slack.
+ * How far short of its end a scroll that did not move up may leave a reader
+ * who stood at the transcript's end and still follow new lines; a card's
+ * thread reads its foot within the same slack.
  */
 export const FOLLOW_SLACK_PX = 24;
 /** The prompt grows to this many lines, then scrolls inside. */
@@ -636,15 +639,15 @@ export function CrewmateView({
     if (!working) setStopping(false);
   }, [working]);
 
-  // The transcript follows its end while the captain reads at the end.
+  // The transcript follows its end while the captain reads at the end; their
+  // own scroll up, however short, leaves it (docs/renderer.md, "Long lists").
   const log = useRef<HTMLDivElement | null>(null);
   const footRoom = useFootRoom(surface, log);
   const atEnd = useRef(true);
   const readsAtEnd = useCallback(() => atEnd.current, []);
-  const onScroll = useCallback(() => {
+  const readEnd = useCallback((movedUp: boolean) => {
     const node = log.current;
-    if (!node) return;
-    atEnd.current = node.scrollHeight - node.scrollTop - node.clientHeight <= FOLLOW_SLACK_PX;
+    if (node) atEnd.current = standsAtEnd(node, movedUp, atEnd.current, FOLLOW_SLACK_PX);
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: new lines and new words are the triggers.
   useLayoutEffect(() => {
@@ -672,10 +675,16 @@ export function CrewmateView({
       })
       .catch(() => setStopping(false));
   }, [taskId]);
-  const showCard = useCallback((cardId: string, open: boolean) => {
-    if (open) useShellStore.getState().focusCard(cardId);
-    else void window.infinitary.cards.showPast(cardId).catch(() => {});
-  }, []);
+  const awayCardId = detail?.awayCardId;
+  const showCard = useCallback(
+    (cardId: string, open: boolean) => {
+      // A plan card away for its critique is open but off the stack: it comes forward now.
+      if (open && cardId === awayCardId) void bringForwardHeld(cardId);
+      else if (open) useShellStore.getState().focusCard(cardId);
+      else void window.infinitary.cards.showPast(cardId).catch(() => {});
+    },
+    [awayCardId],
+  );
   const openChange = useCallback((url: string) => {
     if (isSafeCardHref(url)) void window.infinitary.app.openExternal(url).catch(() => {});
   }, []);
@@ -720,7 +729,6 @@ export function CrewmateView({
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the transcript scrolls by keys.
       tabIndex={0}
       data-crew-log=""
-      onScroll={onScroll}
     >
       {detail && transcript && lines.length > 0 ? (
         <CrewmateLines
@@ -738,6 +746,7 @@ export function CrewmateView({
           onOpenChange={openChange}
           log={log}
           atEnd={readsAtEnd}
+          onScroll={readEnd}
         />
       ) : (
         (transcript || transcriptFailures > 0) && (

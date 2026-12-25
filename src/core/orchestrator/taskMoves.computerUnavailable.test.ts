@@ -108,7 +108,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     expect(await git(air, ["status", "--porcelain"])).toBe("");
     expect(existsSync(join(air, "header.ts"))).toBe(false);
     expect(h.moveOut).not.toHaveBeenCalled();
-    expect(h.retireMoved).not.toHaveBeenCalledWith(MINI, h.taskId);
+    expect(h.retireMoved).not.toHaveBeenCalledWith(MINI, h.taskId, expect.any(Number));
     expect(existsSync(join(h.thereOf(MINI), "work", "header.ts"))).toBe(true);
     expect(record().shape?.away_copies).toEqual([
       { from: MINI, head: h.held, at: expect.any(Number) },

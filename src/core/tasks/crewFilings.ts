@@ -1,4 +1,5 @@
 import type { GateRecord } from "@shared/actionGate";
+import { said, saidLine } from "@shared/i18n/said";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { PlanItem } from "@shared/taskPlan";
 import type { TaskEventActor } from "../storage/taskEventStore";
@@ -172,17 +173,25 @@ export class CrewFilings {
       if (testPath) this.writer.patch(record.id, { testPath });
       if (lead) this.tasks.capture.saveOrigin(record.id, lead, marked);
       this.tasks.graph.insertLink(record.id, origin.id, "discovered-from", actor, at);
+      const line = saidLine(
+        said("recordNoteTaskFiledWhileWorking", {
+          title: origin.title,
+          key: keyOrId(origin),
+          why: input.why,
+        }),
+      );
       this.writer.addEvent({
         taskId: record.id,
         at,
         actor,
         kind: "note",
-        text: `filed while working on "${origin.title}" (${keyOrId(origin)}): ${input.why}`,
+        text: line.text,
         data: {
           why: input.why,
           originId: origin.id,
           news: true,
           ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+          said: line.said,
         },
         ref: origin.id,
         feed: false,

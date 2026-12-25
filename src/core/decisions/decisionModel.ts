@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type {
   DecisionAnswer,
   DecisionCaller,
+  DecisionCatalogEntry,
   DecisionCheck,
   DecisionLastAnswer,
   DecisionModelCatalogRow,
@@ -592,6 +593,8 @@ export type DecisionModelsOptions = {
   providers?: {
     /** Each enabled, signed-in provider whose catalog lists decision models, and those models. */
     signedIn: () => ReadonlyArray<{ provider: string; models: DecisionOffering[] }>;
+    /** Every decision provider, ready exactly when `signedIn` lists it, else locked with why. */
+    catalog?: () => DecisionCatalogEntry[];
     create: (provider: string, model: string) => DecisionModel;
     /** The models whose test question was refused on this home (`decision-refusals`). */
     refusals: {
@@ -792,6 +795,7 @@ export class DecisionModels {
   view(): DecisionsView {
     const settings = this.decisions();
     const refusals = this.options.providers?.refusals.get() ?? {};
+    const catalog = this.options.providers?.catalog?.();
     const pinned =
       settings.answerer.kind === "adapted" && settings.answerer.offering !== "auto"
         ? (this.options.pinState?.(settings.answerer.offering) ?? "ready")
@@ -822,6 +826,7 @@ export class DecisionModels {
           ...(check ? { check } : {}),
         };
       }),
+      ...(catalog ? { catalog } : {}),
       natives: DECISION_MODEL_CATALOG.map((row) => {
         const egress = settings.egress[row.id];
         const keyStored = this.options.keys?.has(row.id) ?? false;

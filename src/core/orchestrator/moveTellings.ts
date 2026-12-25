@@ -1,5 +1,7 @@
+import type { LeftoversReport } from "@shared/leftoverPrograms";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { TaskRecord } from "../storage/taskRecords";
+import { TaskService } from "../tasks/taskService";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 
 type Tellers = Pick<CrewSupervisorOptions, "tasks" | "inbox">;
@@ -38,6 +40,26 @@ export function tellAwayCopies(
     record.id,
     copies.map((copy) => (copy.kept ? { ...copy, told: true as const } : copy)),
   );
+}
+
+/**
+ * The close on a computer the open task left ran or kept something there
+ * (`PlacedCloses.closeThere`): its crewmate hears what, once per close.
+ */
+export function tellLeftComputer(
+  options: Tellers,
+  names: { computerName(id: string): string },
+  taskId: string,
+  deviceId: string,
+  report: LeftoversReport,
+  order: string,
+): void {
+  const record = options.tasks.get(taskId);
+  if (!record || TaskService.isClosed(record)) return;
+  const computer = names.computerName(deviceId);
+  const facts = { kind: "left-computer-leftovers" as const, computer, leftovers: report };
+  const once = `left-computer-leftovers:${deviceId}:${order}`;
+  options.inbox.enqueueSteerOnce(record.id, { facts, once });
 }
 
 /**

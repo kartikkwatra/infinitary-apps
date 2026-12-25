@@ -35,6 +35,7 @@ export type OwedItems = {
   noReply: number;
   batches: number[][];
   skipped: { waitingOnAuthor: number; canWrite: number; automation: number; inFlight: number; unchanged: number };
+  acts: Record<number, string | null>;
 };
 export function loginsToRead(saved: Saved): string[];
 export function owedItems(input: Saved & { since?: string | null; inFlight?: number[]; batchSize?: number }): OwedItems;
@@ -44,3 +45,4 @@ export function readsToSave(
   saved: Saved,
   options: { repo: string; since?: string | null; now?: number; pageSize?: number },
 ): GithubRead[];
+export function previousRound(value: string): string | null | undefined;

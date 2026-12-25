@@ -88,6 +88,17 @@ export const APP_TOOL_COMMANDS = [
         shows: ["key"],
         showsWhenNeeded: ["field", "limit"],
       },
+      {
+        verb: "conversation",
+        tool: "conversation",
+        does: "read the captain's conversation",
+        shows: ["since"],
+      },
+      {
+        verb: "sql",
+        tool: "sql",
+        does: "count with SQL",
+      },
     ],
   },
   {

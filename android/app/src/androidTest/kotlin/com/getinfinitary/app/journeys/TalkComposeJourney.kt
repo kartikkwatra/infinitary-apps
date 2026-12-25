@@ -209,12 +209,7 @@ class TalkComposeJourney : TalkJourney() {
         // tap on Paste lands where the menu was. With the keyboard up first, the menu opens where it stays.
         tap(By.res("message-input"))
         requireVisible(By.res("hide-keyboard"), "the keyboard-down button the raised keyboard brings")
-        var last: Rect? = null
-        requireSoon("The message box never came to rest above the raised keyboard") {
-            val now = device.findObject(By.res("message-input"))?.visibleBounds
-            (now != null && now == last).also { last = now }
-        }
-        requireVisible(By.res("message-input"), "the message box").longClick()
+        requireVisible(By.res("message-input"), "the message box").holdWhenStill()
         tap(By.text("Paste"))
         requireSoon("The pasted picture never joined the box's photos", 30_000) { count(By.res("photo-chip")) == held + 1 }
         requireWords(By.res("message-input"), words, "Pasting a picture leaves the typed words alone")
@@ -303,7 +298,7 @@ class TalkComposeJourney : TalkJourney() {
         val chose = "Chose “${pressed.getString("label")}”"
         showCard(title)
         waitUntilEnabled(By.res("card-action-bars"), "The card's choice")
-        reveal(By.res("card-action-bars"), "the card's choice").click()
+        reveal(By.res("card-action-bars"), "the card's choice").tapWhenStill()
         requireThat(waitForGone(By.res("card-title").text(title)), "The pressed card leaves the stage")
         fact("The press shows on the strip as a card round that reads as a past choice") {
             val name = requireVisible(By.res("last-turn-card"), "the card round", 15_000)
@@ -380,7 +375,7 @@ class TalkComposeJourney : TalkJourney() {
         val title = waiting.getString("title")
         showCard(title)
         waitUntilEnabled(By.res("card-action-north"), "North")
-        reveal(By.res("card-action-north"), "North").click()
+        reveal(By.res("card-action-north"), "North").tapWhenStill()
         requireThat(waitForGone(By.res("card-title").text(title)), "The answered card stayed")
         fact("Two card acts in a row keep both on the strip, newest first") {
             requireSoon("The newer press is not the newest round", 15_000) { wordsIn(device.findObject(By.res("last-turn-card"))).contains(title) }
@@ -406,7 +401,7 @@ class TalkComposeJourney : TalkJourney() {
             reveal(By.res("card-reply"), "the card's reply")
             type(By.res("card-reply"), words)
             waitUntilEnabled(By.res("card-send"), "The reply's Send")
-            reveal(By.res("card-send"), "the reply's Send").click()
+            reveal(By.res("card-send"), "the reply's Send").tapWhenStill()
             fact("The line typed under $cardTitle is the newest round") {
                 requireSoon("The line typed under $cardTitle is not the newest round", 15_000) { wordsIn(device.findObject(By.res("last-turn-card"))).contains(cardTitle) }
                 requireWords(By.res("last-turn-you"), words, "The round's typed words")
@@ -474,7 +469,7 @@ class TalkComposeJourney : TalkJourney() {
         showCard(notice)
         var latest = words
         fact("A long press offers Edit, whose send replaces the message") {
-            requireVisible(By.res("last-turn-you"), "the newest message").longClick()
+            requireVisible(By.res("last-turn-you"), "the newest message").holdWhenStill()
             requireVisible(By.res("last-turn-menu-edit"), "Edit in the message's menu")
             requireVisible(By.res("last-turn-menu-revert"), "Revert in the message's menu")
             tap(By.res("last-turn-menu-edit"))

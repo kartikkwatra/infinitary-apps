@@ -70,7 +70,8 @@ export type StopAnswer = { kept: boolean; said: string };
  * that is not a clean stop, an update's 75 among them (launchd's
  * `SuccessfulExit`, systemd's `Restart=on-failure`), and on Linux never after
  * one of `preventExits` (`RestartPreventExitStatus`), which launchd cannot
- * spare.
+ * spare: a run that needs one spared ends with 0 there instead
+ * (`agentRunExit`, ./background.ts).
  */
 export type KeepAlive =
   | { whilePresent: readonly string[] }

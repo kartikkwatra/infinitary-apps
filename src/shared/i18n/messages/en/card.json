@@ -281,6 +281,11 @@
   },
   "cardConsentUsesLine": "Uses {integration}: {names}",
   "cardConsentUsesWhy": "Why, in its words: “{why}”",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "one": "{count} commit credits nobody: its author or committer address belongs to no person",
+    "other": "{count} commits credit nobody: their author or committer address belongs to no person"
+  },
   "cardCreditsKeepWaiting": "Keep waiting",
   "cardCrewRefusedHeld": "No new crew work starts on this account, and crew work already on it waits, until you resume it. Pausing or removing the account stays in Settings.",
   "cardCrewRefusedKeep": "Keep it held",
@@ -300,6 +305,10 @@
   "cardEndedLineCrewmateReason": "Its crewmate ended this card: {reason}. Nothing on it waits on you.",
   "cardEndedLineFirstmate": "Your first mate ended this card. Nothing on it waits on you.",
   "cardEndedLineFirstmateReason": "Your first mate ended this card: {reason}. Nothing on it waits on you.",
+  "cardEndedPutOffCloseLine": "Put off until {task} closes by your reply. It comes back then.",
+  "cardEndedPutOffEventLine": "Put off until an event from {source} by your reply. It comes back then.",
+  "cardEndedPutOffTimeLine": "Put off until {time} by your reply. It comes back then.",
+  "cardEndedPutOffWordLine": "Put off until your word, by your reply. Your first mate brings it back when you ask.",
   "cardEndedSettledLine": "Settled by your reply: {reason}. Nothing on it waits on you.",
   "cardFileInChange": "in the change",
   "cardFileInFolder": "saved in the folder {folder}",
@@ -408,6 +417,8 @@
     "one": "{count} vote from the link",
     "other": "{count} votes from the link"
   },
+  "cardMergeDiscard": "Discard",
+  "cardMergeDiscardConfirm": "This ends the task without merging, but keeps your work saved.",
   "cardModelAndEffort": "{model} · Reasoning: {level}",
   "cardModelCreditsMove": "Move your first mate to {model} until then?",
   "cardModelCreditsOthers": "Its other models still have allowance, and your messages are kept.",
@@ -487,6 +498,8 @@
   "cardPlanCritiqueFailed": "Critique: not run, because the app could not start it.",
   "cardPlanCritiqueNoModel": "Critique: not run, because no model can take it now.",
   "cardPlanCritiqueRunning": "Critique: running on {model}.",
+  "cardPlanCritiqueStarted": "Critique started. This card comes back when the critique is in.",
+  "cardPlanCritiqueStartedWords": "Critique started, with your words: {words}. This card comes back when the critique is in.",
   "cardPlanCritiqueStarting": "Critique: starting.",
   "cardPlanCritiqueStopped": "Critique: not run, because it stopped before it reported.",
   "cardQuickAnswer": "Quick answer",
@@ -550,6 +563,9 @@
   "cardRequiredActionCrewBrowser": "Do it in the crew's browser",
   "cardRequiredActionMergedApart": "{task} merged in {project} and the rest of the work in {rest}, so no one tag will hold all of it.",
   "cardRequiredActionNothingMerged": "{task} closed without merging, so no tag will hold its work.",
+  "cardRequiredActionSshOpen": "This step is already running over SSH on {computer}.",
+  "cardRequiredActionSshRan": "It ran over SSH on {computer} and exited with status {exit}.",
+  "cardRequiredActionSshResult": "Ran over SSH",
   "cardRequiredActionTagFound": "{tag} holds the work this step waited for.",
   "cardRequiredActionTerminalClosed": "Nothing ran: the terminal closed before you pressed Return.",
   "cardRequiredActionTerminalCompletes": "The step completes when the command exits with status 0, or when you choose I ran it myself.",
@@ -594,11 +610,32 @@
     "other": "{count} more sections"
   },
   "cardRevisionLineNamed": "“{name}”",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "one": "“{name} {number}”",
+    "other": "“{name} {number}”"
+  },
   "cardRevisionLinePreview": "the preview",
   "cardRevisionLineQuestion": "the question",
   "cardRevisionLineQuiet": "Changed {parts}; the question and its choices are unchanged",
+  "cardRevisionLineSaved": "revised: {title}",
   "cardRevisionLineText": "the text",
   "cardRevisionLineTitle": "the title",
+  "cardRevisionLinkBlankHeading": "Change",
+  "cardRevisionLinkButtons": "Buttons",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "one": "Change {number}",
+    "other": "Change {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "one": "{name} {number}",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "Preview updated",
+  "cardRevisionLinkTitle": "Title",
+  "cardRevisionLinkWhole": "Whole card",
   "cardRevisionLinksUnavailable": "Change links unavailable",
   "cardRevisionMore": "{count} more",
   "cardRevisionShowFewer": "Show fewer",
@@ -638,6 +675,11 @@
   },
   "cardSavedResetsOpenPage": "Open the usage page on {site}",
   "cardShareAllowance": "{inUse} of {links} free links in use.",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "one": "{count} free link in use, without a limit.",
+    "other": "{count} free links in use, without a limit."
+  },
   "cardShareChanged": "The card changed since you shared it, and Update link sends this version.",
   "cardShareClose": "Close",
   "cardShareClosed": "Sharing links is closed for now",
@@ -719,6 +761,7 @@
   "cardSinceSeenApproved": "You approved an earlier version · {when}",
   "cardSinceSeenChose": "You chose “{button}” · {when}",
   "cardSinceSeenSaw": "Since the card you saw · {when}",
+  "cardSkipStripCallLine": "{change} at {version} · squash · skipping",
   "cardSkipStripExempt": {
     "plural": "count",
     "one": "{place} says your sign-in is exempt from the rule set {names}, so it applies none of its rules to this merge.",

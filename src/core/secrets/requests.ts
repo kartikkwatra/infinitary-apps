@@ -94,8 +94,12 @@ export type UseCheck =
   | { problem: UseCheckProblem }
   | {
       decision: "never" | "ask" | "allow";
-      /** Every secret it names is set to Always allowed, so it runs with no card. */
-      allowedBy?: "setting";
+      /**
+       * Why it runs with no card when that is a typed fact the crew is told:
+       * every secret it names is set to Always allowed, or the asking task's
+       * allowance covers it (docs/secrets.md, "Allow for this task").
+       */
+      allowedBy?: "setting" | "task";
       program: string;
       interpreter?: string;
       files: string[];
@@ -148,8 +152,12 @@ export type ElsewhereCheck =
       decision: "never" | "ask" | "allow";
       inPlace?: true;
       firstInPlace?: true;
-      /** Every secret it names is set to Always allowed, so it runs with no card. */
-      allowedBy?: "setting";
+      /**
+       * Why it runs with no card: every secret it names is set to Always
+       * allowed, or the asking task's allowance covers it (docs/secrets.md,
+       * "Allow for this task").
+       */
+      allowedBy?: "setting" | "task";
     };
 
 export type EndedUseReceipt = UseReceipt & {

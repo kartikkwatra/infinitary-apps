@@ -87,6 +87,7 @@ export function startHomePlacedSessions({
     refreshDefaultBranch: (repoDir) => workspace.dispatchBase(repoDir),
     folderMissing,
     projectOrigin: (repoId) => repos.get(repoId)?.origin,
+    projectAccount: (repoId) => repos.get(repoId)?.forgeAccount,
     workingBranch: (repoId, taskId) =>
       branchWorkGoesInto(taskId ? tasks.get(taskId) : undefined, repos.get(repoId)),
     projects: () => repos.list().map((repo) => repo.id),

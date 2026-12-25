@@ -7,12 +7,15 @@ extension PhoneJourney {
     /// Data: a first mate's decision whose body names a file path and asks how often a reading group meets
     /// (tests/helpers/phoneShareCard.ts); the test home's share service stand-in takes the copy, and a viewer, Ana, votes
     /// Every week and leaves a note through the link page's own protocol.
+    /// INF-15953, the captain's answer that a sharer's first week keeps 7 days and lists 14 and 30 days unavailable with
+    /// when they open: the test home has made no link yet, so its week has not started.
     /// Completion: the card's menu opens Share, whose sheet shows the finished page and the path among the private details;
-    /// a word typed in Hide words is listed as hidden; Create link hands the link to the system's share sheet and the
-    /// computer holds one open link; after the vote the card's count reads "1 vote · 1 note" and its body draws 1 beside
-    /// Every week; From the link names Ana as not checked with her note, and Use in my reply puts the quote in the card's
-    /// reply field, unsent; Remove takes the note away and the count reads "1 vote · 0 notes"; hiding another word on the
-    /// shared card and pressing Update link sends the computer's link a second version; End link leaves no link open.
+    /// a word typed in Hide words is listed as hidden; Link lasts lists 14 and 30 days, held off, as opening after the
+    /// first week; Create link hands the link to the system's share sheet and the computer holds one open link; after the
+    /// vote the card's count reads "1 vote · 1 note" and its body draws 1 beside Every week; From the link names Ana as
+    /// not checked with her note, and Use in my reply puts the quote in the card's reply field, unsent; Remove takes the
+    /// note away and the count reads "1 vote · 0 notes"; hiding another word on the shared card and pressing Update link
+    /// sends the computer's link a second version; End link leaves no link open.
     func testCardShare() async throws {
         try await launchJoined()
         let fixture = try await home("share-card")
@@ -38,6 +41,9 @@ extension PhoneJourney {
         // A word typed in Hide words and sent with Return is listed among the hidden words.
         hideWord("group")
 
+        // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
+        showLaterDays()
+
         // Create link hands the link to the system's share sheet, a popover from the button on the iPad.
         let create = app.buttons["share-create"]
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "enabled == true"), object: create, timeout: 20), .completed,
@@ -45,14 +51,14 @@ extension PhoneJourney {
         tapOnPhone(create)
         let activity = app.otherElements["ActivityListView"]
         XCTAssertTrue(activity.waitForPresence(timeout: 30), "Create link brought up no share sheet\n\(app.debugDescription)")
-        // The share sheet has no close of its own and goes at a tap outside it: on the iPhone it rises from the bottom over
-        // the window's lower half, on the iPad it is a popover beside the button, so the tap lands on the window's left
-        // edge above the sheet's top, or mid-height when the sheet starts near the top.
-        let window = app.windows.firstMatch.frame
-        let sheetTop = activity.frame.minY - window.minY
-        let outsideY = sheetTop > window.height * 0.2 ? sheetTop / 2 / window.height : 0.5
-        tapOnPhone(app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: outsideY)))
+        // The share sheet has no close of its own and goes at a tap outside it (phoneShareDismissPoint).
+        let window = app.windows.firstMatch
+        let outside = phoneShareDismissPoint(window: window.frame, sheet: app.otherElements["share-sheet"].frame,
+                                             popover: activity.frame)
+        tapOnPhone(window.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: outside.x - window.frame.minX, dy: outside.y - window.frame.minY)))
         XCTAssertTrue(activity.waitForAbsence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(app.buttons["share-close"].exists, "The tap that closed the system's share sheet closed Share too\n\(app.debugDescription)")
         XCTAssertTrue(app.staticTexts["share-link-url"].waitForPresence(timeout: 10), app.debugDescription)
         let opened = try await home("share-card-links", method: "GET")
         XCTAssertEqual(opened["open"] as? Int, 1, "The computer holds no open link after Create link")
@@ -131,12 +137,9 @@ extension PhoneJourney {
 
     /// The computer's one open link for the card, waited for until it holds `versions`.
     private func waitForVersions(_ versions: [Int], _ after: String) async throws {
-        let deadline = Date().addingTimeInterval(30)
-        var links = try await home("share-card-links", method: "GET")
-        while links["versions"] as? [Int] != versions && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(250))
-            links = try await home("share-card-links", method: "GET")
-        }
+        let links = try await readPhoneUntil(30, read: {
+            try await home("share-card-links", method: "GET")
+        }) { $0["versions"] as? [Int] == versions }
         XCTAssertEqual(links["open"] as? Int, 1, "\(after) left no open link")
         XCTAssertEqual(links["versions"] as? [Int], versions, "\(after) left the link at \(links)")
     }
@@ -154,6 +157,25 @@ extension PhoneJourney {
         XCTAssertTrue(hidden.waitForPresence(timeout: 20), "Hide words did not list \(word)\n\(app.debugDescription)")
     }
 
+    /// Opens Link lasts, finds 14 and 30 days held off as opening after the first week, photographs the menu and closes it
+    /// by picking the 7 days already chosen. A tap at a fixed share of the window's height lands in the iPhone's status
+    /// bar, which never reaches the menu.
+    private func showLaterDays() {
+        let days = app.buttons["share-days"]
+        XCTAssertTrue(days.waitForPresence(timeout: 20), "The Share sheet has no Link lasts\n\(app.debugDescription)")
+        tapOnPhone(days)
+        let later = [14, 30].map { app.buttons["\($0) days, after your first week"] }
+        for length in later {
+            XCTAssertTrue(length.waitForPresence(timeout: 10), "Link lasts does not list \(length)\n\(app.debugDescription)")
+            XCTAssertFalse(length.isEnabled, "Link lasts lets \(length.label) be picked in the first week")
+        }
+        picture("share-days")
+        let chosen = app.buttons.matching(NSPredicate(format: "label == %@ AND selected == true", "7 days")).firstMatch
+        XCTAssertTrue(chosen.waitForPresence(timeout: 10), "Link lasts does not mark 7 days chosen\n\(app.debugDescription)")
+        tapOnPhone(chosen)
+        XCTAssertTrue(later[0].waitForAbsence(timeout: 10), "Link lasts stayed open after 7 days was picked\n\(app.debugDescription)")
+    }
+
     /// The card's menu, then Share once the computer says the card can be shared.
     private func openShare(_ menu: XCUIElement) {
         tapOnPhone(menu)
@@ -162,4 +184,20 @@ extension PhoneJourney {
         tapOnPhone(share)
         XCTAssertTrue(app.buttons["share-close"].waitForPresence(timeout: 10), app.debugDescription)
     }
+}
+
+/// Where a tap closes the system's share sheet and leaves the card's Share sheet open, in window points. The system's
+/// sheet goes at a tap outside it: on the iPhone it rises from the bottom over the window's lower half, on the iPad it is
+/// a popover beside Create link inside Share's centred sheet. A tap outside both closed Share with the popover in phone run
+/// 50639366578, so on the iPad the tap lands in Share's left margin (24 points, PhoneTheme.space5) beside the popover. On
+/// the iPhone, where the system's sheet spans the window, it lands on the left margin above the sheet's top, or
+/// mid-height when the sheet starts near the top.
+func phoneShareDismissPoint(window: CGRect, sheet: CGRect, popover: CGRect) -> CGPoint {
+    let x = max(sheet.minX, window.minX) + 12
+    if x < popover.minX, sheet.minX >= window.minX {
+        let shown = sheet.intersection(window)
+        return CGPoint(x: x, y: min(max(popover.midY, shown.minY), shown.maxY))
+    }
+    let sheetTop = popover.minY - window.minY
+    return CGPoint(x: x, y: window.minY + (sheetTop > window.height * 0.2 ? sheetTop / 2 : window.height / 2))
 }

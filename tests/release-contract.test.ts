@@ -1391,7 +1391,7 @@ describe("the alpha (roadmap 1.2)", () => {
     // Diagnostics is disclosed - the events, the install ID and its reset -
     // with its opt-out (docs/sharing.md).
     expect(notice).toContain(
-      "the app opening, a first mate turn finishing or failing, and how far first-time setup has come",
+      "the app opening, a first mate turn finishing or failing, a card being shared as a link, and how far first-time setup has come",
     );
     // A paired phone's events go through its computer (INF-2631, the captain:
     // "update the notice, Settings summary, alpha notice and draft terms").

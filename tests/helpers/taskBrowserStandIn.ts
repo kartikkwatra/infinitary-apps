@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { englishOf } from "@shared/i18n/said";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
 import type { BrowserNode } from "../../src/core/browser/outline";
@@ -462,7 +463,8 @@ export function harness(
     host,
     ...(options.workingCopy ? { workingCopy: () => options.workingCopy } : {}),
     evidenceDir: (taskId) => join(evidence, taskId),
-    note: (taskId, text) => notes.push(`${taskId}: ${text}`),
+    note: (taskId, line) =>
+      notes.push(`${taskId}: ${typeof line === "string" ? line : englishOf(line)}`),
     onChange: (taskId) => {
       changes.push(taskId);
       options.onChange?.(taskId);

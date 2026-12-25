@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { awakeOrders } from "./awake";
-import { diskObservationSchema, diskReceiptSchema, diskResourcesSchema } from "./diskResources";
+import {
+  diskNameSchema,
+  diskObservationSchema,
+  diskReceiptSchema,
+  diskResourcesSchema,
+} from "./diskResources";
+import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
 import { keptJobOrders } from "./keptJobs";
 import { leftBehindOrders } from "./leftoverPrograms";
@@ -186,6 +192,16 @@ export const computerResourceReadingSchema = z.discriminatedUnion("status", [
      * (`validMemoryUsedBytes`).
      */
     memoryUsedBytes: bytes.optional(),
+    disks: z
+      .array(
+        z.object({
+          startup: z.literal(true).optional(),
+          name: diskNameSchema,
+          freeBytes: bytes,
+          totalBytes: bytes.positive(),
+        }),
+      )
+      .optional(),
   }),
   z.object({
     status: z.literal("unknown"),
@@ -219,6 +235,15 @@ export type ComputerResourcesView = z.infer<typeof computerResourcesSchema>;
 export const RESOURCE_REFRESH_MS = 2_000;
 export const RESOURCE_DEMAND_RENEW_MS = 5_000;
 export const RESOURCE_DEMAND_LEASE_MS = 15_000;
+/**
+ * The round's wait while a task record's Use cell is all that asks and no
+ * crew work goes on: an idle Use cell's figure may be two seconds older, and
+ * each round starts the process listing. Below the sampler's five-second
+ * reuse window, so each round still measures on from the last.
+ */
+export const RESOURCE_TASK_USE_REFRESH_MS = 4_000;
+/** The read a task record's Use cell makes, set apart from every full-rate reader (`task-use-readings.md`). */
+export const RESOURCE_TASK_USE_DEMAND = "task-use";
 
 /** Computer facts, declared-run admission and kept jobs' own commands; none loads accounts or opens a conversation. */
 export const resourceOrders = {
@@ -300,7 +325,7 @@ export function validMemoryUsedBytes(
 
 /**
  * What a panel is given for `computers.resources`: installed memory, the one
- * figure and Mac pressure. The raw counts stay on the published reading and
+ * figure, Mac pressure and known disks. The raw counts stay on the published reading and
  * never reach a panel, so a panel cannot compute its own RAM used.
  */
 export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {
@@ -319,6 +344,15 @@ function panelReading(reading: ComputerResourceReading): PanelComputerResourceRe
   return {
     status: "fresh",
     ageMs: reading.ageMs,
+    ...(reading.disks
+      ? {
+          disks: reading.disks.map(({ startup, name, freeBytes, totalBytes }) => ({
+            name: startup ? m.devicesStartupDisk() : name,
+            freeBytes,
+            totalBytes,
+          })),
+        }
+      : {}),
     ...(reading.memoryUsedBytes === undefined ? {} : { memoryUsedBytes: reading.memoryUsedBytes }),
     observation: {
       status: "sampled",

@@ -34,7 +34,7 @@ export const HEARTBEAT_MS = 10;
 export const FREEZE_THRESHOLD_MS = 50;
 /** The record keeps the newest lines; older ones drop, so it never grows past this. */
 export const RECORD_MAX_LINES = 500;
-/** The minute pass record keeps a day of passes, one a minute; older ones drop. */
+/** The minute pass record keeps the newest day of passes, one a minute; older ones drop once it is a tenth over. */
 export const PASS_RECORD_MAX_LINES = 1_440;
 
 /**
@@ -189,6 +189,33 @@ const frameSchema = z.object({
 });
 
 /**
+ * The main thread's native call path in a stall that went on for seconds with
+ * no JavaScript frame read (`./nativeSample.ts`), innermost first: `samples`
+ * is how many stacks were taken, all inside the stall, and each frame's how
+ * many of them it was in. A library that ships without a function's name gives
+ * the nearest name before it, so `offset`, the bytes past that name's start,
+ * runs far past any real function there; for an unnamed function, `???`, it is
+ * the bytes past the library's start.
+ */
+export const nativeStackSchema = z.object({
+  samples: z.number().int().positive(),
+  frames: z.array(
+    z.object({
+      name: z.string(),
+      library: z.string(),
+      samples: z.number().int().positive(),
+      offset: z.number().int().nonnegative().optional(),
+    }),
+  ),
+});
+
+/** When a native sample was asked for, and its stack once read; asked with no stack is a sample that failed or outlasted the stall. */
+const nativeFacts = {
+  nativeRequestedAt: z.string().optional(),
+  native: nativeStackSchema.optional(),
+};
+
+/**
  * One recorded stall. `frames` is the call path, innermost first. `uncertain`
  * says the names may not be where the time went: `waited`, the main thread
  * spent under half the stall on its own processor, so it was waiting on
@@ -228,10 +255,12 @@ export const freezeLineSchema = z.object({
   scheduling: schedulingSchema.optional(),
   // Optional for old records and recorders without a task-write counter.
   taskWrites: z.number().int().nonnegative().optional(),
+  // Optional for old records, hosts with no sampler, and stalls that were short or named in JavaScript.
+  ...nativeFacts,
 });
 export type FreezeLine = z.infer<typeof freezeLineSchema>;
 
-/** An unfinished stall retains capture timing, but has no measured end, processor time or frames. */
+/** An unfinished stall retains capture timing and a native sample, but has no measured end, processor time or JavaScript frames. */
 export const freezeIncidentSchema = z.union([
   freezeLineSchema,
   z.object({
@@ -248,6 +277,7 @@ export const freezeIncidentSchema = z.union([
     sleep: sleepSchema.optional(),
     system: systemMemorySchema.optional(),
     scheduling: schedulingSchema.optional(),
+    ...nativeFacts,
   }),
 ]);
 export type FreezeIncident = z.infer<typeof freezeIncidentSchema>;
@@ -301,14 +331,24 @@ export type TallyKeeper = {
   startRun(): void;
   ran(ms: number): void;
   add(line: FreezeIncident): void;
+  /** Keeps the native sample that reached a stall already added; it counts nothing again. */
+  sampled(line: FreezeLine): void;
   takeEarlier(): Promise<VersionSummary[]>;
   flush(): void;
-  /** Writes what is left; nothing counts after it. */
-  stop(): void;
+  /** Writes what is left; nothing counts after it, and nothing writes the tally once it resolves. */
+  stop(): Promise<void>;
 };
 
 /** How often the recorder adds the run's awake time to the tally and writes it. */
 export const TALLY_WRITE_MS = 60_000;
+
+/**
+ * How long stopping waits for the recorder's writers to end once told to. A
+ * physical bound, not a judgment: a terminated thread ends within
+ * milliseconds unless the system holds it in a file call, and one held
+ * there never holds the app's quit longer than this.
+ */
+const WRITERS_END_WAIT_MS = 2_000;
 
 /**
  * The recorder's main-thread half: it takes the watchdog (`./watchdog.ts`),
@@ -412,15 +452,26 @@ export class FreezeRecorder {
         if (system.success) this.system = system.data;
         return;
       }
+      // A native sample named only after its stall's line had been handed over.
+      if (message && typeof message === "object" && "sampled" in message) {
+        const sampled = freezeLineSchema.safeParse(message.sampled);
+        if (sampled.success) tally?.sampled(sampled.data);
+        return;
+      }
       const line = freezeIncidentSchema.safeParse(message);
       if (!line.success) return;
       tally?.add(line.data);
       this.options.onFreeze(line.data);
     });
-    worker.on("error", () => this.stop());
+    worker.on("error", () => void this.stop());
+    // The recorder holds no process open, as its heartbeat holds none. After the listeners:
+    // adding a worker's first "message" listener refs it again in Node, undoing the
+    // watchdog's own unref.
+    worker.unref();
     // The newest heartbeat's stamp, speed probe and fastest probe, which the
-    // watchdog reads without a message (./watchdog.ts, BEAT_SLOT).
-    const beatClock = new BigInt64Array(new SharedArrayBuffer(8 * 3));
+    // watchdog reads without a message, and a slot it writes for its sampler
+    // (./watchdog.ts, BEAT_SLOT).
+    const beatClock = new BigInt64Array(new SharedArrayBuffer(8 * 4));
     worker.postMessage({
       record: {
         path: this.options.recordPath,
@@ -552,6 +603,9 @@ export class FreezeRecorder {
     next.start();
     this.collections = next;
     const statistics = read?.statistics ?? [];
+    this.memory?.heapReached(
+      Math.max(0, ...statistics.map((each) => each.beforeGC.heapStatistics.totalHeapSize)),
+    );
     if (!statistics.length) return undefined;
     let micros = 0;
     let fullMicros = 0;
@@ -572,8 +626,14 @@ export class FreezeRecorder {
     this.ranUntil = now;
   }
 
-  stop(): void {
-    this.memory?.stop();
+  /**
+   * Stops every part, and resolves once each of its writers has ended: the
+   * memory reading being written, the tally's thread and the watchdog's.
+   * Nothing the recorder started writes its records after that, unless the
+   * system still held a thread in a file call at `WRITERS_END_WAIT_MS`.
+   */
+  stop(): Promise<void> {
+    const memory = this.memory?.stop();
     this.stopSteps?.();
     this.stopSteps = undefined;
     if (this.beat) clearInterval(this.beat);
@@ -585,9 +645,19 @@ export class FreezeRecorder {
       this.addRunning();
     }
     this.write = undefined;
-    this.options.tally?.stop();
+    const tally = this.options.tally?.stop();
     const worker = this.worker;
     this.worker = undefined;
-    void worker?.terminate();
+    const watchdog = worker?.terminate();
+    let bound: ReturnType<typeof setTimeout> | undefined;
+    return Promise.race([
+      Promise.all([memory, tally, watchdog]).then(
+        () => undefined,
+        () => undefined,
+      ),
+      new Promise<void>((resolve) => {
+        bound = setTimeout(resolve, WRITERS_END_WAIT_MS);
+      }),
+    ]).finally(() => clearTimeout(bound));
   }
 }

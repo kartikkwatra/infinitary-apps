@@ -13,6 +13,7 @@ import {
   world,
 } from "../../../tests/helpers/placedWorld";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { changesWithout } from "../connection/contractChanges";
 import { git } from "../workspace/git";
 import { taskOfBranch } from "../workspace/taskBranches";
 
@@ -42,7 +43,7 @@ afterEach(() => vi.unstubAllEnvs());
  * Infinitary's: git on both sides reads its address as the bare repository on disk. A task
  * started here has committed and pushed its branch, and holds work left to commit.
  */
-async function pushedTaskHere() {
+async function pushedTaskHere(options: { changes?: readonly string[] } = {}) {
   const project = await gitProject();
   const address = "https://github.com/examples/website.git";
   const config = join(scratchDir("moving-branch-config-"), "gitconfig");
@@ -58,6 +59,7 @@ async function pushedTaskHere() {
       hosts: [{ host: "github.com", name: "GitHub" }],
       signIns: [{ host: "github.com", name: "GitHub", login: "crew", state: "ok", since: 1 }],
     }),
+    ...(options.changes ? { changes: options.changes } : {}),
   });
   const home = at.home();
   const { repo } = await adoptHere(home.repos, project.home);
@@ -95,7 +97,18 @@ async function pushedTaskHere() {
       .timeline("t-moving")
       .map((event) => event.text)
       .filter((text) => text.includes("did not finish"));
-  return { at, home, here, branch, pushed, tip, fetching, clone, move, unfinished };
+  // The task's own branch left there with no folder, as a removal cut short leaves one,
+  // holding a commit made there that never reached this computer.
+  const leaveTheirs = async () => {
+    const own = await git(fetching, ["rev-parse", "--abbrev-ref", "HEAD"]);
+    await git(fetching, ["switch", "--quiet", "-c", branch, `refs/remotes/origin/${branch}`]);
+    writeFileSync(join(fetching, "footer.html"), "<footer>teal</footer>\n");
+    const theirs = await commit(fetching, "feat: a teal footer");
+    await git(fetching, ["switch", "--quiet", own]);
+    await git(clone, ["config", `branch.${branch}.infinitaryTask`, "t-moving"]);
+    return theirs;
+  };
+  return { at, home, here, branch, pushed, tip, clone, move, unfinished, leaveTheirs };
 }
 
 describe("a started task moving to a computer that holds a copy of its branch", () => {
@@ -128,17 +141,37 @@ describe("a started task moving to a computer that holds a copy of its branch", 
     expect(await taskOfBranch(clone, branch)).toBe("t-moving");
   });
 
-  it("refuses a branch of the task's name there that holds a commit the task lacks, and leaves it and the task as they were", async () => {
-    const { home, here, branch, pushed, tip, fetching, clone, move, unfinished } =
+  it("refuses a branch of the task's name there that holds a commit the task lacks before anything moves, and leaves it and the task as they were", async () => {
+    const { at, home, here, branch, pushed, tip, clone, unfinished, leaveTheirs } =
       await pushedTaskHere();
-    // The task's own branch left there with no folder, as a removal cut short leaves one,
-    // holding a commit made there that never reached this computer.
-    const own = await git(fetching, ["rev-parse", "--abbrev-ref", "HEAD"]);
-    await git(fetching, ["switch", "--quiet", "-c", branch, `refs/remotes/origin/${branch}`]);
-    writeFileSync(join(fetching, "footer.html"), "<footer>teal</footer>\n");
-    const theirs = await commit(fetching, "feat: a teal footer");
-    await git(fetching, ["switch", "--quiet", own]);
-    await git(clone, ["config", `branch.${branch}.infinitaryTask`, "t-moving"]);
+    const theirs = await leaveTheirs();
+
+    // The move's rehearsal there (docs/helper.md, "A move's rehearsal") refuses it when asked.
+    const asked = await home.supervisor.moves.requestComputerMove(
+      "t-moving",
+      at.deviceId,
+      "captain",
+    );
+
+    expect(asked).toMatchObject({ ok: false });
+    expect(asked.text).toContain(
+      `The branch ${branch} where this task moves holds commits this task does not have, so the move left it as it was.`,
+    );
+    expect(home.tasks.get("t-moving")?.shape?.computer_move).toBeUndefined();
+    expect(unfinished()).toEqual([]);
+    expect(home.tasks.get("t-moving")?.deviceId ?? null).toBeNull();
+    expect(home.tasks.get("t-moving")?.worktreeDir).toBe(here);
+    expect(await git(here, ["rev-parse", "HEAD"])).toBe(tip);
+    expect(readFileSync(join(here, "notes.txt"), "utf8")).toBe("still thinking\n");
+    expect(await git(clone, ["rev-parse", `refs/heads/${branch}`])).toBe(theirs);
+    expect(await taskOfBranch(clone, branch)).toBe("t-moving");
+    expect(await git(clone, ["rev-parse", `refs/remotes/origin/${branch}`])).toBe(pushed);
+  });
+
+  it("on a computer whose build has no rehearsal, the landing itself refuses that branch, and the move undoes with the task as it was", async () => {
+    const { home, here, branch, pushed, tip, clone, move, unfinished, leaveTheirs } =
+      await pushedTaskHere({ changes: changesWithout("landing-rehearsal") ?? [] });
+    const theirs = await leaveTheirs();
 
     await move();
 

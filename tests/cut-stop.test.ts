@@ -6,6 +6,7 @@ import {
   cut,
   cutFailures,
   cutState,
+  NOTHING_PUBLISHED,
   STOP_CUT,
   UPLOAD,
   WATCH,
@@ -27,7 +28,10 @@ import { scratchDir } from "./helpers/scratchDirs.ts";
 // and ran on until 14:30:10, its signed installer check the last to end. The
 // cut from main run 22 passed and published. The cut from main run 30 reused
 // main's checks, and its Windows installer check failed at 00:20:10, after
-// every other job had ended (INF-6177).
+// every other job had ended (INF-6177). The cut from main run 247, alpha.251,
+// skipped its Linux, Windows, desktop and signed installer jobs behind the
+// stable-only Play job, and with them the upload and the publication, and
+// ended green at 02:22:05 with no release.
 type RecordedJob = {
   name: string;
   created_at: string;
@@ -42,6 +46,7 @@ const recorded = (file: string) =>
 const run19 = recorded("alpha-run-19.json");
 const run22 = recorded("alpha-run-22.json");
 const run30 = recorded("alpha-run-30.json");
+const run247 = recorded("alpha-run-247.json");
 
 const trigger = "Automatic alpha";
 const watching = {
@@ -193,6 +198,32 @@ describe("the cut's watch", () => {
     ]);
   });
 
+  it("ends the watch on a cut that skipped its publication once its last job is listed, never stopping for it", async () => {
+    // Run 247 ran before release.yml's last job, which fails such a run, so
+    // that job joins it as release.yml names it, created with the skipped
+    // publication and failing seconds later, as its one step does.
+    const publication = run247.find((job) => job.name.includes(" · Check every copy"))!;
+    const last = {
+      name: workflowString(release.published!.name!, {
+        needs: { resolve: { outputs: { trigger } } },
+      }),
+      created_at: publication.created_at,
+      started_at: "2026-12-23T02:21:24Z",
+      completed_at: "2026-12-23T02:21:31Z",
+      conclusion: "failure",
+    };
+    expect(last.name).toBe(`${trigger}${NOTHING_PUBLISHED}`);
+    const {
+      outputs,
+      notices,
+      last: read,
+    } = await watchCut([...run247, last], "2026-12-23T02:20:50Z");
+    expect(outputs).toEqual({ stop: "none" });
+    expect(notices).toEqual([cut.none]);
+    expect(read).toBe(publication.created_at);
+    expect(cutFailures(readingAt([...run247, last], "2026-12-23T02:21:50Z"))).toEqual([]);
+  });
+
   it("ends a watch on a cut with no upload only once two readings find nothing else running", async () => {
     // Run 19 as it ended, with the skipped upload under its unevaluated name.
     expect(cutState(readingAt(run19, "2026-11-21T14:30:10Z"))).toBe("quiet");
@@ -299,6 +330,11 @@ describe("release.yml stops the cut at its first failed job", () => {
             "upload",
           ].map((id) => [id, pass]),
         ),
+        // Only a stable reads Play's production track, so an alpha skips the Play job.
+        play: { result: "skipped" },
+        // A cut with no main run to reuse runs every lane itself, and so not
+        // the live pi.dev catalog job.
+        "live-catalog": { result: "skipped" },
         build: {
           ...pass,
           outputs: {
@@ -318,7 +354,7 @@ describe("release.yml stops the cut at its first failed job", () => {
     // Each exempt job is one an alpha or a rehearsal runs, so the list never
     // outlives its job.
     const names = [...jobs, ...rehearsalJobs].map((each) => each.name);
-    for (const end of [...CUT_UNSTOPPED, WATCH, ...UPLOAD])
+    for (const end of [...CUT_UNSTOPPED, WATCH, ...UPLOAD, NOTHING_PUBLISHED])
       expect(
         names.some((name) => name.endsWith(end)),
         end,

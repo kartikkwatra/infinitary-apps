@@ -13,6 +13,7 @@ import { type HelperRun, startHelper } from "../../src/core/helper/run";
 import { SessionHost } from "../../src/core/helper/sessionHost";
 import { appPathsFor } from "../../src/core/paths";
 import { PlacedSessions } from "../../src/core/placed/placedSessions";
+import { stayOn } from "../../src/core/placed/stays";
 import { WorkDevices } from "../../src/core/placed/workDevices";
 import type { SessionFactory, SessionSpec } from "../../src/core/session/session";
 import { type CrewmateToolDelegate, crewmateTool } from "../../src/core/session/tools";
@@ -139,7 +140,10 @@ export async function placedContractWorld<T extends Pick<ContractWorld, "factory
     ownUid: 501,
   });
   started.pairings.push(pairing);
-  const devices = new WorkDevices();
+  // Orders name the stay they are about, as the app wires it (`homeDevices.ts`).
+  const devices = new WorkDevices({
+    stayFor: (deviceId, task, landing) => stayOn(tasks, task, deviceId, landing),
+  });
   const accountSelectors = computerSelectors(() => null);
   const placed = new PlacedSessions({
     selectors: () => accountSelectors,

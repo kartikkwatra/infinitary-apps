@@ -5,6 +5,7 @@ import type { CrewStop } from "@shared/tasks";
 import type { TaskWait } from "@shared/taskWaits";
 import type { AccountHold, WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
+import { liveGates } from "./taskHolds";
 
 /** The posture owner supplies these from the same snapshot, including simultaneous jobs and holds. */
 export type TaskWaitFacts = {
@@ -62,7 +63,7 @@ export function crewFilingWaitWords(state: CrewFilingState): string {
 /** Pure projection of owner-held facts. No reads, command parsing or scheduling. */
 export function taskWaitsOf(input: {
   record: TaskRecord;
-  holding: readonly TaskRecord[];
+  holding: readonly Pick<TaskRecord, "id" | "key" | "status" | "activity">[];
   since: Readonly<Record<string, number>>;
   posture?: WorkPosture;
   facts?: TaskWaitFacts;
@@ -105,13 +106,13 @@ export function taskWaitsOf(input: {
         next: { kind: "next-read", at: run.nextAt },
       });
   }
-  const gate = record.gate;
+  const { continuation: gate, allowance, decision: parked } = liveGates(record);
   const back = delivery?.checkBack;
   const job = facts?.job ?? posture?.reason === "job";
   const ownsBack = Boolean(
     back &&
       record.backlogSince == null &&
-      gate?.kind === "at-time" &&
+      gate !== null &&
       gate.until === back.until &&
       (facts?.timerOwned ?? job),
   );
@@ -136,14 +137,14 @@ export function taskWaitsOf(input: {
         ? { next: { kind: "reset" as const, at: hold.resetsAt } }
         : {}),
     });
-  else if (gate?.kind === "quota-reset") {
-    const level = gateLevel(gate.ref);
+  else if (allowance) {
+    const level = gateLevel(allowance.ref);
     waits.push({
       id: "allowance",
       kind: "allowance",
       label: level
-        ? `${levelName(level)} model${gate.cause === "pictures" ? " that reads pictures" : gate.cause === "empty" ? "" : " allowance"}`
-        : `${gate.ref ? providerLabel(gate.ref) : "Plan"} allowance`,
+        ? `${levelName(level)} model${allowance.cause === "pictures" ? " that reads pictures" : allowance.cause === "empty" ? "" : " allowance"}`
+        : `${allowance.ref ? providerLabel(allowance.ref) : "Plan"} allowance`,
       ...(record.shape?.start_wait_since?.gate !== undefined
         ? { since: record.shape.start_wait_since.gate }
         : {}),
@@ -151,7 +152,7 @@ export function taskWaitsOf(input: {
   }
   if (
     record.backlogSince == null &&
-    gate?.kind === "at-time" &&
+    gate !== null &&
     !(back && back.until === gate.until) &&
     gate.until !== undefined
   )
@@ -170,7 +171,7 @@ export function taskWaitsOf(input: {
     });
   if (
     decision ||
-    (record.status === "open" && gate?.kind === "captain") ||
+    (record.status === "open" && parked !== null) ||
     (posture?.state === "idle" && posture.reason === "captain")
   )
     waits.push({

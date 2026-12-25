@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batches-waiting-table",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "The Batches details card lists waiting changes in columns you can scan",
+      "body": "Each change waiting for a batch now has its own row: its key and title, its state beside a colored dot, such as Fits or Rebuilding, and when it joins a batch, such as the next batch's time or right behind the change it is built on. Changes left out of a batch use the same columns for their next step and why.",
+      "noDocsSite": "The Projects page already says the details card shows how each waiting change fits the next batch; the columns show those same facts.",
+      "picture": {
+        "dark": "batches-waiting-table-dark.webp",
+        "light": "batches-waiting-table-light.webp",
+        "alt": "The Batches details card's changes waiting, each row with its key, title, a dot and Fits or Waits for another change, and when it joins a batch"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

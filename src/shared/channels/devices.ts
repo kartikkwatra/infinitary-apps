@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { appFollowReportSchema } from "../appFollow";
+import { browserFileAnswer, browserFileRequest } from "../browserFiles";
 import {
   customApiAddressSchema,
   customApiConnectInputSchema,
@@ -42,6 +43,7 @@ import {
   homeDialAskSchema,
   homeMoveProgressSchema,
   homeMoveReadySchema,
+  moveChallengeSchema,
 } from "../homeMove";
 import {
   joinAtAnswerSchema,
@@ -50,10 +52,12 @@ import {
   setUpHereSchema,
   setUpReadsSchema,
 } from "../joinByAddress";
+import { schedulerAnswerSchema } from "../loadScheduler";
 import { managedPolicySchema } from "../managedPolicy";
 import { nearbyMacsViewSchema } from "../nearbyMacs";
 import { phonePushAnswerSchema, phonePushRegistrationSchema } from "../phonePush";
 import { computerDirectedSchema } from "../placement";
+import { recoveryAnswerSchema, recoveryAskSchema } from "../recoveryWindow";
 import {
   packageUpdateAddressQuestionSchema,
   remoteLoginAddAnswerSchema,
@@ -65,7 +69,8 @@ import {
   remoteLoginUpdateOptionsSchema,
 } from "../remoteLogin";
 import { repoViewSchema } from "../repos";
-import { computerResourcesSchema } from "../resources";
+import { computerResourcesSchema, RESOURCE_TASK_USE_DEMAND } from "../resources";
+import { remoteProofSchema } from "../secrets";
 import {
   deviceSignInsSchema,
   forgeHostSchema,
@@ -102,7 +107,9 @@ export const deviceChannels = {
     effect: "read",
     surface: "core",
     reach: "views",
-    request: z.tuple([]),
+    // A task record's Use cell names itself, so the feed can slow its rounds
+    // while it is the only reader (`task-use-readings.md`).
+    request: z.union([z.tuple([]), z.tuple([z.literal(RESOURCE_TASK_USE_DEMAND)])]),
     response: computerResourcesSchema,
   },
   // What the standing directions said of each computer, for its Devices row
@@ -356,6 +363,17 @@ export const deviceChannels = {
     request: z.tuple([z.string().min(1).max(64), deviceAbilitySchema, z.boolean()]),
     response: abilityAnswerSchema,
   },
+  // The captain turning a computer's System resource scheduler on or off
+  // (docs/heavy-runs.md, "When the scheduler is off"): null is the first mate's
+  // own computer. Off while runs wait is refused, naming how many, until the
+  // third argument says to start them.
+  "inf:devices:set-scheduler": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64).nullable(), z.boolean(), z.boolean().optional()]),
+    response: schedulerAnswerSchema,
+  },
   // This computer's own name and the one chosen for it, which its row in
   // Settings -> Devices renames (docs/devices.md, "A name the person chooses").
   "inf:devices:own-name": {
@@ -597,6 +615,26 @@ export const deviceChannels = {
     reach: "views",
     request: z.tuple([]),
     response: deviceAddressesSchema,
+  },
+  "inf:devices:mac-prompt": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64).optional()]),
+    response: z.strictObject({ computer: z.string(), token: z.string().optional() }).nullable(),
+  },
+  "inf:devices:stop-command": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64), z.string().uuid()]),
+    response: z.boolean(),
+  },
+  "inf:devices:screen-sharing": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: z.boolean(),
   },
   "inf:devices:address:set": {
     effect: "change",
@@ -852,6 +890,25 @@ export const deviceChannels = {
     surface: "host",
     request: z.tuple([]),
     response: tailscaleStatusSchema,
+  },
+  // Only the initiating window's program answers over inf:view:ask, never its renderer.
+  "inf:devices:secret-recovery": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([recoveryAskSchema]),
+    response: recoveryAnswerSchema,
+  },
+  "inf:devices:confirm-move": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([moveChallengeSchema]),
+    response: remoteProofSchema.nullable(),
+  },
+  "inf:devices:browser-files": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([browserFileRequest]),
+    response: browserFileAnswer,
   },
   // Dials the addresses a first mate's computer asks, pinned to the key it
   // names, for your devices' check before it moves its first mate there

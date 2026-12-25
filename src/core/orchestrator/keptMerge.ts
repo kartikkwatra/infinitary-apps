@@ -1,6 +1,6 @@
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { forgePlace } from "@shared/forge";
-import { englishOf, said } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, said } from "@shared/i18n/said";
 import type { ForgePull } from "../forge";
 import type { MergeAuthorization, MergeWait } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
@@ -18,7 +18,6 @@ import {
   standingAuthorization,
   wakesFirstmate,
 } from "./mergeAuthorization";
-import { appMergeFacts, sentReadBack } from "./mergeHostState";
 import { approvalOwner, offerHead } from "./mergeIssuerWords";
 import { pinnedRequestRepo } from "./publicationRepo";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
@@ -338,7 +337,7 @@ export class KeptMerge {
     wait: MergeWait,
     issuer: MergeAuthorization["issuer"],
   ): void {
-    this.host.tasks.note(taskId, `The kept merge did not run yet: ${result.text}`, {
+    this.host.tasks.note(taskId, said("recordNoteMergeKeptNotRunYet", { words: result.text }), {
       news: true,
       ...(result.problem || result.plain
         ? { data: { problem: result.problem ?? result.plain } }
@@ -453,8 +452,9 @@ export class KeptMerge {
       const words = pull.mergeTaskFailed;
       this.host.tasks.note(
         taskId,
-        // i18n-exempt: an English timeline note, like the approval's other notes
-        `${words}${/[.!?]$/.test(words) ? "" : "."} The merge it took did not go in, so the kept merge runs every check again and sends it again only where they pass.`,
+        /[.!?]$/.test(words)
+          ? said("recordNoteMergeTookNotIn", { words })
+          : said("recordNoteMergeTookNotInPeriod", { words }),
         { news: true, feed: true },
       );
       this.approvals.patchStanding(taskId, { attempt: undefined, retryAt: now });
@@ -487,12 +487,10 @@ export class KeptMerge {
         ...(refused && current.attempt ? { attempt: { ...current.attempt, task: undefined } } : {}),
       });
       if (refused)
-        this.host.tasks.note(
-          taskId,
-          // i18n-exempt: an English timeline note, like the approval's other notes
-          "The host would not say how the merge it took ended, so the merge stays unsent until its pull request reads merged or closed on the host; nothing is sent again.",
-          { news: true, feed: true },
-        );
+        this.host.tasks.note(taskId, said("recordNoteMergeTookUnread"), {
+          news: true,
+          feed: true,
+        });
       return;
     }
     if (pull.merged) {
@@ -527,7 +525,10 @@ export class KeptMerge {
       const named = this.host.tasks.get(taskId);
       // The attempt is the request the app sent: its merge, read back at the
       // version it sent, is the app's own rather than one found made.
-      const receipt = sentReadBack(mergedReceipt(pull), authorization?.attempt?.head);
+      const receipt = mergedReceipt(pull, {
+        sent: authorization?.attempt?.head,
+        delivery: named?.delivery,
+      });
       // The version it merged against the approved one, said as the merge
       // said it at once (INF-5193): a push after approval is told.
       const other = otherMergedFacts(
@@ -543,15 +544,16 @@ export class KeptMerge {
       // its merge card declared what follows (INF-2744).
       if (authorization?.review) {
         const then = authorization.after ?? "continue";
+        const textSaid = mergedOnSaid(
+          changeName(named, pull.number),
+          placeOf(this.host.repos, named, ""),
+          other.toldSaid,
+          then === "continue",
+        );
         const result = await this.settle.finishReviewMerge(
           taskId,
           authorization.review,
-          {
-            ok: true,
-            text: `Merged ${changeName(named, pull.number)} on ${placeOf(this.host.repos, named)}.${other.told}${then === "continue" ? " The task stays open." : ""}`,
-            ...other.line,
-            receipt,
-          },
+          { ok: true, text: englishOf(textSaid), textSaid, ...other.line, receipt },
           then,
           authorization.issuer !== "captain" ? "app" : "captain",
         );
@@ -568,7 +570,12 @@ export class KeptMerge {
       }
       this.approvals.consumeStanding(taskId, receipt);
       const record = this.host.tasks.get(taskId);
-      const text = `Merged ${changeName(record, pull.number)} on ${placeOf(this.host.repos, record)}.${other.told}`;
+      const textSaid = mergedOnSaid(
+        changeName(record, pull.number),
+        placeOf(this.host.repos, record, ""),
+        other.toldSaid,
+      );
+      const text = englishOf(textSaid);
       // Something else on the task still open keeps it open (INF-2525).
       const stillOpen = record
         ? await this.settle.stillOpen(record, pull.number, authorization?.after)
@@ -580,7 +587,7 @@ export class KeptMerge {
           ciAt: this.host.now(),
           ciWatch: undefined,
         });
-        const continued = { ok: true, text, continued: true, stillOpen };
+        const continued = { ok: true, text, textSaid, continued: true, stillOpen };
         this.settle.finishContinued(taskId, undefined, continued);
         this.settle.reportOutcome(
           taskId,
@@ -596,9 +603,9 @@ export class KeptMerge {
         status: "done",
         reason: "merged",
         actor: authorization && authorization.issuer !== "captain" ? "host" : "captain",
-        text,
+        said: textSaid,
         ...(other.line ? { data: { line: other.line.line, lineSaid: other.line.lineSaid } } : {}),
-        delivery: { landedMode: "pr", ...appMergeFacts(receipt) },
+        delivery: { landedMode: "pr", mergeResult: receipt },
       });
       this.settle.reportOutcome(
         taskId,
@@ -711,10 +718,16 @@ export class KeptMerge {
             : null) ?? placeOf(this.host.repos, named, "");
         const change = changeName(named, pull.number);
         const other = otherMergedFacts(place || null, change, pull.headSha, send.attempt.head);
+        const told = other.toldSaid;
         this.host.tasks.note(
           record.id,
-          // i18n-exempt: an English timeline note, like the approval's other notes
-          `The merge sent earlier of ${change} went in on ${place || "the project's host"}.${other.told}`,
+          place
+            ? told
+              ? said("recordNoteMergeSentEarlierInTold", { change, place, told })
+              : said("recordNoteMergeSentEarlierIn", { change, place })
+            : told
+              ? said("recordNoteMergeSentEarlierInHostTold", { change, told })
+              : said("recordNoteMergeSentEarlierInHost", { change }),
           {
             news: true,
             feed: true,
@@ -789,8 +802,9 @@ export class KeptMerge {
     for (const record of this.host.tasks.listLive()) {
       if (record.delivery?.mergeOrder) {
         this.host.tasks.delivery.recordPermissionRecords(record.id, { mergeOrder: undefined });
-        const text = `The kept merge click for "${record.title}" was made before this version and names no approved version, so it could not be carried forward. Its crewmate puts up its merge card again once the checks pass.`;
-        this.host.tasks.note(record.id, text, { news: true, feed: true });
+        const line = said("recordNoteMergeClickBeforeVersion", { title: record.title });
+        const text = englishOf(line);
+        this.host.tasks.note(record.id, line, { news: true, feed: true });
         this.settle.wakeOnSettle(record.id, record.title, "merge-pr (kept before this version)", {
           ok: false,
           text,
@@ -812,4 +826,34 @@ export class KeptMerge {
       });
     }
   }
+}
+
+/**
+ * A kept merge's merged line as the fact its English is: the change and
+ * where it went in ("Merged #709 on GitHub."), what the host merged in
+ * place of the approved version (`told`), and, for a merge that keeps its
+ * task open, that it does. `place` is empty when the project names no host.
+ */
+function mergedOnSaid(
+  change: string,
+  place: string,
+  told: SaidPart | undefined,
+  open = false,
+): Said {
+  if (place) {
+    if (told)
+      return open
+        ? said("recordNoteMergeMergedOnToldOpen", { change, place, told })
+        : said("recordClosedMergeMergedOnTold", { change, place, told });
+    return open
+      ? said("recordNoteMergeMergedOnOpen", { change, place })
+      : said("recordClosedMergeMergedOn", { change, place });
+  }
+  if (told)
+    return open
+      ? said("recordNoteMergeMergedOnHostToldOpen", { change, told })
+      : said("recordClosedMergeMergedOnHostTold", { change, told });
+  return open
+    ? said("recordNoteMergeMergedOnHostOpen", { change })
+    : said("recordClosedMergeMergedOnHost", { change });
 }

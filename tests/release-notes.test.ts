@@ -4,10 +4,12 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { commitMessage } from "../scripts/batch-regenerate.ts";
+import { signedInstallerChanges } from "../scripts/desktop-build.ts";
 import { stableReleases } from "../scripts/docs-site-whats-new.ts";
 import { stableChanges } from "../scripts/release-card.ts";
 import { run } from "../scripts/release-notes";
 import { webpBytes } from "./helpers/images";
+import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -1259,6 +1261,10 @@ describe("the post-merge signed installer source", () => {
     expect(builder).toContain(from);
     return builder.replace(from, to);
   };
+  const withLanguage = (text: string) => {
+    expect(text).toContain("  electronLanguages:\n");
+    return text.replace("  electronLanguages:\n", "  electronLanguages:\n    - sv\n");
+  };
   const editReal = (path: string, from: string, to: string) => {
     const text = realFile(path);
     expect(text).toContain(from);
@@ -1304,6 +1310,8 @@ describe("the post-merge signed installer source", () => {
       "a comment in the Mac settings": {
         "electron-builder.yml": edit("mac:\n", "mac:\n  # A note for whoever reads this next.\n"),
       },
+      // INF-17614, the captain's pick: a language-only change skips the check.
+      "a new language alone": { "electron-builder.yml": withLanguage(builder) },
       "another package's version": {
         "package.json": withVersion("dependencies", "zod", "0.0.1-other"),
       },
@@ -1376,6 +1384,26 @@ describe("the post-merge signed installer source", () => {
     };
     for (const [what, files] of Object.entries(held))
       expect(selectsFrom(f, base, files), what).toBe(true);
+  });
+
+  // INF-17614: only the language list is left out, so each other Mac setting
+  // counts alone and beside a new language.
+  it("runs the check for every other Mac setting, alone or beside a new language", () => {
+    const mac = loadYamlFile("electron-builder.yml").mac as Record<string, unknown>;
+    const others = Object.keys(mac).filter((key) => key !== "electronLanguages");
+    expect(others).toContain("target");
+    const reasons = (after: string) =>
+      signedInstallerChanges(["electron-builder.yml"], (_path, side) =>
+        side === "before" ? builder : after,
+      );
+    const guarded = ["electron-builder.yml mac"];
+    for (const key of others) {
+      const renamed = edit(`\n  ${key}:`, `\n  ${key}Changed:`);
+      expect(reasons(renamed), key).toEqual(guarded);
+      expect(reasons(withLanguage(renamed)), `${key} beside a language`).toEqual(guarded);
+    }
+    const added = edit("\n  target:\n", "\n  darkModeSupport: true\n  target:\n");
+    expect(reasons(withLanguage(added)), "a new setting after the list").toEqual(guarded);
   });
 
   it("uses the merged base for notes-only candidates and refuses other branch changes", () => {

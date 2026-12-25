@@ -4,6 +4,9 @@ inputs:
   from:
     description: The ref the change left, origin/main for a pushed branch and HEAD^1 for a pull request's merge commit
     required: true
+  size-headroom:
+    description: Set to true to also hand later steps SIZE_BASE, the commit the size headroom measures from
+    default: "false"
 outputs:
   batch:
     description: The batch or practice version the branch is built on, when the batch's own run checks it in its place; empty when it is built on none, or adds another change's work over it
@@ -15,6 +18,7 @@ runs:
       shell: bash
       env:
         FROM: ${{ inputs.from }}
+        SIZE_HEADROOM: ${{ inputs.size-headroom }}
         EVENT: ${{ github.event_name }}
         BATCH_RUNS_TOKEN: ${{ github.token }}
         OWN_BRANCH: ${{ github.ref_name }}
@@ -70,6 +74,7 @@ runs:
           done
         fi
         echo "CHANGE_BASE=$base" >> "$GITHUB_ENV"
+        in_batch=
         if [ "$base" != "$left" ]; then
           if printf '%s\n' "$practice" | grep -qx "$base"; then
             kind="the practice version $base, which carries the changes ahead of it in line"
@@ -85,11 +90,31 @@ runs:
           # that fails runs every step too.
           if others=$(git rev-list "$base..HEAD" | python3 -I "$GITHUB_ACTION_PATH/other-branches.py"); then
             if [ -z "$others" ]; then
+              in_batch=true
               echo "batch=$base" >> "$GITHUB_OUTPUT"
-              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check skips its other steps."
+              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only pnpm check, from that version, and skips its other steps."
             else
               first=$(printf '%s\n' "$others" | head -n1)
               echo "::notice title=Checked on its own::This branch is built on $kind, and carries commit ${first%% *}, which branch ${first#* } pushed, so it is no held batch's fix or told rebuild: this check runs every step, measured from that version."
             fi
           fi
+        fi
+        # The size headroom alone starts nearer: at the newest version of
+        # another change on the branch's own first-parent line whose own check
+        # let its size through (other-branches.py --size-passed), so a branch
+        # answers only for the lines it adds. A held batch's fix skips the
+        # headroom, and measured from the batch's version its lines failed
+        # every change started on it (INF-17455). The other steps check the
+        # whole branch, since a skipped check proved none of it. HEAD is never
+        # asked about: it is the branch's own newest version, whichever other
+        # branch pushed it too. So a pull request asks nothing: its merge
+        # commit stands alone on that line, whatever a fork's commits carry.
+        if [ "$SIZE_HEADROOM" = true ] && [ -z "$in_batch" ]; then
+          size=$base
+          under=$(git rev-list --first-parent --ancestry-path "$base..HEAD" | tail -n +2)
+          if [ -n "$under" ] && passed=$(printf '%s\n' "$under" | python3 -I "$GITHUB_ACTION_PATH/other-branches.py" --size-passed) && [ -n "$passed" ]; then
+            size=${passed%% *}
+            echo "::notice title=Size measured from the change below::The size headroom starts at commit $size, which branch ${passed#* } pushed and whose own check let its size through."
+          fi
+          echo "SIZE_BASE=$size" >> "$GITHUB_ENV"
         fi

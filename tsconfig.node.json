@@ -51,6 +51,8 @@
     "src/renderer/src/cards/cardFileWords.ts",
     "src/renderer/src/cards/taskTimeWords.ts",
     "src/renderer/src/plugins/reads/executor.ts",
+    "src/renderer/src/plugins/reads/oneTime.ts",
+    "src/renderer/src/plugins/reads/resync.ts",
     "src/renderer/src/cards/cardGeometry.ts",
     "src/renderer/src/cards/cardKeys.ts",
     // The focus grace is pure too; frame journeys wait out synthetic gestures with its frame count.
@@ -84,6 +86,7 @@
     "src/renderer/src/settings/levelDrops.ts",
     "src/renderer/src/character/crew/orbitalPlanes.ts",
     "src/renderer/src/character/crew/largeFleet.ts",
+    "src/renderer/src/character/crew/crewWeb.ts",
     "src/renderer/src/character/crew/fixedStars.ts",
     // The native scene generator consumes desktop geometry and motion without React.
     "src/renderer/src/character/targets.ts",

@@ -119,6 +119,7 @@ export function readResolveLine(line: string): string | null {
 }
 
 export type NearbyMacsOptions = {
+  macPermission?: boolean;
   remoteAccessDisabled?: () => boolean;
   /** dns-sd, or null where this Mac cannot look (not macOS, with no stand-in). */
   run: DnsSdRun | null;
@@ -196,6 +197,13 @@ export class NearbyMacs {
     this.lease = this.later(NEARBY_LEASE_MS, () => this.stop());
     if (this.state === "off") this.start();
     return this.view();
+  }
+
+  /** A short check while Devices is open, independent of the lease on the list of nearby Macs. */
+  async needsPermission(): Promise<boolean> {
+    const { run, macPermission, remoteAccessDisabled } = this.options;
+    if (!macPermission || !run || remoteAccessDisabled?.()) return false;
+    return localNetworkRefused(run);
   }
 
   /** Stops looking; the app is quitting. */

@@ -17,8 +17,89 @@
   "taskBrowserStoppedIdle": "30분간 쓰지 않아 중지됨",
   "taskBrowserStoppedQuit": "Infinitary가 종료될 때 중지됨",
   "taskBrowserStoppedTaskClosed": "작업이 닫히면서 중지됨",
+  "taskCaptainPartActivity": "일등항해사가 이 작업의 질문을 카드로 물었어요. 답할 수 있는 사람은 당신뿐이에요.",
+  "taskChecksAllowedToFail": "실패 허용",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "other": "실패 허용 {count}개"
+  },
+  "taskChecksCancelled": "취소됨",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "other": "취소됨 {count}개"
+  },
+  "taskChecksCannotReadAll": "모든 검사를 읽을 수 없음",
+  "taskChecksConflict": "더 새로운 작업과 겹침",
+  "taskChecksDidNotStart": "시작 안 됨",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "other": "시작 안 됨 {count}개"
+  },
+  "taskChecksError": "오류",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "other": "오류 {count}개"
+  },
+  "taskChecksFailed": "실패",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "other": "실패 {count}개"
+  },
+  "taskChecksIncomplete": "읽기 불완전",
+  "taskChecksNeedsDecision": "결정 필요",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "other": "결정 필요 {count}개"
+  },
+  "taskChecksNeutral": "중립",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "other": "중립 {count}개"
+  },
+  "taskChecksNone": "검사 없음",
+  "taskChecksNoneReported": "보고된 검사 없음",
+  "taskChecksOutOfDate": "최신 아님",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "other": "최신 아님 {count}개"
+  },
+  "taskChecksPassed": "통과",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "other": "통과 {count}개"
+  },
   "taskChecksRequiredNotReported": "필수, 보고되지 않음",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "other": "필수, 보고되지 않음 {count}개"
+  },
+  "taskChecksRunning": "실행 중",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "other": "실행 중 {count}개"
+  },
+  "taskChecksSkipped": "건너뜀",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "other": "건너뜀 {count}개"
+  },
+  "taskChecksTimedOut": "시간 초과",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "other": "시간 초과 {count}개"
+  },
+  "taskChecksUnreadable": "모든 검사를 읽을 수 없음: {problem}",
   "taskChecksWaitingForBatch": "일괄 끌어오기 요청 대기 중",
+  "taskChecksWaitingInQueue": "CI 대기열에서 대기 중",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "other": "CI 대기열에서 대기 중 {count}개"
+  },
+  "taskChecksWaitingToStart": "시작 대기 중",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "other": "시작 대기 중 {count}개"
+  },
   "taskFilesListen": "듣기",
   "taskFilesNone": "이 작업의 카드에는 아직 파일, 사진, 녹화 또는 소리 클립이 없습니다.",
   "taskFilesOpenPicture": "사진 열기: {alt}",
@@ -63,6 +144,7 @@
   "taskMoveCrashHeld": "이 작업의 턴 중에 앱이 예기치 않게 두 번 멈춰서, 어떻게 이어 갈지는 일등항해사가 정해요.",
   "taskMoveWithFirstmate": "일등항해사가 맡고 있어요.",
   "taskNextMoveCrewStopped": "담당 선원이 {ago} 전에 중지하고 백로그로 옮겼어요: {why}. 기다리는 것: {until}. 시작하기 전까지는 아무것도 검토로 돌아가지 않아요.",
+  "taskNextMoveFirstmateSilent": "일등항해사에게 두 번 알렸지만 답이 없었어요.",
   "taskNextMoveReviewStopped": "검토 {review}이(가) {ago} 전에 중지하고 백로그로 옮겼어요: {why}. 기다리는 것: {until}. 시작하기 전까지는 아무것도 검토로 돌아가지 않아요.",
   "taskNoteReworkHeld": "새 버전의 검사가 끝날 때까지 병합 카드 “{title}”을(를) 보내지 않고 두었어요.",
   "taskNoteSameFiles": "{head}은(는) {reviewed}와(과) 파일이 같아서, 그곳의 검토와 증명이 이 버전에도 적용돼요.",
@@ -77,6 +159,8 @@
   "taskPostureChangesRequested": "{who}님이 변경 요청",
   "taskPostureChangesRequestedUnnamed": "변경 요청됨",
   "taskPostureCrashHeld": "이 작업의 턴 중에 앱이 예기치 않게 두 번 멈췄어요",
+  "taskPostureCritique": "{model}에서 비평 진행 중",
+  "taskPostureCritiqueStarting": "비평 시작하는 중",
   "taskPostureMaintainers": "메인테이너 기다리는 중",
   "taskPosturePutOffDate": "정한 시각까지 미룸",
   "taskPosturePutOffEvent": "{source}의 이벤트까지 미룸",

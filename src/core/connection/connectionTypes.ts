@@ -143,7 +143,7 @@ export type PairedDevices = {
 
 export type WorkDeviceContact = { deviceId: string; contact: "in-reach" | "gone" };
 
-/** A Mac that controls this Firstmate connected to this home, or its last connection went. */
+/** A Mac that controls this Firstmate connected or keeps fewer connections to this home, or its last one went. */
 export type ViewDeviceContact = { deviceId: string; contact: "in-reach" | "gone" };
 
 /** Who the home's connection holds welcomed now, as its listeners were told (`welcomedNow`). */
@@ -288,6 +288,7 @@ export type ConnectionOptions = {
    * Absent where no command runs it.
    */
   localDoorRun?: LocalDoorRun;
+  localDoorOpened?: () => void;
   /**
    * The captain's own command at the local door (docs/axi-commands.md,
    * "Infinitary from your terminal"): a POST on `COMMAND_PATH` carrying the
@@ -391,7 +392,8 @@ export type HomeConnection = {
   onWorkDevice(listener: (contact: WorkDeviceContact) => void): () => void;
   /**
    * Hears each Mac that controls this Firstmate connect, welcomed, and its
-   * last connection go; answers its own unsubscribe.
+   * last connection go, and in reach again when one of several goes;
+   * answers its own unsubscribe.
    */
   onViewDevice(listener: (contact: ViewDeviceContact) => void): () => void;
   /**

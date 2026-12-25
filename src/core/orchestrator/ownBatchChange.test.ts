@@ -5,6 +5,7 @@ import { BATCH_STATUS_WORDS } from "@shared/batches";
 import type { ChangePresentation } from "@shared/changePresentation";
 import { softHoldWords } from "@shared/holds";
 import { servedNumber } from "@shared/i18n/format";
+import { englishOf } from "@shared/i18n/said";
 import type { HostedPresentationDestination } from "@shared/presentationDestination";
 import type { CheckedOut as CheckedOutReading } from "@shared/workCopies";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -548,8 +549,8 @@ describe("the merge of a change that joins a batch", () => {
 
   // Intent: a batched change approved by the app under autonomy, or by the first mate on
   // the captain's words, waits on an open crewmate question, a recorded captain wait, or a
-  // captain, time or allowance gate on its task before it goes in line, as a merge of its
-  // own pull request does. The captain's own click passes them.
+  // captain or time gate on its task before it goes in line, as a merge of its own pull
+  // request does. The captain's own click passes them.
   describe("at the last look before it goes in line", () => {
     type Hold = (at: ReturnType<typeof home>, kept: ReturnType<typeof keptMerge>) => () => void;
     /** A standing approval at `head`: the app's under autonomy, or the captain's click. */
@@ -646,14 +647,6 @@ describe("the merge of a change that joins a batch", () => {
         "the task is parked on the captain",
       ],
       [
-        "an allowance gate",
-        (at) => {
-          at.tasks.placement.setGate(TASK, { kind: "quota-reset", ref: "bucket:high" });
-          return () => at.tasks.placement.setGate(TASK, null);
-        },
-        "the task is waiting for your plan's allowance",
-      ],
-      [
         "a scheduled continuation",
         (at) => {
           at.tasks.placement.setGate(TASK, { kind: "at-time", until: 1_200_000 });
@@ -683,6 +676,23 @@ describe("the merge of a change that joins a batch", () => {
         expect(await carried(at)).toEqual([[TASK, HEAD]]);
       },
     );
+
+    // Intent: this change's own goal - a merge the captain did not click, on started work
+    // carrying an allowance gate, is not held as the captain's decision, since only open
+    // work's start sweep ends that gate and nothing ends it on started work.
+    it("puts the app's approval under autonomy in line while an allowance gate stands on its started task", async () => {
+      const at = home();
+      const kept = keptMerge(at, { autonomy: true });
+      await at.confirmed();
+      approved(at, "autonomy");
+      at.tasks.placement.setGate(TASK, { kind: "quota-reset", ref: "bucket:high" });
+
+      await kept.runMergeAuthorization(TASK);
+      expect(await carried(at)).toEqual([[TASK, HEAD]]);
+      expect(
+        at.tasks.timeline(TASK).some((event) => event.text?.includes("your plan's allowance")),
+      ).toBe(false);
+    });
 
     it("holds the app's approval that the first mate runs on the captain's words passing only asking first", async () => {
       const at = home();
@@ -869,6 +879,13 @@ describe("the merge of a change that joins a batch", () => {
     expect(await at.service.merges.merge(TASK, guard)).toEqual({
       ok: true,
       text: "Merged with batch #31 on GitHub. https://github.com/acme/meter/pull/31",
+      textSaid: {
+        m: "recordClosedMergeLineAt",
+        a: {
+          line: { m: "mergedWithBatchOn", a: { change: "#31", place: "GitHub" } },
+          url: "https://github.com/acme/meter/pull/31",
+        },
+      },
       line: "Merged with batch #31 on GitHub",
       lineSaid: { m: "mergedWithBatchOn", a: { change: "#31", place: "GitHub" } },
       receipt: { head: HEAD, sha: commit },
@@ -1108,7 +1125,7 @@ describe("the merge of a change that joins a batch", () => {
     });
     expect(await at.service.merges.merge(TASK, guard)).toEqual({
       ok: false,
-      text: `Cannot merge yet: the change was left out of its batch because ${reason}. Its crewmate was told to rebuild it on its batch's version ${on} (branch ${branch}) and declare that push with check_change conflictRepair, giving ${on} as newBase; the rebuilt version then goes in line right behind that batch's changes and first in the next batch.`,
+      text: `Cannot merge yet: the change was left out of its batch because ${reason}. Its crewmate was told to rebuild it on its batch's version ${on} (branch ${branch}) and declare that push with check_change conflictRepair, giving ${on} as newBase; the rebuilt version then goes in line behind that batch's changes and those already waiting, for the next batch.`,
       plain: reason,
       stop: "queue",
     });
@@ -1747,7 +1764,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
 
 describe("the words a batch gives a task", () => {
   it("tells a left-out change's task what to do next in words that name no tool of one host", () => {
-    expect(BATCH_WORDS.leftOut(LEFT_OUT_WORDS.moved)).toBe(
+    expect(englishOf(BATCH_WORDS.leftOut(LEFT_OUT_WORDS.moved))).toBe(
       "This change was left out of its batch because its pushed branch is no longer at the approved version, so the batch could not carry what was approved. Bring the branch up to date and show a new version; the other changes went on.",
     );
   });

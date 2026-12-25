@@ -1,4 +1,4 @@
-Settings → Projects' one list box ends with an Add project row, in the Add account foot shape, with the projects folder's line under it (`ProjectsFolder`): a wrapping row of small secondary pill Buttons with a plus, “Folder on this computer”, one “{host name} repo” per ForgesView.hosts, “New project”, and “Migrate a kunchenguid/firstmate setup”.
+Settings → Projects' one list box ends with an Add project row, in the Add account foot shape, with the projects folder's line under it (`ProjectsFolder`): a wrapping row of small secondary pill Buttons with a plus, “Folder on this computer”, one “Folder on {computer}” per computer that runs work, one “{host name} repo” per ForgesView.hosts, “New project”, and “Migrate a kunchenguid/firstmate setup”.
 No host or sign-in is required.
 The personal workspace is never a choice.
 “Migrate a kunchenguid/firstmate setup” opens the system folder picker on the first mate's own computer and goes home with the migration ask and chosen folder path drafted in the message box (Cancel changes nothing); on a view it goes home and drafts the words alone.
@@ -14,6 +14,10 @@ A new project can use the checked limited accounts as well as accounts on All pr
 
 Folder opens the system picker immediately, links in place and opens the resulting project's page, with the confirmation in its panel (`ProjectPage.prompt.md`).
 A plain folder is initialized and the quiet status below says so.
+“Folder on {computer}” opens a form below the row like Repo's, with a mono path field labeled “The folder's path on {computer}”, a quiet line under it, “Adding it copies the folder into your projects folder with every branch, tag and change not yet committed.
+Files git ignores stay on {computer}, and the folder there stays as it is.”, and an Add folder button.
+The path is checked on that computer, and its refusal shows as the quiet status; an added copy says “Added {name}: its folder on {computer} is copied into your projects folder, and the folder there stays as it is.”
+A window on that computer shows “Folder on this computer” in that pill's place, which opens its own system picker and copies the folder it picks the same way.
 Duplicate additions open the existing project's page, saying it is already added.
 A repo whose folder a removed project left in the projects folder links that folder instead of cloning a second copy, and the confirmation says so: "Added {name}.
 Its folder was still in your projects folder, so that folder is linked instead of cloned again."

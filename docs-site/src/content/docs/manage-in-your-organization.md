@@ -59,6 +59,7 @@ On a computer whose own policy sets it to `true`, no other device drives Infinit
 - a window on another computer, or a phone or tablet, controlling the first mate that lives there.
 
 The person answers in Infinitary's window on that computer, in a system notification with **Allow** and **Not now**, or, on a computer with no screen, with `work allow` and `work end` in a terminal.
+To allow a window or phone to control a first mate with no screen, run `infinitary allow` in a terminal on the first mate’s computer.
 A program the crew started cannot answer.
 A yes names the device that asked and lasts 8 hours, unless the person ends it sooner in Settings or with `work end`.
 An update asks every time, naming the version there and the version it would become.

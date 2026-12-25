@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
+import { type Said, said } from "@shared/i18n/said";
 import { listsPrivateSite } from "@shared/privateSites";
 import {
   type OfferedSignIn,
@@ -600,7 +601,7 @@ export class TaskBrowsers {
     }
     this.stop(taskId, "captain");
     this.stopped.set(taskId, "was stopped by the captain");
-    this.options.note?.(taskId, "you stopped its browser");
+    this.options.note?.(taskId, said("recordNoteHostBrowserStopped"));
     return { ok: true };
   }
 
@@ -743,7 +744,17 @@ export class TaskBrowsers {
    * on, and, when the caller can say, whether it shows a page's dialog
    * (docs/task-browser.md, "A page's dialog").
    */
-  captainAt(taskId: string, here: boolean, showsDialogs?: boolean): void {
+  captainAt(
+    taskId: string,
+    here: boolean,
+    showsDialogs?: boolean,
+    picker?: Browser["picker"],
+  ): void {
+    const browser = this.browsers.get(taskId);
+    if (browser && browser.picker?.deviceId !== picker?.deviceId) {
+      browser.picker = picker;
+      for (const entry of browser.pages) entry.captainChooser = undefined;
+    }
     this.asks.captainAt(taskId, here);
     if (showsDialogs !== undefined) this.dialogs.captainShows(taskId, showsDialogs);
   }
@@ -800,7 +811,7 @@ export class TaskBrowsers {
       const browser = await this.start(
         taskId,
         `${server.origin}/${page.path}`,
-        `you opened ${page.path} from its project in its browser`,
+        said("recordNoteHostBrowserProjectPageOpened", { path: page.path }),
         { captains: true, cancelled },
       );
       if (!browser) {
@@ -1011,7 +1022,7 @@ export class TaskBrowsers {
   private async start(
     taskId: string,
     url: string,
-    opened: string,
+    opened: Said,
     options: {
       captains?: boolean;
       kept?: boolean;
@@ -1045,7 +1056,7 @@ export class TaskBrowsers {
   private async startClaimed(
     taskId: string,
     url: string,
-    opened: string,
+    opened: Said,
     options: { captains?: boolean; kept?: boolean; stillOpening?: () => boolean },
     claim: { held: boolean },
     cancelled: () => boolean,
@@ -1371,6 +1382,7 @@ export class TaskBrowsers {
     if (!browser) return;
     const fact = why ? this.fact(taskId) : undefined;
     this.browsers.delete(taskId);
+    for (const release of browser.releasePicks ?? []) release();
     this.dialogs.end(browser);
     // The captain's Stop browser and the task's close end what it may use; any other stop
     // keeps it. A page the captain's own click opened used none of it, so its Return
@@ -1556,7 +1568,7 @@ export class TaskBrowsers {
     const browser = await this.start(
       taskId,
       check.url.href,
-      `you opened its browser again at ${check.url.origin}`,
+      said("recordNoteHostBrowserOpenedAgain", { origin: check.url.origin }),
       // A browser his own click started opens again as his.
       {
         captains: Boolean(server && served?.captains),
@@ -1608,7 +1620,10 @@ export class TaskBrowsers {
       this.stop(taskId, "idle");
       const minutes = Math.round(this.idleMs / 60_000);
       this.stopped.set(taskId, `was stopped after ${minutes} minutes unused`);
-      this.options.note?.(taskId, `its browser stopped after ${minutes} minutes unused`);
+      this.options.note?.(
+        taskId,
+        said("recordNoteHostBrowserStoppedUnused", { minutes: String(minutes) }),
+      );
     });
   }
 

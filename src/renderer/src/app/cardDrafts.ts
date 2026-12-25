@@ -1,6 +1,7 @@
 import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { fillShownBodies } from "../cards/draftFill";
 import { changesOff, isView } from "../devices/viewWords";
+import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 import { type DraftBase, type DraftLocal, DraftSync, withDraftAnswers } from "./draftSync";
 import { withoutKey } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
@@ -138,11 +139,11 @@ export function startCardDrafts(
     return (await window.infinitary.app.healthcheck()).changes?.includes(CARD_DRAFTS) ?? false;
   };
   // Read only over a loaded stack, so each card's opening is known when its draft is taken.
-  const readAll = async () => {
+  const readAll = async (round = new ReadRound()) => {
     if (!get().cardsSnapshotLoaded) return;
     try {
       if (!(await homeKeepsDrafts())) return;
-      const drafts = await read();
+      const drafts = await round.ask("inf:cards:drafts", [], read);
       const s = get();
       sync.welcome(drafts, [
         ...s.cards.map((card) => card.id),
@@ -236,21 +237,10 @@ export function startCardDrafts(
       // heard before it knew the card, or never read.
       if (arrived) reread = true;
     }
-    // Each welcome: the link to the first mate came back, replayed or not,
-    // or a Mac this one controls came back in reach; live frames and changes
-    // sent meanwhile went nowhere.
-    const before = previous.thisMac;
-    const now = state.thisMac;
-    if (before !== now && now && before?.role === now.role) {
-      const back =
-        (now.linkBack ?? 0) > (before.linkBack ?? 0) ||
-        (now.caughtUp ?? 0) > (before.caughtUp ?? 0) ||
-        (now.role === "view" && changesOff(before) && !changesOff(now));
-      if (back) reread = true;
-    }
     if (state.cardsSnapshotLoaded && !previous.cardsSnapshotLoaded) reread = true;
     if (reread) void readAll();
   });
+  windowReads.follow(readAll);
   void readAll();
   return sync;
 }

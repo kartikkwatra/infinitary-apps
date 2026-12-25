@@ -132,10 +132,11 @@ It is the window's own main message, typed only - no dictation - with its chips,
 One message lives in two places, in memory only, as the window's composer does.
 As the panel opens, `inf:overlay:start` asks the main window for its unsent message (`inf:composer:lend-ask`, answered on `inf:composer:lent`) and waits at most `LEND_LIMIT_MS` for it, so the box opens with the window's words.
 As the panel goes, the page hands the message back once, to the window that lent it (`inf:overlay:hand-back`, then `inf:composer:hand-back`); the window takes it only while its own box still holds what it lent, so words typed in the window meanwhile are never replaced.
+When the window's box changed meanwhile, such as words typed there as the panel goes, and the overlay's words differ from what it lent, the window gives the overlay's words back to the main process to be kept (`inf:composer:keep`), without the recall it already took, so neither message is lost.
 A message sent from the box becomes the one Up recalls in the window, unless the window sent one since.
 When no window lends - none is open, or it answers after `LEND_LIMIT_MS` - the box opens with the words an earlier overlay kept, or empty, and as it goes the main process keeps the words it holds, in memory only (the captain's choice on the change's review: "Keep them for the next overlay opening or window").
-Kept words go once: to the next overlay opening, when no window lends or the window lends an empty box (keeping that window's last sent message for Up when the kept words have none), or to a window whose box holds nothing, which takes them as it opens or when the main process says words are kept (`inf:composer:kept`, then `inf:composer:take-kept`).
-A window whose box holds words of its own leaves them kept.
+Kept words go once, the oldest first, and each kept message stays whole, so words kept later never replace earlier ones: to the next overlay opening, when no window lends or the window lends an empty box (keeping that window's last sent message for Up when the kept words have none), or to a window whose box holds nothing, which takes them as it opens or when the main process says words are kept (`inf:composer:kept`, then `inf:composer:take-kept`).
+A window whose box holds words of its own leaves them kept, and one whose box came to hold words while the kept words it asked for were on their way gives them back to be kept (`inf:composer:keep`).
 Words an opening took stay kept until that opening hands back, so a page whose first reads fail, or that goes while starting, loses nothing: the next opening gets them again, and no window takes them meanwhile.
 
 A send carries the shown card's id as the window's does (`visibleCardId`), as a hint, not the topic.

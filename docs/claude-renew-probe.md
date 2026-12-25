@@ -2,7 +2,7 @@
 
 Claude sessions renew the sign-in they run under.
 Infinitary’s health tick reads the shared modification-date cache without running a status request or proactive renewal.
-After Anthropic rejects an allowance request, `ClaudeAuthBackend.renew` asks the installed client to renew, only when no Claude session is live and the store slot is free.
+After Anthropic rejects an allowance request, `ClaudeAuthBackend.renew` asks the installed client to renew, only when no Claude client, a session or a model list read, is live and the store slot is free.
 There is no command ladder, fallback command, or wait for a busy store.
 
 ## The step
@@ -24,7 +24,7 @@ The after read happens on every path, so only the saved sign-in decides: a chang
 An unchanged credential after an answered step is `unchanged`; after a refused, failed or timed-out step it is `failed`.
 An unreadable store, a missing credential and a busy store or live session stay distinct non-terminal outcomes, never fabricated recovery or sign-out.
 Infinitary takes no allowance reading from the step’s answer, never reads or spends a refresh token and never speaks Anthropic’s sign-in protocol; the record below notes only whether the answer carried plan windows.
-Login, logout and catalog reads retain the same single store slot, and a live client retains its session count until it exits (`docs/claude-client.md`).
+Login and logout retain the same single store slot, a model list read counts as one more client and is ended by a login or logout, and a live client retains its count until it exits (`docs/claude-client.md`).
 `src/core/claude/claudeRenewRules.test.ts` checks these outcomes, the gates and the closing over every case of their small space.
 
 ## The record

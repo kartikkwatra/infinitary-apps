@@ -11,6 +11,7 @@ import type { PersonalExtensionView, PersonalSnapshot } from "@shared/personal/m
 import batchesManifest from "../../resources/runbooks/batches/panel/manifest.json" with {
   type: "json",
 };
+import { readCatalogs } from "../../scripts/generate-messages";
 import { budgetTimer } from "./budgets";
 import { seedDelivery } from "./taskDelivery";
 
@@ -193,6 +194,7 @@ export function phonePanelControls(
         "POST panel-batches-seed": () => this.batchesSeed(),
         "POST panel-batches-remove": () => this.batchesRemove(),
         "GET panel-batches-state": () => this.batchesState(),
+        "GET panel-batches-words": async () => this.batchesWords(),
       };
       return controls[route]?.();
     },
@@ -513,6 +515,34 @@ export function phonePanelControls(
         namedPanel: lines.filter((line) => line.text.startsWith(named)).length,
       };
     },
+    /**
+     * The Batches panel's own words for the seeded waiting change, in every catalog language, from the catalog its
+     * compiled messages word them from, English where a language lacks one as there: its Start now and Pause, and the
+     * Change column of the card its Show button puts up on Home (INF-16933's goal, docs/i18n.md, "The app's own panels").
+     */
+    batchesWords() {
+      const catalogs = Object.fromEntries(
+        Object.entries(readCatalogs(process.cwd())).map(([tag, text]) => [
+          tag,
+          JSON.parse(text) as Record<string, unknown>,
+        ]),
+      );
+      const word = (tag: string, id: string) => {
+        const words = catalogs[tag]?.[id] ?? catalogs.en?.[id];
+        if (typeof words !== "string") throw new Error(`The catalog has no plain ${id}`);
+        return words;
+      };
+      return Object.fromEntries(
+        Object.keys(catalogs).map((tag) => [
+          tag,
+          {
+            startNow: word(tag, "batchesPanelStartNow"),
+            pause: word(tag, "batchesPanelPause"),
+            change: word(tag, "batchesPanelColumnChange"),
+          },
+        ]),
+      );
+    },
     async removeShy() {
       rmSync(join(core.paths.personalWorkspaceDir, PHONE_SHY_ID), { recursive: true, force: true });
       await until((panel) => panel === undefined, "The shy panel was not forgotten", PHONE_SHY_ID);
@@ -564,6 +594,7 @@ export function phonePanelControls(
         listed: panel !== undefined,
         stopped: panel?.stopped?.reason ?? null,
         tally: tally.value ?? null,
+        pressed: panel?.pressed === true,
       };
     },
   };

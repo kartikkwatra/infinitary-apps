@@ -72,8 +72,7 @@ describe("the card note a call gives the voice", () => {
         "- Two of the twelve runs failed when the person closed the page before the file finished " +
         "- Smaller teams saw no change: every file came in under ten seconds " +
         "One choice waits. Only teams with more than five thousand reports a month would notice its outcome, and today four customers are that large. " +
-        "What should a team with more than five thousand reports get? " +
-        "(The card goes on past here; you were not given the rest.) " +
+        "(The card goes on past here; you were not given the rest. For a question these words do not answer, call work with the captain's words.) " +
         'Buttons: choice-0 "Not now"; choice-1 "Send my choice". ' +
         'Questions: large (radio, "What should a team with more than five thousand reports get?"): ' +
         'leave "Leave it as built, with a progress bar", split "Split the export into one file per month", ' +

@@ -4,11 +4,14 @@ Nothing from this computer's sign-ins is sent there, and a task that runs there 
 
 **Settings → Intelligence, grouped.**
 With nothing added that runs work, the tab is as it is today.
-Once a device runs work, the account rows group under micro labels: `THIS COMPUTER` first, then each computer by name (`MAC MINI`), then `RUNNING AS BUILDER`.
-Each added group carries one `--text-sm --fg-2` line: "Its own sign-ins.
+Once a device runs work, the list shows one computer at a time (captain's ask on INF-16373, 2026-12-21: "can we create tabs to organize different machines here?"): one list box whose top edge is a tab strip (`components/core/TabStrip.prompt.md`), this computer first by its name, then each computer by name in Devices order (`Mac mini`, `Running as Builder`).
+The as-of time and Refresh stay above the box and read every computer.
+Settings opens on this computer's tab and keeps the pick while it stays open; every tab's panel stays drawn underneath, so a sign-in step, a rename or a refusal waits there across a switch.
+A tab carries a `--warn` dot while a row there needs a sign-in or its computer is out of reach, connecting or updating.
+Each added computer's panel opens, under the strip and above a hairline, with one `--text-sm --fg-2` line: "Its own sign-ins.
 A task that runs on Mac mini uses only these."
-("as Builder" for a user).
-Each group is the same list box and the same account rows (`SubscriptionCard`'s row: dot, "Codex · Personal", the mono allowance "5h · 88% left", its meter, its menu); the allowance is read on that device and shown here.
+("as Builder" for a user), and its away note under it in mono; this computer's panel ends with its own Custom API connections.
+Each panel holds the same account rows (`SubscriptionCard`'s row: dot, "Codex · Personal", the mono allowance "5h · 88% left", its meter, its menu); the allowance is read on that device and shown here.
 A Claude row whose allowance that device cannot read without macOS asking says why in its mono state line, "Infinitary can't read this allowance there: macOS asks before it may read your sign-in, and nobody may be at that screen to answer.", with no Retry: nothing on that device ever asks on a screen nobody may be at.
 A row's state line that says this computer names that device instead, wherever the tab is open: a Claude row with no login yet reads "Sign in with Claude on Mac mini."
 An empty group holds one `--fg-3` line, "No sign-ins yet."
@@ -64,7 +67,7 @@ A lost sign-in raises the usual crewmate sign-in card, "A provider needs sign in
 Its "Sign in" lands on that account's row in Mac mini's group, with its sign-in started; "Move to …" stays the default beside it.
 
 **Landing on a row.**
-Every card that asks to sign in to a model account, on this computer or another, opens Intelligence on that account's row, or on its group's Add account foot for a new account: scrolled into view, marked with the `--accent-dim` tint and a 2px `--accent` edge on its leading side, with focus on its sign-in action.
+Every card that asks to sign in to a model account, on this computer or another, opens Intelligence on that computer's tab and that account's row, or on its group's Add account foot for a new account: scrolled into view, marked with the `--accent-dim` tint and a 2px `--accent` edge on its leading side, with focus on its sign-in action.
 The mark stays until focus or a press leaves the row.
 While Mac mini is reconnecting or out of reach, one `--fg-2` line under the row says so, "Mac mini is out of reach.
 Signing in starts when it is back.", beside a ghost Cancel; the sign-in starts once when Mac mini is back, while Settings stays open.

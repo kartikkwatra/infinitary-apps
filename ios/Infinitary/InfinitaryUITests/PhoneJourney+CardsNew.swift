@@ -91,23 +91,14 @@ extension PhoneJourney {
     }
 
     private func waitForSighted(_ title: String) async throws {
-        let deadline = Date().addingTimeInterval(10)
-        var sighted: [String] = []
-        repeat {
-            sighted = try await home("new-cards-state", method: "GET")["sighted"] as? [String] ?? []
-            if sighted.contains(title) { return }
-            try await Task.sleep(for: .milliseconds(250))
-        } while Date() < deadline
-        XCTFail("\(title) never drew while shown at rest: the home has sightings of \(sighted.sorted()) only")
+        let sighted = try await readPhoneUntil(10, read: {
+            try await home("new-cards-state", method: "GET")["sighted"] as? [String] ?? []
+        }) { $0.contains(title) }
+        XCTAssertTrue(sighted.contains(title), "\(title) never drew while shown at rest: the home has sightings of \(sighted.sorted()) only")
     }
 
     private func waitForSeen(_ titles: Set<String>, _ message: String) async throws {
-        let deadline = Date().addingTimeInterval(20)
-        var seen = try await seenTitles()
-        while !titles.isSubset(of: seen) && Date() < deadline {
-            try await Task.sleep(for: .milliseconds(250))
-            seen = try await seenTitles()
-        }
+        let seen = try await readPhoneUntil(20, read: { try await seenTitles() }) { titles.isSubset(of: $0) }
         XCTAssertTrue(titles.isSubset(of: seen), "\(message): seen \(seen.sorted()), wanted \(titles.sorted())")
     }
 }

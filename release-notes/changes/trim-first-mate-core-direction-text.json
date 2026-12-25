@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "trim-first-mate-core-direction-text",
+      "reason": "Shortens eight first mate tool texts to bring the served prompt back under its budget; nothing a person sees changes."
+    }
+  ]
+}

@@ -65,7 +65,7 @@ describe("a save whose folder event is lost", () => {
       h.write("clock/panel.tsx", `${PANEL}\n// edited`);
       await vi.waitFor(() => expect(versionOf()).not.toBe(first), { timeout: 3_000 });
     } finally {
-      service.dispose();
+      await service.dispose();
       rmSync(join(h.workspaceDir, ".."), { recursive: true, force: true });
     }
   });
@@ -81,7 +81,7 @@ describe("a save whose folder event is lost", () => {
       service.windowFocused();
       await vi.waitFor(() => expect(versionOf()).not.toBe(first), { timeout: 3_000 });
     } finally {
-      service.dispose();
+      await service.dispose();
       rmSync(join(h.workspaceDir, ".."), { recursive: true, force: true });
     }
   });
@@ -107,7 +107,7 @@ describe("a save whose folder event is lost", () => {
         { timeout: 3_000 },
       );
     } finally {
-      service.dispose();
+      await service.dispose();
       rmSync(join(h.workspaceDir, ".."), { recursive: true, force: true });
     }
   });

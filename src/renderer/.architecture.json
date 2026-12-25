@@ -114,7 +114,7 @@
     {
       "from": "app",
       "to": "devices",
-      "why": "shows remote control and joining another Mac"
+      "why": "shows remote control, joining another Mac and administrator command review"
     },
     {
       "from": "app",
@@ -129,7 +129,7 @@
     {
       "from": "app",
       "to": "settings",
-      "why": "opens the settings screen"
+      "why": "opens settings and uses its keyring password form on the restart card"
     },
     {
       "from": "app",
@@ -164,7 +164,7 @@
     {
       "from": "accounts",
       "to": "devices",
-      "why": "reads where the first mate runs"
+      "why": "reads where the first mate runs and names the installation target"
     },
     {
       "from": "attachments",
@@ -204,7 +204,7 @@
     {
       "from": "cards",
       "to": "devices",
-      "why": "shows remote control on a task's browser"
+      "why": "shows remote control on a task's browser, shows a Mac privacy question and offers Stop and Screen Sharing"
     },
     {
       "from": "cards",
@@ -269,7 +269,7 @@
     {
       "from": "devices",
       "to": "settings",
-      "why": "shares the devices tab's styles"
+      "why": "shares the devices tab's styles and manual command with Copy"
     },
     {
       "from": "frameRealm",
@@ -359,7 +359,7 @@
     {
       "from": "settings",
       "to": "devices",
-      "why": "lists devices and nearby Macs"
+      "why": "lists devices and nearby Macs, offers Linux setup over SSH and shows the Mac that needs Local Network permission"
     },
     {
       "from": "settings",
@@ -424,7 +424,7 @@
     {
       "from": "settings",
       "to": "shared",
-      "why": "reads settings shapes and words"
+      "why": "reads settings shapes and words and recognizes pictures in runbooks"
     },
     {
       "from": "voice",
@@ -469,7 +469,7 @@
     {
       "from": "devices",
       "to": "preload",
-      "why": "finds and joins nearby Macs"
+      "why": "finds and joins nearby Macs and submits administrator steps to the window program"
     },
     {
       "from": "personal",
@@ -489,7 +489,7 @@
     {
       "from": "settings",
       "to": "preload",
-      "why": "reads and saves settings, devices and sign-ins"
+      "why": "reads and saves settings, devices and sign-ins, and browses runbook files"
     },
     {
       "from": "settings",

@@ -231,14 +231,20 @@ const actionLines = {
     change: "inf:repos:setup",
     current: "inf:repos:list",
     value: projectSetupProposalSchema,
-    line: "Propose a project at any time - on the captain's message, a crewmate's report, or your own judgment: app_change checks it, changes nothing, and puts up the captain's setup card, where only their Start or Add project click adds it. clone needs origin (remote URL), init needs name (new local project), adopt needs path (an existing folder, read from the home folder unless absolute; a plain one gets git). clone and init go in the projects folder; adopt links in place, and the card also offers a fresh clone when the folder has a remote. Pass key (2-4 letters or digits, INF for INF-1) only when the captain chose the task key; otherwise the app derives one from the name, and it refuses a key another project has. To add a repository to an existing project instead, pass project (that project's task key) and no key; its tasks then take that key, and Scratch and the personal workspace take none. Suggest delivery, autonomy, rigor and runsOn (work computer name/id, or null) only when you know them; the card otherwise shows today's defaults. Pass work whenever the captain's ask names work: a few words for what you start once they add it, which the setup card leads with. To propose 2 to 24 projects on one card, pass kind batch with projects (each a single proposal plus an optional one-line note shown beside its row) and one shared work: every row arrives ticked and opens to its five settings, and Add projects sets up each ticked row independently. You hear once how they answered. A project already on the list gets no card and is named instead; project-move puts it in another project. Settings adds its own projects at once.",
+    line: "Propose a project at any time - on the captain's message, a crewmate's report, or your own judgment: app_change checks it, changes nothing, and puts up the captain's setup card, where only their Start or Add project click adds it. clone needs origin (remote URL), init needs name (new local project), adopt needs path (an existing folder, read from the home folder unless absolute; a plain one gets git). For a folder on a computer that runs work, also pass computer (its name or id), with path as that computer reads it: the home copies the folder into the projects folder with every branch, tag and uncommitted change, never its ignored files, and the folder there stays as it is. clone and init go in the projects folder; adopt on the home links in place, and the card also offers a fresh clone when the folder has a remote. Pass key (2-4 letters or digits, INF for INF-1) only when the captain chose the task key; otherwise the app derives one from the name, and it refuses a key another project has. To add a repository to an existing project instead, pass project (that project's task key) and no key; its tasks then take that key, and Scratch and the personal workspace take none. Suggest delivery, autonomy, rigor and runsOn (work computer name/id, or null) only when you know them; the card otherwise shows today's defaults. Pass work whenever the captain's ask names work: a few words for what you start once they add it, which the setup card leads with. To propose 2 to 24 projects on one card, pass kind batch with projects (each a single proposal plus an optional one-line note shown beside its row) and one shared work: every row arrives ticked and opens to its five settings, and Add projects sets up each ticked row independently. You hear once how they answered. A project already on the list gets no card and is named instead; project-move puts it in another project. Settings adds its own projects at once.",
     toRequest: (v, _c, expandHome) => {
       if (v.kind === "batch") {
         throw new Error("Batch project-setup runs only through the captain's setup card.");
       }
       const { delivery, autonomy, rigor, runsOn, work, ...spec } = v;
       return [
-        { ...spec, ...(spec.kind === "adopt" ? { path: expandHome(spec.path as string) } : {}) },
+        {
+          ...spec,
+          // A path on another computer is read from that computer's home folder, there.
+          ...(spec.kind === "adopt" && spec.computer === undefined
+            ? { path: expandHome(spec.path as string) }
+            : {}),
+        },
       ];
     },
     readValue: (c) => ({ projects: c as RepoView[] }),
@@ -361,7 +367,7 @@ const actionLines = {
       repoId: z.string().min(1),
       deviceId: z.string().min(1).max(64).nullable(),
     }),
-    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, or automatic to choose once for each new task from fresh compatible computers with room. Its next task starts there; one already running finishes where it started. While that computer is out of reach its tasks wait and never run here instead. A project kept on ${HERE.this} only, and the personal workspace, run here.`,
+    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, or automatic to choose once for each new task from fresh compatible computers with room. Its next task starts there; one already running finishes where it started. While that computer is out of reach its tasks wait and never run here instead. The personal workspace runs here.`,
     toRequest: (v) => [v.repoId, v.deviceId],
     readValue: (c) => ({
       projects: (c as RepoView[]).map((repo) => ({
@@ -990,7 +996,10 @@ const actionLines = {
       return base;
     },
   },
-  "start-at-login": presence("startAtLogin", "start at login"),
+  "start-at-login": {
+    ...presence("startAtLogin", "start at login"),
+    channels: ["inf:home-login:set"],
+  },
   "show-in-dock": presence("showInDock", "show in dock"),
   "release-page": {
     ...owned(
@@ -1008,7 +1017,7 @@ const actionLines = {
     "integrations",
     "hands",
     "The captain enters or removes an integration's key in Settings → Integrations, never in a message, a card or a task; integrations shows only whether each is kept.",
-    ["inf:integrations:secret", "inf:integrations:client"],
+    ["inf:integrations:secret", "inf:integrations:client", "inf:integrations:discord"],
     "settings",
     "integration key changed",
   ),
@@ -1547,6 +1556,8 @@ export type ActionActor =
        * the change on that press (docs/ui-plugins.md, "Changing settings").
        */
       panel?: string;
+      /** That panel's title as a saved fact, for one of the app's own panels (`appPanelTitleSaid`). */
+      panelSaid?: SaidPart;
       /** The paired view (a phone, or a Mac that controls this one) that asked, by its device id. */
       view?: string;
       /** The contract version that paired view's hello spoke, as its connection heard it. */

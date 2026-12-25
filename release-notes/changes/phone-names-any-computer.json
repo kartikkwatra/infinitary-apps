@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-names-any-computer",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Your phone names any kind of computer and says notifications are end-to-end encrypted",
+      "body": "The first screen on your iPhone, iPad or Android phone now says your first mate lives on your computer, not on a Mac. Join by its address says it reaches a Mac or a Linux computer, and how to turn on sign-ins on each. When your phone asks about notifications after you join, it now says they are end-to-end encrypted: only your phone can read them, and Infinitary Labs and Google or Apple can tell only that one arrived. An Android phone calls itself this phone there, not the name you gave it in its Settings.",
+      "picture": {
+        "dark": "phone-names-any-computer-dark.webp",
+        "light": "phone-names-any-computer-light.webp",
+        "alt": "An Android phone's question after joining a computer named xps, Get a notification for each card: xps sends this phone a notification for each new card and reply, end-to-end encrypted so only this phone can read them, and Infinitary Labs and Google never see what it says. Buttons: Not now, Turn on"
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

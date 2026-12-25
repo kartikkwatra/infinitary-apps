@@ -451,6 +451,34 @@ describe("a repair's answer to its project's held batch", () => {
     expect(at.forge.batchHead).not.toBe(before);
   });
 
+  // Intent: a bug being fixed: a passed version held by a rule of the default branch keeps, and
+  // its fix goes to the next batch (docs/forge.md, "A held batch"), so the answer to the
+  // declaration says so and what happens is what it says.
+  it.each([
+    ["before its approval", false],
+    ["after its approval", true],
+  ])(
+    "answers a fix declared %s, while a rule holds the passed version, that it goes to the next batch",
+    async (_when, approved) => {
+      const at = await held();
+      const version = at.forge.batchHead;
+      at.forge.report([{ name: "unit-tests", state: "success" }], "blocked");
+      await at.pass();
+      expect(at.open()?.hold).toMatchObject({ reason: "rules", head: version });
+      await at.confirmed();
+      if (approved) await at.service.merges.merge(TASK, at.guard());
+
+      expect(
+        await at.service.checkTool.checkForCrew(TASK, { batch: { fix: true, evidence } }),
+      ).toBe(BATCH_DECLARATION_WORDS.fixNext(approved));
+      if (!approved) await at.service.merges.merge(TASK, at.guard());
+      await at.pass();
+      await at.pass();
+      expect(at.forge.batchHead).toBe(version);
+      expect(at.line().map((change) => change.taskId)).toEqual([TASK]);
+    },
+  );
+
   const REPAIR = "repair09";
   const REPAIR_BRANCH = `fm/task-${REPAIR}`;
   /**

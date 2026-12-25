@@ -20,6 +20,9 @@ src/renderer/src/generated/
 /packaging/generated/
 /vendor/
 /.bench/
+# CI's downloads from GitHub's release server, which
+# .github/actions/electron-download keeps in the job's workspace.
+/.release-server-downloads/
 /tests/fixtures/run-evidence/test-results/
 # Native development output; simulator evidence stays outside the project.
 .build/

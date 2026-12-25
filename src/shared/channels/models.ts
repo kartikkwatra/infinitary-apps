@@ -146,6 +146,18 @@ export const modelChannels = {
     request: z.tuple([z.string(), slotSchema, reasoningChoiceSchema.nullable()]),
     response: modelSlotsViewSchema,
   },
+  /**
+   * Chooses OpenAI's Persistent reasoning for one offering in one level
+   * (docs/model-lists.md, "Persistent"): saved as Max with a Persistent mark,
+   * refused where no account's list offers it.
+   */
+  "inf:models:reasoning:persistent:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string(), slotSchema]),
+    response: modelSlotsViewSchema,
+  },
   "inf:models:slots:reset": {
     effect: "change",
     surface: "core",

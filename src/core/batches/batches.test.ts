@@ -1,11 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import {
-  BATCH_STATUS_WORDS,
   type BatchChange,
   type MergeWays,
   SQUASH_ONLY_WORDS,
+  waitingUntilWords,
 } from "@shared/batches";
-import { formatTime } from "@shared/i18n/format";
+import { inLanguage } from "@shared/i18n/current";
 import { describe, expect, it, vi } from "vitest";
 import {
   EVERY_WAY,
@@ -865,10 +865,13 @@ describe("the batch gap", () => {
     expect([...home.host.pulls.keys()]).toEqual([31]);
     expect(home.batches.status(REPO, FIX.taskId, FIX.head)).toEqual({
       kind: "waiting",
-      words: BATCH_STATUS_WORDS.waitingUntil(
-        formatTime(formed + HOURS_3, { hour: "numeric", minute: "2-digit" }),
-      ),
+      words: waitingUntilWords(formed + HOURS_3, "served"),
+      startsAt: formed + HOURS_3,
     });
+    // The crew reads these words in English whatever the captain's language (INF-16706).
+    expect(
+      inLanguage("zh-Hant", () => home.batches.status(REPO, FIX.taskId, FIX.head)?.words),
+    ).toBe(waitingUntilWords(formed + HOURS_3, "served"));
 
     // The first pass once 3 hours have passed since the previous batch started.
     home.advance(2 * 60 * 60 * 1000);

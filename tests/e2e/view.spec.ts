@@ -38,13 +38,9 @@ import {
 import { builtinManifest } from "../../src/renderer/src/plugins/builtin/manifest";
 import type { Card } from "../../src/shared/cards";
 import { needsReauthCopy } from "../../src/shared/credentialHealth";
+import { deviceJoinedLine } from "../../src/shared/deviceJoined";
 import { COMPUTER, hereAs } from "../../src/shared/deviceNames";
-import {
-  type DeviceView,
-  deviceJoinedLine,
-  PAIRING_LINK_PREFIX,
-  sharedVersion,
-} from "../../src/shared/devices";
+import { type DeviceView, PAIRING_LINK_PREFIX, sharedVersion } from "../../src/shared/devices";
 import { feedLineFrom } from "../../src/shared/feed";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { RETURN_CONTROL_LABEL, TAKE_CONTROL_LABEL } from "../../src/shared/taskBrowser";

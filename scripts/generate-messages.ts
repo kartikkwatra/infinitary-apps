@@ -349,7 +349,7 @@ function pseudoMessage(tag: (typeof PSEUDO_LANGUAGES)[number], message: Message)
   };
 }
 
-function templateOf(parts: Part[]): string {
+function templateOf(parts: Part[], fill: (name: string) => string = (name) => name): string {
   const body = parts
     .map((part) =>
       "text" in part
@@ -358,36 +358,33 @@ function templateOf(parts: Part[]): string {
             .replace(/\$\{/g, "\\${")
             // Direction marks stay readable in the compiled file.
             .replace(/[‎‏‪-‮⁦-⁩]/g, (char) => `\\u${char.charCodeAt(0).toString(16)}`)
-        : `\${${part.placeholder}}`,
+        : `\${${fill(part.placeholder)}}`,
     )
     .join("");
   return `\`${body}\``;
 }
 
-/** The return statement of one language's form of a message. */
-function answerOf(message: Message, pluralLocale: string | undefined, count = "number"): string {
-  if (message.kind === "text") return `return ${templateOf(message.parts)};`;
+/**
+ * The return statement of one language's form of a message. `reads` says how
+ * the statement names a blank and the count, where they are not locals.
+ */
+function answerOf(
+  message: Message,
+  pluralLocale: string | undefined,
+  reads?: { fill: (name: string) => string; count: string },
+): string {
+  if (message.kind === "text") return `return ${templateOf(message.parts, reads?.fill)};`;
   const locale = pluralLocale ? `, ${JSON.stringify(pluralLocale)}` : "";
   const cases = [...message.forms]
     .filter(([category]) => category !== "other")
-    .map(([category, parts]) => `case ${JSON.stringify(category)}: return ${templateOf(parts)};`);
+    .map(([category, parts]) => `case ${JSON.stringify(category)}: return ${templateOf(parts, reads?.fill)};`);
   const other = message.forms.get("other") ?? [];
   return [
-    `switch (pluralCategory(input.${message.selector}${count === "number" ? "" : ` as number`}${locale})) {`,
+    `switch (pluralCategory(${reads?.count ?? `input.${message.selector}`}${locale})) {`,
     ...cases.map((line) => `      ${line}`),
-    `      default: return ${templateOf(other)};`,
+    `      default: return ${templateOf(other, reads?.fill)};`,
     "    }",
   ].join("\n");
-}
-
-/** A translation's fills, read from its untyped input: the count, formatted, and each other blank as given. */
-function fillsOf(english: Message): { names: string[]; fills: string[] } {
-  const names = placeholdersOf(english);
-  const selector = english.kind === "plural" ? english.selector : undefined;
-  const fills = names.map((name) =>
-    name === selector ? `  const ${name} = formatNumber(input.${name} as number);` : `  const ${name} = input.${name};`,
-  );
-  return { names, fills };
 }
 
 function compiledFunction(id: string, english: Message, languages: [string, Catalog][]): string {
@@ -428,22 +425,31 @@ function sharedFunction(id: string, english: Message): string {
   return [
     `export function ${id}(${signature}): string {`,
     `  const translation = translated(currentLanguage())?.${id};`,
-    `  if (translation) return translation(${names.length ? "input" : "NO_FILLS"});`,
+    names.length
+      ? `  if (typeof translation === "function") return translation(input);`
+      : `  if (typeof translation === "string") return translation;`,
     ...fills,
     `  ${answerOf(english, undefined)}`,
     "}",
   ].join("\n");
 }
 
-/** One message of a translation's module, as an entry of its table. */
+/**
+ * One message of a translation's module, as an entry of its table: words with
+ * no blank as a string, other words as an arrow that fills them, and only a
+ * plural with statements. The build holds each module's syntax tree, and a
+ * function in it costs many times what a string does (docs/architecture.md,
+ * "Bundling").
+ */
 function translatedEntry(id: string, english: Message, message: Message, pluralLocale: string | undefined): string {
-  const { names, fills } = fillsOf(english);
-  return [
-    `  ${id}(${names.length ? "input" : "_input"}: Fills): string {`,
-    ...fills.map((line) => `  ${line}`),
-    `    ${answerOf(message, pluralLocale, "fill").replace(/\n/g, "\n  ")}`,
-    "  },",
-  ].join("\n");
+  const names = placeholdersOf(english);
+  if (!names.length && message.kind === "text") return `  ${id}: ${templateOf(message.parts)},`;
+  // The count is formatted for the reader; every other blank is filled as given.
+  const count = english.kind === "plural" ? english.selector : undefined;
+  const fill = (name: string) => (name === count ? `formatNumber(input.${name} as number)` : `input.${name}`);
+  if (message.kind === "text") return `  ${id}: (input: Fills): string => ${templateOf(message.parts, fill)},`;
+  const answer = answerOf(message, pluralLocale, { fill, count: `input.${message.selector} as number` });
+  return [`  ${id}: (input: Fills): string => {`, `    ${answer}`, "  },"].join("\n");
 }
 
 /**
@@ -464,7 +470,7 @@ function translationModule(tag: string, catalog: Catalog, shared: [string, Messa
     "// Generated by scripts/generate-messages.ts from src/shared/i18n/messages/; never edit by hand.",
     `// The ${tag} words of every shared message, loaded once a process speaks ${tag} (docs/i18n.md, "The catalog").`,
     ...(helpers.length ? [`import { ${helpers.join(", ")} } from "../format.ts";`] : []),
-    'import type { Fills, Translation } from "../translations.ts";',
+    `import type { ${body.includes(": Fills") ? "Fills, " : ""}Translation } from "../translations.ts";`,
     "",
     "const translation: Translation = {",
     body,
@@ -1223,15 +1229,22 @@ function writeCompiled(
   }
 }
 
-/** A saved fact, as `src/shared/i18n/said.ts` shapes it, with a list fill named by its messages until `saidList` shapes it. */
-type Fact = { m: string; a?: Record<string, string | number | Fact | { list: [string, ...string[]] }> };
+/**
+ * A saved fact, as `src/shared/i18n/said.ts` shapes it, with a list fill named by its messages until `saidList`
+ * shapes it, and a tally fill by its facts until `saidTally` does.
+ */
+type Fact = {
+  m: string;
+  a?: Record<string, string | number | Fact | { list: [string, ...string[]] } | { tally: Fact[] }>;
+};
 
 /**
  * The saved facts the phone's parity test words (docs/i18n.md, "On the
  * phone"): every message with a distinct fill in each blank, each plural one
  * at counts that pick different forms and group digits, one message filling
- * a blank with another and with lists of two and three others (`saidList`),
- * and two facts no catalog can word.
+ * a blank with another, with lists of two and three others (`saidList`) and
+ * with a tally of facts with fills of their own (`saidTally`), and three
+ * facts no catalog can word.
  */
 function phoneWordsFacts(english: Catalog): Fact[] {
   const facts: Fact[] = [];
@@ -1254,6 +1267,14 @@ function phoneWordsFacts(english: Catalog): Fact[] {
       { m: lone[0], a: { [blank as string]: { list: [one, two, three] } } },
       { m: lone[0] },
     );
+    const counted = [...english].find(([, message]) => message.kind === "plural" && placeholdersOf(message).length === 1);
+    if (counted?.[1].kind === "plural") {
+      const items: Fact[] = [{ m: one }, { m: counted[0], a: { [counted[1].selector]: 1234 } }, { m: lone[0], a: { [blank as string]: `‹${blank}›` } }];
+      facts.push(
+        { m: lone[0], a: { [blank as string]: { tally: items } } },
+        { m: lone[0], a: { [blank as string]: { tally: [{ m: one }, { m: "notInTheCatalog" }] } } },
+      );
+    }
   }
   facts.push({ m: "notInTheCatalog" });
   return facts;
@@ -1264,12 +1285,13 @@ async function phoneWordsFixture(facts: Fact[]): Promise<string> {
   // A computed path, so the build's and the tests' configurations, which bundle this module to call
   // `writeCompiledMessages`, never bundle said.ts and the compiled module it reads before it is written.
   const said = new URL("../src/shared/i18n/said.ts", import.meta.url).href;
-  const { saidList, wordSaid } = (await import(/* @vite-ignore */ said)) as typeof import("../src/shared/i18n/said.ts");
+  const { saidList, saidTally, wordSaid } = (await import(/* @vite-ignore */ said)) as typeof import("../src/shared/i18n/said.ts");
   const shaped = facts.map(({ m, a }) => {
     if (!a) return { m };
     const fills = Object.entries(a).map(([blank, fill]) => {
-      if (typeof fill !== "object" || !("list" in fill)) return [blank, fill];
-      return [blank, saidList(fill.list as Parameters<typeof saidList>[0])];
+      if (typeof fill === "object" && "list" in fill) return [blank, saidList(fill.list as Parameters<typeof saidList>[0])];
+      if (typeof fill === "object" && "tally" in fill) return [blank, saidTally(fill.tally as Parameters<typeof saidTally>[0])];
+      return [blank, fill];
     });
     return { m, a: Object.fromEntries(fills) };
   });

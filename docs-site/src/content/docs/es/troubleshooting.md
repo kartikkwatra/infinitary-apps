@@ -1,38 +1,17 @@
 ---
-source:
-  start:
-    "d3d868fc33767f98"
-  "#a-subscription-needs-you-to-sign-in-again":
-    "f42f9260cfecf48f"
-  "#your-plans-allowance-ran-out":
-    "80737f491e714212"
-  "#your-first-mate-is-not-answering":
-    "5387c94a2c8542df"
-  "#a-crewmate-is-waiting":
-    "cc82fce1890bbc60"
-  "#the-checks-failed-on-a-pull-request":
-    "573940ba47c96c3d"
-  "#another-computer-is-out-of-reach":
-    "d9438a4e80f53599"
-  "#a-computer-is-listed-twice":
-    "289823aac24ea8ee"
-  "#the-window-stops-answering":
-    "a961dd55a956a04f"
-  "#infinitary-could-not-start":
-    "82b30c6b83923d17"
-  "#reset-from-a-terminal":
-    "196f96bf9df428dd"
-  "#macos-asks-about-other-apps-data":
-    "200e1559573a7d1b"
-  "#claude-code-is-missing":
-    "c6c5482eb9430d5e"
-  "#still-stuck":
-    "0226f3408ff7aff0"
 title: Solución de problemas
 description: Problemas comunes en Infinitary, las palabras que muestra la app para cada uno y qué hacer.
 ---
 
 Cada problema de abajo empieza con las palabras que te muestra Infinitary.
+
+## Infinitary no responde {#infinitary-is-not-answering}
+
+Espera mientras el paso siga cambiando. Tras 30 segundos en un paso o 3 minutos en total, puedes intentar reiniciar. Si no funciona, prueba a iniciarlo aquí.
+Si la ventana indica que se rechazó la conexión local después del inicio, comprueba si el software de seguridad permite conexiones locales a Infinitary.
+
+Copiar detalles incluye hasta 50 líneas de run.log. Informar de este problema abre un borrador para que lo revises y lo envíes con una cuenta de GitHub.
+Revisa los registros copiados antes de compartir datos privados. El borrador público de GitHub no incluye el registro.
 
 ## Una suscripción necesita que vuelvas a iniciar sesión {#a-subscription-needs-you-to-sign-in-again}
 
@@ -50,6 +29,8 @@ Una tarea que se ejecuta en otra computadora usa el propio inicio de sesión de 
 Tu primer oficial muestra una tarjeta titulada «Tu primer oficial agotó su asignación».
 Una respuesta a un tripulante en esa suscripción dice «Guardada, todavía sin enviar», con cuándo se renueva la asignación.
 El trabajo sigue solo cuando se renueva.
+Cuando falta mucho para la renovación, tu primer oficial puede continuar antes el trabajo empezado, con otra cuenta u otro modelo del mismo nivel.
+Dile que espere, o que te pregunte antes, si lo prefieres.
 
 Para seguir antes:
 

@@ -6,10 +6,12 @@ import type { CrewSteer } from "./orchestrator/crewSteer";
 import type { CrewSupervisor } from "./orchestrator/crewSupervisor";
 import type { CrewTurns } from "./orchestrator/crewTurns";
 import type { CrewWatch } from "./orchestrator/crewWatch";
+import type { HoldRules } from "./orchestrator/holdRules";
 import type { TypedWake } from "./orchestrator/wakes";
 import { PANELS_SAFE_MODE_NOTE } from "./personal/panelLines";
 import type { JobEnds, Told } from "./session/conversationRules";
 import { FIRSTMATE_RECIPIENT, type InboxStore, SUPERVISION_RECIPIENT } from "./storage/inboxStore";
+import type { WorkspaceService } from "./workspace/workspaceService";
 
 /**
  * Settles on a turn of its own once the timers due now have run, the freeze
@@ -69,6 +71,41 @@ export function interruptedJobNote(
         : `${job} was running when the app quit unexpectedly. It may have kept running, even to the end.`,
     ...(interrupted.ownerId === "firstmate" ? {} : { taskId: interrupted.ownerId }),
   };
+}
+
+/** What a start sweeps once the crew holds the card stack: gates, holds and working copies the last run left. */
+export function sweepAtBoot({
+  supervisor,
+  workspace,
+  now,
+  version,
+}: {
+  supervisor: {
+    watch: Pick<CrewWatch, "sweepGates" | "reconcileFleetHygiene">;
+    holdRules: Pick<HoldRules, "appRan">;
+  };
+  workspace: Pick<WorkspaceService, "sweepPool" | "sweepTrash">;
+  now: () => number;
+  /** This app's own version, which an update the last run waited for installed. */
+  version: string;
+}): void {
+  // The boot sweep (R1): overdue parked decisions return, and time gates
+  // that passed while the app was closed dispatch once, now.
+  void supervisor.watch.sweepGates(now());
+  // A hold that waited for this Mac's app update ends once it is installed (INF-5578).
+  supervisor.holdRules.appRan(null, version);
+  // Fleet hygiene (interaction P0, WI-7): closed rows still holding a
+  // worktree, and worktree directories no record explains, retire it with
+  // their unlanded work saved first; leftover task branches are reported
+  // as one feed line - never deleted.
+  void supervisor.watch.reconcileFleetHygiene().catch((caught) => {
+    console.warn("[fleet] reconciliation failed:", caught);
+  });
+  // Warm pool: returns a quit interrupted finish, and idle trees past the
+  // pool's budget or age are retired (into the trash swept next).
+  workspace.sweepPool();
+  // Retired worktrees a quit left half-deleted finish deleting, below the UI.
+  workspace.sweepTrash();
 }
 
 /**

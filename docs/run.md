@@ -36,7 +36,7 @@ The main entry (`src/main/index.ts`) reads the words before anything of the app 
   Voice is not prepared, and an installed Linux app's checks at start (`docs/linux-packages.md`, "What the app checks at start") are said instead of asked: with no git it exits 1, and with Chromium's sandbox off it says so and runs, since its starter chose to start it that way.
 
 Once its core runs, it says "Infinitary is running here with no window, started by a command." on its output; the notes the app's parts leave go to the same output, each starting with `[`.
-While it holds the folder it keeps `run.json` there, with its process number, start time and an environment reading, and takes it away as it ends.
+While it holds the folder it keeps `run.json` there, with its process number, start time, startup progress and an environment reading, and takes it away as it ends.
 On a Mac the environment's Keychain reading needs the app ready, and the app is ready only once the run's start has returned, so `run.json` is written first and takes the reading when it arrives, a moment later; until then `status` says no environment reading was recorded, and a reading that arrives after the run ended is not written (INF-1659's check on a disposable Mac found a run that waited for it never started).
 On Linux, and on an isolated or switched data folder, the reading is written with the note at once, so a run that ends right away, as with a settings file it cannot use, keeps it in its last stop.
 Before removing the marker it writes `run-last-stop.json` with the reason, lines, exit code and stop time; both files are private to the account and replaced atomically.
@@ -74,7 +74,7 @@ Such a click goes to a running copy that lives at the app's folder or runs the a
 So the packaged app has two executables of its own, both compiled from `scripts/mac-app-launcher.m` and put in place by `scripts/place-mac-app-launcher.mjs` in electron-builder's `afterPack` (`scripts/after-pack.mjs`): the main executable, `Contents/MacOS/<name>`, in place of Electron's, and beside it the background file, `Contents/MacOS/<name> Background`.
 Each starts Electron as Electron's own executable does, after one choice.
 Each records the macOS SDK that Electron's own executable records, since AppKit picks which of its behaviors a window gets by the SDK the main executable records, so the window keeps Electron's whichever Xcode packaged the app.
-A start whose first word is one a start with no window takes (`run`, `work`, `status`, `link`, `start-at-boot` or `help`, as `src/main/index.ts` reads them) moves to the background file before Electron starts, as the same process with the same words, and tells macOS it lives at that file, so macOS lists it there and never at the app.
+A start whose first word is one a start with no window takes (`run`, `work`, `status`, `link`, `allow`, `start-at-boot` or `help`, as `src/main/index.ts` reads them) moves to the background file before Electron starts, as the same process with the same words, and tells macOS it lives at that file, so macOS lists it there and never at the app.
 A start with a window that reaches the background file moves to the main executable the same way.
 A command keeps its process number through the move, so its starter, `run.json`, `status` and Stop all reach it as before.
 
@@ -106,7 +106,7 @@ When it cannot start, it says why on its error output and exits 1, where the app
 | The app is already open in this account, or another command runs it | "Infinitary is already open here, as this user." and "Quit it, then run this again." |
 | Infinitary's one-time move from Firstmate 3000 cannot go on now ("Before it starts" above) | what stopped it and what to do, such as "Firstmate 3000 is still open here, and it holds your saved work. Quit Firstmate 3000, then run this again." |
 | A move holds the folder | the refusal page's title and reason, as two lines |
-| The folder moved, or newer saved work is in it | the refusal page's title and reason, as two lines, and it exits 65 (`EX_DATAERR`) instead of 1 |
+| The folder moved, or newer saved work is in it | the refusal page's title and reason, as two lines, and it exits 65 (`EX_DATAERR`) instead of 1, or 0 when a Mac's own agent started it (below) |
 | This account's Infinitary controls a first mate on another computer (`docs/view.md`) | "Infinitary here controls your first mate on another computer, so there is nothing for a command to run here." and "Leave it from Infinitary's window here first, then run this again." |
 | Anything else stopped its start | "Infinitary could not start: " and the reason |
 
@@ -118,10 +118,12 @@ A run its own agent started (`startedByAgent`) on a folder that controls a first
 On Windows the run leaves its Task Scheduler task, which starts it once per login and never again after a clean end; the window that opens as the view takes that task away (`letViewAgentGo`, `docs/view.md`).
 
 The folder moved and newer saved work stay until a person acts, so starting the same version again only meets the same refusal; their 65 lets a starter that starts a failed run again spare them (`RUN_REFUSED_EXIT`, `src/main/runCommand.ts`), as the Linux service does ("Starting at boot" below), while a move's hold goes by itself.
+On a Mac, launchd cannot spare one exit code, so a run its own agent started (`startedByAgent`) ends these, and a settings file it cannot use ("A settings file" below), with 0 instead, and records 0 as its last stop with the same words (`agentRunExit`, `src/core/helper/background.ts`).
+Since launchd leaves a clean end as it is, nothing starts that run again until its agent's next start, such as the next login with Start at login on; the agent stays in place, as the Linux service does.
 
 A run whose first mate moved to another computer ends for good (`docs/devices.md`, "Moving the first mate"): it says "Your first mate moved to another computer, so this run ends for good.", forgets its background so nothing starts it again, and exits 0.
 A run reset from a computer that controls it ends for good the same way (`docs/reset.md`, "A first mate with no window"): it says "Infinitary here was reset, so this run ends for good, and Infinitary opens on the welcome screen next time.", and a window beside it starts again, which finishes the reset.
-A move that failed after the first mate stopped, or that the captain answered with Start my first mate here again, ends the run with 75 as an update does, so its background starts it again here with nothing lost.
+A move that failed after the first mate stopped, or that the captain answered by choosing to start the first mate again on the old home, ends the run with 75 as an update does, so its background starts it again here with nothing lost.
 It says "Your first mate starts again here, so this run ends." and "Start it again if nothing starts it for you.", and records the stop as `restart`, so a window beside it shows its ordinary stop words, never an update's.
 
 ## A settings file
@@ -141,10 +143,14 @@ The file is one JSON object, read once as the run starts, relative to where the 
   The run's output notes `[host-env] children search the settings path, <n> entries`.
 
 `path` is the only setting; any other name refuses rather than being ignored, so a misspelled `paths` never starts a run that searches none of the folders it meant.
-A file it cannot use ends the run before its core starts: it says "Infinitary could not use the settings file <file>: <reason>." and "Fix the file, then run this again." on its error output, keeps both lines as its last stop for `status`, and exits 78 (`EX_CONFIG`), so a starter can tell a file to fix from another failed start (`RUN_SETTINGS_EXIT`, `src/main/runCommand.ts`).
+A file it cannot use ends the run before its core starts: it says "Infinitary could not use the settings file <file>: <reason>." and "Fix the file, then run this again." on its error output, keeps both lines as its last stop for `status`, and exits 78 (`EX_CONFIG`), so a starter can tell a file to fix from another failed start (`RUN_SETTINGS_EXIT`, `src/main/runCommand.ts`); a run a Mac's own agent started exits 0 instead, as for a refused folder ("Stopping and its reasons" above).
 The reasons are a missing or unreadable file, a folder, text that is not JSON, anything but one object, a setting it does not know, no `path`, a `path` that is not a list of folders, and a folder that is not a full path or holds the separator (`readRunSettings`, `src/main/runSettings.ts`).
 `--settings` with no file prints the usage and exits 2.
 The file is the starter's, as the account and the start are: the app never writes it, and it holds no sign-in, since Claude signs in only where someone is logged in ("Not yet").
+
+## Local approval
+
+Where an organization requires this computer’s approval for control, `<app> allow [name]` in a terminal under the account running the first mate answers a pending request, even with no window open (`docs/managed-policy.md`, “A yes on this computer”).
 
 ## Reading status
 
@@ -215,7 +221,8 @@ What is left to a command's own first mate is its window's absence:
   Every page such a first mate would open in a browser goes to each computer that controls it as the push `inf:app:open-page` (`startCore`'s `startedByCommand`, `src/core/index.ts`), since nobody sits at its computer; `docs/view.md`, "Pages it would open", says what the view does with it.
   Google's sign-in page goes as `inf:app:sign-in-page` instead, so that computer can pass the browser's return back (`docs/view.md`, "A sign-in that returns to the first mate's computer").
 - **General.**
-  General leaves out that computer's Start at login, Dock, dictation and panels switch, which are set at its own window ("The window opened beside it" below), as on any view.
+  General changes the command's Start at login and the first mate's panels switch, including after safe mode, without a window there; Dock and dictation stay off that view.
+  Runbooks lists and reads files in the controlling window without asking the command to open a folder on its desktop.
 - **First launch.**
   Its first launch shows the subscription chips under the line `gateRunLine` makes: "Connect one for your first mate on Mac mini.
   It signs in from here."
@@ -261,7 +268,7 @@ It starts no command for a data folder named with Chromium's `--user-data-dir` s
 A development run, `pnpm dev` and every journey among them, starts one only with `INFINITARY_WINDOW_STARTS_RUN=1`, so it keeps the window's own first mate and runs the code it was started from; a journey that sets it also names a stand-in service manager.
 An installed app reads neither, and never starts one for an isolated data folder.
 
-**Start at login** starts the command, not the window: while the window stands beside a command it can start, the switch moves the Mac agent's file into `~/Library/LaunchAgents`, which launchd reads at every login, and back, gives the Linux service the link its user's login reads, or turns the Windows task's sign-in trigger on and off (`setRunAgentAtLogin`).
+**Start at login** starts the command, not the window: from any controlling window, the switch moves the Mac agent's file into `~/Library/LaunchAgents`, which launchd reads at every login, and back, gives the Linux service the link its user's login reads, or turns the Windows task's sign-in trigger on and off (`setRunAgentAtLogin`).
 On a Mac the file in `~/Library/LaunchAgents` is the agent `start-at-boot` writes too, so the switch reads it as on, and turning the switch off moves that agent into the data folder, as the Linux service is one for both.
 A first mate that moved to this computer comes with the switch as the captain chose on the Ready list, on unless they cleared it (docs/devices.md, "The stop").
 A login item the window had before moves to the command the first time the window starts beside it, and the window's own is turned off.
@@ -273,6 +280,7 @@ Joining by its address works there too, as an installed app's first launch offer
 The window then joins with the held link as a pasted one joins, stopping the command as above.
 A command from before that request does not list the `join-by-address-beside` change, and the window says it could not ask that computer for a link.
 Beside a boot entry the window did not set up, which would start the command again at the next boot, joining is refused, by its link or its address.
+Leave from the joined computer's first mate then starts the app again in a new process, never a first mate in the window's own browser profile, and that launch starts the command again as any launch does (`ShellHome.becomeHomeAgain`, `src/main/shellHome.ts`).
 
 ## Quit and Stop
 
@@ -307,20 +315,23 @@ The first mate stores each setting once and tells the window, the window applies
   The window keeps a copy in its profile's `look` folder, which it draws with before the first mate answers and while the command is down.
   A view on another computer keeps its own look and keys, as before.
 - **Show in Dock and Start at login** (dock=split).
-  Show in Dock is the first mate's setting: the window applies it to its own program at each welcome and whenever the first mate says it changed (`inf:presence:dock`), and the command's own Dock call does nothing.
-  Start at login is the system's setting for what starts at login, so the window reads and changes it - the command's agent or service where the window can start the command, otherwise its own login item: the first mate asks the window (`inf:own-window:ask`, answered with `inf:own-window:answer`; `OwnWindow`, `src/core/ownWindow.ts`), whether Settings here asked or the first mate did on the captain's words.
-  With no window open the first mate answers what the data folder last remembered (`start-at-login.json`) and refuses a change in plain words (`OWN_WINDOW_WORDS`, `src/shared/ownWindow.ts`).
+  Show in Dock belongs to the window on this computer: it applies the saved value at each welcome and whenever the first mate says it changed (`inf:presence:dock`), and the command's own Dock call does nothing.
+  Start at login reads the same agent, service link or sign-in trigger a move sets, even when no window is open beside the command (`HostPresence.commandLogin`, `runAgentAtLogin`, `setRunAgentAtLogin`).
+  A view asks just for login, not the local window's combined login and Dock setting, and shows the system's answer after a write.
+  It names automatic login on a Mac and linger for a Linux account because the switch alone cannot start the first mate before sign-in there.
+  Only a command without an eligible starter falls back to the local window's own native login item (`inf:own-window:ask`), with `start-at-login.json` a last reading rather than authority to change that item without the window.
 - **Notifications** (notifications=window).
   The window posts the first mate's card-worthy moments to this computer's Notification Center, as a view on another computer posts them (`ViewNotices`, `src/main/view/viewNotices.ts`; `docs/view.md`, "Notifications").
   The command's program never posts, so nothing posts here while no window is open.
 - **What only a window can do** (extras=same-piece).
   A page of a task's browser that asks for a file gets this window's file picker, and with no window open it gets no file, as when the captain chooses none.
   Settings → Secrets' Save encrypted backup and Restore from backup open this window's own file pickers: the first mate asks the window for the two files, only their paths come back, and the first mate writes or reads them itself; with no window open, or one from before it could, Settings says so and nothing changes (`docs/secrets.md`, "Recovery boundary").
+  On Linux, Settings → Secrets' Copy value puts the value on this window's clipboard: the run draws on a hidden display of its own, so the window writes it with its own writer and clears it, and with no window open the run writes it itself (`docs/secrets.md`, "Copying a value").
   A crewmate's `capture_panel` is photographed by this window's program, which draws the panels, and with no window open the capture says no window was found (`docs/personal-panels.md`, "Placed on the rail").
   The window tells the first mate when it comes to the front, which refreshes a stale reading of the plan's allowance (`inf:own-window:focused`), and when dictation's first-use microphone step is done (`inf:voice:primed`).
   It also says when it comes to the front and when it leaves it (`inf:window:front`), and whether someone is at this computer (`inf:window:someone-here`), at each change and again at each welcome: the first mate's program has no window of its own, so this is how its phone sender knows the captain is here and holds a card's push until they leave (`docs/phone-push.md`, "When the computer sends").
   The first mate forgets both when the window's connection drops, and tells the window when the captain acted on a phone (`inf:window:captain-on-phone`).
-  A runbook's folder opens here: the window asks the first mate which folder (`inf:runbooks:folder`) and opens it itself.
+  On the first mate's own computer a runbook's folder opens here: the window asks the first mate which folder (`inf:runbooks:folder`) and opens it itself.
   The first mate makes a built-in's read-only copy in its own program's temporary folder (`HostCapabilities.temporaryDir`).
 - **Who may ask.**
   The window says it is open on its own connection (`inf:own-window:here`) at each welcome, and the first mate forgets it when that connection drops.
@@ -346,7 +357,7 @@ While the first mate is out of reach the window reads the command's own records 
 - **How it ended.**
   The command records why it stopped only on a clean stop, so a stop record that names another command than the one the window joined, by its process and start time, means the joined one left none: it crashed (`runEnd`, `src/main/besideRun.ts`).
 - **Waiting for the start entry.**
-  Where the start entry the app wrote is in place - the user's systemd service on Linux, the agent the window loaded or `start-at-boot` wrote on a Mac, or a system job an administrator put in place there for an earlier version (`startEntryInPlace`, `src/main/startAtBoot.ts`) - and it starts the command again after that end, the notice says the window waits for it and offers only Quit (`entryRestarts`: after a crash or a failed exit such as an update's 75, never after a clean stop, and on Linux never after 78 or 65).
+  Where the start entry the app wrote is in place - the user's systemd service on Linux, the agent the window loaded or `start-at-boot` wrote on a Mac, or a system job an administrator put in place there for an earlier version (`startEntryInPlace`, `src/main/startAtBoot.ts`) - and it starts the command again after that end, the notice says the window waits for it and offers only Quit (`entryRestarts`: after a crash or a failed exit such as an update's 75, never after a clean stop, and on Linux never after 78 or 65, which a run a Mac's agent started ends with 0).
   The wait is the entry's own ten seconds plus the ten seconds a window allows a command to welcome it, counted from the command's own record of its stop, or from when the window first saw it gone where it left none; after it the notice offers Start it here (`entryWaitMs`).
   A start entry a person wrote by hand is not recognised, so the notice offers Start it here at once.
 - **Start it here.**
@@ -362,12 +373,32 @@ While the first mate is out of reach the window reads the command's own records 
   Before the stopped notice for a run its agent owes a start - a crash, an update's or a restart's exit 75, or a start that never welcomed the window - a window on a Mac asks launchd once, until a run welcomes it again, to start that run directly (`kickRunAgent`); a run that comes is waited for as any start, and where launchd ran nothing the notice says macOS never ran the first mate.
 - **A command that runs and does not answer** (INF-4622).
   A command that is alive but never opens its door, or welcomes the window and never answers its first asks, would otherwise leave the window waiting with no end and no word why; after an update a person saw no window at all, back when the window drew only after its first answers.
-  Once a running command has stayed out of reach for thirty seconds past the window's own wait to join, or has not answered the asks of a welcome for thirty seconds, the window stops waiting for it, draws from the copy of the look it keeps, and the notice says Infinitary is not answering, with Start it here beside Quit (`not-answering`, `BesideWindow.firstAnswers`).
+  The run records the step it is on and when it began in `run.json`, starting at launch.
+  Each `StartTimings` mark logs the **completed** step and moves the note to the **next** step, including settings and projects inside `startHomeRunbooks`.
+  The last core mark leaves the local connection opening.
+  Only publishing the local door after binding the listener marks it open, not the total in the log.
+  After its initial wait to join, the window checks the same run once a second.
+  While startup advances the notice names the step and shows time on it and in all.
+  Quit remains available.
+  It offers recovery after 30 seconds on one step or three minutes of startup, whichever comes first.
+  When the door opens, the window shows that it is waiting for a first reply, with thirty seconds from the later of opening the door and starting to wait.
+  A window that already joined that run waits quietly while reconnecting for up to thirty seconds.
+  Only a refused dial (`ECONNREFUSED`) at that run’s own door brings advice to check security software.
+  A listener that accepts the connection without answering gets the ordinary not-answering notice, without startup times.
+  This is not a diagnosis of a firewall.
+  An older run without progress keeps the thirty-second wait past the initial wait to join.
+  A welcome without answers still gets thirty seconds for its first asks (`BesideWindow.firstAnswers`).
+  Every not-answering notice offers Copy details and Report this problem, even without a recorded step.
+  Copy details copies the version, system, chip architecture, step if known, elapsed times and restart count in this window, plus the last 50 lines of `run.log` where available (at most the last 256 KiB).
+  Check for private details before sharing.
+  Report this problem opens a public GitHub problem form with the facts alone, no log; nothing posts until the person submits it.
+  After Restart it, if the replacement stalls on the same step, the notice says so and makes Start it here primary instead.
+  An answer clears the restart history.
   The wait for a welcome's answers belongs to the connection it came on, so the notice still comes when the command's records could not be read at the welcome and come back during the wait.
   The notice is about the run behind that connection, as its local door named it, so its buttons never end a run that took the folder since.
   A door from an earlier version names no run, so its notice names none: it offers no Restart it, and its Start it here stops nothing, so the app starting again finds the folder held and joins whichever run holds it again; its words say so, that Start it here connects to it again (`retries`).
   A notice that went up while the records could not be read cannot say whose run it is; the window reads them again once a second, and once they read, the notice for that same run offers Restart it where the window's own agent started it.
-  Where the silent run is the one the window's own agent started, as the same reading of the records says (`ownedRunOf`), and its note says a force stop can end it (`recovers`, written once its reading thread has said it read the folder `run-force/`, which the run makes on every platform, not merely that it started, and taken back while its readings of it fail, and on a Mac or Linux taken back too once the pipe its helper holds is no longer the one at its path, looked at whenever the folder changes and every ten seconds besides, and given again only while it is, so a folder made again since, or the pipe alone taken away, never gives it back, and, on a Mac or Linux, its helper below has said it is ready, holding the pipe in a group the run leads; on Windows only where the run wrote its birth; and taken back should either of them fail later), the notice is the window's own (`byWindow`) and offers Restart it first (`inf:app:restart-command`, `BesideWindow.restartCommand`): the starter has the run end itself by force, since one that does not answer may never act on a polite stop, and once no program runs under its number asks its service manager to start the job as at a login (`restartRunAgent`: launchd's `kickstart` without `-k`, systemd's `start`, or Task Scheduler's `/Run`), each of which starts nothing where the job already runs, so a run the job started again meanwhile is never ended.
+  Where the silent run is the one the window's own agent started, as the same reading of the records says (`ownedRunOf`), and its note says a force stop can end it (`recovers`, written once its reading thread has said it read the folder `run-force/`, which the run makes on every platform, not merely that it started, and taken back while its readings of it fail, and on a Mac or Linux taken back too once the pipe its helper holds is no longer the one at its path, looked at whenever the folder changes and every ten seconds besides, and given again only while it is, so a folder made again since, or the pipe alone taken away, never gives it back, and, on a Mac or Linux, its helper below has said it is ready, holding the pipe in a group the run leads; on Windows only where the run wrote its birth; and taken back should either of them fail later), the notice is the window's own (`byWindow`) and offers Restart it (`inf:app:restart-command`, `BesideWindow.restartCommand`): the starter has the run end itself by force, since one that does not answer may never act on a polite stop, and once no program runs under its number asks its service manager to start the job as at a login (`restartRunAgent`: launchd's `kickstart` without `-k`, systemd's `start`, or Task Scheduler's `/Run`), each of which starts nothing where the job already runs, so a run the job started again meanwhile is never ended.
   The window waits under the notice that its first mate is starting again, joins the command that comes back, and offers Restart it again should that one not answer either.
   Until the owned run's note says so, the window reads the records again once a second and the notice offers Start it here alone; while the notice is up it keeps reading them once a second, so a note that stops saying it takes Restart it away from a notice already shown.
   The starter reads the note again as it acts, and asks no force stop of a run whose note no longer says one can end it.
@@ -476,6 +507,9 @@ The service starts the run again ten seconds after a failure, so an update's exi
 After every end of its run, a clean stop, a refused start and a crash alike, the service lets go of this user's AppImage mounts nothing serves any more (`ExecStopPost`, `LEFT_MOUNTS`, `src/core/helper/serviceLifecycle.ts`): systemd ends what is left in the run's group as soon as the run has ended, the AppImage's own FUSE server among them, nearly always before that server took its mount down, and each mount it left would count against FUSE's limit (`mount_max`, 1000 by default) until no AppImage could start there.
 It starts the service now, unless another Infinitary holds the data folder (the window, or a run started by hand): then it says the service starts the next time instead, so it never fails beside it; a run of the service itself restarts with the new file.
 `--settings <file>` names a settings file ("A settings file" above) for the service's run, by its full path; a file it cannot use is said now with the run's own words and exit 78, and nothing is written.
+After pairing, Settings → Devices on a controlling computer shows the same line under the first mate's computer when its Linux service entry exists and `loginctl show-user` reports `Linger=no`.
+Copy line keeps the manual route; Run over SSH checks the entry and account again before the administrator command runs (`docs/required-actions.md`, "Running from another computer").
+An unreadable login manager is not a request for administrator access.
 `--off` takes the service and its link away and stops it; when the user lingers it also prints how an administrator turns that off (`lingerStays`), since the app never turns linger off itself.
 When systemd refuses the stop and the service may still run, `--off` says so with systemd's words and exits 1, with the service and its link already gone; it asks for the stop every time, so running it again stops the run once systemd lets it (`systemdLifecycle`'s checked stop, `src/core/helper/serviceLifecycle.ts`).
 Before it writes anything it asks the facts the Linux join asks (`systemdRuntime`, `src/core/helper/linuxStartup.ts`; `docs/helper.md`, "In the background"), because a systemctl on the search path does not mean systemd runs: a container started with a shell has one and no systemd (INF-1601).
@@ -493,7 +527,7 @@ A run in that session sees the login keychain the log in unlocked, so Secrets wo
 A system job started before anyone logs in never does: the keychain's lock is kept per session, and logging in later unlocks only the logged-in session's (INF-1659's check on a disposable Mac).
 So the agent loads only in the logged-in session (`LimitLoadToSessionType` `Aqua`), never a remote connection's, and the run stops when the account logs out; a Mac waiting at its login window runs nothing, and the command says both.
 It runs at the priority of an app the person started, as the home's own work runs (INF-247).
-It starts the run again after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0); launchd cannot spare one exit code, so a settings file to fix (78) and a data folder this version refuses (65) are started again every ten seconds, launchd's own wait, and said in the log each time.
+It starts the run again after a failure, so an update's exit 75 runs the new version, but not after a clean stop (0); launchd cannot spare one exit code, so the run it starts ends a settings file to fix and a data folder this version refuses with 0 rather than 78 or 65, says why in the log once, and starts again only at the next login (`agentRunExit`).
 What the run says goes to `~/Library/Logs/<label>.log`, which the command names.
 When the account is logged in it starts the agent now (`launchctl bootstrap gui/<uid>`), unless another Infinitary holds the data folder, as on Linux; a run of the agent itself starts again with the new file.
 Otherwise it says the agent starts the next time the account logs in.
@@ -537,6 +571,7 @@ Moving an existing record to another account is planned separately (question 7).
 `tests/e2e/run-command.spec.ts` starts the built app as `<app> run` in the hermetic environment `launchApp` uses (`hermeticEnv`, `tests/e2e/launch.ts`), with no display on Linux: it runs and stops cleanly, a second run refuses, a replaced program ends it with 75, a word after `run` exits 2, and on Linux a run started in a desktop session on a data folder it may not write ends with that error and 1.
 Every journey starts a command through `tests/e2e/commandRun.ts`, and `hermeticEnv` names a start entry that is not there, so no journey reads this computer's own.
 With a settings file and the system folders as its path, a run never asks a stand-in login shell that the same run without one asks, and notes the file's folders; a misspelled setting ends it with 78 and keeps why as its last stop.
+A run its own agent started ends saved data from a newer version, or a misspelled setting, with 0 on a Mac and 65 or 78 elsewhere, keeping that code and why as its last stop; `src/core/helper/background.test.ts` holds that code under each service manager (`agentRunExit`).
 `tests/e2e/run-hand-over.spec.ts`, on Linux only, starts the built app as `<app> run` with no isolated folder while a stand-in older run holds Firstmate 3000's folder: the older run saves and ends on the ordinary stop, the run brings the saved work over and starts fully from its own folder, and the moved record holds the older task; a full start that is not isolated would read a Mac's own Keychain, so the Mac's take-over is `src/main/runHandOver.integration.test.ts`.
 `tests/e2e/run-window.spec.ts` opens the built app's window beside such a command: it shows the command's card as this computer's own window, and once the command is stopped it offers Start it here beside Quit by keys, with Escape closing nothing.
 A command killed over an earlier stop's record is told as stopped without saying why; under a stand-in start entry the window waits for a command that ended for its update and follows the new program, offers Start it here once the entry's time passed and takes the notice down for a late command, and a window opened between two starts waits unless Start it here answered that end.
@@ -547,6 +582,7 @@ The next test freezes the command and presses Restart it, and the one after pres
 The journeys freeze a run only once its note says a force stop can end it, and confirm through its supervisor that it is suspended; the asks of the service manager are compared from the press of Start it here on.
 The stand-in signals, reads and stops a run only through the supervisor that started it, naming the run by its place in the record of runs and only while it is still that run; a stop is said done only once that supervisor exited, an ask with no answer is taken back, and a journey whose supervisors did not all stop, or one of whose runs its supervisor never saw exit, fails, after its other cleanup and keeping the stand-in's records.
 Its last test starts a crewmate whose step stays open, quits the window and opens it again: the step is still open, the task is still running on the same command, and the window's browser profile folder is its own, held by a different process from the command's.
+`tests/e2e/leave-beside-run.spec.ts` opens the window beside the command it starts against the same stand-in, with a card in its record, joins another app's first mate, which stops the command, and leaves it: the app asks to start again as it was first started, and that launch starts the command again and shows the card.
 `src/core/helper/runAgent.test.ts` holds the agent's file, the Linux service and the Windows task against stand-ins: where each lives, Start at login moving it, a refused start, letting it go, keeping the settings file and log of the agent `start-at-boot` wrote, and which program each recovery button ends and which survives; `src/core/helper/runForce.test.ts` holds a stuck run ending itself at a stop that names it, beside a bystander, and a program under its number that knows another start keeping going.
 `src/core/helper/windowsTask.test.ts` holds the Windows task's file and its command line, what is asked of `schtasks`, and the stop asked through `run-stop.json` and `run-stop-for.json`.
 `tests/e2e/latency.check.spec.ts` prints, on a perf run on a Mac, memory across both programs and the time a request, an answer, a key and a fast-typing burst take to reach the screen, against the window running its first mate itself (`docs/testing.md`, "The latency check").
@@ -555,7 +591,7 @@ Its last test starts a crewmate whose step stays open, quits the window and open
 `src/main/appExecutable.test.ts` holds the background file read as the main executable beside it, and every other program left as it is.
 `src/main/runCommand.test.ts` holds the words after `run`, the window's reading of `run.json` and the lock, Windows' lock file among them, Stop's signal, and the program's identity.
 `src/main/besideRun.test.ts` holds how a command ended, which start entry starts it again, the notice for each ending and wait, and the note Start it here leaves.
-`src/main/shell.beside.test.ts` holds the window beside a command against a stand-in door and presence: it asks over the door with no core, follows the first mate's look and keys from its own copy, applies its Dock choice, answers Start at login and a file picker from its own program, posts its cards' notifications, reads everything once a late door opens, shows the notice and never starts a first mate by itself; and, beside a command it started, waits for it with no notice, answers Start at login from the command's starter, stops it on Stop, starts it again on Start it here, and joins another computer by stopping it, by its address too, asking the command's first mate for the link.
+`src/main/shell.beside.test.ts` holds the window beside a command against a stand-in door and presence: it asks over the door with no core, follows the first mate's look and keys from its own copy, applies its Dock choice, answers Start at login and a file picker from its own program, posts its cards' notifications, reads everything once a late door opens, shows the notice and never starts a first mate by itself; and, beside a command it started, waits for it with no notice, answers Start at login from the command's starter, stops it on Stop, starts it again on Start it here, and joins another computer by stopping it, by its address too, asking the command's first mate for the link, and on Leave from there starts the app again rather than a first mate of its own.
 `src/main/shell.beside.restart.test.ts` holds the rest of that window's cases: a command that welcomes it and never answers, Restart it and Start it here against such a run, and the joins that wait on them.
 `src/core/ownWindow.test.ts` and `src/core/core.connection.test.ts` hold the first mate's side: what it asks of this computer's window and says with none open, the requests it takes only from that window, that a command's own program posts no notification and changes no login item, and that it holds a card's push to a phone while its window says someone is there.
 `src/core/update/updateHold.test.ts` holds the save a window's update waits for: a running turn, Update later, a window that leaves mid-save, the replaced program, and the deadline its first mate names, or none.

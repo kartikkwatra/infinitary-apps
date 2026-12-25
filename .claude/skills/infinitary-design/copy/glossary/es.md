@@ -12,6 +12,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 
 | English | Spanish | Note |
 | --- | --- | --- |
+| a count of checks (a reading's tally) | "3 superadas", "1 fallida" | The count leads and the state agrees with "comprobación", feminine, and the verb with the count: "2 omitidas", "1 no se inició", "5 necesitan una decisión"; a reading of one check names its state alone ("superada"). |
 | a panel by <name> | un panel de <nombre> | |
 | A phone (the item under Devices) | Un teléfono |  |
 | a stronger model | un modelo más potente | "Pasó a un modelo más potente". |
@@ -19,9 +20,10 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | account | cuenta | |
 | add | agregar | Chosen over "añadir" for consistency with "computadora". |
 | administrative template (Windows) | plantilla administrativa | Windows' own Spanish word; the Group Policy editor's folder is «Plantillas administrativas». |
+| administrator password | Contraseña de administrador | The account password for sudo, not a password to sign in over SSH. |
 | agent plugins | plugins de agente | Only the plugins turned on in the person's coding agent; a panel stays "panel". |
 | AI-powered agent (what Google's Gmail and Calendar servers serve) | agente con IA | "agentes de IA" for AI agents in general. |
-| Allow for this task (secrets approval button) | Permitir para esta tarea | Lets the same program use the secret again within one task. |
+| Allow for this task (secrets approval button) | Permitir para esta tarea | Lets any program in one task use the secret until the task closes. |
 | allowance reader (a command that reads an allowance Infinitary cannot) | lector de asignación | The row's menu item and its tag's short form follow it. |
 | allowance reading (one measurement of an allowance) | lectura | «Sin lectura», «ninguna lectura indica…». |
 | Always allow (secrets approval button) | Permitir siempre | Sets the secrets its run names to Always allowed. |
@@ -32,13 +34,16 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | Approves secret uses (switch) | Aprueba usos de secretos | The computer's Settings → Devices should show the same words. |
 | Ask first | Preguntar antes | a Crew actions mode |
 | Asks you (the other choice of that setting) | «Te pregunta» | |
+| assessment (a repair's) | evaluación |  |
 | audit event | evento de auditoría | Plural "eventos de auditoría". |
 | audit log (sent to an organization's collector) | registro de auditoría | |
 | Automatic review | Revisión automática | a Crew actions mode |
 | automation | automatización | The Settings section and each scheduled prompt in it; feminine ("creada por tu primer oficial"). |
+| AWS profile (what an Amazon Bedrock sign-in uses) | perfil de AWS | |
 | backlog | pendientes | |
 | batch (your approved changes, combined) | lote | As in "la comprobación del lote"; masculine. |
 | borderless (a game's display mode) | sin bordes | As games name it in their display settings. |
+| bot (a Discord bot) | bot | Masculine, «el bot»; Discord's own word. |
 | branch | rama | GitHub's Spanish docs say "rama"; "la rama principal". |
 | bring up to date | poner al día | "lo haya puesto al día"; used where English says rebase or resolve a conflict. |
 | builder (the crewmate whose change a review reads) | quien construyó el cambio | The crewmate whose change a review reads; "el proveedor de quien construyó el cambio". |
@@ -50,9 +55,11 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | captain | capitán | The usual word a crew uses for a ship's captain; masculine default form, see the register lines above; lowercase in the middle of a sentence, also as a form of address. |
 | card | tarjeta | Feminine: "Revisada", "Escrita". |
 | Chat (card button) | Conversar | A verb, as buttons are; pages name it as the button shows, never "Chat". |
+| CI's queue (where a check run waits) | cola de su CI | As the app says it: «esperando en la cola de su CI». |
 | claim (a recorded relationship) | afirmación | "Afirmación registrada". |
 | clipboard | portapapeles | Where Copy value puts a secret's value. |
 | clone | clonar | "clonado", never "copiado". |
+| code host (where a project's repositories live, such as GitHub) | el sitio que aloja el código | Matches "el sitio que aloja el proyecto"; never "servidor" or "host". |
 | collector (an organization's OpenTelemetry collector) | recopilador | "el recopilador de OpenTelemetry"; the product's own name "OpenTelemetry Collector" stays as written. |
 | command search | búsqueda de comandos | |
 | commit | confirmación | GitHub's Spanish docs say "confirmación"; feminine. |
@@ -71,9 +78,11 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | crew section (a runbook's guidance for crewmates) | sección de la tripulación | Feminine. |
 | Crew use (a secret's label for Always allowed or Asks you) | Uso por la tripulación | |
 | crewmate | tripulante | Masculine by default ("el tripulante", "los tripulantes"). |
+| critique (a plan's) | crítica |  |
 | custom API | API personalizada | Feminine: "una API personalizada"; a connection the person adds to a server of their own. |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | Tarjetas de decisión / Preguntarme / Recomendar por defecto / Decidir automáticamente | |
 | decision record | registro de decisiones | What Contribution sends; "anonimizados" for redacted. |
+| decisions / decision model | decisiones / modelo de decisiones | |
 | default (a card question's option a skip sends) | predeterminada | The option a skipped card question sends; feminine, agreeing with "opción". |
 | demo, recording | demo, grabación | Never "video" or "clip". |
 | developer console (X's, where a person makes an X app) | consola de desarrolladores | «la consola de desarrolladores de X»; X's own labels on it stay English, since its console is English-only. |
@@ -89,6 +98,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | early run (a held batch's checks run with its fix before the fix is approved) | ejecución anticipada | |
 | End access (on a secret's row) | Terminar acceso | Ends what Allow for this task allowed. |
 | End call / Mute / Unmute (a call's buttons) | Colgar / Silenciar / Dejar de silenciar | The app's own words; "colgar" for hanging up in prose too. |
+| end-to-end encrypted (a phone's card notifications) | cifradas de extremo a extremo | The ask after joining says only that phone can read them; say what it means, never "sealed". |
 | escalate (never said) | un modelo más potente | |
 | exclusive full screen (a game's display mode) | pantalla completa exclusiva | As games name it in their display settings. |
 | exempt (from a host's rule set) | exento | The rule set applies none of its rules to that sign-in. |
@@ -109,10 +119,14 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | gate | control | The checks work passes before it merges: "Aquí nada pasa por un control." |
 | Group Policy (Windows) | directiva de grupo | Windows' own Spanish word. |
 | guest (an anonymous viewer of a shared card) | invitado | "Invitado 3"; masculine default. |
+| guidance (words held for a crewmate) | orientación |  |
+| hand-over folder | carpeta de entrega |  |
 | harness (the program the crew runs in, which enforces its rules) | entorno de ejecución | "Infinitary es su propio entorno de ejecución". |
 | header (a request's) | encabezado | |
 | heartbeat (the metric a computer sends its collector) | latido | |
+| heavy run (a build, a test suite or another heavy command a crewmate declares) | ejecución pesada | As in "la cola de ejecuciones pesadas", the heavy-run line. |
 | held (a batch that stopped) | retenido | "Lote retenido", "Retenido desde las {since}"; the same verb as "lo retiene" on a merge a rule holds. |
+| held button (a card button held for the captain's click) | botón que espera tu clic | A live voice confirms it by voice or leaves it to the click. |
 | hold (on a task) | retención | "está retenida", "cuando termine su retención"; as in "lo retiene" for a merge. |
 | holds an override passes (named on a task's Activity) | asking first: la consulta previa; the open decisions: las decisiones abiertas; the waits: las esperas; the open parts: las partes abiertas; the checks: las comprobaciones; the delivery proof: la prueba de entrega; the saved story: la historia guardada; the heavy-run line: la cola de ejecuciones pesadas; the cost limit: el límite de costo; a retired hold: una retención que ya no existe | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooks", as Claude Code's Spanish docs keep it; the setting is «Hooks». |
@@ -126,6 +140,8 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | iOS Settings (the phone's own app) | Ajustes | Apple's name; the app's own Settings stays "Configuración". |
 | issue (where the project lives) | incidencia | |
 | join (the phone joins a computer) | unirse a | "Unirse a tu computadora", "Volver a unirse". |
+| kept job (a task left running) | trabajo conservado |  |
+| kept merge approval | aprobación de fusión pendiente | As `kept.json` says it. |
 | key (an integration's key) | clave | "clave de API" where the provider calls it that. |
 | key (on the keyboard) | tecla | |
 | keyring (a Linux secret store's) | llavero | The store's own container for secrets, as GNOME Keyring names it. |
@@ -150,12 +166,14 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | MCP service (one turned on in a Google Cloud project) | servicio MCP | "el servicio MCP de Gmail", off is "desactivado", turn on is "activar". |
 | median (Usage, Cost per task) | mediana | The middle task of a week's finished tasks; never "average". |
 | merge | fusionar, fusión | GitHub's Spanish docs say "fusionar una solicitud de incorporación de cambios"; the noun is "fusión" ("Tu fusión queda pendiente"). |
+| Merge anyway (a merge card's button on failed checks) | Fusionar de todos modos | |
 | merge queue (the host's own) | cola de fusión | |
 | Merges on its own / Asks first | Fusiona por su cuenta / Pregunta antes | |
 | message box | cuadro de mensaje | |
 | middle half (Usage, Cost per task) | mitad central | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modelo | |
 | mount (a FUSE file system's, on Linux) | montaje | "límite de montajes" for FUSE's limit. |
+| Move without it (a task's move, when the computer it runs on is out of reach) | Mover sin eso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Ahora no | |
 | note (a comment pointed at part of a card) | nota | The queued comment, "Enviar 2 notas". |
 | Notifications (the phone's Settings row) | Notificaciones | Under This phone. |
@@ -168,6 +186,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | panel | panel | |
 | part (of a task) | parte | Feminine: "todas las partes". |
 | passcode (iOS) | código | As in Apple's "Face ID y código". |
+| Persistent (OpenAI's reasoning level, after Max) | Persistent | OpenAI's own name for the level, kept in English as Ultrafast and Fast are. |
 | phone | teléfono | |
 | plan | plan | |
 | planner / executor (the two models an Antigravity Orchestrator model pairs) | planificador / ejecutor | Masculine. |
@@ -177,6 +196,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | polkit authentication agent (Linux, the desktop program that asks for the password) | agente de autenticación de polkit | The technical name Linux guides use; never an AI agent. |
 | port (a computer's SSH port) | puerto | "su puerto si no es el 22". |
 | PR #N | PR #N | Stays as it is, in mono. |
+| practice version (of the next batch) | versión de prueba |  |
 | preset (keyboard) | preajuste | |
 | press (a button or key) | presionar | Chosen over "pulsar" as the more widely shared word; "pulsa Z" kept in one tight hint. |
 | priority: urgent / high / normal / low (a task's) | Urgente / Alta / Normal / Baja | The record's Priority cell, the priority mark's label and Tasks' By priority headers; normal shows only as a header. |
@@ -208,18 +228,23 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | repository (one of a project's) | repositorio | "Agregar un repositorio", "2 repositorios". Names one of a project's repositories, or the thing on GitHub. |
 | reset (Infinitary on this computer) | restablecer | Settings → General's row that deletes everything the app keeps on this computer; apart from "eliminar", which clears tasks only. |
 | resets (an allowance) | se renueva | "se renueva: 14:32". |
-| review | revisión | "Superó su revisión". |
+| review | revisión | "Superó su revisión"; feminine, so its verdict agrees: "superada", "bloqueada". |
+| Review carefully (a merge card's button) | Revisar con cuidado | |
 | reviewer (the one Automatic review uses) | revisor | As Settings' Crew actions description says it. |
 | revision (of a knowledge record) | versión | Kept apart from "revisión", which is review. |
 | rigor levels: Quick, Default, Careful | Rápido, Predeterminado, Cuidadoso | Masculine, agreeing with "cuidado": "Cuidado: Rápido". |
 | rule set (the host's own) | conjunto de reglas | GitHub's Spanish docs. |
 | run (an automation's) | ejecución, ejecutarse | "Próxima ejecución", "Se ejecuta"; the verb is "ejecutar" everywhere. |
+| Run command | Ejecutar comando | The final press in an administrator step names what will run. |
+| Run over SSH | Ejecutar por SSH | Names the connection in the button that opens the review, unlike Run in Terminal. |
 | Runbooks | Manuales | A Settings tab and the folder of guidance it opens. |
+| runner (a CI's machine that runs checks) | ejecutor | GitHub's Spanish docs say "ejecutor". |
 | Save secret / Don't save (an ask for a secret) | Guardar secreto / No guardar | The ask card's buttons; never the word for keep. |
 | saved reset (a provider's, refills the allowance) | restablecimiento guardado | ChatGPT's saved resets for Codex; Infinitary uses one only when the person chooses Use a saved reset, through Codex. |
 | Secrets | Secretos | |
 | Secrets approvals (the phone's Settings row) | Aprobaciones de Secretos | Under This phone. |
 | send back (a change out of a batch) | devolver | "Devolver con un motivo". |
+| server (a Discord server) | servidor | Discord's own Spanish word. |
 | server, address (a custom API's) | servidor, dirección | Said only where English names the person's own server and its address. |
 | session, transcript (never said) | conversación, notas | |
 | Set by your organization (Settings → General) | Establecido por tu organización |  |
@@ -227,13 +252,17 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | sign-in / sign in | inicio de sesión / iniciar sesión | "tu inicio de sesión", "vuelve a iniciar sesión". |
 | skill (a runbook's, for crewmates) | habilidad | Feminine, as the Runbooks examples already say. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | presupuesto de gasto | "Presupuesto" alone on the button, the row and the task's facts; the crew "reparte su trabajo" (paces) according to it. |
+| squash (the host's merge method) | squash | Kept as GitHub's method name, as its Spanish docs say "fusión con squash". |
 | standing reply (your words kept on a task, which pass its holds) | respuesta vigente | Feminine. |
 | start | iniciar, empezar | "Iniciada" for a task; "empezar" for the person beginning something. |
 | starter | sugerencia | The welcome's buttons that begin a sentence: "presiona una sugerencia de abajo". |
+| Startup disk | Disco de arranque | The system volume, not a user-chosen disk name. |
 | Steer (button) | Orientar |  |
 | stop | detener | "Detenida". |
+| stop command (one a task registered) | detención | "falló la detención «{label}»". |
 | story (a change's) | historia | |
 | subscription | suscripción | |
+| System resource scheduler (a computer's switch; heavy runs wait their turn) | Programador de recursos del sistema | The per-computer switch under "Mientras trabaja"; a name, so it keeps its capital mid-sentence. |
 | tablet | tableta | An iPad or an Android tablet. |
 | tag (a name a project gives one commit, such as v1.2.0) | tag | Kept as Git says it, masculine ("un tag"), so it never reads as a task's "etiqueta". |
 | tag (a project's name for a kind of task) | etiqueta | The app's own word ("Etiquetas", "Por etiqueta"), the usual Spanish for a label that sorts things; feminine, plural "etiquetas"; the verb is "etiquetar" and a task "lleva" a tag ("las tareas que la llevan"). |
@@ -249,6 +278,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | this computer | esta computadora | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Este teléfono; Este iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's) | hilo | |
+| token (a Discord bot's) | token | «el token del bot»; kept because the person copies it with Discord's Reset Token button. |
 | token, credential (never said) | inicio de sesión, clave | "tokens facturables" stays only where English names billable tokens. |
 | top bar | barra superior | |
 | turn (one answer a model serves) | turno | «atender este turno». |
@@ -262,6 +292,8 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | version (replaces SHA, hash) | versión | Feminine: "la versión {version}", "una versión más nueva". |
 | vote (on a shared card's options) | voto, votar | Voting is "la votación". |
 | waiting on others (sub-line under Working) | esperando a otros | |
+| warm working copy | copia de trabajo ya preparada |  |
+| watch (on a crewmate's change while its checks run) | vigilancia, vigilar | "El cambio se vigila", "la vigilancia termina". |
 | web search (Settings > Intelligence list) | búsqueda web | Exa Free keeps its own name. |
 | where the project lives | donde se aloja el proyecto | |
 | window wash | velo de la ventana | The theme color laid over the blurred background. |

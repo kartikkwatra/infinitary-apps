@@ -9,6 +9,7 @@ import {
 import {
   type Carry,
   count,
+  failureOf,
   parse,
   recentTurns,
   type Said,
@@ -16,6 +17,7 @@ import {
   toolParameters,
   VOICE_INPUT_RATE,
   VOICE_SETUP_MS,
+  type VoiceClosedDetail,
   type VoiceEvents,
   type VoicePressArgs,
   type VoiceSession,
@@ -300,7 +302,7 @@ export async function openNovaVoice(input: {
   let voiceUntil = 0;
   let retryAt = 0;
 
-  const close = (how: "provider-closed" | "failed", detail?: string) => {
+  const close = (how: "provider-closed" | "failed", detail?: VoiceClosedDetail) => {
     if (closed) return;
     closed = true;
     clearInterval(beat);
@@ -354,7 +356,7 @@ export async function openNovaVoice(input: {
       }
       if (stream === line.current) close("provider-closed");
     } catch (error) {
-      if (stream === line.current) close("failed", error instanceof Error ? error.message : "");
+      if (stream === line.current) close("failed", { error: failureOf(error) });
     }
   };
 

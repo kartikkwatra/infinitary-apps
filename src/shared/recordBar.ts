@@ -49,7 +49,14 @@ export type RecordBar = {
 export type RecordBarInput = TaskStatusInput &
   Pick<
     TaskView,
-    "kind" | "startedAt" | "children" | "blockedBy" | "replacedBy" | "startAttempt" | "startNotice"
+    | "kind"
+    | "startedAt"
+    | "children"
+    | "blockedBy"
+    | "replacedBy"
+    | "startAttempt"
+    | "startNotice"
+    | "awayCardId"
   >;
 
 /** The next slot's words, in the process's language. */
@@ -115,19 +122,23 @@ export function recordBarOf(task: RecordBarInput): RecordBar | null {
       ? task.waitingCardId || (task.requiredAction && task.requiredAction.state !== "blocked")
         ? "show-card"
         : null
-      : mark === "starting"
-        ? "starting"
-        : !work
-          ? null
-          : startable
-            ? task.startNotice
-              ? "try-again"
-              : "start"
-            : // A held turn crashed the app twice: Continue would replay it, and the
-              // first mate chooses the way on (docs/inbox.md, "A turn the app stops under twice").
-              mark === "interrupted" && !task.workPosture?.crashHeld
-              ? "continue"
-              : null;
+      : // A plan card away for its critique comes forward early from its record
+        // (docs/delivery-rigor.md, "Critiquing a plan").
+        task.awayCardId
+        ? "show-card"
+        : mark === "starting"
+          ? "starting"
+          : !work
+            ? null
+            : startable
+              ? task.startNotice
+                ? "try-again"
+                : "start"
+              : // A held turn crashed the app twice: Continue would replay it, and the
+                // first mate chooses the way on (docs/inbox.md, "A turn the app stops under twice").
+                mark === "interrupted" && !task.workPosture?.crashHeld
+                ? "continue"
+                : null;
   return {
     end: mark === "starting" ? null : end,
     next,

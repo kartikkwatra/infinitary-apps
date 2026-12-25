@@ -42,6 +42,8 @@ describe("clearing the answers interim lines kept", () => {
     older.exec("ALTER TABLE card_messages ADD COLUMN attachments_json TEXT");
     // The names and sizes of a line's sent text files, read the same way.
     older.exec("ALTER TABLE card_messages ADD COLUMN files_json TEXT");
+    // The fact a host line was worded from, read the same way.
+    older.exec("ALTER TABLE card_messages ADD COLUMN said_json TEXT");
     // Fixture writes use today's card service, which looks up task origins by
     // index even on this database opened before the current schema is installed.
     older.exec(

@@ -87,8 +87,9 @@ describe("the jobs that ask for the real Mac", () => {
  * DOP-178's approved plan ("Have the placement service start a release's Mac
  * jobs before other waiting jobs"): a publishing run's Mac jobs ask for the
  * placement service's release-only queues, which MAC_QUEUES names as the
- * release_split, release_sign and release_light kinds (INF-2112; INF-2779's
- * three Mac lanes replaced release_check with release_split). Each keeps
+ * release_split, release_sign, release_light and release_publish kinds
+ * (INF-2112; INF-2779's three Mac lanes replaced release_check with
+ * release_split; the final copy check alone asks for release_publish). Each keeps
  * its place - signing real, update and publication virtual, verification
  * any - and a dry run or an unset kind keeps today's label.
  */
@@ -107,6 +108,7 @@ describe("a release's own queues", () => {
     release_split: "mini-mac-release-any",
     release_sign: "mini-mac-release-real",
     release_light: "mini-mac-release-virtual",
+    release_publish: "mini-mac-release-publish",
   };
   const ordinary = {
     MAC_RUNNER: "mini-mac-any",
@@ -153,7 +155,7 @@ describe("a release's own queues", () => {
       projectMac: "mini-mac-release-any",
       sign: "mini-mac-release-real",
       update: "mini-mac-release-virtual",
-      publish: "mini-mac-release-virtual",
+      publish: "mini-mac-release-publish",
     });
     // TestFlight runs only for a release, so its own kind is its release queue.
     const named = {
@@ -236,6 +238,7 @@ describe("each Mac job's kind", () => {
     release_build: "q-release-build",
     release_sign: "q-release-sign",
     release_light: "q-release-light",
+    release_publish: "q-release-publish",
     native: "q-native",
   };
   const today = {
@@ -471,6 +474,39 @@ describe("each Mac job's kind", () => {
     expect(build(false, {})).toBe("mini-mac-virtual");
   });
 
+  // The final copy check fills more disk than any other light job, so its own
+  // queue starts it only where that disk is free. Every set of the kinds it may
+  // ask for is tried, since MAC_QUEUES may name any of them or none.
+  it("the final copy check's queue is the first one named, and never a release's in a dry run", () => {
+    const publish = jobs("release.yml").publish?.["runs-on"] ?? "";
+    const inOrder = {
+      release_publish: "q-release-publish",
+      release_light: "q-release-light",
+      light: "q-light",
+    };
+    const { release_publish: _publish, release_light: _light, light: _ordinary, ...rest } = queues;
+    const placed: Record<string, [publishing: unknown, dryRun: unknown]> = {};
+    for (let set = 0; set < 8; set++) {
+      const named = Object.entries(inOrder).filter((_, place) => set & (1 << place));
+      const vars = {
+        ...today,
+        MAC_QUEUES: JSON.stringify({ ...rest, ...Object.fromEntries(named) }),
+      };
+      const at = (dryRun: boolean) => workflowValue(publish, { needs: publishing(dryRun), vars });
+      placed[named.map(([kind]) => kind).join(" ")] = [at(false), at(true)];
+    }
+    expect(placed).toEqual({
+      "": ["mini-mac-virtual", "mini-mac-virtual"],
+      light: ["q-light", "q-light"],
+      release_light: ["q-release-light", "mini-mac-virtual"],
+      "release_light light": ["q-release-light", "q-light"],
+      release_publish: ["q-release-publish", "mini-mac-virtual"],
+      "release_publish light": ["q-release-publish", "q-light"],
+      "release_publish release_light": ["q-release-publish", "mini-mac-virtual"],
+      "release_publish release_light light": ["q-release-publish", "q-light"],
+    });
+  });
+
   it("leaves no Mac job without a kind", () => {
     const labels = new Set(Object.values(queues));
     const macJobs: string[] = [];
@@ -613,13 +649,14 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
   const hostedAlways = [
     "release.yml:resolve",
     "release.yml:notes",
+    "release.yml:play",
     "release.yml:phone",
     "release.yml:zip",
     // INF-2498's plan, piece 2: the uploads, on a machine GitHub hosts.
     "release.yml:upload",
     // INF-14511's goal: the shared card page's archive, built beside the release's other Linux jobs.
     "release.yml:share-page",
-    // Its browsers' system libraries install with sudo, which only GitHub's hosted machines give.
+    // Its browsers run in a container, and some of the project's own Linux machines are containers themselves.
     "share-page.yml:browsers",
     "ios-release.yml:resolve",
     // The Apple readiness job must not bring its credentials onto the fleet.
@@ -654,6 +691,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "claude-managed-tier.yml:tier",
     // The AppImage restart check needs FUSE, which a container has none of.
     "appimage-relaunch.yml:restart",
+    // The Linux Secrets probe requires a disposable VM with KVM and swtpm.
+    "linux-secrets.yml:reboot",
     // Its callers (INF-2441): main.yml, the swept batch and a Linux-only request.
     "linux-startup.yml:runtime-facts",
     // INF-2465: main's wait for the alpha cut, which main.yml alone calls;
@@ -692,6 +731,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "release.yml:stop",
     // A cut's reading of the hosted Mac lanes GitHub never placed, as the batch's.
     "release.yml:read-mac-retry",
+    // A release's last job, an echo that fails a run which published nothing.
+    "release.yml:published",
     // The batch's reading of its Windows-relevant files (INF-4243's pick:
     // "On each combined batch that touches Windows-relevant files").
     "batch-checks.yml:windows-paths",
@@ -701,6 +742,9 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "android.yml:replace-older-request",
     "android.yml:checks",
     "android.yml:request",
+    "android.yml:sdk",
+    // The check images' Android SDK fill, hosted like the emulator that restores it.
+    "check-images.yml:android-sdk",
     "android.yml:journeys",
     // The release launch check, which the Android check and the Play release call: its emulator needs the hosted
     // image's KVM, and the release runs it on the signed bundle off the fleet.
@@ -757,10 +801,22 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "mac-placement-probe.yml:when-cancelled",
     "mac-placement-probe.yml:on-failure",
     "mac-placement-probe.yml:verdict",
+    // Outside intake on GitHub, whose agent jobs hold the intake plan's token
+    // and read strangers' words, so none reaches the project's own machines
+    // (docs/public-ci.md, "Intake").
+    "intake-shadow.yml:list",
+    "intake-shadow.yml:read",
+    "intake-shadow.yml:draft",
+    "intake-shadow.yml:check",
+    "intake-shadow.yml:gate",
+    "intake-shadow.yml:keep-cursor",
   ];
   // INF-9050 (arm64-build-check): ARM64 Linux package jobs always run on
   // GitHub's free ubuntu-24.04-arm runner, never on x64 LINUX_RUNNER.
   const hostedAlwaysArm64 = ["linux-packages.yml:build-arm64", "linux-packages.yml:check-arm64"];
+  // The check images' fill: one matrix job fills each chip's images, x64 and ARM64, on GitHub's free hosted runners
+  // (an Actions cache entry is restored only by a runner of the same chip, and the fill must reach main's cache).
+  const hostedAlwaysEitherChip = ["check-images.yml:linux"];
   // DOP-251's plan: each kind is one stage of moving Linux jobs to the Mac
   // mini's Linux guests (docs/testing.md, "Each Linux job's kind").
   const queues: Record<string, string[]> = {
@@ -783,6 +839,7 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "journeys.yml:mark-the-change-proved",
       "ci.yml:cancel-journeys",
       "ci.yml:hold-for-journeys",
+      "ci.yml:edited-rounds-mark",
     ],
     // The batch's watch polls its run for about 40 minutes, so the project's
     // home sends it off GitHub's Linux machines (the captain's pick in the
@@ -812,6 +869,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "ci.yml:browser-tests",
       "ci.yml:build",
       "ci.yml:journeys-list",
+      "ci.yml:edited-rounds-list",
+      "ci.yml:edited-rounds",
       // The batch's regeneration of the phone's generated files, which installs as the code checks do.
       "batch-checks.yml:regenerate",
     ],
@@ -855,6 +914,11 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
         if (hostedAlways.includes(`${file}:${id}`)) {
           expect(hosted, name).toBe("ubuntu-24.04");
           expect(runner({ LINUX_RUNNER: "shell-pc-linux" }), name).toBe("ubuntu-24.04");
+          continue;
+        }
+        if (hostedAlwaysEitherChip.includes(`${file}:${id}`)) {
+          expect(hosted, name).toMatch(/^ubuntu-24\.04(-arm)?$/);
+          expect(runner({ LINUX_RUNNER: "shell-pc-linux" }), name).toBe(hosted);
           continue;
         }
         if (hostedAlwaysArm64.includes(`${file}:${id}`)) {
@@ -1260,6 +1324,8 @@ describe("a release's hosted machines", () => {
       "journeys.yml:linux-overflow",
       "main.yml:verify",
       "release.yml:linux",
+      // The alpha's own live pi.dev catalog probe on GitHub's Mac.
+      "release.yml:live-catalog",
       "release.yml:mac-retry",
       "release.yml:verify",
       "verify.yml:linux-e2e",
@@ -1343,4 +1409,39 @@ describe("windows.yml's runners", () => {
         );
     },
   );
+
+  // The captain's "i want the full priority order to be respected, not just one urgent lane": a request names its
+  // task's priority, and each priority but normal has a queue of its own.
+  it.each(["check", "update"])("sends %s to its request's own priority queue", (id) => {
+    const MAC_QUEUES = JSON.stringify({
+      windows_11_urgent: "shell-pc-win11-urgent",
+      windows_11_high: "shell-pc-win11-high",
+      windows_11_low: "shell-pc-win11-low",
+    });
+    const at = (inputs: Record<string, unknown>, vars: Record<string, string> = { MAC_QUEUES }) =>
+      runner(id, vars, false, inputs);
+    expect(at({ priority: "urgent" })).toBe("shell-pc-win11-urgent");
+    expect(at({ priority: "high" })).toBe("shell-pc-win11-high");
+    expect(at({ priority: "normal" })).toBe("shell-pc-win11");
+    expect(at({ priority: "low" })).toBe("shell-pc-win11-low");
+    expect(at({})).toBe("shell-pc-win11");
+    // A priority no queue is named for waits in the ordinary queue, with the variable set or not.
+    for (const vars of [{}, { MAC_QUEUES: "{}" }] as Record<string, string>[])
+      expect(at({ priority: "urgent" }, vars)).toBe("shell-pc-win11");
+    // A release's and a merge batch's calls keep their own queues.
+    expect(at({ queue: "release" })).toBe("shell-pc-win11-release");
+    expect(at({ queue: "batch" })).toBe("shell-pc-win11-batch");
+  });
+
+  it("offers a Windows request the four priorities, normal unless it names one, and a call none", () => {
+    const { on } = loadYamlFile(".github/workflows/windows.yml") as {
+      on: Record<"workflow_dispatch" | "workflow_call", { inputs: Record<string, unknown> }>;
+    };
+    expect(on.workflow_dispatch.inputs.priority).toMatchObject({
+      type: "choice",
+      options: ["urgent", "high", "normal", "low"],
+      default: "normal",
+    });
+    expect(on.workflow_call.inputs).not.toHaveProperty("priority");
+  });
 });

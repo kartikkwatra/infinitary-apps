@@ -1,7 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join, posix, sep, win32 } from "node:path";
 import {
   HOME_MOVE_ORDERS_IN_FLIGHT,
   HOME_MOVE_STEPS,
@@ -15,7 +23,8 @@ import {
 } from "@shared/homeMove";
 import { REMOTE_ACCESS_DISABLED } from "@shared/managedPolicy";
 import { moveOutOfReach } from "@shared/recordBar";
-import { describe, expect, it, vi } from "vitest";
+import Database from "better-sqlite3";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { setup as cardServiceSetup } from "../../../tests/helpers/cardServiceHarness";
 import {
   destination,
@@ -34,10 +43,13 @@ import { readHomeNumber } from "../devices/homeNumber";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreEventSink } from "../events";
 import { openDatabase } from "../storage/db";
+import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { clearManagedOriginPush, git, setManagedOriginPush } from "../workspace/git";
 import { HOME_ARRIVING_DIR } from "./arriving";
 import { leaveBehind } from "./leaveBehind";
 import { START_HERE_OFFER_MS } from "./outgoing";
+import { OutgoingRecord } from "./outgoingRecord";
 import { PACK_BYTES } from "./packs";
 import { movePending } from "./pendingMove";
 import { MOVED_AWAY_DIR, restoreAside, setAsideRecord } from "./record";
@@ -59,6 +71,20 @@ vi.mock("../utilityQos", async (importOriginal) =>
 // Real git, SQLite backups and files crossing between two folders: five times
 // the slowest test's fastest measured run (1.3 s), rounded up (docs/test-cohorts.md).
 vi.setConfig({ testTimeout: 10_000 });
+
+/** Each git cleanup the app started, by git's own trace: the git folder it cleans, and whether it ended. */
+function cleanupsIn(trace: string): { folder: string | undefined; ended: boolean }[] {
+  const events = readFileSync(trace, "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as { event: string; sid: string; argv?: string[] });
+  const ended = new Set(events.filter(({ event }) => event === "exit").map(({ sid }) => sid));
+  return events.flatMap(({ event, sid, argv }) =>
+    event === "start" && argv?.includes("maintenance")
+      ? [{ folder: argv[argv.indexOf("-C") + 1], ended: ended.has(sid) }]
+      : [],
+  );
+}
 
 describe("moving the first mate to a computer that runs work", () => {
   it("carries the whole record with the next home number, keeps each task's key, and clones each project with its branches", async () => {
@@ -134,6 +160,34 @@ describe("moving the first mate to a computer that runs work", () => {
     // No plain commit stays in its place, so the next `git fetch github` names the branch again.
     expect(sh(landed, "for-each-ref", "--format=%(refname)", "refs/remotes/github/")).toBe(
       "refs/remotes/github/main",
+    );
+  });
+
+  // INF-16265: a moved folder kept only each remote's fetch address, so a project set to push
+  // to its fork pushed upstream from the new home.
+  it("keeps each remote's push address in a moved project folder, the contribution push the app set included", async () => {
+    const old = oldHome();
+    // As choosing to send changes upstream from the person's fork leaves the folder (`chooseOnce`).
+    await setManagedOriginPush(old.project, "https://example.com/sam/website.git");
+    sh(old.project, "remote", "add", "github", "https://example.com/acme/website-github.git");
+    sh(old.project, "remote", "set-url", "--push", "github", "git@example.com:sam/website.git");
+    const to = destination();
+    const { outgoing, progress } = move(old, to);
+    await outgoing.ready("mini");
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+
+    const landed = join(to.homeData, "fleet", "website");
+    expect(sh(landed, "remote", "get-url", "--push", "origin")).toBe(
+      "https://example.com/sam/website.git",
+    );
+    expect(sh(landed, "remote", "get-url", "--push", "github")).toBe(
+      "git@example.com:sam/website.git",
+    );
+    // Settings can still release it there, as on the old home: origin pushes where it fetches.
+    await clearManagedOriginPush(landed);
+    expect(sh(landed, "remote", "get-url", "--push", "origin")).toBe(
+      "https://example.com/acme/website.git",
     );
   });
 
@@ -600,6 +654,30 @@ describe("moving the first mate to a computer that runs work", () => {
     expect(progress.at(-1)?.stage).toBe("arriving");
   });
 
+  // INF-16563: the fetch that ends a project's copy had git's cleanup started behind it, so an undo
+  // that removed the project meanwhile stopped at what the cleanup wrote there, with ENOTEMPTY for
+  // its reason, or left some of the project's files.
+  it("leaves no git cleanup running in a project it copied, which an undo may remove at once", async () => {
+    const old = oldHome();
+    const to = destination();
+    const trace = join(scratchDir("infinitary-git-trace-"), "trace.json");
+    vi.stubEnv("GIT_TRACE2_EVENT", trace);
+    onTestFinished(() => void vi.unstubAllEnvs());
+    const { outgoing, progress } = move(old, to);
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+
+    // A later fetch, which does ask for a cleanup: once that one has run, the copy's own would show too.
+    await git(old.project, ["fetch", "--quiet", old.project, "main"]);
+    const later = join(realpathSync(old.project), ".git");
+    await vi.waitFor(() => {
+      const cleanups = cleanupsIn(trace);
+      expect(cleanups.map(({ folder }) => folder)).toContain(later);
+      expect(cleanups.every(({ ended }) => ended)).toBe(true);
+    });
+    expect(cleanupsIn(trace).map(({ folder }) => folder)).toEqual([later]);
+  });
+
   it("keeps a move a restart cut short while the first mate started, since it may run on the placed record, and refuses its abandon", async () => {
     const old = oldHome();
     // The destination stops while it starts the first mate: its arrive never answers.
@@ -880,6 +958,97 @@ describe("moving the first mate to a computer that runs work", () => {
       dropped: false,
     });
     expect(existsSync(join(to.homeData, "firstmate.db"))).toBe(true);
+  });
+
+  // #1550 (and #681): a home moved from Windows to Linux kept its Windows paths, and each
+  // project landed in a folder named after its whole Windows path. The old home here is the
+  // other kind of computer from the one the test runs on.
+  it("reads the old home's paths with that home's own rules when it was another kind of computer", async () => {
+    const other = sep === "\\" ? posix : win32;
+    const [oldData, oldHomeDir, elsewhere] =
+      other === win32
+        ? ["C:\\Users\\Ada\\AppData\\Roaming\\Infinitary", "C:\\Users\\Ada", "D:\\work\\api"]
+        : ["/home/ada/.config/Infinitary", "/home/ada", "/srv/work/api"];
+    const old = oldHome();
+    const api = join(old.homeDir, "..", "elsewhere", "api");
+    mkdirSync(api, { recursive: true });
+    sh(api, "init", "-q", "-b", "main");
+    const website = other.join(oldHomeDir, "code", "website");
+    const asSaved = new Map([
+      [old.project, website],
+      [api, elsewhere],
+    ]);
+    // The record as the old home keeps it, in its own form; opened without the app's own open.
+    const db = new Database(join(old.userData, "firstmate.db"));
+    db.prepare("UPDATE repos SET path = ? WHERE id = 'r1'").run(website);
+    const repo = db.prepare(
+      "INSERT INTO repos (id, path, name, added_at, setup_kind, origin, delivery, autonomy, rigor, kind) VALUES (?, ?, ?, 1, ?, NULL, ?, ?, 'standard', ?)",
+    );
+    repo.run(
+      "personal",
+      other.join(oldData, "fleet", "personal"),
+      "personal",
+      "init",
+      "local-only",
+      1,
+      "personal",
+    );
+    repo.run("api", elsewhere, "api", "adopt", "direct-pr", 0, "project");
+    seedTask(new TaskService({ db, now: () => 5_000 }), {
+      id: "task-2",
+      title: "Fix the header",
+      repoDir: website,
+      worktreeDir: other.join(oldData, "worktrees", "task-2"),
+      status: "idle",
+    });
+    db.close();
+    const send = OutgoingRecord.prototype.sendManifest;
+    const sent = vi.spyOn(OutgoingRecord.prototype, "sendManifest").mockImplementation(function (
+      this: OutgoingRecord,
+      running,
+      head,
+      list,
+    ) {
+      const saved = {
+        ...head,
+        from: { userData: oldData, homeDir: oldHomeDir },
+        projects: head.projects.map((p) => ({ ...p, path: asSaved.get(p.path) ?? p.path })),
+      };
+      return send.call(this, running, saved, list);
+    });
+    onTestFinished(() => sent.mockRestore());
+    const to = destination();
+    const { outgoing, progress } = move(old, to, {
+      projects: () => [
+        { id: "r1", path: old.project },
+        { id: "api", path: api },
+      ],
+    });
+    await outgoing.start("mini");
+    expect(await finished(progress)).toMatchObject({ stage: "moved" });
+
+    const moved = openDatabase(to.homeData);
+    const paths = Object.fromEntries(
+      (moved.prepare("SELECT id, path FROM repos").all() as { id: string; path: string }[]).map(
+        (row) => [row.id, row.path],
+      ),
+    );
+    const task = moved
+      .prepare("SELECT repo_dir, worktree_dir FROM tasks WHERE id = 'task-2'")
+      .get() as { repo_dir: string; worktree_dir: string };
+    moved.close();
+    expect(paths).toEqual({
+      personal: join(to.homeData, "fleet", "personal"),
+      r1: join(to.homeDir, "code", "website"),
+      api: join(to.homeData, "fleet", "api"),
+    });
+    expect(task).toEqual({
+      repo_dir: join(to.homeDir, "code", "website"),
+      worktree_dir: join(to.homeData, "worktrees", "task-2"),
+    });
+    expect(sh(paths.r1 ?? "", "branch", "--format=%(refname:short)", "--all")).toContain(
+      "fm/task-1",
+    );
   });
 
   it("carries the local-only repository of tasks with no project, setting the destination's own aside", async () => {

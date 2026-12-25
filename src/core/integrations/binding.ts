@@ -2,6 +2,7 @@ import type { ForgeSignInState } from "@shared/forges";
 import type {
   IntegrationAppChoice,
   IntegrationClientView,
+  IntegrationDiscordView,
   IntegrationDoorView,
   IntegrationEffect,
   IntegrationKind,
@@ -12,6 +13,7 @@ import type { McpServerFacts } from "@shared/mcpPolicy";
 import type { PanelIntegrationUse } from "@shared/personal/contracts";
 import type { IntegrationScope } from "@shared/writeAsk";
 import type { z } from "zod";
+import type { HostReading } from "./answerWatch";
 
 /**
  * What one kind of integration declares and does (docs/integrations.md,
@@ -169,6 +171,14 @@ export type IntegrationEventSpec = {
    * finds its place the moment it listens and the next arrival fires it.
    */
   atOnce?: boolean;
+  /**
+   * The event is a watch (`answer_changed`, `./answerWatch.ts`): the read a
+   * rule's filter names, which the service checks against the read's rule
+   * before every look; undefined for a filter that names no read.
+   */
+  watches?: (
+    filter: Record<string, string> | undefined,
+  ) => { action: string; input: unknown } | undefined;
 };
 
 export type IntegrationEventFilter = {
@@ -186,7 +196,13 @@ export type IntegrationEventItem = { id: string; summary: string };
  * next time. `resynced` says the place could not answer from that cursor -
  * what happened in between is not known - so the rule starts again from now.
  */
-export type IntegrationLook = { cursor: string; items: IntegrationEventItem[]; resynced?: boolean };
+export type IntegrationLook = {
+  cursor: string;
+  items: IntegrationEventItem[];
+  resynced?: boolean;
+  /** What the host said of its limits beside a watch's answer (`HostReading`). */
+  reading?: HostReading;
+};
 
 /** One connection of a kind that exists now: a sign-in there, or a server it runs. */
 export type IntegrationConnection = {
@@ -258,6 +274,8 @@ export type IntegrationConnection = {
    * goes through: Settings says so on the row with where to add them.
    */
   outOfCredits?: true;
+  /** A Discord row's bot, for Settings alone (`IntegrationView.discord`). */
+  discord?: IntegrationDiscordView;
 };
 
 /** An action's answer: words for the caller, or a refusal that says why and what to do. */
@@ -375,12 +393,9 @@ export type IntegrationSignInHandle = {
  * accounts"). Every other kind takes another connection for each account
  * the person adds, so a kind declares this only for a reason it can name;
  * `bindingAccounts.contract.test.ts` holds every registered binding to it.
- * `until` names the planned work that lets the kind take several; absent,
- * it holds one for good.
  */
 export type IntegrationOneConnection = {
   why: string;
-  until?: "code-host-accounts";
 };
 
 /** Which account a sign-in or a client file is for, on a kind that takes several (Google's). */
@@ -395,13 +410,13 @@ export type IntegrationBinding = {
    */
   one?: IntegrationOneConnection;
   /**
-   * A kind with one connection (`one`), whose identity exists even while
-   * signed out (GitHub's project sign-in). Its id, default name and saved
-   * name belong to it; another connection cannot take them while it is
-   * absent. Once its kind takes several connections, its id is the old
-   * fixed id a call may no longer pick one of them by. `several` marks a
-   * kind that takes several connections and keeps the identity for its
-   * first account alone (Google's), so it declares no `one`.
+   * A kind whose identity exists even while signed out. Its id, default
+   * name and saved name belong to it; another connection cannot take them
+   * while it is absent. `several` marks a kind that takes several
+   * connections and keeps the identity for its first account alone
+   * (Google's and GitHub's), so it declares no `one`: its id is the old
+   * fixed id a call may no longer pick one of them by, and every further
+   * account's connection has an id of its own.
    */
   identity?: { id: string; name: string; several?: true };
   /**
@@ -525,6 +540,19 @@ export type IntegrationBinding = {
     caller: IntegrationCaller,
     confirmed?: IntegrationConfirmed,
   ) => Promise<IntegrationAnswer>;
+  /**
+   * The answer a crewmate's call gets in place of an approval card or a
+   * reviewer's reading (`CallConsent.insteadOfAsking`): the call to make
+   * when another of its own tools sends the same one at once, or why it
+   * could never run. It runs nothing. Answering nothing, or absent, the call
+   * goes on to the crew's mode and the captain's yeses.
+   */
+  insteadOfAsking?: (
+    id: string,
+    action: string,
+    input: unknown,
+    taskId: string,
+  ) => Promise<string | undefined>;
   /** Look for one event since the cursor (null: start from now). */
   look?: (
     id: string,

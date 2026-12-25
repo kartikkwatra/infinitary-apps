@@ -1,31 +1,4 @@
 ---
-source:
-  start:
-    "ffd055e0083c7e6c"
-  "#add-a-project":
-    "c5bba8ab6df7d818"
-  "#your-github-gitlab-or-bitbucket-sign-in":
-    "8b807317fe0ac828"
-  "#several-repositories-in-one-project":
-    "32a59e372a5d527f"
-  "#move-a-repository-to-another-project":
-    "c8f36ce7b626de8d"
-  "#tags":
-    "6943174dfe3fb49d"
-  "#working-copies":
-    "d41ec02a271c0d74"
-  "#focus-on-one-project":
-    "063e21dd28f4633a"
-  "#how-changes-reach-your-project":
-    "6049a8fd02f8feb8"
-  "#settings-from-a-projects-files":
-    "082a97436fcc7e45"
-  "#the-accounts-a-project-uses":
-    "6b0171e915a198d4"
-  "#remove-a-project":
-    "075fb61057ceb150"
-  "#next":
-    "064e29330dd32907"
 title: Proyectos
 description: Cómo agregar un proyecto a Infinitary, reunir varios repositorios en uno, darle etiquetas, centrar la ventana en uno, elegir cómo se fusionan sus cambios y quitarlo.
 ---
@@ -51,6 +24,9 @@ La fila **Agregar proyecto** tiene cuatro botones:
 1. **Carpeta en esta computadora** agrega una carpeta que ya tienes en la computadora donde vive tu primer oficial.
    En una computadora que controla a tu primer oficial, la opción nombra la computadora de tu primer oficial, como **Carpeta en Mac mini**, y toma la ruta de la carpeta allí.
    Si la carpeta todavía no usa git, Infinitary inicia git ahí con una primera confirmación vacía.
+   Por cada otra computadora que hace trabajo para tu primer oficial, la fila también tiene un botón como **Carpeta en Studio Mac**: escribe la ruta de la carpeta allí, e Infinitary copia la carpeta en tu carpeta de proyectos con cada rama, cada etiqueta y cada cambio aún sin confirmar.
+   Los archivos que git ignora, como `.env`, se quedan atrás, y la carpeta en esa computadora queda como está y no recibe nada del trabajo de tu tripulación; en una ventana en esa computadora, **Carpeta en esta computadora** hace la misma copia desde su selector de carpetas.
+   En una carpeta que no usa git, sus archivos llegan como primer commit de la copia, y solo se quedan atrás los archivos que nombra su `.gitignore`.
 2. **Repositorio de GitHub**, **Repositorio de GitLab** o **Repositorio de Bitbucket** clona un proyecto desde donde se aloja.
    Elígelo en **Tus repositorios de GitHub**, usa **Buscar un repositorio** para buscar, o pega su enlace.
    Con muchos repositorios, puede que algunos no se hayan revisado, y la lista lo dice; pega un enlace para agregar uno que falte.
@@ -93,8 +69,18 @@ Tu inicio de sesión se queda en la computadora donde vive tu primer oficial.
 Si un inicio de sesión deja de funcionar, una tarjeta te pide que vuelvas a iniciar sesión.
 El trabajo que lo necesita espera hasta que lo hagas.
 
+### Varias cuentas en un mismo sitio que aloja el código {#several-accounts-on-one-host}
+
+Puedes iniciar sesión en GitHub, GitLab, GitHub Enterprise o Bitbucket con más de una cuenta, y cada proyecto usa exactamente una de ellas para todo: clonar, insertar, sus solicitudes de incorporación de cambios y el nombre que llevan sus confirmaciones.
+Con dos o más cuentas en un mismo sitio, **Agregar proyecto** tiene una opción **Cuenta** que muestra los proyectos de esa cuenta, y la página de un proyecto en **Configuración → Proyectos** tiene un ajuste **Cuenta**.
+Un enlace pegado, una carpeta agregada o una dirección cambiada usa la cuenta que puede abrirlo, o de esas la que puede insertar; si aun así queda más de una, elige una en **Cuenta** y vuelve a agregarlo.
+Los proyectos que agregaste antes de la segunda cuenta conservan la cuenta que usaban.
+Si la cuenta de un proyecto cierra sesión o pierde el acceso, sus tareas esperan en una tarjeta que nombra la cuenta y la computadora, y nunca usan otra cuenta.
+
 En **Ajustes → Integraciones**, pulsa **Cambiar** en **Confirma como**, debajo de un inicio de sesión en el grupo de una computadora, para elegir el nombre y el correo de las nuevas confirmaciones de las tareas en esa computadora.
 Elige **Usar la configuración de Git** para mantener los valores predeterminados.
+Si ninguno indica un nombre, las nuevas confirmaciones llevan la dirección privada de commits que GitHub o GitLab da a tu cuenta, que las vincula contigo sin mostrar tu correo; **Confirma como** la muestra.
+En un GitHub Enterprise Server, esa dirección puede no vincularse con tu cuenta.
 Esto no cambia tu inicio de sesión ni los commits anteriores.
 
 ## Varios repositorios en un proyecto {#several-repositories-in-one-project}
@@ -168,7 +154,7 @@ Mientras un proyecto está en el centro:
 - Las tarjetas de otros proyectos esperan hasta que cambie el centro.
   No se cierra nada, y todos los proyectos siguen enviando notificaciones.
 - Las líneas encima del cuadro de mensaje y [toda la conversación](/es/the-first-mate/#the-whole-conversation) solo muestran los mensajes y las tarjetas de ese proyecto, y los que no son de ningún proyecto.
-- Una línea corta junto a la píldora dice cuántas tareas te esperan en otros lugares, como «2 esperando en otro lugar».
+- Una línea corta junto a la píldora dice cuántas tareas te esperan en otros lugares, como «2 esperando en otros proyectos».
 - Tu primer oficial conoce el enfoque con cada mensaje que envías.
   A menos que nombres otro proyecto, pone el trabajo nuevo en ese proyecto, y sus respuestas y sus acciones sobre muchas tareas cubren solo ese proyecto y dicen lo que dejaron fuera.
 
@@ -227,6 +213,8 @@ Cuando un lote cuyas comprobaciones se superaron sigue sin fusionarse media hora
 Mientras una reparación está en marcha o una corrección espera tu aprobación, el panel **Lotes** muestra solo el estado (con **Revisar la corrección** o **Abrir su tarjeta** cuando una tarjeta te espera), y las acciones manuales quedan en **Configuración → Proyectos** bajo **Intervenir tú mismo**.
 El panel dice qué está pasando, como **reparando 14 min** o **te necesita 14 min**, quién tiene el siguiente paso y la última línea del informe de la reparación, y muestra su barra de comprobaciones solo mientras se ejecutan comprobaciones.
 Bajo los cambios en espera, una línea cuenta cuántos encajan en el siguiente lote, se están reconstruyendo, esperan una reparación, esperan a otro cambio sobre el que están construidos (nombrado por su clave) o están sin comprobar aún, y nombra la corrección de un lote retenido que espera allí, así que los números suman los cambios en espera.
+Esa línea también dice cuántos chocan con la rama a la que va tu trabajo o cambiaron desde que los aprobaste.
+Los números se mantienen tras un reinicio y después de fusionarse un lote: la línea termina entonces con cuánto hace de la comprobación, como **comprobado hace 8 min**, hasta que una nueva la reemplaza.
 Mientras las comprobaciones de un lote retenido se ejecutan de nuevo con su corrección, esa línea cuenta los cambios en espera contra la versión de esa ejecución, marcada **en ejecución anticipada**, y no pide reconstruir ningún cambio hasta que esa ejecución pase a ser la versión del lote; sin esa ejecución, dice cuántos esperan la reparación del lote.
 Su tarjeta de detalles, desde el botón de la cabecera del panel o desde la fila de un lote, que la abre en ese lote, enumera cada comprobación fallida, la corrección y los cambios del lote, y cómo encaja cada cambio en espera en el siguiente lote, incluso cuando se comprueba contra la instantánea de un lote retenido sin mezclar el trabajo en espera con su reparación.
 

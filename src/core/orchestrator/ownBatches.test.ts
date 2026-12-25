@@ -1,3 +1,4 @@
+import { englishOf } from "@shared/i18n/said";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
 import { BatchHostForge, commitId, standInGit } from "../../../tests/helpers/batchHost";
@@ -807,6 +808,52 @@ describe("the batches of a person's own, wired to the task record", () => {
     ]);
   });
 
+  // Intent: outside request #1514, as INF-13559 reproduced it: a task that becomes the held
+  // batch's repair after a member's approval ended hears that refusal once, naming the member,
+  // and the member's own crewmate, which heard it when the approval ended, is not told again.
+  it("tells a repair recorded after a held member's approval ended, once and only it", async () => {
+    const at = home();
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    at.forge.report([{ name: "unit-tests", state: "failure" }]);
+    await at.pass();
+    const held = at.forge.batchHead;
+    seedDelivery(at.tasks, EXPORT.id, {
+      mergeAuthorization: approvalOf(EXPORT, { status: "revoked", reason: "a newer version" }),
+    });
+    await at.pass();
+    const facts = {
+      kind: "batch-repair-refused",
+      role: "member",
+      head: EXPORT.head,
+      held,
+      reason: "its approval ended while the batch was held",
+      cause: "approval",
+      change: "#31",
+      url: expect.any(String),
+    };
+    expect(
+      at.heard.steered.filter((entry) => entry.wake.facts.kind === "batch-repair-refused"),
+    ).toEqual([{ taskId: EXPORT.id, wake: { facts } }]);
+    const steered = at.heard.steered.length;
+
+    at.approve(LEGEND);
+    expect(await at.batches().declareFix(REPO, LEGEND.id, LEGEND.head)).toBeUndefined();
+    expect(await at.batches().markRepair(REPO, LEGEND.id)).toBeUndefined();
+    await at.pass();
+    expect(
+      at.heard.steered
+        .slice(steered)
+        .filter((entry) => entry.wake.facts.kind === "batch-repair-refused"),
+    ).toEqual([
+      {
+        taskId: LEGEND.id,
+        wake: { facts: { ...facts, other: at.tasks.get(EXPORT.id)?.key } },
+      },
+    ]);
+  });
+
   it("reads its open batch from the host on the first pass after a start", async () => {
     const at = home();
     at.approve(PARSER);
@@ -1421,7 +1468,7 @@ describe("an approval that ends while its change waits, wired to the task record
         .timeline(EXPORT.id)
         .filter((event) => event.kind === "note")
         .map((event) => event.text),
-    ).toContain(BATCH_WORDS.clashMerged);
+    ).toContain(englishOf(BATCH_WORDS.clashMerged));
   });
 
   it("leaves a clash that ends at a merge to the kept merge while the approval stands", async () => {

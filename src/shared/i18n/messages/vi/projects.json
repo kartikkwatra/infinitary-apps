@@ -5,6 +5,10 @@
     "plural": "count",
     "other": "{count} tác vụ trong {project} hiện xây dựng cục bộ, không tạo pull request."
   },
+  "projectsFolderHoldsSignIns": "{path} chứa thông tin đăng nhập hoặc khóa riêng của ứng dụng, vốn không bao giờ được sao chép: hãy chỉ ra một thư mục không chứa chúng.",
+  "projectsFolderIsFile": "{path} là một tệp, không phải thư mục: hãy chỉ ra thư mục của dự án.",
+  "projectsFolderNotBundled": "Không thể đóng gói {path}: {reason}.",
+  "projectsForgeAccountUpdate": "Cần cập nhật {name} trước khi máy này có thể làm việc trên một dự án dùng một trong nhiều tài khoản trên máy chủ mã nguồn của dự án.",
   "projectsHost": "máy chủ dự án",
   "projectsMoveAfterNew": "Dự án riêng ({key})",
   "projectsMoveAfterRevive": "Trở lại làm dự án riêng ({key})",
@@ -82,6 +86,9 @@
   "projectsSetupDeliveryDirectPr": "Pull request",
   "projectsSetupDeliveryLocalOnly": "Gộp cục bộ",
   "projectsSetupDeliveryQueuePr": "Pull request theo lô",
+  "projectsSetupFolderElsewhere": "Khi thêm, thư mục trên {computer} được sao chép vào thư mục dự án của bạn: mọi nhánh và tag, cùng các tệp đã thay đổi kể từ commit gần nhất. Các tệp git bỏ qua, như .env, vẫn ở lại đó. Thư mục trên {computer} vẫn giữ nguyên và không nhận phần việc nào của thủy thủ đoàn.",
+  "projectsSetupFolderElsewherePlain": "Khi thêm, thư mục trên {computer} được sao chép vào thư mục dự án của bạn, các tệp của nó thành commit đầu tiên của bản sao. Chỉ các tệp mà .gitignore của nó nêu tên ở lại đó. Thư mục trên {computer} giữ nguyên và không nhận phần việc nào của thủy thủ đoàn.",
+  "projectsSetupFolderOrigin": "origin của nó, {address}, là một thư mục trên {computer}, nên bản sao giữ nó làm remote {remote} và bắt đầu với Gộp cục bộ.",
   "projectsSetupLeftFolder": "Thư mục của kho vẫn còn trong thư mục dự án của bạn, nên việc thêm sẽ liên kết tới thư mục đó thay vì clone thêm một bản thứ hai.",
   "projectsSetupPanels": {
     "plural": "count",

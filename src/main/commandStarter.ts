@@ -55,7 +55,7 @@ export type CommandStarter = {
    */
   kick?: () => Promise<KickOutcome>;
   /** Start at login, for the command rather than the window. */
-  atLogin: { get: () => boolean; set: (enabled: boolean) => void };
+  atLogin: NonNullable<HostPresence["commandLogin"]>;
   /** Whether its agent is in place, as a start entry that starts the run again. */
   inPlace: () => boolean;
   /**
@@ -195,7 +195,7 @@ export function commandStarter(options: {
     },
     atLogin: {
       get: () => runAgentAtLogin(context),
-      set: (enabled) => void setRunAgentAtLogin(context, enabled),
+      set: (enabled) => setRunAgentAtLogin(context, enabled),
     },
     inPlace: () => runAgentInPlace(context),
     stop: (how) => stopRunAgent(context, how),
@@ -241,8 +241,8 @@ export async function moveLoginToCommand(
 ): Promise<void> {
   if (!(await started) || !presence.getStartAtLogin()) return;
   try {
-    starter.atLogin.set(true);
-    presence.setStartAtLogin(false);
+    await starter.atLogin.set(true);
+    if (starter.atLogin.get()) presence.setStartAtLogin(false);
   } catch (error) {
     console.warn(`[run] Start at login stays the window's: ${(error as Error).message}`);
   }

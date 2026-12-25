@@ -16,7 +16,9 @@ import { emptyService, service } from "../../../tests/helpers/workspaceServices"
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { writeLoginShellStub } from "../loginShellStub";
 import { appPathsFor } from "../paths";
+import * as gitCommands from "./git";
 import { git } from "./git";
+import { checkLocalMergeTree, LocalMergeConflict } from "./localLand";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
 import { keptRefFor, WorkspaceService } from "./workspaceService";
 
@@ -1159,6 +1161,46 @@ describe("retireTaskBranch (a leftover branch, work saved first)", () => {
   });
 });
 
+// #1316: an older system Git cannot read an advisory merge tree. Its usage
+// error must not prevent an offer, but a real conflict must still stop one.
+it("skips fast-forward reads and hands back in-folder conflicts even without merge-tree support", async () => {
+  const { workspace } = await service();
+  const task = await workspace.createTaskWorktree("meter129");
+  const { repoDir, cwd } = task;
+  const base = await git(repoDir, ["rev-parse", "main"]);
+  for (const [dir, words] of [
+    [cwd, "Task meter"],
+    [repoDir, "Main meter"],
+  ] as const) {
+    writeFileSync(join(dir, "README.md"), words);
+    await git(dir, ["commit", "-am", words]);
+  }
+  const head = await git(cwd, ["rev-parse", "HEAD"]);
+  const target = await git(repoDir, ["rev-parse", "main"]);
+  const run = git;
+  const commands = vi.spyOn(gitCommands, "git").mockImplementation((dir, args, options) =>
+    // An unknown option gets exit 129 through the real Git process adapter.
+    run(dir, args[0] === "merge-tree" ? [...args, "--unsupported-option"] : args, options),
+  );
+  try {
+    await checkLocalMergeTree(repoDir, "main", base, head);
+    expect(commands.mock.calls.some(([, args]) => args[0] === "merge-tree")).toBe(false);
+    await expect(checkLocalMergeTree(repoDir, "main", target, head)).resolves.toBeUndefined();
+    expect(commands.mock.calls.some(([, args]) => args[0] === "merge-tree")).toBe(true);
+    await expect(workspace.landTaskWork(task)).rejects.toMatchObject({
+      clash: { into: "main", target, head, files: ["README.md"] },
+    });
+    expect(await git(repoDir, ["rev-parse", "HEAD"])).toBe(target);
+    expect(await git(repoDir, ["status", "--porcelain"])).toBe("");
+    expect(readFileSync(join(repoDir, "README.md"), "utf8")).toBe("Main meter");
+  } finally {
+    commands.mockRestore();
+  }
+  await expect(checkLocalMergeTree(repoDir, "main", target, head)).rejects.toBeInstanceOf(
+    LocalMergeConflict,
+  );
+});
+
 // INF-14971: each land names the commits it brought onto the default
 // branch, from where that branch stood to where it left it, so a project
 // file change the captain's click landed counts as the captain's merge.
@@ -1262,7 +1304,16 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
     await git(task.repoDir, ["commit", "-m", "chore: main readme"]);
     const headBefore = await git(task.repoDir, ["rev-parse", "HEAD"]);
 
-    await expect(workspace.landTaskWork(task)).rejects.toThrow(/conflict/);
+    // #1316: the checked-out landing branch must name the same paths as a merge beside it.
+    await expect(workspace.landTaskWork(task)).rejects.toMatchObject({
+      message: expect.stringContaining("conflict"),
+      clash: {
+        into: "main",
+        target: headBefore,
+        head: await git(task.cwd, ["rev-parse", "HEAD"]),
+        files: ["README.md"],
+      },
+    });
     expect(await git(task.repoDir, ["rev-parse", "HEAD"])).toBe(headBefore);
     expect(await git(task.repoDir, ["status", "--porcelain"])).toBe("");
   });
@@ -1441,9 +1492,15 @@ describe("landTaskWork (forge-agnostic local landing)", () => {
       await workspace.landTaskWork(other);
       const main = await git(task.repoDir, ["rev-parse", "main"]);
 
-      await expect(workspace.landTaskWork(task)).rejects.toThrow(
-        /^Merging fm\/task-away3333 into main hit a conflict; resolve it manually\. CONFLICT in README\.md$/,
-      );
+      await expect(workspace.landTaskWork(task)).rejects.toMatchObject({
+        message: expect.stringContaining('Local merge conflict with main in ["README.md"]'),
+        clash: {
+          into: "main",
+          target: main,
+          head: await git(task.cwd, ["rev-parse", "HEAD"]),
+          files: ["README.md"],
+        },
+      });
       expect(await git(task.repoDir, ["rev-parse", "main"])).toBe(main);
       await folderUnchanged(task.repoDir, chapter);
     });

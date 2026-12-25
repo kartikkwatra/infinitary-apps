@@ -1,4 +1,6 @@
 import type { PlanCritiqueFinding } from "@shared/planCritique";
+import { constraintText } from "./briefLines";
+import type { SpawnConstraint } from "./intentBrief";
 
 /** How the planner's notice of a critique's findings opens. */
 // i18n-exempt: served to the planner crewmate, stays English
@@ -44,8 +46,17 @@ export type PlanCritiqueFacts = {
   goal: string;
   /** The captain's words the plan was made for, verbatim. */
   userWords: string;
+  /** The user words a first mate's review_of start carried, when they are not the plan's own. */
+  startWords?: string;
   /** The words the captain sent with the Critique press. */
   pressWords?: string;
+  /**
+   * What a first mate's `review_of` spawn passed beside it: the critique's
+   * own goal and read-only constraint replace the spawn's, so its other
+   * constraints and its delivery note reach the critic only here.
+   */
+  constraints?: readonly SpawnConstraint[];
+  deliveryNote?: string;
   /** The card's thread so far, oldest first, one line each. */
   thread: string[];
   /** The plan card handed over whole under this file name, or its body when it could not be kept. */
@@ -55,6 +66,10 @@ export type PlanCritiqueFacts = {
   /** The planner's task key, whose record names its evidence folder and computer. */
   plannerKey: string;
 };
+
+// i18n-exempt: served to the critic crewmate, stays English
+export const PLAN_CRITIQUE_START_WORDS_LEAD =
+  "The captain's words the first mate started this critique with, verbatim:";
 
 // i18n-exempt: served to the critic crewmate, stays English
 export const PLAN_CRITIQUE_BRIEF_OPENING = "You are the critic of a plan, not its builder";
@@ -82,8 +97,24 @@ export function renderPlanCritiqueBrief(facts: PlanCritiqueFacts): string {
     facts.userWords.trim() || "(none recorded)",
     "",
     `The plan's goal: ${facts.goal}`,
+    ...(facts.startWords?.trim()
+      ? ["", PLAN_CRITIQUE_START_WORDS_LEAD, facts.startWords.trim()]
+      : []),
     ...(facts.pressWords?.trim()
       ? ["", "The captain's words sent with the Critique press, verbatim:", facts.pressWords.trim()]
+      : []),
+    ...(facts.constraints?.length
+      ? [
+          "",
+          "Constraints this critique was started with:",
+          ...facts.constraints.map((constraint) => `- ${constraintText(constraint)}`),
+        ]
+      : []),
+    ...(facts.deliveryNote?.trim()
+      ? [
+          ...(facts.constraints?.length ? [] : [""]),
+          `Delivery note this critique was started with: ${facts.deliveryNote.trim()}`,
+        ]
       : []),
     ...(facts.thread.length
       ? ["", "The card's thread so far, oldest first:", ...facts.thread]

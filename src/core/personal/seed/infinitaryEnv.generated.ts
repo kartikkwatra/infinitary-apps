@@ -90,7 +90,7 @@ declare module "@infinitary/contracts" {
 
   /**
    * Physical-system observations, not task limits or available scheduling capacity.
-   * A panel sees installed memory, the one memory-used figure and Mac pressure.
+   * A panel sees installed memory, the one memory-used figure, Mac pressure and known disks.
    * It does not see the raw counts, so it cannot compute its own RAM used.
    * Unknown never means zero usage. A missing figure is unknown, never zero.
    * Ages come from the home's receiver, not a computer's wall clock.
@@ -102,6 +102,8 @@ declare module "@infinitary/contracts" {
         ageMs: number;
         /** Bytes of installed memory counted as used. Absent means unknown, never zero. */
         memoryUsedBytes?: number;
+        /** The localized startup disk name and working-copy disk names with their byte counts. A missing list or disk means unknown, never zero. */
+        disks?: { name: string; freeBytes: number; totalBytes: number }[];
         observation: {
           status: "sampled";
           epoch: string;
@@ -555,6 +557,13 @@ declare module "@infinitary/contracts" {
     failed: number;
     /** Queued or running. */
     running: number;
+    /**
+     * Of \`running\`, the checks their CI has not started, waiting in its own
+     * queue, and since when the first waited (epoch ms). Absent with none,
+     * and from an older home.
+     */
+    queued?: number;
+    queuedSince?: number;
     failedNames: string[];
   };
 
@@ -579,6 +588,8 @@ declare module "@infinitary/contracts" {
     practiceOnHeld?: boolean;
     /** Waiting-line practice ran against the early run's commit of the stale held batch ahead. */
     practiceOnTrial?: boolean;
+    /** When the check the line reads from finished, while no newer check has replaced that saved result. */
+    practiceAt?: number;
     /** The approved changes waiting, in approval order. */
     line: (PanelBatchTask & {
       at: number;
@@ -592,6 +603,10 @@ declare module "@infinitary/contracts" {
       practiceClashes?: boolean;
       /** No reading: the open batch ahead is stale with no early run to count on. */
       practiceWaitsBatch?: boolean;
+      /** The branch work goes into, which this outside pull request clashes with. */
+      practiceClashesWith?: string;
+      /** Its pushed branch is no longer at the approved version. */
+      practiceMoved?: boolean;
     })[];
     open: {
       number: number | null;
@@ -1118,7 +1133,13 @@ declare module "@infinitary/contracts" {
     | "v_placements_v1"
     | "v_projects_v1"
     | "v_repos_v1"
-    | "v_task_time_v1";
+    | "v_task_time_v1"
+    | "v_task_links_v1"
+    | "v_task_tags_v1"
+    | "v_cards_v1"
+    | "v_card_answers_v1"
+    | "v_card_threads_v1"
+    | "v_captain_messages_v1";
 
   /** A value bound to a \`?\` in the query, in order. */
   export type SqlParam = string | number | null;
@@ -1536,6 +1557,7 @@ declare module "@infinitary/contracts" {
     | "automation-pause-all"
     | "automation-state"
     | "card-size"
+    | "card-view"
     | "copy-stop"
     | "cost-limit"
     | "crew-grouping"
@@ -1771,8 +1793,8 @@ declare module "@infinitary/contracts" {
    * Keeping a file for the panel's pages to show (docs/personal-panels.md,
    * "Files a panel shows"). \`keep\` copies the file at an absolute path on
    * this computer into the panel's own kept files and answers what to show
-   * it by. It rejects with words saying why for a link, a folder, the app's
-   * own sign-ins or keys, an empty file, a file over 1 GB, a PDF over 256 MB
+   * it by. It rejects with words saying why for a link, a folder, a file in
+   * a place closed to the files command, an empty file, a file over 1 GB, a PDF over 256 MB
    * or a kind the viewer does not show, judged by the file's own bytes,
    * never its name. A panel keeps at most 2 GB: a keep past that lets its
    * oldest files go first. Keeping the same bytes again names them anew and

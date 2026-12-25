@@ -1,66 +1,18 @@
 ---
-source:
-  start:
-    "d12644a3b9a4eb38"
-  "#add-a-subscription":
-    "94df10e72b4de4bf"
-  "#name-your-accounts":
-    "3efac4dd913976b8"
-  "#more-than-one-claude-subscription":
-    "038426480d37ea99"
-  "#your-google-ai-plan-through-antigravity":
-    "a07c13bd659ada50"
-  "#read-your-plans-allowance":
-    "1ec09ec4907e7315"
-  "#claude-code-access-through-a-hub":
-    "d07234a332419e52"
-  "#amazon-bedrock-through-your-organization":
-    "8464fa1f5f52c2cd"
-  "#choose-which-account-does-what":
-    "1a1ef5874691e74d"
-  "#new-models":
-    "90a694ffbd954c35"
-  "#crew-speed":
-    "5ecb43eed8fed359"
-  "#when-an-allowance-runs-out":
-    "16dffff33b0481de"
-  "#saved-codex-resets":
-    "3df18a1eafaf612a"
-  "#sign-in-again":
-    "8db1c0aa66b73938"
-  "#custom-api":
-    "2e1518e1d11daa32"
-  "#your-organizations-certificates":
-    "59b035e615342af2"
-  "#reasoning-on-your-own-server":
-    "84555c2cd7666ab4"
-  "#a-custom-apis-allowance":
-    "cb66cde74bd78cbc"
-  "#a-spending-budget":
-    "1394d738e506ba7f"
-  "#connections-from-a-file":
-    "a9227c279d801e6a"
-  "#on-your-other-computers":
-    "f3ad5a719e688fde"
-  "#usage":
-    "b5ee4ecde9b11381"
-  "#web-search":
-    "10c7499e6c2c21a0"
-  "#image-generation":
-    "64ceed9b489525de"
-  "#long-conversations":
-    "f756a03c1df3f4c5"
 title: 订阅和额度
 description: 如何添加你的 AI 订阅、查看你的套餐额度还剩多少，以及额度用完时你的船员们会怎么做。
 ---
 
 你的大副和船员们通过你已有的 AI 订阅工作。
 你在“设置”的 **智能** 下的 **AI 订阅** 列表中管理它们。
+有为你运行工作的电脑时，列表一次只显示一台电脑：在列表顶部选择一台电脑的名称，即可查看它自己的账户。
+电脑名称后的圆点表示那里有账户需要你登录，或那台电脑无法连接。
 
 ## 添加订阅 {#add-a-subscription}
 
 1. 打开“设置”并选择 **智能**。
 2. 在 **AI 订阅** 底部的 **添加账户** 下，选择你的服务商：Codex、Grok、Claude、Kimi Code、Copilot、OpenCode Go、OpenRouter 或 Amazon Bedrock。
+   如果缺少 Claude Code 或 Codex CLI，请选择提供商旁的**安装**，启动任务，在指定电脑上运行提供商的安装程序，无需管理员权限。
 3. 按服务商要求的方式登录。
    有些会打开你的浏览器，有些会显示一个代码让你在它们的网站上输入，有些则需要你粘贴一个密钥。
 4. 登录完成后，新账户会出现在列表中。
@@ -91,12 +43,15 @@ Claude 账户有所不同。
 如果项目可以使用的账户都没有额度，工作会等待重置。
 当大副在卡片上提议把等待中的 Claude 工作移到另一个账户时，卡片会把停止等待重置的任务和空闲任务分开计数，空闲任务也会随同一次点击移动。
 
+断开 Claude 账户时，如果该电脑上还有项目可用且有剩余额度的其他 Claude 账户，已开始的每个任务都会保留原来的对话。
+如果断开连接中断了当前轮次，Infinitary 会在另一个账户上自动重试。
+
 ## 多个 Claude 订阅 {#more-than-one-claude-subscription}
 
 在大副所在的电脑上，你有几个 Claude 订阅，就可以添加几个 Claude 账户：如上所述，每个账户都登录到自己的文件夹，所以你的船员们可以同时使用它们。
 
 为你运行工作的电脑也以同样的方式保存它的 Claude 账户。
-在 **设置 → 智能** 中那台电脑下方，点击 **添加账户** 下的 **Claude**，打开链接，在浏览器中登录 Claude，再把 Claude 显示的代码粘贴到输入框里：代码只会发送到那台电脑一次。
+在 **设置 → 智能** 中那台电脑的标签页里，点击 **添加账户** 下的 **Claude**，打开链接，在浏览器中登录 Claude，再把 Claude 显示的代码粘贴到输入框里：代码只会发送到那台电脑一次。
 每个账户都把登录保存在那里自己的文件夹中，所以那里的终端使用的 Claude 登录保持不变。
 要在那里再添加一个 Claude 订阅，请点击 **再添加一个 Claude 账户**，并用同样的方式登录。
 在那台电脑上运行的工作使用它自己的 Claude 账户：先用设为 **优先用于船员工作** 的账户，再用剩余额度最多的账户。
@@ -229,8 +184,11 @@ Infinitary 会在启动时、大约每四小时、你的方案变更后不久，
 Amazon Bedrock 和自定义 API 连接不会这样检查。
 要立即检查某个账户，打开它的 **⋯** 菜单并选择 **检查新模型**。
 这不占用额度，之后该行会显示 **刚刚已检查**，或说明无法检查的原因。
+即使你的大副或船员正在使用该账户工作，也会检查；只有在该账户的登录正在更新时才会等待，之后会自动重新检查。
 对于 Codex 或 Grok 账户，该行还会显示 Infinitary 可运行的模型列表的日期。
 对于 Codex 账户，它会显示 Infinitary 询问时使用的 Codex 版本，列出你的账户提供但 Infinitary 暂时无法运行的模型，以及使用 ChatGPT 账户时始终无法运行的模型，例如 GPT-5.5。
+对于 Claude 账户，它会显示作答的 Claude Code 版本。
+对于任何账户，它会列出模型面板上每个新模型及其所在位置，没有时则说明没有新模型。
 
 ## 船员速度 {#crew-speed}
 
@@ -245,11 +203,38 @@ Codex 和 Grok 模型可以让船员以更高的花费更快地工作。
 Grok 的每条回复都会说明处理时用的速度，模型面板会显示过去一天里 Grok 最近一次处理的速度。
 所选速度不可用时，任务会在同一模型和账号上使用 **Standard**，并在活动中说明原因。
 
+## Persistent 推理 {#persistent-reasoning}
+
+部分使用 ChatGPT 登录的 GPT 模型提供 **Persistent**，这是 OpenAI 高于 **最大** 的推理级别，用于长时间的工作，例如 GPT-6.3 Astra。
+在 **模型** 中，打开该模型在某个级别中的推理菜单，选择 **最大** 之后的 **Persistent**，或者让大副为某一个任务使用 Persistent 推理。
+只有你能选择它：大副从不自行选择 Persistent。
+
+使用 Persistent 的任务从第一次 Persistent 回合起最多工作 24 小时，每个回合都会告诉船员截止时间和当前时间。
+过了截止时间，任务以 **最大** 继续。
+快速的谨慎程度会以 **最大** 运行在 **模型** 中选择的 Persistent，而你为任务指定的 Persistent 会保留。
+对话摘要、大副和决策保持它们现在使用的级别。
+当 OpenAI 拒绝 Persistent，或你账号的列表不再提供它时，任务会在同一模型和账号上使用 **最大**，并在活动中说明原因。
+较旧版本的 Infinitary，或尚未更新的另一台电脑，会把这个选择当作 **最大** 运行。
+
+## 决定模型 {#decision-models}
+
+在设置 → **智能** → **模型** → **决定**中，你可以选择回答 Infinitary 决定问题的模型，例如一个任务属于哪类工作。
+那里会列出每个选项：**自动**，即你放置的最便宜的模型；从你放置的模型中挑选的**指定模型**；各用你自己的密钥的 TypeSafe 的 **Jev** 和 Google 的 **Gemini Decision 1**；以及 **OpenRouter** 和 **OpenCode Go** 的决定模型，并标出各自提供的数量。
+还不能使用的选项会说明它需要什么，例如一个密钥或一次登录，它的按钮会开始这一步。
+当你保存的选择还不能回答时，该组顶部的那一行会说明这一点，以及在那之前由哪个模型回答。
+你开启的模型会收到什么，请参阅[哪些内容会离开你的电脑](/zh-hans/what-leaves-your-computer/#decision-models-you-turn-on)。
+
 ## 额度用完时 {#when-an-allowance-runs-out}
 
 你的船员们会自行继续。
 新工作会交给还有额度的模型。
 如果那个级别的模型都没有额度了，船员工作会降到较弱的模型，或者等到额度重置。
+
+已经开始的工作会等到额度重置，除非你的大副让它继续。
+大副会权衡距离重置还有多久和工作本身：要等上好几天的任务，可以换用另一个账户或同级别的另一个模型继续，绝不会降到更低的级别；如果几分钟后就重置，通常值得等一等。
+审查仍会避开完成这项工作的服务商。
+任务会保留它的分支、文件和记录，它的活动会写明哪个额度用完了，以及何时重置。
+想自己决定的话，告诉你的大副等待重置，或者先问你。
 
 当你的大副自己的账户用完额度时，它会先转到同一服务商中仍有额度的另一个账户。
 如果没有这样的账户，会出现一张卡片，写着 **你的大副已用完它的额度**。

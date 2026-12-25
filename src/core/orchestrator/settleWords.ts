@@ -2,7 +2,7 @@ import { CONTRIBUTION_WORDS } from "@shared/contributions";
 import {
   type FolderNoticed,
   type FolderRefreshCause,
-  folderRefreshWords,
+  folderCausePart,
 } from "@shared/folderRefresh";
 import { forgePlace } from "@shared/forge";
 import { englishOf, type Said, type SaidPart, said, saidMark } from "@shared/i18n/said";
@@ -97,17 +97,26 @@ export function unlandedWorkText(
 /**
  * A merge whose project folder the host could not bring up to date
  * (INF-549): why, in plain words, and the task that does it - filed now, or
- * already standing for the project.
+ * already standing for the project. The fact its record saves; its English
+ * is the settle's own sentence.
  */
-export function folderNotUpdatedText(
+export function folderNotUpdatedSaid(
   cause: FolderRefreshCause,
   repair: { key: string; filed: boolean } | undefined,
-): string {
-  const why = `Merged, but your project's folder was not brought up to date: ${folderRefreshWords(cause)}.`;
-  if (!repair) return why;
+): Said {
+  const why = folderCausePart(cause);
+  if (!repair) return said("recordNoteMergeFolderNotUpdated", { why });
   return repair.filed
-    ? `${why} Infinitary started ${repair.key} "${FOLDER_REPAIR_TITLE}" to do it.`
-    : `${why} ${repair.key} "${FOLDER_REPAIR_TITLE}" is already doing it.`;
+    ? said("recordNoteMergeFolderNotUpdatedFiled", {
+        why,
+        key: repair.key,
+        title: FOLDER_REPAIR_TITLE,
+      })
+    : said("recordNoteMergeFolderNotUpdatedStanding", {
+        why,
+        key: repair.key,
+        title: FOLDER_REPAIR_TITLE,
+      });
 }
 
 /**
@@ -340,7 +349,10 @@ export function hasMergeLine(body: string): boolean {
   return MERGE_LINE.test(body);
 }
 
-/** A contribution's read-only status, using the existing story-note status line. */
+/**
+ * A contribution's read-only status, using the existing story-note status line, and how many
+ * of its own commits credit nobody when any do (`contributionCredit`).
+ */
 export function contributionStatusLine(record: TaskRecord): string {
   const state =
     record.delivery?.ci === "merged" || record.closedReason === "merged"
@@ -358,7 +370,11 @@ export function contributionStatusLine(record: TaskRecord): string {
     url && /^https:\/\//.test(url) && change !== undefined
       ? ` · <a class="inf-mono" href="${escapeCardText(url)}">${escapeCardText(changeName(record, change))}</a>`
       : "";
-  return `${MERGE_LINE_OPEN}<strong>${words}</strong>${link}</p>`;
+  const uncredited = record.delivery?.contributionCredit?.uncredited ?? 0;
+  const credit = uncredited
+    ? `<br>${saidMark(said("cardContributionUncredited", { count: uncredited }))}`
+    : "";
+  return `${MERGE_LINE_OPEN}<strong>${words}</strong>${link}${credit}</p>`;
 }
 
 export function withMergeLine(body: string, line: string): string {

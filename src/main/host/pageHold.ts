@@ -3,12 +3,15 @@ import type { ProtocolPage, ProtocolState } from "./pageProtocol";
 
 /**
  * Whether the captain holds the page's browser, so its documents may write
- * the clipboard (`pickerGuard` in pageProtocol.ts, docs/task-browser.md,
+ * the clipboard (`pickerGuard` in pageGuard.ts, docs/task-browser.md,
  * "Copy"), and the hold each session's new documents run, by session ("" for
  * the page's own). Each change runs after the last.
  */
 export type Holding = {
-  /** What the host passes the guard's answer function to hold or release it (`holdScript`). */
+  /**
+   * What the host passes the guard's answer function to hold or release it
+   * (`holdScript`) and to answer its asks (`answerScript`).
+   */
   key: string;
   held: boolean;
   scripts: Map<string, string>;
@@ -34,6 +37,20 @@ export function newHolding(): Holding {
  */
 export function holdScript(answerName: string, holdKey: string, held: boolean): string {
   return `try { window[${JSON.stringify(answerName)}]("hold", ${held}, ${JSON.stringify(holdKey)}); } catch {}`;
+}
+
+/**
+ * The host's answer to a document's ask (`pickerGuard`, docs/task-browser.md,
+ * "A site's asks"), by the ask's number, with the key as a hold has it: a
+ * page that finds the answer function and calls it itself answers nothing.
+ */
+export function answerScript(
+  answerName: string,
+  hostKey: string,
+  n: number,
+  allow: boolean,
+): string {
+  return `try { window[${JSON.stringify(answerName)}](${n}, ${allow}, ${JSON.stringify(hostKey)}); } catch {}`;
 }
 
 /**

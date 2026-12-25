@@ -31,7 +31,7 @@ A routed `web_search` that ran on a Codex or Claude plan row books that search's
 A `generate_image` picture books its picture session's usage itself, with the image tool's own tokens the Responses API reports apart (`tool_usage.image_gen`) added to its input and output and priced at `gpt-image-2`'s listed rates, or a Grok picture with the cost xAI reports for its request, under the task that asked and the account and model it ran on (`generateImage`, `docs/image-generation.md`); one made on a computer that runs work is booked at the home with `inf:work:image-usage`, on that computer's account.
 The first mate and crewmate owners record it under the serving task, account and requested model, including calls settling while a task closes.
 A decision question books its usage itself, under the task it asks about or under its purpose when it asks about none, and names the question by that purpose in `question` (`UsageInput.question`, `docs/decision-models.md`), such as `action-review` or `task-tags`; every other record leaves it null.
-So a question asked about a task, such as an action review of its crewmate's call, counts toward the task's usage while the ledger keeps it apart from the task's own conversation, which the quiet look reads (`docs/report-sort.md`, "The quiet look"); a request that never had an accounting record keeps no question in `usage_requests`.
+So a question asked about a task, such as an action review of its crewmate's call, counts toward the task's usage while the ledger keeps it apart from the task's own conversation, which the quiet look reads (`docs/report-sort.md`, "The quiet look") and the possible-repetition wake quotes (`docs/tool-repetition.md`); a request that never had an accounting record keeps no question in `usage_requests`.
 Usage subscribers refresh on these completions as well as ordinary replies.
 
 - **Models.**
@@ -186,6 +186,8 @@ The process answers the summary's and Wrapped's models by their recorded ids, an
 Settings → Intelligence's cost limit row counts its recent task families there too (`appCostLimitView`, `src/core/storage/homeUsage.ts`; "The cost limit"): the count reads every ledger record of the last 30 days, so on the main thread a long record held the window with each read (issue #1144).
 It reads the ledger itself, not the daily totals, since its 30 days are a rolling window rather than whole local days, so it needs no fold first; the core passes the limit and the window's first moment, and a read the process fails counts on the main thread, so a saved limit still answers with its count.
 A host with no record process runs these reads on the main thread.
+A crewmate's review window read of token use (`windowUsage`, `src/core/storage/windowUsage.ts`; `docs/axi-commands.md`, "Reading a review window") runs there too: it reads the ledger rows dated inside the window, grouped by task and model, not the daily totals, since a window starts and ends at any moment of a day.
+It also sums the window by project, rule and model there, reading each task's project and first run note in one statement each (`firstRunsOf`, `src/core/storage/runTasks.ts`), so only a page's own rows and the totals reach the main thread.
 
 ## The summary
 
@@ -278,7 +280,7 @@ A number nothing in the record feeds is absent, never 0, a count of none include
   Changes whose receipt says they merged in the period, dated by the receipt, else by the change's last write.
 - **Decisions.**
   Cards the captain answered with one of the choices they offered, read as the closing offer showed them (`CardStore.resolutionHeadsSince`), on a card that recommended one (`default`).
-  A choice the first mate or a crewmate made is recorded as `script:<id>`, and a card read, put away or withdrawn closes on no action, so neither counts.
+  Only the captain's own choice counts, read from how the card's row ended (`declaredChoice`; `docs/saved-data/card-row-endings.md`): a choice the first mate, a crewmate or the app made, and a card read, put away or withdrawn, never count, even when a withdrawal's reason is spelled like one of the card's actions.
   A card the host authored reads as an attention, never a decision (`cardPresentation`), so a stalled task's Nudge, the inbox's Got it or an approval never counts.
   Each is kept or changed (`keptRecommendation`): changed when the captain chose another action, wrote words of their own, or picked away from an option a question proposed; a staged preview's settings, a skipped question, a typed field and a pick on a question that proposed nothing never change it.
   Which questions proposed an option is read, only for a card with a changed answer, from the body the closing offer showed (the offer `resolutionHeadsSince` names by `offerId`), else the card's own, by the card check's own question reader (`proposedQuestions`, `src/shared/cardQuestions.ts`): a question proposed one when it marked an option recommended or arrived with one picked, so past answers read the same as new ones.

@@ -188,8 +188,9 @@ struct PhoneSceneRoster {
             let share = id == "home" ? 1 : CharacterCatalog.shared.ring["remoteShare"]!
             // A program keeps room for its rings; no unstarted, finished or remote placeholder dot is added.
             let programReach = roots.flatMap(\.rings).map(\.radius).max() ?? 0
-            // Past 48 crew the galaxy's outer rim is the formation's edge (PhoneLargeFleet).
-            let reach = PhoneLargeFleet.large(members.count) ? PhoneLargeFleet.tuning.outerRadiusPx * Self.ringScale : Self.planeRadius(0, counts: book.counts)
+            // Past 48 crew the galaxy's outer rim is the formation's edge (PhoneLargeFleet), and past 96 the web's (PhoneCrewWeb).
+            let reach = PhoneCrewWeb.massive(members.count) ? PhoneCrewWeb.tuning.web.outerPx * Self.ringScale
+                : PhoneLargeFleet.large(members.count) ? PhoneLargeFleet.tuning.outerRadiusPx * Self.ringScale : Self.planeRadius(0, counts: book.counts)
             let radius = book.isEmpty ? 140 : reach * share + programReach
             let parts = Set(roots.flatMap { $0.parts.map(\.id) }), ids = Set(members.map(\.id))
             let pinned = pinnedOrder.filter { ids.contains($0) && !parts.contains($0) }
@@ -264,6 +265,9 @@ struct PhoneSceneRoster {
         /// The large fleet's galaxy (PhoneLargeFleet): how far this place has come into it, its share of the way along
         /// its arm, the galaxy's turn, radians, and screen points per scene px.
         var galaxy = 0.0, along = 0.5, spiral = 0.0, reach = 0.0
+        /// The massive fleet's crew web (PhoneCrewWeb): how far this place has come into it, eased, its drifting place on
+        /// the halo's plane, scene px, and the halo's turn, radians.
+        var web = 0.0, webPlace: PhoneCrewWeb.Place?, webTurn = 0.0
     }
     /// `flatten` opens the orbit toward face-on, as the tunnel warp does (CharacterWarp).
     static func projected(_ orbit: Orbit, flatten: Double = 0, radialScale: Double = 1) -> (point: CGPoint, depth: Double) {
@@ -276,11 +280,16 @@ struct PhoneSceneRoster {
             return (u * cos(p.node) - v * sin(p.node), u * sin(p.node) + v * cos(p.node), (sin(orbit.angle) * sin(incline) + 1) / 2)
         }
         let a = on(planes[lower]), b = between == 0 ? a : on(planes[upper])
-        let point = CGPoint(x: a.x + (b.x - a.x) * between, y: a.y + (b.y - a.y) * between), depth = a.depth + (b.depth - a.depth) * between
-        guard orbit.galaxy > 0 else { return (point, depth) }
-        let g = PhoneLargeFleet.scene(plane: orbit.plane, along: orbit.along, turn: orbit.spiral, flatten: flatten), k = orbit.galaxy
-        let reach = orbit.reach * radialScale, galaxyDepth = 0.5 + (g.depth - 0.5) * radialScale
-        return (CGPoint(x: point.x + (g.x * reach - point.x) * k, y: point.y + (g.y * reach - point.y) * k), depth + (galaxyDepth - depth) * k)
+        var point = CGPoint(x: a.x + (b.x - a.x) * between, y: a.y + (b.y - a.y) * between), depth = a.depth + (b.depth - a.depth) * between
+        if orbit.galaxy > 0 {
+            let g = PhoneLargeFleet.scene(plane: orbit.plane, along: orbit.along, turn: orbit.spiral, flatten: flatten), k = orbit.galaxy
+            let reach = orbit.reach * radialScale, galaxyDepth = 0.5 + (g.depth - 0.5) * radialScale
+            point = CGPoint(x: point.x + (g.x * reach - point.x) * k, y: point.y + (g.y * reach - point.y) * k); depth += (galaxyDepth - depth) * k
+        }
+        // Past 96 crew the galaxy's place blends on toward the crewmate's light in the crew web (PhoneCrewWeb).
+        guard orbit.web > 0, let at = orbit.webPlace else { return (point, depth) }
+        let w = PhoneCrewWeb.project(.init(x: at.x * radialScale, y: at.y * radialScale, h: at.h * radialScale), turn: orbit.webTurn, flatten: flatten)
+        return PhoneCrewWeb.blend((point, depth), toward: (CGPoint(x: w.x * orbit.reach, y: w.y * orbit.reach), 0.5 + w.z / 512), k: orbit.web)
     }
     static func working(_ task: PhoneTask) -> Bool {
         if let posture = task.workPosture { return posture.state == "active" }
@@ -331,6 +340,9 @@ final class PhoneSceneMotion: @unchecked Sendable {
         var flash = 0.0
         /// A fixed star's eased blend, 0 when it is not pinned, and its glint's twinkle, 0 on a settled frame (INF-3634).
         var star = 0.0, twinkle = 0.0
+        /// How far its formation has come into the crew web (PhoneCrewWeb), where it draws a point of light, and the light a
+        /// link wiring up has left on it.
+        var web = 0.0, webFlash = 0.0
         /// Its glyph before the depth cue, as the desktop draws it: home's crowded planes, a smaller one in another
         /// computer's cluster, and smaller again once that cluster is crowded (orbit.ts, computers.ts).
         var px = CharacterCatalog.shared.ring["glyphPx"]!
@@ -348,6 +360,8 @@ final class PhoneSceneMotion: @unchecked Sendable {
         let rings: [[(point: CGPoint, near: Bool)]]
         /// How much of the gem is wired, and its turn.
         let gem: Double; let spin: Double
+        /// How far its formation has come into the crew web, where spokes join the mark to its running parts.
+        var web = 0.0
         var id: String { computerID + ":" + task.id }
     }
     struct Frame {
@@ -356,6 +370,9 @@ final class PhoneSceneMotion: @unchecked Sendable {
         var starJoins: [(from: String, to: String)] = []
         /// The large fleet's star dust along each galaxy's arms, drawn under everything else.
         var dust: [PhoneLargeFleet.Dust] = []
+        /// The crew web's links and pulses across every formation in it, and how far the furthest has come; nil outside it.
+        var web: Web?
+        struct Web { let blend: Double; let links: [PhoneCrewWeb.Link]; let pulses: [PhoneCrewWeb.Pulse] }
     }
     private struct Member {
         var glyph: Glyph
@@ -388,6 +405,8 @@ final class PhoneSceneMotion: @unchecked Sendable {
     /// Each formation's switch into the large fleet's galaxy and its crew's places along the arms.
     private var fleets: [String: PhoneLargeFleet.Switch] = [:]
     private var arms: [String: PhoneLargeFleet.Arms] = [:]
+    /// Each formation's crew web over its galaxy past 96 crew.
+    private var webs: [String: PhoneCrewWeb.Formation] = [:]
     private var ride = CharacterWarp.Ride()
     /// The warp the crew ride this frame and how many ride it, for the backdrop under them.
     private var playing: CharacterWarp.Frame?
@@ -454,7 +473,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
         falling = meteors
         if generation != roster.generation { rosterReady = false }
         let initial = generation != roster.generation || !rosterReady
-        if initial { members = [:]; packets = []; computerTime = [:]; drawingBooks = [:]; fleets = [:]; arms = [:]; generation = roster.generation; home = nil }
+        if initial { members = [:]; packets = []; computerTime = [:]; drawingBooks = [:]; fleets = [:]; arms = [:]; webs = [:]; generation = roster.generation; home = nil }
         let firstmate = CGPoint(x: roster.homeX, y: roster.height / 2)
         if let home {
             let shift = CGSize(width: firstmate.x - home.x, height: firstmate.y - home.y)
@@ -478,9 +497,10 @@ final class PhoneSceneMotion: @unchecked Sendable {
         let eased = initial || settled ? 1 : min(1, dt * 6)
         var markPlaces: [String: (orbit: PhoneSceneRoster.Orbit, center: CGPoint)] = [:]
         var dust: [PhoneLargeFleet.Dust] = []
+        var webBlend = 0.0, webLinks: [PhoneCrewWeb.Link] = [], webPulses: [PhoneCrewWeb.Pulse] = []
         let groups = Set(roster.computers.map(\.id))
         for id in fleets.keys where !groups.contains(id) {
-            fleets[id] = nil; arms[id] = nil; computerTime[id] = nil; drawingBooks[id] = nil
+            fleets[id] = nil; arms[id] = nil; webs[id] = nil; computerTime[id] = nil; drawingBooks[id] = nil
         }
         for computer in roster.computers {
             let turning = computer.reachable && !settled
@@ -492,11 +512,15 @@ final class PhoneSceneMotion: @unchecked Sendable {
             // Past 48 crew this formation takes the large fleet's galaxy on its own count (PhoneLargeFleet).
             var fleet = fleets[computer.id] ?? PhoneLargeFleet.Switch(), arm = arms[computer.id] ?? PhoneLargeFleet.Arms()
             let spiral = PhoneLargeFleet.phase(localTime), reach = PhoneSceneRoster.ringScale * computer.share
+            // Past 96 it takes the crew web over the galaxy, on its own count too (PhoneCrewWeb).
+            var web = webs[computer.id] ?? PhoneCrewWeb.Formation()
             func orbit(plane: Int, slot: Double, key: String) -> PhoneSceneRoster.Orbit {
                 let rate = CharacterCatalog.shared.planes[plane].speedDegPerSec * .pi / 180
+                let into = web.blend > 0 ? easeInOut(web.share(key)) : 0
                 return .init(plane: Double(plane), angle: slot - localTime * rate,
                              radius: PhoneSceneRoster.planeRadius(plane, counts: counts) * computer.share, turn: turning ? -dt * travel * rate : 0,
-                             galaxy: fleet.blend, along: arm.along(key), spiral: spiral, reach: reach)
+                             galaxy: fleet.blend, along: arm.along(key), spiral: spiral, reach: reach,
+                             web: into, webPlace: into > 0 ? web.place(key) : nil, webTurn: web.turn)
             }
             func place(_ orbit: PhoneSceneRoster.Orbit, around center: CGPoint) -> (CGPoint, Double) {
                 let projected = PhoneSceneRoster.projected(orbit)
@@ -542,7 +566,33 @@ final class PhoneSceneMotion: @unchecked Sendable {
                 arms[computer.id] = arm
             } else { arms[computer.id] = nil }
             fleets[computer.id] = fleet
-            dust += PhoneLargeFleet.dust(center: center, scale: reach, blend: fleet.blend, turn: spiral, now: fleet.time, settled: fleet.still,
+            // The web's members, as the desktop's advanceWeb: its crew, of whom one circling another, a program's part or
+            // a fixed star takes no links, and its program marks.
+            let circling = Set(eligible.keys).intersection(excluded)
+            let webMembers = computer.tasks.map { task in
+                PhoneCrewWeb.Member(key: task.id, project: task.projectId,
+                                    linked: !circling.contains(task.id) && !stars.contains(task.id) && !computer.programParts.contains(task.id),
+                                    working: PhoneSceneRoster.working(task) && PhoneSceneRoster.wait(task) == nil)
+            } + computer.programs.map { PhoneCrewWeb.Member(key: "mark:" + $0.id, project: $0.task.projectId, linked: false, working: false) }
+            let newest = computer.tasks.max { (members[$0.id]?.arrived ?? now) < (members[$1.id]?.arrived ?? now) }?.id
+            let flatten = computer.id == "home" && warp?.variant == .tunnel ? warp?.k ?? 0 : 0
+            web.advance(webMembers, count: computer.tasks.count, landed: landed, newest: newest, now: now, dt: computer.reachable ? dt : 0,
+                        time: localTime, flatten: flatten, settled: settled || initial || (firstFrame && !computer.reachable),
+                        reachable: computer.reachable)
+            if web.blend > 0 {
+                webBlend = max(webBlend, web.blend)
+                webLinks += web.links()
+                // A finished model request runs along an orbiting crewmate's links; a computer out of reach sends none.
+                if computer.reachable {
+                    for task in computer.tasks {
+                        guard let member = members[task.id], member.left == nil, now - member.arrived >= member.spawnDuration else { continue }
+                        webPulses += web.pulses(task.id, since: now - member.flickerAt, strength: member.boost)
+                    }
+                }
+            }
+            webs[computer.id] = web
+            // The galaxy's dust gives way to the web.
+            dust += PhoneLargeFleet.dust(center: center, scale: reach, blend: fleet.blend * (1 - web.blend), turn: spiral, now: fleet.time, settled: fleet.still,
                                          light: computer.reachable ? 1 : 0.45)
             let sky = computer.sky
             let scale = PhoneSceneRoster.ringScale * computer.share
@@ -554,9 +604,17 @@ final class PhoneSceneMotion: @unchecked Sendable {
             }
             // In the galaxy a circle round a crewmate, and a program's rings, shrink with the arm's glyphs (the captain's choice).
             let glyphPx = Glyph.px(computer: computer, programPart: false)
-            func circleScale(_ plane: Int) -> Double {
+            // In the web they close to its own circle and ring, as the desktop's circleShare and programShare.
+            func galaxyScale(_ plane: Int) -> Double {
                 PhoneLargeFleet.glyphShare(seats: arm.seats(plane), share: computer.share, glyphPx: glyphPx, blend: fleet.blend)
             }
+            let motion = PhoneCrewWeb.tuning.motion
+            func circleScale(_ plane: Int) -> Double {
+                let galaxy = galaxyScale(plane)
+                return galaxy + (motion.reviewCirclePx / CharacterCatalog.shared.dependency["radiusPx"]! - galaxy) * web.blend
+            }
+            let galaxyMoon = galaxyScale(0)
+            let moon = galaxyMoon + (motion.programRingPx / CharacterCatalog.shared.program["ringPx"]! - galaxyMoon) * web.blend
             for (id, cue) in eligible where excluded.contains(id) {
                 circles[id] = (cue, computer.share, localTime, circleScale(book.crew[cue.blocker]?.plane ?? 0))
             }
@@ -577,7 +635,6 @@ final class PhoneSceneMotion: @unchecked Sendable {
                 markPlaces[markID] = root
                 let (rootPoint, _) = place(root.orbit, around: root.center)
                 // Each running part circles its program's mark on a tilted ring, nearer when it swings in front.
-                let moon = circleScale(0)
                 for place in program.places(at: localTime) {
                     positions[place.id] = (CGPoint(x: rootPoint.x + place.x * moon, y: rootPoint.y + place.y * moon), 0.65 + place.z * moon / 512, nil)
                 }
@@ -590,11 +647,13 @@ final class PhoneSceneMotion: @unchecked Sendable {
                 }
                 marks.append(Mark(task: program.task, computerID: computer.id, center: root.center, point: rootPoint,
                                   parts: program.parts.map(\.id), rings: rings, gem: program.share,
-                                  spin: localTime * CharacterCatalog.shared.program["gemSpinRadS"]!))
+                                  spin: localTime * CharacterCatalog.shared.program["gemSpinRadS"]!, web: web.blend))
             }
             for task in computer.tasks {
                 guard let (point, depth, place) = positions[task.id] else { continue }
                 let glyphPx = Glyph.px(computer: computer, programPart: computer.programParts.contains(task.id))
+                let shrink = PhoneLargeFleet.glyphShare(seats: arm.seats(book.crew[task.id]?.plane ?? 0), share: computer.share,
+                                                        glyphPx: glyphPx, blend: fleet.blend)
                 let unknown = PhoneSceneRoster.unknown(task, computer: computer)
                 // A background wait keeps it working at an idle pace, banked, as on the desktop.
                 let wait = unknown ? nil : PhoneSceneRoster.wait(task), hot = !unknown && wait == nil && PhoneSceneRoster.working(task)
@@ -605,9 +664,9 @@ final class PhoneSceneMotion: @unchecked Sendable {
                     batch: wait == "batch" || wait == "batch-running", batchRunning: wait == "batch-running",
                     captain: task.group == .waiting ? 1 : 0, captainSince: now,
                     // In the galaxy a crewmate shrinks only once its arm fills, as on the desktop; the glide's shimmer lights it.
-                    flash: fleet.shimmer,
-                    px: glyphPx * PhoneLargeFleet.glyphShare(seats: arm.seats(book.crew[task.id]?.plane ?? 0), share: computer.share,
-                                                             glyphPx: glyphPx, blend: fleet.blend))
+                    flash: fleet.shimmer, web: web.blend, webFlash: web.flash(task.id),
+                    // The web draws its lights at the orbits' glyph: the solid opens at it under the finger.
+                    px: glyphPx * (shrink + (1 - shrink) * web.blend))
             }
         }
         markOrbits = markPlaces
@@ -742,7 +801,8 @@ final class PhoneSceneMotion: @unchecked Sendable {
         }
         let lit = Set(glyphs.filter { $0.star > 0.01 }.map(\.task.id))
         latest = Frame(glyphs: glyphs, marks: marks, packets: flying, links: links,
-                       starJoins: starJoins.filter { lit.contains($0.from) && lit.contains($0.to) }, dust: dust)
+                       starJoins: starJoins.filter { lit.contains($0.from) && lit.contains($0.to) }, dust: dust,
+                       web: webBlend > 0 ? Frame.Web(blend: webBlend, links: webLinks, pulses: webPulses) : nil)
         let drawnAt = ProcessInfo.processInfo.systemUptime
         drawn.append((drawnAt, latest))
         if let stale = drawn.firstIndex(where: { drawnAt - $0.at <= 0.5 }), stale > 0 { drawn.removeFirst(stale) }
@@ -815,6 +875,7 @@ final class PhoneSceneMotion: @unchecked Sendable {
         place.plane += (goal.plane - place.plane) * eased
         place.turn = goal.turn
         place.galaxy = goal.galaxy; place.along = goal.along; place.spiral = goal.spiral; place.reach = goal.reach
+        place.web = goal.web; place.webPlace = goal.webPlace; place.webTurn = goal.webTurn
     }
     private static func duration(_ base: Double, glyph: Glyph, home: CGPoint, from: CGPoint? = nil) -> Double {
         guard glyph.group != "home" else { return base / 1000 }

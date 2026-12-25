@@ -1374,7 +1374,8 @@
     ],
     "waiting": 4,
     "working": 6,
-    "idle": 5
+    "idle": 5,
+    "waitingAboutNoProject": 0
   },
   "shown": true,
   "lights": [

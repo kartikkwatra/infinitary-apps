@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { WebSignIns } from "../../src/core/browser/webSignIns";
+import type { CustodySlot } from "../../src/core/secrets/custody";
 import { newReference } from "../../src/core/secrets/settings";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
@@ -589,6 +590,62 @@ test("Secrets keeps site rules visible and returns keyboard focus from recovery"
     await expect(rule).toBeHidden();
     await expect(summary).toContainText(USE_WITHOUT_ASKING_LABEL);
     expect(await overflows(section)).toBe(0);
+  } finally {
+    await launched.close();
+  }
+});
+
+// Intent: outside request #1637 - after a restart with automatic login left the
+// store locked, Settings -> Secrets said so until the window was reopened, even
+// once the store was unlocked elsewhere. Data: one invented secret saved in a first
+// launch, its custody carried to a second launch on the same data folder that starts
+// locked. Completion: Secrets reads Locked, the stand-in store opens with no notice
+// to the app, as an unlock in another program sends none, and returning to the
+// window shows the secret again with no Unlock and no reopening. Prerequisites:
+// Electron and the built renderer; custody stands in. No native store or network.
+test("Secrets that opened on a locked store shows its secrets once the store is unlocked elsewhere", async () => {
+  test.setTimeout(120_000);
+  const first = await launchSecrets();
+  let slots: [CustodySlot, string][];
+  try {
+    slots = await first.app.evaluate(
+      async (_electron, input) => {
+        const fixture = (globalThis as SecretsJourneyGlobal).secretsJourney;
+        await fixture.core.services.secrets.put(input);
+        return [...fixture.custody.slots].map(
+          ([slot, bytes]) => [slot, bytes.toString("base64")] as [CustodySlot, string],
+        );
+      },
+      { label: LABEL, value: TOKEN, expectedVersion: 0, expectedRevision: null, environment: "" },
+    );
+  } finally {
+    await first.close();
+  }
+  const launched = await launchSecrets({
+    userDataDir: first.userDataDir,
+    homeDir: first.homeDir,
+    leftCustody: new Map(slots.map(([slot, bytes]) => [slot, Buffer.from(bytes, "base64")])),
+    lockedCustody: true,
+  });
+  const { app, page } = launched;
+  const section = settingsSection(page, "secrets");
+  const row = section.locator("li[data-secret-row]", { hasText: LABEL });
+  try {
+    await runFromSearch(app, page, "settings.secrets");
+    await expect(
+      section.getByText(m.settingsSecretsStorageLocked(), { exact: true }),
+    ).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await regionShot(section, test.info().outputPath("locked-at-start.png"));
+    await app.evaluate(() => {
+      (globalThis as SecretsJourneyGlobal).secretsJourney.custody.state = "open";
+    });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(row).toBeVisible();
+    await expect(section.getByText(m.settingsSecretsStorageLocked(), { exact: true })).toHaveCount(
+      0,
+    );
+    await regionShot(section, test.info().outputPath("unlocked-elsewhere.png"));
   } finally {
     await launched.close();
   }

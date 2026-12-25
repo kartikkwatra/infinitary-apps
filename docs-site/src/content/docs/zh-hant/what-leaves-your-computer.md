@@ -1,43 +1,4 @@
 ---
-source:
-  start:
-    "9562339faafa13f8"
-  "#your-work-goes-to-the-provider-you-chose":
-    "d55dc74bf411fb34"
-  "#web-searches-your-crew-makes":
-    "656d04118487165f"
-  "#pictures-your-crew-makes":
-    "1927d8d00f5b0645"
-  "#your-projects-go-where-they-live":
-    "0b427edae1f8b233"
-  "#your-other-computers-and-your-phone":
-    "e58b76ef31690fec"
-  "#a-card-you-share-as-a-link":
-    "de098abec6976c7a"
-  "#integrations-you-connect":
-    "dd7b886dec3befd4"
-  "#decision-models-you-turn-on":
-    "5207ca13856898d0"
-  "#your-companys-usage-reporting":
-    "d7ded540f0390558"
-  "#your-own-usage-reporting":
-    "20c54be22b1f0804"
-  "#your-organizations-policy-address":
-    "7ce905f7ff0efbf8"
-  "#update-checks":
-    "dc02838934dd39d1"
-  "#dictation":
-    "50cb335e9e7c664b"
-  "#calls-with-your-first-mate":
-    "7148202abd3cf1c4"
-  "#diagnostics-the-one-switch-that-sends-to-us":
-    "d43c69e1be589710"
-  "#feedback-you-send":
-    "76ea584a5bb6d80a"
-  "#a-report-you-send-from-your-phone":
-    "8b92bca7ddb2db0f"
-  "#secrets":
-    "26a4b6c8e6cbe564"
 title: 哪些東西會離開你的電腦
 description: Infinitary 會傳送什麼、傳到哪裡，以及唯一一個會傳東西給我們的開關。
 ---
@@ -201,6 +162,7 @@ Gemini 金鑰留在你電腦上的[機密](/zh-hant/secrets/)中，Infinitary �
 - 程式開啟，
 - 大副完成或未能完成一輪對話，只附上失敗的種類，
 - 第一次設定進行到哪裡，
+- 你用**建立連結**分享了一張卡片，不附上卡片或連結的任何內容，
 - 以及從你加入的 iPhone、iPad 或 Android 手機：程式開啟、完成設定、傳送訊息和回答卡片。
 
 Android 手機還會傳送船員場景穩定下來的畫質等級：完整、輕量或精簡。

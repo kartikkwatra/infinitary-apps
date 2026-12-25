@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, posix, sep, win32 } from "node:path";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { openDatabase } from "../storage/db";
@@ -129,6 +129,40 @@ describe("the folder move's rewrite of a task's folders", () => {
         repo_dir: join(from, "fleet", "site"),
         worktree_dir: join(from, "worktrees", "placed"),
         session_file: join(from, "crewmates", "placed", "sessions", "pi.jsonl"),
+      },
+    ]);
+  });
+
+  // #1550: a home moved from Windows to Linux kept its Windows paths, because the arrive matched
+  // them with this computer's separator. The old home is the other kind of computer from this one.
+  it("rewrites paths another kind of computer wrote, by that computer's separator, into this computer's form", () => {
+    const other = sep === "\\" ? posix : win32;
+    const from =
+      other === win32
+        ? "C:\\Users\\Ada\\AppData\\Roaming\\Infinitary"
+        : "/home/ada/.config/Infinitary";
+    const staged = scratchDir("infinitary-rewrite-foreign-");
+    const db = openDatabase(staged);
+    try {
+      seedTask(new TaskService({ db }), {
+        id: "here",
+        title: "Here",
+        repoDir: other.join(from, "fleet", "site"),
+        worktreeDir: other.join(from, "worktrees", "here"),
+        sessionFile: other.join(from, "crewmates", "here", "sessions", "pi.jsonl"),
+        status: "idle",
+      });
+    } finally {
+      db.close();
+    }
+    rewriteDatabases(staged, [from], staged, other.sep);
+
+    expect(readTasks(staged)).toEqual([
+      {
+        id: "here",
+        repo_dir: join(staged, "fleet", "site"),
+        worktree_dir: join(staged, "worktrees", "here"),
+        session_file: join(staged, "crewmates", "here", "sessions", "pi.jsonl"),
       },
     ]);
   });

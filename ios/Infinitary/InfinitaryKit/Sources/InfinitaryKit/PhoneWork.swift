@@ -107,6 +107,9 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
         /// who it waits on, absent when the host names no one.
         public let review: Review?
         public struct Review: Decodable, Sendable { public let state: String; public let who: String? }
+        /// A plan's critique runs while its card waits off the stack for it (the Mac's `critique`), with its model once known.
+        public let critique: Critique?
+        public struct Critique: Decodable, Sendable { public let model: String? }
     }
     /// Only the record's read carries it from a Mac with `board-rows-slim`; its Tasks rows send null.
     public let goal: String?
@@ -114,6 +117,9 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     public internal(set) var moves: [String: PhoneMove]?
     public let outcomeSummary: String?
     public let waitingCardId: String?
+    /// Its plan card away for its critique (the Mac's `awayCardId`): off the stack, though opening the task brings it
+    /// forward now. Absent from a Mac from before.
+    public let awayCardId: String?
     public let answerNoteId: String?
     public let answerSince: Double?
     public let assignee: String?
@@ -372,7 +378,8 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
 public enum PhoneRowOpening: Equatable, Sendable {
     /// This card, on Home.
     case card(String)
-    /// The card of a required step put off, which the Mac's `show-card` move puts up again.
+    /// The card of a required step put off, or a plan card away for its critique, which the Mac's `show-card` move puts
+    /// up again.
     case showCard
     case record
 }
@@ -392,6 +399,17 @@ public struct PhoneBoard: Decodable, Sendable {
     public struct Link: Decodable, Sendable { public let fromId: String; public let toId: String; public let type: String }
 
     public var leftOutDone: Int { closedLeftOut?.done.values.reduce(0) { $0 + $1.count } ?? 0 }
+
+    /// The project of each task of `ids` the board lists, from the first row of each id, in one pass over the board.
+    func projects(of ids: Set<String>) -> [String: String] {
+        guard !ids.isEmpty else { return [:] }
+        var projects: [String: String] = [:]
+        for task in tasks where ids.contains(task.id) && projects[task.id] == nil {
+            projects[task.id] = task.projectId
+            if projects.count == ids.count { break }
+        }
+        return projects
+    }
 
     /// The Mac's `applyTaskBoardDelta` keeps a board read without its closed rows so, less each row the delta brings
     /// back or takes off the whole board.
@@ -438,12 +456,18 @@ public struct PhoneBoard: Decodable, Sendable {
         if delta.seq <= seq { return self }
         guard delta.baseSeq == seq else { return nil }
         let removed = Set(delta.removed), upserted = Set(delta.upserts.map(\.id))
-        let rows = tasks.filter { !removed.contains($0.id) && !upserted.contains($0.id) } + delta.upserts
+        // A task is a few kilobytes of fields and a push comes at every task write, so the rows are copied once, into
+        // one new array sorted where it lies, rather than once more for each step.
+        var rows: [PhoneTask] = []
+        rows.reserveCapacity(tasks.count + delta.upserts.count)
+        for task in tasks where !removed.contains(task.id) && !upserted.contains(task.id) { rows.append(task) }
+        rows.append(contentsOf: delta.upserts)
+        rows.sort { $0.createdAt == $1.createdAt ? $0.id < $1.id : $0.createdAt < $1.createdAt }
         func key(_ link: Link) -> String { "\(link.fromId) \(link.toId) \(link.type)" }
         let unlinked = Set(delta.links.removed.map(key)), linked = Set(delta.links.added.map(key))
         let edges = (links ?? []).filter { !unlinked.contains(key($0)) && !linked.contains(key($0)) } + delta.links.added
         return PhoneBoard(seq: delta.seq,
-                          tasks: rows.sorted { $0.createdAt == $1.createdAt ? $0.id < $1.id : $0.createdAt < $1.createdAt },
+                          tasks: rows,
                           projects: delta.projects, links: edges.sorted { key($0) < key($1) },
                           at: delta.at ?? at, closedLeftOut: leaving(removed.union(upserted)))
     }
@@ -518,6 +542,8 @@ public struct PhoneBoard: Decodable, Sendable {
            let state = task.requiredAction?.state, state == "ready" || state == "deferred" {
             return .showCard
         }
+        // A plan card away for its critique comes forward through the same move, as the Mac's row brings it.
+        if waiting == nil, canChange, task.awayCardId != nil { return .showCard }
         func created(_ card: PhoneCard) -> Double { card.value["createdAt"].numeric ?? 0 }
         let newest = stack.reduce(nil as PhoneCard?) { newest, card in
             let later = newest.map { created(card) > created($0) } ?? true

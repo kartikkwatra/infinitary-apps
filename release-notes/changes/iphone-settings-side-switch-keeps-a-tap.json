@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "iphone-settings-side-switch-keeps-a-tap",
+      "kind": "fix",
+      "area": "settings",
+      "title": "On iPhone and iPad, a tap on This phone in Settings now always switches sides",
+      "body": "In Settings on an iPhone or iPad, a tap on This phone or First mate at the top could do nothing when your computer's cards arrived at the same moment, so the other side stayed showing. The switch now keeps every tap.",
+      "noPicture": "The tap was lost only in the moment a computer's cards arrived, which a still picture of Settings cannot show; the switch looks the same before and after.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

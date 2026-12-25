@@ -96,6 +96,8 @@ object PhoneRecord {
         val next = when {
             mark == "waiting" ->
                 if (task.waitingCardId != null || (task.requiredAction != null && task.requiredAction.state != "blocked")) Next.showCard else null
+            // A plan card away for its critique comes forward early from its record, as the Mac's `recordBarOf` says.
+            task.awayCardId != null -> Next.showCard
             mark == "starting" -> Next.starting
             !work -> null
             startable -> if (task.startNotice != null) Next.tryAgain else Next.start
@@ -462,7 +464,9 @@ object PhoneRecord {
         }
         val word = task.closedReason?.let { closeWords[it] ?: it }
             ?: if (task.status == "done") PhoneMessages.phoneRecordClosedDone() else PhoneMessages.phoneRecordClosedDropped()
-        return ClosedLine(ClosedLine.Lead.closed(word, note?.takeIf { it.isNotEmpty() }), at, null)
+        val saved = if (task.closedReason == "discarded" && bar(task)?.next == Next.startAgain) PhoneMessages.recordRestoreDiscarded() else null
+        val details = listOfNotNull(note?.takeIf { it.isNotEmpty() }, saved).joinToString(" ")
+        return ClosedLine(ClosedLine.Lead.closed(word, details.takeIf { it.isNotEmpty() }), at, null)
     }
 
     /** The captain's messages on the task besides the words that started it. */

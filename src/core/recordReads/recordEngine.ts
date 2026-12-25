@@ -1,12 +1,23 @@
 import { PlacedWorkScores } from "../routing/placedWork";
+import { selectCardSlice } from "../storage/cardSearch";
 import { CostLimitStore } from "../storage/costLimitStore";
 import type { AppDatabase } from "../storage/db";
 import { WARM_TABLE_COLUMNS, type WarmableTable } from "../storage/queryIndexes";
 import { savedWorkPage } from "../storage/savedWork";
+import { SessionTurnsReader } from "../storage/sessionTurns";
+import { TaskStore } from "../storage/taskRecords";
 import { registerTaskSearch, selectClosedTasks, selectTasks } from "../storage/taskSelection";
 import { RECORDED_USAGE_NAMES, UsageStore } from "../storage/usageStore";
 import { usageWrapped } from "../storage/usageWrapped";
 import type { RecordAnswer, RecordChild, RecordParent, RecordRead } from "./protocol";
+import { warmTaskRows } from "./warmTask";
+
+/**
+ * How much of a session file one ask reads: about 60 ms, so an ask never
+ * nears the reader's answer timeout however long the session is, and the
+ * other reads in line wait no longer than that.
+ */
+const SESSION_STEP_BYTES = 16 * 1024 * 1024;
 
 /** Owns the reader's scoring state and one committed work snapshot per incoming batch. */
 export class RecordReadEngine {
@@ -15,12 +26,15 @@ export class RecordReadEngine {
   private readonly observations = new Map<string, string>();
   private readonly usage: UsageStore;
   private readonly costLimits: CostLimitStore;
+  private readonly tasks: TaskStore;
+  private readonly sessionTurns = new SessionTurnsReader(SESSION_STEP_BYTES);
   private tookUp = false;
 
   constructor(private readonly db: AppDatabase) {
     registerTaskSearch(db);
     this.usage = new UsageStore(db, { folds: false });
     this.costLimits = new CostLimitStore(db);
+    this.tasks = new TaskStore(db);
     this.scores = new PlacedWorkScores(db, {
       getAllowancePrices: () => ({ ...this.prices }),
       setAllowancePrices: (next) => {
@@ -77,6 +91,8 @@ export class RecordReadEngine {
         return selectTasks(this.db, request.input);
       case "closed":
         return selectClosedTasks(this.db, request.input);
+      case "cards":
+        return selectCardSlice(this.db, request.input);
       case "placed":
         return {
           data: data
@@ -101,8 +117,15 @@ export class RecordReadEngine {
         });
       case "costLimitRecent":
         return this.costLimits.recent(request.input.limitUsd, request.input.since);
+      case "windowUsage":
+        return this.usage.windowUsage(request.input);
       case "savedWork":
         return savedWorkPage(this.db, request.input.after, request.input.limit);
+      case "sessionTurns":
+        return this.sessionTurns.read(request.input.path);
+      case "warmTask":
+        warmTaskRows(this.db, this.tasks, request.input.taskId);
+        return { warmed: true };
       case "warmTable":
         return warmTableChunk(
           this.db,

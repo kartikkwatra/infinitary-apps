@@ -23,7 +23,7 @@ extension PhoneJourney {
 
         let ask = app.alerts["Get a notification for each card?"]
         XCTAssertTrue(ask.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(ask.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "cannot read it")).firstMatch.exists,
+        XCTAssertTrue(ask.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "end-to-end encrypted")).firstMatch.exists,
                       ask.debugDescription)
         picture("push-ask")
         tapOnPhone(ask.buttons["Turn on"].firstMatch, repeatDiscarded: false)

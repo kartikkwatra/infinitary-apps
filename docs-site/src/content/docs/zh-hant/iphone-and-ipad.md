@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone 和 iPad
 description: 在 App Store 取得 iPhone 和 iPad 版 Infinitary，然後加入你的電腦來讀卡片、傳訊息。
 ---
@@ -73,7 +32,7 @@ iPhone 和 iPad 上的 Infinitary 會顯示你電腦上的大副。
 
 這個條碼只能用一次，效期十分鐘。
 如果不允許使用相機，就改為貼上連結。
-**用位址加入** 使用你平常以 SSH 連到電腦時用的位址，例如 `you@studio.local`，前提是那台電腦開啟了「遠端登入」。
+**用位址加入** 適用於 Mac 或 Linux 電腦：使用你平常以 SSH 連到那台電腦時用的位址，例如 `you@desktop.local`，前提是 Mac 開啟了「遠端登入」，或 Linux 開啟了 SSH 伺服器。
 
 你的手機和電腦需要在同一個網路上：同一個 Wi-Fi，或你外出時同一個私人網路。
 只加入你自己的電腦。
@@ -242,6 +201,7 @@ Infinitary 會在「捷徑」App 中加入三個動作，你也可以透過 Siri
 在大副搬到另一台電腦之前，手機也會像你的其他裝置一樣，檢查能否連到那台電腦。
 
 開啟通知後，即使手機上的 Infinitary 已關閉，手機也會為每張新卡片顯示一則通知。
+通知經過端對端加密，只有你的手機能讀取：Infinitary Labs 和 Apple 只能知道有通知送達，永遠看不到內容。
 你的手機只依它自己的通知設定提醒：電腦設定裡的 **大副需要我時通知我** 只管你的電腦。
 當你在顯示大副的電腦前時，手機保持安靜；期間到來的卡片會在你離開後送達手機：五分鐘沒有使用鍵盤或滑鼠，或螢幕一鎖定即算離開。你已在電腦上看過的卡片不會送達。
 保留多台電腦時，每台電腦都會送出自己的通知，通知會標出它來自哪台電腦；點一下通知就會顯示那台電腦並打開卡片。

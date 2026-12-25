@@ -17,6 +17,7 @@ import {
   builtOnBatch,
   declarationsOf,
   mainTold,
+  mergedWith,
   practiceStands,
   rebuildStands,
   rebuildTold,
@@ -322,8 +323,6 @@ export class BatchRebuilds {
     if (!eligible) return;
     const { open, told, candidate, approval } = eligible;
     const options = this.host.options;
-    const mergedWith = (current: BatchRecord, taskId: string) =>
-      current.receipts.find((entry) => entry.taskId === taskId)?.head ?? options.merged?.(taskId);
     const facts = (current: BatchRecord) => {
       const parent =
         candidate?.after && current.open?.members.find((entry) => entry.taskId === candidate.after);
@@ -332,7 +331,9 @@ export class BatchRebuilds {
         merged: candidate?.after ? options.merged?.(candidate.after) : undefined,
         mergedBase: candidate ? options.mergedBase?.(candidate) : undefined,
         unmergedBase: candidate ? options.unmergedBase?.(candidate) : undefined,
-        carriers: candidate?.onBatch?.members.map(({ taskId }) => mergedWith(current, taskId)),
+        carriers: candidate?.onBatch?.members.map(({ taskId }) =>
+          mergedWith(current, taskId, options.merged),
+        ),
       };
     };
     const before = facts(record);
@@ -407,7 +408,7 @@ export class BatchRebuilds {
             merged: () => before.merged,
             mergedBase: () => before.mergedBase,
             unmergedBase: () => before.unmergedBase,
-            mergedWith: (taskId) => mergedWith(record, taskId),
+            mergedWith: (taskId) => mergedWith(record, taskId, options.merged),
             ...(record.regenerated !== undefined ? { regenerates: true } : {}),
           }).catch(() => undefined)
         : undefined;

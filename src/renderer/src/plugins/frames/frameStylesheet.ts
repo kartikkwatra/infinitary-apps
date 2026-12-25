@@ -67,8 +67,14 @@ export const FRAME_BASE_STYLE = `
   /* The lit quote: the one passage a card asks the reader to notice, such as the captain's own
      message on the app's unanswered-message notice, with an optional micro label above it. */
   blockquote.inf-lit {
-    padding: var(--space-2) var(--space-3); border-inline-start: 2px solid var(--accent);
-    background: var(--accent-dim); border-radius: var(--radius-s); color: var(--fg-1);
+    position: relative; padding: var(--space-2) var(--space-3); padding-inline-start: calc(var(--space-3) + 2px);
+    border: 0; background: var(--accent-dim); border-radius: var(--radius-s); color: var(--fg-1);
+  }
+  /* An accent edge on a rounded box is a straight bar that stops a corner's radius short of each
+     end, so the corners never bend it (design skill readme, "Accent edges"). */
+  blockquote.inf-lit::before {
+    content: ""; position: absolute; inset-block: var(--radius-s); inset-inline-start: 0; width: 2px;
+    background: var(--accent);
   }
   .inf-quote-k { display: block; font-size: var(--text-xs); color: var(--fg-3); letter-spacing: var(--tracking-label); text-transform: uppercase; margin-bottom: 2px; }
   /* Old and new wording of one passage (src/shared/wordingMarks.ts): side by side while each
@@ -397,6 +403,8 @@ export const FRAME_BASE_STYLE = `
   .inf-plan-parts .inf-plan-careful { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--fg-2); }
   .inf-plan-parts .inf-plan-careful-why { padding-inline-start: calc(13px + var(--space-2)); color: var(--fg-3); }
   .inf-fact-dot { vertical-align: -1px; margin-inline-end: var(--space-1); }
+  /* A plan card's Critique line (critiqueLine), the body's last line, just above its reply field and buttons. */
+  .inf-plan-critique { max-width: none; margin: var(--space-4) 0 0; padding-block-start: var(--space-2); border-block-start: 1px solid var(--line-1); font-size: var(--text-sm); color: var(--fg-2); }
   /* The rounds a cap counts, after a cell's words (factRoundsSvg), and the word held once the cap stands. */
   .inf-fact-rounds { vertical-align: -1px; margin-inline-start: var(--space-2); }
   .inf-fact-held { color: var(--danger); margin-inline-start: var(--space-1); }
@@ -418,9 +426,15 @@ export const FRAME_BASE_STYLE = `
      comes; an unticked row loses its bar and is struck through, and a tally under the
      rows counts the ticked ones as boxes change. */
   .inf-asks { list-style: none; margin: var(--space-3) 0; padding: 0; counter-reset: inf-runs inf-out inf-all; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
-  .inf-ask { counter-increment: inf-runs inf-all; margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-inline-start: 3px solid var(--ok); border-radius: var(--radius-m); background: var(--bg-1); transition: opacity var(--dur-med) ease, border-color var(--dur-med) ease; }
-  .inf-ask:has(input:not(:checked)) { counter-increment: inf-out inf-all; border-inline-start-color: var(--line-2); background: transparent; }
-  .inf-ask-removes { border-inline-start-color: var(--warn); }
+  .inf-ask { --inf-ask-edge: var(--ok); position: relative; counter-increment: inf-runs inf-all; margin: 0; padding: var(--space-2) var(--space-3); padding-inline-start: calc(var(--space-3) + 2px); border: 1px solid var(--line-1); border-radius: var(--radius-m); background: var(--bg-1); transition: opacity var(--dur-med) ease; }
+  /* The row's 3px edge lies over its hairline along the straight part of its leading side and stops where
+     the corners begin, so it never bends (design skill readme, "Accent edges"). */
+  .inf-ask::before, .inf-build::before {
+    content: ""; position: absolute; inset-block: calc(var(--radius-m) - 1px); inset-inline-start: -1px; width: 3px;
+    background: var(--inf-ask-edge); transition: background-color var(--dur-med) ease;
+  }
+  .inf-ask:has(input:not(:checked)) { --inf-ask-edge: var(--line-2); counter-increment: inf-out inf-all; background: transparent; }
+  .inf-ask-removes { --inf-ask-edge: var(--warn); }
   .inf-ask-removes .inf-ask-name { color: var(--warn); }
   /* A grid, not a one-line flex row: the joined tag and the Allow box cannot shrink, so beside them on one line
      the request took the whole shortfall and drew one character per line on a phone. The tag sits under the
@@ -461,7 +475,7 @@ export const FRAME_BASE_STYLE = `
   .inf-asks-tally::before { content: counter(inf-runs) attr(data-of) counter(inf-all) attr(data-ticked); white-space: pre; }
   /* A reader's Build row: the task it would file from an open issue, its brief whole and
      one choice of when to start it, outside the tally since it has no tick. */
-  .inf-build { margin: 0; padding: var(--space-2) var(--space-3); border: 1px solid var(--line-1); border-inline-start: 3px solid var(--accent); border-radius: var(--radius-m); background: var(--bg-1); }
+  .inf-build { --inf-ask-edge: var(--accent); position: relative; margin: 0; padding: var(--space-2) var(--space-3); padding-inline-start: calc(var(--space-3) + 2px); border: 1px solid var(--line-1); border-radius: var(--radius-m); background: var(--bg-1); }
   .inf-build-facts { margin: var(--space-1) 0 0; font-size: var(--text-sm); color: var(--fg-2); }
   .inf-build-choice { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; }
   .inf-build-choice legend { font-size: var(--text-sm); }
@@ -662,6 +676,9 @@ export const FRAME_BASE_STYLE = `
     border-radius: var(--radius-m); padding: var(--space-1) var(--space-3); cursor: pointer;
     transition: background var(--dur-fast) var(--ease-out);
   }
+  /* A tab takes no corners from the button above: an author's underline under its words
+     would bend up at both ends (design skill readme, "Accent edges"). */
+  [role="tab"] { border-radius: 0; }
   /* A disabled button, such as one in a past card's body, dims as the
      card's disabled footer buttons do and takes no hover. :where keeps the
      hover rule's specificity, so an author's own hover still wins. */

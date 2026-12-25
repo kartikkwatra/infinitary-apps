@@ -385,7 +385,7 @@ fun MessageBox(
                         overflow = TextOverflow.Ellipsis)
                     BasicTextField(
                         state = field,
-                        textStyle = PhoneFonts.body.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
+                        textStyle = PhoneFonts.body.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
                         lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = if (onTop) 4 else 1, maxHeightInLines = if (short) 2 else 6),
                         decorator = LinesCentered,
                         // A computer that lets the phone only read takes words alone, so there a copied picture offers no Paste.
@@ -412,7 +412,7 @@ fun MessageBox(
             }
             if (onCall.on && !onItsSide) PhoneCallRow(session.call)
         }
-        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, call) }
+        onCall.problem?.let { PhoneCallNotice(it, session.mac.collectAsState().value.name, call, session.call::dismissProblem) }
         val line = when {
             loading -> PhoneMessages.`phoneComposerAddingPhotos`()
             problem != null -> problem
@@ -563,7 +563,7 @@ private fun Round(
                             sending -> PhoneMessages.`phoneCommonSendingEllipsis`()
                             else -> PhoneMessages.`phoneComposerWorking`()
                         },
-                        style = PhoneFonts.subheadline,
+                        style = PhoneFonts.subheadline.ownDirectionFromLeading(),
                         color = when { reply?.problem == true -> palette.danger; reply != null -> palette.secondary; else -> palette.muted },
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.then(reports).testTag(if (sending && reply == null) "last-turn-sending" else "$tag-reply"),
@@ -590,7 +590,7 @@ private fun CardRound(round: PhoneConversationRound, card: PhoneConversationRoun
             Row(Modifier.heightIn(min = 28.dp).testTag("$tag-card"), verticalAlignment = Alignment.CenterVertically) {
                 Icon(PhoneIcons.card, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.size(6.dp))
-                Text(card.title, style = PhoneFonts.subheadline, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(card.title, style = PhoneFonts.subheadline.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Bubble(round, tag)
         }
@@ -651,7 +651,7 @@ private fun Bubble(round: PhoneConversationRound, tag: String, open: (() -> Unit
         if (round.spoken) PhoneSpokenMark()
         Text(
             if (round.kind == PhoneConversationRound.Kind.choice) PhoneMessages.`shellConversationChose`(`label` = round.cue) else round.cue,
-            style = PhoneFonts.subheadline.copy(textDecoration = if (struck) TextDecoration.LineThrough else null),
+            style = PhoneFonts.subheadline.copy(textDecoration = if (struck) TextDecoration.LineThrough else null).ownDirectionFromLeading(),
             color = if (struck) palette.muted else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.testTag("$tag-you"),
         )

@@ -116,7 +116,12 @@ const LEVEL_WORDS = {
 
 /** A level choice as its line names it: On demand for a premium ask, else its level. */
 export function levelPart(choice: Choice): SaidPart {
-  return saidPart(LEVEL_WORDS[choice.premium_ask ? "premium" : (choice.level_ask ?? "medium")]);
+  return slotPart(choice.premium_ask ? "premium" : (choice.level_ask ?? "medium"));
+}
+
+/** A Difficulty level by its name in Settings. */
+export function slotPart(slot: Slot): SaidPart {
+  return saidPart(LEVEL_WORDS[slot]);
 }
 
 /**

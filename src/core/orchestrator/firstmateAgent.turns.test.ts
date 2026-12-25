@@ -303,11 +303,14 @@ describe("FirstmateAgent", () => {
   });
 
   // INF-2186, captain's 952 ms moveRefusal/describeStatus board sample.
+  // The rows are questions: a never-started work row's refusal points at its
+  // Runs on and names no status, so it never reaches describeStatus.
   it("derives bulk move eligibility without formatting a refusal for each row", async () => {
     const f = setup({
       seedTasks: Array.from({ length: 40 }, (_, index) => ({
         id: `queued-${index}`,
         title: `Planned work ${index}`,
+        kind: "question" as const,
         status: "queued" as const,
       })),
     });
@@ -969,7 +972,7 @@ describe("FirstmateAgent", () => {
     const turn = session.prompts[0] as string;
     const asked = supervisor.cards.thread(card?.id ?? "").messages[0]?.id;
     expect(decodeContext(turn).about).toBe(
-      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer`,
+      `about: card ${card?.id} (decision) "Pick one" - the captain replied in its thread as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when your reads leave its question open, start the read that settles it first (a steer's response_context names this card and message), and that reply says what you started; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer; when their words ask to see this card later, however put, pass puts_off with that reply naming the moment: the same card comes back then, so never promise to raise it yourself`,
     );
     expect(turn).not.toContain("maybe on screen");
     expect(turn).toContain("[user]\nthe second option is wrong");
@@ -1258,6 +1261,23 @@ describe("FirstmateAgent", () => {
     expect(turn).not.toContain("secret markup");
     expect(turn).not.toContain("<div");
     expect(turn.split("[user]\n")[1]).toBe("looks good");
+  });
+
+  // INF-16969, the captain's pick on INF-16680's review: a card with its own
+  // style sheet keeps its excerpt, its sheet left out.
+  it("quotes a styled card's excerpt on the maybe-card line without its style sheet", async () => {
+    const { agent, session, supervisor } = setup();
+    supervisor.addFirstmateCard({
+      title: "Soil sensor",
+      body: "<style>.sync{display:grid;gap:4px 12px}</style><p>It syncs 8 times a day.</p>",
+      actions: [],
+    });
+    const card = supervisor.cards.snapshot()[0];
+    await agent.converse({ text: "looks good", visibleCardId: card?.id });
+    const turn = session.prompts[0] as string;
+    expect(decodeContext(turn).visible_card_hint).toBe(
+      `maybe on screen, a hint only, not necessarily the topic: card ${card?.id} (note) "Soil sensor": <p>It syncs 8 times a day.</p>`,
+    );
   });
 
   it("broadcasts user_turn when steering a busy session", async () => {

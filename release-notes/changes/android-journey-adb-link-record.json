@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-journey-adb-link-record",
+      "reason": "The Android check's journey runner now follows the emulator's adb link while each journey runs, and a journey whose link dropped or whose test run ended early keeps the emulator's whole log, the adb server's log and the link's states beside its results, with the drop named in the job's failure lines; CI only, nothing in the app changes."
+    }
+  ]
+}

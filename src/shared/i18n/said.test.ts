@@ -10,6 +10,7 @@ import {
   saidList,
   saidMark,
   saidPart,
+  saidTally,
   wordedLine,
   wordSaid,
   wordSaidBody,
@@ -80,6 +81,30 @@ describe("a saved fact", () => {
     };
     setCurrentLanguage("de");
     expect(wordedLine(line)).toBe("Saved English");
+  });
+
+  // INF-15287: a checks reading's tally is worded item by item, so a tally
+  // this catalog cannot word whole keeps the English saved beside it.
+  it("shows its saved English when its tally names a message this catalog cannot word, or nothing", () => {
+    const tallied = (tally: ReturnType<typeof saidTally>) => ({
+      text: "Checks: 3 passed · 1 queued.",
+      said: said("recordChecksRead", { tally }),
+    });
+    setCurrentLanguage("de");
+    expect(
+      wordedLine(
+        tallied(
+          saidTally([
+            saidPart("taskChecksPassedCount", { count: 3 }),
+            { m: "taskChecksQueuedCount", a: { count: 1 } },
+          ]),
+        ),
+      ),
+    ).toBe("Checks: 3 passed · 1 queued.");
+    expect(wordedLine(tallied(saidTally([])))).toBe("Checks: 3 passed · 1 queued.");
+    expect(wordedLine(tallied(saidTally([saidPart("taskChecksPassedCount", { count: 3 })])))).toBe(
+      "Überprüfungen: 3 erfolgreich.",
+    );
   });
 });
 

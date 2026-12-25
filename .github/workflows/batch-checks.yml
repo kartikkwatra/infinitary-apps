@@ -39,10 +39,12 @@ name: Batch checks
 # batch is judged by its own checks, unwatched.
 #
 # Before any of that, its first job regenerates the phone's generated files,
-# the app parts list and the published contract on the batch's version; when they changed, it pushes them as one commit,
+# the app parts list, the published contract, the seats' call templates list
+# the order of new migrations and the review fingerprints on the batch's version,
+# and fails when a migration on main would move; when they changed, it pushes them as one commit,
 # every check here skips, and the app's push of that commit starts this
 # check again on it (scripts/batch-regenerate.ts). The same job then runs the
-# language checks (scripts/languages-check.sh), and when they fail every
+# language and review records checks (scripts/languages-check.sh), and when they fail every
 # other job skips, so the batch ends failed before any lane starts.
 #
 # Its jobs lead with the trigger its caller names, Merge batch
@@ -67,11 +69,13 @@ permissions:
   actions: read
 
 jobs:
-  # The phone's generated files, the app parts list and the published contract
-  # (docs/contract.json), regenerated on the
-  # batch's version before any check runs (the captain's pick in the daily
-  # velocity review, INF-6259's weekly audit for the parts list, and the velocity review of
-  # 2026-11-24 for the contract, which held batch #61 once): each
+  # The phone's generated files, the app parts list, the published contract
+  # (docs/contract.json), the seats' call templates list, the order of new
+  # migrations and the review fingerprints, regenerated on the batch's version
+  # before any check runs (the captain's pick in the daily
+  # velocity review, INF-6259's weekly audit for the parts list, the velocity review of
+  # 2026-11-24 for the contract, which held batch #61 once, and INF-16913's for
+  # the templates list, which held batch #2550): each
   # change regenerated them from its own base, so changes combined here can
   # leave one out of step with the sources they changed together. When the
   # generators change files, the job after this one pushes them as one
@@ -88,10 +92,15 @@ jobs:
     outputs:
       changed: ${{ steps.regenerate.outputs.changed }}
     steps:
+      # The review fingerprints' generator reads each changed text as it was
+      # where the batch left main, so this checkout keeps the history, and
+      # downloads an older file's contents only when a step reads it.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ inputs.head }}
           persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
       - uses: ./.github/actions/pnpm
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
@@ -103,10 +112,30 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      # The migration order is written and checked against main's newest
+      # (docs/testing.md, "The migration order"). The token rides this fetch
+      # alone, never the saved config. No depth limit: a shallow fetch cuts the
+      # history at main, and the review fingerprints' generator would then find
+      # no version where the batch left it.
+      - name: Fetch main for the migration order
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          for try in 1 2 3; do
+            git fetch --no-tags origin refs/heads/main && break
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 10))
+          done
+          echo "RELEASED_MIGRATIONS_AT=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_ENV"
       - id: regenerate
         run: node scripts/batch-regenerate.ts --out "$RUNNER_TEMP/regenerated"
-      # The catalog, Keyboard page and docs site language checks, on the
-      # regenerated files, so a batch whose changes together leave a word,
+      - name: Check that no migration on main moves
+        run: node scripts/migration-order.ts
+      # The catalog, Keyboard page, docs site language and review records
+      # checks, on the regenerated files, so a batch whose changes together leave a word,
       # a page or a phone message file out of step in a language fails here
       # within minutes and no lane starts; in the code checks alone such a
       # failure came a few minutes in while every lane ran on until the stop.
@@ -221,6 +250,7 @@ jobs:
       native_runner: *batch-mac
       project_mac_runner: &batch-project-mac ${{ fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || '' }}
       confirm: true
+      live_catalog: warn
 
   read-mac-retry:
     needs: sweep
@@ -278,6 +308,7 @@ jobs:
       mac_runner: *batch-mac
       native_runner: *batch-mac
       project_mac_runner: *batch-project-mac
+      live_catalog: warn
       lanes: ${{ needs.read-mac-retry.outputs.lanes }}
 
   # The critical path (INF-2507; docs/testing.md, "The critical path") on the

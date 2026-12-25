@@ -65,6 +65,7 @@ import { stagePluginTrees } from "../session/stagedPlugins";
 import { claimStagingFolder } from "../session/stagingFolders";
 import { createWebSearchTool, runCodexSearch, servesCodexSearch } from "./codexSearch";
 import { PI_CONTROL_PROFILE } from "./controlProfile";
+import { type PersistentState, persistentRuntime } from "./crewPersistent";
 import { speedRuntime } from "./crewSpeed";
 import { withoutCompactedThinking } from "./customCompactedThinking";
 import { customCompaction } from "./customCompaction";
@@ -81,7 +82,6 @@ import {
   holdingRecoverableAttempt,
   isFailedTurnEnd,
   rewriteTimedOutTurn,
-  stripFailedThinking,
 } from "./failedTurns";
 import { fencedPiReadTools } from "./fencedTools";
 import { inputTokens, LOCAL_CONTEXT_RESERVE, localInputFits } from "./ollamaStream";
@@ -95,6 +95,7 @@ import {
 import { gatePiCalls } from "./piGate";
 import { createCrewmateResourceLoader } from "./piResourceLoader";
 import { observeRequests, retentionLifetimeMs, sentRetention } from "./requestObserver";
+import { ServedPrefix } from "./servedPrefix";
 import { type QueuedMessage, steeringQueue } from "./steeringQueue";
 import {
   guardSummaries,
@@ -145,6 +146,11 @@ export type PiSessionDeps = {
     accountId: string | undefined,
     modelId: string,
   ) => readonly CrewSpeed[] | undefined | Promise<readonly CrewSpeed[] | undefined>;
+  /** Whether an account's own list here names Persistent for a model now (`ServedModels.persistent`). */
+  persistentOffered?: (
+    accountId: string | undefined,
+    modelId: string,
+  ) => boolean | Promise<boolean>;
   /** Keeps what a reply to a faster crew request served, where replies are the provider's availability. */
   onServedSpeed?: (accountId: string, modelId: string, speed: CrewSpeed) => void;
   /**
@@ -429,8 +435,10 @@ class PiRollingSession implements ModelSession {
     message: object;
     textSha256: string;
     parentEntryId: string | null;
-    prefix?: { messageCount: number; sha256: string };
+    /** The prompt's own: the messages it was appended to, fingerprinted when read. */
+    prefix?: readonly object[];
   }> = [];
+  private readonly servedPrefix = new ServedPrefix();
   private servedPromptPending = false;
   /** The order of the prompt open now, and of each steer queued into it not yet served, oldest first. */
   private promptOrder: string | undefined;
@@ -477,6 +485,8 @@ class PiRollingSession implements ModelSession {
       instructions: { current: ServedInstructions | undefined };
       /** What a coding session opened at on its spec's model. */
       reasoning?: Reasoning;
+      /** What a crew session's Persistent requests last went at (`persistentRuntime`). */
+      persistent?: { state: PersistentState; opens: boolean };
       /** A coding session's shell commands, which its bash runner shares (`openCoding`). */
       shellCalls?: ShellCalls;
       /** The runtime's summary guard; a local session has none (`guardSummaries`). */
@@ -485,7 +495,7 @@ class PiRollingSession implements ModelSession {
       requestCut?: string;
     },
   ) {
-    if (options.stripFailed) stripFailedThinking(session.messages);
+    if (options.stripFailed) this.servedPrefix.stripFailedThinking(session.messages);
     this.unsubscribeTracking = session.subscribe((event) => this.onPiEvent(event));
     // Pi polls for steers after preparing its next request (where it folds
     // before the next response) only when it holds none already, so an input
@@ -611,7 +621,7 @@ class PiRollingSession implements ModelSession {
         );
       }
       if (this.options.stripFailed && (this.failure !== undefined || isFailedTurnEnd(event))) {
-        stripFailedThinking(this.session.messages);
+        this.servedPrefix.stripFailedThinking(this.session.messages);
       }
     });
     return () => {
@@ -847,7 +857,11 @@ class PiRollingSession implements ModelSession {
   }
 
   reasoning(): Reasoning | undefined {
-    return this.options.reasoning;
+    const reasoning = this.options.reasoning;
+    const persistent = this.options.persistent;
+    if (reasoning?.level !== "max" || !persistent) return reasoning;
+    const sent = persistent.state.sent ?? (persistent.opens ? "persistent" : "max");
+    return sent === "persistent" ? { ...reasoning, persistent: true } : reasoning;
   }
 
   async steer(text: string, images?: SessionImage[], order?: string): Promise<void> {
@@ -919,7 +933,9 @@ class PiRollingSession implements ModelSession {
       entryId: locate(item.message),
       parentEntryId: item.parentEntryId,
     });
-    const prompt = first?.prefix ? { ...asServed(first), prefix: first.prefix } : null;
+    const prompt = first?.prefix
+      ? { ...asServed(first), prefix: this.servedPrefix.fingerprint(first.prefix) }
+      : null;
     const steers = (prompt ? rest : this.served).map(asServed);
     return { sessionFile: this.session.sessionFile ?? null, prompt, steers };
   }
@@ -1016,6 +1032,7 @@ class PiRollingSession implements ModelSession {
       .then(async () => {
         await Promise.all(this.promptFinishes);
         this.unsubscribeTracking();
+        this.servedPrefix.release();
         this.options.shellCalls?.close();
         this.session.dispose();
         this.markClosed();
@@ -1161,9 +1178,7 @@ class PiRollingSession implements ModelSession {
     };
     if (this.servedPromptPending) {
       this.servedPromptPending = false;
-      const live = this.session.messages;
-      const prefix = live.at(-1) === message ? live.slice(0, -1) : live;
-      item.prefix = { messageCount: prefix.length, sha256: sha256(JSON.stringify(prefix)) };
+      item.prefix = this.servedPrefix.take(this.session.messages, message);
     }
     const order = item.prefix ? this.promptOrder : this.takeSteerOrder(item.textSha256);
     this.served.push(item);
@@ -1518,6 +1533,7 @@ async function openCoding(
   binding: Extract<SessionSpec["binding"], { backend: "pi" }>,
   staged: string | undefined,
   ownTools: readonly ToolDefinition[] = [],
+  persistent?: PersistentState,
 ): Promise<ModelSession> {
   const request = spec.bounds?.request;
   const sessionFile = record.resume?.backend === "pi" ? record.resume.sessionFile : undefined;
@@ -1654,6 +1670,9 @@ async function openCoding(
     stamp: record.stamp,
     instructions: { current: undefined },
     ...(reasoning ? { reasoning } : {}),
+    ...(persistent
+      ? { persistent: { state: persistent, opens: spec.persistent?.opens === true } }
+      : {}),
     shellCalls,
   });
 }
@@ -1695,17 +1714,21 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
               ),
             ]
           : [];
+      const persistent: PersistentState | undefined = spec.persistent ? {} : undefined;
       if (originalBinding.backend === "pi") {
+        const fast = speedRuntime(
+          originalBinding.runtime,
+          spec,
+          deps.speedCapabilities ?? (() => undefined),
+          deps.onServedSpeed,
+        );
         spec = {
           ...spec,
           binding: {
             ...originalBinding,
-            runtime: speedRuntime(
-              originalBinding.runtime,
-              spec,
-              deps.speedCapabilities ?? (() => undefined),
-              deps.onServedSpeed,
-            ),
+            runtime: persistent
+              ? persistentRuntime(fast, spec, persistent, deps.persistentOffered ?? (() => false))
+              : fast,
           },
         };
       }
@@ -1736,6 +1759,7 @@ export function createPiSessionFactory(deps: PiSessionDeps): SessionFactory {
             binding,
             staging?.dir,
             searchTools,
+            persistent,
           );
           if (staging) void session.closed().then(staging.release, staging.release);
           return session;

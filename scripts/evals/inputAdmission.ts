@@ -36,6 +36,7 @@ export const INPUT_WINDOWS: Readonly<Record<string, number>> = {
 export type RefusalReason =
   /** Admitting it could take the run's input past its ceiling. */
   | "ceiling"
+  | "request-ceiling"
   /** An earlier request was refused, so the run is over. */
   | "closed"
   /** The request names a model with no known input window. */
@@ -210,6 +211,8 @@ export class InputAdmission {
   }
 }
 
+export type AnswerMeter = { model?: string; output?: number; cacheWrite5m?: number; cacheWrite1h?: number };
+
 /**
  * What a Messages answer says the request read: the JSON body's `usage`, or for a stream the
  * last value each field took across `message_start` and `message_delta`. When `usage.iterations`
@@ -217,12 +220,14 @@ export class InputAdmission {
  * figures cover only the attempt that answered. Also returns the message id the transcript keeps,
  * so a harness can match every transcript entry to a request the gate saw.
  */
-export function readAnswer(text: string, stream: boolean): { usage?: InputUsage; messageId?: string } {
+export function readAnswer(text: string, stream: boolean, measure = false): { usage?: InputUsage; messageId?: string; meter?: AnswerMeter } {
   const usages: Record<string, unknown>[] = [];
   let messageId: string | undefined;
+  let model: string | undefined;
   const take = (message: unknown) => {
     if (!isRecord(message)) return;
     if (typeof message.id === "string") messageId ??= message.id;
+    if (typeof message.model === "string") model ??= message.model;
     if (isRecord(message.usage)) usages.push(message.usage);
   };
   if (stream) {
@@ -259,7 +264,32 @@ export function readAnswer(text: string, stream: boolean): { usage?: InputUsage;
       cacheWrite: read.cacheWrite ?? usage?.cacheWrite ?? 0,
     };
   }
-  return { ...(usage ? { usage } : {}), ...(messageId ? { messageId } : {}) };
+  const meter: AnswerMeter = {};
+  if (measure) {
+    if (model) meter.model = model;
+    const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+    const output = (row: Record<string, unknown>) => count(row.output_tokens);
+    const cache = (key: string) => (row: Record<string, unknown>) => {
+      if (row.cache_creation_input_tokens === 0) return 0;
+      return isRecord(row.cache_creation) ? count(row.cache_creation[key]) : undefined;
+    };
+    for (const [key, get] of [
+      ["output", output], ["cacheWrite5m", cache("ephemeral_5m_input_tokens")], ["cacheWrite1h", cache("ephemeral_1h_input_tokens")],
+    ] as const) {
+      for (const row of usages) {
+        const values = Array.isArray(row.iterations) && row.iterations.length
+          ? row.iterations.map((each) => isRecord(each) ? get(each) : undefined) : [get(row)];
+        if (values.every((value) => value !== undefined)) meter[key] = values.reduce<number>((sum, value) => sum + value!, 0);
+        else if (Array.isArray(row.iterations) && row.iterations.length) delete meter[key];
+      }
+    }
+    if (usage && meter.cacheWrite5m !== undefined && meter.cacheWrite1h !== undefined &&
+      meter.cacheWrite5m + meter.cacheWrite1h !== usage.cacheWrite) {
+      delete meter.cacheWrite5m;
+      delete meter.cacheWrite1h;
+    }
+  }
+  return { ...(usage ? { usage } : {}), ...(messageId ? { messageId } : {}), ...(measure ? { meter } : {}) };
 }
 
 type Fields = { fresh: string; cacheRead: string; cacheWrite: string };

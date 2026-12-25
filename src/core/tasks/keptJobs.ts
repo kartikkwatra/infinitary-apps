@@ -7,7 +7,8 @@ import { keptRoot } from "./taskStops";
 
 /**
  * The home's record of the jobs the captain asked to keep running, which a
- * merged or answered close left running (docs/leftover-programs.md, "A job
+ * merged or answered close left running, or a still-open task's move off a
+ * computer left running until its own close (docs/leftover-programs.md, "A job
  * the captain asked to keep"; INF-4381's approved plan, direction A): one
  * entry per job, naming the computer and account it runs as, its label,
  * the commands that check and remove it, its kept folder, the task that
@@ -33,6 +34,12 @@ export const keptJobSchema = z.object({
   checked: keptCheckSchema.optional(),
   /** How its last remove went when it did not finish, which keeps it listed. */
   removeFailed: keptRemoveFailedSchema.optional(),
+  /**
+   * Kept when its task left that computer while still open, as a move off it
+   * does: the task's own close decides it as it decides the keeps the task
+   * holds then (`untilClose`, `settle`).
+   */
+  untilClose: z.literal(true).optional(),
 });
 export type KeptJob = z.infer<typeof keptJobSchema>;
 
@@ -62,11 +69,12 @@ export class KeptJobs {
   /**
    * Records the jobs one close kept. A close order answered again carries
    * the same jobs, so a job already recorded on that computer, by its kept
-   * folder, is not recorded twice.
+   * folder, is not recorded twice. `untilClose` when the task is still open
+   * and its own close decides them.
    */
   record(
     jobs: NonNullable<LeftoversReport["kept"]>,
-    from: { computer: string | null; task: string; key: string },
+    from: { computer: string | null; task: string; key: string; untilClose?: true },
   ): KeptJob[] {
     if (jobs.length === 0) return [];
     const known = this.list();
@@ -87,6 +95,7 @@ export class KeptJobs {
           task: from.task,
           key: from.key,
           at,
+          ...(from.untilClose ? { untilClose: true as const } : {}),
         }),
       );
     if (added.length === 0) return [];
@@ -112,6 +121,34 @@ export class KeptJobs {
     jobs[at] = next;
     this.write(jobs);
     return next;
+  }
+
+  /** The task's jobs whose keeping its own close still decides, oldest first. */
+  untilClose(task: string): KeptJob[] {
+    return this.list().filter((job) => job.task === task && job.untilClose);
+  }
+
+  /**
+   * A task's close decided these jobs `untilClose` kept, matched by computer
+   * and kept folder: they stay as any kept job does, or, handed `to` the
+   * task that carries its work on, wait for that task's close instead. Only
+   * these: a job a close order's answer recorded while that decision ran
+   * waits for the next decision (`LeftoverPrograms.decideKept`).
+   */
+  settle(decided: readonly KeptJob[], to?: { task: string; key: string }): void {
+    const jobs = this.list();
+    const read = (job: KeptJob) =>
+      job.untilClose === true &&
+      decided.some((one) => one.computer === job.computer && one.folder === job.folder);
+    if (!jobs.some(read)) return;
+    this.write(
+      jobs.map((job) => {
+        if (!read(job)) return job;
+        if (to) return { ...job, task: to.task, key: to.key };
+        const { untilClose: _decided, ...kept } = job;
+        return kept;
+      }),
+    );
   }
 
   /** Takes the job on that computer with that kept folder off the record, once its remove ran or the captain forgot it. */

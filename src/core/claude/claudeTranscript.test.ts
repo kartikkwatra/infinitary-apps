@@ -6,13 +6,12 @@ import {
   ClaudeTranscriptLookup,
   clientTranscriptAt,
   encodeClaudeProjectDir,
-  locateClaudeTranscript,
   locateClaudeTranscriptAsync,
   newestClientTranscript,
   seatSessionFiles,
 } from "./claudeTranscript";
 
-describe.each([locateClaudeTranscript, locateClaudeTranscriptAsync])("%s", (locate) => {
+describe("locateClaudeTranscriptAsync", () => {
   it("encodes the cwd the way the client names its project dir", () => {
     // Measured against the vendored client (2026-09-05).
     expect(encodeClaudeProjectDir("/private/tmp/claude-501/x.y/work")).toBe(
@@ -27,7 +26,7 @@ describe.each([locateClaudeTranscript, locateClaudeTranscriptAsync])("%s", (loca
     mkdirSync(dir, { recursive: true });
     const file = join(dir, "sess-1.jsonl");
     writeFileSync(file, "");
-    expect(await locate({ configDir, cwd, sessionId: "sess-1" })).toBe(file);
+    expect(await locateClaudeTranscriptAsync({ configDir, cwd, sessionId: "sess-1" })).toBe(file);
   });
 
   it("falls back to scanning the project dirs when the encoding differs", async () => {
@@ -36,14 +35,20 @@ describe.each([locateClaudeTranscript, locateClaudeTranscriptAsync])("%s", (loca
     mkdirSync(dir, { recursive: true });
     const file = join(dir, "sess-2.jsonl");
     writeFileSync(file, "");
-    expect(await locate({ configDir, cwd: "/w/other", sessionId: "sess-2" })).toBe(file);
+    expect(
+      await locateClaudeTranscriptAsync({ configDir, cwd: "/w/other", sessionId: "sess-2" }),
+    ).toBe(file);
   });
 
   it("returns null before the client has written anything", async () => {
     const configDir = scratchDir("infinitary-claude-cfg-");
-    expect(await locate({ configDir, cwd: "/w", sessionId: "sess-3" })).toBeNull();
+    expect(
+      await locateClaudeTranscriptAsync({ configDir, cwd: "/w", sessionId: "sess-3" }),
+    ).toBeNull();
     mkdirSync(join(configDir, "projects", "-w"), { recursive: true });
-    expect(await locate({ configDir, cwd: "/w", sessionId: "sess-3" })).toBeNull();
+    expect(
+      await locateClaudeTranscriptAsync({ configDir, cwd: "/w", sessionId: "sess-3" }),
+    ).toBeNull();
   });
 });
 

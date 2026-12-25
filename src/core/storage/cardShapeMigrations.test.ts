@@ -22,6 +22,7 @@ import {
 import { CardStore } from "./cardStore";
 import { openDatabase } from "./db";
 import { MIGRATIONS } from "./migrations";
+import { dropViews } from "./views";
 
 describe("migrations 24-25 (card lineage and the duplicate label, interaction P1)", () => {
   it("adds card_revisions and three nullable duplicate columns, keeps existing cards, and reverses", () => {
@@ -71,6 +72,8 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
       "resolved_through",
       "live_reads_json",
       "model_effort",
+      "resolved_how",
+      "resolved_by",
     ]);
     expect(columnNames(upgraded, "card_revisions")).toEqual([
       "id",
@@ -103,6 +106,7 @@ describe("migrations 24-25 (card lineage and the duplicate label, interaction P1
 
     // Reversible: dropping what 24, 25 (and 29, 41, 52, 54, 55, 56 and 57 on top) added
     // restores the version-23 shape and rows.
+    dropViews(upgraded);
     upgraded.exec(`
       DROP TABLE card_effect_backfill;
       ALTER TABLE cards DROP COLUMN author;
@@ -295,6 +299,7 @@ describe("migration 29 (one card shape with effects, cards/tasks/agents P1)", ()
     ]);
     const restore = upgraded.prepare("UPDATE cards SET actions_json = ? WHERE id = ?");
     for (const row of backfill) restore.run(row.actions_json, row.card_id);
+    dropViews(upgraded);
     upgraded.exec(`
       DROP TABLE card_effect_backfill;
       ALTER TABLE cards DROP COLUMN author;

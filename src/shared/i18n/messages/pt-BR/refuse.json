@@ -14,6 +14,12 @@
   "refuseFirstMateShownNow": "Ele já está sendo exibido",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "O Infinitary não conseguiu confirmar como esta cópia foi instalada",
   "refuseNoCallIsOn": "Nenhuma ligação em andamento",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "one": "Nenhum cartão deste projeto foi deixado de lado; {count} foi deixado de lado em outro projeto",
+    "many": "Nenhum cartão deste projeto foi deixado de lado; {count} de cartões foram deixados de lado em outros projetos",
+    "other": "Nenhum cartão deste projeto foi deixado de lado; {count} foram deixados de lado em outros projetos"
+  },
   "refuseNoCardIsShown": "Nenhum cartão está sendo mostrado",
   "refuseNoCardIsShownOrPutAside": "Nenhum cartão está sendo mostrado nem foi deixado de lado",
   "refuseNoCardThreadIsReadAboveIts": "Nenhuma conversa de cartão está sendo lida acima da última mensagem",

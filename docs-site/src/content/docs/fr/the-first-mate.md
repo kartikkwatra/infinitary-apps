@@ -1,29 +1,4 @@
 ---
-source:
-  start:
-    "92b4fe206b063c18"
-  "#what-your-first-mate-does":
-    "445bb8c333154838"
-  "#what-it-leaves-to-the-crew":
-    "b5449effe754d86b"
-  "#talking-to-your-first-mate":
-    "112ae9108f936249"
-  "#take-back-a-message":
-    "582900af3a0f234f"
-  "#add-pictures-and-files":
-    "87bff9dba19626ee"
-  "#talk-instead-of-typing":
-    "3adc744187b46873"
-  "#call-your-first-mate":
-    "d48caadd371bf438"
-  "#answer-it-on-a-card":
-    "677d2fa50dbf1d37"
-  "#the-whole-conversation":
-    "4b139bdd46dd4da0"
-  "#choosing-its-model":
-    "1c170c380fa1cb10"
-  "#keep-its-computer-on":
-    "08c683de7b7b2fe4"
 title: Le second
 description: Qui est votre second, ce qu’il fait et ne fait pas, comment lui parler et comment choisir le modèle avec lequel il répond.
 ---
@@ -106,20 +81,35 @@ Pour changer la touche, ou désactiver la dictée, utilisez **Dictée** dans [R�
 
 Pendant un appel, vous parlez à voix haute avec votre second, et il vous répond à voix haute.
 Il sait quelle carte est devant vous et fait ce que vous demandez, comme pour un message tapé.
+Interrogez-le sur cette carte et il répond d’après ce qu’elle dit ; quand la partie qu’il entend ne le dit pas, par exemple ce que fera un bouton d’une longue carte, il consulte d’abord la carte et répond en quelques secondes, au lieu de dire qu’il ne sait pas.
 Lors d’un appel, il parcourt aussi vos cartes dès que vous le demandez : la carte suivante, précédente ou la prochaine nouvelle, une carte d’après son titre, faire défiler la carte devant vous, l’agrandir, son fil et les onglets d’une carte de tâche, et mettre la carte devant vous de côté ou ramener toutes les cartes.
-Il répond aussi pour toi à la carte au premier plan : il choisit des options, tape dans ses champs et sa zone de réponse, répond dans son fil et appuie sur un bouton en disant ses mots ; un bouton qui attend ton clic, comme une fusion, demande ton oui : ton second l'éclaire, te le relit et te demande si tu es sûr, et ne l'appuie que si tu dis oui juste après.
+Il répond aussi pour toi à la carte au premier plan : il choisit des options, tape dans ses champs et sa zone de réponse, répond dans son fil et appuie sur un bouton en disant ses mots.
+Il n’appuie sur un bouton ou ne choisit une option que lorsque vous demandez exactement ce qu’il fait.
+Quand vous demandez quelque chose qu’aucun ne fait, par exemple une partie de ce que ferait un bouton, il met vos mots dans le fil de la carte, et votre second ou l’équipier à qui appartient la carte agit d’après eux, tels que vous les avez dits.
+Un bouton qui attend ton clic, comme une fusion, demande ton oui : ton second l'éclaire, te le relit et te demande si tu es sûr, et ne l'appuie que si tu dis oui juste après.
 Tout autre chose entre les deux, comme une autre carte qui passe au premier plan ou une carte qui change, éteint la lumière et n'appuie sur rien.
 Quelques boutons restent ton propre clic même alors : toujours autoriser ou rendre un oui permanent, une fusion qui contourne les règles de la branche, une étape que tu lances dans Terminal, garder ou apporter des secrets, et les boutons qui ouvrent les Réglages.
 Avec les modèles en direct de Gemini et Nova Sonic, qui ne marquent pas où commencent tes tours de parole, un bouton qui attend ton clic reste ton clic.
 Lors d’un appel depuis un téléphone, les boutons qui ouvrent les Réglages, vous passent le navigateur d’une tâche ou tranchent une demande de secrets attendent votre clic sur l’ordinateur.
 Une carte demandée d’après son titre passe devant où qu’elle soit, même si vous l’avez mise de côté ou qu’elle est affichée dans la carte d’une automatisation.
+Lors d’un appel depuis votre ordinateur, demandez à voir vos cartes en liste ou en pile, ou à afficher la conversation. Si les vues sont côte à côte, le clavier passe à la colonne demandée.
 Cela marche avec tous les modèles de voix en direct sauf GPT-Live, qui ne fait que parler.
 
 Choisissez d’abord un modèle de voix en direct dans Réglages → **Intelligence** → **Modèles** → **Voix en direct**.
-On y trouve les voix que vos connexions atteignent : Grok Voice avec un abonnement Grok, les modèles en direct de Gemini avec une clé Gemini que vous y ajoutez, GPT-Live et GPT-Realtime avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`, Nova Sonic avec un compte Amazon Bedrock, et Grok Voice via OpenRouter.
+On y trouve chaque fournisseur par lequel Infinitary peut tenir un appel, que vous vous y soyez déjà connecté ou non :
+
+- **Grok** : Grok Voice, avec un abonnement Grok. Une clé API Grok ne l’inclut pas.
+- **Google** : les modèles en direct de Gemini, avec une clé Gemini que vous y ajoutez. Elle reste distincte de la clé Gemini des Décisions.
+- **OpenAI** : GPT-Live et GPT-Realtime, avec une [API personnalisée](/fr/subscriptions-and-quota/#custom-api) qui utilise votre clé OpenAI à `https://api.openai.com/v1`. Un abonnement Codex ne les inclut pas.
+- **Amazon Bedrock** : Nova 2.5 Sonic et Nova 2 Sonic, avec une connexion Amazon Bedrock qui utilise un profil AWS dans une région où Nova Sonic est proposé.
+- **OpenRouter** : Grok Voice via OpenRouter, avec une connexion OpenRouter.
+
+Chaque voix que vous pouvez choisir indique ce qu’elle sait faire pendant un appel et qui le paie.
+Un fournisseur que vous ne pouvez pas encore utiliser indique ce qu’il lui faut, pourquoi une connexion que vous avez déjà ne compte pas, et propose un bouton qui lance l’étape : une connexion dans Intelligence, la clé Gemini, ou le formulaire d’API personnalisée prérempli pour OpenAI.
+Ses voix apparaissent dès que cette étape est faite.
 Votre premier choix chez chaque fournisseur montre ce qui lui est envoyé et qui facture l’appel.
-Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne.
-**Désactiver les appels**, au même endroit, oublie ce choix.
+Chaque choix passe ensuite un court appel de test, et le modèle n’est gardé que si cet appel fonctionne ; s’il n’est pas gardé, la ligne en dessous dit pourquoi.
+**Appels désactivés**, en haut de la liste, oublie ce choix.
 
 Pour appeler, appuyez sur l’icône de téléphone au bout de la zone de message vide, ou appuyez sur ⌥⌘C (Ctrl+Alt+C sous Linux et Windows).
 Pendant l’appel :
@@ -131,6 +121,7 @@ Pendant l’appel :
 
 Pour raccrocher, appuyez sur **Raccrocher** ou de nouveau sur ⌥⌘C ; Échap ne termine jamais un appel.
 Si un appel est coupé ou ne peut pas démarrer, une ligne sous la zone de message dit pourquoi, avec un bouton pour la suite.
+Appuyez sur **Ignorer** pour retirer la ligne.
 Les apps iPhone, iPad et Android appellent votre second de la même façon, en passant par votre ordinateur ([iPhone et iPad](/fr/iphone-and-ipad/#talk-to-your-first-mate)).
 Ce qu’un appel envoie, et à qui, se trouve dans [Ce qui quitte votre ordinateur](/fr/what-leaves-your-computer/#calls-with-your-first-mate).
 

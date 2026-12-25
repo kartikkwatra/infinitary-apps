@@ -15,11 +15,12 @@ import type {
   ForgeReadiness,
 } from "../../src/core/forge";
 import {
+  ForgeBranchMissing,
   ForgeError,
-  ForgeMergeUnconfirmed,
   ForgeWriteError,
   presentationBodyLimit,
   presentationCommentLimit,
+  unconfirmedMerge,
 } from "../../src/core/forge";
 import { openInMemoryDatabase } from "../../src/core/storage/db";
 import type { MergeWait } from "../../src/core/storage/taskRecordTypes";
@@ -318,7 +319,7 @@ function standInHost(ways: MergeWays) {
       host.duringBranchRead = undefined;
       during?.();
       const head = host.branches.get(branch);
-      if (!head) throw new ForgeError("refused", `GitHub has no branch ${branch}.`);
+      if (!head) throw new ForgeBranchMissing("GitHub");
       return head;
     },
     updateChangeBody: async (change: ForgeChange, body: string, title?: string) => {
@@ -379,7 +380,7 @@ function standInHost(ways: MergeWays) {
       const unconfirmed = host.unconfirmNext;
       if (unconfirmed) {
         host.unconfirmNext = undefined;
-        throw new ForgeMergeUnconfirmed(
+        return unconfirmedMerge(
           `GitHub was asked to merge #${number} and has not finished it.`,
           unconfirmed.task,
         );
@@ -475,9 +476,15 @@ export function setup(
     name?: (taskId: string) => string | undefined;
     /** What a task's standing kept merge waits on, as the app reads it from its approval. */
     mergeWait?: (taskId: string) => MergeWait | undefined;
+    /** The crewmate request running now, as the app reads it from the home's request limit. */
+    request?: BatchesOptions["request"];
+    /** The timer a crewmate's write waits its turn under, which the test moves. */
+    schedule?: BatchesOptions["schedule"];
+    /** A migrated database the test opened and closes itself, for one that sets up many homes. */
+    db?: ReturnType<typeof openInMemoryDatabase>;
   } = {},
 ) {
-  const db = openInMemoryDatabase();
+  const db = opts.db ?? openInMemoryDatabase();
   const repos = new RepoRegistry(db, "/fleet");
   seedProject(db, {
     id: REPO,
@@ -546,9 +553,12 @@ export function setup(
       reason: string;
       base?: string;
       trial?: true;
+      /** Only the batch's repair hears it, as `repair` names it at the time. */
+      repairOnly?: true;
+      repair?: string;
     }[],
     notes: [] as Said[],
-    taskNotes: [] as { taskId: string; text: string }[],
+    taskNotes: [] as { taskId: string; text: string | Said }[],
     pushes: [] as { branch: string; head: string; expected: string | null }[],
     /** The held versions each combine was given (`CombineInput.held`). */
     combinedOn: [] as (readonly string[] | undefined)[],
@@ -635,7 +645,7 @@ export function setup(
         heard.trialFailed.push({ task: trial.task, failed: trial.failed }),
       trialNotStarted: ({ taskId, head, reason }) =>
         heard.trialNotStarted.push({ taskId, head, reason }),
-      repairRefused: ({ kind, taskId, head, reason, base, trial }) =>
+      repairRefused: ({ open, kind, taskId, head, reason, base, trial, repairOnly }) =>
         heard.repairRefused.push({
           kind,
           taskId,
@@ -643,6 +653,7 @@ export function setup(
           reason,
           ...(base ? { base } : {}),
           ...(trial ? { trial } : {}),
+          ...(repairOnly ? { repairOnly, ...(open.repair ? { repair: open.repair } : {}) } : {}),
         }),
       note: (fact) => heard.notes.push(fact),
       checksRead: (repoId) => heard.checksRead.push(repoId),
@@ -652,6 +663,8 @@ export function setup(
         input.versions.find((version) => builtOn.get(input.head) === version),
       ...(opts.name ? { name: opts.name } : {}),
       ...(opts.mergeWait ? { mergeWait: opts.mergeWait } : {}),
+      ...(opts.request ? { request: opts.request } : {}),
+      ...(opts.schedule ? { schedule: opts.schedule } : {}),
       ...(opts.rebuilding
         ? {
             rebuild: ({ change, reason, told }) =>

@@ -1,43 +1,4 @@
 ---
-source:
-  start:
-    "9562339faafa13f8"
-  "#your-work-goes-to-the-provider-you-chose":
-    "d55dc74bf411fb34"
-  "#web-searches-your-crew-makes":
-    "656d04118487165f"
-  "#pictures-your-crew-makes":
-    "1927d8d00f5b0645"
-  "#your-projects-go-where-they-live":
-    "0b427edae1f8b233"
-  "#your-other-computers-and-your-phone":
-    "e58b76ef31690fec"
-  "#a-card-you-share-as-a-link":
-    "de098abec6976c7a"
-  "#integrations-you-connect":
-    "dd7b886dec3befd4"
-  "#decision-models-you-turn-on":
-    "5207ca13856898d0"
-  "#your-companys-usage-reporting":
-    "d7ded540f0390558"
-  "#your-own-usage-reporting":
-    "20c54be22b1f0804"
-  "#your-organizations-policy-address":
-    "7ce905f7ff0efbf8"
-  "#update-checks":
-    "dc02838934dd39d1"
-  "#dictation":
-    "50cb335e9e7c664b"
-  "#calls-with-your-first-mate":
-    "7148202abd3cf1c4"
-  "#diagnostics-the-one-switch-that-sends-to-us":
-    "d43c69e1be589710"
-  "#feedback-you-send":
-    "76ea584a5bb6d80a"
-  "#a-report-you-send-from-your-phone":
-    "8b92bca7ddb2db0f"
-  "#secrets":
-    "26a4b6c8e6cbe564"
 title: 컴퓨터 밖으로 나가는 것
 description: Infinitary가 무엇을 보내는지, 어디로 가는지, 그리고 저희에게 무언가를 보내는 단 하나의 스위치예요.
 ---
@@ -208,6 +169,7 @@ Gemini 키는 컴퓨터의 [비밀 정보](/ko/secrets/)에 남고, Infinitary�
 - 앱이 열림,
 - 일등항해사가 차례를 마치거나 실패함, 실패의 종류만 포함,
 - 처음 설정이 어디까지 진행됐는지,
+- **링크 만들기**로 카드를 공유함, 카드나 링크의 내용은 담지 않음,
 - 그리고 추가한 iPhone, iPad 또는 Android 휴대폰에서는 앱이 열림, 설정됨, 메시지를 보냄, 카드에 답함.
 
 Android 휴대폰은 선원들 장면이 자리 잡은 품질 수준(최고, 가벼움, 절약)도 보내요.

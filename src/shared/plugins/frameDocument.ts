@@ -5,7 +5,11 @@ import { textDirection } from "../i18n/languages";
 import { cardNoteCopied, cardNoteCopy } from "../i18n/messages.generated";
 import { PANEL_READ_NAMES, personalIdSchema } from "../personal/manifest";
 import { sqlViewNameSchema } from "../sql";
-import { FRAME_COPIED_WORD_ATTRIBUTE, FRAME_COPY_WORD_ATTRIBUTE } from "./bridge";
+import {
+  FRAME_COPIED_WORD_ATTRIBUTE,
+  FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_PRIVATE_ATTRIBUTE,
+} from "./bridge";
 import { BUILTIN_FRAME_PANELS, FRAME_LIB_BOOT, frameLibUrl } from "./frameLib";
 import { FRAME_BRIDGE_SCRIPT } from "./frameScript";
 import { PANEL_NAME_PATTERN, panelCardIdSchema } from "./panelCards";
@@ -299,6 +303,12 @@ export type FrameDocumentParts = {
   held?: boolean;
   /** The language the document speaks, the app's own unless named (docs/i18n.md, "The language fact"). */
   language?: string;
+  /**
+   * Born hiding personal details (`FRAME_PRIVATE_SCRIPT`, docs/private-details.md): a desktop window's page, until
+   * the host's first theme message says the window's choice. A shared card's public page and a phone's are born
+   * without it and hide nothing.
+   */
+  private?: boolean;
 };
 
 /**
@@ -328,7 +338,7 @@ export function buildFrameDocument(parts: FrameDocumentParts): string {
   const theme = escapeAttribute(parts.theme);
   return [
     "<!doctype html>",
-    `<html ${languageAttributes(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}>`,
+    `<html ${languageAttributes(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}>`,
     "<head>",
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(parts.csp)}">`,
     '<meta charset="utf-8">',
@@ -366,6 +376,8 @@ export type PanelDocumentParts = {
   libHost?: string;
   /** The language the document speaks, the app's own unless named. */
   language?: string;
+  /** Born hiding personal details, as `FrameDocumentParts.private`. */
+  private?: boolean;
 };
 
 /** JSON text safe inside a `<script>` element: nothing in it can close the element. */
@@ -387,7 +399,7 @@ export function buildPanelDocument(parts: PanelDocumentParts): string {
   const theme = escapeAttribute(parts.theme);
   return [
     "<!doctype html>",
-    `<html ${languageAttributes(parts.language)} data-theme="${theme}">`,
+    `<html ${languageAttributes(parts.language)} data-theme="${theme}"${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}>`,
     "<head>",
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(parts.csp)}">`,
     '<meta charset="utf-8">',

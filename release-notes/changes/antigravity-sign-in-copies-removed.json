@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-sign-in-copies-removed",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Copies of an Antigravity sign-in already on your first mate's computer are removed",
+      "body": "When a crewmate on Antigravity worked on another of your computers, your first mate's copy of its conversation could include a copy of the Antigravity sign-in. Those copies are now removed when each task finishes, tasks finished before this update included, and a computer that has not updated yet can no longer add one. Work still running keeps its sign-in.",
+      "noPicture": "No screen changes: only files inside the app's own task folders go.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

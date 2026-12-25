@@ -1,27 +1,4 @@
 ---
-source:
-  start:
-    "58f760ea0cb8cda0"
-  "#what-the-window-shows":
-    "a42188c82c0713ad"
-  "#connect-a-subscription":
-    "4bd296e5db7148ca"
-  "#set-it-up-on-another-computer":
-    "7d5b8745b4e7e204"
-  "#with-commands":
-    "854ccbe3edcaf9a2"
-  "#if-your-first-mate-already-lives-on-another-computer":
-    "d8878be2e3628b82"
-  "#the-diagnostics-notice":
-    "1391c90b9f61dd6d"
-  "#what-greets-you-after-sign-in":
-    "b46ed796cb1e9b44"
-  "#your-first-crewmate":
-    "fcdc6b0e84fb759e"
-  "#add-your-first-project":
-    "c9e6ee30d7a4c9d6"
-  "#later-launches":
-    "929dc9f5544022f1"
 title: Primeira abertura
 description: O que o Infinitary mostra na primeira vez que você o abre, como escolher onde seu imediato mora, como conectar uma assinatura e como adicionar seu primeiro projeto.
 ---
@@ -58,6 +35,25 @@ Abaixo das escolhas, seu imediato diz que você pode mudá-lo para outro computa
 
 A caixa de mensagem na parte de baixo ainda não aceita digitação e diz “Conecte uma assinatura primeiro”.
 Nada mais funciona até que uma assinatura consiga responder ao seu imediato.
+
+### Em um computador que sua organização gerencia {#on-a-computer-your-organization-manages}
+
+Em um computador que sua organização gerencia, a primeira abertura pode oferecer menos de três escolhas.
+
+Se sua organização desativou o acesso remoto, **Este computador** é a única escolha.
+Abaixo dela, no lugar da linha sobre mudar seu imediato depois, a linha da sua organização diz:
+
+> Definido pela sua organização · Conexões de outros dispositivos: Desativadas.
+> Só a janela e a linha de comando deste computador chegam ao seu imediato.
+
+<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="A primeira abertura em um computador gerenciado: o imediato, suas palavras de boas-vindas e a pergunta sobre onde ele deve morar, acima de uma única escolha, Este computador, com a linha Definido pela sua organização · Conexões de outros dispositivos: Desativadas abaixo dela." width="924" height="497" />
+<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="A primeira abertura em um computador gerenciado: o imediato, suas palavras de boas-vindas e a pergunta sobre onde ele deve morar, acima de uma única escolha, Este computador, com a linha Definido pela sua organização · Conexões de outros dispositivos: Desativadas abaixo dela." width="924" height="497" />
+
+Se sua organização permite só alguns tipos de conexão, a primeira abertura oferece as escolhas que esses tipos permitem.
+**Este computador** é sempre oferecido.
+**Outro computador** e **Um que já está rodando** só são oferecidos quando sua organização permite janelas de outros computadores.
+A linha sobre mudar seu imediato depois só aparece quando sua organização permite trabalho em outros computadores.
+Quando falta uma escolha ou essa linha, a linha da sua organização mostra os tipos permitidos.
 
 ## Conectar uma assinatura {#connect-a-subscription}
 

@@ -422,6 +422,7 @@ describe("the Claude switch card's Move", () => {
           servedProvider: () => currentModel.provider,
           holdsAtALevel: () => true,
           reasoningChoice: () => undefined,
+          persistentChoice: () => false,
           recordNamedAccountless: () => {},
         }) as never,
     });

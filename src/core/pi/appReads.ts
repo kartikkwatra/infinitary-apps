@@ -117,6 +117,10 @@ const ownStyleArgs = z.strictObject({ name: z.string().min(1).max(40) });
 const runbookArgs = z.strictObject({ runbook: z.string().min(1).max(160) });
 const guideArgs = z.strictObject({ name: z.string().min(1).max(160) });
 const ruleArgs = z.strictObject({ id: z.string().min(1).max(200) });
+const historyArgs = z.strictObject({
+  id: z.string().min(1),
+  run: z.number().int().optional(),
+});
 const offeredArgs = z.strictObject({ text: z.string().min(1).max(80).optional() });
 /** A provider can offer hundreds of models by name; past this the answer asks for words. */
 const OFFERED_ROWS = 100;
@@ -194,7 +198,20 @@ export const APP_READS = {
   "usage.tasks": fromCatalog("usage.tasks", { ...DEFAULT_USAGE_QUERY, limit: USAGE_TASK_PAGE }),
   "usage.taskCosts": fromCatalog("usage.taskCosts", { period: DEFAULT_USAGE_QUERY.period }),
   "usage.wrapped": fromCatalog("usage.wrapped", DEFAULT_USAGE_WRAPPED_QUERY),
-  "automation.history": fromCatalog("automation.history"),
+  "automation.history": {
+    // i18n-exempt: served to the first mate, a model, never shown
+    about:
+      "One automation rule's recent runs, newest first, each with where its delivery stands, what it found and what it led to. The prompts are left out; run, a listed run's id, answers that one run whole, its prompt as sent included.",
+    args: historyArgs,
+    run: async (dispatch, args) => {
+      const { id, run } = historyArgs.parse(args);
+      const runs = await dispatch("inf:automation:history", [id]);
+      if (run === undefined) return runs.map(({ prompt: _prompt, ...rest }) => rest);
+      const one = runs.find((entry) => entry.id === run);
+      if (!one) throw new Error(`The rule "${id}" has no recent run ${run}.`);
+      return one;
+    },
+  },
   "automation.kept": fromCatalog("automation.kept"),
   [AUTOMATION_RULE_READ]: {
     // i18n-exempt: served to the first mate, a model, never shown

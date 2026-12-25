@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "discard-start-again",
+      "kind": "improvement",
+      "title": "Start again restores discarded work",
+      "body": "After you discard a change, Activity tells you how to get it back. Choose Start again on the task record and a new task continues from the saved version, including unfinished edits.",
+      "area": "tasks",
+      "picture": {
+        "dark": "discard-start-again-dark.webp",
+        "light": "discard-start-again-light.webp",
+        "alt": "A discarded task explains that Start again restores its saved work."
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

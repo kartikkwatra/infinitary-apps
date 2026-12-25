@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "Alle Automatisierungen pausieren",
   "panelChangeAutomationState": "Automatisierung pausieren oder fortsetzen",
   "panelChangeCardSize": "Kartengröße",
+  "panelChangeCardView": "Wartende Karten als Stapel oder Liste anzeigen",
   "panelChangeCopyStop": "Kopie auf einem anderen Computer nicht mehr führen",
   "panelChangeCostLimit": "Wann eine Aufgabe fragt, bevor sie mehr ausgibt",
   "panelChangeCrewGrouping": "Wie die Crew-Animation die Crew gruppiert",
@@ -105,6 +106,7 @@
     "other": "Lesen aus {place} schlägt seit {time} fehl, {count} Versuche in Folge."
   },
   "panelFailingStillShows": "Das Panel zeigt weiter, was es zuletzt gelesen hat.",
+  "panelHeaderSearchTasks": "Aufgaben durchsuchen",
   "panelHide": "Ausblenden",
   "panelIntegrationAskAgain": "Erneut fragen",
   "panelIntegrationAsking": "Dieses Panel bittet um Erlaubnis für „{action}“ auf {place}. Seine Freigabekarte ist offen.",
@@ -159,5 +161,14 @@
   "panelSettingsUsage": "Nutzung",
   "panelStillWorking": "Arbeitet noch daran",
   "panelStoppedLine": "Dieses Panel zeichnet nicht mehr.",
-  "panelUnresponsiveLine": "Dieses Panel reagiert nicht mehr."
+  "panelTitleActivity": "Aktivität",
+  "panelTitleAutomation": "Automatisierung",
+  "panelTitleBatches": "Bündel",
+  "panelTitleKnowledge": "Wissen",
+  "panelTitleTasks": "Aufgaben",
+  "panelUnresponsiveLine": "Dieses Panel reagiert nicht mehr.",
+  "panelViewCaptainMessages": "deine Nachrichten an deinen ersten Offizier",
+  "panelViewCardAnswers": "deine Antworten auf Karten",
+  "panelViewCardThreads": "den Verlauf unter deinen Karten",
+  "panelViewCards": "deine Karten und was du darauf gewählt hast"
 }

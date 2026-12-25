@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join, sep } from "node:path";
 import {
   type KeptOutsideData,
   type OutsideDataDeleted,
@@ -22,9 +22,9 @@ import {
   dueIn,
   dueRule,
   keptWrites,
-  rewriteDue,
   sessionIdsIn,
   textFilesUnder,
+  writeDue,
 } from "./outsideDataFiles";
 import { FIRSTMATE_READER, type OutsideReads } from "./outsideReads";
 
@@ -84,6 +84,8 @@ export type SavedOutsideDataOptions = {
   claudeConfigDirs: () => readonly string[];
   /** The first mate's Claude session ids, the current one before its first copy included. */
   firstmateClaudeSessions: () => readonly string[];
+  /** The first mate's Pi session file, which its seat resumes on a Pi model; absent when none. */
+  firstmateSessionFile?: () => string | undefined;
   /** The live conversations' owners: the supervisor's crewmates and the first mate. */
   conversations: {
     /** In a turn, or opening: its files are left for a later sweep, unread. */
@@ -312,12 +314,52 @@ export class SavedOutsideData {
     }
     let changed = records;
     if (dueFiles.length > 0) {
-      if (!(await this.options.conversations.release(reader))) return "waiting";
-      // From here to the last rename nothing yields, so no turn opens these files between them.
-      if (this.options.conversations.held(reader)) return "waiting";
-      for (const found of dueFiles) changed += rewriteDue(found, rule, legacy);
+      // The first mate keeps every conversation it ever had, and words read
+      // a month ago sit in ones it left long since. Letting go of the live
+      // conversation for those makes its next turn open it again, read the
+      // whole context again and wait for the client: only its own files need it.
+      const live = reader === FIRSTMATE_READER ? this.firstmateLive() : () => true;
+      const liveDue = dueFiles.filter((due) => live(due.file)).length;
+      if (liveDue > 0) {
+        if (!(await this.options.conversations.release(reader))) return "waiting";
+        this.options.log(
+          `[outside-data] ${reader}: let go of its conversation to rewrite ${liveDue} of its files (${dueFiles.length} due)`,
+        );
+      }
+      const written = await writeDue(
+        dueFiles,
+        rule,
+        legacy,
+        // A file the live conversation opened since it was listed waits for a later sweep.
+        () => dueFiles.some((due) => live(due.file)) && this.options.conversations.held(reader),
+      );
+      if (!written.finished) return "waiting";
+      if (liveDue === 0 && written.changed.length > 0)
+        this.options.log(
+          `[outside-data] ${reader}: rewrote ${written.changed.length} earlier conversation files and kept its conversation open`,
+        );
+      changed += written.replaced;
     }
     return changed ? "changed" : "unchanged";
+  }
+
+  /**
+   * The files the first mate's seat resumes from: the current Claude
+   * session's transcript, its outputs and the app's copy, and the Pi
+   * session file, each named by its id. Read again at each call, as a new
+   * session can start while the pass runs.
+   */
+  private firstmateLive(): (file: string) => boolean {
+    return (file) => {
+      const piFile = this.options.firstmateSessionFile?.();
+      const ids = [
+        ...this.options.firstmateClaudeSessions(),
+        ...(piFile ? [basename(piFile, ".jsonl")] : []),
+      ].filter((id) => id.length > 0);
+      const name = basename(file);
+      const folders = file.split(sep);
+      return ids.some((id) => name.startsWith(id) || folders.includes(id));
+    };
   }
 
   private firstmateFiles(claude: ClaudeFiles): string[] {

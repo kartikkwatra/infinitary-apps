@@ -195,9 +195,14 @@ export class VoiceStandIn {
     this.speak([{ type: "input_audio_buffer.speech_started" }]);
   }
 
-  /** Closes the session from the provider's side. */
-  hangUp(): void {
-    this.socket?.close(1000, "done");
+  /** The provider sends an error event, as a session does when it hits a limit before it closes. */
+  sendsError(error: Record<string, unknown>): void {
+    this.speak([{ type: "error", error }]);
+  }
+
+  /** Closes the session from the provider's side, with the close code and reason given. */
+  hangUp(code = 1000, reason = "done"): void {
+    this.socket?.close(code, reason);
   }
 
   async stop(): Promise<void> {

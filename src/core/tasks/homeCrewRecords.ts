@@ -1,13 +1,12 @@
 import { ROUTED_SEARCH } from "@shared/webSearch";
 import { createCrewmateTranscriptResolver } from "../observe/transcriptSource";
-import { type AppPaths, crewmateSessionsDir } from "../paths";
+import { type AppPaths, crewmateCaptainWordsFile, crewmateSessionsDir } from "../paths";
 import type { AccountVault } from "../pi/accountVault";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { GENERATE_IMAGE_TOOL_NAME } from "../pi/generateImageTool";
 import { claudeStoreDirOf } from "../quota/homeQuota";
 import { CrewActions } from "./crewActions";
 import { CrewTranscripts } from "./crewTranscript";
-import { CrewTurnSpans } from "./crewTurnSpans";
 import { TaskTimeline, type TaskTimelineOptions } from "./taskTimeline";
 
 /**
@@ -57,9 +56,9 @@ export function startHomeCrewRecords({
   const crewTranscripts = new CrewTranscripts({
     recordDirOf,
     currentSession: (record) => crewmateTranscript(record).path,
+    keptWordsOf: (taskId) => crewmateCaptainWordsFile(paths, taskId),
   });
-  const crewTurns = new CrewTurnSpans((record) => crewTranscripts.sessions(record));
-  return { crewmateTranscript, crewActions, timeline, crewTranscripts, crewTurns };
+  return { crewmateTranscript, crewActions, timeline, crewTranscripts };
 }
 
 /**

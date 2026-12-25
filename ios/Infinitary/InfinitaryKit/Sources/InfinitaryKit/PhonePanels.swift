@@ -64,6 +64,9 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
     public let project: Project?
     /// A newer version of a project's panel asks to read or do more: the mark offers Allow.
     public let asksMore: Bool?
+    /// The captain has pressed in its page before, on the computer or a phone (docs/live-prototype-security.md, "Sound"):
+    /// its pages may start sound with no tap of their own. An older computer sends none.
+    public let pressed: Bool?
     /// Piece 3: its card views (`cards/<view>.tsx`), the cards its manifest names, and the buttons the app draws in its
     /// header. A computer that lists none leaves them empty.
     public let cardViews: [String]?
@@ -94,6 +97,14 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
         if !declined.isEmpty { sections.append(.declined(declined)) }
         return sections
     }
+    /// Its page is drawn with sound handed down, as the desktop draws a panel the captain has pressed in
+    /// (docs/live-prototype-security.md, "Sound"): only a panel of the captain's own or one added, never one of its cards
+    /// on Home, which keep the tap rule on every load, as the app's own panels do.
+    public func playsUntapped(card: Bool) -> Bool { pressed == true && !card && !isApp }
+    /// The captain's tap in its page goes to the computer as the panel's press (`inf:plugins:pressed`): a panel of the
+    /// captain's own or one added, not pressed in yet, on a computer that keeps presses (`panel-pressed-once`). A tap in
+    /// one of its cards on Home or in one of the app's own panels is no press, as on the desktop.
+    public func sendsPress(card: Bool, kept: Bool) -> Bool { kept && pressed != true && !card && !isApp }
     /// The granted settings its page is handed (docs/ios.md, "Panels"): those that live with the first mate
     /// (`PhonePanelRequest.sharedChanges`), and none unless `on`, the computer takes a panel's change from a view and
     /// this phone may change (`ReadOnlySession.panelChangesOn`). A window's own look and the first mate's computer's

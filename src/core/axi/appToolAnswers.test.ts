@@ -12,6 +12,7 @@ import {
   TASKS_QUERY_TOOL,
 } from "../pi/taskTools";
 import { bindTool } from "../session/tools";
+import { servedSqlRows } from "../sql/agentSqlAnswers";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
@@ -538,6 +539,49 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(emptyDecoded.checks).toBe("0 checks");
   });
 
+  // The approved plan for a CI that takes few runs at once: check_change facts carry a check
+  // waiting in its CI's queue and since when, as the checks line says "for 40m".
+  it("keeps a check waiting in its CI's queue and since when in check_change", () => {
+    const raw = [
+      "the pushed branch inf/fix-foo head 6c88a6c0",
+      `facts: ${JSON.stringify({
+        change: { id: "3e63919a", base: "main" },
+        headSha: "6c88a6c0",
+        currentHead: "6c88a6c0",
+        moved: false,
+        complete: true,
+        problem: null,
+        repairChecksNotInReading: [],
+        checks: [
+          {
+            name: "test",
+            state: "pending",
+            status: "pending",
+            queued: true,
+            queuedAt: 1798503560000,
+            run: 51206868333,
+            event: "push",
+          },
+          {
+            name: "lint",
+            state: "success",
+            status: "completed",
+            startedAt: 1798503568000,
+            finishedAt: 1798503571000,
+            run: 51206868333,
+            event: "push",
+          },
+        ],
+        main: null,
+      })}`,
+    ].join("\n");
+    const { decoded } = renderAndDecode("infinitary-change-axi", "check", "check_change", {}, raw);
+    expect(decoded.checks).toEqual([
+      { name: "test", state: "pending", run: 51206868333, queued: true, queuedAt: 1798503560000 },
+      { name: "lint", state: "success", run: 51206868333 },
+    ]);
+  });
+
   it("preserves gatewayAnswer.render() note and retryAfterSeconds on github_read and github_write, and never invents a watch verdict", () => {
     // 404 with gateway note + retryAfterSeconds.
     const raw404 = renderGatewayAnswer(
@@ -711,6 +755,31 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(planDecoded.help).toContain(
       "If an item has moved, send the whole list with your next note.",
     );
+  });
+
+  // Intent: INF-16650's plan, part 1 (`agent-sql`): an agent's query answer shows at most 8,000
+  // characters; the command prints the answer as its tool served it, so its reply adds nothing.
+  it("prints a sql answer as its tool served it, a cut one within 8,000 characters", () => {
+    for (const count of [0, 1, 2_000]) {
+      const rows = Array.from({ length: count }, (_, i) => ({
+        project_key: i % 2 === 0 ? "INF" : "MTR",
+        title: `Fix the merge card's checks line for batch ${i}`,
+        closed_at: 1_797_000_000_000 + i * 60_000,
+      }));
+      const served = servedSqlRows(
+        { columns: ["project_key", "title", "closed_at"], rows, truncated: false, elapsedMs: 14 },
+        "crewmate",
+      );
+      const { output } = renderAndDecode(
+        "infinitary-task-axi",
+        "sql",
+        "sql",
+        { query: "SELECT project_key, title, closed_at FROM v_tasks_v1" },
+        served,
+      );
+      expect(output.trimEnd(), `${count} rows`).toBe(served.trimEnd());
+      expect(output.trimEnd().length, `${count} rows`).toBeLessThanOrEqual(8_000);
+    }
   });
 
   it("shapes a real TaskService TASKS_QUERY_TOOL overview through appToolAxi and retrieves omitted card_words via --field", async () => {

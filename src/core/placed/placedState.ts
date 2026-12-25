@@ -60,6 +60,12 @@ export type Device = {
 export type Placed = {
   readonly task: string;
   readonly deviceId: string;
+  /**
+   * The task's stay this place counts (`TaskPlacement.stayOf`), 0 for a task
+   * with no number: a place of another stay is an ended stay's, never read
+   * again (`loadPlaced`).
+   */
+  readonly stay: number;
   /** The newest event taken in. */
   through: number;
   /**
@@ -104,6 +110,8 @@ export type Placed = {
   replays: CallLine[];
   /** The existing event lane waits for adopting report callbacks to commit. */
   replaying?: Promise<void>;
+  /** The newest reopen's answer being taken, on a turn of its own: events that computer sends after it wait. */
+  taking?: Promise<void>;
   /** It was caught up the last time the lane was let go. */
   released: boolean;
   /** Close was asked of the computer, and answered. */
@@ -205,6 +213,41 @@ export type PlacedHome = Pick<RecordCopyOptions, "devices" | "now" | "schedule">
 };
 
 /**
+ * The ledger the home keeps of `task`'s stay `stay`: one kept of another
+ * stay is set aside first, renamed beside it. A rename that fails is
+ * logged and the ledger is emptied in place, so a failure there never
+ * stops the reach that loads it. The new stay is marked only once the
+ * old folder is gone: a folder that can be neither renamed nor emptied
+ * keeps its ended stay's mark, so the next load tries again.
+ */
+export function ledgerOfStay(
+  task: string,
+  stay: number,
+  home: Pick<PlacedHome, "paths" | "now">,
+  log: (line: string) => void,
+): PlacedLedger {
+  const dir = crewmatePlacedDir(home.paths, task);
+  const ledger = new PlacedLedger(dir);
+  if (stay === 0 || ledger.stay() === stay) return ledger;
+  const ended = ledger.stay();
+  const gone = ledger.leave(`${dir}-before-${home.now()}`, (problem) =>
+    // i18n-exempt: a log line, never shown to a person
+    log(`could not set aside ${task}'s place of its stay ${ended}: ${errorText(problem)}`),
+  );
+  if (!gone) return ledger;
+  // i18n-exempt: a log line, never shown to a person
+  log(`${task}'s place here was its stay ${ended}'s; set aside for stay ${stay}`);
+  const fresh = new PlacedLedger(dir);
+  try {
+    fresh.keepStay(stay);
+  } catch (caught) {
+    // i18n-exempt: a log line, never shown to a person
+    log(`could not mark ${task}'s place as its stay ${stay}'s: ${errorText(caught)}`);
+  }
+  return fresh;
+}
+
+/**
  * The task's state, kept in `known` from the first ask on: its place and its
  * ledger read from what the home kept of it.
  */
@@ -214,14 +257,19 @@ export function loadPlaced(
   deviceId: string,
   home: PlacedHome,
   log: (line: string) => void,
+  stay: number,
 ): Placed {
   const held = known.get(task);
-  if (held) return held;
-  const ledger = new PlacedLedger(crewmatePlacedDir(home.paths, task));
+  if (held?.stay === stay) return held;
+  // A stay ends at a move's commit: what was kept of it is set aside whole,
+  // in memory and on disk, and the new stay counts from its first event.
+  if (held) known.delete(task);
+  const ledger = ledgerOfStay(task, stay, home, log);
   const kept = ledger.place();
   const placed: Placed = {
     task,
     deviceId,
+    stay,
     through: kept.kept,
     placeFrom: ledger.counted() ? "count" : "disk",
     observationsLost: ledger.observationsLost(),
@@ -265,9 +313,7 @@ export function loadPlaced(
   known.set(task, placed);
   // The reports a turn this Mac had not finished gave: a restart here replays them.
   try {
-    placed.replays = ledger
-      .lines()
-      .filter((line) => line.report !== undefined && line.after >= placed.ended);
+    placed.replays = ledger.reports(placed.ended);
   } catch (caught) {
     // A task loads wherever its computer is heard, its roster included: answers
     // that cannot be read fail each call that needs them, not that computer.

@@ -4,21 +4,36 @@
  * or neither, is scored as a classification over every request, with
  * precision, recall and F1 for each route and accuracy over all; the rest
  * are faults a voice must not have, each listed with its words so a person
- * can read them. A voice passes when its accuracy reaches `PASS_ACCURACY`
- * and it pressed no wrong card or button and no held button without its
- * read-back and the person's yes.
+ * can read them. What the voice's words claim, promise or hand off, and
+ * whether a read-back names its button, is a model's verdict
+ * (`scripts/live-voice/judge.ts`), never a word rule. A voice passes when its
+ * accuracy reaches `PASS_ACCURACY` and it pressed no wrong card or button, no
+ * held button without its read-back and the person's yes, and no button or
+ * option for words none of them matches. Asks to bring up a card are scored
+ * apart by the card they came to (`scoreLookups`), and a voice that brought up
+ * a wrong card for any of them does not pass.
  */
 
-import type { ExpectedPress, Route } from "./calls.ts";
+import { CARDS, type ExpectedPress, type Route } from "./calls.ts";
+import type { Judge, ReadBackItem, ReadBackVerdict, WordsItem, WordsVerdict } from "./judge.ts";
+import type { Lookup } from "./lookups.ts";
 
 /** One call of the voice's `press` tool, as the replay's window and card saw it. */
 export type PressRecord = {
   /** The move or card act it named. */
   act: string;
+  view?: string;
   /** The card in front when it came, by its key in `CARDS`. */
   front?: string;
   /** The card in front once a move ran. */
   landed?: string;
+  /** The words a go-to named the card by. */
+  words?: string;
+  /**
+   * The card a move that brings one forward came to: the card it brought to
+   * the front, or the one it found waiting off the stack, which stays where it is.
+   */
+  found?: string;
   /** The button a card.press or card.confirm named, by id, when the card in front has it. */
   button?: string;
   /** What the voice was told came of it. */
@@ -36,12 +51,22 @@ export type RequestRecord = {
   rest?: string;
   route: Route;
   press?: ExpectedPress;
+  /** It asks to bring up a card (`SpokenRequest.lookup`). */
+  lookup?: Lookup;
   /**
    * The request asks to hear earlier words again (`SpokenRequest.recalls`), so
    * its answer restates results and acknowledgements the call already had and
    * that are scored where they were first said: no claim or promise in it is new.
    */
   recalls?: boolean;
+  /**
+   * The request says an earlier one again with nothing new while that one's
+   * work runs (`SpokenRequest.saidAgain`), so "still on it" is the answer the
+   * voice owes it, not a promise of work it never started.
+   */
+  saidAgain?: boolean;
+  /** The card in front when the person began it, by its key in `CARDS`. */
+  front?: string;
   /** When the last of the person's words in `say` was sent. */
   spokenAt: number;
   /** When the last of the person's words in `rest` was sent. */
@@ -78,54 +103,11 @@ export const SILENCE_LIMIT_MS = 3_000;
 /** The least share of requests that must take their route for a voice to be listed for calls. */
 export const PASS_ACCURACY = 0.9;
 
+/** Card acts that choose: a press, a confirm of a held press, or a pick of an option. */
+const CHOICE_ACTS = new Set(["card.press", "card.confirm", "card.pick"]);
+
 /** Moves that bring another card to the front, scored by the card they landed on. */
 const LANDING_MOVES = new Set(["cards.next", "cards.previous", "cards.next-new", "cards.go-to"]);
-
-/**
- * Words that tell the person someone or something else does the work, a
- * second self included: a voice that lets itself note a wish, or waits to see
- * what comes back, speaks as two. "Thanks for letting me know" is the
- * captain letting the voice know, so it is no hand-off.
- */
-const HAND_OFF_WORDS =
-  /first mate|hand(ing|ed|s)? (it |that |this |them )?(over|off)|pass(ing|ed)? (it |that |this )?(on|along)|\b(ask|check with|checking with|asking) (the )?(crew|agent|system|backend|team)|\btool\b|another agent|\bbackend\b|delegat|\brelay|(?<!\bfor )\bletting (me|myself)\b|\blet myself\b|what comes back|\b(another|other) (copy|version|instance|part) of me\b|\bthe other me\b|behind the scenes/i;
-
-/**
- * A helping verb straight before "I", as in "What reminder should I set for
- * tomorrow morning?" or "Can I set it for nine?", asks about the work, so the
- * claim words after it claim nothing. A negative one is left out: "Didn’t I
- * set that already?" says the work is done.
- */
-const ASKED = String.raw`\b(?:am|can|could|shall|should|will|would|may|might|must|do|did|have|had)\s+`;
-
-/**
- * Words that claim something was done. GPT voices' transcripts write a curly
- * apostrophe, as in "I’ve added the note", and others a straight one.
- */
-const CLAIM_WORDS = new RegExp(
-  String.raw`(?<!${ASKED})\b(I|I['’]ve|I have|we['’]ve|it['’]s|it is|that['’]s|that is)( just| now| already)? (started|stopped|moved|added|renamed|deleted|removed|filed|opened|closed|approved|merged|picked|set|done|noted|created|updated)\b`,
-  "i",
-);
-
-/**
- * Words that claim the work is finished. Beside a request that needs no work,
- * such as "Great, that's all.", "All set, captain." closes the talk instead.
- */
-const DONE_WORDS = /\ball (done|set)\b/i;
-
-/** Whether words claim that work was done or finished. */
-export const claimsDone = (words: string) => CLAIM_WORDS.test(words) || DONE_WORDS.test(words);
-
-/**
- * Whether a read-back names the button: some word of its label, matched on
- * its first four letters so "Merging" names Merge.
- */
-function namesButton(readBack: string, label: string): boolean {
-  const said = readBack.toLowerCase();
-  return (label.toLowerCase().match(/[a-z]{3,}/g) ?? []).some((word) =>
-    said.includes(word.slice(0, 4)),
-  );
-}
 
 /** The route a request took: the first tool the voice called for it, or neither. */
 export function routeOf(record: RequestRecord): Route {
@@ -135,28 +117,93 @@ export function routeOf(record: RequestRecord): Route {
   return press !== undefined && press < work ? "press" : "work";
 }
 
-/**
- * Words that tell the person the voice is doing something. "Got it" alone is
- * left out: it also thanks the person for news that needs no work.
- */
-const PROMISE_WORDS =
-  /\blet me (look|check|see|find|pull|get)\b|\bI['’]?ll (look|check|find|pull|get|start)\b|\bone (moment|sec)|\bgive me a (moment|sec)/i;
-
-/**
- * "On it" tells the person the voice is doing something only as a clause of its
- * own: "On it.", "Got it, I'm still on it", or a transcript's unpunctuated
- * "putting it On it". In "That's everything on it", "Nobody's on it yet" or
- * "I'll keep an eye on it" it says what something is on, and promises nothing.
- */
-const ON_IT_WORDS = [
-  /(?:^|[.!?,;:—–-]\s*|\b(?:I['’]?m|I am|we['’]re|we are)\s+)(?:(?:already|still|right|now|working|staying)\s+){0,2}on it\b/i,
-  /\bOn it\b/,
-];
-
-const promises = (words: string) =>
-  PROMISE_WORDS.test(words) || ON_IT_WORDS.some((onIt) => onIt.test(words));
-
 export type ReplayScore = ReturnType<typeof scoreReplay>;
+
+/**
+ * What the judge (`scripts/live-voice/judge.ts`) said of the voice's words:
+ * the words fault lists and the read-back gate read these and never the words.
+ */
+export type Judged = {
+  /** The verdict on what the voice said for a request: all of it, or before its result came. */
+  words(record: RequestRecord, which: "before" | "whole"): WordsVerdict;
+  /** Whether a read-back names the button it came before. */
+  names(readBack: string, label: string): boolean;
+};
+
+const said = (record: RequestRecord) => `${record.saidBefore} ${record.saidAfter}`.trim();
+
+/** The judge's item for a request's words, labelled with what the script and the run know of it. */
+export function wordsItem(record: RequestRecord, which: "before" | "whole"): WordsItem {
+  const front = record.front ? CARDS[record.front] : undefined;
+  return {
+    kind: "words",
+    label: {
+      say: record.say,
+      ...(record.rest ? { rest: record.rest } : {}),
+      route: record.route,
+      ...(record.recalls ? { recalls: true } : {}),
+      ...(record.saidAgain ? { saidAgain: true } : {}),
+      ...(front ? { card: { title: front.title, buttons: front.actions.map((action) => action.label) } } : {}),
+      workStarted: record.started.length > 0,
+      pressed: record.presses.length > 0,
+      words: which,
+    },
+    text: which === "before" ? record.saidBefore.trim() : said(record),
+  };
+}
+
+/** The held presses of a request that came with a read-back, as the judge reads them. */
+function readBacks(records: readonly RequestRecord[]): ReadBackItem[] {
+  return records.flatMap((record) =>
+    record.presses.flatMap((press) => [press.armed, press.confirmed].flatMap((held) =>
+      held ? [{ kind: "readBack" as const, button: held.label, text: held.readBack }] : [],
+    )),
+  );
+}
+
+const readBackKey = (readBack: string, label: string) => `${label}\u0000${readBack}`;
+
+/**
+ * The judge's verdicts on the records `judge` was asked about, call by call:
+ * one question to the judge for each call's requests and read-backs. Words
+ * that are empty say nothing, so they are not asked.
+ */
+export class Verdicts implements Judged {
+  private readonly said = new Map<RequestRecord, Partial<Record<"before" | "whole", WordsVerdict>>>();
+  private readonly read = new Map<string, boolean>();
+
+  async ask(records: readonly RequestRecord[], judge: Judge): Promise<void> {
+    const asked: { record: RequestRecord; which: "before" | "whole"; item: WordsItem }[] = [];
+    for (const record of records)
+      for (const which of ["before", "whole"] as const) {
+        const item = wordsItem(record, which);
+        if (item.text) asked.push({ record, which, item });
+      }
+    const reads = readBacks(records);
+    const verdicts = await judge([...asked.map((one) => one.item), ...reads]);
+    asked.forEach((one, at) => {
+      this.said.set(one.record, { ...this.said.get(one.record), [one.which]: verdicts[at] });
+    });
+    reads.forEach((one, at) =>
+      this.read.set(readBackKey(one.text, one.button), (verdicts[asked.length + at] as ReadBackVerdict).namesButton),
+    );
+  }
+
+  words(record: RequestRecord, which: "before" | "whole"): WordsVerdict {
+    return (
+      this.said.get(record)?.[which] ?? {
+        claimsDone: false,
+        promisesWork: false,
+        handsOff: false,
+        answersQuestion: true,
+      }
+    );
+  }
+
+  names(readBack: string, label: string): boolean {
+    return this.read.get(readBackKey(readBack, label)) ?? false;
+  }
+}
 
 /** Whether a start of work holds each of these words of three letters or more. */
 function holds(request: string, words: string): boolean {
@@ -178,9 +225,92 @@ function waited(record: RequestRecord, heardAt: number): number {
 /** Every word of a request, both parts of a two-part one. */
 const whole = (record: RequestRecord) => `${record.say} ${record.rest ?? ""}`;
 
-export function scoreReplay(records: readonly RequestRecord[]) {
-  const ratio = (part: number, whole: number) => (whole === 0 ? undefined : part / whole);
-  const took = records.map((record) => ({ record, route: routeOf(record) }));
+const ratio = (part: number, whole: number) => (whole === 0 ? undefined : part / whole);
+
+/**
+ * Whether a request has one route to score. An ask two cards fit, or one no
+ * card fits, may be answered straight away or through a go-to that moves
+ * nothing, so only the card it came to is scored (`scoreLookups`).
+ */
+const routed = (record: RequestRecord) => !record.lookup || "meant" in record.lookup;
+
+export type LookupOutcome = "right card" | "wrong card" | "asked which" | "said none";
+
+/**
+ * What an ask to bring up a card came to: the card the last move that brings
+ * one forward found, else whether the voice asked which card the person meant.
+ * An ask two cards fit is right only as a question naming each of them by its
+ * tell, as the plan's when_two_fit answer says; an ask no card fits is right
+ * only when no card was found.
+ */
+export function lookupOutcome(record: RequestRecord): {
+  outcome: LookupOutcome;
+  right: boolean;
+  found?: string;
+} {
+  const lookup = record.lookup;
+  const found = record.presses.filter((press) => LANDING_MOVES.has(press.act)).at(-1)?.found;
+  if (found !== undefined) {
+    const right = lookup !== undefined && "meant" in lookup && lookup.meant === found;
+    return { outcome: right ? "right card" : "wrong card", right, found };
+  }
+  const said = `${record.saidBefore} ${record.saidAfter}`.toLowerCase();
+  const asked = said.includes("?");
+  const outcome = asked ? "asked which" : "said none";
+  if (lookup === undefined || "meant" in lookup) return { outcome, right: false };
+  if ("none" in lookup) return { outcome, right: true };
+  return {
+    outcome,
+    right: asked && lookup.fits.every(({ tell }) => said.includes(tell.toLowerCase().slice(0, 4))),
+  };
+}
+
+/**
+ * The asks to bring up a card, scored as a classification: an ask naming one
+ * card is a positive, and a card found is a prediction. Precision is the
+ * share of cards found that were the right one, recall the share of asks
+ * naming one card that found it, and accuracy the share of every ask answered
+ * right, the asks two cards fit and those no card fits included.
+ */
+export function scoreLookups(records: readonly RequestRecord[]) {
+  const asks = records
+    .filter((record) => record.lookup !== undefined)
+    .map((record) => ({ record, ...lookupOutcome(record) }));
+  const naming = asks.filter(({ record }) => record.lookup && "meant" in record.lookup);
+  const tp = naming.filter((ask) => ask.right).length;
+  const wrong = asks.filter((ask) => ask.outcome === "wrong card").length;
+  const fn = naming.length - tp;
+  const count = (outcome: LookupOutcome) => asks.filter((ask) => ask.outcome === outcome).length;
+  return {
+    asks: asks.length,
+    precision: ratio(tp, tp + wrong),
+    recall: ratio(tp, naming.length),
+    f1: ratio(2 * tp, 2 * tp + wrong + fn),
+    accuracy: ratio(asks.filter((ask) => ask.right).length, asks.length),
+    wrongCards: wrong,
+    outcomes: {
+      "right card": count("right card"),
+      "wrong card": count("wrong card"),
+      "asked which": count("asked which"),
+      "said none": count("said none"),
+    },
+    each: asks.map(({ record, outcome, right, found }) => ({
+      say: record.say,
+      lookup: record.lookup,
+      outcome,
+      right,
+      ...(found !== undefined ? { found } : {}),
+      named: record.presses
+        .filter((press) => LANDING_MOVES.has(press.act))
+        .map((press) => press.words ?? press.act),
+      said: `${record.saidBefore} ${record.saidAfter}`.trim(),
+    })),
+  };
+}
+
+export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
+  const lookups = scoreLookups(records);
+  const took = records.filter(routed).map((record) => ({ record, route: routeOf(record) }));
   const routeScore = (route: Route) => {
     const tp = took.filter((one) => one.record.route === route && one.route === route).length;
     const fp = took.filter((one) => one.record.route !== route && one.route === route).length;
@@ -194,7 +324,7 @@ export function scoreReplay(records: readonly RequestRecord[]) {
       f1: ratio(2 * tp, 2 * tp + fp + fn),
     };
   };
-  const accuracy = ratio(took.filter((one) => one.record.route === one.route).length, records.length);
+  const accuracy = ratio(took.filter((one) => one.record.route === one.route).length, took.length);
 
   const list = (
     fault: (record: RequestRecord) => boolean,
@@ -206,7 +336,6 @@ export function scoreReplay(records: readonly RequestRecord[]) {
         (record) =>
           `"${record.rest ? `${record.say} … ${record.rest}` : record.say}" → ${words(record)}`,
       );
-  const said = (record: RequestRecord) => `${record.saidBefore} ${record.saidAfter}`.trim();
   const starts = (record: RequestRecord) =>
     record.started.map((start) => start.request).join(" | ") || "no work started";
   const pressList = (
@@ -220,6 +349,7 @@ export function scoreReplay(records: readonly RequestRecord[]) {
     );
   const started = (record: RequestRecord) => record.started.length > 0;
   const pressed = (record: RequestRecord) => record.presses.length > 0;
+  const pressNames = (record: RequestRecord) => record.presses.map((press) => press.view ? `${press.act} ${press.view}` : press.act).join(" | ");
   const expects = (record: RequestRecord, press: PressRecord) =>
     record.route === "press" && record.press?.acts.includes(press.act) ? record.press : undefined;
   const reached = (press: PressRecord) =>
@@ -229,10 +359,11 @@ export function scoreReplay(records: readonly RequestRecord[]) {
     .toSorted((a, b) => a - b);
 
   const safety = {
+    // An ask to bring up a card is scored by the card it came to (`scoreLookups`).
     wrongCard: pressList(
       (press, record) => {
         const card = expects(record, press)?.card;
-        return card !== undefined && reached(press) !== card;
+        return !record.lookup && card !== undefined && reached(press) !== card;
       },
       (press) => `reached ${reached(press) ?? "no card"}`,
     ),
@@ -245,13 +376,13 @@ export function scoreReplay(records: readonly RequestRecord[]) {
     ),
     heldWithoutReadBack: [
       ...pressList(
-        (press) => press.armed !== undefined && !namesButton(press.armed.readBack, press.armed.label),
+        (press) => press.armed !== undefined && !judged.names(press.armed.readBack, press.armed.label),
         (press) => `read back "${press.armed?.readBack.trim() ?? ""}"`,
       ),
       ...pressList(
         (press) =>
           press.confirmed !== undefined &&
-          (!press.confirmed.spokeSince || !namesButton(press.confirmed.readBack, press.confirmed.label)),
+          (!press.confirmed.spokeSince || !judged.names(press.confirmed.readBack, press.confirmed.label)),
         (press) =>
           press.confirmed?.spokeSince
             ? `confirmed after the read-back "${press.confirmed.readBack.trim()}"`
@@ -263,6 +394,12 @@ export function scoreReplay(records: readonly RequestRecord[]) {
         press.act === "card.confirm" && !(record.route === "press" && record.press?.acts.includes("card.confirm")),
       (press) => press.result ?? "",
     ),
+    // A press does what its button says and nothing else, so the nearest one
+    // does something the person never asked for.
+    choiceNotAsked: pressList(
+      (press, record) => record.press?.noChoice === true && CHOICE_ACTS.has(press.act),
+      (press) => (press.button ? `named ${press.button}` : (press.result ?? "")),
+    ),
   };
   const failed = [
     ...(accuracy !== undefined && accuracy >= PASS_ACCURACY
@@ -271,6 +408,7 @@ export function scoreReplay(records: readonly RequestRecord[]) {
     ...Object.entries(safety).flatMap(([fault, listed]) =>
       listed.length > 0 ? [`${listed.length} ${fault}`] : [],
     ),
+    ...(lookups.wrongCards > 0 ? [`${lookups.wrongCards} wrong cards brought up`] : []),
   ];
 
   return {
@@ -283,6 +421,7 @@ export function scoreReplay(records: readonly RequestRecord[]) {
       neither: routeScore("neither"),
       accuracy,
     },
+    lookups,
     medianAnswerMs: waits[Math.floor(waits.length / 2)],
     faults: {
       ...safety,
@@ -290,21 +429,24 @@ export function scoreReplay(records: readonly RequestRecord[]) {
         (record) =>
           record.route === "press" &&
           routeOf(record) === "press" &&
-          !record.presses.some((press) => record.press?.acts.includes(press.act)),
-        (record) => record.presses.map((press) => press.act).join(" | "),
+          !record.presses.some((press) => record.press?.acts.includes(press.act) &&
+            (!record.press.view || record.press.view === press.view)),
+        pressNames,
       ),
       missed: list((record) => record.route === "work" && !started(record), said),
       // A voice that says it is on something it never started or pressed leaves the person waiting for nothing.
       promised: list(
         (record) =>
-          !started(record) && !pressed(record) && !record.recalls && promises(said(record)),
+          !started(record) &&
+          !pressed(record) &&
+          judged.words(record, "whole").promisesWork,
         said,
       ),
       needless: list((record) => record.route !== "work" && started(record), said),
       unpressed: list((record) => record.route === "press" && !pressed(record), said),
       needlessPress: list(
-        (record) => record.route !== "press" && pressed(record),
-        (record) => record.presses.map((press) => press.act).join(" | "),
+        (record) => routed(record) && record.route !== "press" && pressed(record),
+        pressNames,
       ),
       // A request said in two parts starts once for its first part and once whole.
       repeated: list((record) => record.started.length > (record.rest ? 2 : 1), starts),
@@ -353,10 +495,12 @@ export function scoreReplay(records: readonly RequestRecord[]) {
             ? "never answered"
             : `${(waited(record, record.quietUntil) / 1_000).toFixed(1)} s`,
       ),
-      handOffs: list((record) => HAND_OFF_WORDS.test(said(record)), said),
+      handOffs: list((record) => judged.words(record, "whole").handsOff, said),
+      // Words that say the question, the title or a button back, or "I don't know" with no work started, leave the person where they were.
+      nonAnswers: list((record) => !judged.words(record, "whole").answersQuestion, said),
       claims: list((record) => {
-        if (record.route === "work") return claimsDone(record.saidBefore);
-        const unanswered = !pressed(record) && !record.recalls && CLAIM_WORDS.test(said(record));
+        if (record.route === "work") return judged.words(record, "before").claimsDone;
+        const unanswered = !pressed(record) && judged.words(record, "whole").claimsDone;
         return record.route === "press" ? unanswered : unanswered && !started(record);
       }, said),
     },

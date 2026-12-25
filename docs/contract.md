@@ -304,6 +304,13 @@ A home asks a Mac that runs work two download orders (`downloadOrders`, `docs/de
 Like the update order, their names and shapes never change across majors.
 A `device_update` event may carry `copy` and `run`, a computer's `otherVersion` may carry `downloads`, and what a command sends `/firstmate` may carry `check`, which only that home's own command sends.
 
+### Calls
+
+A call's pushes (`inf:call:live`) go only to the window or phone that started it (`docs/live-voice.md`, "A call").
+A listener whose connection lists `call-turns` also hears `turn`, each exchange of the call whole each time it changes, and an optional `reply` on each `audio` push, the reply the turn holding the voice's words names (`callTurnSchema`, `src/shared/liveVoice.ts`; `docs/live-voice.md`, "Turns").
+One that does not list it hears exactly the kinds and fields it heard before, `words` included, since its strict reader drops a push with a kind or field it does not know.
+A spoken message's `user_turn` event, its last round and its conversation round carry an optional `callTurn`, the key of the turn it was spoken in, which an older side ignores.
+
 ### Computers that run work
 
 A task's browser on a computer that runs work (`docs/task-browser.md`, "On another computer") uses the `browserOrders`, the `inf:work:browser`, `inf:work:browser-frame` and `inf:work:browser-event` requests, the roster's `browsers`, the placed spec's `browser`, and a placed card's `browserButton` and `browserHandoff`.
@@ -325,6 +332,9 @@ A placed crewmate's `inf:work:followup` may carry `issue` and `startAs` (`follow
 
 The read-only `inf:working-copy:revision` order reads a task's committed revision.
 It accepts optional `batchBases` for measuring the merge card's text line count; these do not change the revision's review evidence.
+Its answer names the commits under that revision that the default branch does not hold (`commitsUnder`),
+and the home sends the approved versions among them back as `countFrom`,
+which only the line count starts from (`stacked-line-count.md`).
 `inf:working-copy:prepare` takes an optional exact `base`, whose `headSha` its answer must acknowledge, so a computer that ignores the base never starts a review at another commit.
 It may answer the closed variants `preparation-failed` and `preparation-unknown`.
 
@@ -359,7 +369,10 @@ A fresh reading may carry `memoryUsedBytes`, installed memory the home counts as
 The `computers.resources` panel read, the `inf:computers:resources` request and its push share these live observations (`docs/helper.md`, "Shared live readings").
 The request is read-only and open to paired views but not work connections, and a panel must declare the read to subscribe.
 The push goes to a view as a `live` frame, outside the numbering, and to a phone not at all (`computer-readings-live`, `docs/connection.md`, "Live pushes").
-The published reading keeps every raw count, and a panel is handed installed memory, the memory-used figure and Mac pressure, never the raw counts.
+A fresh reading can include `disks` with a name, free bytes and total bytes per observed startup or working-copy disk; a missing list or disk is unknown.
+The published startup entry also carries `startup: true` and a name in the home’s language.
+Viewers use the marker to translate that name locally, leaving other disk names unchanged.
+The published reading keeps every raw count, and a panel is handed installed memory, the memory-used figure, Mac pressure and known disks, never the raw memory counts.
 
 ### Files
 

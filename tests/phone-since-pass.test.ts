@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { type PartTable, partReach, sinceDiff, withPassDiffs } from "../scripts/affected-phone";
+import {
+  type EditSides,
+  ownEdits,
+  type PartTable,
+  partReach,
+  sinceDiff,
+  withPassDiffs,
+} from "../scripts/affected-phone";
 import { AFFECTED_REQUEST_TITLE, lastPass, type PhoneRun } from "../scripts/phone-last-pass";
 
 // Fix 4 of the daily velocity review, the captain's "After a pass, let a phone request find its last pass itself and
@@ -180,5 +187,23 @@ describe("a phone request after a pass whose change no longer edits a test file"
       "cards-media",
       "fold",
     ]);
+  });
+});
+
+describe("an edit git draws from another line after the branch was brought up to date", () => {
+  // docs/testing.md, "What a task branch requests": a request after only bringing the branch up to date checks none. The
+  // open link count branch passed its phone check at e8e5954, then was rebased to f81386d with the same Spanish words
+  // entry, which git now drew two closing tags earlier, so the chooser counted the file and chose a phone job. The
+  // fixture keeps both of git's diffs whole and, of the file on each side, the entry with the ones beside it.
+  type Version = { edit: string } & EditSides;
+  const { lastPass, now } = JSON.parse(
+    readFileSync("tests/fixtures/phone-changes/inf-17263-redrawn.json", "utf8"),
+  ) as { lastPass: Version; now: Version };
+
+  it("counts no file whose edit is the one that passed", () => {
+    const first = (edit: string) => edit.split("\n").find((line) => /^\+ /.test(line));
+    expect(first(lastPass.edit)).toBe("+  <key>cardShareAllowanceUnlimited</key>");
+    expect(first(now.edit)).toBe("+    </dict>");
+    expect(ownEdits(lastPass.edit, now.edit, () => ({ since: lastPass, now }))).toEqual([]);
   });
 });

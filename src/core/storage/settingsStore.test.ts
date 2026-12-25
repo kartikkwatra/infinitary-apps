@@ -180,6 +180,26 @@ describe("SettingsStore preferences", () => {
     expect(new SettingsStore(db).getAppearance().sideBySideViews).toBeUndefined();
   });
 
+  // Hiding personal details on screen is on from the start (docs/private-details.md); showing them is kept in its own
+  // row only while on, so an older build's strict read of the appearance row never meets it.
+  it("keeps personal details shown only in their own row, and hides them without one", () => {
+    const db = openInMemoryDatabase();
+    const settings = new SettingsStore(db);
+    const readRow = (key: string) =>
+      db.prepare("SELECT value FROM settings WHERE key = ?").get(key);
+    expect(settings.getAppearance().privateDetailsShown).toBeUndefined();
+    settings.setAppearance({ theme: "dark", privateDetailsShown: true });
+    expect(readRow("private-details-shown")).toBeDefined();
+    expect(String((readRow("appearance") as { value: string }).value)).not.toContain(
+      "privateDetailsShown",
+    );
+    settings.setAppearance({ theme: "light", washStrength: 30 });
+    expect(new SettingsStore(db).getAppearance().privateDetailsShown).toBe(true);
+    settings.setAppearance({ theme: "light", privateDetailsShown: false });
+    expect(readRow("private-details-shown")).toBeUndefined();
+    expect(new SettingsStore(db).getAppearance().privateDetailsShown).toBeUndefined();
+  });
+
   // #430's approved plan: Size gains 90% and 80%, kept in a row of their own
   // while the appearance row keeps 100, because an older build reads that row
   // strictly and would reset the whole look on a size it does not know.

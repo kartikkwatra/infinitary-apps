@@ -113,8 +113,13 @@ export type ReleaseUpload = {
 export type ForgeApiResponse = {
   status: number;
   requestId: string | null;
-  rateLimit: { remaining: number; resetAt: string | null } | null;
+  /** `limit` is the window's size, where the host says it. */
+  rateLimit: { remaining: number; resetAt: string | null; limit?: number } | null;
   retryAfterSeconds: number | null;
+  /** The host says under a fifth of its calls are left (Bitbucket Cloud's `X-RateLimit-NearLimit`, sent under 20%). */
+  nearLimit?: boolean;
+  /** How long the host asks a client to wait before reading again (GitHub's `x-poll-interval`). */
+  pollIntervalSeconds?: number | null;
   /** The raw `Link` header, for the next page. */
   link: string | null;
   body: string;
@@ -176,6 +181,9 @@ export type ApiRoute = {
 
 const READS = new Set(["GET", "HEAD"]);
 const WRITES = new Set(["POST", "PATCH", "PUT", "DELETE"]);
+
+/** A repository's path as the served words write it. */
+const REPOSITORY_PATH = "/repos/{owner}/{repo}";
 
 const RERUN = /^actions\/(?:runs\/\d+\/rerun(?:-failed-jobs)?|jobs\/\d+\/rerun)$/;
 
@@ -570,6 +578,50 @@ export function apiShapeOf(
   return { method: verb as ApiRoute["method"], write, segments, query: params.toString() };
 }
 
+/** A path refused because its project's name is still a placeholder, so no host could take it. */
+export class PlaceholderPathError extends ForgeError {
+  constructor(message: string) {
+    super("refused", message);
+    this.name = "PlaceholderPathError";
+  }
+}
+
+/** A segment left as a placeholder; Bitbucket's `{uuid}` ids are never one, since they hold hyphens. */
+const PLACEHOLDER = /^\{[a-z_]+\}$/i;
+
+/**
+ * Whether a path names its project by the placeholders its host's served
+ * words write (`template`, such as `/repos/{owner}/{repo}`), which then
+ * stand for the task's own project. Crewmates copy paths from those words
+ * and from a project's documents and send them unfilled; read as another
+ * project, each one asked the captain to allow a write no host could take.
+ * A path that fills only part of the name, or has no project to stand for,
+ * is refused wherever it is routed.
+ */
+export function standsForOwnProject(
+  /** The path's raw segments that name its project, in the template's order. */
+  named: readonly string[],
+  template: string,
+  hasProject: boolean,
+): boolean {
+  const names = named.map((segment) => decodeURIComponent(segment));
+  // GitLab names a project by its whole path in one segment, so each part of a name is read apart.
+  const left = names.flatMap((name) => name.split("/")).filter((part) => PLACEHOLDER.test(part));
+  if (left.length === 0) return false;
+  const placeholders = template.match(/\{[^}]+\}/g) ?? [];
+  const whole = placeholders.every((part, at) => names[at]?.toLowerCase() === part.toLowerCase());
+  if (whole && hasProject) return true;
+  const passes = hasProject
+    ? // i18n-exempt: served to the crewmate in the gateway's answer
+      `Write the project's real name, or ${template} whole for this task's own project.`
+    : // i18n-exempt: served to the crewmate in the gateway's answer
+      "This call has no project of its own for it to stand for, so write the project's real name.";
+  throw new PlaceholderPathError(
+    // i18n-exempt: served to the crewmate in the gateway's answer
+    `The path leaves the placeholder ${left.join(" and ")} where a project's name goes. ${passes}`,
+  );
+}
+
 /**
  * The next page's relative path from a `Link` header, only when it stays on
  * the API origin - under the API's own path, such as `/api/v3` on a GitHub
@@ -616,14 +668,17 @@ export function parseApiRequest(
   if (lead === "graphql") refuse("GraphQL is not available: the gateway sends REST calls only.");
   const inRepos = lead === "repos";
   if (inRepos && (segments[1] === undefined || segments[2] === undefined)) {
-    refuse("A repository path is /repos/{owner}/{repo}/....");
+    refuse(`A repository path is ${REPOSITORY_PATH}/....`);
   }
   const [, owner = "", name = "", ...restSegments] = segments;
+  const placeholder =
+    inRepos && standsForOwnProject([owner, name], REPOSITORY_PATH, project !== null);
   const isProject =
-    inRepos &&
-    project !== null &&
-    owner.toLowerCase() === project.owner.toLowerCase() &&
-    name.toLowerCase() === project.name.toLowerCase();
+    placeholder ||
+    (inRepos &&
+      project !== null &&
+      owner.toLowerCase() === project.owner.toLowerCase() &&
+      name.toLowerCase() === project.name.toLowerCase());
   const rest = inRepos ? restSegments.join("/") : "";
   // Decode only to recognize a rerun for its check reading; project operations
   // are not filtered by endpoint names. Scope and transport checks are above.

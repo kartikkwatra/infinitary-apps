@@ -70,6 +70,9 @@ export const unpushedSchema = z.object({
 
 export type Unpushed = z.infer<typeof unpushedSchema>;
 
+/** How many of the commits under a head one reading names, nearest first (`stacked-line-count.md`). */
+export const COMMITS_UNDER_READ = 256;
+
 /** The most commits and paths a since-read names; the counts say how many there were. */
 export const SINCE_READ_COMMITS = 50;
 export const SINCE_READ_PATHS = 300;

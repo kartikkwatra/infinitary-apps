@@ -1684,3 +1684,51 @@ describe("Automatic asks the decision model which computer starts a new task", (
     });
   });
 });
+
+/**
+ * docs/forge.md, "Several accounts on one host": a task in a signed-out
+ * account's project waits for that account, and its sign-in starts it.
+ * A sign-in that comes back within moments of the refusal must not meet the
+ * project's access as read while it was signed out.
+ */
+describe("AutomaticPlacement's read of a project after a sign-in comes back", () => {
+  it("reads the project again when this computer's sign-ins changed, however soon", async () => {
+    const octo = {
+      host: "github.com",
+      key: "github.com",
+      user: "583231",
+      name: "GitHub",
+      login: "octo",
+      state: "ok" as const,
+      since: 1,
+    };
+    const work = {
+      ...octo,
+      key: "github.com+ad7a3515f6bf7c08",
+      user: "7310442",
+      login: "octo-work",
+    };
+    let signIns = [octo];
+    let reads = 0;
+    const w = world(() => 1_000, {
+      forgeSignIns: () => signIns,
+      // git's refusal for the project's own account while octo-work is signed out.
+      localFacts: async () => {
+        reads++;
+        return signIns.length === 1
+          ? { ...facts, projectAccess: "unavailable", projectSignIn: "github.com" }
+          : facts;
+      },
+    });
+    try {
+      const atlas = w.task("atlas", "Fix the atlas legend");
+      expect(await w.start(atlas)).toMatchObject({ signIn: { host: "github.com" } });
+      // octo-work signs in again on the same clock reading, well inside a read's reuse.
+      signIns = [octo, work];
+      expect(await w.start(atlas)).toMatchObject({ computerId: null });
+      expect(reads).toBe(2);
+    } finally {
+      w.dispose();
+    }
+  });
+});

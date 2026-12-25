@@ -284,8 +284,8 @@ const planner = {
 
 /**
  * A planning task's ready plan card, which the computer gives Critique just before Approve and build (#426, "Critique
- * on plan cards"), raised through the same steps a planner's emit takes, with a card behind it: a tap that took the
- * plan off the deck would bring that card up, while the Mac's redraw of the Critique line alone cannot.
+ * on plan cards"), raised through the same steps a planner's emit takes, with a card behind it, which comes up when a
+ * Critique tap takes the plan off the deck until its critique ends (INF-16580).
  */
 export async function seedSwipePlanFixture(core: Core): Promise<Record<string, string>> {
   await clearPhoneCards(core);
@@ -362,8 +362,13 @@ function swipePlanCritique(core: Core): { critique: string | null; line: string 
   const element = body ? CRITIQUE_LINE.exec(body)?.[0] : undefined;
   return {
     critique: planCritiqueOf(core.services.tasks.get(planner.id))?.run?.state ?? null,
+    // textOf joins a node's children with a space, so the empty dot before the words leaves blanks the phone never shows.
     line: element
-      ? parseDocument(element, { decodeEntities: true }).children.map(textOf).join("")
+      ? parseDocument(element, { decodeEntities: true })
+          .children.map(textOf)
+          .join("")
+          .replace(/\s+/g, " ")
+          .trim()
       : null,
   };
 }
@@ -385,6 +390,44 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   }
   if (route === "POST swipe-held-arrival") return raiseHeldDeckArrival(core);
   if (route === "POST swipe-held-change") return changeHeldDeckFirst(core);
+  if (route === "POST swipe-discard-fixture") {
+    await clearPhoneCards(core);
+    const task = seedTask(core.services.tasks, {
+      id: "buoy-chart",
+      title: "Mark the buoy on the chart",
+      status: "idle",
+    });
+    const cards = core.services.supervisor.cards;
+    const title = "The chart shows the buoy";
+    const id = cards.emitCrewmateCard(
+      task.id,
+      {
+        id: "buoy-merge",
+        title,
+        body: "<p>The chart marks the test buoy outside the channel.</p>",
+        actions: [
+          {
+            id: "discard",
+            label: "Discard",
+            danger: true,
+            confirmDiscard: true,
+            effect: { kind: "settle", mode: "discard" },
+          },
+          {
+            id: "merge",
+            label: "Merge the branch",
+            default: true,
+            effect: { kind: "merge", after: "close" },
+          },
+        ],
+      },
+      task.title,
+    );
+    seededCardIds.set(core, new Map([["buoy-merge", id]]));
+    cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
+    cards.flushBroadcast();
+    return { title };
+  }
   if (route === "POST swipe-plan-fixture") return await seedSwipePlanFixture(core);
   if (route === "POST swipe-stopped-note-fixture") return await seedSwipeStoppedNoteFixture(core);
   if (route === "GET swipe-plan-critique") return swipePlanCritique(core);

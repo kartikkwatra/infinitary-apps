@@ -14,7 +14,7 @@ export { hasQueryIndex, indexedBy };
 import { savedWorkNote } from "./savedWork";
 import { UNFILED_CHAIN, UNRESOLVED_SEND } from "./taskDeliveryStore";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
-import { ORIGIN_EVENT } from "./taskEventStore";
+import { ORIGIN_EVENT, START_GO_LINE } from "./taskEventStore";
 import { EVERY_STATUS, MISSING_INVARIANTS } from "./taskInvariants";
 import { STOP_LINE } from "./taskStopLine";
 
@@ -26,6 +26,7 @@ import { STOP_LINE } from "./taskStopLine";
 export const WARM_TABLE_COLUMNS = {
   usage_events: "rowid",
   tasks: "rowid",
+  task_execution: "device_id",
   task_permissions: "override_json",
   task_events: "data_json",
   task_references: "rowid",
@@ -37,6 +38,7 @@ export const WARM_TABLE_COLUMNS = {
   cards: "rowid",
   card_messages: "rowid",
   task_placement_requests: "value_json",
+  task_contracts: "value_json",
 } as const;
 
 export type WarmableTable = keyof typeof WARM_TABLE_COLUMNS;
@@ -100,6 +102,10 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * the escalation index, whose rows are the stronger-model moves alone: left
  * to choose, SQLite seeks every event of the task's kinds index, and the
  * open-message walk asks it of every task it reaches (`escalationRefs`).
+ * The start-go read names the start-go index, whose rows are the go lines
+ * alone, the same way: the idle pass asks it of every live task each
+ * minute, and left to choose, SQLite reads every note and status row of
+ * each task to test its ref (`startGoAtEach`).
  * The reference index seeks the tasks whose basis, retry or branch names
  * a task by its trimmed, upper-cased name, which the answer-delivery sweep
  * reads for every task a message covers (INF-2971).
@@ -140,6 +146,10 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * computer, which each launch reads to name again a save whose ref is gone
  * (`savedWorkPage`), instead of every event of the record.
  *
+ * The reader index holds only the unsafe data readers, which each agent's
+ * query over the record's views reads to know whose words to hold
+ * (`TaskOwnedShapeStore.readerTasks`), instead of every task's contract.
+ *
  * `openCheckedDatabase(..., { deferQueryIndexes: true })` leaves missing or
  * changed indexes for `schedulePendingQueryIndexes` after the core runs, so
  * a first start after an update never stalls database open scanning history
@@ -148,9 +158,24 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
 // i18n-exempt: SQL, never shown to a person
 export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
   {
+    name: "task_contracts_reader",
+    table: "task_contracts",
+    sql: "CREATE INDEX task_contracts_reader ON task_contracts (task_id) WHERE json_extract(value_json, '$.unsafe_data_reader') = 1",
+  },
+  {
     name: "usage_events_account_at",
     table: "usage_events",
     sql: "CREATE INDEX usage_events_account_at ON usage_events (account_id, at)",
+  },
+  {
+    name: "task_execution_device",
+    table: "task_execution",
+    sql: "CREATE INDEX task_execution_device ON task_execution (device_id, task_id) WHERE device_id IS NOT NULL",
+  },
+  {
+    name: "tasks_live_id",
+    table: "tasks",
+    sql: "CREATE INDEX tasks_live_id ON tasks (id, created_at, seq) WHERE status IN ('open', 'active')",
   },
   {
     name: "tasks_status",
@@ -258,6 +283,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "task_events_stop_line",
     table: "task_events",
     sql: `CREATE INDEX task_events_stop_line ON task_events (task_id, at DESC, id DESC) WHERE ${STOP_LINE}`,
+  },
+  {
+    name: "task_events_start_go",
+    table: "task_events",
+    sql: `CREATE INDEX task_events_start_go ON task_events (task_id, at) WHERE ${START_GO_LINE}`,
   },
   {
     name: "task_events_run",

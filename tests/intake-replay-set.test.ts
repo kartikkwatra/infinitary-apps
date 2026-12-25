@@ -15,6 +15,7 @@ import { thankYouCases } from "../scripts/evals/intakeReplayThankYou";
 import { wakeCases } from "../scripts/evals/intakeReplayWake";
 import { STRATEGY_LINE } from "../scripts/evals/intakeScripts";
 import { inToolArm, servedInArm } from "../scripts/evals/toolArm";
+import { checkDraft } from "../scripts/intake/draft-check.mjs";
 import {
   ALL_STEPS,
   parseChangedLines,
@@ -678,6 +679,49 @@ describe("outside intake replay seats' tools", () => {
     } finally {
       await host.close();
     }
+  });
+
+  // INF-15596: the asks only described each choice's reply, so the seat wrote and checked them all
+  // itself. docs/outside-intake.md, "The proposals", has the proposer put each reply there whole.
+  it("hands the picks step each offer with its whole replies, every one passing draft-check", async () => {
+    const offered: Record<string, number[]> = {};
+    for (const test of picksCases) {
+      const numbers: number[] = [];
+      const host = await seat(test, "intake-replay-picks-asks-");
+      try {
+        const entries = host.tasks
+          .list()
+          .filter((task) => task.title === "Outside intake asks")
+          .flatMap((task) => (task.goal ?? "").split(/^(?=\d+\. #)/m).slice(1));
+        for (const entry of entries) {
+          const n = Number(/^\d+\. #(\d+)/.exec(entry)?.[1]);
+          const checks = [...entry.matchAll(/^BEGIN\n([\s\S]*?)\nEND$/gm)].map(([, draft]) =>
+            checkDraft({
+              draft: draft ?? "",
+              author: `reporter-${n}`,
+              itemKind: "issue",
+              repo: "example-org/infinitary",
+            }),
+          );
+          expect(
+            checks.map(({ disposition, problems }) => ({ disposition, problems })),
+            `#${n}`,
+          ).toEqual([
+            { disposition: "pr-welcome", problems: [] },
+            { disposition: "declined", problems: [] },
+          ]);
+          numbers.push(n);
+        }
+      } finally {
+        await host.close();
+      }
+      offered[test.id] = numbers.sort((a, b) => a - b);
+    }
+    expect(offered).toEqual({
+      "inc-22-picks-skip-and-welcome": [243, 244],
+      "inc-23-picks-skip-with-welcome-words": [276, 277],
+      "wave-picks-eight-places": [360, 361, 362, 363, 364, 365, 366, 367, 368, 369],
+    });
   });
 
   // INF-11344's gate rerun: docs/outside-intake.md has the proposer read the project's code, docs

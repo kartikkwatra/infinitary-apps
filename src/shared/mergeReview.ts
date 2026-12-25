@@ -1,4 +1,7 @@
 import type { ChangeRequestKind } from "./forgeKinds";
+import { inLanguage } from "./i18n/current.ts";
+import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
+import * as m from "./i18n/messages.generated.ts";
 
 /**
  * A reviewed pull request a `request_merge` card asks the captain to
@@ -24,9 +27,12 @@ export type AbsentChecksDeclaration = {
 
 /**
  * One branch rule a merge past the rules may skip (FI3-1571 piece 2): the
- * rule in plain words and the rule set that holds it, as GitHub names it.
+ * rule in plain English words, which served text and the fresh read before
+ * the send compare, and the rule set that holds it, as GitHub names it.
+ * `type` is GitHub's own rule type, which the card words in the reader's
+ * language (`skippedRuleWords`); a review saved before it has none.
  */
-export type SkippedRule = { ruleset: string; rule: string };
+export type SkippedRule = { ruleset: string; rule: string; type?: string };
 
 /** What a merge past the branch rules skips, as its review read it. */
 export type MergeSkips = {
@@ -131,8 +137,8 @@ export type MergeReview = {
 export const MERGE_REVIEW_CAP = 8;
 
 /**
- * A GitHub rule type in plain words, for the rules that can hold a pull
- * request's merge; undefined for the ones that only guard creating,
+ * A GitHub rule type in plain English words, for the rules that can hold a
+ * pull request's merge; undefined for the ones that only guard creating,
  * deleting, renaming or force-pushing a branch, or creating, deleting,
  * renaming, transferring or changing the visibility of the repository,
  * which a merge never meets.
@@ -140,7 +146,18 @@ export const MERGE_REVIEW_CAP = 8;
  */
 export function mergeRuleWords(type: string): string | undefined {
   if (NOT_MERGE_RULES.has(type)) return undefined;
-  return MERGE_RULE_WORDS[type] ?? type.replace(/_/g, " ");
+  const words = MERGE_RULE_WORDS.get(type);
+  return words ? inLanguage(SOURCE_LANGUAGE, words) : type.replace(/_/g, " ");
+}
+
+/**
+ * A skipped rule in the reader's language, from its saved GitHub type; a
+ * type the catalog has no words for, or a review saved before types were,
+ * shows its saved words.
+ */
+export function skippedRuleWords(rule: SkippedRule): string {
+  const words = rule.type === undefined ? undefined : MERGE_RULE_WORDS.get(rule.type);
+  return words ? words() : rule.rule;
 }
 
 const NOT_MERGE_RULES = new Set([
@@ -156,26 +173,26 @@ const NOT_MERGE_RULES = new Set([
   "tag_name_pattern",
 ]);
 
-const MERGE_RULE_WORDS: Record<string, string> = {
-  pull_request: "a review before merging",
-  required_status_checks: "required checks",
-  required_deployments: "required deployments",
-  required_signatures: "signed commits",
-  required_linear_history: "a straight history",
-  merge_queue: "the merge queue",
-  update: "who may update the branch",
-  code_scanning: "code scanning results",
-  code_quality: "code quality results",
-  copilot_code_review: "an automatic code review",
-  workflows: "required workflows",
-  commit_message_pattern: "the commit message format",
-  commit_author_email_pattern: "the commit email format",
-  committer_email_pattern: "the commit email format",
-  file_path_restriction: "file restrictions",
-  max_file_path_length: "file restrictions",
-  file_extension_restriction: "file restrictions",
-  max_file_size: "file restrictions",
-};
+const MERGE_RULE_WORDS = new Map<string, () => string>([
+  ["pull_request", m.mergeRuleReview],
+  ["required_status_checks", m.mergeRuleStatusChecks],
+  ["required_deployments", m.mergeRuleDeployments],
+  ["required_signatures", m.mergeRuleSignatures],
+  ["required_linear_history", m.mergeRuleLinearHistory],
+  ["merge_queue", m.mergeRuleMergeQueue],
+  ["update", m.mergeRuleUpdate],
+  ["code_scanning", m.mergeRuleCodeScanning],
+  ["code_quality", m.mergeRuleCodeQuality],
+  ["copilot_code_review", m.mergeRuleCodeReview],
+  ["workflows", m.mergeRuleWorkflows],
+  ["commit_message_pattern", m.mergeRuleCommitMessage],
+  ["commit_author_email_pattern", m.mergeRuleCommitEmail],
+  ["committer_email_pattern", m.mergeRuleCommitEmail],
+  ["file_path_restriction", m.mergeRuleFiles],
+  ["max_file_path_length", m.mergeRuleFiles],
+  ["file_extension_restriction", m.mergeRuleFiles],
+  ["max_file_size", m.mergeRuleFiles],
+]);
 
 /** A contributor source is a host fact, never inferred from its branch name. */
 export function isForkReview(review: MergeReview): boolean {

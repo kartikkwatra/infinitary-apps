@@ -20,6 +20,7 @@ import type { Forge } from "../forge";
 import type { BatchesOptions } from "./batches";
 import type { Combined, pushBatch } from "./combine";
 import {
+  approvalRefused,
   clearMemberRefusal,
   declarationOf,
   declared,
@@ -27,6 +28,7 @@ import {
   type LinePlace,
   placeOf,
   repaired,
+  restoresHeldVersion,
   sendBack,
   sentBackOf,
   setFixRefusal,
@@ -43,15 +45,27 @@ export type BatchPassedRefusal =
   | "other-version"
   | "not-checks"
   | "sent-back"
-  | "no-failed-checks";
+  | "no-failed-checks"
+  /** The fix it withdraws in the same answer is not declared on the held batch. */
+  | "no-fix";
 
 /** What `heldAnswers` needs from `Batches`: its serial queue, store and host actions. */
 export interface HeldAnswersOwner {
   repo: (repoId: string) => RepoView | undefined;
   record: (repoId: string) => BatchRecord;
   save: (repoId: string, record: BatchRecord) => BatchRecord;
-  write: (repoId: string, change: (record: BatchRecord) => BatchRecord) => Promise<boolean>;
-  serial: <T>(repoId: string, run: () => Promise<T>) => Promise<T>;
+  /**
+   * A crewmate's write and turn at the record (`BatchTurns`, kind `crew`): asked inside a
+   * crewmate's request, each rejects unrun, with words saying nothing was recorded, once it
+   * waited too long for its turn or the home gave up on the request. `taskId` is the task it
+   * may put in the record, if any (`BatchTurns.take`).
+   */
+  write: (
+    repoId: string,
+    taskId: string | undefined,
+    change: (record: BatchRecord) => BatchRecord,
+  ) => Promise<boolean>;
+  serial: <T>(repoId: string, taskId: string | undefined, run: () => Promise<T>) => Promise<T>;
   pass: (repoId: string) => Promise<void>;
   forgeFor: (repo: RepoView) => Forge;
   now: () => number;
@@ -70,20 +84,42 @@ export interface HeldAnswersOwner {
   ) => Promise<BatchRecord>;
   clashesEnded: (repoId: string) => void;
   note: (fact: Said) => void;
-  taskNote: (taskId: string, text: string) => void;
+  taskNote: (taskId: string, line: string | Said) => void;
   sentBack: (change: BatchMember, sent: BatchSendBack, earlier: BatchSendBack[]) => void;
   settle: (taskIds: string[]) => void;
-  repairRefused?: (refused: {
-    repo: RepoView;
-    open: OpenBatch;
-    kind: "fix" | "member";
-    taskId: string;
-    head: string;
-    reason: string;
-    cause?: "approval" | "combine";
-    base?: string;
-    trial?: true;
-  }) => void;
+  /** A task as the batch's words name it (`memberName`). */
+  name: (record: BatchRecord, taskId: string) => string;
+  repairRefused?: BatchesOptions["repairRefused"];
+}
+
+/**
+ * A repair recorded while a held member's approval-ended refusal stands hears that refusal once,
+ * as the repair recorded before it did when the refusal was recorded (`reconcileCurrentApprovals`).
+ * The member's own crewmate already heard it, so only the new repair is told.
+ */
+function tellLaterRepair(
+  owner: HeldAnswersOwner,
+  repoId: string,
+  before: BatchRecord,
+  after: BatchRecord,
+): void {
+  const open = after.open;
+  const repair = open?.repair;
+  const repo = owner.repo(repoId);
+  if (!repo || !open?.hold || !repair || repair === before.open?.repair) return;
+  for (const member of approvalRefused(after)) {
+    if (!member.refusal || member.taskId === repair) continue;
+    owner.repairRefused?.({
+      repo,
+      open,
+      kind: "member",
+      taskId: member.taskId,
+      head: member.refusal.head,
+      reason: member.refusal.reason,
+      cause: "approval",
+      repairOnly: true,
+    });
+  }
 }
 
 export async function declareFixAnswer(
@@ -94,14 +130,19 @@ export async function declareFixAnswer(
   held?: string,
 ): Promise<string | undefined> {
   let refused: string | undefined;
-  await owner.write(repoId, (record) => {
+  let told: { before: BatchRecord; after: BatchRecord } | undefined;
+  const wrote = await owner.write(repoId, taskId, (record) => {
     const hold = record.open?.hold;
     // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
     if (!hold) refused = "No batch of this project is held, so there is nothing to fix.";
     else if (held && hold.head !== held) refused = BATCH_WORDS.ended;
+    if (refused) return record;
     // The task that declared the fix is the hold's repair (`OpenBatch.repair`).
-    return refused ? record : repaired(declared(record, taskId, at), taskId);
+    const after = repaired(declared(record, taskId, at), taskId);
+    told = { before: record, after };
+    return after;
   });
+  if (wrote && told) tellLaterRepair(owner, repoId, told.before, told.after);
   if (!refused) void owner.pass(repoId);
   return refused;
 }
@@ -112,20 +153,29 @@ export const NO_DECLARED_FIX_REFUSAL =
   "This task has no declared fix on the held batch to withdraw.";
 
 /**
- * Remove `taskId`'s fix declaration from `record` and restore the held version
- * on the batch branch if its early run sat there (shared by `withdrawFixAnswer`
- * and `answerHeldBatch`).
+ * Remove `taskId`'s fix declaration from `record` and, when `restore` and the batch goes on
+ * held as it was (`restoresHeldVersion`), put the held version back on the batch branch if
+ * its early run sat there (shared by `withdrawFixAnswer`, `declarePassedAnswer` and
+ * `answerHeldBatch`).
  */
 async function applyFixWithdrawal(
   owner: HeldAnswersOwner,
   repo: RepoView | undefined,
   record: BatchRecord,
   taskId: string,
+  restore: boolean,
 ): Promise<{ record: BatchRecord; refused?: undefined } | { refused: string }> {
   const { record: next, removed, droppedTrial } = withdrawnFix(record, taskId);
   if (!removed) return { refused: NO_DECLARED_FIX_REFUSAL };
   const open = record.open;
-  if (droppedTrial && repo && open && owner.atBatchAddress(repo, open)) {
+  if (
+    restore &&
+    restoresHeldVersion(next) &&
+    droppedTrial &&
+    repo &&
+    open &&
+    owner.atBatchAddress(repo, open)
+  ) {
     const forge = owner.forgeFor(repo);
     const headAt = await owner.pushedHead(forge, open.branch);
     if (headAt === droppedTrial.head && owner.stillAt(repo)) {
@@ -143,8 +193,9 @@ async function applyFixWithdrawal(
 
 /**
  * Withdraw a repair's own fix declaration (`batch.fix` false). If its early run
- * still sits on the batch's branch, puts the held version back there. Refused in
- * words when this task has no declared fix on the held batch.
+ * still sits on the batch's branch and the batch goes on held as it was, puts the
+ * held version back there. Refused in words when this task has no declared fix on
+ * the held batch.
  */
 export async function withdrawFixAnswer(
   owner: HeldAnswersOwner,
@@ -152,10 +203,10 @@ export async function withdrawFixAnswer(
   taskId: string,
 ): Promise<string | undefined> {
   let refused: string | undefined;
-  await owner.serial(repoId, async () => {
+  await owner.serial(repoId, taskId, async () => {
     const repo = owner.repo(repoId);
     const record = owner.record(repoId);
-    const done = await applyFixWithdrawal(owner, repo, record, taskId);
+    const done = await applyFixWithdrawal(owner, repo, record, taskId, true);
     if (done.refused !== undefined) {
       refused = done.refused;
       return;
@@ -173,13 +224,17 @@ export async function markRepairAnswer(
   taskId: string,
 ): Promise<string | undefined> {
   let refused: string | undefined;
-  await owner.write(repoId, (record) => {
+  let told: { before: BatchRecord; after: BatchRecord } | undefined;
+  const wrote = await owner.write(repoId, taskId, (record) => {
     if (!record.open?.hold) {
       refused = BATCH_WORDS.noRepairHeld;
       return record;
     }
-    return repaired(record, taskId);
+    const after = repaired(record, taskId);
+    told = { before: record, after };
+    return after;
   });
+  if (wrote && told) tellLaterRepair(owner, repoId, told.before, told.after);
   return refused;
 }
 
@@ -187,12 +242,14 @@ export async function declarePassedAnswer(
   owner: HeldAnswersOwner,
   repoId: string,
   head: string,
-  fix?: string,
+  fix?: string | { withdraw: string },
   by?: string,
   at?: string,
 ): Promise<BatchPassedRefusal | undefined> {
+  const declareFix = typeof fix === "string" ? fix : undefined;
+  const withdrawFix = typeof fix === "object" ? fix.withdraw : undefined;
   let refused: BatchPassedRefusal | undefined;
-  await owner.write(repoId, (record) => {
+  const passedOn = (record: BatchRecord): BatchRecord => {
     const open = record.open;
     const rs = record.repairSet;
     const trial = repairTrialOf(record);
@@ -223,7 +280,25 @@ export async function declarePassedAnswer(
     };
     const passed = { ...record, repairSet: nextRs };
     const next = by ? repaired(passed, by) : passed;
-    return fix ? declared(next, fix, at) : next;
+    return declareFix ? declared(next, declareFix, at) : next;
+  };
+  // The withdrawal goes in the same turn, so no pass starts between the two and a slow pass
+  // cannot leave it waiting until it is dropped.
+  await owner.serial(repoId, declareFix ?? withdrawFix, async () => {
+    const before = owner.record(repoId);
+    const next = passedOn(before);
+    if (refused) return;
+    if (!withdrawFix) {
+      tellLaterRepair(owner, repoId, before, owner.save(repoId, next));
+      return;
+    }
+    const done = await applyFixWithdrawal(owner, owner.repo(repoId), next, withdrawFix, true);
+    if (done.refused !== undefined) {
+      refused = "no-fix";
+      return;
+    }
+    tellLaterRepair(owner, repoId, before, owner.save(repoId, done.record));
+    owner.settle([withdrawFix]);
   });
   if (!refused) void owner.pass(repoId);
   return refused;
@@ -240,7 +315,8 @@ export async function answerHeldBatch(
 ): Promise<string | Said | undefined> {
   const declareFix = typeof fix === "string" ? fix : undefined;
   const withdrawFix = typeof fix === "object" ? fix.withdraw : undefined;
-  const refused = await owner.serial(repoId, async (): Promise<string | Said | undefined> => {
+  const task = declareFix ?? withdrawFix;
+  const refused = await owner.serial(repoId, task, async (): Promise<string | Said | undefined> => {
     const repo = owner.repo(repoId);
     let record = owner.record(repoId);
     const open = record.open;
@@ -275,6 +351,15 @@ export async function answerHeldBatch(
       }
       const afterRetry = await owner.recombine(repo, record, "retry");
       owner.clashesEnded(repoId);
+      // The approval-ended stop pushes nothing on Try again too, so the answer says why and what
+      // passes rather than reading as done (docs/principles.md, "A refusal carries what passes").
+      const ended = approvalRefused(afterRetry);
+      if (afterRetry.open?.hold && ended.length > 0)
+        return BATCH_WORDS.retryApprovalEnded(
+          label,
+          ended.map((member) => owner.name(afterRetry, member.taskId)),
+          afterRetry.open.head,
+        );
       if (!afterRetry.open?.hold) owner.note(BATCH_WORDS.retried(repo.name, label));
       return undefined;
     }
@@ -293,7 +378,9 @@ export async function answerHeldBatch(
     // duplicate checks all passed, so a refused send-back changes nothing.
     let next = by ? repaired(record, by) : record;
     if (withdrawFix) {
-      const done = await applyFixWithdrawal(owner, repo, next, withdrawFix);
+      // The send-back's own combine pushes over the early run's commit, so the held version,
+      // which would only fail again, never goes back on the branch first.
+      const done = await applyFixWithdrawal(owner, repo, next, withdrawFix, false);
       if (done.refused !== undefined) return done.refused;
       next = done.record;
     }
@@ -306,7 +393,7 @@ export async function answerHeldBatch(
       sent.push({ member, entry: done.sent, earlier });
     }
     // Held for the fix: the next pass combines once it is approved (`follow`).
-    owner.save(
+    const saved = owner.save(
       repoId,
       declareFix
         ? (() => {
@@ -317,6 +404,7 @@ export async function answerHeldBatch(
           })()
         : next,
     );
+    tellLaterRepair(owner, repoId, record, saved);
     for (const { member, entry, earlier } of sent) {
       owner.note(BATCH_WORDS.sentBack(repo.name, member.title, entry.reason));
       owner.taskNote(member.taskId, BATCH_WORDS.sentBackTask(entry.reason));
@@ -426,6 +514,14 @@ export function recordHeldRefusals(
   const saved = owner.save(repo.id, stopped);
   if (toSettle.length) owner.settle(toSettle);
   return saved;
+}
+
+/** `read`, which reads many changes' approvals, as one reading of them (`BatchesOptions.readApprovals`). */
+export function readingApprovals<T>(
+  options: Pick<BatchesOptions, "readApprovals">,
+  read: () => T,
+): T {
+  return options.readApprovals ? options.readApprovals(read) : read();
 }
 
 /**

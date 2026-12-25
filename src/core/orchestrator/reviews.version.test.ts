@@ -21,8 +21,10 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { gitRepo } from "../../../tests/helpers/crewHarnessGit";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
+import { mergeApproval } from "../../../tests/helpers/mergeApproval";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { seedTask } from "../tasks/seedTask";
 import { taskFeedLine } from "../tasks/taskFeed";
 import type { CrewmateSpec } from "./crewSession";
 import { REVIEW_BRIEF_OPENING } from "./intentBrief";
@@ -34,6 +36,11 @@ import { PUSH_CONDITION_OWED } from "./reviewBrief";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// A case on a real working copy starts about 200 git programs, nearly all of
+// them the product's own: five times the slowest test's fastest measured run
+// on the Linux check machine (2.4 s), rounded up (docs/test-cohorts.md).
+vi.setConfig({ testTimeout: 15_000 });
 
 fakeCrewTimersEachTest();
 
@@ -247,6 +254,71 @@ describe("the reviewed tier: the version a review reads (delivery rigor phase 2)
       expect(builtOnAt).toHaveBeenCalledWith(expect.any(String), APPROVED, HEAD);
       expect(workspace.reviewChangedFiles).toHaveBeenCalledWith(expect.any(String), HEAD, APPROVED);
       expect(reviewer.promptCalls[0]).toContain(`git diff ${APPROVED}...${HEAD}`);
+    } finally {
+      repo.dispose();
+    }
+  });
+
+  // INF-17151's independent review: the brief of a change built by hand on another task's approved
+  // version listed that version's files, then counted the whole change without them.
+  it("counts a change from where its own checklist starts, whatever another task's approval covers", async () => {
+    const repo = gitRepo();
+    try {
+      const [builder, reviewer] = [fakeCrewmate(), fakeCrewmate()];
+      const { supervisor, tasks, repos } = setup(builder, {
+        realWorkspace: true,
+        crewmates: [reviewer],
+      });
+      const { repo: view } = await repos.setup({ kind: "adopt", path: repo.dir, name: repo.name });
+      repos.configure(view.id, { delivery: "direct-pr" });
+      const { taskId, started } = await supervisor.intake.commission({
+        title: "Add the totals",
+        intent: intentOf("add the totals"),
+        repoId: view.id,
+        shape: { rigor_ask: "reviewed" },
+      });
+      await started;
+      await tick();
+      await reportTurn(builder, taskId, BUILDER_REPORT);
+      const worktree = tasks.get(taskId)?.worktreeDir;
+      if (!worktree) throw new Error(`${taskId} has no working copy yet.`);
+      const run = (...args: string[]) =>
+        execFileSync(
+          "git",
+          ["-C", worktree, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+          { encoding: "utf8" },
+        ).trim();
+      const commit = (file: string, lines: number) => {
+        writeFileSync(join(worktree, file), "month,total\n".repeat(lines));
+        run("add", file);
+        run("commit", "-m", `feat: add ${file}`);
+        return run("rev-parse", "HEAD");
+      };
+      const approved = commit("exports.csv", 400);
+      const built = commit("totals.csv", 7);
+      seedTask(tasks, {
+        id: "exports",
+        title: "Add the exports",
+        status: "idle",
+        repoId: view.id,
+        branch: "inf/exports",
+        worktreeDir: scratchDir("infinitary-review-under-"),
+      });
+      seedDelivery(tasks, "exports", {
+        headSha: approved,
+        mergeAuthorization: mergeApproval(view.id, [approved]),
+      });
+
+      await supervisor.intake.commission({
+        title: "Review",
+        intent: intentOf("add the totals"),
+        shape: { review_of: taskId },
+      });
+      await vi.waitFor(() => expect(reviewer.promptCalls).toHaveLength(1));
+      const brief = reviewer.promptCalls[0] ?? "";
+      expect(brief).toContain('- "exports.csv"');
+      expect(brief).toContain('- "totals.csv"');
+      expect(brief).toContain(`The host counted the whole change at ${built}: +407 −0 lines.`);
     } finally {
       repo.dispose();
     }

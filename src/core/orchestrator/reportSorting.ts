@@ -1,7 +1,9 @@
+import { isRepairAssessment } from "@shared/checkRepair";
 import { recoveryWay, waitStall } from "@shared/recovery";
 import { capWithOverflow } from "../overflow";
 import { startedProgramBranches } from "../program/programRunner";
 import { builtOnRows } from "../tasks/taskQuery";
+import { TaskService } from "../tasks/taskService";
 import { boundedRecoveryOf, type ReportDeclaration } from "../tasks/taskTurns";
 import { routineRepairReviewDeferred } from "./carefulRepair";
 import { ciFactOf } from "./ciFact";
@@ -338,6 +340,63 @@ export class ReportSorting {
       },
     };
     return { wake, record, witnesses, stall, recoveryWays, waiting, review };
+  }
+
+  /** Whether a relay this task's crewmate makes now wakes the first mate at once (`relayNow`). */
+  relayWakesNow(task: TaskRuntime): boolean {
+    if (this.core.cards.threadAwaitingAuthor(task.id)) return false;
+    const record = this.core.options.tasks.get(task.id);
+    if (!record || TaskService.isClosed(record)) return false;
+    // A reviewer's or a repair assessment's report settles at the turn's
+    // end through its own owner, which carries its request on.
+    return record.shape?.kind !== "review" && !isRepairAssessment(record.shape);
+  }
+
+  /**
+   * A relay wakes the first mate when it is made (INF-3926's finding 2):
+   * a report that declares `needs_firstmate` carries a captain decision
+   * only the first mate can carry out, and its crewmate's turn may go on
+   * for an hour after it. So the report call itself sorts it at row 0a
+   * and wakes the first mate, with the same words the turn's end would
+   * send. A captain reply still waiting for this crewmate's answer holds
+   * it (row 0), and the turn's end decides as before. The same request
+   * twice in one turn wakes once. A relay the turn's end would not sort
+   * (a review's verdict, a repair assessment) waits for it as before.
+   */
+  relayNow(task: TaskRuntime): void {
+    const report = task.explicitReport;
+    const declared = task.explicitDeclared;
+    const request = declared?.needsFirstmate;
+    if (report === undefined || !request) return;
+    if (task.relayWoken?.request === request) return;
+    if (!this.relayWakesNow(task)) return;
+    task.relayWoken = {
+      request,
+      report,
+      at: this.core.now(),
+      filed: task.filedThisTurn.length,
+      withdrawn: task.withdrawnThisTurn.length,
+      recovery: relayRecovery(declared),
+    };
+    const turn = { filed: [...task.filedThisTurn], withdrawn: [...task.withdrawnThisTurn] };
+    this.core.options.tasks.readProjection(() => {
+      const { wake, stall, recoveryWays } = this.reportWake(task, report, turn, declared, true);
+      if (this.core.bypassesSupervision(task.id)) {
+        this.core.hooks().notifyOp(wake, "crewmate-report", task.id);
+        return;
+      }
+      const sort = sortReport({
+        ...this.core.ladder.witnesses(task.id, this.core.now()),
+        filedFollowups: turn.filed.length > 0,
+        finished: declared?.finished === true,
+        needsFirstmate: true,
+        recovery: stall !== undefined || recoveryWays !== undefined,
+        workObservable: task.session?.controlProfile.backgroundWork === "host",
+      });
+      this.recordSort(task.id, task.title, wake, sort.verdict, sort.reason, sort.rule, () => {
+        if (sort.wake) this.core.hooks().notifyOp(wake, "crewmate-report", task.id);
+      });
+    });
   }
 
   private sortReportInProjection(

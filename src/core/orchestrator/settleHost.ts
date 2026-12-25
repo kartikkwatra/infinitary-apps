@@ -1,4 +1,5 @@
 import type { AfterMergeShown } from "@shared/afterMerge";
+import type { CardPlace } from "@shared/cardPlace";
 import { type Card, type CardThread, mergeEffectOf } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import type { FolderNoticed, FolderRefreshRefusal } from "@shared/folderRefresh";
@@ -21,6 +22,7 @@ import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
 import type { MergedStory } from "./mergedStory";
+import type { MergeActor } from "./settleRefusals";
 import type { GuidanceUnfit, TypedWake } from "./wakes";
 
 /**
@@ -33,6 +35,7 @@ import type { GuidanceUnfit, TypedWake } from "./wakes";
  */
 export type SettleOutcome = Omit<PrOutcome, "signIn"> & {
   contention?: boolean;
+  localConflict?: import("../workspace/localLand").LocalConflict;
   /** A structured close refusal (WI-12): its ways ride the wake and the tool result. */
   refusal?: SettleRefusal;
   /**
@@ -57,6 +60,8 @@ export type SettleOutcome = Omit<PrOutcome, "signIn"> & {
  */
 export type SettleCards = {
   get(id: string): Card | undefined;
+  /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
+  place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
   snapshot(): Card[];
   put(next: Card): void;
@@ -203,6 +208,16 @@ export type SettleServiceHost = {
    * the freeze recorder (`PassSteps.run`); absent, the part only runs.
    */
   step?: <T>(name: string, run: () => T) => T;
+  /**
+   * Settles on an event-loop turn of its own (`src/core/ownTurns.ts`), for a
+   * close's sweep; absent, the sweep runs on the close's own turn.
+   */
+  ownTurn?: () => Promise<void>;
+  localRepair?: (
+    taskId: string,
+    clash: import("../workspace/localLand").LocalConflict,
+    actor: MergeActor,
+  ) => void;
   validateLocalStory?: (taskId: string) => Promise<string>;
   /**
    * A live reading of a task's checks, recorded on its record as every

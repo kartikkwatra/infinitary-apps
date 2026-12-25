@@ -37,7 +37,7 @@ data class SceneTask(
     val firstmate: String? = null,
 ) {
     data class WorkPosture(val state: String, val reason: String, val batch: String? = null, val maintainers: Boolean? = null)
-    data class Place(val where: String, val name: String? = null)
+    data class Place(val key: String, val name: String? = null)
 
     /**
      * The Mac's `nowGroupOf` through its generated table. With no cards in hand the scene reads no card put aside, so a
@@ -129,7 +129,7 @@ class SceneBoard(
                     status = t.status, createdAt = t.createdAt, activity = t.activity, tier = t.tier,
                     executionDeviceId = t.executionDeviceId, reviewOf = t.reviewOf, program = t.program,
                     workPosture = t.workPosture?.let { SceneTask.WorkPosture(it.state, it.reason, it.batch, it.maintainers) },
-                    place = t.place?.let { SceneTask.Place(it.where, it.name) },
+                    place = t.place?.let { SceneTask.Place(it.key, it.name) },
                     blockedBy = t.blockedBy, pinnedAt = t.pinnedAt, priority = t.priority, waitingCardId = t.waitingCardId,
                     answerNoteId = t.answerNoteId, startAttemptPhase = t.startAttempt?.phase, startPolicy = t.startPolicy,
                     requiredAction = t.requiredAction != null, backlogSince = t.backlogSince, firstmate = t.firstmate,

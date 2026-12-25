@@ -270,7 +270,6 @@ jobs:
       trigger: Requested Play move
 
   move:
-    # scripts/phone-order.ts reads this job, in a run titled "to production", as the build Play offers people.
     name: Requested Play move · Publish the listing and move the build
     needs: [resolve, play-pictures]
     if: needs.resolve.outputs.mode == 'closed' || needs.resolve.outputs.mode == 'production'

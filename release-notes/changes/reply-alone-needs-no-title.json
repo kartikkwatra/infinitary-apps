@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "reply-alone-needs-no-title",
+      "reason": "Internal: the first mate's card tool no longer asks for a title on a line it writes under an existing card, so that line is no longer refused when the first mate is served commands, and a card it shows still needs one. Nothing a person sees in the app changes."
+    }
+  ]
+}

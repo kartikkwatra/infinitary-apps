@@ -170,16 +170,27 @@ export const HOME_MOVE_WORDS = {
   secretsGo: (name: string) =>
     `Your Secrets go along, sealed with ${name}'s own lock. Saved choices and approving devices start empty there, as after a restore.`,
   /**
-   * Secrets sealed for the move once the captain confirms here, and what
+   * Secrets sealed for the move once the captain confirms, and what
    * goes along of who may approve a use (docs/devices.md, "Secrets in a
    * move" and "Approving devices in a move").
    */
-  secretsMove: (name: string, own: boolean, approvers: "devices" | "here") =>
-    own
-      ? m.settingsDevicesMoveSecretsGoOwn({ device: name })
-      : approvers === "here"
-        ? m.settingsDevicesMoveSecretsGoApproversHere({ device: name })
-        : m.settingsDevicesMoveSecretsGoApprovers({ device: name }),
+  secretsMove: (name: string, own: boolean, approvers: "devices" | "here", signed = false) => {
+    const at = { device: name };
+    if (own)
+      return signed
+        ? m.settingsDevicesMoveSecretsGoOwnView(at)
+        : m.settingsDevicesMoveSecretsGoOwn(at);
+    if (approvers === "here")
+      return signed
+        ? m.settingsDevicesMoveSecretsGoApproversHereView(at)
+        : m.settingsDevicesMoveSecretsGoApproversHere(at);
+    return signed
+      ? m.settingsDevicesMoveSecretsGoApproversView(at)
+      : m.settingsDevicesMoveSecretsGoApprovers(at);
+  },
+  get secretsNotSigned() {
+    return m.settingsDevicesMoveSecretsNotSigned();
+  },
   get secretsRefused() {
     return m.settingsDevicesMoveSecretsRefused();
   },
@@ -189,14 +200,19 @@ export const HOME_MOVE_WORDS = {
   movedSecretsStayed: (name: string) => m.settingsDevicesMoveMovedSecretsStayed({ device: name }),
   movedSecretsWent: (name: string) => m.settingsDevicesMoveMovedSecretsWent({ device: name }),
   /** Why the Secrets stay, when the Ready list cannot send them along. */
-  secretsStay: (name: string, why: "older" | "no-lock" | "closed" | "no-confirm") =>
-    why === "older"
-      ? m.settingsDevicesMoveSecretsStayOlder({ device: name })
-      : why === "no-lock"
-        ? m.settingsDevicesMoveSecretsStayNoLock({ device: name })
-        : why === "closed"
-          ? m.settingsDevicesMoveSecretsStayClosed()
-          : m.settingsDevicesMoveSecretsStayNoConfirm({ device: name }),
+  secretsStay: (
+    name: string,
+    why: "older" | "no-lock" | "closed" | "no-confirm" | "no-approver",
+  ) =>
+    why === "no-approver"
+      ? m.settingsDevicesMoveSecretsNoApprover({ device: name })
+      : why === "older"
+        ? m.settingsDevicesMoveSecretsStayOlder({ device: name })
+        : why === "no-lock"
+          ? m.settingsDevicesMoveSecretsStayNoLock({ device: name })
+          : why === "closed"
+            ? m.settingsDevicesMoveSecretsStayClosed()
+            : m.settingsDevicesMoveSecretsStayNoConfirm({ device: name }),
   integrations: (name: string, kinds: readonly string[]) =>
     `${list(kinds)} ${kinds.length === 1 ? "is" : "are"} signed in on ${HERE.this} only. Connect ${kinds.length === 1 ? "it" : "them"} again on ${name} after the move.`,
   /** A path longer than the line has room for keeps its end, which names the program. */

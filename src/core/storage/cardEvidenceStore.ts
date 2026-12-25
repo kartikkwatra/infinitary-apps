@@ -426,6 +426,18 @@ export class CardEvidenceStore {
     );
   }
 
+  /** When the newest offer its author wrote (basis `emitted`) on this lifecycle was recorded. */
+  lastEmittedOfferAt(cardId: string, lifecycleId: string): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT MAX(recorded_at) AS at FROM card_observations
+         WHERE card_id = ? AND lifecycle_id = ? AND kind = 'offer'
+           AND json_extract(payload_json, '$.basis') = 'emitted'`,
+    ).get(cardId, lifecycleId) as { at: number | null } | undefined;
+    return row?.at ?? undefined;
+  }
+
   lastAvailableOffer(cardId: string, lifecycleId: string): string | undefined {
     const row = this.db
       .prepare(

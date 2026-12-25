@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { type CardCornerWords, type NoteDone, noteDoneFrom } from "./cardLeave.ts";
+import { formatDateTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type Said, said, saidSchema, wordedLine } from "./i18n/said.ts";
+import type { PutOffUntil } from "./putOff.ts";
 
 /**
  * A card its author ended while the captain had it in front of them
@@ -75,6 +77,54 @@ export const SETTLED_BY_REPLY_ACTION_ID = "settled-by-reply";
  */
 export function settledLineOf(reason: string): Pick<CardEnded, "line" | "said"> {
   return savedLine(said("cardEndedSettledLine", { reason: reasonFill(reason) }));
+}
+
+/**
+ * The action a card its author put off on the captain's thread words is
+ * recorded under (INF-13176 part put-off-by-reply): its author named the
+ * captain's message asking to see the card later, and the card left the
+ * stack until its moment as a Not until click leaves it. Shared, so the
+ * past card and the phones' past-ending words read the same id.
+ */
+export const PUT_OFF_BY_REPLY_ACTION_ID = "put-off-by-reply";
+
+/** A time within this long words as a time of day alone; a later one names its day too. */
+const SAME_DAY_MS = 20 * 60 * 60 * 1000;
+
+/**
+ * The thread's app line on a card put off by the captain's reply: what
+ * brings it back, saved as its fact beside its English. A time within the
+ * day is a time of day each view words itself; a later one is worded with
+ * its day once, in the language of the process that ends the card.
+ */
+export function putOffLineOf(
+  until: PutOffUntil,
+  now: number,
+  taskName?: string,
+): Pick<CardEnded, "line" | "said"> {
+  switch (until.kind) {
+    case "date":
+      return savedLine(
+        said("cardEndedPutOffTimeLine", {
+          time:
+            until.at - now < SAME_DAY_MS
+              ? { time: until.at }
+              : formatDateTime(until.at, {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                  hour: "numeric",
+                  minute: "2-digit",
+                }),
+        }),
+      );
+    case "close":
+      return savedLine(said("cardEndedPutOffCloseLine", { task: taskName ?? until.task }));
+    case "event":
+      return savedLine(said("cardEndedPutOffEventLine", { source: until.integration }));
+    case "word":
+      return savedLine(said("cardEndedPutOffWordLine"));
+  }
 }
 
 /**

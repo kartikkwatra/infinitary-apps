@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone et iPad
 description: Téléchargez Infinitary pour iPhone et iPad dans l’App Store, puis rejoignez votre ordinateur pour lire les cartes et envoyer des messages.
 ---
@@ -73,7 +32,7 @@ La démo montre un téléphone qui rejoint l’ordinateur avec **Coller son lien
 
 Le code fonctionne une fois, pendant dix minutes.
 Si l’appareil photo n’est pas autorisé, collez plutôt le lien.
-**Rejoindre par son adresse** prend l’adresse que vous utilisez avec SSH pour votre ordinateur, comme `you@studio.local`, quand Session à distance y est activée.
+**Rejoindre par son adresse** atteint un Mac ou un ordinateur Linux, et prend l’adresse que vous utilisez avec SSH pour lui, comme `you@desktop.local`, quand Session à distance est activée sur un Mac ou le serveur SSH sous Linux.
 
 Votre téléphone et votre ordinateur doivent partager un réseau : le même Wi-Fi, ou le même réseau privé quand vous êtes ailleurs.
 Ne rejoignez que votre propre ordinateur.
@@ -242,6 +201,7 @@ Le téléphone ne garde l’adresse que si votre ordinateur y répond avec sa pr
 Avant que votre second ne déménage vers un autre ordinateur, votre téléphone vérifie aussi qu’il peut joindre cet ordinateur, comme vos autres appareils.
 
 Avec les notifications activées, votre téléphone affiche une notification pour chaque nouvelle carte, même quand Infinitary y est fermé.
+Les notifications sont chiffrées de bout en bout, donc seul votre téléphone peut les lire : Infinitary Labs et Apple voient qu’une notification est arrivée, jamais ce qu’elle dit.
 Votre téléphone ne suit que son propre réglage de notifications : **M’avertir quand mon second a besoin de moi** dans les réglages de votre ordinateur ne concerne que vos ordinateurs.
 Tant que vous êtes devant un ordinateur qui affiche votre second, votre téléphone reste silencieux ; les cartes arrivées entre-temps lui parviennent dès que vous partez, après cinq minutes sans clavier ni souris ou dès que l'écran se verrouille, et une carte déjà vue là ne lui parvient jamais.
 Avec plus d’un ordinateur gardé, chacun envoie les siennes, et la notification nomme l’ordinateur d’où elle vient ; la toucher affiche cet ordinateur et ouvre la carte.

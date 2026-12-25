@@ -2,7 +2,8 @@ import type { MergeWay } from "@shared/batches";
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import { DEFAULT_CONTRIBUTOR_DISCLOSURE } from "@shared/contributorDisclosure";
 import { fixedHoldWords } from "@shared/holds";
-import { inLanguage } from "@shared/i18n/current";
+import { inLanguage, setCurrentLanguage } from "@shared/i18n/current";
+import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { wordSaid } from "@shared/i18n/said";
 import { type MergeReview, mergeRuleWords } from "@shared/mergeReview";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
@@ -1058,10 +1059,39 @@ describe("preparing a merge past the branch rules (FI3-1571 piece 2)", () => {
     );
     expect(lines).toContain("It merges with these checks failed: critical-path.");
     expect(reviews().find((review) => review.skips)?.skips).toEqual({
-      rules: [{ ruleset: "main checks", rule: "required checks" }],
+      rules: [{ ruleset: "main checks", rule: "required checks", type: "required_status_checks" }],
       failedChecks: ["critical-path"],
       exempt: ["reviews"],
     });
+  });
+
+  // Intent: text served to a model stays English whatever the captain's
+  // language (docs/i18n.md, "What stays English"), while the review saves
+  // each rule's GitHub type for its card to word in the reader's language
+  // (INF-14031).
+  it("names the rules it skips in English while the app speaks German, saving each rule's type", async () => {
+    const { service, task, host, forge, skipInput, reviews } = await onGitHub();
+    host.pull = openPull({ readiness: "blocked" });
+    host.rules = [
+      SKIPPABLE,
+      { id: 9, name: "reviews", bypass: "pull_requests_only", rules: ["pull_request"] },
+    ];
+    forge.names = ["critical-path"];
+    forge.states = ["failure"];
+    setCurrentLanguage("de");
+    let answer: string;
+    try {
+      answer = await service.checkTool.checkForCrew(task.id, skipInput());
+    } finally {
+      setCurrentLanguage(SOURCE_LANGUAGE);
+    }
+    expect(answer.split("\n")).toContain(
+      "It may skip these rules, each of which GitHub says your sign-in may skip: required checks (main checks); a review before merging (reviews).",
+    );
+    expect(reviews().find((review) => review.skips)?.skips?.rules).toEqual([
+      { ruleset: "main checks", rule: "required checks", type: "required_status_checks" },
+      { ruleset: "reviews", rule: "a review before merging", type: "pull_request" },
+    ]);
   });
 
   // Intent: the captain's click covers only the rules the card named; a rule

@@ -472,6 +472,30 @@ describe("the home's connection", () => {
     expect(b.pushes).toEqual(a.pushes);
   });
 
+  // INF-17629, alpha 257's stalls: a card list of 164 cards runs to 2.4 MB, and the home read all of it
+  // again for each window it was sent to and three times more for its length.
+  it("encodes and measures a card list once, however many windows it goes to", async () => {
+    const at = await home();
+    const windows = [
+      await connectClient(await at.join()),
+      await connectClient(await at.join()),
+      await connectClient(await at.join()),
+    ];
+    const encoding = vi.spyOn(Buffer, "from");
+    const measuring = vi.spyOn(Buffer, "byteLength");
+    at.events.emit("inf:cards", []);
+    const reads = (calls: readonly (readonly unknown[])[]) =>
+      calls.filter(([text]) => typeof text === "string" && text.includes('"inf:cards"')).length;
+    const encoded = reads(encoding.mock.calls);
+    const measured = reads(measuring.mock.calls);
+    encoding.mockRestore();
+    measuring.mockRestore();
+
+    const heard = await Promise.all(windows.map((one) => one.push(() => true)));
+    expect(heard).toEqual(Array(3).fill({ seq: 1, channel: "inf:cards", payload: [] }));
+    expect({ encoded, measured }).toEqual({ encoded: 1, measured: 1 });
+  });
+
   it("hands a returning device exactly the pushes it missed, then carries on", async () => {
     const at = await home();
     const grant = await at.join();
@@ -1058,7 +1082,13 @@ describe("the home's connection", () => {
     await first.close();
     await second.close();
     await expect.poll(() => heard.at(-1)?.contact).toBe("gone");
-    expect(heard.map((contact) => contact.contact)).toEqual(["in-reach", "in-reach", "gone"]);
+    // The first one's going is told as still in reach: its version no longer counts (INF-17219).
+    expect(heard.map((contact) => contact.contact)).toEqual([
+      "in-reach",
+      "in-reach",
+      "in-reach",
+      "gone",
+    ]);
 
     // Removed while connected: cut, and gone.
     const again = await connectClient(air);

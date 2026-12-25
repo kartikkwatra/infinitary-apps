@@ -40,7 +40,9 @@ export function servedLinkEvent(event: TaskEvent, tasks: LinkTasks): TaskEvent {
     isLinkType(type) && line(type, from.title) === event.text
       ? line(type, readerSavedLine(fence, from.title))
       : readerSavedLine(fence, event.text);
-  return { ...event, text: withReaderDataReminder(text) };
+  // The line's saved fact names the title unmarked; an agent reads the marked line alone.
+  const { said: _said, ...rest } = event.data ?? {};
+  return { ...event, text: withReaderDataReminder(text), data: event.data ? rest : null };
 }
 
 /**

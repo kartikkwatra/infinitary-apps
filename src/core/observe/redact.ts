@@ -1,4 +1,4 @@
-import { KEY_FORMATS } from "../keyFormats.ts";
+import { KEY_FORMATS } from "../../shared/keyFormats.ts";
 
 const SYSTEM_PROMPT_MARKERS = [
   "You are the first mate aboard Infinitary, the user's calm desktop first officer",

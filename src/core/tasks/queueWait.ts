@@ -9,6 +9,7 @@ import type { TaskView } from "@shared/tasks";
 import type { TaskRecord } from "../storage/taskRecords";
 import { failedStartOf, type SavedStartNotice } from "./roomRetry";
 import type { ProjectShares } from "./tagProjects";
+import { blockerCleared, gateFacts, liveGate, liveGates } from "./taskHolds";
 import { type CrewFilingState, crewFilingWaitWords, gateLevel, waitedTaskWords } from "./taskWaits";
 
 /**
@@ -18,10 +19,8 @@ import { type CrewFilingState, crewFilingWaitWords, gateLevel, waitedTaskWords }
  * `at-time` gate of an unstarted row has its time.
  */
 export function eventStartWait(record: Pick<TaskRecord, "status" | "gate">): string | undefined {
-  const gate = record.status === "open" ? record.gate : undefined;
-  return gate?.kind === "at-time" && gate.until === undefined && gate.reason
-    ? gate.reason
-    : undefined;
+  const gate = record.status === "open" ? liveGates(record).continuation : null;
+  return gate && gate.until === undefined && gate.reason ? gate.reason : undefined;
 }
 
 /** A step for the captain whose card still waits: shown, put off or waiting on work. */
@@ -117,9 +116,9 @@ export type FirstmateGo = "nothing-merged" | "plan-parts" | { projects: ProjectS
 /** A start wait reads typed sources only. No scheduler decision or cached readiness. */
 export function queueWaitOf(
   record: TaskRecord,
-  blockers: readonly TaskRecord[],
+  blockers: readonly Pick<TaskRecord, "id" | "key" | "status" | "activity" | "closedAt">[],
   links: readonly { fromId: string; toId: string; type: string; createdAt: number }[],
-  parts: readonly TaskRecord[] = [],
+  parts: readonly Pick<TaskRecord, "createdAt" | "status" | "closedAt">[] = [],
   /** The ready sweep leaves it for a start of the first mate's own (`FirstmateGo`). */
   awaitsGo: boolean | FirstmateGo = false,
   /**
@@ -180,7 +179,7 @@ export function queueWaitOf(
   }
   // A dropped prerequisite still holds START; name it rather than inventing
   // readiness, and mark one nobody started, which this wait alone never starts.
-  const holding = blockers.filter((task) => task.status !== "done");
+  const holding = blockers.filter((task) => !blockerCleared(task));
   if (holding.length) {
     const dates = holding.map((task) => sinceByBlocker.get(task.id));
     return dated(
@@ -227,16 +226,16 @@ export function queueWaitOf(
   if (holdingParts.length) {
     return dated("Waiting for its parts", Math.min(...holdingParts.map((part) => part.createdAt)));
   }
-  const gate = record.gate;
+  const gate = liveGate(record);
   const stamps = record.shape?.start_wait_since;
   const event = eventStartWait(record);
   if (event) return dated(m.taskQueueWaitEvent({ event }), stamps?.gate);
   if (gate) {
     const level = gateLevel(gate.ref);
     const reason =
-      gate.kind === "captain"
+      gateFacts(gate).decision !== null
         ? "Waiting for your decision"
-        : gate.kind === "at-time"
+        : gateFacts(gate).continuation !== null
           ? "Waiting for its start time"
           : level
             ? `Waiting for ${levelModel(level)}${gate.cause === "pictures" ? " that reads pictures" : gate.cause === "empty" ? "" : " with allowance"}`

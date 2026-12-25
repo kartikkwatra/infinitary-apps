@@ -798,9 +798,17 @@ export function LastTurn() {
     );
     if (!gone) return;
     setOutgoing({ ...gone, older: true, top: earlierTops.current.get(gone.strip.key) ?? 0 });
+  }, [strip, newestKey]);
+
+  // The leaving round goes once its leave has run, on a clock of its own:
+  // kept on the push above, a card coming up during the leave changed the
+  // strip, called the clock off, and left the round in the strip unseen
+  // until the next new round (INF-16804).
+  useEffect(() => {
+    if (!outgoing) return;
     const id = window.setTimeout(() => setOutgoing(null), LEAVE_MS + 60);
     return () => window.clearTimeout(id);
-  }, [strip, newestKey]);
+  }, [outgoing]);
 
   // The glide: a round that stays starts from where it stood and eases to
   // its new place over --dur-med. Reduced motion lands it at once.

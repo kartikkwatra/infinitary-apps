@@ -24,7 +24,7 @@ Focus follows the panel it moved.
 Under the rails, one line at `--text-xs` / `--fg-3` in `KeyCap`s: "⌥↑ ⌥↓ move · ⌥← ⌥→ other rail · Space show or hide · Enter open or collapse · P projects · ⌫ remove".
 
 **A row's projects.**
-The Projects button or P opens the projects picker (`ProjectsPicker.prompt.md`) in a block right under the row, inside the same list box: `--bg-2`, a 2 px `--accent` edge on its inline start, and its content indented 40 px to line up with the title, its legend "Show {title} in".
+The Projects button or P opens the projects picker (`ProjectsPicker.prompt.md`) in a block right under the row, inside the same list box: `--bg-2`, a 2 px `--accent` edge on its inline start that stops a corner's radius short of each end (`readme.md`, "Accent edges"), and its content indented 40 px to line up with the title, its legend "Show {title} in".
 The Projects button says the picker is open (`aria-expanded`).
 Save writes the panel's projects and closes the block; Esc or Cancel closes it unsaved; either puts focus back on the row.
 Reset to defaults keeps every panel's projects.

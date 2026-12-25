@@ -59,6 +59,13 @@ Each folder is a panel written as the `personal-panel` skill says, with a `manif
 While the runbook is on, its panels show on the rails as `<id>-<folder>`, or under the built-in's id for a copy that names `replaces`; turning it off takes them away.
 Keep panel folders apart from the guidance, skills and parts folders.
 
+## Bring automations while the runbook is on
+
+A runbook may hold a `rules` folder of pairs: `rules/<key>.json` with a `name` and a `when`, and `rules/<key>.md` with the prompt, as a project's `.infinitary/rules` files are written.
+`when` is `{"kind": "every", "minutes": 60}`, `{"kind": "daily", "times": ["09:00"]}`, `{"kind": "weekly", "days": ["monday"], "times": ["09:00"]}` or `{"kind": "once"}`, with an optional `timeZone`, and a once rule with no `at` runs as soon as the runbook is turned on.
+While the runbook is on, each pair is an automation turned on in Settings → Automation, saying it comes with the runbook, which the person may pause but not edit or delete; turning the runbook off removes them.
+Write only rules the captain asked for, and keep a rule that needs their repository or their choices in the guide instead, as a step where the first mate plans it with them and ties the rule it makes to the runbook.
+
 ## Name branches, commits and pull requests
 
 To change the naming defaults, copy the built-in Commit and PR naming runbook and edit the copy’s `guide.md`.

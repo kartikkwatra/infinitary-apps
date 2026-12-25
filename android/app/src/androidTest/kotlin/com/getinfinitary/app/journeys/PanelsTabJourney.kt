@@ -22,7 +22,9 @@ import kotlin.math.abs
  * Completion: the tab is absent with no panel; a library file the build did not make leaves the panel's place saying so
  * and none of its code runs; the panel draws, reads the board and the computer's music, follows a write, runs one press
  * exactly once, comes back to a computer that started again with a re-read, stays folded across a relaunch, shows the
- * computer's stop as a dot on the title's line whose details hold Retry, and leaves with the tab once removed; its title
+ * computer's stop as a dot on the title's line whose details hold Retry, and leaves with the tab once removed; as on the
+ * desktop, it starts no sound before its first tap, which the computer keeps as its press, so its page after the
+ * relaunch may start sound with no tap while its note on Home still may not (docs/live-prototype-security.md, "Sound"); its title
  * row's buttons ask it and put its note on Home, which follows a write while it shows, counts a second put-up and leaves
  * on Hide; its taps open the seeded task's record and start a message; the self-deciding panel opens the tab only once it
  * says it shows, and its frame reaches neither the message bridge, the network, the parent page's origin nor a socket;
@@ -61,6 +63,7 @@ class PanelsTabJourney : TalkJourney() {
         requireThat(title.contains("TALLY"), "Its title: $title")
         requireThat(pageParts().none { it.words.equals("yours", ignoreCase = true) }, "The captain's own panel names no owner")
         requireWordsOnPage("Tally 0", "The panel draws", 60_000)
+        requireWordsOnPage("Sound refused", "A panel never tapped in starts no sound as its page loads", 20_000)
         requireSoon("The panel reads the computer's board", 20_000) { pageParts().any { it.words.endsWith(" tasks", ignoreCase = true) } }
         appearances("panels", header("phone-tally"), "the tally's title")
 
@@ -75,6 +78,10 @@ class PanelsTabJourney : TalkJourney() {
         pressPage("Add one")
         requireWordsOnPage("Tally 42", "The press adds one", 20_000)
         requireThat(home("panel-state", method = "GET").optInt("tally") == 42, "One press, one call on the computer")
+        // The tap reached the computer as the panel's press, which it keeps for the panel's later pages.
+        requireSoon("The computer keeps the tap in the panel's page as its press") {
+            home("panel-state", method = "GET").optBoolean("pressed")
+        }
         verifyPanelAfterReread()
 
         tap(header("phone-tally"))
@@ -88,6 +95,7 @@ class PanelsTabJourney : TalkJourney() {
         picture("panels-folded")
         tap(header("phone-tally"))
         requireWordsOnPage("Tally 42", "Opened again, the panel draws", 60_000)
+        requireWordsOnPage("Sound allowed", "The pressed panel's page after the relaunch starts sound with no tap in it", 20_000)
         verifyPanelCards()
         verifyPanelDraftAndSettings()
         pressCtrl(KeyEvent.KEYCODE_4)
@@ -101,10 +109,10 @@ class PanelsTabJourney : TalkJourney() {
         requireThat(abs(mark.visibleBounds.centerY() - titleRow.visibleBounds.centerY()) <= 2,
             "The dot sits on the title's line: ${mark.visibleBounds} beside ${titleRow.visibleBounds}")
         picture("panels-stopped")
-        mark.click()
+        mark.tapWhenStill()
         val retry = requireVisible(By.res("panel-status-phone-tally/retry"), "the details' Retry", 20_000)
         picture("panels-stopped-details")
-        retry.click()
+        retry.tapWhenStill()
         requireThat(waitForGone(By.res("panel-status-phone-tally"), 30_000), "Retry took the dot away")
         var retried = JSONObject()
         requireSoon("Retry lifted the stop on the computer: $retried") { retried = home("panel-state", method = "GET"); retried.isNull("stopped") }
@@ -239,6 +247,7 @@ class PanelsTabJourney : TalkJourney() {
         requireWords(By.res("panel-card-title"), "Tally note", "The note's title")
         requireWordsOnPage("Note from button", "The note's page draws", 60_000)
         requireWordsOnPage("Put up 1 times", "The note counts one put-up")
+        requireWordsOnPage("Sound refused", "A panel's card waits for a tap on every load, its panel pressed or not", 20_000)
         appearances("panel-card-home", By.res("panel-card-title"), "the note's title")
 
         // The card's page hears the computer's pushes while it shows, as its panel's page does.
@@ -355,23 +364,19 @@ class PanelsTabJourney : TalkJourney() {
     private fun pressPage(words: String) = pressPage(Regex("^" + Regex.escape(words) + "$"))
 
     private fun pressPage(words: Regex) {
-        var place: Rect? = null
-        requireSoon("Nothing on the page says $words", 30_000) {
-            place = pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place
-            place != null
-        }
-        repeat(6) {
-            val at = place!!
-            if (at.top >= 0 && at.bottom <= device.displayHeight - BOTTOM_ROOM) {
-                device.click(at.centerX(), at.centerY())
-                device.waitForIdle()
+        for (attempt in 0..6) {
+            // Resume can first appear in Pause's old place, before the paused sentence pushes it down.
+            // Compare the named row itself half a second apart, even when the surrounding page is already still.
+            val at = stableTarget(interval = 500, timeout = 30_000) {
+                pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place
+            }
+            if (attempt == 6 || (at.top >= 0 && at.bottom <= device.displayHeight - BOTTOM_ROOM)) {
+                device.tapWhenStill(at.centerX(), at.centerY())
+                CardNodes.awaitSettled()
                 return
             }
             runCatching { device.findObject(By.res("panels-list").scrollable(true))?.scroll(Direction.DOWN, 0.4f) }
-            place = pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place ?: at
         }
-        device.click(place!!.centerX(), place!!.centerY())
-        device.waitForIdle()
     }
 
     companion object {

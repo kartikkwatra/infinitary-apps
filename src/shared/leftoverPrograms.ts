@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said";
 import { loadDemandSchema } from "./load";
 
 /**
@@ -136,7 +137,11 @@ export const leftoversReportSchema = z.object({
    * (`leftBehindSchema`), so the computer's list says when it is cleared.
    */
   keptInFile: z.literal(true).optional(),
-  /** The keeps a merged or answered close left running, which the home records (`KeptJobs`). */
+  /**
+   * The keeps a close left running, which the home records (`KeptJobs`):
+   * a merged or answered close's, or a still-open task's, as after a move
+   * off that computer.
+   */
   kept: z.array(taskKeepSchema.omit({ cwd: true, at: true })).optional(),
   /** How each keep's remove went at a discard, cancel or failure close, after the stops. */
   removed: z.array(stopOutcomeSchema).optional(),
@@ -189,66 +194,134 @@ export function leftoversOf(
   return parsed.success ? parsed.data : undefined;
 }
 
-const STOP_WORDS: Record<StopOutcome["outcome"], string> = {
-  ran: "ran",
-  failed: "failed",
-  "timed-out": "did not finish in time",
-};
+/** How a stop went, with its exit code when it failed with one. */
+function stopSaid(stop: StopOutcome): SaidPart {
+  const label = stop.label;
+  switch (stop.outcome) {
+    case "ran":
+      return saidPart("recordNoteTaskLeftoverStopRan", { label });
+    case "failed":
+      return stop.exitCode === undefined
+        ? saidPart("recordNoteTaskLeftoverStopFailed", { label })
+        : saidPart("recordNoteTaskLeftoverStopFailedExit", { label, code: String(stop.exitCode) });
+    case "timed-out":
+      return saidPart("recordNoteTaskLeftoverStopTimedOut", { label });
+  }
+}
 
-const PROGRAM_WORDS: Record<ProgramOutcome["outcome"], string> = {
-  ended: "ended",
-  killed: "ended after a kill",
-  gone: "had already ended",
-  survived: "is still running",
-};
+/** How a keep's remove went, with its exit code when it failed with one. */
+function removeSaid(job: StopOutcome): SaidPart {
+  const label = job.label;
+  switch (job.outcome) {
+    case "ran":
+      return saidPart("recordNoteTaskLeftoverJobRemoved", { label });
+    case "failed":
+      return job.exitCode === undefined
+        ? saidPart("recordNoteTaskLeftoverJobNotRemoved", { label })
+        : saidPart("recordNoteTaskLeftoverJobNotRemovedExit", {
+            label,
+            code: String(job.exitCode),
+          });
+    case "timed-out":
+      return saidPart("recordNoteTaskLeftoverJobRemoveTimedOut", { label });
+  }
+}
 
-// i18n-exempt: fragments of the close's one line, saved in English whole; a translated part would mix two languages in it.
-const LEFT_WORDS: Record<LeftProgram["why"], string> = {
-  task: "was left running: another open task is connected to it",
-  connected: "was left running: another program is connected to it",
-  window: "was left running: it has a window on the desktop",
-  "kept-job": "was left running: it may belong to the kept job",
-  "carried-on": "was left running for the task that carries on",
-  unchecked: "was left running: its connections could not be read",
-  closed: "is still running after its task closed",
-};
+/** How a program holding the task's folders went, by its own name or as "a program". */
+function programSaid(program: ProgramOutcome): SaidPart {
+  const { name } = program;
+  const pid = String(program.pid);
+  switch (program.outcome) {
+    case "ended":
+      return name
+        ? saidPart("recordNoteTaskLeftoverProgramEnded", { name, pid })
+        : saidPart("recordNoteTaskLeftoverUnnamedProgramEnded", { pid });
+    case "killed":
+      return name
+        ? saidPart("recordNoteTaskLeftoverProgramKilled", { name, pid })
+        : saidPart("recordNoteTaskLeftoverUnnamedProgramKilled", { pid });
+    case "gone":
+      return name
+        ? saidPart("recordNoteTaskLeftoverProgramGone", { name, pid })
+        : saidPart("recordNoteTaskLeftoverUnnamedProgramGone", { pid });
+    case "survived":
+      return name
+        ? saidPart("recordNoteTaskLeftoverProgramSurvived", { name, pid })
+        : saidPart("recordNoteTaskLeftoverUnnamedProgramSurvived", { pid });
+  }
+}
 
-const REMOVE_WORDS: Record<StopOutcome["outcome"], string> = {
-  ran: "was removed",
-  failed: "could not be removed",
-  "timed-out": "was not removed in time",
-};
+const LEFT_PARTS = {
+  task: "recordNoteTaskLeftoverLeftOtherTask",
+  connected: "recordNoteTaskLeftoverLeftConnected",
+  window: "recordNoteTaskLeftoverLeftWindow",
+  "kept-job": "recordNoteTaskLeftoverLeftKeptJob",
+  "carried-on": "recordNoteTaskLeftoverLeftCarriedOn",
+  unchecked: "recordNoteTaskLeftoverLeftUnchecked",
+  closed: "recordNoteTaskLeftoverLeftClosed",
+} as const satisfies Record<LeftProgram["why"], string>;
 
-function exitOf(stop: StopOutcome): string {
-  return stop.outcome === "failed" && stop.exitCode !== undefined ? ` (exit ${stop.exitCode})` : "";
+/** Why a program of the task's own group was left running; one with no name says only that it runs. */
+function leftSaid({ name, pid, why }: LeftProgram): SaidPart {
+  return name
+    ? saidPart(LEFT_PARTS[why], { name, pid: String(pid) })
+    : saidPart("recordNoteTaskLeftoverUnnamedProgramSurvived", { pid: String(pid) });
+}
+
+/** A close that only kept jobs left nothing over: its line says what keeps running. */
+function onlyKept(report: LeftoversReport, parts: readonly unknown[]): boolean {
+  return (report.kept?.length ?? 0) > 0 && parts.length === report.kept?.length;
+}
+
+/**
+ * The close's one line as a fact (docs/i18n.md, "Saved facts"), when it
+ * names one thing; a fact fills its blanks one level deep, so a line naming
+ * several, each a message of its own, stays English words (`leftoversLine`).
+ */
+export function leftoversLineSaid(report: LeftoversReport): Said | undefined {
+  const parts = leftoversPartsSaid(report);
+  const [part] = parts;
+  if (parts.length !== 1 || !part) return undefined;
+  return onlyKept(report, parts)
+    ? said("recordNoteTaskLeftoversAtCloseKept", { part })
+    : said("recordNoteTaskLeftoversAtClose", { part });
 }
 
 /** The one timeline line a close writes: each kept job, stop and program, and how it went. */
 export function leftoversLine(report: LeftoversReport): string {
-  const parts: string[] = [];
+  const fact = leftoversLineSaid(report);
+  if (fact) return englishOf(fact);
+  const parts = leftoversParts(report);
+  return `${onlyKept(report, parts) ? "At close" : "Leftovers at close"}: ${parts.join("; ")}.`;
+}
+
+/** Each kept job, handed stop, stop, remove and program a close names, and how it went. */
+export function leftoversParts(report: LeftoversReport): string[] {
+  return leftoversPartsSaid(report).map((part) => englishOf(part));
+}
+
+/** `leftoversParts` as facts, each worded in the reader's language. */
+export function leftoversPartsSaid(report: LeftoversReport): SaidPart[] {
+  const parts: SaidPart[] = [];
   const kept = report.kept ?? [];
-  for (const job of kept) parts.push(`job "${job.label}" keeps running`);
+  for (const job of kept)
+    parts.push(saidPart("recordNoteTaskLeftoverJobKept", { label: job.label }));
   const handed = report.handed ?? 0;
   const handedKeeps = report.handedKeeps ?? 0;
   if (report.handedTo && handed > 0)
-    parts.push(`${handed === 1 ? "its stop" : `its ${handed} stops`} went to ${report.handedTo}`);
+    parts.push(
+      saidPart("recordNoteTaskLeftoverStopsHanded", { count: handed, key: report.handedTo }),
+    );
   if (report.handedTo && handedKeeps > 0)
     parts.push(
-      `${handedKeeps === 1 ? "its kept job" : `its ${handedKeeps} kept jobs`} went to ${report.handedTo}`,
+      saidPart("recordNoteTaskLeftoverKeepsHanded", { count: handedKeeps, key: report.handedTo }),
     );
-  for (const stop of report.stops)
-    parts.push(`stop "${stop.label}" ${STOP_WORDS[stop.outcome]}${exitOf(stop)}`);
-  for (const job of report.removed ?? [])
-    parts.push(`job "${job.label}" ${REMOVE_WORDS[job.outcome]}${exitOf(job)}`);
-  const named = ({ name, pid }: ProgramOutcome | LeftProgram) => `${name || "a program"} (${pid})`;
-  for (const program of report.programs)
-    parts.push(`${named(program)} ${PROGRAM_WORDS[program.outcome]}`);
-  for (const program of report.left ?? [])
-    parts.push(`${named(program)} ${LEFT_WORDS[program.why]}`);
-  if (report.holders === "unreadable") parts.push("its folders could not be checked for programs");
-  // A close that only kept jobs left nothing over: its line says what keeps running.
-  const onlyKept = kept.length > 0 && parts.length === kept.length;
-  return `${onlyKept ? "At close" : "Leftovers at close"}: ${parts.join("; ")}.`;
+  for (const stop of report.stops) parts.push(stopSaid(stop));
+  for (const job of report.removed ?? []) parts.push(removeSaid(job));
+  for (const program of report.programs) parts.push(programSaid(program));
+  for (const program of report.left ?? []) parts.push(leftSaid(program));
+  if (report.holders === "unreadable") parts.push(saidPart("recordNoteTaskLeftoverFoldersUnread"));
+  return parts;
 }
 
 /**
@@ -268,7 +341,8 @@ export const closeOrder = {
     startedAt: z.number().int().nonnegative().optional(),
     /**
      * What the close does with the task's keeps (`kept-jobs.md`): a merged or
-     * answered close keeps them running, any other runs their removes.
+     * answered close, or one of a task still open, as after a move off that
+     * computer, keeps them running; any other runs their removes.
      * Absent, as from a home without the change, they are removed.
      */
     keeps: z.enum(["keep", "remove"]).optional(),

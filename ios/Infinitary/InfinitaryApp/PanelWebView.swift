@@ -70,6 +70,9 @@ import SwiftUI
     /// The granted settings its page was mounted with (`PhonePanel.grantedChanges`): a page holds them in its frame's
     /// config, so a change of grant mounts it again; nil before its first load.
     private var granted: [String]?
+    /// The captain's tap in its page went to the computer as the panel's press, so a page sends it once; a send that
+    /// failed, as one out of reach does, lets the next tap send it again.
+    private var pressSent = false
 
     init(panel: PhonePanel, card: PhonePanelCardEntry? = nil, session: ReadOnlySession, collapsed: Bool,
          appFiles: @escaping (String, String) async throws(PhonePanelFailure) -> PhonePanelFiles,
@@ -86,7 +89,10 @@ import SwiftUI
         self.colorTheme = colorTheme
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.mediaTypesRequiringUserActionForPlayback = .all
+        // A panel the captain has pressed in before may start sound on its page with no tap, as the desktop hands such a
+        // panel's frame the window's press (docs/live-prototype-security.md, "Sound"). WebKit reads the rule only as the
+        // view is made, so a press counts from the panel's next page on, and the page tapped keeps its own rule.
+        configuration.mediaTypesRequiringUserActionForPlayback = panel.playsUntapped(card: card != nil) ? [] : .all
         let assets = PanelAssets(mount: mount)
         self.assets = assets
         configuration.setURLSchemeHandler(assets, forURLScheme: "app-frame")
@@ -110,7 +116,7 @@ import SwiftUI
         view.scrollView.minimumZoomScale = 1; view.scrollView.maximumZoomScale = 1
         view.accessibilityIdentifier = card.map { "panel-card-body-\(panel.id)-\($0.id)" } ?? "panel-body-\(panel.id)"
         // INF-1337: the column's scroller moves this whole view with the finger, which the page cannot tell.
-        view.addGestureRecognizer(PressMoveWatch { [weak self] in self?.pressMoved() })
+        view.addGestureRecognizer(PressMoveWatch(moved: { [weak self] in self?.pressMoved() }, tapped: { [weak self] in self?.tapped() }))
         self.view = view
         load()
         return view
@@ -143,6 +149,7 @@ import SwiftUI
                 assets?.serve(library: library.files, files: files.files)
                 var fields: [String: PhoneJSON] = [
                     "mount": .string(mount),
+                    "language": .string(PhoneWords.language),
                     "panel": .object([
                         "id": .string(panel.id), "source": .string(panel.filesSource), "title": .string(panel.title),
                         "size": .string(panel.size), "reads": .array(panel.reads.map(PhoneJSON.string)),
@@ -235,6 +242,18 @@ import SwiftUI
         view?.evaluateJavaScript("window.phonePanel?.pressMoved()", completionHandler: nil)
     }
 
+    /// The captain tapped the panel's page: the panel's first tap goes to the computer, which keeps it as the panel's
+    /// press (`inf:plugins:pressed`) and serves it on the panel's entry, so its later pages are drawn with sound.
+    private func tapped() {
+        guard stand == .drawn, !pressSent, panel.sendsPress(card: card != nil, kept: session.keepsPanelPresses) else { return }
+        pressSent = true
+        let session = session
+        let id = panel.id
+        Task { [weak self] in
+            do { _ = try await session.panelAsk(.pluginsPressed, [.string(id)]) } catch { self?.pressSent = false }
+        }
+    }
+
     /// The device's Text Size: a page not yet mounted takes it with its mount, and a shown one redraws at it in place.
     func updateTextScale(_ scale: Double) {
         guard scale != textScale else { return }
@@ -310,11 +329,11 @@ import SwiftUI
         } catch { stand = .couldNotOpen(PhonePanelFailure.unreadable.sentence) }
     }
 
-    /// The channels the parent page may ask on: what the panel reads and does, never the files, the list or the status
-    /// mark's buttons, which native code asks for itself.
+    /// The channels the parent page may ask on: what the panel reads and does, never the files, the list, the status
+    /// mark's buttons or the captain's press, which native code asks for itself.
     private static let pageAsks = Set(PhonePanelRequest.allCases).subtracting([
         .pluginsFiles, .pluginsLibrary, .pluginsRetry, .pluginsUpdate, .pluginsAllow, .pluginsAskAgain, .pluginsAskFirstmate, .pluginsPersonalList,
-        .shellPreferences, .pluginsAppPanels, .pluginsAppPanelFiles, .pluginsKeptFile,
+        .shellPreferences, .pluginsAppPanels, .pluginsAppPanelFiles, .pluginsKeptFile, .pluginsPressed,
     ])
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage,

@@ -43,10 +43,12 @@ export function debFile(at: string, extra = 0): Buffer {
  * A stand-in `sudo` for an account that is asked its password (`password`),
  * that sudo lets install nothing once it typed it (`not-a-sudoer`), whose
  * root step waits until the test lets it go (`held`), or that sudo lets run
- * root's step with no password (`no-password`), or whose root step starts
- * reading its input only a second after the password (`slow-reader`). It
- * reads the password as `sudo -S` does, then runs root's step with
- * stand-in `apt-get`, `loginctl`, `mktemp` and, on a Mac, `sha256sum`.
+ * root's step with no password (`no-password`), whose root step starts
+ * reading its input only a second after the password (`slow-reader`), or
+ * whose root step checks the deb it received only once the test lets it go
+ * (`held-check`, by `release`). It reads the password as `sudo -S` does,
+ * then runs root's step with stand-in `apt-get`, `loginctl`, `mktemp` and,
+ * on a Mac or for a held check, `sha256sum`.
  */
 export function standInSudo(account: Account) {
   const at = scratchDir("infinitary-package-order-");
@@ -56,10 +58,19 @@ export function standInSudo(account: Account) {
   const tool = (name: string, lines: string[]) =>
     writeFileSync(join(bin, name), ["#!/bin/sh", ...lines, ""].join("\n"), { mode: 0o755 });
   tool("mktemp", [`exec /usr/bin/mktemp -d ${q(join(at, "root-XXXXXX"))}`]);
-  if (process.platform === "darwin")
+  // A Mac's own sha256sum reads no `--status`; Linux's real one runs after a held check's wait.
+  const check =
+    process.platform === "darwin"
+      ? ['if [ "$1" = -c ]; then exec shasum -a 256 -c -s; fi', 'exec shasum -a 256 "$@"']
+      : ["PATH=/usr/bin:/bin; export PATH", 'exec sha256sum "$@"'];
+  if (process.platform === "darwin" || account === "held-check")
     tool("sha256sum", [
-      'if [ "$1" = -c ]; then exec shasum -a 256 -c -s; fi',
-      'exec shasum -a 256 "$@"',
+      ...(account === "held-check"
+        ? [
+            `n=0; while [ ! -f ${q(join(at, "go"))} ] && [ $n -lt 200 ]; do sleep 0.05; n=$((n+1)); done`,
+          ]
+        : []),
+      ...check,
     ]);
   tool("apt-get", [
     'for arg in "$@"; do deb="$arg"; done',
@@ -113,7 +124,13 @@ export function standInSudo(account: Account) {
   };
 }
 
-export type Account = "password" | "not-a-sudoer" | "held" | "no-password" | "slow-reader";
+export type Account =
+  | "password"
+  | "not-a-sudoer"
+  | "held"
+  | "no-password"
+  | "slow-reader"
+  | "held-check";
 
 /** The user's own systemd, which starts the work's service again once its run ends. */
 export function userSystemd(dataDir: string, homeDir: string): BackgroundContext {

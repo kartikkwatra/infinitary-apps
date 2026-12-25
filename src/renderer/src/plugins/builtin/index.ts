@@ -1,6 +1,8 @@
+import { APP_PANEL_TITLE_WORDS } from "@shared/appPanelWords";
 import type { AutomationList } from "@shared/automation";
 import type { KeptJobsView } from "@shared/keptJobs";
 import type { FrameTemplate } from "@shared/plugins/frameDocument";
+import { ReadDrain } from "@shared/readOrder";
 import {
   APP_PANEL_FOLDERS,
   type AppPanelFolder,
@@ -11,7 +13,7 @@ import {
   runbookGatesOf,
 } from "@shared/surfaces";
 import { useShellStore } from "../../app/store";
-import { isView, linkCameBack } from "../../devices/viewWords";
+import { isView } from "../../devices/viewWords";
 import {
   FramedPanelBody,
   type FramedPanelContent,
@@ -35,7 +37,7 @@ import type { PluginHost } from "../host";
 import { panelRail } from "../panelRail";
 import { railRefusals, refusalWords } from "../railRefusals";
 import { appReadExecutor } from "../reads/appExecutor";
-import { onResync } from "../reads/resync";
+import { ReadRound, windowReads } from "../reads/oneTime";
 import {
   BUILTIN_PLUGIN_ID,
   builtinManifest,
@@ -76,7 +78,10 @@ export function appPanelContent({ id, manifest, gate }: AppPanelFolder): FramedP
   return {
     id,
     pluginId: gate ? gatedPluginId(gate) : BUILTIN_PLUGIN_ID,
-    title: surface?.title ?? id,
+    // Its frame's name, worded when it draws, as its header's title is.
+    get title() {
+      return APP_PANEL_TITLE_WORDS[id]();
+    },
     size: surface?.size ?? "content",
     code: { source: "builtin" },
     reads: [...(manifest.reads ?? [])],
@@ -307,41 +312,31 @@ export function startGatedPanels(host: PluginHost): () => void {
   let stopped = false;
   // i18n-exempt: not shown (names a panel in a console line)
   const knowledgeGate = gateHolder(host, "knowledge", "Knowledge");
-  let asking = false;
-  let again = false;
+  const reads = new ReadDrain();
   let off: (() => void) | null = null;
-  const ask = () => {
-    if (asking) {
-      again = true;
-      return;
-    }
-    asking = true;
-    void window.infinitary.knowledge
-      .enabled()
-      .then(({ enabled, held }) => {
-        if (stopped) return;
-        if (enabled && !off) {
-          off = window.infinitary.events.on((event) => {
-            if (
-              event.type === "knowledge_changed" ||
-              event.type === "memory_noted" ||
-              event.type.startsWith("repo_")
-            )
-              ask();
-          });
-        }
-        knowledgeGate.set(enabled && held);
-      })
-      .catch(() => {
-        // Refused or unanswered: the gate stays as it was.
-      })
-      .finally(() => {
-        asking = false;
-        if (again && !stopped) {
-          again = false;
-          ask();
-        }
-      });
+  const ask = (round = new ReadRound()) => {
+    return reads.run("knowledge", async () => {
+      if (stopped) return;
+      await round
+        .ask("inf:knowledge:enabled", [], () => window.infinitary.knowledge.enabled())
+        .then(({ enabled, held }) => {
+          if (stopped) return;
+          if (enabled && !off) {
+            off = window.infinitary.events.on((event) => {
+              if (
+                event.type === "knowledge_changed" ||
+                event.type === "memory_noted" ||
+                event.type.startsWith("repo_")
+              )
+                ask();
+            });
+          }
+          knowledgeGate.set(enabled && held);
+        })
+        .catch(() => {
+          // Refused or unanswered: the gate stays as it was.
+        });
+    });
   };
   ask();
 
@@ -392,9 +387,9 @@ export function startGatedPanels(host: PluginHost): () => void {
       gateHolder(host, gate, gate),
     ]),
   );
-  const askRunbooks = () => {
-    void window.infinitary.settings
-      .getRunbooks()
+  const askRunbooks = (round = new ReadRound()) => {
+    return round
+      .ask("inf:settings:runbooks:get", [], () => window.infinitary.settings.getRunbooks())
       .then((runbooks) => {
         if (stopped) return;
         const gates = runbookGatesOf(runbooks);
@@ -407,23 +402,13 @@ export function startGatedPanels(host: PluginHost): () => void {
     if (event.type === "runbooks_changed") askRunbooks();
   });
 
-  // A window can ask before its first mate answers or lose its link to it,
-  // and a refused ask leaves each gate as it was: ask both again on a resync
-  // (when a home window catches up) and each time the window's link comes
-  // back, on a home window or a view, even when a view stayed in reach.
-  const askBoth = () => {
-    ask();
-    askRunbooks();
-  };
-  const offResync = onResync(askBoth);
-  const offReach = useShellStore.subscribe((state, before) => {
-    if (state.thisMac !== before.thisMac && linkCameBack(before.thisMac, state.thisMac)) askBoth();
-  });
+  const offKnowledge = windowReads.follow(ask);
+  const offReach = windowReads.follow(askRunbooks);
 
   return () => {
     stopped = true;
     off?.();
-    offResync();
+    offKnowledge();
     offReach();
     offRules();
     offKept();

@@ -13,7 +13,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { LOCAL_YES_DOOR_FILE } from "@shared/localYes";
 import { WORK_UPDATE_ORDER } from "@shared/workUpdate";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
 import { claudeOnComputer } from "../../../tests/helpers/computerClaude";
 import { followCrewWatches } from "../../../tests/helpers/crewWatches";
@@ -1234,6 +1234,48 @@ describe("a home on this Mac while this Mac's network address changes", () => {
     await expect.poll(() => said.at(-1)).toBe(quit);
     await at.reopen();
     await expect.poll(() => said.at(-1)).toBe(inReach);
+  });
+
+  // Intent: outside issue #1585. A computer that runs work inside WSL 2
+  // under mirrored networking was added at the Windows PC's tailnet address,
+  // where only a port forward to its home listens. That address is on its
+  // interface list, so each start dialed loopback instead and stayed out of
+  // reach, though the home had said the computer runs elsewhere.
+  it("keeps dialing the address it was added at when its home says it runs on another computer, though this computer lists that address (#1585)", async () => {
+    // The report's tailnet address, which mirrored networking lists inside WSL 2.
+    const tailnet = "100.84.175.67";
+    const interfaces = () => network(tailnet);
+    const at = await home({ joinsFromAnotherMac: true });
+    // Nothing listens on this computer's loopback at the forward's port.
+    const forwardPort = await claimedPort();
+    const forward = `${tailnet}:${forwardPort}`;
+    // The network: only the forward answers, carrying each dial to the home,
+    // and the address the dial reached is the forward's.
+    const realDial = dial.dialHome;
+    const throughForward = vi
+      .spyOn(dial, "dialHome")
+      .mockImplementation((grant, options) =>
+        realDial(
+          { ...grant, at: grant.at === forward ? at.at : grant.at },
+          { ...options, reached: (where) => options?.reached?.(where === at.at ? forward : where) },
+        ),
+      );
+    onTestFinished(() => throughForward.mockRestore());
+
+    const dataDir = scratchDir("infinitary-helper-");
+    const outcome = await join_(await at.link(), dataDir, person().io);
+    if (!outcome.ok) throw new Error(outcome.reason);
+    expect(outcome.grant.onHomeMac).toBe(false);
+    // As a link naming the forward's address would have kept it.
+    new JoinedHome(dataDir).dialAt(forward);
+
+    const elsewhere = { thisMac: false, host: tailnet };
+    for (const run of [1, 2]) {
+      const { said, run: started } = start(dataDir, interfaces);
+      await expect.poll(() => said).toEqual(helperWords.inReach(elsewhere, "MacBook Pro"));
+      expect(new JoinedHome(dataDir).read()?.grant.at, `run ${run}`).toBe(forward);
+      await started.stop();
+    }
   });
 
   it("leaves a grant dialing another Mac, a name or loopback where it did", () => {

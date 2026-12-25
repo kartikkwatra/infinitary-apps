@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process";
 import { X509Certificate } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -18,12 +19,16 @@ import { interruptedJobNote } from "./bootRecovery";
 import { createKeyIdentity } from "./devices/identity";
 import { DevicePairing } from "./devices/pairing";
 import { ForgeSignInStore } from "./forge/signIns";
+import { hostEnv } from "./hostEnv";
 import { type Core, startCore } from "./index";
+import { TICK_PERIOD_MS } from "./orchestrator/ticker";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { openDatabase } from "./storage/db";
+import { DecisionStore } from "./storage/decisionStore";
 import { JobStore } from "./storage/jobStore";
 import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "./storage/usageStore";
 import { seedTask } from "./tasks/seedTask";
+import { BOARD_PUSH_COALESCE_MS } from "./tasks/taskProtocol";
 import { TaskService } from "./tasks/taskService";
 import { PRESENTATION_WAIT_MS } from "./tasks/workPresentation";
 
@@ -38,8 +43,10 @@ vi.mock("./utilityQos", async (importOriginal) =>
  * own, held through the whole booted core before the wiring is split into
  * its owners (INF-2625's plan): the boot notes for background jobs the last
  * run left, the open changes and projects read from every signed-in forge,
- * the names Usage gives what it counts, the first mate's quota line, and the
- * core's stop taking the presentation pass with it.
+ * the names Usage gives what it counts, the first mate's quota line, the
+ * board push a minute sweep holds, the ledger its seat's decisions go on, the
+ * heavy run a task's time counts, and the core's stop taking the presentation
+ * pass with it.
  * Each is read the way the window or the first mate reads it, so the same
  * cases hold whichever module the logic moves to.
  */
@@ -326,6 +333,88 @@ describe("the app wiring's own answers, through the booted core", () => {
     } finally {
       read.mockRestore();
       stop();
+    }
+  }, 15_000);
+
+  // startHomeWorkPresentation's rule: a sweep sends one push, so the board never shows one half done.
+  it("pushes what a minute sweep wrote only once the sweep is over", async () => {
+    const { tasks, ticker } = core.services;
+    seedTask(tasks, {
+      id: "swept-task",
+      title: "Check the tide tables",
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    const pushed: string[] = [];
+    const stop = core.events.subscribe((channel, payload) => {
+      if (channel === "inf:tasks" || channel === "inf:tasks:delta")
+        pushed.push(JSON.stringify(payload));
+    });
+    const titles = ["Read the north tables", "Read the south tables", "Check every tide table"];
+    const shown = () => titles.filter((title) => pushed.some((push) => push.includes(title)));
+    // Each pass outlasts the wait a push coalesces over, so an unheld one goes out between them.
+    const passes = titles.map((title, index) =>
+      ticker.register(`retitle-${index}`, TICK_PERIOD_MS, () => {
+        tasks.updateFields("swept-task", { title }, "host");
+        const until = performance.now() + BOARD_PUSH_COALESCE_MS * 2;
+        while (performance.now() < until) tasks.get("swept-task");
+      }),
+    );
+    try {
+      // Off the interval, whose own sweep would make this one answer at once,
+      // and past the turn in which one it began lets go.
+      ticker.stop();
+      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
+      await ticker.tickInTurns();
+      await waitFor(() => shown().includes("Check every tide table"), 10_000);
+      expect(shown()).toEqual(["Check every tide table"]);
+    } finally {
+      for (const drop of passes) drop();
+      stop();
+      ticker.start();
+    }
+  }, 30_000);
+
+  // docs/architecture.md, the one decision ledger: why the first mate runs on an account is a row there.
+  it("keeps the first mate's account decisions on the ledger routing reads", () => {
+    core.services.flagship.record("pinned", "acct_seat", ["the setting names Work"]);
+    const db = openDatabase(userDataDir);
+    try {
+      expect(new DecisionStore(db).lastAccountPick("acct_seat")).toEqual(expect.any(Number));
+    } finally {
+      db.close();
+    }
+  });
+
+  // docs/task-record.md, the lanes' table: a heavy run is read from its computer's line while it runs.
+  it("counts a task's heavy run as checks while it runs", async () => {
+    seedTask(core.services.tasks, {
+      id: "sounding-task",
+      title: "Take the soundings",
+      status: "queued",
+      startPolicy: "on-request",
+    });
+    const checksMs = async () => {
+      const { time } = await core.dispatch("inf:tasks:detail", ["sounding-task"]);
+      return time?.lanes.find((each) => each.lane === "checks")?.totalMs;
+    };
+    expect(await checksMs()).toBe(0);
+    // The line takes a run only from the leader of its own process group.
+    const run = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
+      detached: true,
+      stdio: "ignore",
+      env: hostEnv(),
+    });
+    try {
+      const line = core.services.loadLine.forTask("sounding-task");
+      const claim = { pid: run.pid ?? 0, demand: { cpu: 1, memoryBytes: 512 * 1024 ** 2 } };
+      // The line starts nothing while it cannot read the process table, as on a busy computer,
+      // so a run asks until it is told to start.
+      await vi.waitFor(async () => expect((await line.claim(claim)).state).toBe("running"));
+      await vi.waitFor(async () => expect(await checksMs()).toBeGreaterThan(0), 5_000);
+    } finally {
+      run.kill();
     }
   }, 15_000);
 

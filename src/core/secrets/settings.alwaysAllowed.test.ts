@@ -250,4 +250,22 @@ describe("a secret set to Always allowed", () => {
     expect(runs).toMatchObject({ allowedBy: "setting" });
     await completed(f, runs.request);
   });
+
+  // docs/secrets.md, "Always allowed": the policy takes Always allow off the
+  // Secrets card, one that several waiting runs share included.
+  it("is not offered on a card several runs share while the administrator's policy turns it off", async () => {
+    const f = fixture();
+    await f.settings.put(KEY);
+    const w = await folder(f);
+    f.policy(true);
+    await f.settings.commandFor({ task: "task-a" }).inject(w.use("report-a"));
+    await f.settings.commandFor({ task: "task-b" }).inject(w.use("report-b"));
+    const shared = f.cards.at(-1);
+    expect(shared?.title).toBe("Give secrets to 2 programs?");
+    expect(shared?.actions.map((action) => action.label)).toEqual([
+      SECRETS_WORDS.once,
+      SECRETS_WORDS.deny,
+      SECRETS_WORDS.eachTask,
+    ]);
+  });
 });

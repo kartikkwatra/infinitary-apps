@@ -136,7 +136,7 @@ async function play(from: string, end: End, runs: number, sequence: readonly Ste
   });
   const home = new LoadLine({
     ...lineOptions("home"),
-    moving: (id) => movingOffLine(tasks, RUNS_ON_THIS_MAC).includes(id),
+    moving: () => new Set(movingOffLine(tasks, RUNS_ON_THIS_MAC)),
   });
   const mini = workLoadLine(lineOptions("mini"));
   const lineOf = (computer: string) => (computer === MINI ? mini.line : home);

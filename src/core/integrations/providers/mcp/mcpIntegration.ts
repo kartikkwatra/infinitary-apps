@@ -36,6 +36,7 @@ import { seatTool } from "../../../axi/appToolWords";
 import { type HttpCredential, httpSecretBroker } from "../../../secrets/httpBroker";
 import { type ProgramStarted, programSecretBroker } from "../../../secrets/programBroker";
 import type { UseState } from "../../../secrets/requests";
+import { ANSWER_CHANGED, lookAtAction } from "../../answerWatch";
 import {
   type IntegrationBinding,
   type IntegrationCaller,
@@ -1200,7 +1201,10 @@ export function mcpIntegration(
     ...(credits.has(server.id) ? { outOfCredits: true as const } : {}),
   });
 
-  return {
+  const binding: IntegrationBinding & {
+    moveKeys: () => Promise<void>;
+    policyChanged: () => Promise<void>;
+  } = {
     kind: "mcp",
     // X's words go after their days even once every X row is removed.
     keptLabels: [{ label: X_DATA_FENCE, ...X_KEPT }],
@@ -1533,6 +1537,13 @@ export function mcpIntegration(
 
     look: async (id, event, cursor, filter): Promise<IntegrationLook> => {
       const server = serverOf(id);
+      if (event === ANSWER_CHANGED)
+        return lookAtAction(
+          connectionOf(server).events?.find((spec) => spec.name === ANSWER_CHANGED),
+          (action, input) => binding.call(id, action, input, { kind: "firstmate" }),
+          cursor,
+          filter,
+        );
       const told = serviceLook(server, id, event, cursor, filter);
       if (told) return told;
       if (event !== MCP_RESOURCE_EVENT || !server.subscribe || server.resources.length === 0)
@@ -1579,6 +1590,7 @@ export function mcpIntegration(
       options.changed();
     },
   };
+  return binding;
 }
 
 /** Where a saved line runs, for its row's line; a line that cannot be read names nowhere. */

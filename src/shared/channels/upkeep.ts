@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  adminAnswerSchema,
+  adminOfferSchema,
+  adminRequestSchema,
+  adminResultSchema,
+  adminSourceSchema,
+} from "../adminStep";
 import { decisionModelIdSchema, decisionsSettingsSchema, decisionsViewSchema } from "../decisions";
 import { decisionUseRequestSchema } from "../decisionUses";
 import { homeUpdateSchema } from "../homeUpdate";
@@ -15,8 +22,29 @@ import {
 } from "../update";
 import { type ChannelDeclaration, okSchema } from "./common";
 
+const homeLoginSchema = z.strictObject({ startAtLogin: z.boolean(), platform: z.string() });
+
 /** Decisions and their keys, the app's own updates, release notes, presence and retention. */
 export const upkeepChannels = {
+  "inf:admin-step:home": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([adminRequestSchema]),
+    response: adminAnswerSchema,
+  },
+  "inf:admin-step:read": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([adminSourceSchema]),
+    response: adminOfferSchema.nullable(),
+  },
+  "inf:admin-step:run": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([adminOfferSchema, z.instanceof(Uint8Array)]),
+    response: adminResultSchema,
+  },
   // Decision models (S7b, design section 5.3). Four channels, and the
   // split between them is the point: the ROW travels on the first pair and
   // carries no secret, so it can be read, logged and pushed; the KEY has
@@ -201,6 +229,20 @@ export const upkeepChannels = {
     reach: "home",
     request: z.tuple([z.string().min(1).max(64).nullable()]),
     response: shownReleaseNoteSchema.extend({ open: z.boolean() }),
+  },
+  "inf:home-login:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: homeLoginSchema,
+  },
+  "inf:home-login:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.boolean()]),
+    response: homeLoginSchema,
   },
   "inf:presence:get": {
     effect: "read",

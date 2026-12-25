@@ -44,7 +44,7 @@ describe("a candidate's saved verdict", () => {
 describe("a basis-influenced placement explanation", () => {
   it("uses the recorded basis only, and leaves historical explanations unchanged", async () => {
     const { placementReason } = await import("./placement");
-    const old = { computerName: "Mac mini" };
+    const old = { computerId: "mini", computerName: "Mac mini" };
     expect(placementReason(old)).toBe(
       "Automatic chose Mac mini: it can run this project and had room to start.",
     );

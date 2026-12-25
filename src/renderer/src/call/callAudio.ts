@@ -196,6 +196,15 @@ export class CallCapture {
   }
 }
 
+/** How often opening the speakers looks whether their first sound reached the device. */
+export const SPEAKERS_POLL_MS = 10;
+/**
+ * The longest a call waits for its speakers to play before it says the call
+ * could not start. The first sound of a new window took 0.3 seconds to reach
+ * a Mac mini's speakers; a headset waking can take longer.
+ */
+export const SPEAKERS_WAIT_MS = 10_000;
+
 /** The voice's speech, played in order as it comes, and cut when the captain talks over it. */
 export class CallPlayback {
   private ctx: AudioContext | null = null;
@@ -205,12 +214,31 @@ export class CallPlayback {
   private readonly playing = new Set<AudioBufferSourceNode>();
 
   /**
-   * Opens the speakers' side of the call and starts the hum, so the device
-   * is on before the first reply. Playing a reply opens them too, if it
-   * comes first.
+   * Opens the speakers' side of the call and starts the hum, and answers
+   * whether the hum reached the sound device within `SPEAKERS_WAIT_MS`;
+   * false too if the call stopped first. Chromium says a new context is
+   * running before anything plays, and its output timestamp moves only once
+   * sound reaches the device, so that is what this waits for. Playing
+   * a reply opens the speakers too, if it comes first.
    */
-  open(): void {
-    this.output();
+  open(): Promise<boolean> {
+    const { ctx } = this.output();
+    if (ctx.state === "suspended") void ctx.resume().catch(() => {});
+    return new Promise((resolve) => {
+      let look: ReturnType<typeof setTimeout> | undefined;
+      const done = (played: boolean) => {
+        clearTimeout(look);
+        clearTimeout(limit);
+        resolve(played);
+      };
+      const limit = setTimeout(() => done(false), SPEAKERS_WAIT_MS);
+      const check = () => {
+        if (this.ctx !== ctx) done(false);
+        else if ((ctx.getOutputTimestamp().contextTime ?? 0) > 0) done(true);
+        else look = setTimeout(check, SPEAKERS_POLL_MS);
+      };
+      check();
+    });
   }
 
   /** The context and the node every piece plays through, which measures what is heard. */

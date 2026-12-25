@@ -67,6 +67,13 @@ export const HERE_IN: Readonly<Record<string, readonly (string | readonly [strin
     ["tym komputerze", "komputerze {name}"],
     ["tym komputerem", "komputerem {name}"],
   ],
+  cs: [
+    ["tento počítač", "počítač {name}"],
+    ["tohoto počítače", "počítače {name}"],
+    ["tomuto počítači", "počítači {name}"],
+    ["tomto počítači", "počítači {name}"],
+    ["tímto počítačem", "počítačem {name}"],
+  ],
 };
 
 const capitalized = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);

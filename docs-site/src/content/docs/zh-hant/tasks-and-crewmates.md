@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "7c8ffc068dacebfc"
 title: 任務與船員
 description: 任務是什麼、它如何從待辦清單走到完成、在哪裡追蹤它，以及如何引導處理它的船員。
 ---
@@ -284,6 +251,19 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 切換不同於要求更好的結果。
 在更強的模型上重試會開始一個接續工作的新任務，有它自己的編號；切換則保持同一個任務。
 
+## 更改任務的推理 {#change-a-tasks-reasoning}
+
+已經開始的任務可以換一個推理等級工作，例如 **低** 或 **極高**，並在同一個對話、同一個模型上繼續。
+告訴你的大副，例如「給 WEB-12 用高推理」。
+
+正在進行一輪的船員會先完成這一輪：任務紀錄顯示「這一輪結束後把推理改為」新的等級，在此之前船員按目前的等級工作。
+等待期間：
+
+- **立即更改** 會停止這一輪，船員以新等級繼續工作。
+- **保留** 加上目前的等級，表示維持目前的等級。
+
+結束應用程式後更改仍會保留，每一步都會在任務的 **動態** 中留下一行。
+
 ## 合併前先問過你 {#asking-before-merging}
 
 每個專案要嘛合併前先問過你，要嘛自行合併。
@@ -309,7 +289,9 @@ Infinitary 不會在合併的變更裡加入關閉議題的字句，所以議題
 大多數任務會自己結束：
 
 - 合併它的變更，就會結束這項任務。
-- 它合併卡片上的 **捨棄** 會放棄這份工作。
+- 它合併卡片上的 **捨棄** 會先請你確認是否結束任務而不合併。
+  工作成果會保留。
+  若要還原已儲存的工作，請開啟任務記錄並選擇「**重新開始**」。新任務會從已儲存的版本繼續。
 - 回答你問題的筆記上的 **完成**，會以「已回答」結束它。
 
 你也可以從任務的卡片結束它：

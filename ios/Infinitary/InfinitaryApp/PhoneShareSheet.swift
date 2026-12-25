@@ -166,17 +166,33 @@ struct PhoneShareSheet: View {
             if preview.recordings { PhoneNoteLine(PhoneMessages.cardShareStaysRecordings()) }
         }
         .accessibilityElement(children: .contain).accessibilityIdentifier("share-stays")
-        if link == nil {
-            let allowance = session.cardLinks?.allowance ?? preview.allowance
-            Picker(PhoneMessages.cardShareDays(), selection: Binding(get: { choices.days }, set: { days in change { $0.days = days } })) {
-                ForEach(PhoneCardLinks.dayChoices(upTo: allowance.days), id: \.self) { days in
-                    Text(PhoneMessages.cardShareDayCount(count: days)).tag(days)
-                }
-            }
-            .pickerStyle(.menu).accessibilityIdentifier("share-days")
-        }
+        if link == nil { lengthMenu(choices, allowance: session.cardLinks?.allowance ?? preview.allowance) }
         PhoneNoteLine(PhoneCardLinks.allowanceWords(session.cardLinks?.allowance ?? preview.allowance))
             .accessibilityIdentifier("share-allowance")
+    }
+
+    /// Link lasts: the lengths open now as an inline picker inside a menu, then the longer ones as buttons held off, since
+    /// a menu picker draws no single choice unavailable.
+    private func lengthMenu(_ choices: PhoneShareChoices, allowance: PhoneCardLinkAllowance) -> some View {
+        let lengths = PhoneCardLinks.dayLengths(allowance)
+        let picked = min(choices.days, allowance.days)
+        let words = PhoneMessages.cardShareDayCount(count: picked)
+        return Menu {
+            Picker(PhoneMessages.cardShareDays(), selection: Binding(get: { picked }, set: { days in change { $0.days = days } })) {
+                ForEach(lengths.filter(\.open)) { Text($0.words).tag($0.days) }
+            }
+            .pickerStyle(.inline)
+            ForEach(lengths.filter { !$0.open }) { length in
+                Button(length.words) {}.disabled(true)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(words)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+        }
+        .accessibilityLabel(PhoneMessages.cardShareDays()).accessibilityValue(words)
+        .accessibilityIdentifier("share-days")
     }
 
     private func linkSection(_ link: PhoneCardLink) -> some View {

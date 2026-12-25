@@ -1,27 +1,4 @@
 ---
-source:
-  start:
-    "363a59988a0fbe60"
-  "#where-runbooks-live":
-    "7581826fda5a4a25"
-  "#turn-a-runbook-on-or-off":
-    "4a743c64bda75e82"
-  "#the-built-in-runbooks":
-    "c2a98d4013104fb3"
-  "#read-a-runbook":
-    "24bd42779c54ae45"
-  "#make-your-own":
-    "e8f69a71c316a9d6"
-  "#make-a-built-in-runbook-yours":
-    "33383ed4e56637b8"
-  "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
-  "#a-runbook-from-a-project":
-    "ce40ee6e52aa7420"
-  "#from-another-computer":
-    "3dcf50c7e7a414fe"
-  "#use-the-keyboard":
-    "5a468dbc69944e02"
 title: 런북
 description: 일등항해사와 선원들이 일의 종류마다 따르는 글로 된 안내와, 그것을 켜고 끄고, 읽고, 직접 만들거나 추가하는 방법이에요.
 ---
@@ -60,7 +37,7 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
 ## 기본 제공 런북 {#the-built-in-runbooks}
 
 대부분의 기본 제공 런북은 켜진 채로 시작해요.
-여섯 가지는 켜기 전까지 꺼져 있어요: **Batched pull requests**, **Pull request comments**, **Heartbeat**, **Computer cleanup**, **Advanced architecture**, **Formal verification**이에요.
+일곱 가지는 켜기 전까지 꺼져 있어요: **Batched pull requests**, **Pull request comments**, **Heartbeat**, **Self-improvement**, **Computer cleanup**, **Advanced architecture**, **Formal verification**이에요.
 **Computer cleanup**은 새로 설치했을 때만 꺼진 채로 시작하고, 전에 Infinitary를 쓰고 있었다면 쓰던 설정 그대로예요.
 
 - **Common workflows**: 일등항해사가 계획, 만들기, 고치기, 조사에 접근하는 방식이에요.
@@ -87,6 +64,9 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
   [일을 기다리는 단계](/ko/tasks-and-crewmates/#a-step-that-waits-on-work)를 보세요.
 - **Heartbeat**: 알려 줄 것 없이 일이 기다리기 시작하거나 오래 조용하면, 일등항해사가 기다리는 일을 살펴보고 진행하거나 선장님께 한 번 물어요.
   설정 → **자동화**에서 일시 중지할 수 있는 자동화를 가져오고, 런북을 끄면 그 자동화도 사라져요.
+- **Self-improvement**: 일이 어떻게 진행됐는지 돌아보고 설정 변경을 제안하는 검토예요. 검토마다 카드 한 장에서 각 발견을 어떻게 할지 골라요.
+  매주 월요일 아침의 선원 검토와, 일등항해사가 코드 프로젝트마다 개발 검토, 아키텍처 검토, 백로그 정리를 제안하는 계획 카드를 가져오고, 각각 다른 평일에 실행돼요.
+  검토는 읽기만 하고 선장님이 고르기 전에는 아무것도 바꾸지 않아요. 런북을 끄면 그 자동화도 사라져요.
 - **Computer cleanup**: 동의한 뒤 읽기만 하는 살펴보기와, 남은 것 중 무엇을 멈출지 고르는 카드예요.
   [요청할 수 있는 일](/ko/what-you-can-ask-for/#a-look-at-a-computer-under-strain)을 보세요.
   켜져 있는 동안에는 Infinitary가 각 Mac의 macOS 파일 변경 서비스도 지켜보고, 메모리를 너무 많이 쓰면 **재시작하고 자동으로 관리**를 제안하는 카드를 보여줘요. 꺼져 있는 동안에는 이 서비스를 전혀 확인하지 않아요.
@@ -128,6 +108,10 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
 **폴더 열기**는 컴퓨터에서 **내 런북 폴더**를 열어요.
 그곳의 런북을 바꾸면 스위치를 바꿀 때와 같은 방식으로 일등항해사와 선원들에게 닿아요.
 
+내 런북은 "매주 월요일 아침에 내 한 주를 돌아보는 런북을 만들어 줘."처럼 자동화를 가져올 수 있어요.
+런북이 켜져 있는 동안 각 자동화는 설정 → **자동화**에 런북과 함께 제공된 것으로 나타나고, 거기서 일시 중지할 수 있어요.
+런북을 끄면 자동화가 사라지고, 다시 켜면 기록과 함께 돌아와요.
+
 런북은 병합 카드에 자기만의 섹션을 추가할 수도 있습니다.
 크루가 주는 내용의 스키마와, 카드용과 풀 리퀘스트용 템플릿을 자기 폴더에 둡니다.
 "소리 내어 읽은 각 페이지를 나열하는 화면 낭독기 섹션을 병합 카드에 추가하는 런북을 만들어 줘"처럼 일등 항해사에게 요청하세요.
@@ -166,6 +150,8 @@ Checked 아래의 확인 목록과 접힌 How it was checked도 다시 그릴 �
 추가한 런북을 제거하려면 일등항해사에게 이름으로 제거해 달라고 하세요.
 그 런북이 껐던 기본 제공 런북은 다시 켤 때까지 꺼진 채로 있어요.
 
+자동화를 가져올 수 있는 건 기본 제공 런북이나 내 런북뿐이라서, 자동화를 담은 추가한 런북이나 프로젝트에서 온 런북은 스위치 없이 이유를 보여 주고 아무도 안내하지 않아요.
+
 Infinitary가 읽을 수 없는 **내 런북**의 런북은 스위치 없이 이유를 보여 주고, 고쳐질 때까지 아무도 안내하지 않아요.
 
 ## 프로젝트에서 온 런북 {#a-runbook-from-a-project}
@@ -183,7 +169,7 @@ Infinitary가 읽을 수 없는 **내 런북**의 런북은 스위치 없이 이
 ## 다른 컴퓨터에서 {#from-another-computer}
 
 다른 곳에서 일등항해사를 다루는 컴퓨터에서는 스위치가 일등항해사가 있는 곳의 런북을 바꿔요.
-**보기**와 **폴더 열기**는 그 컴퓨터에서만 작동하고, 폴더 줄에 그 컴퓨터 이름이 적혀 있어요.
+**보기**와 **폴더 열기**로 그 컴퓨터의 파일 목록을 보고 이 창에서 파일을 변경하지 않고 읽을 수 있어요.
 [다른 컴퓨터](/ko/your-other-computers/)를 보세요.
 
 ## 키보드 쓰기 {#use-the-keyboard}

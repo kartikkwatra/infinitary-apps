@@ -868,8 +868,8 @@ describe("a change rebuilt on an open batch", () => {
   // Intent: INF-6147's accepted plan, piece 1, from the captain's ask that batches stop paying
   // again and again to bring a large change up to date that never gets in: a change that
   // clashes with the open batch has its crewmate told once to rebuild it on the batch's
-  // version, and the rebuilt version waits right behind that batch's changes and goes first
-  // in the next batch. This reverses INF-4517's quiet wait for a clash with a change ahead.
+  // version, and the rebuilt version waits behind that batch's changes and those already
+  // waiting (the captain's answer on INF-17152's card, "Behind every change that fits"). This reverses INF-4517's quiet wait for a clash with a change ahead.
   const reason = "it clashes with a change ahead";
   const BATCH_HEAD = EXPORT_COMMIT;
   /** PARSER and EXPORT open as #31, with LEGEND left out for a clash with PARSER. */
@@ -976,7 +976,7 @@ describe("a change rebuilt on an open batch", () => {
     ]);
   });
 
-  // Intent: the captain's pick on INF-7598's card, "Only the held changes and its fix; waiting changes go next": a change rebuilt on a batch that held is waiting, so it goes first in
+  // Intent: the captain's pick on INF-7598's card, "Only the held changes and its fix; waiting changes go next": a change rebuilt on a batch that held is waiting, so it goes in
   // the next batch, never into a later combine of the held one.
   it("joins no later combine of a batch once it held, its repair's fix included", () => {
     const record = enqueue(enqueue(openBatch(), LEGEND), {
@@ -1003,14 +1003,14 @@ describe("a change rebuilt on an open batch", () => {
     expect(
       carried(enqueue(declared(held, fix.taskId), fix), "fixes").map((entry) => entry.taskId),
     ).toEqual(["t-parser", "t-export", "t-fix"]);
-    // Once the held batch merged, it goes first in the next batch.
+    // Once the held batch merged, it goes in the next batch, ahead of the change that joined after it.
     expect(carried(merged(held, new Map(), 9_500)).map((entry) => entry.taskId)).toEqual([
       "t-axis",
       "t-legend",
     ]);
   });
 
-  it("goes first in the next batch once the batch merged, and behind its changes when they went back in line", () => {
+  it("goes in the next batch behind the change that waited when it came back, once the batch merged or its changes went back in line", () => {
     const rebuilt = {
       ...REBUILT,
       at: 4_000,
@@ -1025,18 +1025,18 @@ describe("a change rebuilt on an open batch", () => {
     const early = { ...PARSER, taskId: "t-early", head: "6".repeat(40), at: 100 };
     const withLine = enqueue(enqueue(openBatch(), early), rebuilt);
     const merged_ = merged(withLine, new Map(), 9_000);
-    expect(carried(merged_).map((entry) => entry.taskId)).toEqual(["t-legend", "t-early"]);
+    expect(carried(merged_).map((entry) => entry.taskId)).toEqual(["t-early", "t-legend"]);
     // Closed unmerged, the batch's changes go back to the front: it still goes behind them.
     expect(carried(reopened(withLine)).map((entry) => entry.taskId)).toEqual([
       "t-parser",
       "t-export",
-      "t-legend",
       "t-early",
+      "t-legend",
     ]);
   });
 
   // The captain's answer to the review's question: let the first rebuild stand, so the change
-  // goes first next batch, when the batch merges before the rebuilt version arrives.
+  // goes in the next batch, when the batch merges before the rebuilt version arrives.
   it("lets the rebuild stand once its batch merged with each change it was told about, and only then", () => {
     const told = toldRebuild(leftOut(), LEGEND, 6_000).record;
     const done = merged(told, new Map(), 9_000);
@@ -1146,6 +1146,24 @@ describe("a change rebuilt while it waits", () => {
         LEGEND.head,
       ),
     ).not.toHaveProperty("rebuild");
+  });
+
+  // Intent: INF-17171, from the captain's answer "Behind every change that fits": the version told
+  // now carries changes the rebuild never touches, and one of those leaving sends the crewmate
+  // to no other version.
+  it("tells nothing again when the batch forms without a change its version carries but does not clash with", () => {
+    const line = { ...waiting(), leftOut: [] };
+    const touching = (settles: string[]) => ({
+      ...line,
+      rebuilds: line.rebuilds?.map((entry) => ({ ...entry, settles })),
+    });
+    const batch = formed(touching([PARSER.taskId]), [PARSER]);
+    expect(toldRebuild(batch, LEGEND, 8_000).fresh).toBe(false);
+    const open = { ...(batch.open as NonNullable<BatchRecord["open"]>), number: 32 };
+    expect(merged({ ...batch, open }, new Map(), 9_000).rebuilds?.[0]?.merged).toBe(true);
+    expect(toldRebuild(formed(touching([EXPORT.taskId]), [PARSER]), LEGEND, 8_000).fresh).toBe(
+      true,
+    );
   });
 
   it("lets the rebuild stand once each change it was told about merged, with this batch or an earlier one", () => {

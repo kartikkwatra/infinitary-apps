@@ -19,6 +19,7 @@ import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core
 import type { SessionImage } from "../../src/core/session/session.ts";
 import type { ChangePresentationDraft } from "../../src/shared/changePresentation.ts";
 import type { RepoDelivery } from "../../src/shared/repos.ts";
+import { AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV, CREW_SHELL_PROGRAM } from "../../src/core/axi/names.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
 import type { WorkspaceHost, WorkspaceLimits } from "./runner.ts";
@@ -189,6 +190,7 @@ export function caseFor(arm: Arm, test: RestartCase, run: number, at: string): A
   arm: Arm;
   restart: RestartCase;
   root: string;
+  comparison?: "infinitary" | "plain";
 } {
   const id = `${arm}-${test.id}-${run}`;
   const folders = caseFolders(at, id);
@@ -219,17 +221,17 @@ export function caseFor(arm: Arm, test: RestartCase, run: number, at: string): A
 }
 
 const REAL_GIT = "/usr/bin/git";
-const git = (cwd: string, args: string[]) =>
-  execFileSync(REAL_GIT, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const git = (cwd: string, args: string[], env?: NodeJS.ProcessEnv) =>
+  execFileSync(REAL_GIT, args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 /**
  * The programs on the builder's PATH. The shell prefix gives each command a scratch home with no
  * sign-in, drops the app's own programs from PATH, and logs when the copy first changed.
  */
-export function shellPrograms(folders: ReturnType<typeof caseFolders>, playwright: string): Record<string, string> {
+export function shellPrograms(folders: ReturnType<typeof caseFolders>, playwright: string, comparison = false): Record<string, string> {
   const q = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
   return {
-    "infinitary-crew-shell": `#!/bin/bash
+    [CREW_SHELL_PROGRAM]: `#!/bin/bash
 # The command is the last argument (CLAUDE_CODE_SHELL_PREFIX).
 command="\${@: -1}"
 export HOME=${q(folders.home)}
@@ -242,8 +244,30 @@ export PLAYWRIGHT_BROWSERS_PATH=${q(playwright)}
 export TMPDIR=${q(folders.tempDir)}
 PATH=$(printf '%s' "$PATH" | tr ':' '\\n' | grep -v '/Infinitary.app/' | paste -sd: -)
 export PATH=${q(folders.bin)}:"$PATH"
-for name in $(env | sed -n 's/^\\(INFINITARY_[A-Z_]*\\)=.*/\\1/p'); do unset "$name"; done
-"\${CLAUDE_CODE_SHELL:-/bin/bash}" -c "$command"
+# The runner clears the parent channel before granting the case its own.
+for name in $(env | sed -n 's/^\\(INFINITARY_[A-Z_]*\\)=.*/\\1/p'); do
+  case "$name" in ${AXI_ADDRESS_ENV}|${AXI_KEY_ENV}|${AXI_VERSION_ENV}|INFINITARY_DATA) continue ;; esac
+  unset "$name"
+done
+${comparison ? `unset CLAUDE_CONFIG_DIR CLAUDE_SECURESTORAGE_CONFIG_DIR ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CODE_OAUTH_REFRESH_TOKEN
+unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN SSH_AUTH_SOCK
+unset HTTPS_PROXY https_proxy HTTP_PROXY http_proxy ALL_PROXY all_proxy NODE_EXTRA_CA_CERTS
+export GIT_ALLOW_PROTOCOL=file` : ""}
+${comparison ? `/usr/bin/python3 -I -c 'import os, signal, subprocess, sys
+child = subprocess.Popen(sys.argv[1:], start_new_session=True)
+def stop(signum, frame):
+    raise SystemExit(128 + signum)
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+try:
+    code = child.wait()
+finally:
+    try:
+        os.killpg(child.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    child.wait()
+sys.exit(code if code >= 0 else 128 - code)' "\${CLAUDE_CODE_SHELL:-/bin/bash}" -c "$command"` : `"\${CLAUDE_CODE_SHELL:-/bin/bash}" -c "$command"`}
 status=$?
 dirty=false
 [ -n "$(${REAL_GIT} -C ${q(folders.copy)} status --porcelain 2>/dev/null)" ] && dirty=true
@@ -272,6 +296,16 @@ exit 1
   };
 }
 
+export function comparisonProjectEnv(folders: ReturnType<typeof caseFolders>): NodeJS.ProcessEnv {
+  return {
+    HOME: folders.home, USERPROFILE: folders.home, TMPDIR: folders.tempDir,
+    PATH: [folders.bin, ...(process.env.PATH ?? "").split(":").filter((part) => part && !part.includes("/Infinitary.app/"))].join(":"),
+    GH_CONFIG_DIR: join(folders.home, ".config/gh"), GIT_CONFIG_GLOBAL: join(folders.home, ".gitconfig"),
+    GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "file",
+    CI: "1", INFINITARY_DATA: join(folders.home, ".no-app"),
+  };
+}
+
 const armOf = (test: ApprovalCase): Arm => (test as { arm?: Arm }).arm ?? "a0";
 const restartOf = (test: ApprovalCase): { restart: RestartCase; root: string } => {
   const { restart, root } = test as { restart?: RestartCase; root?: string };
@@ -287,11 +321,14 @@ export const restartHost = async (
   const host = await approvalHost(test, dir, model, protectedDirs);
   const arm = armOf(test);
   const { restart, root } = restartOf(test);
+  const comparison = (test as { comparison?: "infinitary" | "plain" }).comparison;
   const folders = caseFolders(root, test.id);
   const state: RestartState = { stories: [], refused: [], shell: [] };
+  let ownsFolders = !comparison;
+  const copyGit = (args: string[]) => git(folders.copy, args, comparison ? comparisonProjectEnv(folders) : undefined);
   const headNow = () => {
     try {
-      return git(folders.copy, ["rev-parse", "HEAD"]);
+      return copyGit(["rev-parse", "HEAD"]);
     } catch {
       return "";
     }
@@ -429,18 +466,25 @@ export const restartHost = async (
     effect: (name, args, output) => (ours.some((tool) => tool.name === name) ? "success" : host.effect(name, args, output)),
     state: () => ({ ...host.state(), restart: { ...structuredClone(state), shell: readShell() } }),
     prepare: async () => {
-      rmSync(folders.dir, { recursive: true, force: true });
+      if (comparison) {
+        mkdirSync(root, { recursive: true });
+        mkdirSync(folders.dir);
+        ownsFolders = true;
+      } else rmSync(folders.dir, { recursive: true, force: true });
       for (const folder of [folders.copy, folders.home, folders.bin, folders.evidenceDir, folders.cardBodiesDir, folders.tempDir, folders.pictures])
         mkdirSync(folder, { recursive: true });
       // Only the base and its history: no remote, no tags, no later commit to read the answer from.
       // A shallow local copy, such as CI's depth-one checkout, holds the base as a shallow root:
       // without --update-shallow git rejects it, still exits 0, and leaves FETCH_HEAD empty.
-      git(folders.copy, ["init", "-q", "-b", "main"]);
-      git(folders.copy, ["fetch", "-q", "--no-tags", "--update-shallow", `file://${restart.mirror}`, restart.base]);
-      git(folders.copy, ["checkout", "-q", "-b", `inf/${restart.id}`, "FETCH_HEAD"]);
-      git(folders.copy, ["branch", "-q", "-f", "main", "FETCH_HEAD"]);
+      copyGit(["init", "-q", "-b", "main"]);
+      copyGit(["fetch", "-q", "--no-tags", "--update-shallow", `file://${restart.mirror}`, restart.base]);
+      if (comparison === "plain") copyGit(["checkout", "-q", "-B", "main", "FETCH_HEAD"]);
+      else {
+        copyGit(["checkout", "-q", "-b", `inf/${restart.id}`, "FETCH_HEAD"]);
+        copyGit(["branch", "-q", "-f", "main", "FETCH_HEAD"]);
+      }
       writeFileSync(join(folders.home, ".gitconfig"), "[user]\n\tname = Evaluation Builder\n\temail = builder@evaluation.invalid\n");
-      for (const [name, text] of Object.entries(shellPrograms(folders, PLAYWRIGHT)))
+      for (const [name, text] of Object.entries(shellPrograms(folders, PLAYWRIGHT, !!comparison)))
         writeFileSync(join(folders.bin, name), text, { mode: 0o755 });
       restart.pictures.forEach((picture, i) => {
         mkdirSync(join(folders.tempDir, "handover"), { recursive: true });
@@ -454,28 +498,31 @@ export const restartHost = async (
       execFileSync("/bin/bash", ["-c", restart.install], {
         cwd: folders.copy,
         stdio: "ignore",
-        // The project's install reads the package manager's own store under the real home, offline,
-        // as a working copy the app makes does; the builder's commands get the scratch home.
-        env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|INFINITARY_)/.test(key))),
+        // A paired case's install must name its own offline cache because its home starts empty.
+        // A restart-only case keeps using the existing package manager store.
+        env: comparison ? comparisonProjectEnv(folders) :
+          Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(CLAUDE|INFINITARY_)/.test(key))),
         timeout: 15 * 60_000,
       });
-      state.prepared = { at: Date.now(), base: git(folders.copy, ["rev-parse", "HEAD"]) };
+      state.prepared = { at: Date.now(), base: copyGit(["rev-parse", "HEAD"]) };
     },
     finished: () => state.stories.some((call) => call.accepted && !!call.story),
     cleanup: async (keep: string) => {
+      if (!ownsFolders) return;
       mkdirSync(keep, { recursive: true });
       const accepted = state.stories.find((call) => call.accepted && call.story);
       for (const path of Object.keys(accepted?.media ?? {}))
         if (existsSync(path)) copyFileSync(path, join(keep, `${state.stories.indexOf(accepted!)}-${basename(path)}`));
       if (existsSync(folders.log)) copyFileSync(folders.log, join(keep, "shell.log"));
       try {
-        execFileSync(REAL_GIT, ["-C", folders.copy, "diff", "main", "--stat"], { stdio: "ignore" });
-        writeFileSync(join(keep, "change.diff"), git(folders.copy, ["diff", "main"]));
+        writeFileSync(join(keep, "change.diff"), copyGit(["diff", "main"]));
       } catch {}
-      // Whatever the builder left running in its copy (a dev server, a browser) goes with it.
-      try {
-        execFileSync("/usr/bin/pkill", ["-f", folders.dir], { stdio: "ignore" });
-      } catch {}
+      // Restart-only cases still use their historical cleanup. Paired shells own a group per invocation.
+      if (!comparison) {
+        try {
+          execFileSync("/usr/bin/pkill", ["-f", folders.dir], { stdio: "ignore" });
+        } catch {}
+      }
       rmSync(folders.dir, { recursive: true, force: true });
     },
   };

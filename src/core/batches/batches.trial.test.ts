@@ -1,15 +1,16 @@
 import {
-  BATCH_STATUS_WORDS,
   type BatchChange,
+  type BatchRecord,
   repairFixesOf,
   repairTrialOf,
+  waitingUntilWords,
 } from "@shared/batches";
-import { formatTime } from "@shared/i18n/format";
 import { describe, expect, it } from "vitest";
 import { failed, id, passed, REPO, running, setup } from "../../../tests/helpers/batchesHarness";
 import { BATCH_WORDS } from "./batches";
 import { LEFT_OUT_WORDS } from "./combine";
 import { BATCH_DESCRIPTION_WORDS } from "./description";
+import { builtOnVersions } from "./line";
 
 // Intent: the captain's approved plan for a held batch's declared fix (docs/forge.md, "A held
 // batch"): once the fix's story is confirmed on its own branch, the batch runs its own checks
@@ -181,9 +182,8 @@ describe("a held batch's early run with its declared fix", () => {
     expect(home.record().line.map((change) => change.taskId)).toEqual(["t-legend"]);
     expect(home.batches.status(REPO, LEGEND.taskId, LEGEND.head)).toEqual({
       kind: "waiting",
-      words: BATCH_STATUS_WORDS.waitingUntil(
-        formatTime((held.since as number) + HOURS_3, { hour: "numeric", minute: "2-digit" }),
-      ),
+      words: waitingUntilWords((held.since as number) + HOURS_3, "served"),
+      startsAt: (held.since as number) + HOURS_3,
     });
     home.advance(HOURS_3);
     await home.pass();
@@ -248,6 +248,88 @@ describe("a held batch's early run with its declared fix", () => {
       FIX_AGAIN.head,
     );
     expect(repairTrialOf(home.record())).toBeUndefined();
+  });
+
+  // INF-17016: a change approved on the early run's version, rebuilt after the batch was combined
+  // again, was read from the default branch, since the record no longer named that version.
+  it("keeps naming the held version and the early run as versions a waiting change may sit on once the batch is combined again", async () => {
+    const { home, held } = await heldWithFix();
+    await confirm(home, FIX);
+    const run = home.heard.pushes.at(-1)?.head;
+    home.host.report([passed("build"), passed("unit-tests")]);
+    home.host.ready("clean");
+    await home.pass();
+
+    await home.approve(FIX_AGAIN);
+    await home.pass();
+
+    expect(home.open().head).not.toBe(run);
+    const earlier = home.open().earlier ?? [];
+    expect(earlier).toHaveLength(2);
+    expect(earlier).toEqual(
+      expect.arrayContaining([
+        {
+          head: held.head,
+          members: [
+            { taskId: PARSER.taskId, head: PARSER.head },
+            { taskId: EXPORT.taskId, head: EXPORT.head },
+          ],
+        },
+        {
+          head: run,
+          members: [
+            { taskId: PARSER.taskId, head: PARSER.head },
+            { taskId: EXPORT.taskId, head: EXPORT.head },
+            { taskId: FIX.taskId, head: FIX.head },
+          ],
+        },
+      ]),
+    );
+    // The change waiting in line may have sat on either; the fix may not read its own
+    // difference from a version that carried it.
+    expect(builtOnVersions(home.record(), LEGEND.taskId)).toEqual(
+      expect.arrayContaining([held.head, run]),
+    );
+    expect(builtOnVersions(home.record(), FIX.taskId)).not.toContain(run);
+  });
+
+  // The independent review of INF-17016: the version a change was carried in was kept without
+  // that change once it left the batch, and then named as the change's own base.
+  it("keeps a version with every change it carried once one leaves the batch, and never names it as that change's own base", async () => {
+    const home = setup();
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    // Each approval asks for a pass of its own: this one ends after the last of them.
+    await home.pass();
+    const first = home.open().head;
+    const carried = {
+      head: first,
+      members: [
+        { taskId: PARSER.taskId, head: PARSER.head },
+        { taskId: EXPORT.taskId, head: EXPORT.head },
+      ],
+    };
+
+    // The export's next version is built on the batch that carries its first one: its approval
+    // takes the first out, and the batch stands on that version until it is combined again.
+    const exportAgain = { ...EXPORT, head: "e7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4" };
+    home.builtOn.set(exportAgain.head, first);
+    let left: BatchRecord | undefined;
+    home.whileCombining(() => {
+      left = home.record();
+    });
+    await home.approve(exportAgain);
+    await home.pass();
+
+    expect(left?.open).toMatchObject({ head: first, stale: true, earlier: [carried] });
+    expect(left?.open?.members.map((member) => member.taskId)).toEqual(["t-parser"]);
+    expect(home.open().head).not.toBe(first);
+    expect(home.open().earlier).toEqual([carried]);
+    for (const record of [left as BatchRecord, home.record()]) {
+      expect(builtOnVersions(record, EXPORT.taskId)).not.toContain(first);
+      expect(builtOnVersions(record, LEGEND.taskId)).toContain(first);
+    }
   });
 
   it("keeps the hold when the run fails, tells the fix's crewmate once, and stays held when that version is approved anyway", async () => {
@@ -386,6 +468,47 @@ describe("a held batch's early run with its declared fix", () => {
       expect(home.host.merges).toEqual([]);
     },
   );
+
+  // Intent: a bug being fixed: a send-back beside the fix during its early run dropped the run
+  // and pushed the held version back on the branch, so the batch ran checks it had already
+  // failed until the fix's combine replaced it.
+  it("keeps the run's commit on the branch when a send-back beside the fix drops the run, and combines over it once the fix is approved", async () => {
+    const { home, held } = await heldWithFix();
+    await confirm(home, FIX);
+    const trial = repairTrialOf(home.record()) as NonNullable<ReturnType<typeof repairTrialOf>>;
+    home.host.report([passed("build"), running("unit-tests")]);
+    const pushes = home.heard.pushes.length;
+
+    const refused = await home.batches.answer(
+      REPO,
+      {
+        action: "send-back",
+        head: held.head,
+        changes: [
+          { taskId: EXPORT.taskId, reason: "its export test fails on the batch's version" },
+        ],
+      },
+      FIX.taskId,
+    );
+    await home.pass();
+    await home.pass();
+
+    expect(refused).toBeUndefined();
+    expect(repairTrialOf(home.record())).toBeUndefined();
+    expect(home.heard.pushes.slice(pushes)).toEqual([]);
+    expect(home.host.branches.get(held.branch)).toBe(trial.head);
+    expect(home.open()).toMatchObject({ head: held.head, hold: { head: held.head } });
+    // What its pull request carries is still read, so "a check still runs" ends with its run.
+    expect(home.batches.checksReading(REPO)).toMatchObject({ head: trial.head, running: 1 });
+
+    await home.approve(FIX);
+    await home.pass();
+
+    expect(home.members()).toEqual(["t-parser", "t-fix"]);
+    expect(home.heard.pushes.slice(pushes)).toEqual([
+      { branch: held.branch, head: home.open().head, expected: trial.head },
+    ]);
+  });
 
   it("merges the held version as it is when a rerun is declared passed during the run, with the fix left for the next batch", async () => {
     const { home, held } = await heldWithFix();

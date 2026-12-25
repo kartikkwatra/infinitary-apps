@@ -25,7 +25,7 @@ The chosen tab is `--fg-1` on `--bg-2` with a 2 px `--accent` bar on its left ed
 Colour and fill change over `--dur-fast`; the bar is a cut.
 
 **A landed row.**
-When a card, the first mate or a panel opens Settings at one row, that row is marked as Intelligence marks an account row a card lands on: an `--accent-dim` fill and an inset 2 px `--accent` edge on its leading side, while the tab's bar stays; the mark leaves over `--dur-quick` once focus or a press leaves the row, a cut when motion is off.
+When a card, the first mate or a panel opens Settings at one row, that row is marked as Intelligence marks an account row a card lands on: an `--accent-dim` fill and a 2 px `--accent` bar on its leading side that stops a corner's radius short of each end, while the tab's bar stays; the mark leaves over `--dur-quick` once focus or a press leaves the row, a cut when motion is off.
 A row the window does not draw is named instead by one line at the section's top, at `--text-sm` in the section's quiet text color, with no box and no accent.
 
 **Keys.**

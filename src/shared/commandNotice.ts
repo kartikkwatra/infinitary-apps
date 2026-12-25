@@ -1,5 +1,6 @@
 import { z } from "zod";
 import * as m from "./i18n/messages.generated";
+import { START_STEPS } from "./startStep";
 
 /**
  * The notice over the whole window opened beside Infinitary started by a
@@ -34,11 +35,21 @@ export type CommandEnding = z.infer<typeof commandEndingSchema>;
 export const commandNoticeSchema = z.strictObject({
   /**
    * `waiting` while its start entry is expected to start it again, or, on
-   * `not-answering`, while Start it here waits for that run to stop;
+   * `not-answering`, during startup or while Start it here waits for that run to stop;
    * `stopped` once Start it here is offered.
    */
   state: z.enum(["waiting", "stopped"]),
   ending: commandEndingSchema,
+  start: z
+    .strictObject({
+      step: z.enum(START_STEPS),
+      elapsed: z.number().int().nonnegative(),
+      onStep: z.number().int().nonnegative(),
+      phase: z.enum(["moving", "connecting", "stalled", "long", "unreachable"]),
+      restarts: z.number().int().nonnegative(),
+      repeat: z.literal(true).optional(),
+    })
+    .optional(),
   /**
    * Set when this window started the program itself (docs/run.md, "The
    * window starts it"): the person never ran a command, so the line speaks
@@ -99,14 +110,20 @@ function byWindowLine(notice: CommandNotice): string {
 
 export const COMMAND_NOTICE_WORDS = {
   title: (notice: CommandNotice): string =>
-    notice.ending === "not-answering"
-      ? "Infinitary is not answering"
-      : notice.ending === "updated"
-        ? notice.state === "waiting"
-          ? "Infinitary is updating"
-          : "Infinitary was updated"
-        : "Infinitary stopped",
+    notice.start?.phase === "connecting"
+      ? m.accountsConnectConnecting()
+      : notice.start && notice.state === "waiting"
+        ? m.commandNoticeStarting()
+        : notice.ending === "not-answering"
+          ? m.commandNoticeTitle()
+          : notice.ending === "updated"
+            ? notice.state === "waiting"
+              ? "Infinitary is updating"
+              : "Infinitary was updated"
+            : "Infinitary stopped",
   line: (notice: CommandNotice): string => {
+    if (notice.start?.repeat) return m.commandNoticeRepeat();
+    if (notice.start && notice.state === "waiting") return m.commandNoticeWait();
     // Start it here waiting for a run that does not answer to stop: it still runs until then.
     if (notice.ending === "not-answering" && notice.state === "waiting")
       return m.commandNoticeStopping();
@@ -130,7 +147,34 @@ export const COMMAND_NOTICE_WORDS = {
         return "Infinitary started by a command was stopped, so your first mate is not running. Start it here to carry on in this window.";
     }
   },
-  startHere: "Start it here",
-  restart: "Restart it",
-  quit: "Quit",
+  get startHere() {
+    return m.commandNoticeStartHere();
+  },
+  get restart() {
+    return m.commandNoticeRestart();
+  },
+  get quit() {
+    return m.resetHeldQuit();
+  },
 } as const;
+
+export const startStepNames: Record<(typeof START_STEPS)[number], () => string> = {
+  launch: m.commandNoticeStepLaunch,
+  "saved-data-check": m.commandNoticeStepSavedDataCheck,
+  "pi-accounts": m.commandNoticeStepPiAccounts,
+  "account-warm": m.commandNoticeStepAccountWarm,
+  "shell-path": m.commandNoticeStepShellPath,
+  "database-open": m.commandNoticeStepDatabaseOpen,
+  "settings-runbooks": m.commandNoticeStepSettingsRunbooks,
+  projects: m.commandNoticeStepProjects,
+  forges: m.commandNoticeStepForges,
+  "stores-quota": m.commandNoticeStepStoresQuota,
+  devices: m.commandNoticeStepDevices,
+  "personal-workspace": m.commandNoticeStepPersonalWorkspace,
+  "task-channel": m.commandNoticeStepTaskChannel,
+  "crew-plugins": m.commandNoticeStepCrewPlugins,
+  "local-orchestrator": m.commandNoticeStepLocalOrchestrator,
+  "firstmate-wiring": m.commandNoticeStepFirstmateWiring,
+  door: m.commandNoticeStepDoor,
+  connected: m.commandNoticeStepConnected,
+};

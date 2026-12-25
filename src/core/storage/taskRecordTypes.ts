@@ -426,7 +426,7 @@ export type MergeAuthorization = {
    * `task` is the host's own reference to a merge it took and has not
    * confirmed, which a later read asks how it ended.
    * `unbound` keeps identity failures read-only even on a host naming a merge version.
-   * `unconfirmed` is a merge the host took and could not confirm (`ForgeMergeUnconfirmed`),
+   * `unconfirmed` is a merge the host took and could not confirm (`MergeAnswer.unconfirmed`),
    * such as GitHub's background merge whose result could not be read: it may still land, so
    * it is read-only the same way.
    */
@@ -495,6 +495,12 @@ export type PlanCritiqueRun = {
   why?: string;
   /** The words the captain sent with the press. */
   words?: string;
+  /**
+   * When the press sent the card off the stack: the card waits off it for
+   * this critique until its planner's close-out after the verdict, at once
+   * once it did not run, and no longer than `JOB_BOUND_MS` from here.
+   */
+  awayAt?: number;
   at: number;
   /** When the findings went to the planner, so they go once. */
   toldAt?: number;
@@ -502,6 +508,9 @@ export type PlanCritiqueRun = {
 
 /** Delivery facts, as they become known (check_pr_ci, land, merge-pr, review). */
 export type TaskDelivery = {
+  /** A delivery write carries the result to ChangeStore in the same transaction. */
+  mergeResult?: import("./mergeReceipt").MergeResult;
+  standaloneReceipt?: import("@shared/change").ChangeReceipt;
   /** A prepared task's publication target, independent of later project route choices. */
   publicationOrigin?: string;
   /** Credential-free push transport captured with the task's publication route. */
@@ -509,6 +518,11 @@ export type TaskDelivery = {
   /** The selected contribution route stays with this task after project settings change. */
   contribution?: import("@shared/contributions").ContributionRoute;
   contributionState?: import("@shared/contributions").ContributionState;
+  /**
+   * Whom a contribution's own commits credit, read as its pull request opened: the card
+   * says how many credit nobody (docs/forge.md, "Contributing through an owned fork").
+   */
+  contributionCredit?: import("@shared/contributions").ContributionCredit;
   /**
    * Whether a person's review still holds the task's pull request, as its
    * host last read it with the pull request (docs/forge.md, "A review the
@@ -662,6 +676,8 @@ export type TaskDelivery = {
    * working copy cannot answer keeps the last reading.
    */
   localTip?: { head: string; at: number };
+  /** A local merge refused at this commit, even if the landing branch moves again. */
+  localConflict?: { into: string; target: string; head: string; files: string[] };
   /**
    * The lines the whole offered change adds and deletes (INF-820), read by
    * the host from git at `head` against its starting commit `base`; the fact
@@ -724,34 +740,17 @@ export type TaskDelivery = {
    * of the same change waits for its own merge.
    */
   landedHead?: string;
-  /** The resulting merge, not the proposed branch head: for a local land, the commit it left its branch at. */
+  /** Local land inputs and legacy delivery facts. Read the saved result from the receipt. */
   mergedSha?: string;
-  /**
-   * The commit the default branch stood at before a local land or a plain
-   * Git push the app sent: it brought in every commit from here to
-   * `mergedSha` (`LocalLanding`, `PrOutcome.receipt.from`).
-   */
   landedFrom?: string;
-  /**
-   * Set when the captain's own merge card click sent a local land, which
-   * the change receipt names as his (`ChangeReceipt.by`). The app's land
-   * under autonomy or a direction, and the first mate's, leave it out;
-   * project files count each of them as his too (docs/project-files.md,
-   * "Which text runs").
-   */
   landedBy?: "captain";
-  /**
-   * Set when the app itself sent the merge of a pull request that left the
-   * default branch at `mergedSha`, by any sender, as against a merge it
-   * found already made on the host. Project files count such a merge as the
-   * captain's (docs/project-files.md, "Which text runs").
-   */
+  /** Only legacy records encode attribution separately from the receipt. */
   mergedByApp?: true;
   /**
    * The pull request and version a merge the app sent with no kept approval
    * handed to the host's own merge queue, and when: nothing reads the queue
    * for it, so a merge found made there at that version is the app's own
-   * (`handedToQueueReceipt`, docs/project-files.md, "Which text runs").
+   * (`mergeResult`, docs/project-files.md, "Which text runs").
    * A kept approval keeps its own (`MergeAuthorization.handed`).
    */
   handedToQueue?: { number: number; head: string; at: number };
@@ -978,7 +977,17 @@ export type RunWatch = {
   failureSeen?: boolean;
   /** What the app's newest read of the unfinished run saw, for the merge card's strip. */
   reading?: RunWatchReading;
+  /** The queue's account of this watch (`WatchQueue`); absent on a watch saved before the app kept it. */
+  queue?: WatchQueue;
 };
+
+/**
+ * How long a watched run has waited in its CI's own queue, by the app's
+ * reads (docs/forge.md, "The check watch"): `waitedMs` all of it, and
+ * `heldMs` the part another run of the same project was running, which the
+ * watch's bound does not count. `at` is the read the account last added to.
+ */
+export type WatchQueue = { waitedMs: number; heldMs: number; at: number };
 
 /**
  * A watched run as the app last read it while it had not finished: the
@@ -1007,9 +1016,13 @@ export type CiWatch = {
   nextAt: number;
   tries: number;
   failureSeen?: boolean;
+  /** The queue's account of this watch (`WatchQueue`); absent on a watch saved before the app kept it. */
+  queue?: WatchQueue;
 };
 
 export type TaskRecord = {
+  /** Read from the own change, never written to the task row. */
+  changeReceipt?: import("@shared/change").ChangeReceipt;
   id: string;
   /** `<PROJECT_KEY>-<seq>`, the conversational handle (D6). */
   key: string;

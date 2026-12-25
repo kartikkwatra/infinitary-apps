@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { repairMovedTaskFolders } from "../folderMove/taskFolders";
+import { repairForeignHomePaths, repairMovedTaskFolders } from "../folderMove/taskFolders";
 import {
   addCardAfterMerge,
   addCardAnswerer,
@@ -14,6 +14,7 @@ import {
 import { addOriginalCaptainText } from "./correctionMigrations";
 import { addCrewResponses } from "./inboxMigrations";
 import { migrateChanges } from "./migrateChanges";
+import { addCardRowEndings } from "./migration-steps/card-row-endings";
 import {
   addHousekeepingIndexes,
   addPluginKind,
@@ -90,6 +91,7 @@ export const CARD_ANSWERER_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardAnswere
 export const CARD_AFTER_MERGE_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardAfterMerge) + 1;
 export const CARD_FILES_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardFiles) + 1;
 export const CARD_LIVE_READS_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardLiveReads) + 1;
+export const CARD_ROW_ENDINGS_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardRowEndings) + 1;
 export const PLUGIN_KIND_MIGRATION_VERSION = MIGRATIONS.indexOf(addPluginKind) + 1;
 
 /** Named boundaries keep upgrade fixtures tied to their migration, not the newest release. */
@@ -221,6 +223,9 @@ export function openCheckedDatabase(
   // elsewhere. The rewrite is idempotent, and a folder with no move record
   // is left alone (folderMove/taskFolders.ts).
   repairMovedTaskFolders(userDataDir, db);
+  // A home moved from another kind of computer before the arrive read its paths in their own
+  // form still names the old data folder (#1550). Idempotent (folderMove/taskFolders.ts).
+  repairForeignHomePaths(userDataDir, db);
   recordPersistedFormat(userDataDir);
   return db;
 }

@@ -1,11 +1,18 @@
-import type { CallEnd, CallLive, CallMoved, CallStarted } from "@shared/liveVoice";
+import {
+  CALL_AUDIO_OUT_RATE,
+  type CallEnd,
+  type CallLive,
+  type CallMoved,
+  type CallStarted,
+} from "@shared/liveVoice";
 import { vi } from "vitest";
 
 /**
- * A call's two outside ends for the window's tests: the first mate's
- * computer, which takes a call, answers it and ends it when a test says so,
- * and a microphone that opens when a test says so. The controller and the
- * capture between them are the real ones.
+ * A call's outside ends for the window's tests: the first mate's computer,
+ * which takes a call, answers it and ends it when a test says so, a
+ * microphone that opens when a test says so, and speakers whose sound
+ * reaches the device when a test says so. The controller, the capture and
+ * the playback between them are the real ones.
  */
 
 type Asked<T> = { resolve: (value: T) => void; reject: (reason: Error) => void };
@@ -67,6 +74,8 @@ export type StageContext = {
   destination: StageNode;
   nodes: StageNode[];
   closed: boolean;
+  /** Whether what it plays reaches the sound device yet; a new context's does not. */
+  playing: boolean;
 };
 
 export type CallStage = {
@@ -97,6 +106,16 @@ export const stage: CallStage = empty();
 
 export function clearCallStage(): void {
   Object.assign(stage, empty());
+}
+
+/** The newest call's speakers, once the window opened them. */
+export const speakers = (): StageContext | undefined =>
+  stage.contexts.findLast((ctx) => ctx.sampleRate === CALL_AUDIO_OUT_RATE);
+
+/** The sound device starts playing what the call's speakers send it. */
+export function playSpeakers(): void {
+  const ctx = speakers();
+  if (ctx) ctx.playing = true;
 }
 
 export function openMicrophone(): void {
@@ -140,6 +159,7 @@ export function stubCallStage(): void {
     sampleRate: number | undefined;
     currentTime = 0;
     closed = false;
+    playing = false;
     nodes: StageNode[] = [];
     destination = new Node("destination");
     audioWorklet = { addModule: async () => {} };
@@ -161,6 +181,11 @@ export function stubCallStage(): void {
       duration: length / rate,
       copyToChannel() {},
     });
+    // Electron 43's readings on a Mac mini before and as the first sound reached its speakers.
+    getOutputTimestamp = () =>
+      this.playing
+        ? { contextTime: 0.004634, performanceTime: 422.5 }
+        : { contextTime: 0, performanceTime: 0 };
     resume = async () => {};
     close = async () => {
       this.closed = true;
@@ -186,7 +211,11 @@ export function stubCallStage(): void {
         callStart: () => stage.computer.start(),
         callAudio: async (_id: string, pcm: string) => void stage.computer.spoken.push(pcm),
         callCard: async () => {},
-        callEnd: async (id: string) => stage.computer.end(id, "hung-up"),
+        // The computer answers from another process, so never before the window's own step is done.
+        callEnd: async (id: string) => {
+          await null;
+          stage.computer.end(id, "hung-up");
+        },
         callMoved: async (_id: string, moveId: string, moved: CallMoved) =>
           void stage.computer.moved.push({ moveId, ...moved }),
         micAccess: async () => "granted",

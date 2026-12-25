@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { HERE } from "@shared/deviceNames";
+import { said } from "@shared/i18n/said";
 import { FRESH_LOOK_WORDS } from "@shared/taskBrowser";
 import { FORM_RESEND, type HostLoadOutcome } from "../host";
 import { KEY_HIDDEN } from "../keyFormats";
@@ -518,7 +519,7 @@ export class CrewmateCommands {
       browser = await this.core.start(
         taskId,
         check.url.href,
-        `opened its browser at ${check.url.origin}`,
+        said("recordNoteHostBrowserOpened", { origin: check.url.origin }),
         { cancelled },
       );
       if (!browser) {
@@ -718,9 +719,15 @@ export class CrewmateCommands {
           ? "the whole page"
           : "the visible page";
       if (signedIn(browser) && reason) {
+        const shown = {
+          site: siteOf(addressOf(browser, browser.current)),
+          reason: clip(reason, CAPTURE_REASON_SHOWN),
+        };
         this.core.options.note?.(
           taskId,
-          `photographed its browser's page at ${siteOf(addressOf(browser, browser.current))} ${browser.returns > 0 ? "after you returned control" : "while it used your saved sign-in"}: ${clip(reason, CAPTURE_REASON_SHOWN)}`,
+          browser.returns > 0
+            ? said("recordNoteHostBrowserPhotographedAfterReturn", shown)
+            : said("recordNoteHostBrowserPhotographedSignedIn", shown),
         );
       }
       const notice = browser.notices.take();

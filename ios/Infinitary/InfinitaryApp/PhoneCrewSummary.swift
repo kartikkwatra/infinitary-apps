@@ -23,18 +23,14 @@ struct PhoneCrewSummary: View {
     /// The widest the Mac draws the summary when the pointer rests on a row (`CREW_HOVER.maxWidthPx` in
     /// src/renderer/src/character/crew/hoverMeasures.ts), which a long press's preview keeps.
     static let hoverWidth: CGFloat = 360
-    private static let labelWidth: CGFloat = 66
-    private static let labelGap: CGFloat = 10
     private static let rowGap: CGFloat = 6
 
     var body: some View {
         Group {
             if preview { summary.fixedSize(horizontal: false, vertical: true) } else { ScrollView { summary } }
         }
-        .task(id: "\(session.contact)|\(task.id)") {
-            guard session.contact == "in-reach" else { return }
-            // Only the open summary polls the record, as the open task record does; the board follows pushes.
-            while !Task.isCancelled {
+        .task(id: task.id) {
+            await session.follow(poll: .seconds(1)) {
                 do {
                     let next: PhoneTask = try await session.request(.detail, args: [task.id])
                     guard !Task.isCancelled else { return }
@@ -43,7 +39,6 @@ struct PhoneCrewSummary: View {
                     if Task.isCancelled { return }
                     read = (task.id, nil)
                 }
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
             }
         }
     }
@@ -153,24 +148,24 @@ struct PhoneCrewSummary: View {
         if finished + running.count + waiting > 0 {
             VStack(alignment: .leading, spacing: 0) {
                 factRow(PhoneMessages.crewSummaryParts()) {
-                    Text(PhoneMessages.crewPartsCount(finished: String(finished), running: String(running.count), waiting: String(waiting)))
-                        .accessibilityIdentifier("crew-program-counts")
-                }
-                GeometryReader { geometry in
-                    let shares = [("finished", finished), ("running", running.count), ("waiting", waiting)].filter { $0.1 > 0 }
-                    let room = geometry.size.width - 2 * CGFloat(shares.count - 1)
-                    HStack(spacing: 2) {
-                        ForEach(shares, id: \.0) { part, count in
-                            let shape = RoundedRectangle(cornerRadius: 2)
-                            ZStack {
-                                if part == "waiting" { shape.strokeBorder(PhoneTheme.lineStrong, lineWidth: 1) }
-                                else { shape.fill(part == "finished" ? PhoneTheme.muted : PhoneTheme.accent) }
-                            }.frame(width: max(3, room * CGFloat(count) / CGFloat(finished + running.count + waiting)))
-                        }
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(PhoneMessages.crewPartsCount(finished: String(finished), running: String(running.count), waiting: String(waiting)))
+                            .accessibilityIdentifier("crew-program-counts")
+                        GeometryReader { geometry in
+                            let shares = [("finished", finished), ("running", running.count), ("waiting", waiting)].filter { $0.1 > 0 }
+                            let room = geometry.size.width - 2 * CGFloat(shares.count - 1)
+                            HStack(spacing: 2) {
+                                ForEach(shares, id: \.0) { part, count in
+                                    let shape = RoundedRectangle(cornerRadius: 2)
+                                    ZStack {
+                                        if part == "waiting" { shape.strokeBorder(PhoneTheme.lineStrong, lineWidth: 1) }
+                                        else { shape.fill(part == "finished" ? PhoneTheme.muted : PhoneTheme.accent) }
+                                    }.frame(width: max(3, room * CGFloat(count) / CGFloat(finished + running.count + waiting)))
+                                }
+                            }
+                        }.frame(height: 3).accessibilityHidden(true)
                     }
                 }
-                .frame(height: 3).padding(.leading, Self.labelWidth + Self.labelGap).padding(.top, 5)
-                .accessibilityHidden(true)
                 if !running.isEmpty {
                     factRow(PhoneMessages.crewSummaryRunning()) {
                         PhoneFlowRow(spacing: 10) {
@@ -191,11 +186,14 @@ struct PhoneCrewSummary: View {
 
     // MARK: The facts (TaskFactRows)
 
+    /// Every label this task's rows can take, shown yet or not, so a row the record's read adds moves none of the others.
+    private var factLabels: [String] {
+        let labels = [PhoneMessages.uiTaskFactsTask(), PhoneMessages.uiTaskFactsProject(), PhoneMessages.uiTaskFactsNow(), PhoneMessages.uiTaskFactsProgress()]
+        return task.program == true ? labels + [PhoneMessages.crewSummaryParts(), PhoneMessages.crewSummaryRunning()] : labels
+    }
+
     private func factRow(_ label: String, @ViewBuilder value: () -> some View) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Self.labelGap) {
-            PhoneFactLabel(text: label).frame(width: Self.labelWidth, alignment: .leading)
-            value().frame(maxWidth: .infinity, alignment: .leading)
-        }
+        PhoneFactRow(label: label, among: factLabels, value: value)
     }
 
     @ViewBuilder private func rows(_ facts: PhoneTaskFacts, now: Double) -> some View {
@@ -325,6 +323,53 @@ struct PhoneFactLabel: View {
 struct PhoneFactAge: View {
     let words: String
     var body: some View { Text(words).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize() }
+}
+
+/// One fact: its small label in a side column on the first line of its value. The column is as wide as the widest label
+/// `among` its list's, in the phone's language and at its text size, so every value starts at one edge and no label
+/// breaks or loses its end (INF-17253); `PhoneFactColumns` says how narrow and how wide it gets.
+struct PhoneFactRow<Value: View>: View {
+    let label: String
+    let among: [String]
+    @ViewBuilder let value: Value
+
+    var body: some View {
+        PhoneFactColumns {
+            ZStack(alignment: .leading) {
+                ForEach(among.indices, id: \.self) { PhoneFactLabel(text: among[$0]).hidden().accessibilityHidden(true) }
+                PhoneFactLabel(text: label)
+            }.lineLimit(1)
+            value.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// A fact's label and its value on one first baseline. The label's column keeps the desktop's 66 points where its labels
+/// are shorter, and gives them no more than a third of the row, where a longer one ends in an ellipsis.
+private struct PhoneFactColumns: Layout {
+    private static let narrowest: CGFloat = 66, gap: CGFloat = 10
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let (label, value, column) = columns(proposal.width, subviews)
+        let baseline = max(label[.firstTextBaseline], value[.firstTextBaseline])
+        let below = max(label.height - label[.firstTextBaseline], value.height - value[.firstTextBaseline])
+        return CGSize(width: column + Self.gap + value.width, height: baseline + below)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let (label, value, column) = columns(bounds.width, subviews)
+        let baseline = bounds.minY + max(label[.firstTextBaseline], value[.firstTextBaseline])
+        subviews[0].place(at: CGPoint(x: bounds.minX, y: baseline - label[.firstTextBaseline]), proposal: ProposedViewSize(width: column, height: nil))
+        subviews[1].place(at: CGPoint(x: bounds.minX + column + Self.gap, y: baseline - value[.firstTextBaseline]),
+                          proposal: ProposedViewSize(width: bounds.width - column - Self.gap, height: nil))
+    }
+
+    private func columns(_ width: CGFloat?, _ subviews: Subviews) -> (label: ViewDimensions, value: ViewDimensions, column: CGFloat) {
+        let widest = subviews[0].sizeThatFits(.unspecified).width
+        let column = max(Self.narrowest, min(widest, (width ?? .infinity) / 3))
+        return (subviews[0].dimensions(in: ProposedViewSize(width: column, height: nil)),
+                subviews[1].dimensions(in: ProposedViewSize(width: width.map { max(0, $0 - column - Self.gap) }, height: nil)), column)
+    }
 }
 
 /// TaskStatusMark: the task's state as a 12-point mark in the desktop's 16-unit box; shape carries it as well as color.

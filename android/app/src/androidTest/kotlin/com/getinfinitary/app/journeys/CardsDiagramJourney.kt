@@ -56,7 +56,7 @@ class CardsDiagramJourney : Journey() {
         val opened = facts.check("A tap on the map opens the Card diagram cover with the live map, fitted") {
             CardNodes.reveal(device, box) ?: run { fail("The card never shows $part again\n${tree()}"); error("unreachable") }
             val shown = steady(box) ?: run { fail("The map lost $part\n${tree()}"); error("unreachable") }
-            device.click(shown.centerX(), shown.centerY())
+            device.tapWhenStill(shown.centerX(), shown.centerY())
             requireVisible(By.text(COVER_TITLE), "the Card diagram cover after one tap on the map")
             if (!CardNodes.waitUntil(20_000) { inner() != null }) fail("The cover never drew $part\n${tree()}")
             fitted = steady(inner) ?: run { fail("The cover lost $part\n${tree()}"); error("unreachable") }
@@ -98,7 +98,7 @@ class CardsDiagramJourney : Journey() {
         }
         facts.check("Fit draws the map as it opened") {
             val fit = inCover { it.label == "Fit" }?.bounds ?: run { fail("The cover offers no Fit\n${tree()}"); error("unreachable") }
-            device.click(fit.centerX(), fit.centerY())
+            device.tapWhenStill(fit.centerX(), fit.centerY())
             if (!CardNodes.waitUntil(WAIT_MS) { drawing()?.sameAs(fittedDrawing) == true }) fail("Fit draws the map as it opened\n${tree()}")
         }
 
@@ -107,7 +107,7 @@ class CardsDiagramJourney : Journey() {
         val chosen = { inCover { it.label.startsWith("$part:") } }
         facts.check("A tap chooses the box") {
             val unchosen = still()
-            device.click(fitted.centerX(), fitted.centerY())
+            device.tapWhenStill(fitted.centerX(), fitted.centerY())
             if (!CardNodes.waitUntil(WAIT_MS) { chosen() != null }) {
                 val drawn = still()
                 val changed = drawn != null && unchosen != null && !drawn.sameAs(unchosen)
@@ -117,7 +117,7 @@ class CardsDiagramJourney : Journey() {
             picture("3-cover-chosen")
         }
         facts.check("A tap on the chosen box goes into it, where nothing is chosen yet") {
-            device.click(fitted.centerX(), fitted.centerY())
+            device.tapWhenStill(fitted.centerX(), fitted.centerY())
             if (!CardNodes.waitUntil(WAIT_MS) { inCover { it.className == "Button" && it.label == part } != null })
                 fail("A tap on the chosen box goes into $part\n${tree()}")
             if (!CardNodes.waitUntil(WAIT_MS) { chosen() == null }) fail("Inside a box nothing is chosen yet\n${tree()}")

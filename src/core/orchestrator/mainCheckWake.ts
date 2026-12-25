@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { allowanceResetOf, type ForgeCheckState } from "../forge";
 import type { InboxStore } from "../storage/inboxStore";
 import { standingBaselineChecks } from "../tasks/dependencyWaits";
@@ -99,7 +100,7 @@ export class MainCheckWatcher {
           continue;
         this.host.tasks.note(
           taskId,
-          `The checks of the branch work goes into cannot be read: ${read.problem}`,
+          said("recordNoteMergeMainChecksUnread", { problem: read.problem }),
           {
             news: true,
             feed: false,

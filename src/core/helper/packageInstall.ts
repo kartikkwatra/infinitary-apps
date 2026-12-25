@@ -213,8 +213,7 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
   let refused: Error | undefined;
   const sink = new Writable({
     write(chunk: Buffer, _encoding, done) {
-      sent += chunk.length;
-      if (sent > options.order.size) {
+      if (sent + chunk.length > options.order.size) {
         done(new Error("The package was larger than its home said."));
         return;
       }
@@ -222,6 +221,8 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
         done(new Error("Root's step stopped before the package arrived."));
         return;
       }
+      // Only bytes written to root's step's input count, so a whole count means every one was.
+      sent += chunk.length;
       if (into.write(chunk)) {
         done();
         return;
@@ -243,7 +244,12 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
   if (signal?.aborted) stop();
   else signal?.addEventListener("abort", stop, { once: true });
   // Root's step that ended, or was stopped at its time limit, lets the transfer go.
-  into.once("close", stop);
+  let stepEnded = false;
+  const ended = () => {
+    stepEnded = true;
+    stop();
+  };
+  into.once("close", ended);
   const dial = homeDialOptions(options.dataDir, options.grant, options.now);
   try {
     await fetchFromHome(
@@ -259,10 +265,15 @@ async function fetchDeb(options: PackageInstallOptions, into: Writable): Promise
     // not read: the count is whole only once the sink wrote every one.
     await finished(sink);
   } catch (error) {
+    // Root's step reads only the order's size, then checks it, and one that
+    // found a mismatch ends at once, often before the home's answer does:
+    // once its input took every byte, its exit says what it found, not the
+    // transfer it let go.
+    if (!refused && stepEnded && sent === options.order.size) return sent;
     throw refused ?? error;
   } finally {
     signal?.removeEventListener("abort", stop);
-    into.off("close", stop);
+    into.off("close", ended);
   }
   if (refused) throw refused;
   return sent;

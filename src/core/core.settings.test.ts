@@ -4,7 +4,9 @@ import { ACTION_NAMES, ACTIONS } from "@shared/actions";
 import { SCHEDULE_DETAILS } from "@shared/automation";
 import type { FmEvent } from "@shared/events";
 import { feedLineFrom } from "@shared/feed";
-import { englishOf, said } from "@shared/i18n/said";
+import { inLanguage } from "@shared/i18n/current";
+import * as m from "@shared/i18n/messages.generated";
+import { englishOf, said, wordedLine } from "@shared/i18n/said";
 import { type KeymapSnapshot, keymapSnapshot } from "@shared/keymap";
 import { PANEL_SETTING_NAMES } from "@shared/panelSettingNames";
 import { signInPlace } from "@shared/signIns";
@@ -17,6 +19,7 @@ import { automationWords } from "./orchestrator/scheduler";
 import { createAppTools } from "./pi/appTools";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { NO_PLACED_TASK } from "./placed/placedWork";
+import { validateToolArgs } from "./session/toolArgs";
 import { seedTask } from "./tasks/seedTask";
 import { keptRoot } from "./tasks/taskStops";
 
@@ -341,6 +344,53 @@ describe("the core, driven with no Electron in the process", () => {
     }
   });
 
+  // Intent: INF-16926 and INF-16942, bugs being fixed: Activity's line for the captain's press
+  // in the Batches panel read in English in every language, first the panel's name ("Kapitän,
+  // im Panel Batches ·") and then what the press did ("· paused new batches of"). The line is
+  // saved as a fact, so the window and the phone that read it say it wholly in their own
+  // language, and its English stays as it was.
+  it("saves a Batches panel press as a line wholly in its reader's language", async () => {
+    const created = await core.services.repos.setup({ kind: "init", name: "batched-words" });
+    const repoId = created.repo.id;
+    await core.dispatch("inf:settings:runbooks:set", ["batches", true]);
+    try {
+      // Batched as the captain batches a project on GitHub: its address there, then the delivery.
+      core.services.repos.configure(repoId, {
+        origin: "https://github.com/harbor-labs/batched-words.git",
+        delivery: "queue-pr",
+      });
+      expect(
+        await core.dispatch("inf:plugins:settings:change", [
+          "batches-panel",
+          "project-batch-control",
+          { repoId, control: "pause" },
+        ]),
+      ).toEqual({ ok: true });
+      const english = "Captain, in the Batches panel · paused new batches of batched-words";
+      const line = (await core.dispatch("inf:feed:recent", [])).find(
+        (each) => each.text === english,
+      );
+      if (!line) throw new Error("Activity has no line for the Batches panel's Pause");
+      // The German the fixture reads in says the panel and the press otherwise than English does.
+      expect(inLanguage("de", m.panelTitleBatches)).not.toBe("Batches");
+      expect(
+        inLanguage("de", () => m.feedBatchControlPause({ project: "batched-words" })),
+      ).not.toBe("paused new batches of batched-words");
+      expect(inLanguage("de", () => wordedLine(line))).toBe(
+        inLanguage("de", () =>
+          m.feedCaptainSetInPanel({
+            panel: m.panelTitleBatches(),
+            text: m.feedBatchControlPause({ project: "batched-words" }),
+          }),
+        ),
+      );
+    } finally {
+      // The runbook stays on while a project still batches, so the project goes first.
+      core.services.repos.unregister(repoId);
+      await core.dispatch("inf:settings:runbooks:set", ["batches", false]);
+    }
+  });
+
   // Intent: INF-4421's finding, a bug being fixed: the first mate's Try again on a held batch
   // rebuilt it and then answered with an error, because its confirmation read the request
   // from the held batches read back afterwards. The captain's direction lets the first mate
@@ -630,8 +680,13 @@ describe("the core, driven with no Electron in the process", () => {
         })
       ).text,
     ).toMatch(/extra/);
-    const lines = JSON.parse((await state.run({})).text);
-    expect(lines.map((line: { action: string }) => line.action)).toEqual(ACTION_NAMES);
+    const index = JSON.parse((await state.run({})).text) as { areas: { area: string }[] };
+    const lines = (await Promise.all(index.areas.map(({ area }) => state.run({ area })))).flatMap(
+      (read) => JSON.parse(read.text),
+    );
+    expect(lines.map((line: { action: string }) => line.action).sort()).toEqual(
+      [...ACTION_NAMES].sort(),
+    );
     expect(
       lines.every(
         (line: {
@@ -773,6 +828,64 @@ describe("the core, driven with no Electron in the process", () => {
   // and is refused any change to a rule that holds them, judged on the rule
   // as saved when the change is made, so an edit it opened before another
   // device added times cannot take them away.
+  // INF-16337 finding 2, which the captain chose to build: a bare read answers
+  // a short index of each area's action names, and an area or a named action
+  // answers in full. The full list once ran past what a conversation holds.
+  it("answers a bare app_state read with each area's action names, and an area or action in full", async () => {
+    const state = createAppTools({
+      dispatch: core.dispatch,
+      actor: () => ({ kind: "firstmate", wake: "captain" }),
+    }).find((tool) => tool.name === "app_state");
+    if (!state) throw new Error("Missing app_state");
+    const bare = (await state.run({})).text;
+    const index = JSON.parse(bare) as {
+      areas: { area: string; actions: string[] }[];
+      next: string;
+    };
+    for (const { area, actions } of index.areas)
+      expect(actions).toEqual(ACTION_NAMES.filter((name) => ACTIONS[name].area === area));
+    expect(index.areas.flatMap(({ actions }) => actions).sort()).toEqual([...ACTION_NAMES].sort());
+    expect(index.next).toBe(
+      "area <area> answers an area's actions in full, action <name> one action; area reads lists the reads.",
+    );
+    expect(bare).not.toContain("valueSchema");
+    const general = (await state.run({ area: "general" })).text;
+    expect(bare.length * 10).toBeLessThan(general.length);
+    const lines = JSON.parse(general) as { action: string; valueSchema: unknown }[];
+    expect(lines.map((line) => line.action)).toEqual(
+      ACTION_NAMES.filter((name) => ACTIONS[name].area === "general"),
+    );
+    // INF-16543 finding 4, which the captain chose to add here: saving one
+    // standing direction read whole areas of about 100,000 characters, so a
+    // read naming one action answers only its value format, current value and
+    // who may act, and a refused area or read names that flag.
+    const one = JSON.parse((await state.run({ action: "notifications" })).text);
+    expect(Object.keys(one).sort()).toEqual([
+      "action",
+      "allowedNow",
+      "captainAllowed",
+      "current",
+      "firstmateAllowed",
+      "valueSchema",
+    ]);
+    expect(one).toMatchObject(
+      Object.fromEntries(
+        Object.entries(lines.find((line) => line.action === "notifications") ?? {}).filter(
+          ([key]) => key in one,
+        ),
+      ),
+    );
+    expect((await state.run({ action: "no-such-action" })).text).toBe(
+      `No such app action "no-such-action". ${index.next}`,
+    );
+    const pointer =
+      "action <name> answers one action's value format, current value and who may act.";
+    expect((await state.run({ read: "no-such-read" })).text.endsWith(` ${pointer}`)).toBe(true);
+    const refusedArea = validateToolArgs(state, { area: "settings" });
+    expect(refusedArea.ok).toBe(false);
+    expect(!refusedArea.ok && refusedArea.message.endsWith(` ${pointer}`)).toBe(true);
+  });
+
   it("refuses an older view a change to a rule with several times, judged on the saved rule", async () => {
     const scheduler = core.services.scheduler;
     const older = { kind: "captain" as const, view: "phone-older", viewChanges: [] };
@@ -884,10 +997,11 @@ describe("the core, driven with no Electron in the process", () => {
         })
       ).text,
     );
-    expect(resumed.current.rules).toContainEqual({
-      id: audit.id,
-      label: "Weekly dependency audit",
-      state: "enabled",
+    // The change answers the rule it changed alone, never the digest beside
+    // it (the captain's follow-up on INF-17684: editing one rule brought
+    // every rule's prompt into the conversation).
+    expect(resumed.current).toEqual({
+      rule: { id: audit.id, label: "Weekly dependency audit", state: "enabled" },
     });
     expect(await trailOf("firstmate", automationWords.resumed(audit))).toHaveLength(1);
     expect(operations()).toHaveLength(before + 2);
@@ -911,11 +1025,11 @@ describe("the core, driven with no Electron in the process", () => {
     const asked = (value: Record<string, unknown>) =>
       change.run({ action: "automation-edit", value, evidence: "Turn the morning digest on." });
     const edited = JSON.parse((await asked({ id: digest.id, enable: true })).text);
-    expect(
-      edited.current.rules.find((rule: { id: string }) => rule.id === digest.id),
-    ).toMatchObject({
+    expect(Object.keys(edited.current)).toEqual(["rule"]);
+    expect(edited.current.rule).toMatchObject({
+      id: digest.id,
       state: "enabled",
-      prompt: digest.prompt,
+      prompt: "Summarize what the crew finished overnight.",
       name: "Morning digest",
       captainRequested: true,
     });
@@ -1097,6 +1211,17 @@ describe("the core, driven with no Electron in the process", () => {
       core.services.scheduler.tick(dueAt);
       const [ran] = await core.dispatch("inf:automation:history", [rule.id]);
       expect(ran?.firedAt).toBe(dueAt);
+      // INF-17684: one read of a rule's runs answered 383,688 characters, its
+      // prompt repeated for each run. Settings keeps the prompt as sent; the
+      // first mate's list leaves it out and answers it for the run it names.
+      if (!ran) throw new Error("The rule has no run");
+      expect(ran.prompt).toContain("Review what waits on me.");
+      const { prompt: _sent, ...listedRun } = ran;
+      expect((await read("automation.history", { id: rule.id })).value).toEqual([listedRun]);
+      expect((await read("automation.history", { id: rule.id, run: ran.id })).value).toEqual(ran);
+      expect(await read("automation.history", { id: rule.id, run: ran.id + 1 })).toBe(
+        `The read automation.history could not answer: The rule "${rule.id}" has no recent run ${ran.id + 1}.`,
+      );
       const automationLines = JSON.parse((await state.run({ area: "automation" })).text);
       const editLine = automationLines.find(
         (line: { action: string }) => line.action === "automation-edit",
@@ -1105,6 +1230,12 @@ describe("the core, driven with no Electron in the process", () => {
         editLine.current.rules.find((entry: { id: string }) => entry.id === rule.id),
       ).toMatchObject({ lastFired: dueAt });
       expect(editLine.line).toContain("app_state read automation.history");
+      // No automation line's current value carries a rule's prompt (the
+      // captain's follow-up on INF-17684); automation.rule answers it.
+      expect(JSON.stringify(automationLines)).not.toContain("Review what waits on me.");
+      expect((await read("automation.rule", { id: rule.id })).value.prompt).toBe(
+        "Review what waits on me.",
+      );
       const kept = (await read("automation.kept")).value;
       expect(kept).toEqual(await core.dispatch("inf:automation:kept", []));
       expect(kept.jobs.map((job: { label: string }) => job.label)).toContain("Daily notes backup");

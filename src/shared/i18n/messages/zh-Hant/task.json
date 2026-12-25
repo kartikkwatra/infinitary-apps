@@ -17,8 +17,89 @@
   "taskBrowserStoppedIdle": "閒置 30 分鐘後已停止",
   "taskBrowserStoppedQuit": "Infinitary 結束時已停止",
   "taskBrowserStoppedTaskClosed": "任務關閉時已停止",
+  "taskCaptainPartActivity": "你的大副已在一張卡片上向你提出這項任務的問題：只有你能回答。",
+  "taskChecksAllowedToFail": "允許失敗",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "other": "{count} 項允許失敗"
+  },
+  "taskChecksCancelled": "已取消",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "other": "{count} 項已取消"
+  },
+  "taskChecksCannotReadAll": "無法讀取所有檢查",
+  "taskChecksConflict": "和較新的工作有衝突",
+  "taskChecksDidNotStart": "未開始",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "other": "{count} 項未開始"
+  },
+  "taskChecksError": "錯誤",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "other": "{count} 項錯誤"
+  },
+  "taskChecksFailed": "未通過",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "other": "{count} 項未通過"
+  },
+  "taskChecksIncomplete": "讀取不完整",
+  "taskChecksNeedsDecision": "需要決定",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "other": "{count} 項需要決定"
+  },
+  "taskChecksNeutral": "中性",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "other": "{count} 項中性"
+  },
+  "taskChecksNone": "沒有檢查",
+  "taskChecksNoneReported": "沒有回報任何檢查",
+  "taskChecksOutOfDate": "已過時",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "other": "{count} 項已過時"
+  },
+  "taskChecksPassed": "已通過",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "other": "{count} 項已通過"
+  },
   "taskChecksRequiredNotReported": "必要，未回報",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "other": "{count} 項必要，未回報"
+  },
+  "taskChecksRunning": "執行中",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "other": "{count} 項執行中"
+  },
+  "taskChecksSkipped": "已略過",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "other": "{count} 項已略過"
+  },
+  "taskChecksTimedOut": "已逾時",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "other": "{count} 項已逾時"
+  },
+  "taskChecksUnreadable": "無法讀取所有檢查：{problem}",
   "taskChecksWaitingForBatch": "等待批次",
+  "taskChecksWaitingInQueue": "在 CI 佇列中等待",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "other": "{count} 項在 CI 佇列中等待"
+  },
+  "taskChecksWaitingToStart": "等待啟動",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "other": "{count} 項等待啟動"
+  },
   "taskFilesListen": "收聽",
   "taskFilesNone": "這個任務的卡片還沒有檔案、圖片、錄影或聲音片段。",
   "taskFilesOpenPicture": "開啟圖片：{alt}",
@@ -63,6 +144,7 @@
   "taskMoveCrashHeld": "應用程式在它的回合中意外停止了兩次，所以由你的大副決定如何繼續。",
   "taskMoveWithFirstmate": "它在你的大副手上。",
   "taskNextMoveCrewStopped": "它的船員在 {ago} 前停止了它並移到待辦清單：{why}。它在等待：{until}。在它開始之前，不會有任何內容回到審查。",
+  "taskNextMoveFirstmateSilent": "已告知你的大副兩次，它沒有回應。",
   "taskNextMoveReviewStopped": "它的審查 {review} 在 {ago} 前停止了它並移到待辦清單：{why}。它在等待：{until}。在它開始之前，不會有任何內容回到審查。",
   "taskNoteReworkHeld": "在新版本的檢查結束前，暫不把合併卡片「{title}」交給你。",
   "taskNoteSameFiles": "{head} 與 {reviewed} 檔案相同，因此那裡的審查和證明也涵蓋它。",
@@ -77,6 +159,8 @@
   "taskPostureChangesRequested": "{who} 要求修改",
   "taskPostureChangesRequestedUnnamed": "已要求修改",
   "taskPostureCrashHeld": "應用程式在它的回合中意外停止了兩次",
+  "taskPostureCritique": "評審正在 {model} 上進行",
+  "taskPostureCritiqueStarting": "評審正在開始",
   "taskPostureMaintainers": "正在等待維護者",
   "taskPosturePutOffDate": "已延後到設定的時間",
   "taskPosturePutOffEvent": "已延後到 {source} 傳來事件",

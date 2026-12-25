@@ -1,10 +1,5 @@
-import {
-  type DeviceAddresses,
-  type DeviceView,
-  deviceJoinedLine,
-  deviceLabel,
-  deviceWords,
-} from "@shared/devices";
+import { deviceJoinedLine } from "@shared/deviceJoined";
+import { type DeviceAddresses, type DeviceView, deviceLabel, deviceWords } from "@shared/devices";
 import { feedLineFrom } from "@shared/feed";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";

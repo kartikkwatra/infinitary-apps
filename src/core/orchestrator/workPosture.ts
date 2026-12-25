@@ -53,13 +53,21 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
   const facts = gather();
   if (facts.turnRunning) return { state: "active", reason: "turn" };
   if (facts.liveJobs || (facts.clientJobs ?? 0) > 0) return { state: "active", reason: "job" };
+  // A plan's critique moves the work while its card waits for it.
+  const critique = record.delivery?.planCritique?.run;
+  if (critique?.state === "running")
+    return {
+      state: "active",
+      reason: "job",
+      critique: critique.model ? { model: critique.model } : {},
+    };
   if (facts.pendingSettle) return { state: "active", reason: "settlement" };
   // A held lane is not evidence that its queued delivery can proceed.
-  if (facts.accountHeld || record.gate?.kind === "quota-reset")
+  if (facts.accountHeld)
     return {
       state: "paused",
       reason: "access",
-      ...(facts.accountHeld && facts.hold ? { hold: facts.hold } : {}),
+      ...(facts.hold ? { hold: facts.hold } : {}),
     };
   // Stuck at its provider: nothing moves until the first mate answers.
   if (facts.atProvider === "stuck")

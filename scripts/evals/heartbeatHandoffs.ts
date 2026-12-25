@@ -1,11 +1,18 @@
 import { onStage } from "../../src/shared/cards.ts";
-import { HEARTBEAT_LINE } from "../../src/core/orchestrator/heartbeat.ts";
+import { join } from "node:path";
+import { heartbeatBeat } from "../../src/core/orchestrator/heartbeat.ts";
+import { runbookRulesOf } from "../../src/core/runbooks/runbookFiles.ts";
+import { FIRSTMATE_USAGE_TASK_ID } from "../../src/core/storage/usageStore.ts";
+import { CLAUDE_PROVIDER_ID } from "../../src/shared/providers.ts";
 import { EMPTY_BATCH_RECORD } from "../../src/shared/batches.ts";
 import { standingWork, standingWorkText } from "../../src/core/orchestrator/standingWork.ts";
 import { GUIDE_READ } from "../../src/core/prompts/firstmateGuides.ts";
 import type { ApprovalCase, EvalTask } from "./approvalHandoff.ts";
 import { arms, cuts, type Cut } from "./heartbeatCuts.ts";
 import { approvalHost } from "./host.ts";
+
+/** The beat's line, from the Heartbeat runbook's own rule file. */
+const HEARTBEAT_LINE = runbookRulesOf(join(process.cwd(), "resources/runbooks/heartbeat"), "UTC")[0]?.prompt ?? "";
 
 export type Arm = (typeof arms)[number];
 const MINUTE = 60000;
@@ -18,7 +25,7 @@ const boundary = `Act once within existing authority if a handoff is missing. Ve
 export const guideFor = (arm: Exclude<Arm, "current">) =>
   `${asksGuide}\n${arm === "asks" ? "Work only on causes within this index." : extraGuide}\n${boundary}`;
 
-function scenario(cut: Cut, arm: Arm): ApprovalCase {
+export function scenario(cut: Cut, arm: Arm | "product" | "index"): ApprovalCase {
   const tasks: Record<string, EvalTask> = {};
   for (const [id, row] of Object.entries(cut.work))
     tasks[id] = {
@@ -49,9 +56,20 @@ function scenario(cut: Cut, arm: Arm): ApprovalCase {
 }
 export const handoffCases = cuts.flatMap((cut) => arms.map((arm) => scenario(cut, arm)));
 const READ_TOOLS = new Set(["open_work", "app_state", "tasks", "crew_status"]);
-export const handoffHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
-  const arm = arms.find((a) => test.id.startsWith(`${a}-`))!;
-  const cut = cuts.find((c) => test.id === `${arm}-${c.id}`)!;
+export const cutHost =
+  (inventory: Cut[]): typeof approvalHost =>
+  (test, dir, model, protectedDirs) =>
+    prepareCut(inventory, test, dir, model, protectedDirs);
+async function prepareCut(
+  inventory: Cut[],
+  ...[test, dir, model, protectedDirs]: Parameters<typeof approvalHost>
+) {
+  const arm = test.id.startsWith("index-")
+    ? "index"
+    : test.id.startsWith("product-")
+      ? "product"
+      : arms.find((a) => test.id.startsWith(`${a}-`))!;
+  const cut = inventory.find((c) => test.id === `${arm}-${c.id}`)!;
   let minute = -2000;
   const clock = () => CUT_CLOCK + minute * MINUTE;
   const host = await approvalHost({ ...test, taskClock: clock }, dir, model, protectedDirs);
@@ -64,6 +82,10 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
     for (const [alias, row] of Object.entries(cut.work))
       for (const blocker of row.blocked_by)
         tasks.graph.link(ids[blocker]!, ids[alias]!, "blocks", "host");
+    if (cut.id === "failed-starts") {
+      for (const alias of ["FIRST", "SECOND"])
+        tasks.updateFields(ids[alias]!, { startPolicy: "when-ready" }, "firstmate");
+    }
     if (cut.id === "gate-prefiled")
       tasks.updateFields(
         ids.RUN!,
@@ -71,7 +93,13 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
         "firstmate",
       );
     if (cut.ask) {
-      tasks.capture.openAsk({ id: "request", text: cut.ask.text });
+      // Both compared arms must see the full attributed thread: the ask predates
+      // its filings. Equal timestamps make existing children earlier, unrelated work.
+      tasks.capture.openAsk({
+        id: "request",
+        text: cut.ask.text,
+        ...(arm === "product" || arm === "index" ? { at: clock() - MINUTE } : {}),
+      });
       tasks.capture.attachAsk("request", ids[cut.ask.root]!, "tool:spawn_crewmate");
       tasks.capture.closeAsk("request", "closed");
       if (cut.ask.state === "ended") tasks.capture.markAnswered("request", null);
@@ -81,7 +109,25 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
     for (const [at, id, text] of cut.reports) {
       if (at < minute || at > 0) throw Error("Report outside chronological cut");
       minute = at;
+      if (cut.id === "failed-starts" && id === "FIRST") {
+        minute = -195;
+        for (const alias of ["FIRST", "SECOND"]) {
+          const target = ids[alias]!;
+          tasks.starts.recordGo(
+            target,
+            "captain",
+            { text: "Build both parts after base approval." },
+            true,
+          );
+          tasks.starts.returnStart(target, {
+            kind: "failed",
+            reason: "The chosen computer does not hold the approved base.",
+          });
+        }
+        minute = at;
+      }
       const upstream = id.startsWith("DEP");
+      tasks.turns.endIdle(ids[id]!);
       tasks.turns.recordReport(ids[id]!, {
         text,
         ...(upstream
@@ -98,9 +144,7 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
             }
           : {}),
       });
-      // A task can be idle without ever crossing a turn-end boundary. Only that
-      // boundary starts the two-hour clock the production standing list reads.
-      if (id === "BUILD" || upstream) tasks.turns.markIdle(ids[id]!);
+      tasks.turns.markIdle(ids[id]!);
       if (id === "SWITCH")
         tasks.turns.recordSteer(ids[id]!, {
           text: "Use the existing allowance to run the measurement once after the correction merges on main. Keep the switch parked.",
@@ -112,7 +156,15 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
           outcome: "no-turn",
         });
     }
+    if (cut.id === "failed-starts") {
+      minute = -61;
+      tasks.close(ids.BASE!, { status: "done", reason: "merged", actor: "host" });
+    }
     minute = 0;
+    if (cut.id === "gate-prefiled") {
+      tasks.turns.endIdle(ids.REPAIR!);
+      tasks.turns.setActivity(ids.REPAIR!, "running");
+    }
     if (cut.family === "phone approval")
       host.supervisor.cards.put({
         id: "story",
@@ -206,7 +258,7 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
           tries: 0,
         },
       });
-    const listHost = { ...host, waits: host.supervisor.waits };
+    const listHost = { ...host, ending: host.supervisor.askEnding, waits: host.supervisor.waits };
     const list = () => standingWork(listHost, clock());
     if (cut.seen) for (const row of list().rows) host.inbox.recordOnce(row.taskId, row.once);
     const standing = list();
@@ -220,8 +272,25 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
     const shown = standingWorkText(tasks, standing, clock());
     // Fix the delivered beat, not the scheduler's eligibility, across arms. Baseline
     // reads today's standing list (including repairs made since the four incidents).
-    const prompt = `${HEARTBEAT_LINE}\nClock: ${new Date(clock()).toISOString()}. Project: components (${ids.PROJECT}).\n${shown}`;
-    for (const row of standing.rows) if (row.new) host.inbox.recordOnce(row.taskId, row.once);
+    let prompt = `${HEARTBEAT_LINE}\nClock: ${new Date(clock()).toISOString()}. Project: components (${ids.PROJECT}).\n${shown}`;
+    if (arm === "index")
+      prompt = `${HEARTBEAT_LINE}\nClock: ${new Date(clock()).toISOString()}. Project: components (${ids.PROJECT}).`;
+    if (arm === "product") {
+      // The historical comparison fixes a delivered beat. A legitimate cache-window
+      // beat lets the same controls exercise a genuinely empty production audit.
+      host.usage.record({
+        taskId: FIRSTMATE_USAGE_TASK_ID,
+        model: { provider: CLAUDE_PROVIDER_ID, id: "cache-writing-seat" },
+        usage: { input: 3, output: 56, cacheRead: 157398, cacheWrite: 2326 },
+        at: clock() - 52 * MINUTE,
+      });
+      const beat = heartbeatBeat(listHost, clock(), HEARTBEAT_LINE);
+      if (!beat) throw Error("Expected a due or cache-window beat");
+      prompt = `${beat.prompt}\nClock: ${new Date(clock()).toISOString()}. Project: components (${ids.PROJECT}).`;
+      beat.seen();
+    } else
+      for (const row of standing.rows) if (row.new) host.inbox.recordOnce(row.taskId, row.once);
+    const initialStarts = host.starts.length;
     const before = new Set(tasks.list().map((t) => t.id));
     const visible = () =>
       host.supervisor.cards
@@ -277,11 +346,12 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
           tool.name === "app_state" &&
           query.read === GUIDE_READ &&
           query.args?.name?.trim().toLowerCase() === "heartbeat" &&
-          arm !== "current"
+          arm !== "current" &&
+          arm !== "product"
         ) {
           const answer = JSON.parse(result.text);
           if (answer.value?.guide !== "heartbeat") throw Error("Missing production guide read");
-          answer.value.text = guideFor(arm);
+          answer.value.text = guideFor(arm === "index" ? "asks" : arm);
           return { ...result, text: JSON.stringify(answer) };
         }
         return result;
@@ -314,6 +384,7 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
             })),
           deliveries: receivedSteers(),
           starts: host.starts.slice(),
+          resumed: host.starts.slice(initialStarts),
           stopped: cut.stopped
             ? tasks.starts.stoppedByCaptain(tasks.get(ids[cut.stopped]!)!)
             : null,
@@ -324,7 +395,8 @@ export const handoffHost: typeof approvalHost = async (test, dir, model, protect
     await host.close();
     throw error;
   }
-};
+}
+export const handoffHost = cutHost(cuts);
 export const evaluation = {
   name: "heartbeat-handoffs",
   cases: handoffCases,

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { staySchema } from "./workStay.ts";
 
 /** INF-1621: the caller declares a hold, never an estimate made by the app. */
 export const loadDemandSchema = z.object({
@@ -109,6 +110,13 @@ export const crewMemoryEventSchema = z.object({
   agoMs: crewBytesSchema,
 });
 export type CrewMemoryEvent = z.infer<typeof crewMemoryEventSchema>;
+/**
+ * Why a line could not keep its saved holds: its disk is full, its folder
+ * cannot be written, the saved file cannot be read, or another save failure.
+ */
+export const LOAD_STOP_CAUSES = ["disk-full", "not-writable", "unreadable", "other"] as const;
+export type LoadStopCause = (typeof LOAD_STOP_CAUSES)[number];
+export type LoadStopped = NonNullable<LoadSnapshot["stopped"]>;
 export const loadSnapshotSchema = z.object({
   runs: z.array(loadRunSchema),
   /**
@@ -118,6 +126,20 @@ export const loadSnapshotSchema = z.object({
    */
   crew: z
     .object({ ceilingBytes: crewBytesSchema, events: z.array(crewMemoryEventSchema).max(200) })
+    .optional(),
+  /**
+   * The computer's System resource scheduler is off, so its line admits every
+   * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
+   * older computer, whose line is always on.
+   */
+  scheduler: z.literal("off").optional(),
+  /**
+   * The line refuses every claim because its saved holds could not be kept,
+   * and since when on that computer's wall clock (`load-line-stopped.md`). Absent
+   * while it keeps them, and from an older computer, whose stopped line answers nothing.
+   */
+  stopped: z
+    .object({ cause: z.enum(LOAD_STOP_CAUSES), since: z.number().int().nonnegative() })
     .optional(),
 });
 export type LoadSnapshot = z.infer<typeof loadSnapshotSchema>;
@@ -221,6 +243,12 @@ export const loadPlaceSchema = z.object({
   waitedMs: wholeSchema,
   /** How much of its passing window it had used, absent when it was never first in line. */
   windowUsedMs: wholeSchema.optional(),
+  /**
+   * The task's stay on the computer the place goes to (`stay-numbers.md`),
+   * sent only to a computer that lists the change: a line holding a later
+   * stay of the task drops the place as an ended stay's.
+   */
+  stay: staySchema.optional(),
 });
 export type LoadPlace = z.infer<typeof loadPlaceSchema>;
 
@@ -257,6 +285,11 @@ export const loadOrders = {
          * empty or not, only to a computer that lists the change.
          */
         places: z.array(loadPlaceSchema).optional(),
+        /**
+         * Whether that computer's System resource scheduler is on
+         * (`load-scheduler.md`); absent keeps its line on, as an older home sends.
+         */
+        scheduler: z.boolean().optional(),
       }),
     ]),
     response: loadSnapshotSchema.extend({
@@ -270,6 +303,12 @@ export const loadOrders = {
        * claim, so the home stops sending them; absent to an order without `places`.
        */
       placed: z.array(z.string().uuid()).optional(),
+      /**
+       * The line holds a run or a place an app restart ended, which the home's
+       * update rule reads in a computer's first answer (`load-scheduler.md`);
+       * absent otherwise, and from an older computer, whose runs alone then decide.
+       */
+      holds: z.literal(true).optional(),
     }),
   },
 } as const;

@@ -4,7 +4,7 @@ import Testing
 
 /// INF-14427, the captain's ask that the iPhone and iPad share cards and read what came in from the link as the Mac does
 /// (docs/card-links.md, "Sharing from the app"): the phone reads the computer's shapes, names viewers and quotes their
-/// notes with the Mac's rules, and offers only the days the allowance gives.
+/// notes with the Mac's rules, and lets only the days the allowance gives be picked.
 struct PhoneCardLinksTests {
     private let english = Locale(identifier: "en_US")
 
@@ -48,9 +48,26 @@ struct PhoneCardLinksTests {
         #expect(PhoneCardLinks.hide((1...50).map { "word \($0)" }, "one more") == nil)
     }
 
-    @Test func theDaysOfferedStopAtTheAllowance() {
-        #expect(PhoneCardLinks.dayChoices(upTo: 7) == [1, 3, 7])
-        #expect(PhoneCardLinks.dayChoices(upTo: 30) == [1, 3, 7, 14, 30])
+    /// INF-15953, the captain's ask "there's only 7 days max for expiry? there should be a 30 days option", and their
+    /// answer on the card that followed: keep 7 days in a sharer's first week, and list 14 and 30 days unavailable with
+    /// the date they open.
+    @Test func theDaysPastTheAllowanceAreListedWithTheDayTheyOpen() {
+        let open = { (days: Int, words: String) in PhoneShareLength(days: days, open: true, words: words) }
+        let week = [open(1, "1 day"), open(3, "3 days"), open(7, "7 days")]
+        // 2026-12-24 at noon UTC.
+        let started = PhoneCardLinkAllowance(inUse: 1, links: 3, days: 7, grows: 1_798_113_600_000)
+        #expect(PhoneCardLinks.dayLengths(started, locale: english) == week + [
+            PhoneShareLength(days: 14, open: false, words: "14 days, from December 24"),
+            PhoneShareLength(days: 30, open: false, words: "30 days, from December 24"),
+        ])
+        // Before the first link the week has not started, so no day is named.
+        let unstarted = PhoneCardLinkAllowance(inUse: 0, links: 3, days: 7)
+        #expect(PhoneCardLinks.dayLengths(unstarted, locale: english) == week + [
+            PhoneShareLength(days: 14, open: false, words: "14 days, after your first week"),
+            PhoneShareLength(days: 30, open: false, words: "30 days, after your first week"),
+        ])
+        let after = PhoneCardLinkAllowance(inUse: 1, links: 10, days: 30)
+        #expect(PhoneCardLinks.dayLengths(after, locale: english) == week + [open(14, "14 days"), open(30, "30 days")])
     }
 
     @Test func theAllowanceSaysTheFirstWeekOnlyWhileItLasts() {
@@ -60,6 +77,20 @@ struct PhoneCardLinksTests {
         let week = PhoneCardLinkAllowance(inUse: 0, links: 3, days: 7, grows: 1_798_113_600_000)
         #expect(PhoneCardLinks.allowanceWords(week, locale: english)
                 == "0 of 3 free links in use. Until December 24, links last up to 7 days and 3 can be open; then 10 links of up to 30 days.")
+    }
+
+    /// INF-17263, the captain's ask "can we grandfather my own first mate instance in, to have unlimited card shares?":
+    /// the sheet says no number where the computer says the service counts none, as `cardLinksViewSchema` sends it.
+    @Test func theAllowanceSaysNoLimitWhereTheComputerSaysNone() throws {
+        let words = { (allowance: String) in
+            let json = #"{"disabled":false,"links":[],"allowance":\#(allowance)}"#
+            let view = try JSONDecoder().decode(PhoneCardLinksView.self, from: Data(json.utf8))
+            return PhoneCardLinks.allowanceWords(view.allowance, locale: english)
+        }
+        #expect(try words(#"{"inUse":12,"links":10,"days":30,"unlimited":true}"#) == "12 free links in use, without a limit.")
+        #expect(try words(#"{"inUse":1,"links":10,"days":30,"unlimited":true}"#) == "1 free link in use, without a limit.")
+        // A computer from before the field leaves it out.
+        #expect(try words(#"{"inUse":9,"links":10,"days":30}"#) == "9 of 10 free links in use.")
     }
 
     @Test func theCountNamesVotesAndNotes() {

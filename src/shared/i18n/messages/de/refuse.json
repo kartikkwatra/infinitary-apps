@@ -14,6 +14,11 @@
   "refuseFirstMateShownNow": "Er wird gerade gezeigt",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary konnte nicht bestätigen, wie diese Kopie installiert wurde",
   "refuseNoCallIsOn": "Es läuft kein Anruf",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "one": "In diesem Projekt liegt keine Karte beiseite; {count} liegt in einem anderen Projekt beiseite",
+    "other": "In diesem Projekt liegt keine Karte beiseite; {count} liegen in anderen Projekten beiseite"
+  },
   "refuseNoCardIsShown": "Es wird keine Karte angezeigt",
   "refuseNoCardIsShownOrPutAside": "Keine Karte wird angezeigt oder liegt beiseite",
   "refuseNoCardThreadIsReadAboveIts": "Kein Kartenverlauf ist oberhalb seiner neuesten Nachricht gelesen",

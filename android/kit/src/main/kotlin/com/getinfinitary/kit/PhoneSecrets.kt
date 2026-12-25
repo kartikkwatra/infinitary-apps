@@ -235,7 +235,7 @@ class PhoneSecrets(
         Deny,
         /** An Only this time on a phone not enrolled: the press says where to set up, or to allow on the computer. */
         SetUpFirst,
-        /** A choice only the computer's own confirmation saves. */
+        /** A choice confirmed on a computer, never on a phone. */
         OnComputer;
 
         /** What a press says instead of deciding, for a choice made elsewhere; `approvers` while the computer cannot confirm. */
@@ -246,7 +246,8 @@ class PhoneSecrets(
                 approvers.isEmpty() -> null
                 else -> PhoneMessages.`phoneCardsApprovalOnDevices`(`computer` = computer, `devices` = PhoneFormats.list(approvers, or = true))
             }
-            OnComputer -> PhoneMessages.`phoneCardsDoThisOn`(`computer` = computer)
+            OnComputer -> if (approvers == null) PhoneMessages.`phoneCardsDoThisOn`(`computer` = computer)
+                else PhoneMessages.`phoneCardsApprovalComputer`()
         }
 
         /** The choice's tag for the journeys: the phone's own Only this time and Not now keep theirs, any other its pass's. */

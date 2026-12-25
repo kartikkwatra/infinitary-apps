@@ -1,5 +1,22 @@
 import { z } from "zod";
-import { slotSchema } from "./modelSlots";
+import { reasoningChoiceSchema, slotSchema } from "./modelSlots";
+import { reasoningSchema } from "./reasoning";
+
+/**
+ * The spent allowance that held a task when a carry-on move was asked for it
+ * (docs/task-record.md, "Carrying on at the same level"), kept with the move
+ * so its lines name why it moved after the hold has ended: the provider as
+ * the person names it, when it resets, epoch ms, when a reading says, and
+ * for a hold on one model alone that model and, when its model group's own
+ * limit is what is spent, the group (`AccountServeability.modelHeld`).
+ */
+export const spentHoldSchema = z.object({
+  provider: z.string().min(1),
+  resetsAt: z.number().optional(),
+  model: z.string().min(1).optional(),
+  limit: z.string().min(1).optional(),
+});
+export type SpentHold = z.infer<typeof spentHoldSchema>;
 
 /**
  * A switch of a started task to another model, asked while its crewmate's
@@ -28,6 +45,10 @@ export const modelSwitchSchema = z.object({
   from: z.string().min(1).optional(),
   offered: z.string().min(1).optional(),
   keepCrashHold: z.literal(true).optional(),
+  /** A carry-on move (`MoveAsk.carryOn`), which runs at its turn's end by the same rule. */
+  carryOn: z.literal(true).optional(),
+  /** With `carryOn`: the spent allowance it moves off, for its lines. */
+  ranOut: spentHoldSchema.optional(),
 });
 export type ModelSwitch = z.infer<typeof modelSwitchSchema>;
 
@@ -49,6 +70,47 @@ export const modelSwitchViewSchema = z.object({
   state: z.enum(["waiting", "switching"]),
 });
 export type ModelSwitchView = z.infer<typeof modelSwitchViewSchema>;
+
+/**
+ * A change of a started task's reasoning effort asked while its
+ * conversation runs (docs/task-record.md, "Changing a started task's
+ * effort"): the task's own effort (`override_reasoning`) already holds the
+ * new ask, which every reopen reads, and this says that the open
+ * conversation still runs at the effort it opened at. At the end of the
+ * running turn the same conversation reopens on the same model at the new
+ * effort, unless another reopen, such as a model switch or a quit, already
+ * opened it there. Saved on the record so it survives a quit; a new ask
+ * replaces it, keeping `before`; Keep ends it. Written only by the host.
+ *
+ * `running` is the effort the conversation ran at when it was asked, for the
+ * words that show it. `before` is the task's own effort before the first ask
+ * still waiting, which Keep puts back; absent when the task followed
+ * Settings, Models.
+ */
+export const effortSwitchSchema = z.object({
+  at: z.number(),
+  by: z.enum(["captain", "firstmate"]),
+  running: reasoningSchema.shape.level.optional(),
+  before: reasoningChoiceSchema.optional(),
+  /** `before` was Persistent (Max with its mark), with its time budget's start when one began. */
+  beforePersistent: z.object({ since: z.number().int().nonnegative().optional() }).optional(),
+  /** Asked while a reopen opened the conversation, after that open read the record. */
+  opening: z.literal(true).optional(),
+});
+export type EffortSwitch = z.infer<typeof effortSwitchSchema>;
+
+/**
+ * A waiting effort change as the record shows it: the effort the reopen
+ * opens at (`to`) and the one the conversation runs at until then, as the
+ * backend served each, `waiting` until the turn ends and `switching` while
+ * the reopen runs. `running` is absent when the record cannot say.
+ */
+export const effortSwitchViewSchema = z.object({
+  to: reasoningSchema.shape.level,
+  running: reasoningSchema.shape.level.optional(),
+  state: z.enum(["waiting", "switching"]),
+});
+export type EffortSwitchView = z.infer<typeof effortSwitchViewSchema>;
 
 /**
  * Why a model in the record's model menu cannot take the task now, by the

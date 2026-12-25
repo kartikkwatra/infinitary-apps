@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileSizeWords } from "@shared/attachments";
+import { said } from "@shared/i18n/said";
 import type { KeptFilesKeep } from "@shared/keptFiles";
-import type { AppPaths } from "../paths";
+import { removeCrewSignIns } from "../antigravity/antigravityHomes";
+import { type AppPaths, crewmateSessionsDir } from "../paths";
 import { lstat, mkdir, readdir, readFile, rename, rm } from "../plainFs";
 import type { TaskRetentionFields } from "../storage/taskRecords";
 import { type KeptWorkingFiles, keptTempNote } from "./keptWorkingFiles";
@@ -251,7 +253,10 @@ export type TaskTempFilesOptions = {
  * then retries a removal that could not finish. Live work does not hold
  * the folder: a successor reads evidence, not this temporary folder.
  * Open and active tasks, including a failure that can resume, are never
- * touched, because their records are not closed.
+ * touched, because their records are not closed. The same close removes
+ * the Antigravity sign-in the task's record folder here may hold
+ * (`removeCrewSignIns`), and the first pass after a start, which reads
+ * every closed task, removes what earlier versions left.
  */
 export class TaskTempFiles {
   private readonly cleared = new Set<string>();
@@ -346,6 +351,10 @@ export class TaskTempFiles {
 
   private async remove(record: TaskRetentionFields): Promise<TempRemoval> {
     await this.options.leftoversSettled?.(record.id);
+    // Its programs have ended, so no run here still reads the sign-in its
+    // record folder may hold: the link a run here made, or the token a work
+    // computer's copy brought home before that copy left it out.
+    await removeCrewSignIns(crewmateSessionsDir(this.options.paths, record.id));
     // The files its reports handed on stay: a steer after the close still
     // hands them, and they go with its other leftover files a week on, or
     // later while live work builds on it (`closedTaskFiles.ts`).
@@ -377,10 +386,14 @@ export class TaskTempFiles {
   // again, so its check reads the task's notes alone, never its history.
   private noteRemoved(taskId: string, closedAt: number, bytes: number): void {
     if (this.options.tasks.hasNoteWith(taskId, "tempRemoved", closedAt)) return;
-    this.options.tasks.note(taskId, `temporary files removed, ${fileSizeWords(bytes)}`, {
-      news: false,
-      data: { tempRemoved: closedAt, bytes },
-    });
+    this.options.tasks.note(
+      taskId,
+      said("recordNoteTaskTempRemoved", { size: fileSizeWords(bytes) }),
+      {
+        news: false,
+        data: { tempRemoved: closedAt, bytes },
+      },
+    );
   }
 
   private noteKept(taskId: string, closedAt: number, bytes: number): void {
@@ -400,7 +413,7 @@ export class TaskTempFiles {
 
   private notePending(taskId: string, reason: string): void {
     if (this.options.tasks.hasNoteWith(taskId, "tempPending", reason)) return;
-    this.options.tasks.note(taskId, `temporary files kept: ${reason}`, {
+    this.options.tasks.note(taskId, said("recordNoteTaskTempPending", { reason }), {
       news: false,
       data: { tempPending: reason },
     });

@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "暫停所有自動化",
   "panelChangeAutomationState": "暫停或恢復自動化",
   "panelChangeCardSize": "卡片大小",
+  "panelChangeCardView": "以卡片堆或清單顯示等待中的卡片",
   "panelChangeCopyStop": "停止在另一台電腦上保留副本",
   "panelChangeCostLimit": "任務何時在多花之前詢問",
   "panelChangeCrewGrouping": "船員動畫如何分組船員",
@@ -103,6 +104,7 @@
     "other": "從 {place} 讀取自 {time} 起一直失敗，已連續 {count} 次。"
   },
   "panelFailingStillShows": "面板仍顯示它上次讀取的內容。",
+  "panelHeaderSearchTasks": "搜尋任務",
   "panelHide": "隱藏",
   "panelIntegrationAskAgain": "再問一次",
   "panelIntegrationAsking": "這個面板要求在 {place} 上{action}。它的核准卡片已顯示。",
@@ -157,5 +159,14 @@
   "panelSettingsUsage": "用量",
   "panelStillWorking": "仍在處理中",
   "panelStoppedLine": "這個面板停止繪製了。",
-  "panelUnresponsiveLine": "這個面板停止回應了。"
+  "panelTitleActivity": "動態",
+  "panelTitleAutomation": "自動化",
+  "panelTitleBatches": "批次",
+  "panelTitleKnowledge": "知識",
+  "panelTitleTasks": "任務",
+  "panelUnresponsiveLine": "這個面板停止回應了。",
+  "panelViewCaptainMessages": "你傳給大副的訊息",
+  "panelViewCardAnswers": "你在卡片上的回答",
+  "panelViewCardThreads": "你卡片下的討論串",
+  "panelViewCards": "你的卡片和你在上面的選擇"
 }

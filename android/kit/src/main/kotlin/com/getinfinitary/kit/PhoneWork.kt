@@ -136,6 +136,8 @@ data class PhoneTask(
     val moves: Map<String, PhoneMove>? = null,
     val outcomeSummary: String? = null,
     val waitingCardId: String? = null,
+    /** Its plan card away for its critique (the Mac's `awayCardId`): off the stack, though opening the task brings it forward now. */
+    val awayCardId: String? = null,
     val answerNoteId: String? = null,
     val answerSince: Double? = null,
     val assignee: String? = null,
@@ -278,9 +280,12 @@ data class PhoneTask(
          * it waits on, absent when the host names no one.
          */
         val review: Review?,
+        /** A plan's critique runs while its card waits off the stack for it (the Mac's `critique`), with its model once known. */
+        val critique: Critique? = null,
     ) {
         data class Hold(val `class`: String?)
         data class Review(val state: String, val who: String?)
+        data class Critique(val model: String?)
 
         companion object {
             fun read(value: JsonElement): WorkPosture {
@@ -289,6 +294,7 @@ data class PhoneTask(
                     f.string("state"), f.string("reason"), f.stringOr("batch"), f.stringOr("atProvider"), f.boolOr("crashHeld"),
                     f.objOr("hold") { Hold(PhoneFields.of(it).stringOr("class")) }, f.boolOr("maintainers"), f.stringOr("putOff"),
                     f.stringOr("outside"), f.objOr("review") { val r = PhoneFields.of(it); Review(r.string("state"), r.stringOr("who")) },
+                    f.objOr("critique") { Critique(PhoneFields.of(it).stringOr("model")) },
                 )
             }
         }
@@ -406,13 +412,43 @@ data class PhoneTask(
     data class RequiredAction(val state: String?, val result: String?, val wayBack: WayBack? = null)
 
     data class Place(
-        val where: String,
-        val name: String?,
+        /** `where` and `name` in the Mac's own English, which no screen shows while the facts word them. */
+        val savedWhere: String,
+        val savedName: String?,
         val reach: String?,
         val noNewWork: Boolean?,
         /** Its computer is being updated (the Mac's `TaskPlace.updating`): it reads updating, never out of reach. */
         val updating: Boolean?,
-    )
+        /** The same two as facts; absent from an older Mac. */
+        val said: Said?,
+    ) {
+        data class Said(val name: PhoneSaid.Fill, val where: PhoneSaid)
+
+        /**
+         * Where the task runs and that computer's name in the app's language, as the Mac's `wordedTaskPlace` words them,
+         * or as the Mac wrote them when it sent no facts or this catalog cannot word one.
+         */
+        val where: String get() = said?.where?.let(PhoneWords::word) ?: savedWhere
+        val name: String?
+            get() = when (val fact = said?.name) {
+                is PhoneSaid.Fill.words -> fact.words
+                is PhoneSaid.Fill.part -> PhoneWords.word(fact.part) ?: savedName
+                else -> savedName
+            }
+
+        /** What the scene keys a computer an older home named only by its place with: no language changes it. */
+        val key: String get() = savedName ?: savedWhere
+
+        companion object {
+            fun read(value: JsonElement): Place {
+                val f = PhoneFields.of(value)
+                val said = runCatching {
+                    f.objOr("said") { val s = PhoneFields.of(it); Said(s.obj("name", PhoneSaid.Fill::read), s.obj("where", PhoneSaid::read)) }
+                }.getOrNull()
+                return Place(f.string("where"), f.stringOr("name"), f.stringOr("reach"), f.boolOr("noNewWork"), f.boolOr("updating"), said)
+            }
+        }
+    }
 
     data class Intent(val userWords: String)
 
@@ -595,6 +631,7 @@ data class PhoneTask(
                 moves = f.mapOr("moves", PhoneMove::read),
                 outcomeSummary = f.stringOr("outcomeSummary"),
                 waitingCardId = f.stringOr("waitingCardId"),
+                awayCardId = f.stringOr("awayCardId"),
                 answerNoteId = f.stringOr("answerNoteId"),
                 answerSince = f.doubleOr("answerSince"),
                 assignee = f.stringOr("assignee"),
@@ -608,10 +645,7 @@ data class PhoneTask(
                 },
                 intent = f.objOr("intent") { Intent(PhoneFields.of(it).string("userWords")) },
                 plan = f.objOr("plan", Plan::read),
-                place = f.objOr("place") {
-                    val p = PhoneFields.of(it)
-                    Place(p.string("where"), p.stringOr("name"), p.stringOr("reach"), p.boolOr("noNewWork"), p.boolOr("updating"))
-                },
+                place = f.objOr("place", Place::read),
                 blockedBy = f.list("blockedBy", PhoneFields::readString),
                 closedReason = f.stringOr("closedReason"),
                 flags = f.objOr("flags") { val g = PhoneFields.of(it); Flags(g.bool("blocked"), g.bool("held"), g.boolOr("needsYou")) },
@@ -674,7 +708,7 @@ data class PhoneTask(
 sealed interface PhoneRowOpening {
     /** This card, on Home. */
     data class card(val id: String) : PhoneRowOpening
-    /** The card of a required step put off, which the Mac's `show-card` move puts up again. */
+    /** The card of a required step put off, or a plan card away for its critique, which the Mac's `show-card` move puts up again. */
     data object showCard : PhoneRowOpening
     data object record : PhoneRowOpening
 }
@@ -907,6 +941,8 @@ data class PhoneBoard(
             if (waiting == null && task.status == "open" && canChange && (step == "ready" || step == "deferred")) {
                 return PhoneRowOpening.showCard
             }
+            // A plan card away for its critique comes forward through the same move, as the Mac's row brings it.
+            if (waiting == null && canChange && task.awayCardId != null) return PhoneRowOpening.showCard
             fun created(card: PhoneCard): Double = card.value["createdAt"].numeric ?: 0.0
             var newest: PhoneCard? = null
             for (card in stack) {

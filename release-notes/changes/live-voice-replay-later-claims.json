@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "live-voice-replay-later-claims",
+      "reason": "Internal: the call replay, a script run by hand to measure voice models, stops listing a voice's promise about later, such as \"I’ll say when it’s moved.\", as a claim that the work is done; nothing in the app changes."
+    }
+  ]
+}

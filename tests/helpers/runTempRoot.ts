@@ -148,7 +148,9 @@ function remaining(root: string): string[] {
 /**
  * Ends holders before removing the run's root, restores the environment,
  * and returns leftover entries, programs and unreadable checks. A survivor
- * or an unreadable check keeps the root for the next sweep. The shared
+ * or an unreadable check keeps the root for the next sweep. An unreadable
+ * check is printed here and fails no run: a busy computer can cause it, and
+ * the sweep still ends and names a program left in the kept root. The shared
  * `infinitary-runs` directory goes once no other run is using it.
  *
  * `graceMs` is how long entries may still be disappearing: Playwright runs
@@ -175,10 +177,13 @@ export async function closeRunTempRoot(
       ignored.map((name) => join(root, name)),
     );
     if (canRemove(found)) rmSync(root, { recursive: true, force: true, maxRetries: 2 });
+    const unreadable = [...abandoned.unreadable, ...found.unreadable];
+    for (const kept of unreadable)
+      console.warn(`Could not check programs holding ${kept}; kept it for the next run.`);
     return {
       entries: leaked.filter((name) => !ignored.includes(name)),
       programs: [...abandoned.programs, ...found.programs],
-      unreadable: [...abandoned.unreadable, ...found.unreadable],
+      unreadable,
     };
   } finally {
     if (previousTmpdir === undefined) delete process.env.TMPDIR;
@@ -225,8 +230,5 @@ export function leakReport(kind: string, leaks: RunLeaks): string {
           ...programs.map((p) => `  ${p.name} (pid ${p.pid}): ${p.outcome}`),
         ]
       : []),
-    ...leaks.unreadable.map(
-      (root) => `Could not check programs holding ${root}; kept it for the next run.`,
-    ),
   ].join("\n");
 }

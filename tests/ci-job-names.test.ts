@@ -292,6 +292,19 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       needs: { fill: { result: "failure" } },
     },
   })),
+  // The check images' fill (check-images.yml, docs/linux-packages.md "The images"): a push that changes what a check
+  // installs, its daily run and a request.
+  ...(
+    [
+      ["Main push", "push"],
+      ["Daily", "schedule"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "check-images.yml",
+    trigger,
+    scenario: { github: { event_name } },
+  })),
   {
     file: "android.yml",
     trigger: "Manual request",
@@ -428,6 +441,17 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
     file: "claude-managed-tier.yml",
     trigger: "Manual request",
     scenario: { github: { event_name: "workflow_dispatch" } },
+  },
+  // The Linux Secrets VM probe runs both before and after a change enters a batch.
+  {
+    file: "linux-secrets.yml",
+    trigger: "Branch push",
+    scenario: { github: { event_name: "push" } },
+  },
+  {
+    file: "linux-secrets.yml",
+    trigger: "Pull request",
+    scenario: { github: { event_name: "pull_request" } },
   },
   // INF-3759's plan, pieces 2 and 3: a pushed task branch runs a pull
   // request's one job, named for the push.
@@ -664,6 +688,24 @@ const SCENARIOS: { file: string; trigger: string; scenario: Scenario }[] = [
       github: { event_name: "issue_comment", event: { comment: { user: { login: "someone" } } } },
     },
   },
+  // The intake shadow (intake-shadow.yml, docs/public-ci.md "Intake"): a new
+  // issue, a new comment, its 30-minute timer and a run started by hand, each
+  // with one listed batch so the batch jobs are named too.
+  ...(
+    [
+      ["New issue", "issues"],
+      ["New comment", "issue_comment"],
+      ["Every 30 minutes", "schedule"],
+      ["Manual request", "workflow_dispatch"],
+    ] as const
+  ).map(([trigger, event_name]) => ({
+    file: "intake-shadow.yml",
+    trigger,
+    scenario: {
+      github: { event_name },
+      needs: { list: { ...pass, outputs: { batches: '[{"index":1,"items":"330,350"}]' } } },
+    },
+  })),
   // The waiting-on-author timer (waiting-on-author.yml, docs/public-ci.md
   // "Intake"): its daily run, and a run started by hand.
   {

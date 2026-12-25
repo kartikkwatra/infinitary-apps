@@ -9,7 +9,7 @@ import {
 import type { FileViewCommand, FileViewToFrame } from "@shared/fileViewerBridge";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { FRAME_ALLOW, FRAME_SANDBOX } from "@shared/plugins/containment";
+import { FRAME_ALLOW_WITH_SOUND, FRAME_SANDBOX } from "@shared/plugins/containment";
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SAVE_PICTURE_EVENT } from "../design/cards/PictureViewer";
@@ -385,7 +385,7 @@ export function FileViewer({
             data-file-view-frame={view.kind}
             src={view.url}
             sandbox={FRAME_SANDBOX}
-            allow={FRAME_ALLOW}
+            allow={FRAME_ALLOW_WITH_SOUND}
             title={name}
             // The window's chrome holds the keys; the frame takes focus only on the captain's click.
             tabIndex={-1}

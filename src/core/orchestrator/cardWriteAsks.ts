@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { type IntegrationApprovalChoice, NOT_ALLOWED_WHY } from "@shared/integrations";
 import { allowanceCovers, type IntegrationAllowance } from "@shared/writeAsk";
 import { type IntegrationAskTaken, NOT_NOW_WHY, withRan } from "../integrations";
@@ -9,7 +10,7 @@ import {
   listedOn,
   waitingIntegrationAsks,
   writeAnsweredFacts,
-  writeSentLine,
+  writeSentSaid,
 } from "./integrationAsks";
 
 /**
@@ -35,7 +36,7 @@ export class CardWriteAsks {
       const still = this.core.options.tasks.get(taskId);
       if (!still || TaskService.isClosed(still)) return;
       if (sent.ask)
-        this.core.options.tasks.note(taskId, writeSentLine(sent), {
+        this.core.options.tasks.note(taskId, writeSentSaid(sent), {
           news: false,
           feed: true,
           actor: "host",
@@ -169,7 +170,7 @@ export class CardWriteAsks {
     const named = new Set<string>();
     for (const { sent } of outcomes) {
       if (!sent.ask) continue;
-      this.core.options.tasks.note(taskId, writeSentLine(sent), {
+      this.core.options.tasks.note(taskId, writeSentSaid(sent), {
         news: false,
         feed: true,
         actor: "host",
@@ -186,7 +187,11 @@ export class CardWriteAsks {
         named.add(allowed);
         this.core.options.tasks.note(
           taskId,
-          `The captain allowed ${sent.ask.action} on ${sent.place} for the rest of this task, for ${sent.allowance.words}.`,
+          said("recordNoteMergeWriteAllowedRest", {
+            action: sent.ask.action,
+            place: sent.place,
+            words: sent.allowance.words,
+          }),
           { news: false, feed: true, actor: "host" },
         );
       }

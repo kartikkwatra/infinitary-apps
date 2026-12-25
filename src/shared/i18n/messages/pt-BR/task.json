@@ -17,8 +17,119 @@
   "taskBrowserStoppedIdle": "parou após 30 minutos sem uso",
   "taskBrowserStoppedQuit": "parou quando o Infinitary foi fechado",
   "taskBrowserStoppedTaskClosed": "parou quando a tarefa foi encerrada",
+  "taskCaptainPartActivity": "Seu imediato levou a pergunta desta tarefa a você em um cartão: só você pode respondê-la.",
+  "taskChecksAllowedToFail": "pode falhar",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "one": "{count} pode falhar",
+    "many": "{count} podem falhar",
+    "other": "{count} podem falhar"
+  },
+  "taskChecksCancelled": "cancelada",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "one": "{count} cancelada",
+    "many": "{count} canceladas",
+    "other": "{count} canceladas"
+  },
+  "taskChecksCannotReadAll": "não é possível ler todas as verificações",
+  "taskChecksConflict": "não combina com trabalho mais recente",
+  "taskChecksDidNotStart": "não iniciou",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "one": "{count} não iniciou",
+    "many": "{count} não iniciaram",
+    "other": "{count} não iniciaram"
+  },
+  "taskChecksError": "com erro",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "one": "{count} com erro",
+    "many": "{count} com erro",
+    "other": "{count} com erro"
+  },
+  "taskChecksFailed": "com falha",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "one": "{count} com falha",
+    "many": "{count} com falha",
+    "other": "{count} com falha"
+  },
+  "taskChecksIncomplete": "leitura incompleta",
+  "taskChecksNeedsDecision": "precisa de uma decisão",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "one": "{count} precisa de uma decisão",
+    "many": "{count} precisam de uma decisão",
+    "other": "{count} precisam de uma decisão"
+  },
+  "taskChecksNeutral": "neutra",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "one": "{count} neutra",
+    "many": "{count} neutras",
+    "other": "{count} neutras"
+  },
+  "taskChecksNone": "sem verificações",
+  "taskChecksNoneReported": "nenhuma relatada",
+  "taskChecksOutOfDate": "desatualizada",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "one": "{count} desatualizada",
+    "many": "{count} desatualizadas",
+    "other": "{count} desatualizadas"
+  },
+  "taskChecksPassed": "aprovada",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "one": "{count} aprovada",
+    "many": "{count} aprovadas",
+    "other": "{count} aprovadas"
+  },
   "taskChecksRequiredNotReported": "obrigatória, não relatada",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "one": "{count} obrigatória, não relatada",
+    "many": "{count} obrigatórias, não relatadas",
+    "other": "{count} obrigatórias, não relatadas"
+  },
+  "taskChecksRunning": "em execução",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "one": "{count} em execução",
+    "many": "{count} em execução",
+    "other": "{count} em execução"
+  },
+  "taskChecksSkipped": "pulada",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "one": "{count} pulada",
+    "many": "{count} puladas",
+    "other": "{count} puladas"
+  },
+  "taskChecksTimedOut": "com tempo esgotado",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "one": "{count} com tempo esgotado",
+    "many": "{count} com tempo esgotado",
+    "other": "{count} com tempo esgotado"
+  },
+  "taskChecksUnreadable": "não é possível ler todas as verificações: {problem}",
   "taskChecksWaitingForBatch": "aguardando seu lote",
+  "taskChecksWaitingInQueue": "aguardando na fila do seu CI",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "one": "{count} aguardando na fila do seu CI",
+    "many": "{count} aguardando na fila do seu CI",
+    "other": "{count} aguardando na fila do seu CI"
+  },
+  "taskChecksWaitingToStart": "aguardando início",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "one": "{count} aguardando início",
+    "many": "{count} aguardando início",
+    "other": "{count} aguardando início"
+  },
   "taskFilesListen": "Ouvir",
   "taskFilesNone": "Nenhum cartão desta tarefa tem ainda um arquivo, imagem, gravação ou clipe de som.",
   "taskFilesOpenPicture": "Abrir imagem: {alt}",
@@ -67,6 +178,7 @@
   "taskMoveCrashHeld": "O app parou de forma inesperada duas vezes durante a vez dela, então seu imediato escolhe como ela continua.",
   "taskMoveWithFirstmate": "Está com seu imediato.",
   "taskNextMoveCrewStopped": "O tripulante dela a parou há {ago} e a moveu para o Backlog: {why}. Ela aguarda: {until}, e nada volta para revisão até ela começar.",
+  "taskNextMoveFirstmateSilent": "Seu imediato foi avisado duas vezes e não respondeu.",
   "taskNextMoveReviewStopped": "A revisão {review} a parou há {ago} e a moveu para o Backlog: {why}. Ela aguarda: {until}, e nada volta para revisão até ela começar.",
   "taskNoteReworkHeld": "Segurei o cartão de mesclagem “{title}” até as verificações da nova versão terminarem.",
   "taskNoteSameFiles": "{head} tem os mesmos arquivos que {reviewed}, então a revisão e a prova daquela versão o cobrem.",
@@ -81,6 +193,8 @@
   "taskPostureChangesRequested": "Mudanças pedidas por {who}",
   "taskPostureChangesRequestedUnnamed": "Mudanças solicitadas",
   "taskPostureCrashHeld": "O app parou de forma inesperada duas vezes durante a vez dela",
+  "taskPostureCritique": "Crítica em andamento no {model}",
+  "taskPostureCritiqueStarting": "Crítica começando",
   "taskPostureMaintainers": "Aguardando os mantenedores",
   "taskPosturePutOffDate": "Adiado até um horário definido",
   "taskPosturePutOffEvent": "Adiado até um evento de {source}",

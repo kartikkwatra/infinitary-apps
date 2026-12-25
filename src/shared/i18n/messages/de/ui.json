@@ -121,13 +121,13 @@
   "uiTaskFactsDifficulty": "Schwierigkeit",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
-    "one": "{count} erledigt",
-    "other": "{count} erledigt"
+    "one": "{count} fertig",
+    "other": "{count} fertig"
   },
   "uiTaskFactsFoldedMore": {
     "plural": "count",
-    "one": "{count} weiterer",
-    "other": "{count} weitere"
+    "one": "noch {count}",
+    "other": "noch {count}"
   },
   "uiTaskFactsModel": "Modell",
   "uiTaskFactsNow": "Jetzt",

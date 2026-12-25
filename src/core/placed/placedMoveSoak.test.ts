@@ -383,6 +383,18 @@ it("moves two tasks back and forth without losing their current copy or conversa
             text: "I finished on my old copy.",
           }),
         ).rejects.toThrow(NO_PLACED_TASK);
+      } else if (home.tasks.placement.stayOf(task).stay > 2) {
+        // Back on that computer, a report of its stay there before is refused by its number.
+        const { stay } = home.tasks.placement.stayOf(task);
+        await expect(
+          home.placed.answer(at.deviceId, "inf:work:report", {
+            task,
+            callId: `stale-${index}`,
+            stay: stay - 2,
+            text: "I finished on my old copy.",
+          }),
+          context(),
+        ).rejects.toThrow(`Refused: this is stay ${stay - 2} of task ${task}, which ended`);
       }
     } finally {
       retire.mockRestore();

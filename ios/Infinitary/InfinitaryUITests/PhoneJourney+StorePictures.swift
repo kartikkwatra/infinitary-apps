@@ -118,6 +118,7 @@ extension PhoneJourney {
 
     /// The shown card's body has drawn its words, so its picture never catches a body still loading.
     private func bodyShows(_ words: String) {
+        waitForShownBodyRevealed()
         let text = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         XCTAssertTrue(text.waitForPresence(timeout: 30), app.debugDescription)
     }
@@ -125,6 +126,5 @@ extension PhoneJourney {
     /// The screen holds still around `element` before its picture, so no picture catches a view moving in.
     private func still(_ element: XCUIElement) async throws {
         waitForSteadyTarget(element)
-        try await Task.sleep(for: .seconds(2))
     }
 }

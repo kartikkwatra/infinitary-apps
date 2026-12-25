@@ -23,18 +23,18 @@ name: ci
 # the phone app
 # skips the build and the critical path (scripts/pr-paths.ts). The swept
 # batch runs everything before a change reaches main (docs/testing.md, "What
-# a pull request runs"). Edited unit files run three total rounds locally,
-# never in extra PR repeat jobs, and once more here beside the tests that read
-# a changed file. Full unit, integration and probe sweeps run here only on
+# a pull request runs"). Edited test files run their three rounds here, among
+# the tests a change reaches, never in repeat jobs of their own. Full unit, integration and probe sweeps run here only on
 # request, never on PRs.
 # A change here is a pushed task branch with no pull request of its own
 # (docs/forge.md, "Batches of your own"), so each push of a task's branch,
 # named inf/* by the naming runbook's words or fm/task-* from before, starts
 # these jobs, measured from the commit the branch left main at. A branch built
-# on a batch's version, as a held batch's repair is, skips every step after
-# finding that version and passes in about a minute: the batch's own run
-# checks it with every change beside it once it joins, the release notes
-# included (docs/testing.md, "A pushed branch"). A pull request runs the same
+# on a batch's version, as a held batch's repair is, runs only the code
+# checks' install and pnpm check after finding that version, measured from
+# it, and skips every other step: the batch's own run checks it with every
+# change beside it once it joins, the release notes included (docs/testing.md,
+# "A pushed branch"). A pull request runs the same
 # jobs on its merge commit: another person's, or a task's own from before it.
 # A batch pull request skips them, since batch-pull-request.yml runs the swept
 # batch on that version.
@@ -65,7 +65,7 @@ name: ci
 # routing, keeps a contributor off the project's machines.
 
 on:
-  # Linux-only branch validation; edited unit-file rounds belong locally.
+  # Linux-only branch validation.
   workflow_dispatch:
     inputs:
       sweep:
@@ -80,6 +80,15 @@ on:
         required: false
         type: boolean
         default: false
+      # A branch pushed before the branch check ran three rounds needs no new
+      # push: this runs them on its version, from this run's own scripts, and
+      # marks that version with the result (docs/testing/edited-tests.md,
+      # "Edited tests of a version already pushed").
+      edited_rounds:
+        description: Run only the edited tests' three rounds, and the probes reached, of this full commit, and mark that commit
+        required: false
+        type: string
+        default: ""
   # Each push of a task's branch; the app's own batch branches
   # (infinitary-batch/*), check-only branches (tmp/**) and main start nothing
   # here (docs/testing.md, "A diagnostic branch").
@@ -96,20 +105,28 @@ permissions:
   actions: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # A request for one version's rounds never cancels another version's.
+  group: ci-${{ github.ref }}${{ inputs.edited_rounds && format('-rounds-{0}', inputs.edited_rounds) }}
   cancel-in-progress: true
 
 # The branch check's four jobs run on every pushed task branch and pull
-# request, including release notes, and each stops after its base step on a
-# branch built on a batch's or a practice version. A request runs the code
+# request, including release notes, and on a branch built on a batch's or a
+# practice version each stops after its base step, except that the code
+# checks still install and run pnpm check. A request runs the code
 # checks and the build; one that names branch_check runs the branch check as a
 # push of its branch does, and is what a diagnostic branch asks for when it
 # needs it.
 # Full sweeps run only on a request: a push and a pull request name no
 # sweep, so those jobs skip at the job boundary.
-# Each test step ends at 30 minutes (INF-1083, the captain's choice for unit
+# Each test step has a time limit (INF-1083, the captain's choice for unit
 # tests): a stuck test or wait ends sooner, by its own cap of at most 10
-# minutes (docs/test-cohorts.md, "Budgets"), and these steps take about two.
+# minutes (docs/test-cohorts.md, "Budgets"). The branch check's browser step
+# ends at 30 minutes, and the tests a change reaches at 60, since the slowest
+# test file alone holds 12 measured minutes and an edited one runs three
+# times. The sweep's steps run what the swept batch's Linux test groups
+# run, on the same hosted machines, so they end at that check's 60 minutes:
+# the batch's own groups took up to 24 minutes there (INF-11196), too close
+# to 30 for a suite that keeps growing.
 jobs:
   # Each job's name leads with what started it (scripts/ci-job-names.mjs).
   # Each of the four skips a batch pull request: the exact pull requests
@@ -119,7 +136,7 @@ jobs:
   # only reached-tests-wide-parts waits, for the code checks' count of the
   # parts past the ones that start at once.
   code-checks:
-    if: ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
+    if: ${{ !inputs.edited_rounds && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Code checks (Linux)' || github.event_name == 'push' && 'Branch push · Code checks (Linux)' || 'Manual request · Code checks (Linux)' }}
     # An outside contributor's pull request takes hosted Ubuntu before any variable.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
@@ -145,7 +162,10 @@ jobs:
       # 27 to 41 seconds and this fetch 16. actions/checkout fetches every
       # branch or a shallow history and takes no list of refs, and deepening
       # its shallow checkout took 28 seconds, so this step fetches once with
-      # plain git. Each job of the branch check runs this same step.
+      # plain git. The fetch leaves out file contents (blob:none), as the
+      # batch's path readers do, so its time stays flat as main grows; a step
+      # that reads an older file at the change's base downloads it when read.
+      # Each job of the branch check runs this same step.
       - &branch-checkout
         name: Check out the branch with main, the batches and the release tags
         if: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' && inputs.branch_check }}
@@ -164,7 +184,7 @@ jobs:
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
           # Three tries, as actions/checkout makes, for a fetch the network drops.
           for try in 1 2 3; do
-            if git -c protocol.version=2 fetch --no-tags --no-recurse-submodules origin "$GITHUB_SHA" \
+            if git -c protocol.version=2 fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$GITHUB_SHA" \
               '+refs/heads/main:refs/remotes/origin/main' \
               '+refs/heads/infinitary-batch/*:refs/remotes/origin/infinitary-batch/*' \
               '+refs/tags/v*:refs/tags/v*'; then
@@ -173,8 +193,10 @@ jobs:
             [ "$try" = 3 ] && exit 1
             sleep $((try * 10))
           done
-          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          # The checkout downloads the pushed commit's files, which the
+          # blobless fetch left behind, so it keeps the token for that read.
           git checkout -q --force -B "$GITHUB_REF_NAME" "$GITHUB_SHA"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
       # Where the change starts, for the notes and phone flag steps here, and
       # the paths, reader and critical-path steps of the other two jobs, which
       # each find it the same way: the base parent of a pull request's merge
@@ -185,26 +207,31 @@ jobs:
       # including an earlier version the batch's runs name after the batch
       # moved on, or a practice version the batch line told it to rebuild on
       # (INF-8389), and names it as the step's `batch` output. Every later
-      # step skips on it, so the check passes in about a minute: the batch's
-      # own run checks the branch with every change beside it once it joins,
+      # step but the code checks' setup, install and pnpm check skips on it:
+      # the batch's own run checks the branch with every change beside it once it joins,
       # its release notes and phone contract flag included (batch-checks.yml's
       # notes job; docs/testing.md, "A pushed branch"). A branch that also
       # carries another branch's pushed commits over that version, a new
       # change started on another change's approved version, names no `batch`
-      # and runs every step, measured from the version. The branch checkout
-      # fetches every batch branch; a pull request's fetches none and asks for
-      # no earlier or practice version, so it never skips. Plain git and the
-      # runner's Python, so it runs before anything is set up.
+      # and runs every step, measured from the version, except the size
+      # headroom, which this job alone asks a nearer base for. The branch
+      # checkout fetches every batch branch; a pull request's fetches none and
+      # asks for no earlier or practice version, so it never skips. Plain git
+      # and the runner's Python, so it runs before anything is set up.
       - name: Find the change's base
         id: base
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) }}
         uses: ./.github/actions/change-base
         with:
           from: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
+          size-headroom: true
+      # On a branch built on a batch's version the setup, the install and
+      # pnpm check still run, measured from that version, and every other
+      # step after the base step skips: a held batch's fix that broke the
+      # raw-words ledger passed this check and held the rebuilt batch again,
+      # 15.8 minutes later (INF-16542's fix 5).
       - uses: ./.github/actions/pnpm
-        if: ${{ steps.base.outputs.batch == '' }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        if: ${{ steps.base.outputs.batch == '' }}
         with:
           node-version: 24
           cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
@@ -223,10 +250,12 @@ jobs:
       # A change may not grow a code file past the size check's warning line,
       # or further past it, so two changes cannot together pass the ceiling
       # in a merge batch (docs/testing.md, "The size check's headroom").
-      # Plain Node, no install.
+      # Measured from SIZE_BASE, so a change started on another change's
+      # version answers only for its own lines (INF-17455). Plain Node, no
+      # install.
       - name: Size headroom
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
-        run: node scripts/file-sizes.ts --headroom --base "$CHANGE_BASE"
+        run: node scripts/file-sizes.ts --headroom --base "$SIZE_BASE"
       # A change that moves the contract's major or view floor is flagged
       # with the phone build the next alpha waits for (docs/testing.md, "What
       # a task branch requests"; INF-4500). Plain Node, never fails.
@@ -234,11 +263,8 @@ jobs:
         if: ${{ (github.event_name != 'workflow_dispatch' || inputs.branch_check) && steps.base.outputs.batch == '' }}
         run: node scripts/phone-contract-flag.ts --base "$CHANGE_BASE"
       - uses: ./.github/actions/node-headers
-        if: ${{ steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/electron-download
-        if: ${{ steps.base.outputs.batch == '' }}
       - run: pnpm install --frozen-lockfile
-        if: ${{ steps.base.outputs.batch == '' }}
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
@@ -259,8 +285,8 @@ jobs:
       - run: pnpm typecheck
         if: ${{ steps.base.outputs.batch == '' }}
       - run: pnpm check
-        if: ${{ steps.base.outputs.batch == '' }}
-      # The catalog, Keyboard page and docs site languages checks again, on
+      # The catalog, Keyboard page, docs site languages and review records
+      # checks again, on
       # the branch merged onto main's current version, as the batch will
       # read them, so a language main gained after the branch left it fails
       # here rather than holding the batch (INF-10199's velocity review, the
@@ -294,9 +320,9 @@ jobs:
         if: ${{ steps.tailscale-paths.outputs.run == 'true' }}
         run: (cd tailscale-helper && GOTOOLCHAIN=auto go test -v -tags ts_omit_logtail -count=1 ./...) && node scripts/generate-tailscale-licenses.ts --check
       # The adherence lint caught nothing on 372 pull request runs (INF-2915's
-      # plan), so it runs on a request, as main's check does, and before each
-      # push in pnpm check:changed, never on a pull request, a pushed branch
-      # or a request for the branch check.
+      # plan), and its rules only warn, so it never fails a check: it runs on
+      # a request, as main's check does, never on a pull request, a pushed
+      # branch or a request for the branch check.
       - run: pnpm lint:adherence
         if: ${{ github.event_name == 'workflow_dispatch' && !inputs.branch_check }}
 
@@ -340,15 +366,23 @@ jobs:
         if: ${{ steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/linux-test-tools
         if: ${{ steps.base.outputs.batch == '' }}
-      # Each edited test file, and the unedited unit, integration and
-      # browser tests that import or read each changed file, run once here
-      # (scripts/unit-reach.ts directUnitReach), so a break the crewmate's
-      # Mac rounds did not see fails the pull request, not the merge batch or
-      # main's full check (INF-2478, INF-2999; INF-3690's gap 3 for edited
-      # files, whose three rounds stay local). A probe, an unedited
-      # Mac-listed reader, or a browser file when browser-tests runs every
-      # one, is listed with the run that owns it, and a selected file that
-      # did not run fails it. A selection wider than 100 files runs as
+      # The swept batch's test checkout holds no origin/main (batch-checks.yml,
+      # fetch-depth 1), so a test that reads it passes here and fails there
+      # (INF-15728). The change's base is found and the tests are chosen from
+      # its commit, so nothing after this needs the ref.
+      - name: Hide main's ref from the tests
+        if: ${{ steps.base.outputs.batch == '' }}
+        run: git update-ref -d refs/remotes/origin/main
+      # Each edited test file runs three rounds here with no retries, ending
+      # at the first failed one (INF-17739, the captain's pick "Repeat on
+      # GitHub"), and the unedited unit, integration and browser tests that
+      # import or read each changed file run once (scripts/unit-reach.ts
+      # directUnitReach), so a break fails here, not in the merge batch or
+      # main's full check (INF-2478, INF-2999). An unedited
+      # Mac-listed reader, or an unedited browser file when browser-tests runs
+      # every one, is listed with the run that owns it, and a selected file
+      # that did not run, or an edited one none of whose cases ran for no
+      # listed reason, fails it. A selection wider than 100 files runs as
       # several Vitest runs one after another, each with fresh workers, so an
       # in-memory worker's memory stays inside this runner's (INF-4163).
       # A selection holding more measured time than one part runs here only
@@ -357,7 +391,7 @@ jobs:
       - name: Unit, integration and browser tests that read a changed file
         if: ${{ steps.base.outputs.batch == '' }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --part 1 --run
-        timeout-minutes: 30
+        timeout-minutes: 60
 
   # The browser layer (docs/testing.md, "The browser layer"): every browser
   # file, in three groups on three machines, when the version touches the
@@ -495,13 +529,20 @@ jobs:
         if: ${{ steps.count.outputs.run == 'true' }}
       - uses: ./.github/actions/linux-test-tools
         if: ${{ steps.count.outputs.run == 'true' }}
+      # The swept batch's test checkout holds no origin/main (batch-checks.yml,
+      # fetch-depth 1), so a test that reads it passes here and fails there
+      # (INF-15728). The change's base is found and the tests are chosen from
+      # its commit, so nothing after this needs the ref.
+      - name: Hide main's ref from the tests
+        if: ${{ steps.count.outputs.run == 'true' }}
+        run: git update-ref -d refs/remotes/origin/main
       # reached-tests's step, on this machine's part.
       - name: Unit, integration and browser tests that read a changed file
         if: ${{ steps.count.outputs.run == 'true' }}
         env:
           PART: ${{ matrix.part }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --part "$PART" --run
-        timeout-minutes: 30
+        timeout-minutes: 60
 
   # The parts past REACH_PARTS_AT_ONCE of the tests a change reaches, when
   # the code checks counted more (INF-5493), one machine per part. Each runs
@@ -551,18 +592,172 @@ jobs:
         if: ${{ steps.base.outputs.batch == '' }}
       - uses: ./.github/actions/linux-test-tools
         if: ${{ steps.base.outputs.batch == '' }}
+      # The swept batch's test checkout holds no origin/main (batch-checks.yml,
+      # fetch-depth 1), so a test that reads it passes here and fails there
+      # (INF-15728). The change's base is found and the tests are chosen from
+      # its commit, so nothing after this needs the ref.
+      - name: Hide main's ref from the tests
+        if: ${{ steps.base.outputs.batch == '' }}
+        run: git update-ref -d refs/remotes/origin/main
       # reached-tests's step, on this machine's part.
       - name: Unit, integration and browser tests that read a changed file
         if: ${{ steps.base.outputs.batch == '' }}
         env:
           PART: ${{ matrix.part }}/${{ matrix.parts }}
         run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --part "$PART" --run
-        timeout-minutes: 30
+        timeout-minutes: 60
+
+  # A request's `edited_rounds`: the three rounds of the test files one pushed
+  # version edits, and one of the probes it reaches, for a branch whose own
+  # branch check predates them. The
+  # version's tests, settings and packages run under this run's scripts, so
+  # the branch needs no rebase and keeps every check it already passed.
+  edited-rounds-list:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.edited_rounds != '' }}
+    name: Manual request · Count a version's edited test parts (Linux)
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      statuses: write
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
+    steps:
+      # The branch checkout's fetch, which says why, for two commits: this
+      # run's, whose scripts are copied out of the checkout so the version's
+      # tests never see them, and the version itself.
+      - &rounds-checkout
+        name: Check out the version, with this run's scripts beside it
+        env:
+          TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.edited_rounds }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=Not a full commit::edited_rounds takes the 40 characters of a pushed commit."
+            exit 1
+          fi
+          shopt -s dotglob
+          rm -rf -- ./* "$RUNNER_TEMP/rounds"
+          git init -q .
+          git remote add origin "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth"
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          for try in 1 2 3; do
+            if git -c protocol.version=2 fetch --no-tags --no-recurse-submodules --filter=blob:none origin "$GITHUB_SHA" "$VERSION" \
+              '+refs/heads/main:refs/remotes/origin/main' \
+              '+refs/tags/v*:refs/tags/v*'; then
+              break
+            fi
+            [ "$try" = 3 ] && exit 1
+            sleep $((try * 10))
+          done
+          git checkout -q --force --detach "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/rounds"
+          git archive HEAD scripts src tests/helpers .github/windows-tests | tar -x -C "$RUNNER_TEMP/rounds"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/rounds/node_modules"
+          git checkout -q --force --detach "$VERSION"
+          unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+          echo "CHANGE_BASE=$(git merge-base origin/main "$VERSION")" >> "$GITHUB_ENV"
+      - name: Mark the version's rounds as running
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          VERSION: ${{ inputs.edited_rounds }}
+        with:
+          retries: 3
+          script: |
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: process.env.VERSION,
+              state: 'pending',
+              context: 'Edited tests, three rounds',
+              description: `Run ${context.runId} is repeating the test files this version edits`,
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        # Scope Node headers to this install, never to Electron rebuilds.
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      - name: Count the parts of the edited test files
+        id: parts
+        run: node "$RUNNER_TEMP/rounds/scripts/unit-repeats.ts" --owed --root "$GITHUB_WORKSPACE" --base "$CHANGE_BASE" --all-parts
+
+  # One machine per part, as the tests a change reaches.
+  edited-rounds:
+    needs: edited-rounds-list
+    if: ${{ !cancelled() && needs.edited-rounds-list.outputs.parts != '' }}
+    name: ${{ format('Manual request · Edited tests, three rounds (Linux; part {0}/{1})', matrix.part, matrix.parts) }}
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.edited-rounds-list.outputs.parts) }}
+    steps:
+      - *rounds-checkout
+      - uses: ./.github/actions/pnpm
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+      - uses: ./.github/actions/node-headers
+      - uses: ./.github/actions/electron-download
+      - run: pnpm install --frozen-lockfile
+        # Scope Node headers to this install, never to Electron rebuilds.
+        env:
+          NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
+      # As reached-tests installs them.
+      - uses: ./.github/actions/browser-chromium
+      - uses: ./.github/actions/linux-test-tools
+      - name: Hide main's ref from the tests
+        run: git update-ref -d refs/remotes/origin/main
+      - name: Edited test files, three rounds
+        env:
+          PART: ${{ matrix.part }}/${{ matrix.parts }}
+        run: node "$RUNNER_TEMP/rounds/scripts/unit-repeats.ts" --owed --root "$GITHUB_WORKSPACE" --base "$CHANGE_BASE" --part "$PART" --run
+        timeout-minutes: 60
+
+  # Settles the version's status whatever happened, so a cancelled or broken
+  # run never leaves it pending, nor passes it.
+  edited-rounds-mark:
+    needs: [edited-rounds-list, edited-rounds]
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.edited_rounds != '' }}
+    name: Manual request · Mark the version's edited tests
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        env:
+          VERSION: ${{ inputs.edited_rounds }}
+          PASSED: ${{ needs.edited-rounds-list.result == 'success' && (needs.edited-rounds.result == 'success' || needs.edited-rounds-list.outputs.parts == '') }}
+          PARTS: ${{ needs.edited-rounds-list.outputs.parts }}
+        with:
+          retries: 3
+          script: |
+            const passed = process.env.PASSED === 'true';
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: process.env.VERSION,
+              state: passed ? 'success' : 'failure',
+              context: 'Edited tests, three rounds',
+              description: !passed
+                ? `Run ${context.runId} did not pass every round`
+                : process.env.PARTS
+                  ? `Run ${context.runId} passed three rounds of each test file this version edits`
+                  : 'This version edits no test file and reaches no probe',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
 
   # The build and the critical path. A request builds; a change, and a
   # request that names branch_check, builds only when the paths step says so.
   build:
-    if: ${{ !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
+    if: ${{ !inputs.edited_rounds && !(github.event_name == 'pull_request' && startsWith(github.head_ref, 'infinitary-batch/') && github.event.pull_request.head.repo.full_name == github.repository && github.base_ref == github.event.repository.default_branch) }}
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Build and critical path (Linux)' || github.event_name == 'push' && 'Branch push · Build and critical path (Linux)' || inputs.branch_check && 'Manual request · Build and critical path (Linux)' || 'Manual request · Build (Linux)' }}
     # An outside contributor's pull request takes hosted Ubuntu before any variable.
     runs-on: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && 'ubuntu-24.04' || fromJSON(vars.LINUX_QUEUES || '{}').typecheck || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
@@ -695,6 +890,9 @@ jobs:
       # The choose-journeys action's placement, which journeys.yml runs in
       # place of its chooser.
       journeys-placement: ${{ steps.place.outputs.placement }}
+      # The Windows-only test files the change reaches, which windows-tests
+      # runs; empty when it reaches none.
+      windows-tests: ${{ steps.windows-tests.outputs.tests }}
     steps:
       # The code checks' two checkout steps, which say why.
       - *pull-request-checkout
@@ -727,6 +925,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/journey-status.ts branch --base "$CHANGE_BASE"
+      # The selected test files windows.yml's tests job runs, whose Windows
+      # cases skip on Linux, for windows-tests. Here, in the short job, so
+      # the Windows machine starts without waiting for the code checks.
+      - name: Windows-only tests the change reaches
+        id: windows-tests
+        if: ${{ steps.base.outputs.batch == '' }}
+        run: node scripts/unit-repeats.ts --reach --base "$CHANGE_BASE" --windows
       # journeys.yml's own chooser's steps, on the list above, with the inputs
       # the `journeys` job's call passes it.
       - id: place
@@ -769,6 +974,25 @@ jobs:
       change_base: ${{ needs.journeys-list.outputs.journeys-base }}
       placement: ${{ needs.journeys-list.outputs.journeys-placement }}
 
+  # The Windows-only tests the change reaches, through windows.yml's tests
+  # job alone, on the Windows the batch runs them on: their Windows cases
+  # skip in reached-tests, so bf9c0f3b05's break of
+  # readPolicy.registry.integration.test.ts passed its branch check and held
+  # its batch (INF-16142's fix 3). It builds no installer.
+  windows-tests:
+    needs: journeys-list
+    if: ${{ !cancelled() && needs.journeys-list.result == 'success' && needs.journeys-list.outputs.windows-tests != '' }}
+    name: ${{ github.event_name == 'push' && 'Branch push · Windows-only tests a change reaches' || 'Manual request · Windows-only tests a change reaches' }}
+    # The called workflow's asks, which GitHub refuses a call to fall short of.
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/windows.yml
+    with:
+      trigger: ${{ github.event_name == 'push' && 'Branch push' || 'Manual request' }}
+      ref: ${{ github.sha }}
+      tests: ${{ needs.journeys-list.outputs.windows-tests }}
+
   # Cancels the running journeys call when code-checks fails, by entering its
   # concurrency group with cancel-in-progress (as contributor-stop.yml cancels
   # a failed contributor run's calls).
@@ -792,7 +1016,7 @@ jobs:
   # holds the change, and the crewmate's repair pushes a new version. It reads
   # the status again first, so a covering request's success stays.
   hold-for-journeys:
-    needs: [code-checks, journeys-list, reached-tests, reached-tests-parts, reached-tests-wide-parts, browser-tests, build, journeys]
+    needs: [code-checks, journeys-list, reached-tests, reached-tests-parts, reached-tests-wide-parts, browser-tests, build, journeys, windows-tests]
     if: ${{ !cancelled() && needs.journeys-list.outputs.journeys != '' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}
     name: ${{ github.event_name == 'push' && 'Branch push · Hold for the journeys the change requests' || 'Manual request · Hold for the journeys the change requests' }}
     # Two API calls with no checkout, as journeys.yml's mark job.
@@ -825,10 +1049,18 @@ jobs:
               description: `Request journeys.yml for the ${process.env.JOURNEYS} journeys affected-journeys.ts --request lists at this version`,
             });
 
-  # The in-memory cohorts and the browser layer (docs/test-cohorts.md).
+  # The in-memory cohorts and the browser layer (docs/test-cohorts.md), in
+  # the swept batch's own groups (verify.yml's linux-tests; INF-11196): one
+  # hosted machine took more than an hour over them, so they run as three
+  # unit groups, balanced by measured time, and one browser group, each on a
+  # machine of its own. Each group reports even when another fails.
   unit-tests:
     if: github.event_name != 'pull_request' && inputs.sweep
-    name: Manual request · Unit tests (Linux)
+    name: ${{ format(matrix.shards > 1 && 'Manual request · {0} (Linux; group {1}/{2})' || 'Manual request · {0} (Linux)', matrix.tests, matrix.shard, matrix.shards) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON('[{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":1,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":2,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":3,"shards":3},{"tests":"Browser tests","projects":"--project browser","shard":1,"shards":1}]') }}
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').ci || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -843,21 +1075,30 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-      # The browser layer (docs/testing.md, "The browser layer").
+      # The browser layer (docs/testing.md, "The browser layer"). Every group
+      # installs it, since a step that skips would let a group pass without
+      # its tests; a cached install takes seconds.
       - uses: ./.github/actions/browser-chromium
-      - run: pnpm test --project pure --project unit --project unit-isolated --project browser
-        timeout-minutes: 30
+      - run: pnpm test $PROJECTS --shard="$SHARD/$SHARDS"
+        # shellcheck disable=SC2086 # one word per project flag
+        env:
+          PROJECTS: ${{ matrix.projects }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ matrix.shards }}
+        timeout-minutes: 60
 
   # The integration cohort, split by vitest's own --shard (a hash of each
-  # file's path), on machines of their own so nothing else loads the host
-  # its budgets measure. Each shard reports even when the other fails.
+  # file's path) into the swept batch's three groups, on machines of their
+  # own so nothing else loads the host its budgets measure. Two groups left
+  # one past its time limit (INF-11196). Each shard reports even when another
+  # fails.
   integration-tests:
     if: github.event_name != 'pull_request' && inputs.sweep
     name: ${{ format('Manual request · Integration tests (Linux; group {0}/{1})', matrix.shard, strategy.job-total) }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').ci || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -879,7 +1120,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ strategy.job-total }}
-        timeout-minutes: 30
+        timeout-minutes: 60
 
   # Probes can fail with no code change (docs/test-cohorts.md, "Probes").
   # Run every probe on request, never a changed-path selection.
@@ -901,4 +1142,4 @@ jobs:
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - run: pnpm test --project probe
-        timeout-minutes: 30
+        timeout-minutes: 60

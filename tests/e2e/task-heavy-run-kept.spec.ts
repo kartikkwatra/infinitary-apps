@@ -17,7 +17,13 @@ import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { expandDock, pressRow, recordCard, recordTab, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
-import { LOAD_RUN_DEMAND, LOAD_RUN_MARKER, LOAD_RUN_RELEASE, loadRun } from "./scenarios/loadRun";
+import {
+  homeSchedulerOn,
+  LOAD_RUN_DEMAND,
+  LOAD_RUN_MARKER,
+  LOAD_RUN_RELEASE,
+  loadRun,
+} from "./scenarios/loadRun";
 
 /**
  * The plan for outside request #457, part heavy-runs-kept: when a declared
@@ -78,6 +84,7 @@ test("a run on the first mate's computer is kept on its task once, read as Check
   let work: string | undefined;
   try {
     const { page } = app;
+    await homeSchedulerOn(page);
     await app.app.evaluate(() => {
       (
         globalThis as typeof globalThis & { keptMemory?: typeof process.getSystemMemoryInfo }

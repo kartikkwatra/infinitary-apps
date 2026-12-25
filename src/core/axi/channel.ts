@@ -379,6 +379,27 @@ function receiptAnswer(receipt: InjectAnswer): SecretsAnswer {
   return { receipt, ...(help ? { help } : {}) };
 }
 
+/**
+ * A refused use's --id answers its refusal again and asks no one (#505). The
+ * same run's check, from the same folder, says whether a new --id would raise
+ * the captain's card; only then do the words say so, since under a saved
+ * Never, an allow or a failed check a new --id raises none.
+ */
+async function refusalAnswer(
+  secrets: SecretsCommand,
+  receipt: InjectAnswer,
+  message: AxiCallMessage,
+  cwd: string,
+): Promise<SecretsAnswer> {
+  const { argv, env } = message.input as Injection;
+  // A check that cannot answer leaves the receipt as it is, without words,
+  // rather than the bare unavailable a thrown error would answer.
+  const check = await secrets.check({ argv, env, ...(cwd ? { cwd } : {}) }).catch(() => undefined);
+  return check && "decision" in check && check.decision === "ask"
+    ? { receipt, help: SECRETS_CHECK_WORDS.refused }
+    : receiptAnswer(receipt);
+}
+
 function failed(message: string, code: string, exitCode = 1): Outcome {
   return { exitCode, stdout: `error: ${message}\ncode: ${code}\n` };
 }
@@ -1304,6 +1325,7 @@ export class AxiChannel {
             ...(message.input as Injection),
             ...(cwd ? { cwd } : {}),
           });
+          if (receipt.state === "denied") return refusalAnswer(secrets, receipt, message, cwd);
           if (receipt.state !== "unavailable") return receiptAnswer(receipt);
           if (receipt.reason === "confirmation")
             return { receipt, help: SECRETS_CHECK_WORDS.cannotConfirm };

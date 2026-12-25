@@ -187,7 +187,7 @@ private fun CardFileRow(file: PhoneCardFile, state: PhoneCardFileOpening.State, 
                     withStyle(SpanStyle(fontFamily = PhoneFonts.mono.fontFamily, color = palette.text)) { append(file.name) }
                     append(" · $size")
                 },
-                style = PhoneFonts.caption, color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+                style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
                 modifier = Modifier.weight(1f).testTag("card-file-line"),
             )
             if (received != null) PhoneButton(PhoneMessages.`phoneCommonCancel`(), tag = "card-file-cancel", onClick = onCancel)
@@ -202,7 +202,7 @@ private fun CardFileRow(file: PhoneCardFile, state: PhoneCardFileOpening.State, 
             )
         }
         // The refusal's own words, whole: the phone has no hover to show a cut line.
-        failure?.let { Text(it, style = PhoneFonts.caption, color = palette.text, modifier = Modifier.testTag("card-file-failure")) }
+        failure?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.testTag("card-file-failure")) }
     }
 }
 

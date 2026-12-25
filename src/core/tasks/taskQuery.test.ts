@@ -4,7 +4,7 @@ import { fencedSpans } from "@shared/outsideData";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { pngImage } from "../../../tests/helpers/images";
-import { tableRowsRead } from "../../../tests/helpers/tableRowsRead";
+import { tableRowsRead, tableRowsReadSettled } from "../../../tests/helpers/tableRowsRead";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { attachmentPath, keepImages } from "../attachments";
 import { CardStore } from "../storage/cardStore";
@@ -98,6 +98,14 @@ describe("the tasks query's named choices", () => {
     expect(query({ key: "effort" }).rows[0]).toMatchObject({ reasoning: "xhigh" });
     tasks.updateFields("effort", { reasoning: null }, "firstmate");
     expect(query({ key: "effort" }).rows[0]).not.toHaveProperty("reasoning");
+  });
+
+  // INF-16713's approved plan, part persistent-level, item 7: the record names Persistent.
+  it("reads back Persistent, which the shape keeps as Max with its mark", () => {
+    const { tasks, query } = setup();
+    tasks.create({ id: "effort", title: "Trim the log", prompt: "p", repoId: null });
+    tasks.updateFields("effort", { reasoning: "persistent" }, "firstmate");
+    expect(query({ key: "effort" }).rows[0]).toMatchObject({ reasoning: "persistent" });
   });
 
   // Review INF-10247, F4: the first mate reads the branch a task goes into before an update_task.
@@ -502,6 +510,55 @@ describe("the tasks query's steps", () => {
     expect(answered).toHaveLength(2);
     expect(answered[0]).toBeInstanceOf(Promise);
     expect(answered[1]).toEqual(found);
+  });
+
+  // INF-17246: a by-key read parsed the crewmate's sessions and decoded the
+  // task's whole history several times inside one step, up to 797 ms of the
+  // main thread at once in the captain's own record.
+  it("builds a key read's row inside the step once its task is read ahead, over one read of its history", async () => {
+    const at = Date.parse("2026-11-02T17:00:00.000Z");
+    const db = openInMemoryDatabase();
+    const tasks = new TaskService({ db, repos: { get: () => undefined }, now: () => at });
+    seedTask(tasks, { id: "harbour", title: "Chart the harbour", status: "running" });
+    tasks.turns.recordReport("harbour", { text: "The bar carries 2.9 m." });
+    tasks.noteProgress("harbour", "Sounded the east quay.");
+    const turn = { from: at + 60_000, to: at + 180_000 };
+    const order: string[] = [];
+    const { answer: found, rows } = await tableRowsReadSettled("task_events", () =>
+      queryTasksAsync(tasks, { key: "harbour" }, undefined, undefined, undefined, {
+        ahead: async (record) => {
+          await Promise.resolve();
+          order.push(`read ${record.id} ahead`);
+          return { turns: [turn] };
+        },
+        step: (run) => {
+          order.push("step");
+          return run();
+        },
+        time: (record, read) =>
+          taskTimeFrom({
+            record,
+            events: read?.events ?? [],
+            children: [],
+            observations: [],
+            turns: read?.turns ?? [],
+            runs: [],
+            runningTurnFrom: null,
+            now: at + 600_000,
+          }),
+      }),
+    );
+    expect(order).toEqual(["step", "read harbour ahead", "step"]);
+    const time = found.rows[0]?.time;
+    expect(time?.lanes.find((lane) => lane.lane === "working")).toEqual({
+      lane: "working",
+      spans: [turn],
+      totalMs: 120_000,
+    });
+    expect(found.rows[0]?.reports?.map((report) => report.text)).toEqual([
+      "The bar carries 2.9 m.",
+    ]);
+    expect(rows.filter((row) => row.kind === "progress")).toHaveLength(1);
   });
 });
 

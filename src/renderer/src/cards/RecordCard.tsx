@@ -14,6 +14,7 @@ import { presentTask } from "@shared/taskWaiting";
 import { taskWaitStatus } from "@shared/taskWaits";
 import { RIGOR_LABELS } from "@shared/vocabulary";
 import { type ComponentProps, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { bringForwardHeld } from "../app/bringForwardHeld";
 import { focusPanelCard } from "../app/shellCommands";
 import type { RecordView } from "../app/stack";
 import { useShellStore } from "../app/store";
@@ -22,6 +23,7 @@ import { useProjectFact } from "../character/crew/useCrewBoard";
 import { ResponseCard } from "../design/cards/ResponseCard";
 import { RecordCell, TaskFactRows, TaskFactStrip, useMinute } from "../design/core/TaskFacts";
 import { TaskResourceUse } from "../design/core/TaskResourceUse";
+import { MacPrompt } from "../devices/MacPrompt";
 import { recordTemplate } from "../plugins/builtin";
 import { BUILTIN_PLUGIN_ID } from "../plugins/builtin/manifest";
 import { FrameMount } from "../plugins/frames/FrameMount";
@@ -256,8 +258,9 @@ export function RecordCard({
 
   const detailRef = useRef(detail);
   detailRef.current = detail;
-  // Show the card is a pointing gesture: the host brings the task's decision
-  // card forward (`focusCard`) and writes nothing.
+  // Show the card brings the task's decision card forward (`focusCard`), which
+  // writes nothing; a plan card away for its critique comes forward through
+  // inf:cards:show, which releases its hold and ends the send-away in the record.
   const showCard = async () => {
     const current = detailRef.current;
     if (!current) return;
@@ -266,11 +269,14 @@ export function RecordCard({
     const shell = useShellStore.getState();
     const { waitingCardId } = presentTask(fresh, shell.cards);
     if (waitingCardId) shell.focusCard(waitingCardId);
+    else if (fresh.awayCardId) await bringForwardHeld(fresh.awayCardId);
   };
   // A Cards row link: an open card is focused where it is; a closed one is
   // brought forward through the shared show-card door as the read-only past
   // card. Only a card the task's own record lists, so a frame cannot ask for
-  // any other. Nothing is written.
+  // any other. Only the task's plan card away for its critique writes: it
+  // comes forward through inf:cards:show, which releases its hold and ends the
+  // send-away in the record.
   const openCard = async (id: string, value: unknown) => {
     if (id === "open-knowledge") {
       // A Knowledge used row: that revision in the Knowledge browser's
@@ -300,7 +306,10 @@ export function RecordCard({
   const openListedCard = async (cardId: string) => {
     const listed = detailRef.current?.cards.find((card) => card.id === cardId);
     if (!listed) return;
-    if (listed.state === "open") useShellStore.getState().focusCard(cardId);
+    // A plan card away for its critique is open but off the stack: it comes forward now.
+    if (listed.state === "open" && detailRef.current?.awayCardId === cardId)
+      await bringForwardHeld(cardId);
+    else if (listed.state === "open") useShellStore.getState().focusCard(cardId);
     else await window.infinitary.cards.showPast(cardId).catch(() => {});
   };
   const [optimisticStart, setOptimisticStart] = useState(false);
@@ -476,6 +485,15 @@ export function RecordCard({
                   },
                 }
               : {})}
+            {...(shown.effortSwitch
+              ? {
+                  effortSwitch: {
+                    view: shown.effortSwitch,
+                    keep: () => window.infinitary.task.switchEffort(taskId, null),
+                    changeNow: () => window.infinitary.task.switchEffort(taskId, "now"),
+                  },
+                }
+              : {})}
           />
         )
       }
@@ -488,6 +506,7 @@ export function RecordCard({
             one More row. Cards and Activity are the frame's alone. */}
         {view === "info" && facts && shown && (
           <div className="fm-record-facts" style={{ marginBottom: "var(--space-3)" }}>
+            <MacPrompt key={taskId} task={shown} />
             <RecordAttention detail={shown} onOpenChange={openLink} />
             <TaskFactRows
               facts={quiet ? { ...facts, now: null } : facts}

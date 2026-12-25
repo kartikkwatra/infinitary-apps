@@ -1,4 +1,4 @@
-import { englishOf, said } from "@shared/i18n/said";
+import { englishOf, said, saidPartSchema } from "@shared/i18n/said";
 import type { Batches } from "../batches/batches";
 import { loopNotePlain } from "../batches/line";
 import { behindNotePlain } from "../batches/lineBehind";
@@ -24,9 +24,18 @@ export function batchPlaceAttempt(
       ? said("mergedWithBatchOn", { change: label, place: forge.place })
       : said("mergedWithBatchWhereItLives", { change: label });
     const line = englishOf(lineSaid);
+    const url = place.receipt.url;
+    // The close's line as a fact: the batch's merge line and its address.
+    const linePart = saidPartSchema.safeParse(lineSaid);
+    const textSaid = !linePart.success
+      ? undefined
+      : url
+        ? said("recordClosedMergeLineAt", { line: linePart.data, url })
+        : said("recordClosedMergeLine", { line: linePart.data });
     return {
       ok: true,
-      text: `${line}.${place.receipt.url ? ` ${place.receipt.url}` : ""}`,
+      text: `${line}.${url ? ` ${url}` : ""}`,
+      ...(textSaid ? { textSaid } : {}),
       line,
       lineSaid,
       receipt: {
@@ -71,7 +80,7 @@ export function batchPlaceAttempt(
   if (place?.state === "left-out" && place.rebuild)
     return {
       ok: false,
-      text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Its crewmate was told to rebuild it on its batch's version ${place.rebuild.head} (branch ${place.rebuild.branch}) and declare that push with check_change conflictRepair, giving ${place.rebuild.head} as newBase; the rebuilt version then goes in line right behind that batch's changes and first in the next batch.`,
+      text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Its crewmate was told to rebuild it on its batch's version ${place.rebuild.head} (branch ${place.rebuild.branch}) and declare that push with check_change conflictRepair, giving ${place.rebuild.head} as newBase; the rebuilt version then goes in line behind that batch's changes and those already waiting, for the next batch.`,
       plain: place.reason,
       stop: "queue",
     };

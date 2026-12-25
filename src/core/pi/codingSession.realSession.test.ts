@@ -65,8 +65,9 @@ const spec = {
 function openCodingSession(
   input: typeof spec & {
     model?: { provider: string; id: string };
-    thinkingLevel?: "low" | "medium" | "high" | "xhigh";
+    thinkingLevel?: "low" | "medium" | "high" | "xhigh" | "max";
     quick?: boolean;
+    persistentOpens?: boolean;
     sessionFile?: string;
     toolNames?: string[];
     runBash?: (input: { ownerId: string; command: string; cwd: string }) => Promise<BashOutcome>;
@@ -100,6 +101,15 @@ function openCodingSession(
       ),
     }),
     ...(input.fenced ? { fenced: true as const } : {}),
+    ...(input.persistentOpens !== undefined
+      ? {
+          persistent: {
+            ask: () => undefined,
+            record: () => {},
+            ...(input.persistentOpens ? { opens: true as const } : {}),
+          },
+        }
+      : {}),
   });
 }
 
@@ -382,6 +392,32 @@ describe("the Pi coding session's production contract", () => {
       expect(options.thinkingLevel).toBe(expected);
       expect(session.reasoning()).toEqual(lower ? { level: expected, lower } : { level: expected });
     }
+  });
+
+  it("says a crew session opened with Persistent in force runs at Persistent, and one opened at Max runs at Max", async () => {
+    // Plan part persistent-level, item 7: the session's reasoning, which the task record and crew status read.
+    const runtime = {
+      getModel: () => ({
+        reasoning: true,
+        thinkingLevelMap: {
+          low: "low",
+          medium: "medium",
+          high: "high",
+          xhigh: "xhigh",
+          max: "max",
+        },
+      }),
+    } as unknown as ModelRuntime;
+    const opened = (persistentOpens: boolean) =>
+      openCodingSession({
+        ...spec,
+        modelRuntime: runtime,
+        model: { provider: "openai-codex", id: "gpt-6.3-astra" },
+        thinkingLevel: "max",
+        persistentOpens,
+      });
+    expect((await opened(true)).reasoning()).toEqual({ level: "max", persistent: true });
+    expect((await opened(false)).reasoning()).toEqual({ level: "max" });
   });
 
   it("clamps unavailable effort and disables reasoning for non-reasoning models", async () => {

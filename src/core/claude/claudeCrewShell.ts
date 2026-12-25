@@ -1,6 +1,6 @@
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { CREW_SHELL_PROGRAM } from "../axi/names";
+import { CREW_SHELL_PATH_ENV, CREW_SHELL_PROGRAM } from "../axi/names";
 import { hostPlatform } from "../platform";
 
 /**
@@ -22,6 +22,13 @@ import { hostPlatform } from "../platform";
  * the program runs the command in Git Bash's own bash. A prefix the person
  * set for their own client is theirs, and stays; a program path the client
  * would split at ` -` gets no prefix.
+ *
+ * Elsewhere the program also puts the client's search path back ahead of
+ * the command (`CREW_SHELL_PATH_ENV`): the command's shell runs the person's
+ * start-up files first, which may set another, and the client's shell
+ * snapshot that sets it again can lack that line, since the client stops
+ * writing the snapshot after 10 s when start-up files run slowly, as when
+ * many sessions start at once after the app restarts (INF-16408).
  */
 export function withCrewShell(
   env: NodeJS.ProcessEnv,
@@ -35,7 +42,12 @@ export function withCrewShell(
   if (program && hostPlatform() === "win32") return { ...env, CLAUDE_CODE_SHELL_PREFIX: program };
   const clientShell = program ? crewClientShell(env, runs) : undefined;
   if (!program || !clientShell) return env;
-  return { ...env, CLAUDE_CODE_SHELL: clientShell, CLAUDE_CODE_SHELL_PREFIX: program };
+  return {
+    ...env,
+    CLAUDE_CODE_SHELL: clientShell,
+    CLAUDE_CODE_SHELL_PREFIX: program,
+    [CREW_SHELL_PATH_ENV]: env.PATH ?? "",
+  };
 }
 
 /** The shell the Claude client picks first for its commands, in its own order. */

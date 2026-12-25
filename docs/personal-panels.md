@@ -38,7 +38,7 @@ FI3-1014 piece 6 added what a panel that draws tasks draws them with, so its row
 | `useInPlaceReveal` | The drift a group's rows open with |
 | `foldForSearch` | A task's key or title folded the way the app's own search folds it |
 | `feedRelativeAge` | A feed line's age in the Activity panel's words |
-| `DROP_TASK_LABEL`, `dropConfirmLead`, `dropPartsRefusal`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences |
+| `DROP_WORDS.task` (current language), `DROP_TASK_LABEL` (English), `dropConfirmLead`, `dropPartsRefusal`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences |
 | `PanelExpandChevron` | The chevron a group or a strip opens with |
 
 ### Fields that send
@@ -113,10 +113,10 @@ These are read-time projections, not stored readiness or permission to start hel
 Each catalog line has a panel value or a ground from a closed set for having none (`PANEL_SETTINGS`, `src/shared/panelSettings.ts`), and a name without a value is refused before anything is read.
 It re-reads when the preferences are pushed or a catalog change leaves its `personalized` line.
 
-`computers.resources` reads current CPU and memory observations for the home and each paired work computer, including receiver-owned age or an explicit unavailable reason (`PanelComputerResources`, `docs/helper.md`, "Shared live readings").
+`computers.resources` reads current CPU, memory and disk space observations for the home and each paired work computer, including receiver-owned age or an explicit unavailable reason (`PanelComputerResources`, `docs/helper.md`, "Shared live readings").
 A panel declares it in `reads` and calls `reads.subscribe("computers.resources", listener)`; no server module or polling background task is needed.
 All subscribing screens and panels use the same core source and cache, not one sampler per panel.
-A fresh reading gives a panel installed memory, the one memory-used figure and, on a Mac, pressure.
+A fresh reading gives a panel installed memory, the one memory-used figure, pressure on a Mac and an optional `disks` list with names and free and total bytes.
 Show the figure as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown, never zero and never a panel's own math.
 Render unknown as unavailable, never zero usage or spare capacity.
@@ -257,7 +257,12 @@ Before that report the crewmate shows what it built on a note marked answering, 
 A note is not a decision, so the report wakes the first mate, which closes the verified build with `settle_task` done, why `finished` (`DoneClose`, the one close as done): the task closes `done`/`finished`, and the feed line is `built in place - <title>` (`taskFeed.ts`, keyed on `delivery.mode === "in-place"` - the task delivery's own mode, `taskDeliveryModeSchema`).
 A panel the captain's words asked for about one project or several shows only in those: the `personal-panel` skill has the crewmate name the panel's id, the projects and those words in its report's `needs_firstmate` once it placed the panel, and say on its note where the panel shows and that Projects on its row in Settings → Panels changes it; the first mate sets them with the `app_change` `panel` action's `projects` before it closes the build, and never takes projects from what a panel shows (`docs/project-focus.md`, "Panels and the focus").
 The note stays on the captain's screen after the task closes; reading it acknowledges the already-completed build's message without ending work (`docs/card-authoring.md`, "Work that closed without the captain's click").
-A commit that fails closes nothing (`CrewTurns.commitFailed`): what the crewmate changed stays in the workspace uncommitted, git's words go on the task's timeline, and the task stays open, its build apart from the rails.
+A commit that fails closes nothing (`commitFailed`,
+`src/core/orchestrator/personalCommit.ts`):
+what the crewmate changed stays in the workspace uncommitted,
+git's words go on the task's timeline,
+and the task stays open,
+its build apart from the rails.
 The first mate hears git's words in a `commit-failed` wake, on any personal task, whatever card is up, and steers the crewmate or tells the captain; the crewmate's next report commits again, and routes once that commit lands; a report whose commit failed never routes, so it never reads as finished work.
 A report with a captain-turn witness routes as any other: an open decision card or a declared wait on the captain keeps the task open.
 It stays quiet while a card of the task is on the captain's screen; a declared wait with no card up wakes the first mate, which owes that card (`docs/report-sort.md`).
@@ -268,7 +273,7 @@ Every other settle mode is refused on a personal task with the reason, and a cre
 The first mate's context block lists "your surfaces" in the saved layout's order (id, title, rail, position, its place in its slot, and the window's own word on its state - drawn, collapsed, folded for room, in its rail's More row, loading, stopped, off, hidden or refused, with the reason, or "no word from the window"); a follow-up resolves to the surface's id, rides a second `personal_ui` spawn naming it, and produces a second commit on the same directory.
 "Remove it" is Tier A: Step 1's `personalize` tool (`src/core/pi/personalizeTool.ts`, action `remove`) has the host delete the directory and commit the removal (`PersonalExtensions.remove`), one feed line and no card.
 The captain removes a panel by hand too: its Remove button or ⌫ on its row in Settings → Panels, a drop on the remove zone above the message box while it is held, or ⌫ on its chevron on the rails, each after a question whose Cancel has focus (design skill `components/panel/Panel.prompt.md`, "Removing a panel", and `components/core/PanelsSettings.prompt.md`, "Removing a row").
-Every door runs the one removal, `removePanel` (`src/core/personal/panelRemoval.ts`), over `inf:plugins:remove` for the window: a panel of the captain's own leaves the workspace in one commit, an added one goes through its installer with its data, its place in the arrangement is forgotten, and the feed says which.
+Every door runs the one removal, `removePanel` (`src/core/personal/panelRemoval.ts`), over `inf:plugins:remove` for the window: a panel of the captain's own leaves the workspace in one commit, an added one goes through its installer with its data, its place in the arrangement and the captain's press in it are forgotten (so a new panel under its name starts no sound before a press of its own, `docs/live-prototype-security.md` "Sound"), and the feed says which.
 The app's own panels are only hidden and a runbook's panel goes with its runbook, so neither offers a Remove.
 A panel is not removed while a live turn is building it (`PersonalExtensions.buildingTask`): it has changes no turn committed yet and a live task's turn is underway, whose commit would take them; the answer names that task, and the window names it by its key.
 A task idle between turns, waiting on the captain, or done holds nothing, since every turn ends in a commit, so its panel removes at once; an edit no turn committed goes with the panel.
@@ -323,6 +328,8 @@ It rides one new read (`personal.mounts` over the existing `inf:plugins:personal
 Development and alpha builds only, like the rest of Observe.
 
 The switch uses one core channel (`inf:settings:panels:set`); the off list reads its separate inventory (`inf:plugins:off-panels`).
+Both reach a paired controlling window as the captain, even when the first mate started by command and safe mode left the active panel list empty.
+The captain can remove a panel through `inf:plugins:remove` before turning the others back on; the `panels-switch` action remains the captain's alone.
 The words "extension" and "plugin" still reach no user surface: the control is "Your panels".
 
 **The evidence.**
@@ -358,7 +365,7 @@ A `server.ts` keeps a file with `context.files.keep(path, { name })`, and the pa
 **Keeping.**
 `keep` answers `{ id, name, size, kind }` (`PanelKeptFile`, `src/shared/personal/contracts.ts`), or refuses in words that start `Not kept:` and say why.
 `PanelKeptFiles` (`src/core/personal/panelKeptFiles.ts`) is the one writer of every panel's kept files, in a folder of its own per panel under `panel-files/` in the app's data folder.
-It refuses a relative path, a link, a folder, an empty file, the app's own sign-ins and keys (`isProtectedFile`, `src/core/files/fileReach.ts`), a file over 1 GB, a file whose own first bytes say no kind the viewer shows, and a PDF over the viewer's 256 MB.
+It refuses a relative path, a link, a folder, an empty file, a file in a place closed to the files command (`isProtectedFile`, `docs/files.md`, "What is refused"), a file over 1 GB, a file whose own first bytes say no kind the viewer shows, and a PDF over the viewer's 256 MB.
 It copies the file it looked at as the files command sets a file aside (`setAsideFile`, `docs/files.md`), in a process of its own, because the core holds the app's databases and closing any handle to one of their files there would drop its locks; a link swapped in after the look is refused.
 It then judges the copy, never the file named: the kind, the limits and the hash all come from the bytes kept, so what it keeps is what it judged.
 Each copy is named by its SHA-256 and its id is that hash's first 32 hex characters, so keeping the same bytes again keeps one copy, under the newest name, and makes it the newest.
@@ -403,11 +410,12 @@ The deadline is not the freeze recorder's threshold (`docs/freeze-recorder.md`):
 A stop is written to the record before the process is killed (`PanelStops`, the `panel_stops` table), so an app that ends mid-stop keeps it.
 Its fields follow the freeze record's incident: an `incidentId`, the wall-clock `at` as a label, how long the loop was silent on a monotonic clock, and whether the process was seen to end.
 The owner kills the process, waits `PANEL_KILL_WAIT_MS` for its end, and kills it by its process id when it is still there; `termination` says whether the end was seen.
-A process that ends on its own is stopped the same way, with reason `exited`.
+A process that ends on its own is stopped the same way, with reason `exited`, for the rest of that launch only.
+An app-wide stop, such as a Linux scope stop or an out-of-memory stop of the whole app, can end the panels' processes before the app's own quit reaches them, and reads the same; so the next launch starts each `exited` panel again, and one that ends again is stopped again.
 Every call waiting on it is refused with the stop's words; an unconfirmed outside effect is never replayed.
 
 A stop is keyed by source, panel id, `live` or `draft`, and the code version stopped.
-The live runtime stays stopped at any version: a reload, a restart, a reconnect or the crewmate's next save does not start it.
+The live runtime stays stopped at any version: a reload, a reconnect or the crewmate's next save does not start it, and neither does a restart after an `unresponsive` stop.
 Only the captain's Retry (`inf:plugins:retry`) or the panel's removal clears it.
 A draft is stopped only at its version, so the next save is tried apart.
 The snapshot carries `stopped` (why, when, and which version).
@@ -502,6 +510,33 @@ An update asks again only when what it can read or do changes - moves and settin
 **Writing and trying one.**
 Write it in the personal workspace first - the build loop, `lint_panel` and `capture_panel` all work there, in the same kind of frame - then add the folder from elsewhere to see it contained: the same files, the same pixels, served only what the captain agrees to.
 The one thing that works in the workspace and not contained is `invoke`: a panel for others brings no server code, so it reads its data through the reads and views it declares and keeps its own state in its store slice.
+
+## Listing for others
+
+A listing is one entry of the public registry: a file that points at a panel or runbook in its author's own public GitHub repository, whose schema `listingSchema` in `src/shared/listings.ts` owns.
+It holds the id, the kind (`panel` or `runbook`), the name, a one-line description, the author's GitHub login, the repository's address and GitHub's number for it, the folder when it is not at the repository's top, the licence's SPDX name, and its versions, each a version number, a whole 40-character commit and the day it was listed.
+A listing taken back keeps its file and gains `withdrawn` with a reason: `harmful`, `author` (its author took it back) or `gone` (its repository or commit is no longer there).
+
+`pnpm listing:check` says whether a panel or runbook may be listed, outside the app:
+
+```sh
+pnpm listing:check path/to/tokyo-clock
+pnpm listing:check https://github.com/octocat/panels --commit 7fd1a60b01f91b314f59955a4e4d4e80d8edf11d --folder tokyo-clock
+```
+
+It prints Pass and exits 0, or prints each refusal with its file and its fix and exits 1; a call it cannot read exits 2.
+It fetches with the installer's own fetcher and judges with the installer's own `checkInstallTree` (`src/core/plugins/installTree.ts`), as a fresh app with nothing added would, so its verdict and its reason are the installer's; `src/core/plugins/listingCheck.integration.test.ts` holds the two to one answer.
+A panel's id is its folder's name, or the repository's when it is at the top.
+Nothing the files hold runs.
+
+A listing is public, so the check also refuses three things the app lets a person add for themselves (`src/core/plugins/listingScan.ts`):
+
+- A key in a format of `KEY_FORMATS`, or the first line of any private key.
+- A path in someone's home folder, `~/` included (`PUBLISHED_HOME_PATHS`, `docs/private-details.md`).
+- No licence: a filled `LICENSE`, `LICENCE` or `COPYING` file, with no ending or `.md` or `.txt`, at the top of the panel's or runbook's own folder.
+  A runbook takes no file without an ending, so its licence is `LICENSE.txt` or `LICENSE.md`.
+
+The answer names the file and line and never the key or path, since it is printed in a public log.
 
 ## Notes moved from AGENTS.md
 

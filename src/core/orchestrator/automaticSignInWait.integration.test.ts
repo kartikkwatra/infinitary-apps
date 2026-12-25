@@ -243,6 +243,9 @@ async function commission(
       routedGitHosts: () => [],
       noteGit: () => {},
       rejected: () => {},
+      // One sign-in on each host, kept under the host's own name.
+      keyServing: ({ host: on }) => on,
+      keyOn: (on) => on,
     },
     resetHosts: () => [`${HOST}:${port}`],
     packaged: true,

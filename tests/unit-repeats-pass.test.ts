@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { runKeepingPass, SELECTOR_GATES } from "../scripts/unit-repeats.ts";
+import { runKeepingPass } from "../scripts/unit-repeats.ts";
 import {
   narrowToPass,
   PASS_FILE,
@@ -259,11 +259,14 @@ describe("the difference since a kept pass", () => {
 });
 
 describe("the reader round", () => {
-  it("runs the selector's own checks first, in a Vitest run of their own", () => {
-    const once = ["src/core/a.test.ts", ...SELECTOR_GATES, "tests/zeta.test.ts"].toSorted();
+  it("runs before the edited files' rounds, in one Vitest run of its own", () => {
     const runs: string[][] = [];
     runKeepingPass(
-      { repeat: [], once, onMac: [] },
+      {
+        repeat: ["tests/edited.test.ts"],
+        once: ["src/core/a.test.ts", "tests/zeta.test.ts"],
+        onMac: [],
+      },
       undefined,
       (args) => {
         runs.push(args.filter((arg) => arg.endsWith(".test.ts")));
@@ -273,8 +276,8 @@ describe("the reader round", () => {
       () => {},
     );
     expect(runs).toEqual([
-      ["tests/mac-unit-gates.test.ts", "tests/unit-reach.test.ts"],
       ["src/core/a.test.ts", "tests/zeta.test.ts"],
+      ...Array(3).fill(["tests/edited.test.ts"]),
     ]);
   });
 });

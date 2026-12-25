@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "review-return-after-merge-click",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A reviewer no longer reads a change again after you click Merge",
+      "body": "When you click Merge while a crewmate's latest report is still being prepared for its reviewer, that report no longer goes to the reviewer as another read of the version it already judged. Before, the reviewer could spend a turn reading the same change again after your click.",
+      "noPicture": "This changes who is told about a report, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

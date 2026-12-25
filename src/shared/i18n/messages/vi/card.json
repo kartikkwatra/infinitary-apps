@@ -264,6 +264,10 @@
   },
   "cardConsentUsesLine": "Sử dụng {integration}: {names}",
   "cardConsentUsesWhy": "Lý do, theo lời mô tả: “{why}”",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "other": "{count} commit không ghi công cho ai: địa chỉ tác giả hoặc người commit không thuộc về người nào"
+  },
   "cardCreditsKeepWaiting": "Tiếp tục chờ",
   "cardCrewRefusedHeld": "Không có công việc mới nào của thủy thủ đoàn bắt đầu trên tài khoản này, và công việc đang có trên đó sẽ chờ, cho đến khi bạn tiếp tục nó. Tạm dừng hoặc gỡ tài khoản vẫn ở trong Cài đặt.",
   "cardCrewRefusedKeep": "Tiếp tục giữ lại",
@@ -283,6 +287,10 @@
   "cardEndedLineCrewmateReason": "Thủy thủ đã kết thúc thẻ này: {reason}. Không có gì trên thẻ này đang chờ bạn.",
   "cardEndedLineFirstmate": "Thuyền phó của bạn đã kết thúc thẻ này. Không có gì trên thẻ này đang chờ bạn.",
   "cardEndedLineFirstmateReason": "Thuyền phó của bạn đã kết thúc thẻ này: {reason}. Không có gì trên thẻ này đang chờ bạn.",
+  "cardEndedPutOffCloseLine": "Đã hoãn theo trả lời của bạn cho đến khi {task} đóng. Thẻ sẽ quay lại lúc đó.",
+  "cardEndedPutOffEventLine": "Đã hoãn theo trả lời của bạn cho đến khi có sự kiện từ {source}. Thẻ sẽ quay lại lúc đó.",
+  "cardEndedPutOffTimeLine": "Đã hoãn theo trả lời của bạn đến {time}. Thẻ sẽ quay lại lúc đó.",
+  "cardEndedPutOffWordLine": "Đã hoãn theo trả lời của bạn cho đến khi có lời bạn. Thuyền phó đưa thẻ trở lại khi bạn yêu cầu.",
   "cardEndedSettledLine": "Đã chốt theo trả lời của bạn: {reason}. Không có gì trên thẻ này đang chờ bạn.",
   "cardFileInChange": "trong thay đổi",
   "cardFileInFolder": "đã lưu trong thư mục {folder}",
@@ -383,6 +391,8 @@
     "plural": "count",
     "other": "{count} phiếu từ liên kết"
   },
+  "cardMergeDiscard": "Hủy bỏ",
+  "cardMergeDiscardConfirm": "Tác vụ kết thúc mà không gộp, nhưng công việc của bạn vẫn được lưu.",
   "cardModelAndEffort": "{model} · Suy luận: {level}",
   "cardModelCreditsMove": "Chuyển thuyền phó của bạn sang {model} cho đến lúc đó?",
   "cardModelCreditsOthers": "Các mô hình khác của tài khoản vẫn còn hạn mức, và tin nhắn của bạn được giữ lại.",
@@ -459,6 +469,8 @@
   "cardPlanCritiqueFailed": "Phản biện: chưa chạy, vì ứng dụng không khởi động được.",
   "cardPlanCritiqueNoModel": "Phản biện: chưa chạy, vì hiện không mô hình nào nhận được.",
   "cardPlanCritiqueRunning": "Phản biện: đang chạy trên {model}.",
+  "cardPlanCritiqueStarted": "Đã bắt đầu phản biện. Thẻ này quay lại khi có kết quả phản biện.",
+  "cardPlanCritiqueStartedWords": "Đã bắt đầu phản biện, kèm lời của bạn: {words}. Thẻ này quay lại khi có kết quả phản biện.",
   "cardPlanCritiqueStarting": "Phản biện: đang bắt đầu.",
   "cardPlanCritiqueStopped": "Phản biện: chưa chạy, vì nó đã dừng trước khi báo cáo.",
   "cardQuickAnswer": "Trả lời nhanh",
@@ -521,6 +533,9 @@
   "cardRequiredActionCrewBrowser": "Làm trong trình duyệt của thủy thủ đoàn",
   "cardRequiredActionMergedApart": "{task} đã được gộp ở {project} và phần công việc còn lại ở {rest}, nên sẽ không có tag nào chứa tất cả.",
   "cardRequiredActionNothingMerged": "{task} đã đóng mà không được hợp nhất, nên sẽ không có tag nào chứa công việc của nó.",
+  "cardRequiredActionSshOpen": "Bước này đang chạy qua SSH trên {computer}.",
+  "cardRequiredActionSshRan": "Lệnh đã chạy qua SSH trên {computer} và kết thúc với mã {exit}.",
+  "cardRequiredActionSshResult": "Đã chạy qua SSH",
   "cardRequiredActionTagFound": "Tag {tag} đã chứa công việc mà bước này chờ.",
   "cardRequiredActionTerminalClosed": "Không có gì chạy: terminal đã đóng trước khi bạn nhấn Return.",
   "cardRequiredActionTerminalCompletes": "Bước này hoàn tất khi lệnh kết thúc với mã trạng thái 0, hoặc khi bạn chọn Tôi đã tự chạy.",
@@ -562,11 +577,29 @@
     "other": "{count} mục khác"
   },
   "cardRevisionLineNamed": "“{name}”",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "other": "“{name} {number}”"
+  },
   "cardRevisionLinePreview": "bản xem trước",
   "cardRevisionLineQuestion": "câu hỏi",
   "cardRevisionLineQuiet": "Đã sửa {parts}; câu hỏi và các lựa chọn không đổi",
+  "cardRevisionLineSaved": "đã sửa lại: {title}",
   "cardRevisionLineText": "văn bản",
   "cardRevisionLineTitle": "tiêu đề",
+  "cardRevisionLinkBlankHeading": "Thay đổi",
+  "cardRevisionLinkButtons": "Các nút",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "other": "Thay đổi {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "Đã cập nhật bản xem trước",
+  "cardRevisionLinkTitle": "Tiêu đề",
+  "cardRevisionLinkWhole": "Toàn bộ thẻ",
   "cardRevisionLinksUnavailable": "Không có liên kết thay đổi",
   "cardRevisionMore": "Thêm {count}",
   "cardRevisionShowFewer": "Thu gọn",
@@ -602,6 +635,10 @@
   },
   "cardSavedResetsOpenPage": "Mở trang sử dụng trên {site}",
   "cardShareAllowance": "Đang dùng {inUse}/{links} liên kết miễn phí.",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "other": "Đang dùng {count} liên kết miễn phí, không giới hạn số lượng."
+  },
   "cardShareChanged": "Thẻ đã thay đổi kể từ khi bạn chia sẻ, và “Cập nhật liên kết” sẽ gửi phiên bản này.",
   "cardShareClose": "Đóng",
   "cardShareClosed": "Hiện tạm đóng việc chia sẻ liên kết",
@@ -679,6 +716,7 @@
   "cardSinceSeenApproved": "Bạn đã duyệt một phiên bản trước · {when}",
   "cardSinceSeenChose": "Bạn đã chọn “{button}” · {when}",
   "cardSinceSeenSaw": "Kể từ thẻ bạn đã xem · {when}",
+  "cardSkipStripCallLine": "{change} ở {version} · squash · bỏ qua",
   "cardSkipStripExempt": {
     "plural": "count",
     "other": "{place} cho biết tài khoản đăng nhập của bạn được miễn khỏi bộ quy tắc {names}, nên không quy tắc nào của chúng được áp dụng cho lần gộp này."

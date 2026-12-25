@@ -184,8 +184,10 @@ export type TurnFacts =
        * `cost-limit`: the task passed its cost limit and the captain let it go on (docs/usage.md).
        * `time-limit`: one of the first mate's own time limits cut its last turn (`seat.ts`); only
        * the first mate's lane carries it.
+       * `provider`: the provider failed a turn the crewmate began by itself, such as after a
+       * background command ended; the row rides the provider-failure retry (docs/inbox.md).
        */
-      stopped: "update" | "quit" | "cost-limit" | "time-limit";
+      stopped: "update" | "quit" | "cost-limit" | "time-limit" | "provider";
       /** The computer that was updated, as Devices names it. */
       computer?: string;
       /** For `time-limit`: which of the seat's watched bounds cut the turn, and its length. */
@@ -392,7 +394,10 @@ export const TURN_WORDS: KindWords<TurnFacts> = {
   "turn-resumed": (facts) =>
     facts.stopped === "time-limit"
       ? timeLimitWords(facts.limit)
-      : `${facts.stopped === "cost-limit" ? "Your last turn stopped at a safe point when this task passed its cost limit, and the captain let it go on." : facts.stopped === "update" ? updateResumedWords(facts.computer) : "Your last turn stopped part way when the app closed - a quit or an update; it is open again."} ${RESUME_CHECK}`,
+      : facts.stopped === "provider"
+        ? // i18n-exempt: served to the crewmate, never shown to a person
+          `Your last turn, one you began by yourself (such as after a background command ended), failed at its provider; this turn is the app's retry. ${RESUME_CHECK}`
+        : `${facts.stopped === "cost-limit" ? "Your last turn stopped at a safe point when this task passed its cost limit, and the captain let it go on." : facts.stopped === "update" ? updateResumedWords(facts.computer) : "Your last turn stopped part way when the app closed - a quit or an update; it is open again."} ${RESUME_CHECK}`,
 };
 
 /** What of a failed hand-over reached the task (INF-3060). */

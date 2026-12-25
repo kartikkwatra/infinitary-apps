@@ -24,6 +24,7 @@ import {
   restream,
   screencast,
   streamCapture,
+  withinCapture,
 } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
 import { PageFrameIds } from "./pageFrameIds";
@@ -38,8 +39,6 @@ import { PageFrameIds } from "./pageFrameIds";
 
 /** How long a load the page started on its own is waited for. */
 const SETTLE_MS = 10_000;
-/** A screenshot must finish before the browser command's overall deadline. */
-const CAPTURE_MS = 5_000;
 /**
  * How long after Chrome starts a move to another app the page goes to a
  * blank page and back: Chrome asks the computer which app claims the
@@ -80,25 +79,6 @@ function holdsFrames(headers: { name: string; value: string }[]): boolean {
     (type === "text/html" || type === "application/xhtml+xml") &&
     !disposition?.startsWith("attachment")
   );
-}
-
-async function withinCapture<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
-  const abort = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      action(abort.signal),
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("the browser window did not answer the screenshot")),
-          CAPTURE_MS,
-        );
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-    abort.abort();
-  }
 }
 
 /** Chrome's own name for a failed load, as the built-in engine names it (`ERR_...`). */
@@ -153,7 +133,7 @@ export type ChromePageInput = {
   grants: AskGrants;
   /**
    * Pictures come from the page's picture stream, never Chrome's screenshot,
-   * which Chrome on Linux never answers for a minimized window.
+   * which Chrome on Linux and Windows does not answer for a minimized window.
    */
   pictureFromStream: boolean;
   /** Bring the page's own window forward, or put it back out of sight. */

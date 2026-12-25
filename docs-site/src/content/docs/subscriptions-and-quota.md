@@ -5,11 +5,14 @@ description: How to add your AI subscriptions, read how much of your plan's allo
 
 Your first mate and your crew work through the AI subscriptions you already have.
 You manage them in Settings, under **Intelligence**, in the **AI subscriptions** list.
+With a computer that runs work for you, the list shows one computer at a time: choose a computer's name at the top of the list to see its own accounts.
+A dot after a computer's name means an account there needs you to sign in, or that computer is out of reach.
 
 ## Add a subscription
 
 1. Open Settings and choose **Intelligence**.
 2. At the foot of **AI subscriptions**, under **Add account**, choose your provider: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter or Amazon Bedrock.
+   For a missing Claude Code or Codex CLI, choose **Install** beside the provider to start a task that runs the vendor’s installer on the named computer without administrator rights.
 3. Sign in the way the provider asks.
    Some open your browser, some show a code to enter on their site, and some take a key you paste.
 4. When the sign-in finishes, the new account appears in the list.
@@ -40,12 +43,15 @@ When you move your first mate to another provider from a pause card, a card offe
 If no account the project may use has allowance, the work waits for the reset.
 When your first mate offers on a card to move waiting Claude work to another account, the card counts the tasks stopped until the reset apart from idle tasks, which move with the same click.
 
+When you disconnect a Claude account, each started task keeps its conversation if another Claude account on that computer has allowance and can serve its project.
+If the disconnect interrupts a turn, Infinitary retries it there automatically.
+
 ## More than one Claude subscription
 
 On the computer where your first mate lives, add one Claude account for each Claude subscription you have: each signs in to a folder of its own, as above, so your crew can use them side by side.
 
 A computer that runs work for you holds its Claude accounts the same way.
-Under that computer in **Settings → Intelligence**, press **Claude** under **Add account**, open the link, sign in to Claude in your browser, and paste the code Claude shows into the box: it goes to that computer once.
+On that computer's tab in **Settings → Intelligence**, press **Claude** under **Add account**, open the link, sign in to Claude in your browser, and paste the code Claude shows into the box: it goes to that computer once.
 Each account keeps its login in a folder of its own there, so the Claude sign-in a terminal there uses stays as it is.
 To add another Claude subscription there, press **Add another Claude account** and sign in the same way.
 Work that runs on that computer uses its own Claude accounts, the account set to **Prefer for crew work** first, then the one with the most allowance to spend.
@@ -178,8 +184,11 @@ A check sends no prompt, so it uses none of your allowance.
 Amazon Bedrock and custom API connections are not checked this way.
 To check one account right away, open its **⋯** menu and choose **Check for new models**.
 It uses no allowance, and the row then says **Checked just now** or why the check could not run.
+It checks even while your first mate or crew work on that account; only while the account's sign-in is being updated does it wait, and then it checks again on its own.
 For a Codex or Grok account, it also gives the date of Infinitary's list of models it can run.
 For a Codex account, it names the Codex version Infinitary asked as, any model your account offers that Infinitary can't run yet, and any that never runs with a ChatGPT account, such as GPT-5.5.
+For a Claude account, it names the Claude Code version that answered.
+For every account, it names each model that is new on the **Models** board and where it sits, or says there are no new models.
 
 ## Crew speed
 
@@ -194,11 +203,38 @@ Crew work and its conversation summaries use the choice; your first mate and Dec
 Each Grok reply names the speed it served, and the model's panel says which speed Grok last served in the past day.
 When the chosen speed is unavailable, the task uses **Standard** on the same model and account and says why in its Activity.
 
+## Persistent reasoning
+
+Some GPT models on a ChatGPT sign-in offer **Persistent**, OpenAI's reasoning level above **Max** for long-running work, such as GPT-6.3 Astra.
+In **Models**, open that model's reasoning menu in a level and choose **Persistent**, after **Max**, or ask your first mate to give one task Persistent reasoning.
+Only you choose it: your first mate never picks Persistent on its own.
+
+A task at Persistent works for up to 24 hours from its first Persistent turn, and each turn tells its crewmate the deadline and the time now.
+After the deadline the task carries on at **Max**.
+Quick care runs a Persistent choice from **Models** at **Max**, while a task you named Persistent keeps it.
+Conversation summaries, your first mate and Decisions stay at the level they use now.
+When OpenAI refuses Persistent, or your account's list stops offering it, the task uses **Max** on the same model and account and says why in its Activity.
+An older version of Infinitary, or another computer that has not updated yet, runs the choice as **Max**.
+
+## Decision models
+
+Settings → **Intelligence** → **Models** → **Decisions** picks the model that answers Infinitary's decision questions, such as what kind of work a task is.
+It lists every choice in the open: **Auto**, your cheapest placed model; **A specific model** from your placed models; **Jev** from TypeSafe and **Gemini Decision 1** from Google, each with your own key; and the decision models of **OpenRouter** and **OpenCode Go**, with how many each offers.
+A choice you can't use yet says what it needs, such as a key or a sign-in, and its button starts that step.
+When the choice you saved can't answer yet, the line at the top of the group says so and which model answers until then.
+See [What leaves your computer](/what-leaves-your-computer/#decision-models-you-turn-on) for what a model you turn on is sent.
+
 ## When an allowance runs out
 
 Your crew moves on by itself.
 New work goes to a model with allowance left.
 If none is left at that level, crew work drops to a weaker model or waits until the allowance resets.
+
+Work that has already started waits for its allowance to reset, unless your first mate carries it on.
+It weighs how far off the reset is against the work: a task facing days of waiting can go on with another account or another model at the same level, never a lower one, while a reset minutes away is usually worth the wait.
+A review still avoids the provider that built the work.
+The task keeps its branch, files and record, and its Activity names the allowance that ran out and when it resets.
+To decide this yourself, tell your first mate to wait for resets, or to ask you first.
 
 When your first mate's own account runs out, it first moves to another account of the same provider that still has some.
 If there is none, a card says **Your first mate has used up its allowance**.

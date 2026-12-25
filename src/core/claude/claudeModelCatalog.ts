@@ -182,6 +182,8 @@ export async function readClaudeModelCatalog(
     configDir?: string;
     /** The person's own token command, address and gateway headers, as a session is handed them (`claudeAccess.ts`). */
     settings?: ClaudeAccessSettings;
+    /** Ends the read early; the read then settles once its client has exited (`claudeIdleQuery.ts`). */
+    stop?: AbortSignal;
   } = {},
 ): Promise<ClaudeModelRow[]> {
   return withIdleClaudeQuery(

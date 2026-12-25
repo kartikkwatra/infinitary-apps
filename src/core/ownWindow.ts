@@ -9,11 +9,14 @@ import {
 import type { BrowserViewer } from "./browser/browserViews";
 import { contractChange, listsChange } from "./connection/contractChanges";
 import type { HostPanelShot, RecoveryNoPicker, RecoveryPaths } from "./host";
+import type { SecretClipboard } from "./secrets/clipboard";
 
 /** The window photographs a panel for its first mate (`window-panel-capture.md`). */
 const WINDOW_PANEL_CAPTURE = contractChange("window-panel-capture");
 /** The window chooses Secrets recovery files for its first mate (`window-secret-recovery.md`). */
 const WINDOW_SECRET_RECOVERY = contractChange("window-secret-recovery");
+/** The window writes Copy value with its own clipboard writer (`window-secret-copy.md`). */
+const WINDOW_SECRET_COPY = contractChange("window-secret-copy");
 /** The window checks for updates and changes the channel for its first mate (`home-update-check.md`). */
 const WINDOW_UPDATE_CHECK = contractChange(HOME_UPDATE_CHECKS);
 
@@ -25,6 +28,13 @@ const WINDOW_UPDATE_CHECK = contractChange(HOME_UPDATE_CHECKS);
  * answers at all, such as one built before that bound.
  */
 export const PANEL_CAPTURE_ANSWER_MS = 30_000;
+
+/**
+ * How long a Copy value waits for the window to take its value and write
+ * it: a physical limit. The window answers within milliseconds; past this
+ * the copy ends `unknown`, since its clipboard may have changed.
+ */
+export const SECRET_COPY_ANSWER_MS = 15_000;
 
 type Kind = OwnWindowAsk["kind"];
 type AnswerOf<K extends Kind> = Extract<OwnWindowAnswer, { kind: K }>;
@@ -45,6 +55,8 @@ type Waiting = {
 export class OwnWindow {
   private window: BrowserViewer | null = null;
   private readonly waiting = new Map<string, Waiting>();
+  /** Each Copy value waiting for the window to take it, by its single-use token. */
+  private readonly secretCopies = new Map<string, Buffer>();
 
   constructor(private readonly send: (asked: OwnWindowAsked) => void) {}
 
@@ -154,6 +166,64 @@ export class OwnWindow {
       throw error;
     }
     return paths === "cancelled" ? undefined : paths;
+  }
+
+  /**
+   * Copy value's writer for a first mate a command started (docs/secrets.md,
+   * "Copying a value"): on Linux the command draws on a hidden display of
+   * its own (src/main/ownDisplay.ts), whose clipboard no desktop app reads,
+   * so the window opened beside it writes the value with its own writer.
+   * On a Mac and a Windows PC the command's own writer reaches the person's
+   * clipboard, so `own` comes back as it is. With no window open, or one
+   * from before it could, `own` writes it as before. A clear asks both,
+   * since each clears only its own write.
+   */
+  secretClipboard(own: SecretClipboard, platform: string): SecretClipboard {
+    if (platform !== "linux") return own;
+    return {
+      concealed: own.concealed,
+      write: async (value) => {
+        if (!listsChange(this.window?.changes, WINDOW_SECRET_COPY)) return own.write(value);
+        const token = randomUUID();
+        // The caller zero-fills `value` once this write ends, so it is held, never copied.
+        this.secretCopies.set(token, value);
+        try {
+          const { written } = await this.ask(
+            { kind: "secret-copy", step: "write", token },
+            {
+              ms: SECRET_COPY_ANSWER_MS,
+              // i18n-exempt: the copy ends unknown, and Settings shows its own catalog words for that.
+              words: `Infinitary's window on this computer did not copy the value within ${SECRET_COPY_ANSWER_MS / 1000} seconds`,
+            },
+          );
+          return written;
+        } finally {
+          this.secretCopies.delete(token);
+        }
+      },
+      clear: async () => {
+        if (listsChange(this.window?.changes, WINDOW_SECRET_COPY))
+          await this.ask(
+            { kind: "secret-copy", step: "clear" },
+            { ms: SECRET_COPY_ANSWER_MS, words: OWN_WINDOW_WORDS.windowLeft },
+          ).catch(() => {
+            // A window that cannot answer still clears its own write at its own time.
+          });
+        await own.clear();
+      },
+    };
+  }
+
+  /**
+   * The value a `secret-copy` write named, once, to the window that was
+   * asked: any other connection, a token already taken and one whose
+   * write ended get nothing.
+   */
+  takeSecretCopy(window: BrowserViewer, token: string): { value: string } {
+    const value = window === this.window ? this.secretCopies.get(token) : undefined;
+    if (!value) throw new Error("No copy waits for this window.");
+    this.secretCopies.delete(token);
+    return { value: value.toString("base64") };
   }
 
   /** The window's answer to one ask; an answer to none, or of another kind, changes nothing. */

@@ -14,6 +14,19 @@ vi.mock("../cards/cardTask", () => ({
   cardTaskOf: (card: { id: string }) => cardTasks.get(card.id),
 }));
 
+/** The window's project focus, and each task's project as the board reads it. */
+const focus = vi.hoisted(() => ({
+  on: null as string | null,
+  taskProjects: new Map<string, string>(),
+}));
+vi.mock("./projectFocus", async (importOriginal) => {
+  const { holdsBack } = await import("@shared/projectFocus");
+  return {
+    ...(await importOriginal<typeof import("./projectFocus")>()),
+    focusHoldsBack: (card: { taskId?: string }) => holdsBack(card, focus.on, focus.taskProjects),
+  };
+});
+
 function card(id: string, overrides: Partial<Card> = {}): Card {
   return {
     id,
@@ -749,6 +762,35 @@ describe("why a window command cannot run now", () => {
     expect(commandRefusal("cards.minimize-all", { ...HOME, thisMac: closed }, CLEAR)).toBe(
       "Changes are off until Mac mini is back",
     );
+  });
+
+  // Issue #1690: focused on a project with none put aside, the refusal said no
+  // card was put aside at all while the focus held cards put aside in other
+  // projects back. It names how many stay put aside there.
+  it("names how many cards the project focus leaves put aside in other projects", () => {
+    focus.on = "p-lab";
+    focus.taskProjects = new Map([
+      ["t-inf", "p-inf"],
+      ["t-web", "p-web"],
+      ["t-lab", "p-lab"],
+    ]);
+    try {
+      const aside = (id: string, taskId: string) =>
+        card(id, { author: "crewmate", taskId, minimized: true });
+      const elsewhere = [aside("inf-1", "t-inf"), aside("inf-2", "t-inf"), aside("web-1", "t-web")];
+      expect(commandRefusal("cards.minimize-all", { ...HOME, cards: elsewhere }, CLEAR)).toBe(
+        "No card in this project is put aside; 3 are put aside in other projects",
+      );
+      expect(
+        commandRefusal("cards.minimize-all", { ...HOME, cards: [aside("web-1", "t-web")] }, CLEAR),
+      ).toBe("No card in this project is put aside; 1 is put aside in another project");
+      // A card of the focused project put aside is one the key brings back.
+      const withLab = [...elsewhere, aside("lab-1", "t-lab")];
+      expect(commandRefusal("cards.minimize-all", { ...HOME, cards: withLab }, CLEAR)).toBeNull();
+    } finally {
+      focus.on = null;
+      focus.taskProjects = new Map();
+    }
   });
 
   it("moves between the window's parts from home or Settings, but not during a recording", () => {

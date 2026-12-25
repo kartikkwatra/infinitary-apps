@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone と iPad
 description: iPhone と iPad 版 Infinitary を App Store で入手し、コンピューターに接続して、カードを読んだりメッセージを送ったりできます。
 ---
@@ -73,7 +32,8 @@ iPhone と iPad 版の Infinitary は [App Store](https://apps.apple.com/app/inf
 
 コードは 1 回だけ、10 分間使えます。
 カメラが許可されていない場合は、代わりにリンクを貼り付けます。
-**アドレスで接続** では、コンピューターで「リモートログイン」がオンになっていれば、そのコンピューターに SSH で接続するときのアドレス（例：`you@studio.local`）を使えます。
+**アドレスで接続** は Mac または Linux のコンピューターに使えます。
+Mac では「リモートログイン」、Linux では SSH サーバーがオンになっていれば、そのコンピューターに SSH で接続するときのアドレス（例：`you@desktop.local`）を使えます。
 
 スマートフォンとコンピューターは、同じネットワークにある必要があります。同じ Wi-Fi か、外出先では同じプライベートネットワークです。
 接続するのは自分のコンピューターだけにしてください。
@@ -242,6 +202,7 @@ Infinitary はショートカット App に 3 つのアクションを追加し�
 一等航海士が別のコンピューターに移動する前に、スマートフォンもほかのデバイスと同じように、そのコンピューターに接続できるかを確認します。
 
 通知をオンにすると、スマートフォンで Infinitary を閉じていても、新しいカードごとに通知が表示されます。
+通知はエンドツーエンドで暗号化されるため、読めるのはあなたのスマートフォンだけです。Infinitary Labs と Apple にわかるのは通知が届いたことだけで、内容はわかりません。
 スマートフォンは自身の通知設定だけに従います。
 コンピューターの設定にある **一等航海士が呼んでいるときに通知** の対象はコンピューターだけです。
 一等航海士を表示しているコンピュータの前にいる間、スマートフォンは静かなままです。その間に届いたカードは、離れたときに届きます。キーボードやマウスに 5 分触れなかったとき、または画面がロックされたときが、離れたときです。コンピュータですでに見たカードは届きません。

@@ -17,8 +17,104 @@
   "taskBrowserStoppedIdle": "nach 30 Minuten ohne Nutzung gestoppt",
   "taskBrowserStoppedQuit": "beim Beenden von Infinitary gestoppt",
   "taskBrowserStoppedTaskClosed": "beim Schließen der Aufgabe gestoppt",
+  "taskCaptainPartActivity": "Dein erster Offizier hat dir die Frage dieser Aufgabe auf einer Karte gestellt: Nur du kannst sie beantworten.",
+  "taskChecksAllowedToFail": "Fehlschlag erlaubt",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "one": "{count} Fehlschlag erlaubt",
+    "other": "{count} Fehlschlag erlaubt"
+  },
+  "taskChecksCancelled": "abgebrochen",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "one": "{count} abgebrochen",
+    "other": "{count} abgebrochen"
+  },
+  "taskChecksCannotReadAll": "nicht alle Überprüfungen lesbar",
+  "taskChecksConflict": "kollidiert mit neuerer Arbeit",
+  "taskChecksDidNotStart": "nicht gestartet",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "one": "{count} nicht gestartet",
+    "other": "{count} nicht gestartet"
+  },
+  "taskChecksError": "Fehler",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "one": "{count} Fehler",
+    "other": "{count} Fehler"
+  },
+  "taskChecksFailed": "fehlgeschlagen",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "one": "{count} fehlgeschlagen",
+    "other": "{count} fehlgeschlagen"
+  },
+  "taskChecksIncomplete": "unvollständig gelesen",
+  "taskChecksNeedsDecision": "braucht eine Entscheidung",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "one": "{count} braucht eine Entscheidung",
+    "other": "{count} brauchen eine Entscheidung"
+  },
+  "taskChecksNeutral": "neutral",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "one": "{count} neutral",
+    "other": "{count} neutral"
+  },
+  "taskChecksNone": "keine Überprüfungen",
+  "taskChecksNoneReported": "keine gemeldet",
+  "taskChecksOutOfDate": "veraltet",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "one": "{count} veraltet",
+    "other": "{count} veraltet"
+  },
+  "taskChecksPassed": "erfolgreich",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "one": "{count} erfolgreich",
+    "other": "{count} erfolgreich"
+  },
   "taskChecksRequiredNotReported": "erforderlich, nicht gemeldet",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "one": "{count} erforderlich, nicht gemeldet",
+    "other": "{count} erforderlich, nicht gemeldet"
+  },
+  "taskChecksRunning": "laufend",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "one": "{count} laufend",
+    "other": "{count} laufend"
+  },
+  "taskChecksSkipped": "übersprungen",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "one": "{count} übersprungen",
+    "other": "{count} übersprungen"
+  },
+  "taskChecksTimedOut": "Zeit überschritten",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "one": "{count} Zeit überschritten",
+    "other": "{count} Zeit überschritten"
+  },
+  "taskChecksUnreadable": "nicht alle Überprüfungen lesbar: {problem}",
   "taskChecksWaitingForBatch": "wartet auf sein Bündel",
+  "taskChecksWaitingInQueue": "wartet in der Warteschlange seiner CI",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "one": "{count} wartet in der Warteschlange seiner CI",
+    "other": "{count} warten in der Warteschlange seiner CI"
+  },
+  "taskChecksWaitingToStart": "wartet auf Start",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "one": "{count} wartet auf Start",
+    "other": "{count} warten auf Start"
+  },
   "taskFilesListen": "Anhören",
   "taskFilesNone": "Noch keine Karte dieser Aufgabe enthält eine Datei, ein Bild, eine Aufnahme oder einen Tonclip.",
   "taskFilesOpenPicture": "Bild öffnen: {alt}",
@@ -65,6 +161,7 @@
   "taskMoveCrashHeld": "Die App wurde während ihres Zugs zweimal unerwartet beendet, deshalb entscheidet dein erster Offizier, wie es weitergeht.",
   "taskMoveWithFirstmate": "Sie liegt bei deinem ersten Offizier.",
   "taskNextMoveCrewStopped": "Ihr Crewmitglied hat sie vor {ago} gestoppt und ins Backlog verschoben: {why}. Sie wartet auf: {until}, und nichts geht zurück ins Review, bis sie startet.",
+  "taskNextMoveFirstmateSilent": "Dein erster Offizier wurde zweimal informiert und hat nicht geantwortet.",
   "taskNextMoveReviewStopped": "Ihr Review {review} hat sie vor {ago} gestoppt und ins Backlog verschoben: {why}. Sie wartet auf: {until}, und nichts geht zurück ins Review, bis sie startet.",
   "taskNoteReworkHeld": "Die Karte zum Zusammenführen „{title}“ zurückgehalten, bis die Überprüfungen ihrer neuen Version fertig sind.",
   "taskNoteSameFiles": "{head} hat dieselben Dateien wie {reviewed}, daher gelten das Review und der Nachweis dort auch hierfür.",
@@ -79,6 +176,8 @@
   "taskPostureChangesRequested": "Änderungen angefordert von {who}",
   "taskPostureChangesRequestedUnnamed": "Änderungen angefordert",
   "taskPostureCrashHeld": "Die App wurde während ihres Zugs zweimal unerwartet beendet",
+  "taskPostureCritique": "Kritik läuft auf {model}",
+  "taskPostureCritiqueStarting": "Kritik startet",
   "taskPostureMaintainers": "Wartet auf die Maintainer",
   "taskPosturePutOffDate": "Bis zu einer festgelegten Zeit verschoben",
   "taskPosturePutOffEvent": "Bis zu einem Ereignis von {source} verschoben",

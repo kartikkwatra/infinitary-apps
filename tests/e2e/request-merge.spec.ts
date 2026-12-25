@@ -11,7 +11,7 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import { SETTLE_FACTS_OPEN } from "../../src/shared/cards";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { type MergeReview, mergeRuleWords } from "../../src/shared/mergeReview";
-import { MERGE_WORDS, SKIP_RULES_MERGE_WORDS } from "../../src/shared/vocabulary";
+import { MERGE_WORDS, skipRulesMergeWords } from "../../src/shared/vocabulary";
 import { NEVER_SENT_AGAIN } from "../../src/shared/writeAsk";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
@@ -954,14 +954,11 @@ test("a merge that skips the branch rules is prepared by its crewmate, named on 
       await regionShot(card, join(evidence, "skip-rules-card.png"));
       await heroShot(launched.app, page, {
         region: card,
-        anchors: [page.getByRole("button", { name: SKIP_RULES_MERGE_WORDS, exact: true })],
+        anchors: [page.getByRole("button", { name: skipRulesMergeWords(), exact: true })],
         name: "merge-past-branch-rules",
       });
     }
-    await pressKey(
-      page.getByRole("button", { name: SKIP_RULES_MERGE_WORDS, exact: true }),
-      "Enter",
-    );
+    await pressKey(page.getByRole("button", { name: skipRulesMergeWords(), exact: true }), "Enter");
     await expectNoCard(page, SKIP_RULES_CARD_TITLE);
     // Once after it: the asynchronous merge that skips the rules, squash, at
     // the version the crewmate read, and never the ordinary merge.

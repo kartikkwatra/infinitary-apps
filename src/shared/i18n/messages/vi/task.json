@@ -17,8 +17,89 @@
   "taskBrowserStoppedIdle": "đã dừng sau 30 phút không dùng",
   "taskBrowserStoppedQuit": "đã dừng khi Infinitary thoát",
   "taskBrowserStoppedTaskClosed": "đã dừng khi tác vụ đóng",
+  "taskCaptainPartActivity": "Thuyền phó của bạn đã hỏi bạn câu hỏi của tác vụ này trên một thẻ: chỉ bạn mới trả lời được.",
+  "taskChecksAllowedToFail": "được phép thất bại",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "other": "{count} được phép thất bại"
+  },
+  "taskChecksCancelled": "đã hủy",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "other": "{count} đã hủy"
+  },
+  "taskChecksCannotReadAll": "không thể đọc hết các kiểm tra",
+  "taskChecksConflict": "không khớp với công việc mới hơn",
+  "taskChecksDidNotStart": "chưa khởi chạy",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "other": "{count} chưa khởi chạy"
+  },
+  "taskChecksError": "gặp sự cố",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "other": "{count} gặp sự cố"
+  },
+  "taskChecksFailed": "thất bại",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "other": "{count} thất bại"
+  },
+  "taskChecksIncomplete": "đọc chưa đầy đủ",
+  "taskChecksNeedsDecision": "cần quyết định",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "other": "{count} cần quyết định"
+  },
+  "taskChecksNeutral": "trung lập",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "other": "{count} trung lập"
+  },
+  "taskChecksNone": "không có kiểm tra nào",
+  "taskChecksNoneReported": "chưa có báo cáo",
+  "taskChecksOutOfDate": "đã cũ",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "other": "{count} đã cũ"
+  },
+  "taskChecksPassed": "đã đạt",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "other": "{count} đã đạt"
+  },
   "taskChecksRequiredNotReported": "bắt buộc, chưa báo cáo",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "other": "{count} bắt buộc, chưa báo cáo"
+  },
+  "taskChecksRunning": "đang chạy",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "other": "{count} đang chạy"
+  },
+  "taskChecksSkipped": "đã bỏ qua",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "other": "{count} đã bỏ qua"
+  },
+  "taskChecksTimedOut": "hết thời gian chờ",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "other": "{count} hết thời gian chờ"
+  },
+  "taskChecksUnreadable": "không thể đọc hết các kiểm tra: {problem}",
   "taskChecksWaitingForBatch": "đang chờ lô gộp",
+  "taskChecksWaitingInQueue": "đang chờ trong hàng đợi CI",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "other": "{count} đang chờ trong hàng đợi CI"
+  },
+  "taskChecksWaitingToStart": "đang chờ khởi chạy",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "other": "{count} đang chờ khởi chạy"
+  },
   "taskFilesListen": "Nghe",
   "taskFilesNone": "Chưa có thẻ nào của tác vụ này chứa tệp, ảnh, bản ghi hay đoạn âm thanh.",
   "taskFilesOpenPicture": "Mở ảnh: {alt}",
@@ -63,6 +144,7 @@
   "taskMoveCrashHeld": "Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên thuyền phó của bạn chọn cách tiếp tục.",
   "taskMoveWithFirstmate": "Tác vụ đang ở chỗ thuyền phó của bạn.",
   "taskNextMoveCrewStopped": "Thủy thủ của tác vụ đã dừng nó {ago} trước và chuyển về Kho chờ: {why}. Đang chờ: {until}, và không có gì quay lại rà soát cho đến khi nó bắt đầu.",
+  "taskNextMoveFirstmateSilent": "Thuyền phó của bạn đã được báo hai lần và không trả lời.",
   "taskNextMoveReviewStopped": "Lượt rà soát {review} đã dừng nó {ago} trước và chuyển về Kho chờ: {why}. Đang chờ: {until}, và không có gì quay lại rà soát cho đến khi nó bắt đầu.",
   "taskNoteReworkHeld": "Đã giữ thẻ gộp “{title}” chưa gửi cho bạn cho đến khi các kiểm tra của phiên bản mới kết thúc.",
   "taskNoteSameFiles": "{head} có cùng các tệp với {reviewed}, nên lượt rà soát và bằng chứng ở đó vẫn áp dụng cho nó.",
@@ -77,6 +159,8 @@
   "taskPostureChangesRequested": "{who} đã yêu cầu chỉnh sửa",
   "taskPostureChangesRequestedUnnamed": "Đã có yêu cầu chỉnh sửa",
   "taskPostureCrashHeld": "Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ",
+  "taskPostureCritique": "Phản biện đang chạy trên {model}",
+  "taskPostureCritiqueStarting": "Phản biện đang bắt đầu",
   "taskPostureMaintainers": "Đang chờ người bảo trì",
   "taskPosturePutOffDate": "Đã hoãn đến thời điểm định sẵn",
   "taskPosturePutOffEvent": "Đã hoãn cho đến khi có sự kiện từ {source}",

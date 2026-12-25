@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
@@ -7,7 +14,7 @@ import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { plantProgram, writeLoginShellStub } from "../loginShellStub";
 import { renderWake } from "../orchestrator/wakes";
-import { initOverflowDir } from "../overflow";
+import { initOverflowDir, removeOverflowFiles } from "../overflow";
 import { windowsBash } from "../pi/windowsBash";
 import { processesFromPs } from "../placed/processResources";
 import { JobEnds } from "../session/conversationRules";
@@ -416,6 +423,66 @@ describe("JobManager (R2: the exit is the wake)", () => {
     await expect.poll(() => jobs.hasRunningJobs("t1"), { timeout: 3_000 }).toBe(false);
     expect(exits).toEqual([]);
   });
+
+  /**
+   * The ask (INF-17536): once a purge ended a task and removed its texts, no
+   * output of its commands is written again. Every kind of command that can
+   * still be running then, each with output past the live cap before the end
+   * or only after it.
+   */
+  it.each(
+    (
+      [
+        "background job",
+        "command inside its limit",
+        "command past its limit",
+        "command whose limit passes after the end",
+      ] as const
+    ).flatMap((kind) => [true, false].map((before) => ({ kind, before }))),
+  )(
+    "writes no output of an ended owner's $kind (written before the end: $before)",
+    async ({ kind, before }) => {
+      const texts = scratchDir("infinitary-job-ended-owner-");
+      initOverflowDir(texts);
+      const cwd = scratchDir("infinitary-job-ended-cwd-");
+      const { jobs, exits, db } = manager();
+      const lines = "seq -f 'line-%g-padding-padding-padding' 1 5000";
+      // It outlives the end's signal, as a test runner that cleans up first does.
+      const command = [
+        "trap '' TERM",
+        ...(before ? [lines] : []),
+        "touch started",
+        "until [ -e ended ]; do sleep 0.05; done",
+        lines,
+        "touch wrote",
+      ].join("; ");
+      const run = jobs.run({
+        ownerId: "t1",
+        command,
+        cwd,
+        ...(kind === "background job" ? { background: true } : {}),
+        capMs:
+          { "command past its limit": 1, "command whose limit passes after the end": 3_000 }[
+            kind as string
+          ] ?? 60_000,
+      });
+      if (kind === "background job" || kind === "command past its limit")
+        expect((await run).kind).toBe("job");
+      await expect.poll(() => existsSync(join(cwd, "started")), { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => readdirSync(texts).length, { timeout: 10_000 }).toBe(before ? 1 : 0);
+
+      jobs.killForOwner("t1");
+      await removeOverflowFiles();
+      if (kind === "command whose limit passes after the end") expect((await run).kind).toBe("job");
+      writeFileSync(join(cwd, "ended"), "");
+      await expect.poll(() => existsSync(join(cwd, "wrote")), { timeout: 10_000 }).toBe(true);
+      if (kind === "command inside its limit") await run;
+      else await expect.poll(() => jobs.hasRunningJobs("t1"), { timeout: 10_000 }).toBe(false);
+      expect(readdirSync(texts)).toEqual([]);
+      expect(exits).toEqual([]);
+      expect(new JobStore(db).rows()).toEqual([]);
+    },
+  );
 
   it("names an owner's longest-running job, the reading the idle ladder bounds", async () => {
     // Stamped on the host's one clock, the one the ladder's job bound reads.

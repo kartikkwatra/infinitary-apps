@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone và iPad
 description: Tải Infinitary cho iPhone và iPad trên App Store, rồi tham gia máy tính của bạn để đọc thẻ và gửi tin nhắn.
 ---
@@ -73,7 +32,8 @@ Bản minh họa cho thấy một điện thoại tham gia bằng **Dán liên k
 
 Mã chỉ dùng được một lần, trong mười phút.
 Nếu máy ảnh không được cho phép, hãy dán liên kết thay thế.
-**Tham gia bằng địa chỉ** nhận địa chỉ bạn dùng với SSH cho máy tính của bạn, chẳng hạn `you@studio.local`, khi Đăng nhập từ xa đang bật trên máy đó.
+**Tham gia bằng địa chỉ** dùng được với máy Mac hoặc máy tính Linux.
+Nó nhận địa chỉ bạn dùng với SSH cho máy đó, chẳng hạn `you@desktop.local`, khi Đăng nhập từ xa đang bật trên Mac hoặc máy chủ SSH đang bật trên Linux.
 
 Điện thoại và máy tính của bạn cần dùng chung một mạng: cùng Wi-Fi, hoặc cùng mạng riêng khi bạn ở xa.
 Chỉ tham gia máy tính của chính bạn.
@@ -242,6 +202,7 @@ Nếu máy tính của bạn giờ trả lời ở một địa chỉ khác, ch�
 Trước khi thuyền phó của bạn chuyển sang máy tính khác, điện thoại cũng kiểm tra xem nó có liên lạc được với máy tính đó không, như các thiết bị khác của bạn.
 
 Khi bật thông báo, điện thoại hiển thị một thông báo cho mỗi thẻ mới, ngay cả khi Infinitary đang đóng trên điện thoại.
+Thông báo được mã hóa đầu cuối, nên chỉ điện thoại của bạn đọc được: Infinitary Labs và Apple chỉ biết có thông báo đến, không bao giờ biết nội dung.
 Điện thoại của bạn chỉ theo cài đặt thông báo của riêng nó: **Thông báo khi thuyền phó cần tôi** trong cài đặt của máy tính chỉ áp dụng cho máy tính của bạn.
 Khi bạn đang ở một máy tính hiển thị thuyền phó, điện thoại giữ im lặng; các thẻ đến trong lúc đó sẽ tới điện thoại khi bạn rời đi, sau năm phút không dùng bàn phím hay chuột hoặc ngay khi màn hình khóa, còn thẻ bạn đã xem ở đó sẽ không bao giờ tới.
 Khi lưu nhiều hơn một máy tính, mỗi máy gửi thông báo riêng, và thông báo ghi tên máy tính đã gửi nó; chạm vào thông báo sẽ hiển thị máy tính đó và mở thẻ.

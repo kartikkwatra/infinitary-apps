@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { fixedHoldWords, softHoldWords } from "./holds";
+import * as m from "./i18n/messages.generated";
 import {
   crewProblem,
   isProviderRefusal,
@@ -192,6 +194,52 @@ describe("plainProblem", () => {
     expect(plainProblem("request to https://api.x.ai failed: getaddrinfo ENOTFOUND api.x.ai")).toBe(
       "could not reach the provider - try again",
     );
+  });
+
+  // Outside issue #1408: the merge boundary's refusal of a local merge the
+  // app took read "something went wrong - try again" in Activity.
+  it("names the merge boundary's soft hold a local merge was refused by", () => {
+    const decisions = softHoldWords("decisions", "firstmate");
+    const story = softHoldWords("story", "firstmate");
+    const cases: Array<[string, string]> = [
+      [
+        `the crewmate is waiting on the captain: merge the change. ${decisions}`,
+        m.settleHoldCrewmateWaiting(),
+      ],
+      [
+        `the open question "Which meter reads first?" needs an answer. ${decisions}`,
+        m.settleHoldOpenQuestion(),
+      ],
+      [`the newest story is not ready at this version. ${story}`, m.settleHoldStoryNotReady()],
+      [`another commit came after the merge card. ${story}`, m.settleHoldCommitAfterCard()],
+    ];
+    for (const [error, line] of cases) expect(plainProblem(error), error).toBe(line);
+  });
+
+  // The same ask's follow-up: the last look's other refusals of a local merge
+  // still read the fallback. A reader's own names for the tools can reword the
+  // rest of a hold's sentence, never the kind it opens with.
+  it("names every other refusal of the last look, by its opening or by its hold's kind", () => {
+    const decisions = softHoldWords("decisions", "firstmate");
+    const cases: Array<[string, string]> = [
+      [`the task is parked on the captain. ${decisions}`, m.settleHoldDecision()],
+      [`the task is waiting for your plan's allowance. ${decisions}`, m.settleHoldAllowance()],
+      [`the task is waiting for its scheduled continuation. ${decisions}`, m.settleHoldScheduled()],
+      ["the task closed", m.settleHoldClosed()],
+      [
+        "the requested destination does not match its current delivery policy",
+        m.settleHoldSettingsChanged(),
+      ],
+      [
+        `this work has no merge. ${fixedHoldWords("nothing-to-merge")}`,
+        m.settleHoldNothingToMerge(),
+      ],
+      [
+        '"Correct the meter" is not yours to do. Soft hold asks-first: reworded for this seat.',
+        m.settleHoldAsksFirst(),
+      ],
+    ];
+    for (const [error, line] of cases) expect(plainProblem(error), error).toBe(line);
   });
 
   it("falls back to a plain line instead of passing unknown text through", () => {

@@ -11,7 +11,8 @@ import {
   DEFAULT_CONTRIBUTOR_DISCLOSURE,
 } from "@shared/contributorDisclosure";
 import { DECISION_CARDS, DECISION_CARDS_WORDS, decisionCardsOf } from "@shared/decisionCards";
-import { hasChangeRequests } from "@shared/forge";
+import { forgeOf, hasChangeRequests } from "@shared/forge";
+import type { ForgesView } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
 import {
   hostTakesBatches,
@@ -37,6 +38,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, GroupedPills, Input, Switch } from "../design";
 import { useFirstMatePlace, useHereAs } from "../devices/useFirstMatePlace";
+import { AccountChoice, choosableAccounts } from "./AccountChoice";
 import { AddProject } from "./AddProject";
 import { BatchHoldPanel, BatchWaitPanel } from "./BatchHoldPanel";
 import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
@@ -579,6 +581,7 @@ function RepositorySettings({
   const changes = (
     <>
       {!personal && <FileSettingsWaiting repo={repo} />}
+      {!personal && <ForgeAccountField repo={repo} onPatch={onPatch} />}
       {!personal && <WorkingBranchField repo={repo} onPatch={onPatch} />}
       <PolicyRow
         // The personal workspace is a workspace kind, not a posture, so
@@ -924,8 +927,26 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
   const [scope, setScope] = useState(repo.scope ?? "");
   const [path, setPath] = useState(repo.path);
   const [origin, setOrigin] = useState(repo.origin ?? "");
+  const [originAccount, setOriginAccount] = useState("");
+  const ids = useId();
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [forges, setForges] = useState<ForgesView | null>(null);
+  useEffect(() => {
+    void window.infinitary.forges
+      .list()
+      .then(setForges)
+      .catch(() => undefined);
+    return window.infinitary.forges.onChange(setForges);
+  }, []);
+  // An address moved onto another host with several accounts offers the Account choice, which
+  // decides only when more than one of them could serve the project.
+  const movedTo = choosableAccounts(forges).find(
+    (entry) =>
+      entry.host !== repo.host?.name &&
+      forgeOf(origin, [{ host: entry.host, kind: "git" }]).host === entry.host,
+  )?.host;
+  const originAccounts = movedTo ? choosableAccounts(forges, movedTo) : [];
   useEffect(() => {
     setName(repo.name);
     setScope(repo.scope ?? "");
@@ -949,7 +970,13 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
           : {}),
         ...(path !== repo.path ? { path } : {}),
         ...((origin || null) !== repo.origin
-          ? { origin: origin || null, ...(!origin ? { delivery: "local-only" as const } : {}) }
+          ? {
+              origin: origin || null,
+              ...(!origin ? { delivery: "local-only" as const } : {}),
+              ...(originAccount && originAccounts.length > 0
+                ? { forgeAccount: originAccount }
+                : {}),
+            }
           : {}),
       });
     } catch (caught) {
@@ -1036,6 +1063,16 @@ function ProjectDetails({ repo, withName }: { repo: RepoView; withName: boolean 
           />
         }
       />
+      {originAccounts.length > 0 && (
+        <AccountChoice
+          id={`${ids}-origin-account`}
+          accounts={originAccounts}
+          forges={forges}
+          value={originAccount}
+          onChange={setOriginAccount}
+          disabled={saving}
+        />
+      )}
       <div style={{ display: "flex", justifyContent: "flex-end", marginBottom: ROW_GAP }}>
         <Button
           type="submit"
@@ -1185,6 +1222,59 @@ function WorkingBranchField({
         </p>
       )}
     </>
+  );
+}
+
+/**
+ * Account (docs/forge.md, "Several accounts on one host"): the code-host
+ * account the project uses for everything there, shown only while its host
+ * holds two or more. A project that records none uses the host's first.
+ */
+function ForgeAccountField({
+  repo,
+  onPatch,
+}: {
+  repo: RepoView;
+  onPatch: (changes: RepoPolicyPatch) => void;
+}) {
+  const [forges, setForges] = useState<ForgesView | null>(null);
+  useEffect(() => {
+    void window.infinitary.forges
+      .list()
+      .then(setForges)
+      .catch(() => undefined);
+    return window.infinitary.forges.onChange(setForges);
+  }, []);
+  const host = repo.host?.name;
+  const accounts = (forges?.signIns ?? []).filter(
+    (entry): entry is typeof entry & { user: string } => entry.host === host && !!entry.user,
+  );
+  if (!host || accounts.length < 2) return null;
+  const current =
+    repo.forgeAccount ?? accounts.find((entry) => (entry.key ?? entry.host) === host)?.user ?? "";
+  return (
+    <PolicyRow
+      title={m.settingsProjectsForgeAccount()}
+      description={m.settingsProjectsForgeAccountDescription()}
+      control={
+        <select
+          aria-label={m.settingsProjectsForgeAccount()}
+          data-forge-account=""
+          value={current}
+          onChange={(event) => onPatch({ forgeAccount: event.target.value })}
+          style={{ ...FIRSTMATE_SELECT_STYLE, fontFamily: "var(--font-ui)" }}
+        >
+          {repo.forgeAccount && !accounts.some((entry) => entry.user === repo.forgeAccount) && (
+            <option value={repo.forgeAccount}>{m.settingsProjectsForgeAccountSignedOut()}</option>
+          )}
+          {accounts.map((entry) => (
+            <option key={entry.user} value={entry.user}>
+              {entry.login ?? entry.user}
+            </option>
+          ))}
+        </select>
+      }
+    />
   );
 }
 

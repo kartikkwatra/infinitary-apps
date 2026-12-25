@@ -402,7 +402,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       () => expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined(),
       REAL_GIT_WAIT,
     );
-    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId);
+    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId, expect.any(Number));
     expect(h.tasks.get(h.taskId)).toMatchObject({ deviceId: null, worktreeDir: h.cwd });
     expect(readFileSync(join(h.cwd, "meter.ts"), "utf8")).toBe("export const unit = 'mWh';\n");
     expect(h.tasks.timeline(h.taskId).map((event) => event.text)).toContain(
@@ -466,7 +466,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     expect(readFileSync(join(work, "meter.ts"), "utf8")).toBe("export const unit = 'mWh';\n");
     expect(readFileSync(join(work, "notes.md"), "utf8")).toBe("untracked notes\n");
     expect(readFileSync(join(h.thereOf(AIR), "evidence", "before.txt"), "utf8")).toBe("evidence\n");
-    expect(h.retireMoved).toHaveBeenLastCalledWith(MINI, h.taskId);
+    expect(h.retireMoved).toHaveBeenLastCalledWith(MINI, h.taskId, expect.any(Number));
     expect(existsSync(h.thereOf(MINI))).toBe(false);
     expect(h.opened.map((spec) => spec.machine)).toEqual([MINI, AIR]);
     expect(await h.supervisor.steer.steerCrewmate(h.taskId, "Check the header too.")).toBe(

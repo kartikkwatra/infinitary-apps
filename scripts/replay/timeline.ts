@@ -9,6 +9,7 @@ import type {
   DeliveryActionKind,
   DeliveryNote,
 } from "../../src/core/orchestrator/answerDelivery.ts";
+import { type CardAnswer, cardAnswersSchema } from "../../src/shared/cardAnswers.ts";
 import { taskIdFromSpawnResult } from "../extract-dispatch-corpus.ts";
 import {
   numberColumn,
@@ -41,6 +42,8 @@ export type TimelineEvent =
         | { kind: "other" };
     }
   | { at: number; order: number; type: "crew-cancel"; alias: string }
+  /** An account ran out of allowance (`./allowances.ts`), as its vault would tell the host. */
+  | { at: number; order: number; type: "allowance-spent" }
   | {
       at: number;
       order: number;
@@ -50,6 +53,8 @@ export type TimelineEvent =
       title: string;
       action: string;
       source: "chrome" | "frame";
+      /** The answers the click sent, as the card's row saved them (`answers_json`). */
+      answers?: CardAnswer[];
     }
   | {
       at: number;
@@ -309,6 +314,8 @@ export function recordedTimeline(recording: {
       );
       if (turn) timeline.cardChoiceTurns.add(turn);
     }
+    const saved = stringColumn(row, "answers_json");
+    const answers = saved ? cardAnswersSchema.parse(JSON.parse(saved)) : [];
     events.push({
       at: resolvedAt,
       order: order++,
@@ -318,6 +325,7 @@ export function recordedTimeline(recording: {
       title,
       action,
       source,
+      ...(answers.length > 0 ? { answers } : {}),
     });
   }
   for (const row of tables.card_messages) {
@@ -353,6 +361,10 @@ export function recordedTimeline(recording: {
   for (const turn of captainTurns) {
     if (!timeline.cardChoiceTurns.has(turn) && !timeline.threadReplyTurns.has(turn))
       events.push({ at: turn.at, order: order++, type: "captain", turn });
+  }
+  for (const row of tables.allowances) {
+    const at = numberColumn(row, "spent_at");
+    if (at !== null) events.push({ at, order: order++, type: "allowance-spent" });
   }
   // A row is seeded only when it existed before the recording's first
   // moment (`seedBefore`). One created inside it by a crewmate the replay

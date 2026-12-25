@@ -3,6 +3,7 @@ import type Database from "better-sqlite3";
 import { expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -46,29 +47,13 @@ function fixture() {
 
 /** Count rows actually returned by SQLite, not calls to a particular helper. */
 function askReads(db: Database.Database, run: () => void): string[] {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as Database.Statement;
-  const { get, all } = statement;
   const ids: string[] = [];
   const record = (source: string, row: unknown) => {
     if (/\bFROM captain_asks\b/i.test(source) && row && typeof row === "object" && "id" in row)
       ids.push(String(row.id));
   };
-  statement.get = function (...args: unknown[]) {
-    const row = get.apply(this, args as never);
-    record(this.source, row);
-    return row;
-  };
-  statement.all = function (...args: unknown[]) {
-    const rows = all.apply(this, args as never);
-    for (const row of rows) record(this.source, row);
-    return rows;
-  };
-  try {
-    run();
-  } finally {
-    statement.get = get;
-    statement.all = all;
-  }
+  for (const { source, rows } of statementsDuring(db, run).runs)
+    for (const row of rows) record(source, row);
   return ids;
 }
 
@@ -101,26 +86,7 @@ it("reads each ask once in a turn-end sweep and sees the next saved change", () 
     const before = f.ending.openThreads();
     expect(before.map((thread) => thread.ask.id)).toEqual(expected);
     expect(before.every((thread) => f.ending.state(thread).kind === "working")).toBe(true);
-    // Compare equal work on the same record; timing is evidence, never a budget assertion.
-    const samples: number[] = [];
-    outsideCensus(() => {
-      for (let sample = 0; sample < 20; sample += 1) {
-        const start = performance.now();
-        f.check.endTurn({ asks: [], held: false, unread: [] });
-        samples.push(performance.now() - start);
-      }
-    });
     const reads = askReads(f.db, () => f.check.endTurn({ asks: [], held: false, unread: [] }));
-    console.info(
-      "Turn-end sweep receipt",
-      JSON.stringify({
-        messages: expected.length,
-        tasks: groups.length,
-        askRowsRead: reads.length,
-        samplesMs: samples,
-        pendingWakes: f.inbox.allFor(FIRSTMATE_RECIPIENT).length,
-      }),
-    );
     expect(reads.toSorted()).toEqual(expected.toSorted());
     expect(f.inbox.allFor(FIRSTMATE_RECIPIENT)).toEqual([]);
     // No long-lived cache: just-accepted messages whose work completed leave the very next sweep.
@@ -132,18 +98,6 @@ it("reads each ask once in a turn-end sweep and sees the next saved change", () 
     );
     expect(groups[0]!.every((id) => f.tasks.capture.getAsk(id)?.answeredAt !== null)).toBe(true);
     expect(f.ending.openThreads().map((thread) => thread.ask.id)).toEqual(groups.slice(1).flat());
-    console.info(
-      "Accepted-answer receipt",
-      JSON.stringify({
-        answered: groups[0]!.map((id) => ({
-          id,
-          card: f.tasks.capture.getAsk(id)?.answerCardId,
-          finalized: f.tasks.capture.getAsk(id)?.answeredAt !== null,
-        })),
-        remainingThreads: f.ending.openThreads().length,
-        pendingWakes: f.inbox.allFor(FIRSTMATE_RECIPIENT).length,
-      }),
-    );
   } finally {
     f.db.close();
   }

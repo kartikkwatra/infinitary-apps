@@ -14,6 +14,10 @@
   "refuseFirstMateShownNow": "已在显示",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary 无法确认这份副本的安装方式",
   "refuseNoCallIsOn": "当前没有通话",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "other": "此项目中没有放到一边的卡片；其他项目中有 {count} 张卡片放到了一边"
+  },
   "refuseNoCardIsShown": "没有显示任何卡片",
   "refuseNoCardIsShownOrPutAside": "没有显示或放到一边的卡片",
   "refuseNoCardThreadIsReadAboveIts": "没有哪张卡片的讨论停在最新消息之上",

@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "Pause every automation",
   "panelChangeAutomationState": "Pause or resume an automation",
   "panelChangeCardSize": "Card size",
+  "panelChangeCardView": "Show waiting cards as a stack or a list",
   "panelChangeCopyStop": "Stop keeping a copy on another computer",
   "panelChangeCostLimit": "When a task asks before it spends more",
   "panelChangeCrewGrouping": "How the crew animation groups the crew",
@@ -105,6 +106,7 @@
     "other": "Reads from {place} have failed since {time}, {count} tries in a row."
   },
   "panelFailingStillShows": "The panel still shows what it last read.",
+  "panelHeaderSearchTasks": "Search tasks",
   "panelHide": "Hide",
   "panelIntegrationAskAgain": "Ask again",
   "panelIntegrationAsking": "This panel asks to {action} on {place}. Its approval card is up.",
@@ -159,5 +161,14 @@
   "panelSettingsUsage": "Usage",
   "panelStillWorking": "Still working on this",
   "panelStoppedLine": "This panel stopped drawing.",
-  "panelUnresponsiveLine": "This panel stopped responding."
+  "panelTitleActivity": "Activity",
+  "panelTitleAutomation": "Automation",
+  "panelTitleBatches": "Batches",
+  "panelTitleKnowledge": "Knowledge",
+  "panelTitleTasks": "Tasks",
+  "panelUnresponsiveLine": "This panel stopped responding.",
+  "panelViewCaptainMessages": "your messages to the first mate",
+  "panelViewCardAnswers": "your answers on cards",
+  "panelViewCardThreads": "the threads under your cards",
+  "panelViewCards": "your cards and what you chose on them"
 }

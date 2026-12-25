@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "apt-refresh-ubuntu-sources-only",
+      "reason": "The project's own Linux test machines refresh only Ubuntu's own package sources before an install, so a source the machine's image adds for other tools can no longer fail a check; the app and its packages are unchanged."
+    }
+  ]
+}

@@ -56,8 +56,9 @@ try {
   const { FM_STATES } = await runner.import<typeof import("../src/renderer/src/character/targets.ts")>(join(character, "targets.ts"));
   const { EMOTE_DURATION_MS, FIDGET_DURATION_MS } = await runner.import<typeof import("../src/renderer/src/character/machine.ts")>(join(character, "machine.ts"));
   const { CAPTAIN_LIGHT, GEM_WIRES, TIER_SOLIDS, WAIT_LIGHT } = await runner.import<typeof import("../src/renderer/src/character/crew/crewmate.ts")>(join(character, "crew/crewmate.ts"));
-  const { CROWDED_PLANES, GALAXY_ARM, GALAXY_DUST, GROWING_RING, LARGE_FLEET, formationRadius, planeRadius } = await runner.import<typeof import("../src/renderer/src/character/crew/orbitalPlanes.ts")>(join(character, "crew/orbitalPlanes.ts"));
+  const { CROWDED_PLANES, GALAXY_ARM, GALAXY_DUST, GROWING_RING, LARGE_FLEET, MASSIVE_FLEET, formationRadius, planeRadius } = await runner.import<typeof import("../src/renderer/src/character/crew/orbitalPlanes.ts")>(join(character, "crew/orbitalPlanes.ts"));
   const { FleetLook } = await runner.import<typeof import("../src/renderer/src/character/crew/largeFleet.ts")>(join(character, "crew/largeFleet.ts"));
+  const web = await runner.import<typeof import("../src/renderer/src/character/crew/crewWeb.ts")>(join(character, "crew/crewWeb.ts"));
   const { CLUSTER_LAYOUT, ComputerOrbits } = await runner.import<typeof import("../src/renderer/src/character/crew/computers.ts")>(join(character, "crew/computers.ts"));
   const { OUT_OF_FOCUS_LIGHT, lightFrame, restedLight } = await runner.import<typeof import("../src/renderer/src/character/crew/focusLight.ts")>(join(character, "crew/focusLight.ts"));
   const { groupOf, groupPlanOf } = await runner.import<typeof import("../src/renderer/src/character/crew/crewGroups.ts")>(join(character, "crew/crewGroups.ts"));
@@ -143,6 +144,7 @@ try {
       batch: BATCH_GATE,
       focus: { outOfFocusLight: OUT_OF_FOCUS_LIGHT },
       largeFleet: LARGE_FLEET,
+      massiveFleet: MASSIVE_FLEET,
       fixedStars: { ...FIXED_STARS, corners: CORNERS, rho: RHO, jitter: JITTER, stepDeg: STEP_DEG, narrowStepDeg: NARROW_STEP_DEG, roomPx: ROOM_PX, reachDeg: REACH_DEG },
     },
     "ios/Infinitary/InfinitaryTests/PhoneSceneTraces.generated.json": REPLY_EMOTES.flatMap((emote) =>
@@ -155,6 +157,7 @@ try {
     "ios/Infinitary/InfinitaryTests/PhoneOrbitSeats.generated.json": orbitSeats(),
     "ios/Infinitary/InfinitaryTests/PhoneFixedStars.generated.json": fixedStarReadings(),
     "ios/Infinitary/InfinitaryTests/PhoneLargeFleet.generated.json": largeFleetReadings(),
+    "ios/Infinitary/InfinitaryTests/PhoneCrewWeb.generated.json": crewWebReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskFacts.generated.json": taskFactReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskList.generated.json": taskListReadings(),
     "ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/Fixtures/PhoneTaskRecord.generated.json": taskRecordReadings(),
@@ -939,6 +942,9 @@ try {
       ["working between turns, its live words still coming", { activity: "idle", workPosture: { state: "idle", reason: "inactive" } }, { since: now - 2 * min }],
       // INF-9997: a turn held after the app stopped under it twice - its attention words, and no Continue on its bar.
       ["held after the app stopped twice", { activity: "interrupted", workPosture: { state: "idle", reason: "inactive", crashHeld: true } }, null],
+      // INF-16580: a plan away for its critique - the critique on its pill, and Show the card on its bar to bring it forward early.
+      ["its plan away for its critique", { workPosture: { state: "active", reason: "job", critique: { model: "Claude Opus 5.5" } },
+        awayCardId: "card-plan" }, null],
       ["backlog, never started", { ...unstarted, startPolicy: "on-request", dropEffects: effects([], ["INF-3002"], ["INF-3003", "INF-3004"]) }, null],
       ["queued behind other work, held by a gate", { ...unstarted, queueWait: { line: "Waiting for a free crewmate · since 9:40 AM", since: now - 20 * min },
         hold: { title: "Held until the allowance resets", text: "It starts once your plan's allowance resets." } }, null],
@@ -1011,6 +1017,9 @@ try {
         delivery: { mode: "local-only", changeLabel: "fm/task-3001", ci: "no-pr" } }, null],
       ["carried on by another task", { status: "done", activity: null, workPosture: undefined, closedReason: "superseded",
         closing: { at: now - 26 * 60 * min, note: "INF-3020 carries the rest" } }, null],
+      // Outside request #1316: a discarded change whose record still offers Start again.
+      ["discarded change", { status: "dropped", activity: null, workPosture: undefined, closedReason: "discarded",
+        closedAt: now - 2 * min, closing: { at: now - 2 * min, note: null } }, null],
       ["dropped with a reason", { status: "dropped", activity: null, workPosture: undefined, closedReason: "cancelled",
         closing: { at: now - 2 * 60 * min, note: "No longer wanted" } }, null],
       ["dropped and replaced", { status: "dropped", activity: null, workPosture: undefined, closedReason: "cancelled", replacedBy: "INF-3030", closedAt: now - min }, null],
@@ -1257,6 +1266,56 @@ try {
       cluster,
       switching,
     };
+  }
+  /**
+   * INF-16390's approved plan, the massive fleet's crew web: the desktop's seeds, places, links, projection and
+   * switch, and the home stage at 96 and 97 crew, for the phone's twin (PhoneCrewWeb) to read back.
+   */
+  function crewWebReadings() {
+    const round = (n: number) => Math.round(n * 1e6) / 1e6;
+    const keys = ["crew-1", "crew-42", "task-7f3a", "mark:program"];
+    const seeds = keys.map((key) => {
+      const seed = web.seedOf(key);
+      return [key, seed, round(web.unit(seed, 11)), round(web.unit(seed, 15)), round(web.gauss(seed, 13)), round(web.gauss(seed, 17))];
+    });
+    // Realistic boards: a few projects of uneven size, a handful the board does not name, and some crew circling
+    // another or riding a program, who take no links.
+    const fleet = (n: number) => Array.from({ length: n }, (_, i) => {
+      const r = web.unit(i, 3);
+      const project = r < 0.34 ? "atlas" : r < 0.58 ? "beacon" : r < 0.78 ? "comet" : r < 0.94 ? "drift" : "";
+      return { key: `crew-${i}`, project, linked: web.unit(i, 4) >= 0.06, working: web.unit(i, 5) < 0.3 };
+    });
+    const layouts = [97, 180, 320].map((n) => {
+      const members = fleet(n);
+      const places = web.webPlaces(members);
+      return {
+        members: members.map((m) => [m.key, m.project, m.linked ? 1 : 0]),
+        places: Object.fromEntries([...places].map(([key, p]) => [key, [round(p.x), round(p.y), round(p.h)]])),
+        links: web.webLinks(members, places).map((e) => [e.a, e.b, e.kind]),
+      };
+    });
+    const samples: [number, number, number, number, number][] = [[120, -40, 10, 0, 0], [-80, 150, -20, 1.3, 0], [190, 0, 24, -2.1, 0.5], [0, -200, 0, 0.4, 1]];
+    const projection = samples.map(([x, y, h, turn, flatten]) => {
+      const p = web.projectWeb({ x, y, h }, turn, flatten);
+      return [x, y, h, turn, flatten, round(p.x), round(p.y), round(p.z)];
+    });
+    // The switch over a crossing upward that waits for the newcomer to land, then back.
+    const look = new web.CrewWeb();
+    look.step(96, 96, null, 0, true);
+    const switching: number[][] = [];
+    for (const [count, landed, at] of [[97, 96, 0], [97, 96, 400], [97, 97, 950], [97, 97, 1400], [97, 97, 1940], [97, 97, 2400], [97, 97, 2750],
+      [96, 96, 3000], [96, 96, 3300], [96, 96, 3600], [97, 97, 4000], [97, 97, 4990], [97, 97, 5800]] as const) {
+      look.step(count, landed, null, at, false);
+      switching.push([count, landed, at, round(look.blend)]);
+    }
+    const home = Object.fromEntries([96, 97].map((n) => {
+      const orbit = new CrewOrbit(0, undefined, () => 0.5, "adaptive");
+      for (let i = 0; i < n; i++) orbit.spawn(`crew-${i}`, "working", 0, true);
+      orbit.settleBootRoster(0);
+      const frame = orbit.update(0, true);
+      return [n, { web: round(frame.web?.blend ?? 0), links: frame.web?.links.length ?? 0 }];
+    }));
+    return { seeds, layouts, projection, switching, home };
   }
   /** INF-1325: the desktop's own seat choices through arrivals and departures, for the phone to replay. */
   function orbitSeats() {

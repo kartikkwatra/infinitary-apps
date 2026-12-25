@@ -1,6 +1,12 @@
 import type { PanelBatchRepo, PanelBatchTask, PanelProps, PanelTaskRow } from "@infinitary/contracts";
-import { Button, focusWithRing, StatusDot, useMinute } from "@infinitary/ui";
-import { type KeyboardEvent as ReactKeyboardEvent, useEffect, useRef, useState } from "react";
+import { Button, focusWithRing, StatusDot, type StatusDotTone, useMinute } from "@infinitary/ui";
+import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import * as m from "../messages.generated";
 import styles from "../panel.css";
 import {
@@ -14,21 +20,23 @@ import {
   leftOutWhy,
   nextOf,
   nextSentence,
+  nextTone,
+  practiceSummary,
   showsAny,
   stateFull,
   taskName,
   toneOf,
   took,
-  waitFull,
+  waitCells,
 } from "../words";
 
 /**
  * The Batches panel's details card (docs/forge.md, "The Batches panel"): the
  * panel's groups in full words - the open batch with its state, checks, every
  * failed check by its whole name, its fix and the fix its checks run with
- * before approval, and every member, each change waiting and why, each change
- * left out with its next step and why -
- * and a table of the batches that ended in the last day. Like the panel it
+ * before approval, and every member; the changes waiting, a row each with its
+ * state and when it joins a batch; the changes left out, a row each with its
+ * next step and why; and the batches that ended in the last day. Like the panel it
  * only points: a task opens its task, Open in Settings opens the held
  * batch in Settings → Projects, which it offers for every hold, even while a
  * repair has it. The tasks and the last day's batches are one Tab stop with
@@ -47,7 +55,7 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
     kept.marked?.startsWith("done:") ? kept.marked : null,
   );
   const rootRef = useRef<HTMLDivElement>(null);
-  useMinute();
+  const now = useMinute();
   const answered = useRef(kept.answered);
   const [marked, setMarked] = useState<string | null>(kept.marked);
   const [reveal, setReveal] = useState<{ mark: string; stop: string | null } | null>(null);
@@ -241,6 +249,11 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
                   })}
                 </p>
               )}
+              {open.checks?.queued ? (
+                <p data-batches-details-queued="">
+                  {m.batchesPanelCountQueued({ count: String(open.checks.queued) })}
+                </p>
+              ) : null}
               {open.hold && open.hold.checks.length > 0 && (
                 <p>
                   {hold === "passed"
@@ -304,7 +317,12 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
           )}
           {repo.line.length > 0 && (
             <div className="fm-batches-details-group" data-batches-details-line="">
-              <h3>{m.batchesPanelWaiting({ count: repo.line.length })}</h3>
+              <h3 id={`batches-line-${repo.repoId}`}>
+                {m.batchesPanelWaiting({ count: repo.line.length })}
+              </h3>
+              <p className="fm-batches-details-said" data-batches-details-line-practice="">
+                {practiceSummary(repo, false, now).join(" · ")}
+              </p>
               {repo.practiceOnTrial && repo.open?.number != null && (
                 <p className="fm-batches-details-said" data-batches-details-trial-practice="">
                   {m.batchesPanelPracticeTrialNote({ number: String(repo.open.number) })}
@@ -315,34 +333,84 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
                   {m.batchesPanelPracticeHeldNote({ number: String(repo.open.number) })}
                 </p>
               )}
-              <ul className="fm-batches-details-tasks">
-                {repo.line.map((change) => (
-                  <li key={change.taskId}>
-                    {taskButton(`line:${change.taskId}`, change)}
-                    <span>{change.title}</span>
-                    <span className="fm-batches-details-why">{waitFull(repo, change)}</span>
-                  </li>
-                ))}
-              </ul>
+              <table
+                className="fm-batches-details-changes"
+                aria-labelledby={`batches-line-${repo.repoId}`}
+              >
+                <thead>
+                  <tr>
+                    <th scope="col" colSpan={2}>
+                      {m.batchesPanelColumnChange()}
+                    </th>
+                    <th scope="col">{m.batchesPanelColumnState()}</th>
+                    <th scope="col">{m.batchesPanelColumnJoins()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {repo.line.map((change) => {
+                    const cells = waitCells(repo, change);
+                    return (
+                      <tr
+                        key={change.taskId}
+                        data-batches-details-change={change.taskId}
+                        data-batches-details-state={cells.kind}
+                      >
+                        <td className="fm-batches-details-key">
+                          {taskButton(`line:${change.taskId}`, change)}
+                        </td>
+                        <td className="fm-batches-details-title">{change.title}</td>
+                        <td className="fm-batches-details-state">
+                          <StateMark tone={cells.tone} words={cells.state} />
+                          {keepKeys(cells.state, change)}
+                        </td>
+                        <td className="fm-batches-details-joins">{keepKeys(cells.joins, change)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
           {repo.leftOut.length > 0 && (
             <div className="fm-batches-details-group" data-batches-details-left-out="">
-              <h3>{m.batchesPanelLeftOutCount({ count: repo.leftOut.length })}</h3>
-              <ul className="fm-batches-details-tasks">
-                {repo.leftOut.map((entry) => (
-                  <li key={entry.taskId}>
-                    {taskButton(`left:${entry.taskId}`, entry)}
-                    <span>{entry.title}</span>
-                    <span className="fm-batches-details-why">
-                      <span data-batches-details-next={entry.taskId}>
-                        {nextSentence(entry, nextOf(entry, rows))}
-                      </span>{" "}
-                      <span data-batches-details-why={entry.taskId}>{leftOutWhy(entry)}</span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <h3 id={`batches-left-out-${repo.repoId}`}>
+                {m.batchesPanelLeftOutCount({ count: repo.leftOut.length })}
+              </h3>
+              <table
+                className="fm-batches-details-changes"
+                aria-labelledby={`batches-left-out-${repo.repoId}`}
+              >
+                <thead>
+                  <tr>
+                    <th scope="col" colSpan={2}>
+                      {m.batchesPanelColumnChange()}
+                    </th>
+                    <th scope="col">{m.batchesPanelColumnNext()}</th>
+                    <th scope="col">{m.batchesPanelColumnWhy()}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {repo.leftOut.map((entry) => {
+                    const next = nextOf(entry, rows);
+                    const sentence = nextSentence(entry, next);
+                    return (
+                      <tr key={entry.taskId} data-batches-details-change={entry.taskId}>
+                        <td className="fm-batches-details-key">
+                          {taskButton(`left:${entry.taskId}`, entry)}
+                        </td>
+                        <td className="fm-batches-details-title">{entry.title}</td>
+                        <td className="fm-batches-details-state fm-batches-details-sentence">
+                          <StateMark tone={nextTone(next)} words={sentence} />
+                          <span data-batches-details-next={entry.taskId}>{sentence}</span>
+                        </td>
+                        <td className="fm-batches-details-why fm-batches-details-sentence">
+                          <span data-batches-details-why={entry.taskId}>{leftOutWhy(entry)}</span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
           {repo.finished.length > 0 && (
@@ -394,6 +462,37 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
         </section>
       ))}
     </div>
+  );
+}
+
+/**
+ * A change row's dot beside the words it stands for: those words are its name already, so the dot
+ * stays out of assistive technology, and of the Tab order (docs/keyboard.md, "Facts shown on rest").
+ */
+function StateMark({ tone, words }: { tone: StatusDotTone; words: string }) {
+  return (
+    <span className="fm-batches-details-dot" aria-hidden="true">
+      <StatusDot tone={tone} label={words} nativeTitle={false} />
+    </span>
+  );
+}
+
+/**
+ * `words` with the change key it names kept on one line: a column that wraps on a narrow card
+ * would otherwise break a key after its hyphen, which then no longer reads as one key.
+ */
+function keepKeys(words: string, change: PanelBatchRepo["line"][number]): ReactNode {
+  const key = [change.practiceAheadKey, change.practiceWaitsKey, change.afterKey].find(
+    (each): each is string => typeof each === "string" && each !== "" && words.includes(each),
+  );
+  if (!key) return words;
+  const at = words.indexOf(key);
+  return (
+    <>
+      {words.slice(0, at)}
+      <span className="fm-batches-details-key-words">{key}</span>
+      {words.slice(at + key.length)}
+    </>
   );
 }
 

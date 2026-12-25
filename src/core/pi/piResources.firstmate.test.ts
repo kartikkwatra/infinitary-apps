@@ -137,14 +137,25 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1)", () => {
     expect(core).not.toMatch(/\bdifficulty\b/);
   });
 
-  it("sends interactive UI prototyping to a plan while leaving static figures to the Firstmate", () => {
-    expect(core).toContain(
-      "Never author an interactive UI prototype or a multi-option UI exploration with emit_card: an ask for a prototype, a mock-up or a try is a plan with a playable preview, relayed as the plan line says.",
-    );
+  // INF-16652's plan, part cards-take-asked-form: the captain's words, "your
+  // cards should be able to pretty much do everything the crewmate's cards can
+  // do"; a prototype of a project's own screens stays a plan, since the first
+  // mate reads no project source.
+  it("lets the Firstmate's cards carry what a crewmate's can, and sends a project's prototype to a plan", () => {
     // Stated as a fact about the Firstmate's cards, not a permission
     // (contract v3.6, captain lock 2): the permission line scored 0 of 13.
+    expect(core).toContain(
+      "Your cards carry anything a crewmate's can, scripts, motion, pictures and reads of app data included.",
+    );
+    expect(core).toContain(
+      "A prototype, mock-up or try of a project's own screens is a plan with a playable preview, relayed as the plan line says.",
+    );
+    expect(core).toContain(
+      "composition - before a card with its own script, style, canvas, picture, demo or app data read;",
+    );
+    expect(core).not.toContain("static SVG");
+    expect(core).not.toContain("Never author an interactive UI prototype");
     // Non-prescriptive (contract v2.5): no figure shape, no recipe, no helper.
-    expect(core).toContain("Your own cards carry static SVG figures, and you draw them.");
     expect(core).not.toContain("fm.viz");
   });
 
@@ -204,16 +215,13 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1)", () => {
     );
     expect(core).not.toContain("ask, escalate, or delegate");
     // INF-3926 finding 4: two first mate answers given as fact with nothing
-    // read first were both wrong; a factual answer is looked up first, or
-    // says plainly that it was not checked.
+    // read first were both wrong; a factual answer is looked up first.
+    // INF-7759: a started read is told as what was started, never beside
+    // "not checked". INF-16764: offering "not checked" as an equal exit let
+    // the first mate reply "I haven't checked" when a delegated read could
+    // have answered, so that exit is only for a question no read can reach.
     expect(core).toContain(
-      "Before answering a factual question, look it up (the context, a typed lookup or a delegated read), or say plainly that you have not checked.",
-    );
-    // INF-7759: the captain read "I haven't checked this myself, so I
-    // started a read-only crewmate" as redundant; a started read is told as
-    // what was started, since starting it already says it was not checked.
-    expect(core).toContain(
-      "When you start a delegated read, say what you started, not that you have not checked: starting it already says so.",
+      "Before answering a factual question, look it up (the context, a typed lookup, or a delegated read when those leave it open, saying what you started). Say plainly that you have not checked only when no read can reach it.",
     );
   });
 
@@ -286,12 +294,12 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1)", () => {
 describe("FIRSTMATE_PROMPT_CORE (contract v1.1, interaction P1 WI-9 and WI-12)", () => {
   const core = FIRSTMATE_PROMPT_CORE;
 
-  it("answers with a default: a next step is a decision, a pure fact is a note", () => {
+  it("answers with a default: a captain step is a decision, otherwise a note naming the crew's step", () => {
     expect(core).toContain(
       "Emit the answer by CARD_AUTHORING's decision/note rule and emit_card's default-action rule",
     );
     expect(FIRSTMATE_CARD_AUTHORING).toContain(
-      "An answer implying any captain next step, even optional, is a decision; only a pure fact is a note.",
+      "End with what happens next, who acts and when: anything waiting on the captain - a choice, consent, sign-in, work the crew proposes, or whether work stopped short of their ask goes on - makes it a decision whose choices each say what follows; else a note naming the crew's step and owner.",
     );
     expect(FIRSTMATE_EMIT_CARD_DESCRIPTION).toContain(
       "marks exactly one default, the step you would take",

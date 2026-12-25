@@ -1,66 +1,18 @@
 ---
-source:
-  start:
-    "d12644a3b9a4eb38"
-  "#add-a-subscription":
-    "94df10e72b4de4bf"
-  "#name-your-accounts":
-    "3efac4dd913976b8"
-  "#more-than-one-claude-subscription":
-    "038426480d37ea99"
-  "#your-google-ai-plan-through-antigravity":
-    "a07c13bd659ada50"
-  "#read-your-plans-allowance":
-    "1ec09ec4907e7315"
-  "#claude-code-access-through-a-hub":
-    "d07234a332419e52"
-  "#amazon-bedrock-through-your-organization":
-    "8464fa1f5f52c2cd"
-  "#choose-which-account-does-what":
-    "1a1ef5874691e74d"
-  "#new-models":
-    "90a694ffbd954c35"
-  "#crew-speed":
-    "5ecb43eed8fed359"
-  "#when-an-allowance-runs-out":
-    "16dffff33b0481de"
-  "#saved-codex-resets":
-    "3df18a1eafaf612a"
-  "#sign-in-again":
-    "8db1c0aa66b73938"
-  "#custom-api":
-    "2e1518e1d11daa32"
-  "#your-organizations-certificates":
-    "59b035e615342af2"
-  "#reasoning-on-your-own-server":
-    "84555c2cd7666ab4"
-  "#a-custom-apis-allowance":
-    "cb66cde74bd78cbc"
-  "#a-spending-budget":
-    "1394d738e506ba7f"
-  "#connections-from-a-file":
-    "a9227c279d801e6a"
-  "#on-your-other-computers":
-    "f3ad5a719e688fde"
-  "#usage":
-    "b5ee4ecde9b11381"
-  "#web-search":
-    "10c7499e6c2c21a0"
-  "#image-generation":
-    "64ceed9b489525de"
-  "#long-conversations":
-    "f756a03c1df3f4c5"
 title: Abonnements et allocation
 description: Comment ajouter vos abonnements d’IA, voir ce qui reste de l’allocation de votre forfait, et ce que fait votre équipage quand elle est épuisée.
 ---
 
 Votre second et votre équipage travaillent avec les abonnements d’IA que vous avez déjà.
 Vous les gérez dans les Réglages, sous **Intelligence**, dans la liste **Abonnements d’IA**.
+Avec un ordinateur qui exécute du travail pour vous, la liste montre un ordinateur à la fois : choisissez le nom d’un ordinateur en haut de la liste pour voir ses propres comptes.
+Un point après le nom d’un ordinateur signifie qu’un compte y demande votre connexion, ou que cet ordinateur est hors de portée.
 
 ## Ajouter un abonnement {#add-a-subscription}
 
 1. Ouvrez les Réglages et choisissez **Intelligence**.
 2. Au bas de **Abonnements d’IA**, sous **Ajouter un compte**, choisissez votre fournisseur : Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter ou Amazon Bedrock.
+   Si Claude Code ou Codex CLI manque, choisissez **Installer** à côté du fournisseur pour lancer une tâche qui exécute son programme d’installation sur l’ordinateur indiqué sans droits d’administration.
 3. Connectez-vous de la façon que demande le fournisseur.
    Certains ouvrent votre navigateur, d’autres affichent un code à saisir sur leur site, et d’autres demandent une clé que vous collez.
 4. Une fois la connexion terminée, le nouveau compte apparaît dans la liste.
@@ -91,12 +43,15 @@ Lorsque vous déplacez votre second vers un autre fournisseur depuis une carte d
 Si aucun compte que le projet peut utiliser n’a de quota, le travail attend la réinitialisation.
 Quand votre second propose sur une carte de déplacer le travail Claude en attente vers un autre compte, la carte compte à part les tâches arrêtées jusqu’à la réinitialisation et les tâches inactives, qui partent avec le même clic.
 
+Quand vous déconnectez un compte Claude, chaque tâche démarrée garde sa conversation si son projet peut utiliser un autre compte Claude sur cet ordinateur avec du quota restant.
+Si la déconnexion interrompt un tour, Infinitary le relance automatiquement sur cet autre compte.
+
 ## Plus d’un abonnement Claude {#more-than-one-claude-subscription}
 
 Sur l’ordinateur où vit votre second, ajoutez un compte Claude pour chaque abonnement Claude que vous avez : chacun se connecte dans un dossier qui lui est propre, comme ci-dessus, pour que votre équipage puisse les utiliser côte à côte.
 
 Un ordinateur qui exécute le travail pour vous garde ses comptes Claude de la même façon.
-Sous cet ordinateur dans **Réglages → Intelligence**, appuyez sur **Claude** sous **Ajouter un compte**, ouvrez le lien, connectez-vous à Claude dans votre navigateur et collez dans la case le code que Claude affiche : il part une seule fois vers cet ordinateur.
+Dans l’onglet de cet ordinateur dans **Réglages → Intelligence**, appuyez sur **Claude** sous **Ajouter un compte**, ouvrez le lien, connectez-vous à Claude dans votre navigateur et collez dans la case le code que Claude affiche : il part une seule fois vers cet ordinateur.
 Chaque compte garde sa connexion dans un dossier qui lui est propre sur cet ordinateur, si bien que la connexion Claude d’un terminal sur cet ordinateur reste telle quelle.
 Pour y ajouter un autre abonnement Claude, appuyez sur **Ajouter un autre compte Claude** et connectez-vous de la même façon.
 Le travail qui s’exécute sur cet ordinateur utilise ses propres comptes Claude : d’abord le compte réglé sur **Privilégier pour le travail de l’équipage**, puis celui qui a le plus d’allocation à dépenser.
@@ -229,8 +184,11 @@ Une vérification n’envoie aucun prompt, elle ne consomme donc rien de votre a
 Les connexions Amazon Bedrock et d’API personnalisée ne sont pas vérifiées ainsi.
 Pour vérifier un compte tout de suite, ouvrez son menu **⋯** et choisissez **Rechercher de nouveaux modèles**.
 Cela n’utilise pas l’allocation, et la ligne indique ensuite **Vérifié à l’instant** ou pourquoi la vérification n’a pas pu se faire.
+La vérification a lieu même pendant que votre second ou votre équipage travaillent sur ce compte ; elle n’attend que pendant la mise à jour de la connexion du compte, puis vérifie de nouveau d’elle-même.
 Pour un compte Codex ou Grok, la ligne donne aussi la date de la liste des modèles qu’Infinitary peut utiliser.
 Pour un compte Codex, elle indique la version de Codex sous laquelle Infinitary a demandé, tout modèle proposé par votre compte qu’Infinitary ne peut pas encore utiliser, et tout modèle qui ne fonctionne jamais avec un compte ChatGPT, comme GPT-5.5.
+Pour un compte Claude, elle indique la version de Claude Code qui a répondu.
+Pour tout compte, elle nomme chaque modèle nouveau sur le tableau des modèles et où il se trouve, ou indique qu’il n’y a aucun nouveau modèle.
 
 ## Vitesse de l’équipage {#crew-speed}
 
@@ -245,11 +203,38 @@ Le travail de l’équipage et les résumés de ses conversations suivent ce cho
 Chaque réponse de Grok indique la vitesse à laquelle elle a été servie, et le panneau du modèle indique la vitesse que Grok a servie en dernier au cours de la dernière journée.
 Quand la vitesse choisie n’est pas disponible, la tâche utilise **Standard** sur le même modèle et le même compte, et en explique la raison dans son Activité.
 
+## Raisonnement Persistent {#persistent-reasoning}
+
+Certains modèles GPT proposent **Persistent** avec une connexion ChatGPT, le niveau de raisonnement d’OpenAI au-dessus de **Max.** pour un travail de longue durée, comme GPT-6.3 Astra.
+Dans **Modèles**, ouvrez le menu de raisonnement de ce modèle dans un niveau et choisissez **Persistent**, après **Max.**, ou demandez à votre second de donner le raisonnement Persistent à une tâche.
+Vous seul le choisissez : votre second ne choisit jamais Persistent de lui-même.
+
+Une tâche en Persistent travaille jusqu’à 24 heures à partir de son premier tour en Persistent, et chaque tour indique à son équipier l’échéance et l’heure actuelle.
+Après l’échéance, la tâche continue en **Max.**.
+Le soin Rapide exécute en **Max.** un choix Persistent fait dans **Modèles**, alors qu’une tâche pour laquelle vous avez nommé Persistent le garde.
+Les résumés de conversation, votre second et les Décisions restent au niveau qu’ils utilisent aujourd’hui.
+Quand OpenAI refuse Persistent, ou que la liste de votre compte cesse de le proposer, la tâche utilise **Max.** sur le même modèle et le même compte, et en explique la raison dans son Activité.
+Une version plus ancienne d’Infinitary, ou un autre ordinateur qui n’a pas encore été mis à jour, exécute ce choix en **Max.**.
+
+## Modèles de décision {#decision-models}
+
+Dans Réglages → **Intelligence** → **Modèles** → **Décisions**, vous choisissez le modèle qui répond aux questions de décision d’Infinitary, comme le type de travail d’une tâche.
+Chaque choix y figure en clair : **Automatique**, votre modèle placé le moins cher ; **Un modèle précis** parmi vos modèles placés ; **Jev** de TypeSafe et **Gemini Decision 1** de Google, chacun avec votre propre clé ; et les modèles de décision d’**OpenRouter** et d’**OpenCode Go**, avec le nombre que chacun propose.
+Un choix que vous ne pouvez pas encore utiliser dit ce qu’il lui faut, comme une clé ou une connexion, et son bouton lance cette étape.
+Quand le choix enregistré ne peut pas encore répondre, la ligne en haut du groupe le dit, avec le modèle qui répond d’ici là.
+Voyez [Ce qui quitte votre ordinateur](/fr/what-leaves-your-computer/#decision-models-you-turn-on) pour ce qu’un modèle que vous activez reçoit.
+
 ## Quand une allocation est épuisée {#when-an-allowance-runs-out}
 
 Votre équipage continue de lui-même.
 Le nouveau travail va à un modèle qui a encore de l’allocation.
 S’il n’en reste plus à ce niveau, le travail de l’équipage passe à un modèle moins puissant ou attend que l’allocation se réinitialise.
+
+Le travail déjà commencé attend que son allocation se réinitialise, sauf si votre second le poursuit.
+Il met en balance le délai avant la réinitialisation et le travail : une tâche qui attendrait des jours peut continuer avec un autre compte ou un autre modèle du même niveau, jamais d’un niveau inférieur, tandis qu’une réinitialisation dans quelques minutes vaut généralement l’attente.
+Une revue évite toujours le fournisseur qui a réalisé le travail.
+La tâche garde sa branche, ses fichiers et son historique, et son activité indique l’allocation épuisée et quand elle se réinitialise.
+Pour en décider vous-même, dites à votre second d’attendre les réinitialisations, ou de vous demander d’abord.
 
 Quand le compte de votre second est lui-même épuisé, il passe d’abord à un autre compte du même fournisseur qui en a encore.
 S’il n’y en a aucun, une carte indique **Votre second a épuisé son allocation**.

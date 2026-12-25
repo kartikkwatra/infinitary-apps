@@ -24,6 +24,9 @@ The **Add project** row has four buttons:
 1. **Folder on this computer** adds a folder you already have on the computer where your first mate lives.
    On a computer that controls your first mate, it names that computer, such as **Folder on Mac mini**, and takes the folder's path there.
    If the folder does not use git yet, Infinitary starts git there with an empty first commit.
+   For each other computer that runs work for your first mate, the row also has a button such as **Folder on Studio Mac**: type the folder's path there, and Infinitary copies the folder into your projects folder with every branch, tag and change not yet committed.
+   Files git ignores, such as `.env`, stay behind, and the folder on that computer stays as it is and gets none of your crew's work; in a window on that computer, **Folder on this computer** makes the same copy from its folder picker.
+   For a folder that does not use git, its files arrive as the copy's first commit, and only files its `.gitignore` names stay behind.
 2. **GitHub repo**, **GitLab repo** or **Bitbucket repo** clones a project from where it lives.
    Pick it from **Your GitHub repos**, use **Find a repo** to search, or paste its link.
    With many repos, some may not be checked, and the list says so; paste a link to add one that is missing.
@@ -66,8 +69,18 @@ Your sign-in stays on the computer where your first mate lives.
 If a sign-in stops working, a card asks you to sign in again.
 Work that needs it waits until you do.
 
+### Several accounts on one host
+
+You can sign in to GitHub, GitLab, GitHub Enterprise or Bitbucket with more than one account, and each project uses exactly one of them for everything: cloning, pushing, its pull requests and the name its commits carry.
+With two or more accounts on a host, **Add project** has an **Account** choice that lists that account's projects, and a project's page in **Settings → Projects** has an **Account** setting.
+A pasted link, an added folder or a changed address uses the account that can open it, or the one of those that can push; when that leaves more than one, choose one under **Account** and add it again.
+Projects you added before the second account keep the account they used.
+If a project's account is signed out or loses access, its tasks wait on a card that names the account and the computer, and never use another account.
+
 In **Settings → Integrations**, press **Change** on **Commits as**, under a sign-in in a computer's group, to set the name and email for new task commits on that computer.
 Choose **Use Git’s settings** to keep the default.
+When neither names anyone, new commits carry the private commit address GitHub or GitLab gives your account, which links them to you without showing your email; **Commits as** shows it.
+On a GitHub Enterprise Server that address may not link to your account.
 This changes neither your sign-in nor past commits.
 
 ## Several repositories in one project
@@ -200,6 +213,8 @@ When a batch whose checks passed has still not merged half an hour later, your f
 While a repair is working or a fix waits for your approval, the **Batches** panel shows status only (with **Review the fix** or **Open its card** when a card waits on you), and by-hand overrides stay in **Settings → Projects** under **Step in yourself**.
 The panel says what is happening, such as **repairing 14m** or **needs you 14m**, who has the next step and the repair's latest report, and shows its checks bar only while checks are running.
 Under its changes waiting, one line counts how many fit the next batch, are rebuilding, wait on a repair, wait for another change they are built on (named by its key) or are not checked yet, and names a held batch's fix waiting there, so the counts add up to the changes waiting.
+That line also says how many clash with the branch your work goes into, or changed since you approved them.
+The counts stay through a restart and after a batch merges: the line then ends with how long ago the check ran, such as **checked 8m ago**, until a new check replaces it.
 While a held batch's checks run again with its fix, that line counts the waiting changes against the run's version, marked **on early run**, and asks no change to rebuild until that run becomes the batch's version; with no such run, it says how many wait for the batch's repair.
 Its details card, from the panel's header button or a batch's row, which opens it on that batch, lists each failed check, the fix and the changes in the batch, and how each waiting change fits the next batch, including when checked against a held batch's snapshot without mixing waiting work into its repair.
 

@@ -1,12 +1,12 @@
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAnimationLoop } from "../../character/motion";
 import { prefersReducedMotion } from "../../character/reducedMotion";
 import { readCallLevels } from "../../voice/callLevels";
 import { IconButton } from "../core/IconButton";
 import { useOverflowTitle } from "../core/overflowTitle";
-import { focusWithRing } from "../focus";
+import { type LeavesFocusTo, useLeavesFocusTo } from "../focus";
 
 /**
  * The call's controls (design skill `components/voice/VoiceInput.prompt.md`,
@@ -67,28 +67,6 @@ export type CallFace = {
   endKeys?: ControlKeys;
   muteKeys?: ControlKeys;
 };
-
-/**
- * Where focus goes when a call's control goes away while it holds it, as
- * End does on its own press: without this the keyboard is left nowhere.
- */
-type LeavesFocusTo = (leaving: HTMLElement) => HTMLElement | null | undefined;
-
-function useLeavesFocusTo(ref: RefObject<HTMLElement | null>, to: LeavesFocusTo | undefined): void {
-  const next = useRef(to);
-  next.current = to;
-  useLayoutEffect(() => {
-    const leaving = ref.current;
-    return () => {
-      if (!leaving?.contains(document.activeElement)) return;
-      const element = next.current?.(leaving);
-      // React hears no focus while it takes the control out, so this waits until it has.
-      queueMicrotask(() => {
-        if (element && document.activeElement === document.body) focusWithRing(element);
-      });
-    };
-  }, [ref]);
-}
 
 const CALL_BUTTON = 26;
 const CHIP_BUTTON = 22;

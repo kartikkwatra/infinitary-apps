@@ -14,6 +14,10 @@
   "refuseFirstMateShownNow": "지금 표시 중이에요",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary가 이 사본의 설치 방식을 확인하지 못했어요",
   "refuseNoCallIsOn": "통화 중이 아니에요",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "other": "이 프로젝트에는 치워 둔 카드가 없어요. 다른 프로젝트에 {count}장을 치워 뒀어요"
+  },
   "refuseNoCardIsShown": "표시된 카드가 없어요",
   "refuseNoCardIsShownOrPutAside": "표시된 카드도 치워 둔 카드도 없어요",
   "refuseNoCardThreadIsReadAboveIts": "최신 메시지보다 위를 읽고 있는 카드 스레드가 없어요",

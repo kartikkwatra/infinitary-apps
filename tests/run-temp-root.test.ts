@@ -21,25 +21,37 @@ const repoRoot = join(__dirname, "..");
 const config = join(__dirname, "fixtures", "temp-leak", "vitest.config.ts");
 const browserConfig = join(__dirname, "fixtures", "temp-leak", "vitest.browser.config.ts");
 
+/** Node in a macOS sandbox that refuses `lsof`, so a run's reading of its root's holders fails. */
+const NODE_WITHOUT_LSOF = [
+  "/usr/bin/sandbox-exec",
+  "-p",
+  '(version 1)(allow default)(deny process-exec (literal "/usr/sbin/lsof"))',
+  process.execPath,
+] as const;
+
 function runFixture(
   sharedTmp: string,
   env: Record<string, string> = {},
   fixtureConfig = config,
   runner = "vitest",
+  [program, ...before]: readonly [string, ...string[]] = [process.execPath],
 ) {
   const childEnv = hostEnv({ ...env, TMPDIR: sharedTmp });
   // This suite's own run owns its root; the fixture run must open its own.
   delete childEnv.INFINITARY_UNIT_TEMP_ROOT_OWNED;
   const result = spawnSync(
-    process.execPath,
-    runner === "vitest"
-      ? [join(repoRoot, "node_modules", "vitest", "vitest.mjs"), "run", "--config", fixtureConfig]
-      : [
-          join(repoRoot, "node_modules", "@playwright", "test", "cli.js"),
-          "test",
-          "--config",
-          fixtureConfig,
-        ],
+    program,
+    [
+      ...before,
+      ...(runner === "vitest"
+        ? [join(repoRoot, "node_modules", "vitest", "vitest.mjs"), "run", "--config", fixtureConfig]
+        : [
+            join(repoRoot, "node_modules", "@playwright", "test", "cli.js"),
+            "test",
+            "--config",
+            fixtureConfig,
+          ]),
+    ],
     {
       cwd: repoRoot,
       // The journey gate checks an inherited hold against the line from its
@@ -358,6 +370,43 @@ describe("the run's private temp root", () => {
     120_000,
   );
 
+  // A run whose 491 tests all passed, on a Mac at a load average of 113, failed because it
+  // could not read which programs held its root. The program left here is what such a run
+  // misses: its folder has to outlast the run, and the next run has to find it.
+  it.runIf(process.platform === "darwin")(
+    "passes a run that could not read its root's holders, keeping the root until the next run ends them",
+    () => {
+      const shared = scratchDir("infinitary-unread-holders-");
+      const pidFile = join(shared, "unread.pid");
+      try {
+        const unread = runFixture(
+          shared,
+          { INFINITARY_FIXTURE_PROGRAM: "cwd", INFINITARY_FIXTURE_PID: pidFile },
+          config,
+          "vitest",
+          NODE_WITHOUT_LSOF,
+        );
+        const [pid] = fixturePids(pidFile);
+        const [kept = ""] = readdirSync(join(shared, "infinitary-runs"));
+
+        expect(unread.status, unread.output).toBe(0);
+        expect(unread.output).toContain(
+          `Could not check programs holding ${join(shared, "infinitary-runs", kept)}; kept it for the next run.`,
+        );
+        expect(process.kill(Number(pid), 0)).toBe(true);
+
+        const next = runFixture(shared);
+
+        expect(next.status, next.output).toBe(1);
+        expect(next.output).toContain(`(pid ${pid}): ended`);
+        expect(readdirSync(shared)).toEqual(["unread.pid"]);
+      } finally {
+        stopFixturePids(pidFile);
+      }
+    },
+    120_000,
+  );
+
   it("sweeps a root a killed run left, and never one whose run is still going", () => {
     const shared = scratchDir("infinitary-shared-tmp-");
     const exited = spawnSync(process.execPath, ["-e", ""]);
@@ -411,6 +460,21 @@ describe("shared-code process-state guard", () => {
     );
     expect(run.status).toBe(1);
     expect(run.output).toContain("Error.prepareStackTrace");
+  }, 120_000);
+
+  // A shared unit file that autospied node:fs left ReadStream's open spied, and
+  // later files in its worker hung on a file hash whose read stream never
+  // opened (replyFiles.restart and crewSteer.pictures on Linux); the guard
+  // fails the file that leaves the spies.
+  it("refuses a file that leaves Vitest spies on node:fs's own objects", () => {
+    const run = runFixture(
+      scratchDir("infinitary-shared-code-"),
+      { INFINITARY_FIXTURE_STATE_LEAK: "fs-spy" },
+      sharedConfig,
+    );
+    expect(run.status).toBe(1);
+    expect(run.output).toContain("isolatedUnit");
+    expect(run.output).toContain('"fs.ReadStream.prototype.open"');
   }, 120_000);
 
   // A crew computer's shell already holds the value the Claude SDK writes on import

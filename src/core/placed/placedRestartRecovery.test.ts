@@ -106,7 +106,7 @@ describe("recovery after a work computer quits mid-turn", () => {
         // The work computer asks the model again without waiting for the home
         // to take in that message's end, so the home keeps its place after.
         await expect.poll(() => ledger.place().kept).toBeGreaterThan(endedBefore);
-        expect(ledger.lines().some((line) => line.report?.text === reported)).toBe(true);
+        expect((await ledger.lines()).some((line) => line.report?.text === reported)).toBe(true);
         await at.home().drop();
         await at.stopComputer();
         // Both sides return only after the worker has written its interrupted

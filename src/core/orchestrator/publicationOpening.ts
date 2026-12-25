@@ -1,8 +1,15 @@
+import type { ForgeChange } from "../forge";
 import type { StoryRequest } from "../storage/changeProjection";
 
 /** How `ChangePresentations` opens or updates a change's publication, as its caller asks. */
 export type PublicationOpening = {
   draft?: boolean;
+  /**
+   * Hears the host's answer to an opening before the story is read back: a read-back that
+   * fails leaves the request open where the project lives, so what the caller keeps about it
+   * cannot wait for the publication to be confirmed.
+   */
+  opened?: (change: ForgeChange) => void;
   /** A merge-card walk for a selected request may update it, never open a replacement. */
   selectedRequest?: number;
   /** The branch the change targets when it opens (INF-1873); an open change keeps its own. */

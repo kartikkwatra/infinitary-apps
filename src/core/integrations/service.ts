@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { ReviewVerdict } from "@shared/actionGate";
 import type { ApprovalMode } from "@shared/approvalMode";
 import * as m from "@shared/i18n/messages.generated";
@@ -24,7 +24,7 @@ import {
   SIGN_IN_WAIT_MS,
 } from "@shared/integrations";
 import { type McpPolicy, NO_MCP_POLICY } from "@shared/mcpPolicy";
-import { type Fence, fenced, fencedAnswer } from "@shared/outsideData";
+import { type Fence, fencedAnswer } from "@shared/outsideData";
 import type { KeptOutsideData } from "@shared/savedOutsideData";
 import type { WriteAskOutcome } from "@shared/writeAsk";
 import { zodRefusal } from "@shared/zodRefusal";
@@ -41,6 +41,7 @@ import {
 } from "../yeses/integrationYeses";
 import { coverReviewed, MODE_WORDS, modeKeepOf, type OutsideCaller } from "../yeses/outsideYeses";
 import { markShared, SEVERAL_WORDS, sharedServiceRefusal } from "./accounts";
+import { ANSWER_CHANGED } from "./answerWatch";
 import { APP_EVENTS, appEventSource } from "./appEvents";
 import { AHEAD_WORDS, type AheadAnswer, askAhead } from "./askAhead";
 import type { IntegrationAskSent, IntegrationAskTaken } from "./askStore";
@@ -79,7 +80,6 @@ import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./k
 import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { assertNameFree, CONNECTION_REF, unknownName } from "./nameRefusals";
 import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
-import { FIRSTMATE_READER } from "./outsideReads";
 import { answerOtherAccount, keepClientFile, otherAccountOf, signInRow } from "./ownAccounts";
 import { PanelGrants } from "./panelGrants";
 import { panelReach } from "./panelReach";
@@ -92,6 +92,7 @@ import {
   READER_WORDS,
   type ReaderRule,
 } from "./readerReach";
+import { fenceLook, freshFence, keptLabelOf } from "./rowFence";
 import { grantRule, pressGroup } from "./rulePresses";
 import { writeRules } from "./ruleWrites";
 import { type PlacedCall, placedLine, screenCall, stillHeld } from "./screenCall";
@@ -105,6 +106,7 @@ import {
 } from "./serviceTypes";
 import type { IntegrationSettings } from "./store";
 import { ConnectionUseOnGate, USE_ON_ROSTER_WORDS } from "./useOn";
+import { watchConsent } from "./watchConsent";
 
 /**
  * The integrations' one writer and one door for every caller
@@ -131,20 +133,6 @@ function yesRow(row: Row): YesRow {
 
 /** A placed call (`IntegrationsService.insideJob`) with its connection and action as checked again. */
 type Placed = PlacedCall & { row: Row; view: IntegrationView; spec: IntegrationActionSpec };
-
-/** A fence's random value: 64 bits, which nobody who wrote the fenced words could guess. */
-const FENCE_VALUE_BYTES = 8;
-
-/**
- * The label a row's words are kept under for a while, noted against the
- * conversation that reads them so they go when due: a connection's own
- * label that declares its days (X's), or the binding's label for a row
- * with none of its own (Google's). Undefined for words kept no days.
- */
-function keptLabelOf(row: Row): string | undefined {
-  if (row.connection.fence) return row.connection.kept ? row.connection.fence : undefined;
-  return row.binding.fence;
-}
 
 /** What a crewmate hears of an integration ask the captain answered Not now. */
 // i18n-exempt: words served to the crew, which stay English
@@ -420,7 +408,30 @@ export class IntegrationsService {
       ...(spec.atOnce ? { atOnce: true } : {}),
       ...(row.settings.paused ? { paused: true } : {}),
       ...this.useOn.listen(row),
+      ...(spec.watches
+        ? {
+            watch: {
+              signIn: row.connection.forgeSignIn ?? row.ref,
+              consent: (filter: Record<string, string> | undefined) =>
+                this.watchConsent(row, spec.name, filter),
+            },
+          }
+        : {}),
     };
+  }
+
+  /** Whether a watch may make the read its filter names (`watchConsent`). */
+  private watchConsent(row: Row, event: string, filter: Record<string, string> | undefined) {
+    const spec = row.connection.events?.find((entry) => entry.name === event);
+    const name = this.names.rowName(row);
+    return watchConsent(spec, filter, {
+      name,
+      actions: row.connection.actions,
+      off: row.settings.off,
+      denied: (action) => mcpRefusal(this.mcpPolicy(), row.connection, name, action),
+      goes: (action, input) =>
+        "goes" in this.consent.cover({ kind: "firstmate" }, row, action, input),
+    });
   }
 
   async call(
@@ -446,6 +457,8 @@ export class IntegrationsService {
     };
     const unexplained = reasonRefusal(row, view.name, spec.name, this.callerKind(caller), reason);
     if (unexplained) return audit(unexplained, checked, "none", "refused");
+    const instead = await this.consent.insteadOfAsking(caller, row, spec, parsed);
+    if (instead) return audit(instead, checked, "none", "refused");
     // The yes is read once, before the run, so a rule changed while a slow call runs does not rewrite what let it run.
     const covered = await coverReviewed(
       this.consent.write(row, spec, parsed),
@@ -673,6 +686,8 @@ export class IntegrationsService {
         const checked = await this.checked(caller, one.name, one.action, one.input);
         if (!("spec" in checked)) return { refused: checked };
         const { row, view, spec, parsed } = checked;
+        const instead = await this.consent.insteadOfAsking(caller, row, spec, parsed);
+        if (instead) return { refused: instead };
         const covered = this.consent.ahead(caller, row, spec, parsed);
         if ("goes" in covered) return { covered: scopeOf(spec, parsed).words };
         // Under Ask first no yes lets a change or send go, so none is kept ahead.
@@ -1206,7 +1221,8 @@ Do not repeat this call; read ${name} to check what happened first.`
    */
   async add(
     kind: IntegrationKind,
-    input: { name: string } & Record<string, unknown>,
+    /** A kind whose rows take automatic names (Discord's) is added with none. */
+    input: { name?: string } & Record<string, unknown>,
     signIn = false,
     /** The window's id for the sign-in this addition may wait on. */
     attempt?: string,
@@ -1220,12 +1236,16 @@ Do not repeat this call; read ${name} to check what happened first.`
       );
     // The name and the id are held before the place is asked, so an addition
     // or a sign-in that overlaps this one cannot take either (INF-948).
-    assertNameFree(this.names, input.name);
     const by = Symbol(kind);
-    this.names.claim(input.name, kind, by);
+    if (input.name !== undefined) {
+      assertNameFree(this.names, input.name);
+      this.names.claim(input.name, kind, by);
+    }
     // Only Settings' own form signs in, in the person's browser; the first
     // mate's addition of a server that asks for one is refused with words.
-    const waiting = signIn ? this.waitForSignIn(input.name, attempt) : undefined;
+    const waiting = signIn
+      ? this.waitForSignIn(input.name ?? INTEGRATION_KIND_NAMES[kind], attempt)
+      : undefined;
     let id: string;
     try {
       id = await binding.add(
@@ -1459,6 +1479,8 @@ Do not repeat this call; read ${name} to check what happened first.`
      */
     project: string | null = null,
     rows?: Row[],
+    /** Unfenced, for words that reach no model: Settings' Preview of a watch. */
+    raw = false,
   ): Promise<IntegrationLook> {
     const row = this.byId(id, rows);
     const view = this.viewOf(row);
@@ -1483,39 +1505,15 @@ Do not repeat this call; read ${name} to check what happened first.`
     const fields = row.connection.events?.find((spec) => spec.name === event)?.filters ?? [];
     if (Object.keys(filter ?? {}).some((key) => !fields.some((field) => field.name === key)))
       throw new IntegrationRefusal("This event does not declare that filter.");
+    const consent = event === ANSWER_CHANGED && this.watchConsent(row, event, filter);
+    if (typeof consent === "object") throw new IntegrationRefusal(consent.off);
     const look = await row.binding.look(row.connection.id, event, cursor, filter);
-    const label = row.connection.fence ?? row.binding.fence;
-    if (!label) return look;
-    const noted = keptLabelOf(row) !== undefined;
-    // A rule's events reach the first mate; a panel's, that panel; a hold's
-    // rule's, its task. A rule's run also keeps a copy in Automation's
-    // history, which the first mate's pass cleans, so that is noted too.
-    if (reader.kind === "task" && look.items.length > 0 && noted)
-      this.options.reads?.note(FIRSTMATE_READER, (this.options.now ?? Date.now)());
-    return {
-      ...look,
-      items: look.items.map((item) => ({
-        ...item,
-        summary: fenced(item.summary, this.fence(label, reader, noted)),
-      })),
-    };
+    return raw ? look : fenceLook(this.options, row, event, look, reader);
   }
 
-  /**
-   * A fresh fence for one answer or summary of a kind whose words anyone
-   * can write (`IntegrationBinding.fence`): a random value nobody who wrote
-   * them could know, and the moment they were read, noted against the
-   * conversation that receives them so they go when due (`OutsideReads`).
-   * A connection's own fence that keeps no days is not `noted`: its reads
-   * never tie a reader to another kind's deletion.
-   */
+  /** A fresh fence for words anyone can write (`freshFence`). */
   private fence(label: string, reader: IntegrationCaller, noted = true): Fence {
-    const at = (this.options.now ?? Date.now)();
-    if (noted) {
-      if (reader.kind === "panel") this.options.panelReads?.(reader.panel.key, label, at);
-      else this.options.reads?.note(reader.kind === "task" ? reader.taskId : FIRSTMATE_READER, at);
-    }
-    return { label, value: randomBytes(FENCE_VALUE_BYTES).toString("hex"), at };
+    return freshFence(this.options, label, reader, noted);
   }
 
   /** Every label kept for a while, which the sweep and the delete reach. */
@@ -1708,6 +1706,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.held ? { held: row.connection.held } : {}),
       ...(row.connection.blocked ? { blocked: true as const } : {}),
       ...(row.connection.outOfCredits ? { outOfCredits: true as const } : {}),
+      ...(row.connection.discord ? { discord: row.connection.discord } : {}),
       ...(row.binding.client ? { client: row.binding.client(row.connection.id) } : {}),
       ...(row.binding.asksItself ? { asker: row.binding.asksItself.name } : {}),
       groupRules: [...(reads.groupRules()[row.ref]?.allow ?? [])],

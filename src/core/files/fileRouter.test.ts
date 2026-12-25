@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import type { FileOrderChannel } from "@shared/files";
+import { englishOf } from "@shared/i18n/said";
 import Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -125,7 +126,8 @@ function setUp(options: { tamper?: boolean; builder?: boolean; renamed?: boolean
       const file = handoverFileName(name, sha256);
       return { file, path: await deliverHandoverFile(path, handover.get(task) ?? "", file) };
     },
-    note: (task, text) => notes.push({ task, text }),
+    note: (task, line) =>
+      notes.push({ task, text: typeof line === "string" ? line : englishOf(line) }),
     stagingDir: fetchedDir,
   });
   return {
@@ -308,7 +310,7 @@ describe("the files command at the home", () => {
       [
         "task-home",
         `Kun's Mac mini:${join(mini.userData, "accounts", "registry.json")}`,
-        "holds the app's own sign-ins or keys, which the files command never copies.",
+        "is protected. The files command never copies the app's own sign-ins or keys.",
       ],
     ];
     for (const [task, target, words] of cases) {
@@ -375,7 +377,7 @@ describe("the files command at the home", () => {
       ["home:~/Public/letters/letter.txt", `~/Public/letters/letter.txt ${privateWords}`],
       [
         `home:${join(home.userData, "accounts", "registry.json")}`,
-        "holds the app's own sign-ins or keys, which the files command never copies.",
+        "is protected. The files command never copies the app's own sign-ins or keys.",
       ],
     ];
     // macOS closes the captain's 0700 folder to that user; a test run as root reads every folder.

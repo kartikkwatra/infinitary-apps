@@ -2,14 +2,22 @@ import { strict as assert } from "node:assert";
 import { execFileSync, spawn } from "node:child_process";
 import { pbkdf2Sync } from "node:crypto";
 import { once } from "node:events";
-import { createReadStream, existsSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  createReadStream,
+  existsSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext, runInThisContext } from "node:vm";
 import { Worker } from "node:worker_threads";
 import { build } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readFreezes } from "../../../tests/helpers/freezeRecord";
+import { readFreezes, readPasses } from "../../../tests/helpers/freezeRecord";
+import { watchFreezeThreads } from "../../../tests/helpers/freezeThreads";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import {
@@ -17,6 +25,7 @@ import {
   type FreezeIncident,
   type FreezeLine,
   FreezeRecorder,
+  PASS_RECORD_MAX_LINES,
   RECORD_MAX_LINES,
   type WindowState,
 } from "./freezeRecorder";
@@ -1115,6 +1124,21 @@ describe("the freeze recorder", () => {
     expect(record).not.toContainEqual(old[0]);
     expect(record).toContainEqual(old.at(-1));
   });
+
+  // INF-16354: the watchdog unrefs its worker as it starts, and the recorder's first "message"
+  // listener refs it again in Node, so a plain Node process that started a recorder stayed alive
+  // after its own work ended, until it stopped the recorder. The recorder holds nothing open, as
+  // its heartbeat holds nothing. Node lists a worker's hold among the process's active resources
+  // as one more "MessagePort".
+  it("keeps no process alive once it has started watching", () => {
+    const before = process.getActiveResourcesInfo();
+    recorder = new FreezeRecorder({
+      recordPath: join(scratchDir("infinitary-freeze-no-hold-"), "freezes.jsonl"),
+      onFreeze: () => {},
+    });
+    recorder.start();
+    expect(process.getActiveResourcesInfo()).toEqual(before);
+  });
 });
 
 // INF-2392's plan, step 1: the alpha recorder also reads the main process's
@@ -1164,6 +1188,201 @@ describe("the recorder's memory reading", () => {
       expect(readMemoryRecord(recordPath).at(-1)?.system?.swapTotalBytes).toBe(systemSwapTotal());
     },
   );
+});
+
+// INF-16197: a merge batch's Linux run failed the alpha boot test's removal of
+// the app's folder with ENOTEMPTY after the core's dispose resolved, while the
+// recorder's threads, which write there, could still run. Each case has one
+// writer underway as the stop comes; the threads decide how far it got.
+describe("stopping the recorder", () => {
+  const BUILD = {
+    computer: "disposable recorder process",
+    version: "test",
+    commit: null,
+    mutable: true,
+  };
+  const UNDERWAY = [
+    "nothing",
+    "a memory reading being taken",
+    "a minute pass being written",
+    "a stall's start being written",
+    "the tally being written",
+  ] as const;
+
+  it.each(UNDERWAY)(
+    "ends every writer before its stop resolves, with %s underway",
+    async (underway) => {
+      const dir = scratchDir("infinitary-freeze-stop-");
+      const threads = watchFreezeThreads();
+      const steps = new PassSteps();
+      const tally = new FreezeTally(join(dir, "freeze-tally.json"), BUILD.version, BUILD);
+      armWatchdog();
+      const stopping = new FreezeRecorder({
+        recordPath: join(dir, "freezes.jsonl"),
+        build: BUILD,
+        onFreeze: () => {},
+        tally,
+        steps: { source: steps, recordPath: join(dir, "minute-passes.jsonl") },
+        memory: {
+          recordPath: join(dir, "memory.jsonl"),
+          ...(underway === "a memory reading being taken"
+            ? { footprint: () => new Promise<number | null>(() => {}) }
+            : {}),
+        },
+      });
+      stopping.start();
+      if (underway === "a minute pass being written") {
+        steps.passStarted();
+        steps.run("check-watch", () => walkEveryRow(2));
+        steps.passStarted();
+      }
+      if (underway === "a stall's start being written") walkEveryRow(FREEZE_THRESHOLD_MS * 3);
+      if (underway === "the tally being written") {
+        tally.add({
+          incidentId: "fz-stop",
+          status: "completed",
+          at: new Date().toISOString(),
+          build: BUILD,
+          wallMs: 180,
+          cpuMs: 170,
+          frames: [{ name: "listFeed", file: "index.js", line: 52_310, column: 11 }],
+        });
+        tally.flush();
+      }
+      await stopping.stop();
+      expect(threads.seen()).toEqual(["tally", "watchdog"]);
+      expect(threads.running()).toEqual([]);
+    },
+  );
+});
+
+// INF-17458: the alpha app ended at 4:25 AM while the watchdog joined a day of minute passes into
+// one text, 38,107,354 bytes in the file and twice that as text, since one letter outside Latin-1
+// makes every letter of a text take two bytes. INF-17478's ask: write each pass and each stall
+// "without building one text that grows with the whole record".
+describe("writing a record that is already full", () => {
+  /** A day of passes as INF-17479 measured them on that computer: 234 step runs a line, about 26 KB. */
+  function fillPasses(path: string): void {
+    const names = ["board-push", "presentation-refresh", "card-order"];
+    for (let line = 0; line < PASS_RECORD_MAX_LINES; line += 1) {
+      const steps = Array.from({ length: 234 }, (_, run) => ({
+        name: names[run % names.length],
+        startMs: run * 251.3,
+        syncMs: 12.4,
+        cpuMs: 11.9,
+        triggers: ["task:progress@turn-end", line === 700 && run === 0 ? "ж" : "inbox"],
+      }));
+      const at = new Date(Date.UTC(2026, 11, 23, 12, line)).toISOString();
+      appendFileSync(path, `${JSON.stringify({ at, steps })}\n`);
+    }
+  }
+
+  /**
+   * Runs the recorder in a process of its own until `done` answers, and ends
+   * it. `flags` are the process's own, which its threads take too.
+   */
+  async function recordInProcess(
+    dir: string,
+    flags: string[],
+    body: string,
+    done: () => boolean,
+  ): Promise<void> {
+    await buildRecorder(dir);
+    const entry = join(dir, "record.mjs");
+    writeFileSync(
+      entry,
+      `import { FreezeRecorder } from "./recorder.mjs";
+      const [recordPath, passPath] = process.argv.slice(2);
+      let listener;
+      const recorder = new FreezeRecorder({
+        recordPath,
+        onFreeze() {},
+        steps: { source: { listen(to) { listener = to; return () => {}; } }, recordPath: passPath },
+      });
+      recorder.start();
+      setInterval(() => {}, 1000);
+      ${body}`,
+    );
+    const child = spawn(
+      process.execPath,
+      [...flags, entry, join(dir, "freezes.jsonl"), join(dir, "minute-passes.jsonl")],
+      { env: hostEnv(), stdio: "ignore" },
+    );
+    const ended = once(child, "exit");
+    try {
+      await expect.poll(done).toBe(true);
+    } finally {
+      child.kill("SIGKILL");
+      await ended;
+    }
+  }
+
+  it("adds a pass to a day of passes in a thread with less memory than the day takes", async () => {
+    const dir = scratchDir("infinitary-freeze-day-of-passes-");
+    const passPath = join(dir, "minute-passes.jsonl");
+    fillPasses(passPath);
+    const day = statSync(passPath).size;
+    expect(day).toBeGreaterThan(35_000_000);
+    const at = "2026-12-24T12:00:00.000Z";
+    const added = `${JSON.stringify({ at, steps: [] })}\n`;
+
+    // 32 MB of heap, less than the day's bytes and under half of its text.
+    await recordInProcess(
+      dir,
+      ["--max-old-space-size=32"],
+      `listener.pass({ at: "${at}", steps: [] });`,
+      () => statSync(passPath).size === day + added.length,
+    );
+    expect(readPasses(passPath).at(-1)).toEqual({ at, steps: [] });
+  });
+
+  it("asks for no text longer than one line to write a stall in a full record", async () => {
+    const dir = scratchDir("infinitary-freeze-stall-text-");
+    const recordPath = join(dir, "freezes.jsonl");
+    fillRecord(recordPath);
+    const longestLine = Math.max(
+      ...readFileSync(recordPath, "utf8")
+        .split("\n")
+        .map((line) => line.length),
+    );
+    // Loaded into each of the process's threads before its own code: it keeps
+    // the length of the longest text a thread beside the main one joins or
+    // hands to a file.
+    const watchTexts = join(dir, "watch-texts.cjs");
+    const longestPath = join(dir, "longest");
+    writeFileSync(
+      watchTexts,
+      `const fs = require("node:fs");
+      const { isMainThread } = require("node:worker_threads");
+      if (!isMainThread) {
+        const { join } = Array.prototype;
+        const { writeFileSync, writeSync, writevSync } = fs;
+        let longest = 0;
+        const saw = (text) => {
+          if (!(text?.length > longest)) return;
+          longest = text.length;
+          writeFileSync(${JSON.stringify(longestPath)}, String(longest));
+        };
+        Array.prototype.join = function (by) { const text = join.call(this, by); saw(text); return text; };
+        fs.writeFileSync = (file, text, ...rest) => { saw(text); return writeFileSync(file, text, ...rest); };
+        fs.writeSync = (file, text, ...rest) => { saw(text); return writeSync(file, text, ...rest); };
+        fs.writevSync = (file, texts, ...rest) => { texts.forEach(saw); return writevSync(file, texts, ...rest); };
+      }`,
+    );
+    const completed = () =>
+      readFreezes(recordPath).some((line) => "wallMs" in line && line.wallMs >= 400);
+    expect(completed()).toBe(false);
+
+    await recordInProcess(
+      dir,
+      ["--require", watchTexts],
+      `setTimeout(() => { const until = performance.now() + 400; while (performance.now() < until); }, 200);`,
+      completed,
+    );
+    expect(readFreezes(recordPath)).toHaveLength(RECORD_MAX_LINES);
+    // The line and its newline.
+    expect(Number(readFileSync(longestPath, "utf8"))).toBeLessThanOrEqual(longestLine + 1);
+  });
 });
 
 /** The system's swap total in bytes, as the system itself answers here. */

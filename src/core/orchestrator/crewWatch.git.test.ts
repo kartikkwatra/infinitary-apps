@@ -325,55 +325,67 @@ describe("closed task worktrees always go, work saved first (real git)", {
     expect(JSON.stringify(events)).not.toContain("refs/infinitary");
   });
 
-  it("Start again recovers never-reported saved edits in a fresh working copy, not preloaded", async () => {
-    const harness = await commissionReal();
-    const { supervisor, tasks, crewmate, cwd, repoDir, taskId } = harness;
-    writeFileSync(join(cwd, "draft.txt"), "The harbour chart is half drawn.\n");
-    expect(tasks.get(taskId)?.outcome).toBeNull();
-    // Click immediately after cancellation: restart must join retirement,
-    // not race its save and deliver a branch that is about to disappear.
-    await supervisor.sessions.interruptCrewmate(taskId, "cancel");
-    const result = supervisor.starts.startAgain(taskId, "captain");
-    if (!result.ok) throw new Error(result.text);
-    await result.started;
-    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
-    const fresh = tasks.get(result.task.id);
-    if (!fresh) throw new Error("replacement missing");
-    expect(fresh.worktreeDir).not.toBe(cwd);
-    expect(existsSync(join(fresh.worktreeDir, "draft.txt"))).toBe(false);
-    const brief = crewmate.promptCalls[1] ?? "";
-    expect(brief).toContain(kept(taskId));
-    expect(brief).toContain("start from it");
-    const saved = await git(repoDir, ["show", `${kept(taskId)}:draft.txt`]);
-    expect(saved).toBe("The harbour chart is half drawn.");
-    // The crewmate applies the named work itself, through git in its copy.
-    await git(fresh.worktreeDir, ["restore", `--source=${kept(taskId)}`, "--", "draft.txt"]);
-    expect(readFileSync(join(fresh.worktreeDir, "draft.txt"), "utf8")).toBe(`${saved}\n`);
-    console.info(
-      "Start again recovery",
-      JSON.stringify({
-        old: {
-          key: tasks.get(taskId)?.key,
-          status: tasks.get(taskId)?.status,
-          outcome: tasks.get(taskId)?.outcome,
-        },
-        replacement: { key: fresh.key, status: fresh.status },
-        savedRef: kept(taskId),
+  // Outside request #1316: the new copy must already contain all saved work, even without a report.
+  it.each([
+    { discard: false, committed: false, edited: true },
+    { discard: true, committed: false, edited: true },
+    { discard: true, committed: true, edited: false },
+    { discard: true, committed: true, edited: true },
+  ])(
+    "Start again restores the saved commit (discard=$discard committed=$committed edited=$edited)",
+    async ({ discard, committed, edited }) => {
+      const harness = await commissionReal();
+      const { supervisor, tasks, crewmate, cwd, repoDir, taskId } = harness;
+      const draft = join(cwd, "draft.txt");
+      if (committed) {
+        writeFileSync(draft, "The harbour chart is half drawn.\n");
+        await git(cwd, ["add", "draft.txt"]);
+        await git(cwd, ["commit", "-m", "Chart the harbour"]);
+      }
+      if (edited) writeFileSync(draft, "Mark the harbour entrance.\n");
+      expect(tasks.get(taskId)?.outcome).toBeNull();
+      // Click immediately after cancellation: restart must join retirement,
+      // not race its save and deliver a branch that is about to disappear.
+      if (discard)
+        await supervisor.settling.settle.settleTask(taskId, "discard", undefined, "captain");
+      else await supervisor.sessions.interruptCrewmate(taskId, "cancel");
+      const result = supervisor.starts.startAgain(taskId, "captain");
+      if (!result.ok) throw new Error(result.text);
+      await result.started;
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2), REAL_GIT_WAIT);
+      const fresh = tasks.get(result.task.id);
+      if (!fresh) throw new Error("replacement missing");
+      expect(fresh.worktreeDir).not.toBe(cwd);
+      const head = await git(fresh.worktreeDir, ["rev-parse", "HEAD"]);
+      const saved = await git(repoDir, ["rev-parse", kept(taskId)]);
+      expect(head).toBe(saved);
+      expect(await git(fresh.worktreeDir, ["status", "--porcelain"])).toBe("");
+      const expected = edited ? "Mark the harbour entrance." : "The harbour chart is half drawn.";
+      expect(await git(repoDir, ["show", `${kept(taskId)}:draft.txt`])).toBe(expected);
+      expect(readFileSync(join(fresh.worktreeDir, "draft.txt"), "utf8")).toBe(`${expected}\n`);
+      const brief = crewmate.promptCalls[1] ?? "";
+      expect(brief).toContain(kept(taskId));
+      expect(brief).toContain("already on your branch");
+      const old = tasks.get(taskId);
+      expect(old?.closedReason).toBe(discard ? "discarded" : "cancelled");
+      console.info("Start again recovery", {
+        closed: old?.closedReason,
+        committed,
+        edited,
         saved,
-        preloaded: false,
-        applied: readFileSync(join(fresh.worktreeDir, "draft.txt"), "utf8"),
-        brief,
-      }),
-    );
-    crewmate.finishPrompt();
-    await vi.waitFor(() => expect(tasks.get(fresh.id)?.activity).toBe("idle"), REAL_GIT_WAIT);
-    await supervisor.sessions.interruptCrewmate(fresh.id, "cancel");
-    await vi.waitFor(
-      () => expect(tasks.get(fresh.id)?.workspaceState).toBe("removed"),
-      REAL_GIT_WAIT,
-    );
-    await harness.realWorkspace?.deletionsSettled();
-  });
+        head,
+        expected,
+      });
+      crewmate.finishPrompt();
+      await vi.waitFor(() => expect(tasks.get(fresh.id)?.activity).toBe("idle"), REAL_GIT_WAIT);
+      await supervisor.sessions.interruptCrewmate(fresh.id, "cancel");
+      await vi.waitFor(
+        () => expect(tasks.get(fresh.id)?.workspaceState).toBe("removed"),
+        REAL_GIT_WAIT,
+      );
+      await harness.realWorkspace?.deletionsSettled();
+    },
+  );
 
   it("the kept ref never shows as a branch, a task branch, or a leftover", async () => {
     const harness = await commissionReal();

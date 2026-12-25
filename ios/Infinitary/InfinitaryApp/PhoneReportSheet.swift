@@ -70,8 +70,10 @@ struct PhoneReportSheet: View {
         .background { PhoneSheetAppeared { focusedReason = reason ?? .offensive }.frame(width: 0, height: 0).accessibilityHidden(true) }
         .phoneSheetSurface()
         // Read again once a computer out of reach or before its update can answer.
-        .task(id: session.contact == "in-reach" && session.homeTakesReports) {
-            if let read = await session.reportPreview(opening.target) { preview = read }
+        .task {
+            await session.follow {
+                if let read = await session.reportPreview(opening.target) { preview = read }
+            }
         }
     }
 

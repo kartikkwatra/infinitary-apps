@@ -27,6 +27,7 @@ import {
   type ThinkingLevel,
 } from "../session/session";
 import type { BoundTool } from "../session/tools";
+import type { SeatMoveReason } from "./noticeWakes";
 import type { TurnTimeLimit } from "./turnWakes";
 
 /**
@@ -239,7 +240,7 @@ export function seatPausedLine(pause: SeatPauseClass, sentence: string, provider
  */
 export function seatMovedSaid(
   to: { provider: string; model: string },
-  move: { reason?: SeatPauseClass | "instructions" | undefined; carried: boolean },
+  move: { reason?: SeatMoveReason | undefined; carried: boolean },
 ): Said {
   const where = { provider: to.provider, model: to.model };
   if (move.reason === "instructions") return said("feedFirstMateRenewedInstructions", where);
@@ -251,7 +252,7 @@ export function seatMovedSaid(
 /** `seatMovedSaid` in English: the feed line's saved text. */
 export function seatMovedLine(
   to: { provider: string; model: string },
-  move: { reason?: SeatPauseClass | "instructions" | undefined; carried: boolean },
+  move: { reason?: SeatMoveReason | undefined; carried: boolean },
 ): string {
   return englishOf(seatMovedSaid(to, move));
 }

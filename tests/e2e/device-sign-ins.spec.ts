@@ -48,6 +48,7 @@ import {
   saveCustomApi,
 } from "./customApi";
 import { startCustomApiFixture } from "./customApiFixture";
+import { showComputerAccounts, showHomeAccounts } from "./deviceFixtures";
 import { type GitHubStub, STUB_USER_CODE, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { handoverCard, leaveSettings, offeredCard } from "./handoverCards";
 import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
@@ -511,14 +512,16 @@ async function askWithCalls(app: LaunchedApp, words: string, calls: ScriptedCall
     .toMatchObject({ state: "closed", results: calls.map(() => expect.any(String)) });
 }
 
-async function openIntelligence(page: Page) {
+/** Opens Settings -> Intelligence, on that computer's own tab when one is named. */
+async function openIntelligence(page: Page, deviceId?: string) {
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("tab", { name: "Intelligence", exact: true }).click();
+  if (deviceId) await showComputerAccounts(page, deviceId);
 }
 
 test("a computer signs in to its own subscriptions from Settings here, and nothing typed is kept here", async () => {
   const { app, page, deviceId, dataDir } = await homeAndComputer();
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
 
   const group = page.locator(`[data-device-sign-ins="${deviceId}"]`);
   await expect(group).toBeVisible();
@@ -608,7 +611,7 @@ test("a computer signs in to Claude with the link opened here and the code it sh
     claude: claude.options,
     keychain: saved.keychain,
   });
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const group = page.locator(`[data-device-sign-ins="${deviceId}"]`);
   await group.locator('[data-connect-provider="anthropic-claude"]').click();
   const aside = group.locator('[data-sign-in-step="anthropic-claude"]');
@@ -627,7 +630,7 @@ test("a computer signs in to Claude with the link opened here and the code it sh
 
   // The allowance it reads there, with its own login, shows in its row,
   // and nothing let macOS ask on that screen.
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const claudeRow = group.locator('[data-account-row]:has-text("Claude")');
   await expect(claudeRow).toHaveAttribute("data-row-kind", "ok");
   await expect(claudeRow).toContainText(`${100 - CLAUDE_USED}%`);
@@ -659,7 +662,7 @@ test("a computer's Claude row says why its allowance is not read there when macO
     claude: claude.options,
     keychain: saved.keychain,
   });
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const claudeRow = await signInClaudeThere(page, deviceId);
 
   // Never "reading" with no end: the row says why, and offers no Retry that
@@ -696,7 +699,7 @@ test("a computer already signed in to Claude signs a new account in with a code 
     claude: claude.options,
     keychain: saved.keychain,
   });
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const claudeRow = await signInClaudeThere(page, deviceId);
   await expect(claudeRow).toContainText(m.settingsSubscriptionsClaudeOwnLogin());
   await page.keyboard.press("Escape");
@@ -712,7 +715,7 @@ test("a computer already signed in to Claude signs a new account in with a code 
   expect(saved.queries.filter((query) => query.interactive === true)).toEqual([]);
 
   // Disconnect signs that folder out alone.
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   await claudeRow.getByRole("button", { name: /actions$/ }).click();
   await page.getByRole("menuitem", { name: "Disconnect", exact: true }).click();
   await expect(claudeRow).toHaveCount(0);
@@ -796,7 +799,7 @@ test("a computer's own Claude account keeps going on credits, turned on by keys 
     claude: claude.options,
     keychain: saved.keychain,
   });
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const claudeRow = await signInClaudeThere(page, deviceId);
   await expect(claudeRow).toContainText(
     m.settingsSubscriptionsCreditsClaudeAvailableUsed({ percent: String(CLAUDE_CREDITS_USED) }),
@@ -825,7 +828,7 @@ test("a computer's own Claude account keeps going on credits, turned on by keys 
 
 test("a computer's own account is preferred, renamed and paused by keys from its row here, and saved only there", async () => {
   const { app, page, deviceId, dataDir } = await homeAndComputer();
-  await openIntelligence(page);
+  await openIntelligence(page, deviceId);
   const group = page.locator(`[data-device-sign-ins="${deviceId}"]`);
   await group.locator('[data-connect-provider="openrouter"]').click();
   await group.getByRole("button", { name: "API key", exact: true }).click();
@@ -1132,7 +1135,7 @@ test("a custom API added on a computer is kept there and its model can be placed
     data: [{ id: "operator-model", context_length: 200_000, max_completion_tokens: 4096 }],
   });
   try {
-    await openIntelligence(page);
+    await openIntelligence(page, deviceId);
     const group = page.locator(`[data-device-sign-ins="${deviceId}"]`);
     await group.locator("[data-connect-custom-api]").click();
     await expect(page.getByRole("dialog", { name: "Add a custom API as Builder" })).toBeVisible();
@@ -1221,7 +1224,7 @@ test("a custom API added on a computer is kept there and its model can be placed
     // the home books the turn under that computer's own account id, and the
     // computer's block here says the month from it.
     await leaveSettings(page);
-    await openIntelligence(page);
+    await openIntelligence(page, deviceId);
     await expect(customApiBlock(page, accountId).spend).toContainText(m.settingsSpendNothing());
     const provider = slots.models.find(
       (model) => model.id === "operator-model" && model.place === "Builder",
@@ -1263,7 +1266,7 @@ test("a custom API added on a computer is kept there and its model can be placed
         { timeout: 60_000 },
       )
       .toBeGreaterThan(0);
-    await openIntelligence(page);
+    await openIntelligence(page, deviceId);
     await expect(customApiBlock(page, accountId).spend).toContainText(
       [m.settingsSpendNoEstimate(), m.settingsSpendNoPrice({ count: month?.unpriced ?? 0 })].join(
         " · ",
@@ -1372,6 +1375,7 @@ test("a custom API here is used on a computer, which keeps its own key and follo
     await expect(followed.block).toContainText(
       m.accountsCustomApiHomeChanged({ home: HERE.this, who: PLACE.who }),
     );
+    await showComputerAccounts(page, deviceId);
     await followed.approveAgain.click();
     await expect(f.form).toBeVisible();
     await f.key.fill(thereKey);
@@ -1390,6 +1394,7 @@ test("a custom API here is used on a computer, which keeps its own key and follo
       .toContain("current:X-Org-Id");
 
     // Disconnected here: paused there, never deleted.
+    await showHomeAccounts(page);
     await here.block.getByRole("button", { name: "Disconnect", exact: true }).click();
     await here.block.getByRole("button", { name: "Stop work and disconnect", exact: true }).click();
     await expect
@@ -1477,12 +1482,14 @@ test("a custom API used on a computer, and approved again there, checks there on
     // Each model that took this Mac's check says so in its folded detail.
     const marks = followed.block.locator("[data-custom-checked-on-home]");
     await expect(marks).toHaveCount(2);
+    await showComputerAccounts(page, deviceId);
     await marks.first().locator("summary").click();
     await expect(marks.first()).toContainText(
       m.accountsCustomApiCheckedOnHome({ home: HERE.this }),
     );
 
     // A new header here holds it there; Approve again takes this Mac's checks as Use did.
+    await showHomeAccounts(page);
     await here.edit.click();
     await expect(customApiEditDialog(page, "Studio models")).toBeVisible();
     await addCustomHeader(page, "X-Org-Id", "synthetic-org");
@@ -1508,6 +1515,7 @@ test("a custom API used on a computer, and approved again there, checks there on
       m.accountsCustomApiHomeChanged({ home: HERE.this, who: PLACE.who }),
     );
     const fromApproval = api.requests.length;
+    await showComputerAccounts(page, deviceId);
     await followed.approveAgain.click();
     await expect(f.form).toBeVisible();
     await f.key.fill(thereKey);
@@ -1632,6 +1640,7 @@ test("a connection from the connection file here is used on a computer, and a ne
     await expect(first.block).toContainText(
       m.accountsCustomApiHomeChanged({ home: HERE.this, who: PLACE.who }),
     );
+    await showComputerAccounts(page, deviceId);
     await first.approveAgain.click();
     await expect(f.address).toHaveValue(moved.baseUrl);
     await approveHttp(moved.baseUrl);

@@ -14,7 +14,13 @@ import { ANSWER_CARD_AUTHORING, ANSWER_HANDOFF, BASIS_HANDOFF } from "../prompts
 import { BRIEF_CARRIED_LEAD } from "../prompts/choiceCarried";
 import { localTimeZoneName } from "../prompts/timeZone";
 import { RESULT_WORDS, resultText } from "../tasks/taskResult";
-import { deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
+import {
+  CONSTRAINT_TEXT,
+  constraintText,
+  deliveryText,
+  RETIRED_CONSTRAINT_TEXT,
+  USER_WORDS_PRECEDENCE,
+} from "./briefLines";
 import { FLEET_STARTED_ANSWER_WORDS, FLEET_STARTED_OPERATION_WORDS } from "./crewStartedWords";
 import { IN_PLACE_OPENING } from "./inPlaceBriefs";
 import { holdsReaderData, READER_DATA_LABEL } from "./readerData";
@@ -79,26 +85,6 @@ export type SpawnIntent = {
   constraints?: SpawnConstraint[];
   deliveryNote?: string;
   kind?: SpawnIntentKind;
-};
-
-/**
- * Constraint kinds the vocabulary no longer offers, with the canonical
- * sentence they carried. `plan-first` retired at contract 4.6 into a plan
- * step of its own (docs/sequences.md); a recorded spawn or a stored intent
- * that names it still reads, as a free constraint saying the same thing.
- */
-const RETIRED_CONSTRAINT_TEXT: Record<RetiredConstraintKind, string> = {
-  "plan-first":
-    "plan first: present your plan as a decision card with the option you would take as its default, and wait for the choice before changing anything",
-};
-
-const CONSTRAINT_TEXT: Record<Exclude<SpawnConstraintKind, "free">, string> = {
-  "read-only":
-    "read-only: find the answer without changing anything - commit nothing, push nothing, open no pull request",
-  operation: "operation: make and verify the named effect; commit nothing and open no pull request",
-  "tests-required": "tests required: the work must add or extend tests for its stated intent",
-  "no-new-deps": "no new dependencies",
-  "minimal-diff": "minimal diff: the smallest change that meets the goal",
 };
 
 /** A constraint of a retired kind as the free constraint saying the same; undefined for any other. */
@@ -238,18 +224,7 @@ export function renderIntentBrief(
   const lines: string[] = [`${briefOpening(intent.userWords)}Goal: ${intent.goal}`, ""];
   if (intent.constraints && intent.constraints.length > 0) {
     lines.push("Constraints:");
-    for (const constraint of intent.constraints) {
-      if (constraint.kind === "free") {
-        lines.push(`- ${constraint.text}`);
-      } else {
-        // A row stored before a kind retired still names it.
-        const canonical =
-          constraint.kind === "plan-first"
-            ? RETIRED_CONSTRAINT_TEXT[constraint.kind]
-            : CONSTRAINT_TEXT[constraint.kind];
-        lines.push(`- ${canonical}${constraint.text ? ` (${constraint.text})` : ""}`);
-      }
-    }
+    for (const constraint of intent.constraints) lines.push(`- ${constraintText(constraint)}`);
     lines.push("");
   }
   if (delivery) {
@@ -830,7 +805,7 @@ function answerShape(internalStep: boolean): string {
       "Answer shape: this task's deliverable is an answer, not a change - a step whose answer the first mate, and the next step when there is one, builds on.",
       "Your report is that answer and is handed to the next step verbatim, so put all of it there: what you found and the evidence, including paths, commands and a reproduction.",
       FLEET_STARTED_ANSWER_WORDS,
-      "A card you show opens with the answer in a sentence and draws it, with a figure for each part of the explanation, and the captain's replies come to you there, not through the first mate.",
+      "A card you show orients the captain, then gives the answer in a sentence and draws it, with a figure for each part of the explanation, and the captain's replies come to you there, not through the first mate.",
       "Each figure carries its own names and numbers, with one sentence beside it; everything else - reasoning, steps, caveats, evidence, paths - goes in <details> whose <summary> names what is inside.",
       ANSWER_CONTINUES_CARD,
       "When the captain's replies change the answer, report it again in full - the final agreed version, with their tweaks and anything decided on the card - before they choose.",
@@ -841,9 +816,9 @@ function answerShape(internalStep: boolean): string {
   }
   const shape = [
     "Answer shape: this task's deliverable is an answer, not a change, and it lands as one card.",
-    "The card opens with the answer in a sentence and then draws it - how the thing works, how the options differ, what the state or the layout is - with a figure for each part of the explanation.",
+    "The card orients the captain, gives the answer in a sentence and then draws it - how the thing works, how the options differ, what the state or the layout is - with a figure for each part of the explanation.",
     "Each figure carries its own names and numbers, the deciding number at display size, with one sentence beside it. The open card is the answer, the figures, their sentences and any questions; everything else - reasoning, steps, caveats, a plan's spec for the builder, evidence, paths and commands - goes in <details> whose <summary> names what is inside.",
-    "When your findings warrant a concrete next move, identify it and put it in the card's actions with one recommended default; do not invent an action when the answer is a pure fact, which stays a note.",
+    "When your findings leave the captain a next step, put it in the card's actions with one recommended default, each choice saying what follows; an answer that leaves them none stays a note naming the crew's next step and its owner.",
     ANSWER_REPLY_WORDS,
     ANSWER_CONTINUES_CARD,
     answerMarkWords(),
@@ -1122,15 +1097,18 @@ export function basisSectionParts(
   reviewer = false,
 ): BriefPart[] {
   const { taskId } = facts;
+  // A replacement link can also hand work over without starting the branch at that work.
+  const recover =
+    source === "replacement" && (facts.branch || facts.keptRef || facts.startingRef)
+      ? " Recover its saved work yourself."
+      : "";
   const report = (eventId: number, text: string): BriefPart =>
     taskId ? { taskId, eventId, text } : text;
   const lines: BriefPart[] = [
     source === "basis"
       ? `This work is grounded in ${facts.key} "${facts.title}", whose answer is the spec for it. What that task established:`
       : source === "replacement"
-        ? // Work in another repository is out of reach here (INF-5003): its
-          // line below says where it lives instead of asking for a recovery.
-          `This task starts dropped work ${facts.key} "${facts.title}" again as its replacement, not a stronger-model retry.${facts.elsewhere ? "" : " Recover its saved work yourself; the new working copy is not preloaded."} What that task recorded:`
+        ? `This task starts dropped work ${facts.key} "${facts.title}" again as its replacement, not a stronger-model retry.${recover} What that task recorded:`
         : `Recorded origin ${facts.key} "${facts.title}" (discovered-from provenance, not inferred approval). What that task recorded:`,
   ];
   if (facts.userWords) {

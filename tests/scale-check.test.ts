@@ -19,38 +19,28 @@ import { SettingsStore } from "@core/storage/settingsStore";
 import { TaskEventStore } from "@core/storage/taskEventStore";
 import { ClosedTaskFiles } from "@core/tasks/closedTaskFiles";
 import { seedTask } from "@core/tasks/seedTask";
-import { TaskProtocol } from "@core/tasks/taskProtocol";
+import { BOARD_PUSH_COALESCE_MS, TaskProtocol } from "@core/tasks/taskProtocol";
 import { TaskService } from "@core/tasks/taskService";
 import { TaskTempFiles } from "@core/tasks/taskTemp";
-import { WorkPresentation } from "@core/tasks/workPresentation";
+import { PRESENTATION_WAIT_MS, WorkPresentation } from "@core/tasks/workPresentation";
 import { RepoRegistry } from "@core/workspace/repoRegistry";
 import { seedProject } from "@core/workspace/seedProject";
 import type { WorkspaceService } from "@core/workspace/workspaceService";
 import type { Card } from "@shared/cards";
-import Database from "better-sqlite3";
+import { taskBoardDeltaSchema, taskBoardSchema } from "@shared/tasks";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CAPTAIN_RECORD as LONG } from "./e2e/captainSizedRecord";
 import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
+import { measureLogins, measureTracker } from "./helpers/scaleOutside";
+import { measureProjects } from "./helpers/scaleProjects";
+import { growth, liveDebt, scaleMeter } from "./helpers/scaleWork";
 import { scratchDir } from "./helpers/scratchDirs";
-import { outsideCensus } from "./helpers/statementCheck";
+import { seedOutsideCensus } from "./helpers/statementCheck";
 
-// The scale check (INF-2061, direction B, built as INF-2069): the reads the
-// app repeats on its main thread - a first mate turn's context build, the
-// answer-delivery sweep, one minute pass, a task board update, the first
-// launch's crew facts, a task's close with the closed-task file passes
-// watching, a merged close that files a required action (INF-4224), a
-// work computer's contact and the round of
-// the automation run that started a task (INF-8306 part 1) - must
-// not grow with closed history. Five main thread freezes (INF-703, INF-940,
-// INF-1348, INF-1956, INF-2059) were synchronous SQLite whose cost grew
-// with the saved record while the tests used a few rows. This seeds a
-// record sized from the captain's real readings, counts each read's
-// statements and the rows they return, adds three times the closed history
-// again, and fails when any count moved. It counts work, never time
-// (captain's B1). A walk that returns no rows (INF-2059's) is the
-// statement check's to catch (docs/testing.md, "The statement check").
-
+// B1: repeat the same triggers on independently seeded records so the first
+// refill belongs to the trigger that paid for it, never to a warm-up run.
 vi.setConfig({ testTimeout: 300_000 });
 
 /**
@@ -88,142 +78,24 @@ const SEED_BATCH = 200;
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 31, 17, 0, 0);
 
-type Count = { runs: number; rows: number };
-type Counts = Record<string, Count>;
-
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
-it("keeps each repeated read's statements and rows when closed history quadruples", async () => {
-  const record = await buildRecord();
-  // Each read once first: the app repeats them, so a first read's one-time
-  // work (a boot sweep, a cache) is not what grows with the record.
-  await record.measure();
-  const base = await record.measure();
-  // Each read reads the record; a read that read nothing would pass vacuously.
-  for (const [read, counts] of Object.entries(base))
-    expect(Object.keys(counts).length, `${read} ran no statement`).toBeGreaterThan(0);
-  // The same reads again on the same record read the same: a count that
-  // moves below moved because the closed history grew.
-  expect(await record.measure()).toEqual(base);
-  await record.addClosedHistory(3 * CLOSED_TASKS);
-  const quadrupled = await record.measure();
-  await record.dispose();
-  expect(movedCounts(base, quadrupled), "a repeated read grew with closed history").toEqual({});
+it("bounds repeated work per shown row as closed history and live work grow independently", async () => {
+  const base = await sample(false, CLOSED_TASKS);
+  const history = await sample(false, 4 * CLOSED_TASKS);
+  const live = await sample(true, CLOSED_TASKS);
+  expect({ history: growth(base, history), live: growth(base, live, liveDebt) }).toEqual({
+    history: {},
+    live: {},
+  });
 });
 
-type Moved = { caller: string; before: Count | null; after: Count | null };
-
-function movedCounts(
-  before: Record<string, Counts>,
-  after: Record<string, Counts>,
-): Record<string, Record<string, Moved>> {
-  const moved: Record<string, Record<string, Moved>> = {};
-  for (const read of new Set([...Object.keys(before), ...Object.keys(after)])) {
-    const was = before[read] ?? {};
-    const is = after[read] ?? {};
-    for (const sql of new Set([...Object.keys(was), ...Object.keys(is)])) {
-      const a = was[sql] ?? null;
-      const b = is[sql] ?? null;
-      if (a?.runs === b?.runs && a?.rows === b?.rows) continue;
-      moved[read] ??= {};
-      moved[read][sql] = {
-        caller: callers.get(`${read}\n${sql}`)?.at ?? "unknown",
-        before: a,
-        after: b,
-      };
-    }
-  }
-  return moved;
-}
-
-/**
- * Per read and statement, the app code behind the run that returned the most
- * rows, for a failure to name: the run that grew, not the statement's first.
- */
-const callers = new Map<string, { rows: number; at: string }>();
-
-/**
- * The app's own frames that ran a statement, innermost first, up to four:
- * the store that ran it and the code that asked. A test's frames are not the app's.
- */
-function appCaller(): string {
-  const limit = Error.stackTraceLimit;
-  Error.stackTraceLimit = 40;
-  const stack = new Error().stack ?? "";
-  Error.stackTraceLimit = limit;
-  const frames: string[] = [];
-  for (const line of stack.split("\n").slice(1)) {
-    const at = /at (?:(\S+) \()?.*?\/(src\/[^():]+):(\d+)/.exec(line);
-    if (!at || /\.test\.tsx?$/.test(at[2] ?? "")) continue;
-    frames.push(`${at[1] ?? "<anonymous>"} (${at[2]}:${at[3]})`);
-    if (frames.length === 4) break;
-  }
-  return frames.join(" <- ") || "unknown";
-}
-
-/**
- * Counts every statement run on any connection while `work` runs, and the
- * rows each returned, by its text. A write returns no rows.
- */
-async function counted(read: string, work: () => void | Promise<void>): Promise<Counts> {
-  const counts: Counts = {};
-  const add = (source: string, rows: number) => {
-    const sql = source.replace(/\s+/g, " ").trim();
-    const most = callers.get(`${read}\n${sql}`);
-    if (!most || rows > most.rows) callers.set(`${read}\n${sql}`, { rows, at: appCaller() });
-    const count = counts[sql] ?? { runs: 0, rows: 0 };
-    counts[sql] = { runs: count.runs + 1, rows: count.rows + rows };
-  };
-  const probe = new Database(":memory:");
-  const statement = Object.getPrototypeOf(probe.prepare("SELECT 1")) as Database.Statement;
-  probe.close();
-  const original = {
-    get: statement.get,
-    all: statement.all,
-    iterate: statement.iterate,
-    run: statement.run,
-  };
-  const target = statement as unknown as Record<string, unknown>;
-  target.get = function (this: Database.Statement, ...args: unknown[]) {
-    const row = original.get.apply(this, args as never);
-    add(this.source, row === undefined ? 0 : 1);
-    return row;
-  };
-  target.all = function (this: Database.Statement, ...args: unknown[]) {
-    const rows = original.all.apply(this, args as never) as unknown[];
-    add(this.source, rows.length);
-    return rows;
-  };
-  target.iterate = function* (this: Database.Statement, ...args: unknown[]) {
-    let rows = 0;
-    try {
-      for (const row of original.iterate.apply(this, args as never)) {
-        rows += 1;
-        yield row;
-      }
-    } finally {
-      add(this.source, rows);
-    }
-  };
-  target.run = function (this: Database.Statement, ...args: unknown[]) {
-    const result = original.run.apply(this, args as never);
-    add(this.source, 0);
-    return result;
-  };
-  try {
-    await work();
-  } finally {
-    Object.assign(target, original);
-  }
-  return counts;
-}
-
-async function buildRecord() {
+async function sample(large: boolean, closed: number) {
   const paths = appPathsFor(scratchDir("infinitary-scale-check-"));
   const db = freshDatabase();
   const now = () => Date.now();
@@ -233,6 +105,7 @@ async function buildRecord() {
   const inbox = new InboxStore(db, { now });
   const settings = new SettingsStore(db);
   const taskEvents = new TaskEventStore(db);
+  vi.setSystemTime(NOW);
   const scheduler = new Scheduler({
     store: new ScheduleStore(db),
     notify: () => {},
@@ -257,11 +130,12 @@ async function buildRecord() {
   let closedSeeded = 0;
   /**
    * Closed work from before the board's week: tasks, their events, cards,
-   * threads and answered messages. The app's writers prepare about 135
+   * threads and answered messages. The app's writers prepare about 120
    * statements a task, and better-sqlite3 frees a statement only after the
-   * event loop turns, so one transaction over every task held about 3 GB at
-   * 3,400 tasks and the Linux runner killed the worker. A turn between
-   * batches lets them go.
+   * event loop turns: compiling each one held about 3 GB over 3,400 tasks in
+   * one transaction, and took most of this file's time on a hosted Linux
+   * runner. So a batch compiles each statement text once
+   * (`seedOutsideCensus`), and a turn between batches lets them go.
    */
   const addClosedHistory = async (count: number) => {
     for (let batch = 0; batch < count; batch += SEED_BATCH) {
@@ -270,7 +144,8 @@ async function buildRecord() {
     }
   };
   const seedClosed = (count: number) => {
-    outsideCensus(
+    seedOutsideCensus(
+      db,
       db.transaction(() => {
         for (let n = 0; n < count; n += 1) {
           const index = closedSeeded++;
@@ -310,7 +185,7 @@ async function buildRecord() {
     );
   };
 
-  await addClosedHistory(CLOSED_TASKS);
+  await addClosedHistory(closed);
   vi.setSystemTime(NOW - 3 * DAY);
   for (let index = 0; index < RECENTLY_CLOSED; index += 1) {
     const id = `recent-${index}`;
@@ -353,21 +228,49 @@ async function buildRecord() {
     parentId: "round-0",
     shape: { kind: "research", program_part: { call: 0, hash: "round-part", label: "issue" } },
   });
-  for (let index = 0; index < QUEUED; index += 1)
+  const quiet = ["export", "upload", "secrets"];
+  for (const id of quiet)
     seedTask(tasks, {
-      id: `queued-${index}`,
-      title: `Queued work ${index}`,
-      status: "queued",
-      startPolicy: "on-request",
+      id,
+      title: `Fix the ${id} retry`,
+      status: "completed",
+      sessionFile: join(paths.userData, `${id}.jsonl`),
     });
+  const active = large ? LONG.active : RUNNING + quiet.length;
+  const queued = large ? LONG.live - active - ROUND_QUEUED - 2 : QUEUED;
+  const live = active + queued + ROUND_QUEUED + 2;
+  const openCards = large ? LONG.openCards : OPEN_CHAINS;
+  const heldClosed = large ? LONG.held - LONG.live : QUEUED;
+  for (let start = 0; start < queued; start += SEED_BATCH) {
+    await new Promise((resolve) => setImmediate(resolve));
+    seedOutsideCensus(
+      db,
+      db.transaction(() => {
+        for (let index = start; index < Math.min(start + SEED_BATCH, queued); index++) {
+          const blockedBy = [`closed-${index}`];
+          if (index + queued < heldClosed) blockedBy.push(`closed-${index + queued}`);
+          if (index % 2) blockedBy.push(`queued-${index - 1}`);
+          seedTask(tasks, {
+            id: `queued-${index}`,
+            title: `Queued work ${index}`,
+            status: "queued",
+            blockedBy,
+            ...(index % 2 ? {} : { startPolicy: "on-request" as const }),
+          });
+        }
+      }),
+    );
+  }
   // The open messages: each chain's work is a running task, and the
   // messages after a chain's first join it.
   let message = 0;
-  for (let chain = 0; chain < RUNNING; chain += 1) {
+  for (let chain = 0; chain < active - quiet.length; chain += 1) {
     const id = `running-${chain}`;
     seedTask(tasks, { id, title: `Running work ${chain}`, status: "idle" });
     const members =
-      Math.floor(OPEN_MESSAGES / OPEN_CHAINS) + (chain < OPEN_MESSAGES % OPEN_CHAINS ? 1 : 0);
+      chain >= OPEN_CHAINS
+        ? 0
+        : Math.floor(OPEN_MESSAGES / OPEN_CHAINS) + (chain < OPEN_MESSAGES % OPEN_CHAINS ? 1 : 0);
     for (let member = 0; member < members; member += 1) {
       vi.setSystemTime(Date.now() + 60_000);
       const askId = `open-ask-${message++}`;
@@ -376,11 +279,45 @@ async function buildRecord() {
       tasks.capture.closeAsk(askId, "closed");
       tasks.capture.setAskDelivery(askId, "covered");
     }
-    cardStore.upsert(card(`card-${id}`, id, `Running work ${chain} has a question`));
+    if (chain < openCards)
+      cardStore.upsert(card(`card-${id}`, id, `Running work ${chain} has a question`));
   }
   vi.setSystemTime(NOW);
 
-  const events: unknown[] = [];
+  if (large) {
+    const notes = Math.round(LONG.taskEvents / LONG.tasks) - 2;
+    // Do not fill the live-list cache in the fixture.
+    const ids = [
+      READER.id,
+      "round-part",
+      ...quiet,
+      ...Array.from({ length: ROUND_QUEUED }, (_, i) => `round-${i}`),
+      ...Array.from({ length: queued }, (_, i) => `queued-${i}`),
+      ...Array.from({ length: active - quiet.length }, (_, i) => `running-${i}`),
+    ];
+    for (let i = 0; i < ids.length; i += SEED_BATCH) {
+      await new Promise((resolve) => setImmediate(resolve));
+      seedOutsideCensus(
+        db,
+        db.transaction(() => {
+          for (const taskId of ids.slice(i, i + SEED_BATCH))
+            for (let n = 0; n < notes; n++)
+              taskEvents.insert({
+                taskId,
+                at: NOW,
+                actor: "crewmate",
+                kind: "note",
+                text: `Check ${n} of the upload retry.`,
+                data: { news: false },
+                feed: false,
+              });
+        }),
+      );
+    }
+  }
+  const meter = scaleMeter(db);
+  const { measure, readings, payload } = meter;
+
   const supervisor = new CrewSupervisor({
     sessions: { pi: fakeSessionFactory() },
     bind: async (accountId) => fakeBinding(accountId),
@@ -394,8 +331,8 @@ async function buildRecord() {
     inbox,
     paths,
     now,
-    broadcastEvent: (event) => events.push(event),
-    broadcastCards: () => {},
+    broadcastEvent: payload,
+    broadcastCards: payload,
   });
   const selfSourceDir = join(paths.userData, "self-source");
   mkdirSync(selfSourceDir, { recursive: true });
@@ -410,7 +347,7 @@ async function buildRecord() {
     repos,
     supervisor,
     tasks,
-    broadcastEvent: (event) => events.push(event),
+    broadcastEvent: payload,
     selfSourceDir,
     now,
   });
@@ -424,23 +361,32 @@ async function buildRecord() {
     ending: supervisor.askEnding,
   });
   // The board as services.ts builds it, over the supervisor's facts.
+  let pushed = 0;
   const protocol = new TaskProtocol({
     tasks,
     repos,
     cards: {
       listOpen: () => cardStore.listOpen(),
       snapshot: () => supervisor.cards.snapshot(),
-      forTask: (taskId, extraIds) => cardStore.forTask(taskId, extraIds),
+      forTask: (taskId, extraIds, evidence) => cardStore.forTask(taskId, extraIds, evidence),
+      observationsForTask: (taskId) => cardStore.observationsForTask(taskId),
     },
     workPosture: (record) => supervisor.postures.workPosture(record),
     place: (record) => supervisor.placement.taskPlace(record),
     computerMove: (record) => supervisor.moves.computerMoveFacts(record),
     runsOn: (record) => supervisor.placement.runsOnFact(record),
-    broadcastEvent: (event) => events.push(event),
-    emit: () => {},
+    broadcastEvent: payload,
+    beforePush: () => supervisor.cards.flushBroadcast(),
+    emit: (channel, data) => {
+      payload(data);
+      pushed =
+        channel === "inf:tasks"
+          ? taskBoardSchema.parse(data).tasks.length
+          : taskBoardDeltaSchema.parse(data).upserts.length;
+    },
     now,
-    coalesceMs: 60 * 60 * 1000,
   });
+  let releasePush = protocol.holdPushes();
   // The minute pass as services.ts registers it: the crew's watchdog
   // checks and the work presentation refresh. A pass that starts async
   // work returns its promise, and the ticker runs each pass through its
@@ -463,7 +409,7 @@ async function buildRecord() {
   const presentation = new WorkPresentation({
     tasks,
     protocol,
-    broadcastEvent: (event) => events.push(event),
+    broadcastEvent: payload,
     step: (_name, run) => {
       refreshes += 1;
       return run();
@@ -482,7 +428,6 @@ async function buildRecord() {
     sweeps.watch();
     await sweeps.sweep();
   }
-  let closes = 0;
   // The first launch's crew facts as firstLaunch.ts wires them (INF-2338). A
   // record that lacks them, as every launch of the freeze journey's freshly
   // seeded record does, decides them at boot in the startup stretch, and a
@@ -533,7 +478,7 @@ async function buildRecord() {
     profiles: { pi: PI_CONTROL_PROFILE },
     deviceName: () => "Work computer",
     projectName: (repoId) => repos.get(repoId)?.name,
-    broadcastEvent: (event) => events.push(event),
+    broadcastEvent: payload,
     now,
     log: () => {},
   });
@@ -552,6 +497,7 @@ async function buildRecord() {
     await Promise.all(passWork.splice(0));
     await placed.settled();
     for (const sweeps of fileSweeps) await sweeps.settled();
+    vi.advanceTimersByTime(PRESENTATION_WAIT_MS);
     await presentation.settled();
     await new Promise((resolve) => setImmediate(resolve));
   };
@@ -569,84 +515,131 @@ async function buildRecord() {
     );
   };
 
-  return {
-    addClosedHistory: async (count: number) => {
-      const at = Date.now();
-      await addClosedHistory(count);
-      vi.setSystemTime(at);
-    },
-    measure: async (): Promise<Record<string, Counts>> => {
-      vi.setSystemTime(Date.now() + TICK_PERIOD_MS);
-      // What the seeding or the last measure set off finishes outside every count.
+  try {
+    vi.setSystemTime(NOW + TICK_PERIOD_MS);
+    await settled();
+    const touched: string[][] = [];
+    const stop = tasks.onChange((change) => {
+      const ids = change.taskIds.filter((id) => quiet.includes(id));
+      if (ids.length) touched.push(ids.toSorted());
+    });
+    const restartedAt = now();
+    await measure("restart idle clocks", async () => {
+      supervisor.watch.reconcileIdle(now());
       await settled();
-      // Every measure starts with the live list kept, whichever write came last.
-      outsideCensus(() => tasks.listLive());
-      const counts: Record<string, Counts> = {
-        "first mate context": await counted("first mate context", () => {
-          agent.buildContextBlock();
-        }),
-        "answer-delivery sweep": await counted("answer-delivery sweep", () => delivery.sweep()),
-        "minute pass": await counted("minute pass", () => refreshed(() => ticker.tick())),
-        "task board update": await counted("task board update", () => {
-          protocol.board();
-        }),
-        // A Build row's standing answer counts what the reader's round filed.
-        "run's round": await counted("run's round", () => {
-          expect(ruleNotes.roundOf(READER.id)).toHaveLength(ROUND_QUEUED + 2);
-        }),
-      };
-      const closing = `closing-${closes++}`;
-      seedTask(tasks, { id: closing, title: `Closing work ${closing}`, status: "idle" });
-      counts["task close"] = await counted("task close", () =>
-        refreshed(() => tasks.close(closing, { status: "done", reason: "merged", actor: "host" })),
-      );
-      // A merged close whose change declared a required action: the step
-      // that files the captain's action task (INF-4224, where it read every
-      // task inside the close). The captain then does the action, so the
-      // live set is the same size at the next measure.
-      const declaring = `declaring-${closes}`;
-      seedTask(tasks, { id: declaring, title: `Declaring work ${declaring}`, status: "idle" });
-      tasks.delivery.declareRequiredActions(declaring, {
-        cardId: `card-${declaring}`,
-        offerId: `offer-${declaring}`,
-        actions: [REQUIRED_ACTION],
-      });
-      counts["merged close with a required action"] = await counted(
-        "merged close with a required action",
-        () =>
-          refreshed(() =>
-            tasks.close(declaring, { status: "done", reason: "merged", actor: "host" }),
-          ),
-      );
-      for (const filed of tasks.listWithRequirementFrom(declaring, [])) {
-        const shown = tasks.delivery.presentCaptainAction(filed.id);
-        if (
-          !shown ||
-          !tasks.delivery.completeCaptainAction(filed.id, shown.generation, "confirmed")
-        )
-          throw new Error("The filed required action could not be confirmed");
-      }
+      return live;
+    });
+    stop();
+    expect(touched).toEqual([quiet.toSorted()]);
+    expect(quiet.map((id) => tasks.get(id)?.idleSince)).toEqual(quiet.map(() => restartedAt));
+    await measure("idle minute", async () => {
+      supervisor.watch.reconcileIdle(now());
       await settled();
-      // A work computer coming back in reach: its roster read against the record.
-      counts["work computer contact"] = await counted("work computer contact", async () => {
-        contact({ deviceId: WORK_COMPUTER, contact: "gone" });
-        contact({ deviceId: WORK_COMPUTER, contact: "in-reach" });
-        await settled();
-      });
-      // A record without the crew facts, read as each such launch reads it.
-      settings.setFirstRun({ welcomedAt: null, firstTurnAt: NOW, welcomeState: "skipped" });
-      counts["first-run crew facts"] = await counted("first-run crew facts", () => {
-        firstRun.reconcile();
-      });
-      return counts;
-    },
-    dispose: async () => {
-      protocol.dispose();
-      presentation.dispose();
-      await supervisor.disposeAll();
-      db.close();
-    },
-  };
+      return live;
+    });
+    await measure("first mate context", () => {
+      payload(agent.buildContextBlock());
+      return active + openCards;
+    });
+    await measure("answer-delivery sweep", async () => {
+      await delivery.sweep();
+      await settled();
+      return OPEN_MESSAGES;
+    });
+    await measure("minute pass", async () => {
+      await refreshed(() => ticker.tick());
+      return live;
+    });
+    await measure("task board update", () => {
+      const board = protocol.board();
+      payload(board);
+      return board.tasks.length;
+    });
+    // The first push sends a snapshot. A write on another task then pushes a
+    // delta and re-reads the unchanged open detail, including card evidence.
+    const push = async () => {
+      pushed = 0;
+      releasePush();
+      vi.advanceTimersByTime(BOARD_PUSH_COALESCE_MS);
+      releasePush = protocol.holdPushes();
+      await settled();
+      const detail = protocol.detail("running-0");
+      payload(detail);
+      expect(pushed).toBeGreaterThan(0);
+      return pushed + detail.events.length;
+    };
+    await measure("board snapshot and open detail", push);
+    tasks.turns.recordReport("running-1", { text: "Checked the retry." });
+    await measure("board delta and open detail", push);
+    await measure("run's round", () => {
+      expect(ruleNotes.roundOf(READER.id)).toHaveLength(ROUND_QUEUED + 2);
+      return ROUND_QUEUED + 2;
+    });
+    const closing = "closing";
+    seedTask(tasks, { id: closing, title: `Closing work ${closing}`, status: "idle" });
+    await measure("task close", async () => {
+      await refreshed(() =>
+        tasks.close(closing, { status: "done", reason: "merged", actor: "host" }),
+      );
+      return 1;
+    });
+    // A merged close whose change declared a required action: the step
+    // that files the captain's action task (INF-4224, where it read every
+    // task inside the close). The captain then does the action, so the
+    // next trigger does not inherit a different live set.
+    const declaring = "declaring";
+    seedTask(tasks, { id: declaring, title: `Declaring work ${declaring}`, status: "idle" });
+    tasks.delivery.declareRequiredActions(declaring, {
+      cardId: `card-${declaring}`,
+      offerId: `offer-${declaring}`,
+      actions: [REQUIRED_ACTION],
+    });
+    await measure("merged close with a required action", async () => {
+      await refreshed(() =>
+        tasks.close(declaring, { status: "done", reason: "merged", actor: "host" }),
+      );
+      return 1;
+    });
+    for (const filed of tasks.listWithRequirementFrom(declaring, [])) {
+      const shown = tasks.delivery.presentCaptainAction(filed.id);
+      if (!shown || !tasks.delivery.completeCaptainAction(filed.id, shown.generation, "confirmed"))
+        throw new Error("The filed required action could not be confirmed");
+    }
+    await settled();
+    // A work computer coming back in reach: its roster read against the record.
+    await measure("work computer contact", async () => {
+      contact({ deviceId: WORK_COMPUTER, contact: "gone" });
+      contact({ deviceId: WORK_COMPUTER, contact: "in-reach" });
+      await settled();
+      return PLACED_CLOSED;
+    });
+    // A record without the crew facts, read as each such launch reads it.
+    settings.setFirstRun({ welcomedAt: null, firstTurnAt: NOW, welcomeState: "skipped" });
+    await measure("first-run crew facts", () => {
+      firstRun.reconcile();
+      return 1;
+    });
+    expect(tasks.listLive()).toHaveLength(live);
+    expect(tasks.heldByLiveWork().size).toBe(live + heldClosed);
+    expect(cardStore.listOpen()).toHaveLength(openCards);
+    await measureProjects(meter, db, paths, repos, tasks, large ? LONG.projects : 2);
+    await measureTracker(meter, paths, large);
+    await measureLogins(meter, paths, tasks, large);
+    console.info(
+      "scale",
+      JSON.stringify(
+        { large, closed, live, held: live + heldClosed, openCards, readings },
+        (key, value) => (key === "statements" ? undefined : value),
+      ),
+    );
+    return readings;
+  } finally {
+    protocol.dispose();
+    releasePush();
+    presentation.dispose();
+    await supervisor.disposeAll();
+    db.close();
+  }
 }
 
 const REQUIRED_ACTION = {

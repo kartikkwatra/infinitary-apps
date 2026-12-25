@@ -55,6 +55,7 @@ export type BesideMode = {
 export type ShellOptions = {
   policy?: import("@core/policy/managedPolicy").ManagedPolicyOwner;
   joined: JoinedHome;
+  chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
   keyReminders?: () => WindowKeyReminders | null;
   /**
@@ -148,9 +149,10 @@ export type ShellOptions = {
   /** Where a view catches a sign-in's return (`ViewBackendOptions.returnHost`). */
   returnHost?: string;
   dialTailscale?: ClientTailscaleDialer;
-  /** This Mac's approver of Secrets uses, made when it becomes a view (`ViewBackendOptions.approver`). */
+  /** The approving computer holds its own key, separate from its pairing. */
   approver?: ViewBackendOptions["approver"];
   secretClipboard?: ViewBackendOptions["secretClipboard"];
+  secretRecovery?: ViewBackendOptions["secretRecovery"];
   /** This computer's own system confirmation (`ViewBackendOptions.ownAuthentication`). */
   ownAuthentication?: ViewBackendOptions["ownAuthentication"];
   /** How a view hears its home's announcement (`ViewBackendOptions.find`). */

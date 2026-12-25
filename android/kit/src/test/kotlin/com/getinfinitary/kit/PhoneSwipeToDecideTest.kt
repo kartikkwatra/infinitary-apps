@@ -102,8 +102,11 @@ class PhoneSwipeToDecideTest {
         )
     }
 
-    /** #426: a throw only decides, so the plan's Critique is in no menu and its tap flies nothing off. */
-    @Test fun critiqueIsNeverThrownAndItsTapLeavesTheCard() {
+    /**
+     * #426: a throw only decides, so the plan's Critique is in no menu; its tap sends the card away until its critique is
+     * in (the captain's choice on the critiqued plan's card), so it flies the card down as any other button does.
+     */
+    @Test fun critiqueIsNeverThrownAndItsTapFliesTheCardDown() {
         val abandon = action("abandon", "Abandon", declines = true)
         val later = action("defer", "Save and defer")
         val critique = action("critique", "Critique", critique = true)
@@ -114,7 +117,7 @@ class PhoneSwipeToDecideTest {
             PhoneSwipeOutcome.OpenMenu(listOf(PhoneSwipeMenuRow(later, false), PhoneSwipeMenuRow(abandon, false))),
             PhoneSwipeDecision.resolve(plan, other, PhoneSwipeCardState()),
         )
-        assertNull(PhoneSwipeDecision.tapDirection(critique, plan))
+        assertEquals(PhoneSwipeTapDirection.Downward, PhoneSwipeDecision.tapDirection(critique, plan))
         val lone = card(actions = listOf(abandon, critique, approve))
         assertEquals(PhoneSwipeOutcome.PressAction(abandon), PhoneSwipeDecision.resolve(lone, other, PhoneSwipeCardState(showsBack = true)))
     }
@@ -128,7 +131,7 @@ class PhoneSwipeToDecideTest {
     /** INF-14156: a note's button takes no press until its body draws, so a throw toward it waits too and says why. */
     @Test fun aNoteThrowWaitsForItsBody() {
         val note = card(noteDone = "Got it")
-        val undrawn = PhoneSwipeCardState(revealed = false)
+        val undrawn = PhoneSwipeCardState(revealed = PhoneCardDraw.of(supported = true, drawn = false, stopped = false).ready)
         assertEquals(PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.Unavailable), PhoneSwipeDecision.resolve(note, main, undrawn))
         assertEquals(PhoneSwipeWait.Loading, PhoneSwipeWait.of(note, undrawn, inReach = true))
         assertEquals(PhoneSwipeOutcome.PutAside, PhoneSwipeDecision.resolve(note, other, undrawn))

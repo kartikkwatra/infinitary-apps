@@ -264,6 +264,10 @@
   },
   "cardConsentUsesLine": "{integration} を使用: {names}",
   "cardConsentUsesWhy": "理由（パネル自身の言葉）:「{why}」",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "other": "{count} 件のコミットは誰の功績にもなりません。作成者またはコミッターのアドレスがどの人にも結び付いていません"
+  },
   "cardCreditsKeepWaiting": "このまま待つ",
   "cardCrewRefusedHeld": "再開するまで、このアカウントでは新しい乗組員の作業は始まらず、すでに動いている乗組員の作業も待機します。アカウントの一時停止や削除は引き続き設定で行います。",
   "cardCrewRefusedKeep": "保留のままにする",
@@ -283,6 +287,10 @@
   "cardEndedLineCrewmateReason": "担当の乗組員がこのカードを終了しました: {reason}。このカードであなたを待っているものはありません。",
   "cardEndedLineFirstmate": "一等航海士がこのカードを終了しました。このカードであなたを待っているものはありません。",
   "cardEndedLineFirstmateReason": "一等航海士がこのカードを終了しました: {reason}。このカードであなたを待っているものはありません。",
+  "cardEndedPutOffCloseLine": "あなたの返信で {task} が閉じるまで後回しにしました。そのときに戻ってきます。",
+  "cardEndedPutOffEventLine": "あなたの返信で {source} からのイベントまで後回しにしました。そのときに戻ってきます。",
+  "cardEndedPutOffTimeLine": "あなたの返信で {time} まで後回しにしました。そのときに戻ってきます。",
+  "cardEndedPutOffWordLine": "あなたの返信で、あなたの指示まで後回しにしました。頼めば一等航海士が戻します。",
   "cardEndedSettledLine": "あなたの返信で決まりました: {reason}。このカードであなたを待っているものはありません。",
   "cardFileInChange": "変更に含まれる",
   "cardFileInFolder": "フォルダ {folder} に保存しました",
@@ -383,6 +391,8 @@
     "plural": "count",
     "other": "リンクからの投票 {count}票"
   },
+  "cardMergeDiscard": "破棄",
+  "cardMergeDiscardConfirm": "マージせずにタスクを終了しますが、作業内容は保存されます。",
   "cardModelAndEffort": "{model} · 推論：{level}",
   "cardModelCreditsMove": "それまで一等航海士を {model} に移動しますか？",
   "cardModelCreditsOthers": "ほかのモデルにはまだ利用枠があり、メッセージは保存されています。",
@@ -459,6 +469,8 @@
   "cardPlanCritiqueFailed": "批評：未実行。アプリが開始できませんでした。",
   "cardPlanCritiqueNoModel": "批評：未実行。今は引き受けられるモデルがありません。",
   "cardPlanCritiqueRunning": "批評：{model}で実行中。",
+  "cardPlanCritiqueStarted": "批評を開始しました。批評が届くとこのカードが戻ります。",
+  "cardPlanCritiqueStartedWords": "批評を開始しました（あなたの言葉：{words}）。批評が届くとこのカードが戻ります。",
   "cardPlanCritiqueStarting": "批評：開始中。",
   "cardPlanCritiqueStopped": "批評：未実行。報告の前に止まりました。",
   "cardQuickAnswer": "クイック回答",
@@ -521,6 +533,9 @@
   "cardRequiredActionCrewBrowser": "乗組員のブラウザーで行う",
   "cardRequiredActionMergedApart": "{task} は {project} に、残りの作業は {rest} にマージされたため、すべてを含むタグはできません。",
   "cardRequiredActionNothingMerged": "{task} はマージされずに閉じたため、その作業を含むタグはできません。",
+  "cardRequiredActionSshOpen": "この手順はすでに {computer} で SSH 経由で実行中です。",
+  "cardRequiredActionSshRan": "{computer} で SSH 経由で実行し、終了ステータス {exit} で終了しました。",
+  "cardRequiredActionSshResult": "SSH 経由で実行済み",
   "cardRequiredActionTagFound": "タグ {tag} に、このステップが待っていた作業が含まれています。",
   "cardRequiredActionTerminalClosed": "何も実行されませんでした。Return キーを押す前にターミナルが閉じられました。",
   "cardRequiredActionTerminalCompletes": "コマンドが終了ステータス 0 で終わるか、「自分で実行しました」を選ぶと、このステップは完了します。",
@@ -562,11 +577,29 @@
     "other": "ほか{count}セクション"
   },
   "cardRevisionLineNamed": "「{name}」",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "other": "「{name} {number}」"
+  },
   "cardRevisionLinePreview": "プレビュー",
   "cardRevisionLineQuestion": "質問",
   "cardRevisionLineQuiet": "{parts}を変更。質問と選択肢は変わっていません",
+  "cardRevisionLineSaved": "改訂：{title}",
   "cardRevisionLineText": "本文",
   "cardRevisionLineTitle": "タイトル",
+  "cardRevisionLinkBlankHeading": "変更",
+  "cardRevisionLinkButtons": "ボタン",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "other": "変更 {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "プレビューを更新",
+  "cardRevisionLinkTitle": "タイトル",
+  "cardRevisionLinkWhole": "カード全体",
   "cardRevisionLinksUnavailable": "変更箇所へのリンクは利用できません",
   "cardRevisionMore": "ほか{count}件",
   "cardRevisionShowFewer": "表示を減らす",
@@ -602,6 +635,10 @@
   },
   "cardSavedResetsOpenPage": "{site} の使用量ページを開く",
   "cardShareAllowance": "無料リンク：{links}件中{inUse}件を使用中。",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "other": "無料リンク：{count}件を使用中。件数に上限はありません。"
+  },
   "cardShareChanged": "共有した後にカードが変わりました。「リンクを更新」を押すと、このバージョンが送信されます。",
   "cardShareClose": "閉じる",
   "cardShareClosed": "リンクでの共有は現在受け付けていません",
@@ -679,6 +716,7 @@
   "cardSinceSeenApproved": "以前のバージョンを承認しました · {when}",
   "cardSinceSeenChose": "「{button}」を選択しました · {when}",
   "cardSinceSeenSaw": "前に見たカードから · {when}",
+  "cardSkipStripCallLine": "{version} の {change} · スカッシュ · スキップ",
   "cardSkipStripExempt": {
     "plural": "count",
     "other": "{place} によると、あなたのサインインはルールセット {names} の適用を免除されているため、そのルールはこのマージに一切適用されません。"

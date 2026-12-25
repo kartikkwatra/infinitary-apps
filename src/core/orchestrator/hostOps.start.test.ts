@@ -72,6 +72,27 @@ describe("the task graph (R1)", () => {
       expect(tasks.taskCardClicksSince(0).map(({ op }) => op)).toEqual(["start-task"]);
     });
 
+    it("ends the Start's attempt when the task is dropped before the Firstmate reads it", async () => {
+      const { supervisor, tasks, inbox, task } = hooked();
+      supervisor.hostOps.runTaskOp(task.id, "start-task");
+      await tick();
+      expect(tasks.starts.startAttemptOf(task.id)?.phase).toBe("preparing");
+      expect(supervisor.hostOps.runTaskOp(task.id, "stop-task")).toBeUndefined();
+      await tick();
+      expect(tasks.get(task.id)).toMatchObject({ status: "dropped", closedReason: "cancelled" });
+      expect(inbox.allFor(FIRSTMATE_RECIPIENT)).toEqual([]);
+      expect(tasks.starts.startAttemptOf(task.id)).toBeUndefined();
+      expect(supervisor.hostOps.captainStartPending(task.id)).toBe(false);
+      // The drop purged the Start's wake, so a later resume finds it gone:
+      // it must not start the dropped task as it is or note that it did.
+      const timeline = tasks.timeline(task.id).length;
+      supervisor.reconcileCutOffs();
+      await tick();
+      expect(tasks.get(task.id)?.status).toBe("dropped");
+      expect(tasks.starts.startAttemptOf(task.id)).toBeUndefined();
+      expect(tasks.timeline(task.id)).toHaveLength(timeline);
+    });
+
     it("tells the Firstmate to leave a direction's hours to Automatic only while Automatic reads them", async () => {
       const asked = async (reads: boolean) => {
         const { supervisor, inbox, task } = hooked(undefined, () => reads);

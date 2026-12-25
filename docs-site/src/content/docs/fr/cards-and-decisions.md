@@ -1,49 +1,4 @@
 ---
-source:
-  start:
-    "9d7e569be61670c2"
-  "#the-stack":
-    "825662c3f206eb1f"
-  "#which-project-a-card-is-about":
-    "18593b55bd1241fb"
-  "#the-list":
-    "67cce1561ba5ecb6"
-  "#side-by-side-on-a-wide-window":
-    "2de24cc20d9b6468"
-  "#notes-and-decisions":
-    "bf6b3aee1900440d"
-  "#answering-a-decision":
-    "27659f570cb7b6b8"
-  "#old-and-new-wording":
-    "c05bed1b00287465"
-  "#the-reply-field-and-the-thread":
-    "8861058583725f9d"
-  "#pointing-at-part-of-a-card":
-    "17ae29046cff3be6"
-  "#pointing-at-a-picture":
-    "fcd6ef23f15f740f"
-  "#putting-a-card-aside":
-    "141f9d556dcc6aad"
-  "#maximizing-a-card":
-    "85b900b8ab9b6012"
-  "#when-a-card-no-longer-fits":
-    "7933ab3dbe226270"
-  "#finding-words-in-a-card":
-    "e60b2c150ee7b36d"
-  "#links-in-a-card":
-    "385e226415cbfc72"
-  "#copying-text-from-a-card":
-    "5d35743894a1d425"
-  "#sharing-a-card":
-    "763d878c61598082"
-  "#merge-cards":
-    "59de266b96e346e0"
-  "#critique-a-plan":
-    "b0dd380476e9a04a"
-  "#things-only-you-can-do":
-    "ad10259ea803e191"
-  "#past-cards":
-    "db44c21a731ab8a2"
 title: Cartes et décisions
 description: Comment votre second et votre équipage vous apportent réponses et décisions sous forme de cartes, et comment y répondre.
 ---
@@ -61,8 +16,10 @@ Parmi les cartes du même genre, celles des tâches plus urgentes passent en pre
 - **Afficher la carte suivante** : ⇧⌘] (Ctrl+Shift+] sous Linux et Windows).
 - **Afficher la carte précédente** : ⇧⌘[ (Ctrl+Shift+[ sous Linux et Windows).
 
-Pour trouver directement une carte, ouvrez la recherche de commandes avec ⌘K (Ctrl+K sous Linux et Windows) et saisissez une partie de son titre, de son projet ou de sa clé de tâche.
+Pour trouver directement une carte, ouvrez la recherche de commandes avec ⌘K (Ctrl+K sous Linux et Windows) et saisissez quelques mots de son titre, du titre de sa tâche, de son projet ou de sa clé de tâche ; ils n’ont pas besoin de correspondre exactement, ainsi « disconnecting » trouve une carte sur « disconnect ».
+Les cartes qui contiennent le plus de vos mots viennent en premier, puis celles qui en contiennent moins.
 Sélectionnez la carte sous **Cartes** et appuyez sur Entrée pour la ramener au premier plan, même si vous l’avez mise de côté ou si le projet sélectionné la masque.
+Une question dans la carte d’une automatisation fait passer cette carte au premier plan, et une carte en attente hors de la pile indique quand elle revient.
 Choisissez **Aller à une carte** dans la recherche de commandes pour afficher toutes les cartes ouvertes sans saisir de filtre.
 
 Une tâche dont une carte vous attend est listée sous En attente de vous dans Tâches.
@@ -82,6 +39,7 @@ Pointez un projet, ou rejoignez-le avec Tab, pour voir son résumé ; un clic de
 ## La liste {#the-list}
 
 Pour voir toutes les cartes en attente d’un coup, appuie sur **Liste** dans le sélecteur de vues à gauche des numéros de carte, ou sur ⇧⌘U (Ctrl+Shift+U sous Linux et Windows).
+Tu peux aussi demander à ton second de passer de la liste à la pile ou inversement.
 Le sélecteur a trois parties, **Liste**, **Pile** et **Conversation**, et éclaire la vue affichée ; ⌥⌘← et ⌥⌘→ montrent la vue à sa gauche ou à sa droite.
 Au repos, il ne montre que la vue où tu es ; les deux autres apparaissent quand le pointeur ou le clavier l’atteint.
 Chaque carte devient une ligne, dans le même ordre que la pile, avec son type, la clé de sa tâche, son titre et son heure d’arrivée ; un point bleu signale une carte que tu n’as pas lue, et un point orange signale une carte dont l’équipier travaille en ce moment (il remplace le point bleu tandis que le titre reste vif et en gras).
@@ -166,6 +124,11 @@ Quand vos mots dans le fil décident de ce que demande une carte de décision, s
 Les choix de la carte disparaissent, et elle reste devant vous, marquée « Réglée par votre réponse », avec ce qui a été décidé et un seul **Fermer**.
 Vos mots sont gardés comme réponse de la carte, si bien que la même question n’est pas reposée.
 
+Quand vos mots dans le fil demandent à revoir une carte plus tard, par exemple dans deux heures, demain matin ou une fois un autre travail terminé, son auteur peut la reporter jusque-là.
+La carte quitte En attente de vous, et la même carte revient d’elle-même à ce moment avec ses choix.
+Vos choix et tout ce que vous aviez tapé reviennent avec elle.
+Si vous l’aviez vue, elle reste devant vous, marquée « Reportée par votre réponse jusqu’à 16:30 », ou ce qui la fait revenir, avec un seul **Fermer**.
+
 ## Désigner une partie d’une carte {#pointing-at-part-of-a-card}
 
 Pour dire de quelle partie d’une carte parlent vos mots, désignez-la.
@@ -218,8 +181,11 @@ Sur une décision, le travail qui attend cette décision reste en suspens jusqu�
 - **Mettre la carte de côté** : ⇧⌘M (Ctrl+Shift+M sous Linux et Windows).
 - **Mettre toutes les cartes de côté ou les ramener** : ⌥⇧⌘M (Ctrl+Alt+Shift+M sous Linux et Windows).
 
+Quand un projet est sélectionné, **Mettre toutes les cartes de côté ou les ramener** ne ramène que les cartes de ce projet et celles de votre second ; choisissez **Tous les projets** pour ramener toutes les cartes mises de côté.
+
 Pour ramener une carte, cliquez sur sa tâche dans Tâches.
 Votre second ne met une carte de côté que lorsque vous le lui demandez, et peut ramener une carte ou toutes les cartes.
+Vous pouvez désigner la carte avec vos propres mots, même une carte fermée, qui revient en lecture seule ; quand vos mots correspondent à plusieurs cartes, il vous demande laquelle vous voulez dire.
 Une carte affichée dans la carte d’une automatisation se déplace avec cette carte.
 
 ## Agrandir une carte {#maximizing-a-card}
@@ -237,6 +203,7 @@ Chaque raison pour laquelle vous voulez qu’une carte parte a une seule voie :
 - **Réglé ailleurs** : indiquez où cela a été réglé et appuyez sur **Refuser**. La carte se ferme et son auteur lit ce travail et repart de là sans le refaire ni le défaire.
 - **Ne s’applique plus** : indiquez pourquoi et appuyez sur **Refuser**. La carte se ferme et son auteur abandonne la question.
 - **Pas encore** : appuyez sur **Mettre de côté**. La carte se masque et son travail attend toujours votre réponse.
+- **Plus tard** : dans le fil, dites quand vous voulez la revoir. Son auteur la reporte, et elle revient d’elle-même à ce moment.
 - **En discuter** : écrivez votre message et appuyez sur **Discuter**. La carte reste ouverte pendant que son auteur répond, la révise ou la retire.
 - **Vu et terminé** : appuyez sur **Fermer** sur une carte terminée, ou **Compris** sur une note. La carte quitte votre écran et l’historique reste inchangé.
 
@@ -307,7 +274,8 @@ Un PDF, un enregistrement, une image ou un son a aussi **Voir**, qui l’ouvre d
 Un fichier de la modification vient de la version proposée, et la ligne indique quand un fichier a été créé à partir d’une version précédente.
 
 **Les boutons.**
-**Fusionner la demande de tirage** la fusionne, **Revoir minutieusement** demande d’abord une revue indépendante, et **Abandonner** écarte le travail.
+**Fusionner la demande de tirage** la fusionne, **Revoir minutieusement** demande d’abord une revue indépendante, et **Abandonner** demande confirmation avant de terminer la tâche sans fusion.
+Votre travail reste enregistré.
 **Revoir minutieusement** apparaît aussi sur un projet qui fusionne de lui-même quand l’équipier, suivant l’une de vos consignes, vous laisse cette fusion.
 Quand l’hébergeur du projet attend encore la revue d’une personne, le bouton indique **Fusionner une fois approuvée** : votre clic est conservé, la tâche attend les relecteurs qu’il nomme, et la modification est fusionnée dès qu’ils l’approuvent. Si GitHub laisse votre connexion fusionner sans la revue, le bouton reste **Fusionner la demande de tirage**, la ligne **Approbation** indique que votre connexion peut fusionner sans elle, et votre clic fusionne aussitôt.
 Quand les fusions d’un projet demandent une revue, sa demande de tirage s’ouvre en brouillon, et le bouton indique **Envoyer en revue** : votre clic la marque comme prête pour les personnes que la carte nomme, ou la carte indique qui peut l’approuver quand l’hébergeur ne sollicite personne, et la modification est fusionnée une fois approuvée.
@@ -321,8 +289,10 @@ Nommer une personne dans une réponse lui demande une revue, sans marquer le bro
 
 Une carte de plan prête à approuver a un bouton **Critiquer** à gauche de son bouton principal.
 Appuie dessus pour qu’un relecteur indépendant lise le plan avant que tu l’approuves : il lit la carte, tes mots et le rapport du planificateur, jamais la conversation du planificateur, et regarde si la direction et la forme du plan sont justes.
-Rien n’est approuvé ni fermé, et la carte reste affichée avec une ligne Critique qui dit quel modèle la lit.
-Quand la critique est faite, la ligne compte ses remarques selon leur gravité, et le planificateur révise la même carte : il change le plan là où il est d’accord, te demande là où seul ton choix tranche, et replie les remarques dans la carte.
+Rien n’est approuvé ni fermé.
+La carte quitte ta pile tout de suite et la suivante apparaît ; son fil et le flux disent que la critique a commencé, et la ligne du planificateur dit quel modèle lit le plan.
+La carte revient une fois la critique arrivée et le planificateur y a répondu, ou tout de suite si la critique n’a pas pu se faire ; tu peux quand même l’ouvrir plus tôt depuis la ligne ou la fiche de sa tâche, depuis la recherche de commandes, depuis un téléphone, pendant un appel ou en le demandant au second, et l’approuver.
+Une ligne Critique en bas de la carte, juste au-dessus de ses boutons, dit où en est la critique : elle compte ses remarques selon leur gravité, et le planificateur révise la même carte : il change le plan là où il est d’accord, te demande là où seul ton choix tranche, et replie les remarques dans la carte.
 Une fois le plan changé, le bouton devient **Critiquer à nouveau**.
 Décider automatiquement et le balayage ne l’appuient jamais.
 
@@ -359,7 +329,12 @@ Une étape qui demande des droits d’administrateur, comme reconstruire le syst
 Dans la fenêtre d’Infinitary sur un ordinateur que l’étape nomme, **Exécuter dans Terminal** ouvre la commande dans votre propre terminal sur place.
 Votre terminal affiche à nouveau la commande et ne l’exécute que lorsque vous appuyez sur Retour ; fermer la fenêtre n’exécute rien.
 Son issue revient dans le fil de la carte avec la fin de sa sortie, et une étape terminée par la réussite de sa commande se termine d’elle-même.
-Dans une fenêtre sur un autre ordinateur, ou sur votre téléphone, la carte indique où appuyer sur **Exécuter dans Terminal**.
+Si l’étape indique le Mac ou l’ordinateur Linux de votre second, vous pouvez aussi choisir **Exécuter via SSH** dans une fenêtre sur un autre ordinateur.
+Vérifiez l’ordinateur, le compte et la commande, saisissez le mot de passe administrateur si nécessaire, puis choisissez **Exécuter la commande**.
+Seul sudo reçoit ce mot de passe, pas la commande ni votre second.
+La carte sait si la commande a réussi, mais ne reçoit pas sa sortie.
+Il vous faut une clé SSH qui vous permet de vous connecter depuis cet ordinateur et la Session à distance sur le Mac ou un serveur SSH sous Linux.
+Si l’ordinateur cible tourne sous Windows, si vous êtes sur votre téléphone ou si vous n’avez pas SSH, choisissez **Copier** et exécutez la commande vous-même.
 Si vous avez exécuté la commande vous-même, choisissez **Je l’ai exécutée moi-même** sur la carte, dans n’importe quelle fenêtre ou sur votre téléphone, et l’étape se termine sur votre parole.
 Quand un équipier a besoin d’une telle étape avant toute approbation, comme un rapport du disque que seul un administrateur peut lancer, la carte propre à l’étape s’affiche aussitôt, et la carte de l’équipier indique qu’elle est affichée.
 

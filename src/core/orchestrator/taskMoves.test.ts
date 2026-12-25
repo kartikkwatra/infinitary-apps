@@ -32,6 +32,7 @@ import {
 import { pngImage } from "../../../tests/helpers/images";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { keepImages } from "../attachments";
+import { seatTool } from "../axi/appToolWords";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import type { CrewMachines } from "../placed/crewMachines";
 import type { SessionSpec } from "../session/session";
@@ -97,6 +98,7 @@ function started(
   h: Awaited<ReturnType<typeof withComputers>>,
   id: string,
   fields: {
+    title?: string;
     shape?: WorkShape;
     deviceId?: string;
     repoId?: string;
@@ -105,7 +107,7 @@ function started(
 ): TaskRecord {
   return seedTask(h.tasks, {
     id,
-    title: "Fix the meter",
+    title: fields.title ?? "Fix the meter",
     repoId: fields.repoId ?? h.repo.id,
     branch: `fm/task-${id}`,
     worktreeDir: `/work/${id}`,
@@ -224,7 +226,7 @@ describe("a started task's move", () => {
     });
     const review = started(h, "review", { shape: { kind: "review" } });
     const refusals: Record<string, string> = {
-      queued: `${handle(queued)} is ${describeStatus(queued)}; only started work moves to another computer.`,
+      queued: `${handle(queued)} has not started, so it starts where its Runs on says; change that with ${seatTool("update_task")} runs_on.`,
       dropped: `${handle(dropped)} is ${describeStatus(dropped)}; only started work moves to another computer.`,
       bare: `${handle(bare)} has no working copy of its own to move.`,
       mine: `${handle(mine)} builds in your personal workspace, which stays on ${HERE.this}.`,
@@ -435,6 +437,93 @@ describe("a started task's move", () => {
       who: "firstmate",
       text: why,
     });
+  });
+
+  // INF-16619: the captain chose "Move only this morning's ten" on card
+  // card-fm-move-more-to-macbook, one first mate turn cancelled the moves of
+  // the tasks the captain then left out with one why each, and the card's
+  // thread held that why five times within half a second. The why lands once;
+  // after another line it is the first mate's newest words again.
+  it("writes one why line for several moves cancelled on one card with the same why", async () => {
+    const h = await withComputers();
+    const titles = [
+      "Repo rule: score voice card lookups on a real-sized stack",
+      "App change: Go to a card finds a card from looser words",
+      "App change: the first mate brings up any card you ask for",
+      "App change: commit as the signed-in account's private address",
+      "Let Android journeys run through an adb drop",
+      "App change: show a crewmate at work on a card with no thread",
+    ];
+    const records = titles.map((title, at) => {
+      const id = `t${at + 1}`;
+      const record = started(h, id, { title });
+      // Its open review holds the move at its safe pause, so the move can still be cancelled.
+      seedTask(h.tasks, {
+        id: `r${at + 1}`,
+        title: `Review ${title}`,
+        parentId: id,
+        status: "running",
+        shape: { kind: "review" },
+      });
+      return record;
+    });
+    const cardId = h.supervisor.cards.addFirstmateCard({
+      title: "Move 25 tasks waiting in the Mac mini's line to your MacBook",
+      body: "<p>25 tasks wait for room in the Mac mini's line.</p>",
+      actions: [
+        { id: "move-ten", label: "Move only this morning's ten" },
+        { id: "keep", label: "Keep them on the Mac mini", declines: true },
+        { id: "move-all", label: "Move all 25", default: true },
+      ],
+    });
+    const card = h.supervisor.cards.get(cardId);
+    if (!card) throw new Error("the move card is not on the stack");
+    h.supervisor.cards.resolve(card, "Move only this morning's ten", "move-ten");
+    for (const record of records) {
+      const asked = { taskId: record.id, computer: MINI };
+      expect(await moveTaskAsked(h.supervisor, h.tasks, asked, { fromCard: cardId })).toMatchObject(
+        { ok: true },
+      );
+    }
+    const why = "You narrowed the move to the two line fixes only.";
+    const cancel = (record: TaskRecord) =>
+      moveTaskAsked(h.supervisor, h.tasks, { taskId: record.id, computer: null }, { why });
+    const whyLines = () =>
+      h.supervisor.cards
+        .thread(cardId)
+        .messages.filter((line) => line.who === "firstmate" && line.text === why);
+    const [first, ...rest] = records.slice(0, 5);
+    if (!first) throw new Error("no task to cancel");
+    expect(await cancel(first)).toEqual({
+      ok: true,
+      text: `${handle(first)} stays on ${HERE.this}. The app wrote your why as your line under card ${cardId}.`,
+    });
+    for (const record of rest) {
+      expect(await cancel(record)).toEqual({
+        ok: true,
+        text: `${handle(record)} stays on ${HERE.this}. Your why is already your newest line under card ${cardId}, so the app did not write it again.`,
+      });
+      expect(h.tasks.get(record.id)?.shape?.computer_move).toBeUndefined();
+    }
+    expect(whyLines()).toEqual([
+      expect.objectContaining({ who: "firstmate", text: why, clarification: true }),
+    ]);
+
+    const other =
+      "INF-16612, SCR-2875 and SCR-2876 were already moving, so they go to your MacBook.";
+    h.supervisor.cards.replyAs({ actor: "firstmate" }, { cardId, text: other });
+    const last = records[5];
+    if (!last) throw new Error("no task to cancel after the other line");
+    expect(await cancel(last)).toEqual({
+      ok: true,
+      text: `${handle(last)} stays on ${HERE.this}. The app wrote your why as your line under card ${cardId}.`,
+    });
+    expect(
+      h.supervisor.cards
+        .thread(cardId)
+        .messages.filter((line) => line.who === "firstmate")
+        .map((line) => line.text),
+    ).toEqual([why, other, why]);
   });
 
   // INF-10198 finding 1: the move waited on review INF-10165 while the line refused

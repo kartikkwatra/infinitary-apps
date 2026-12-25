@@ -44,6 +44,7 @@ import type { CardAdds } from "./devices/cardAdds";
 import type { Computers } from "./devices/computers";
 import type { DeviceSignIns } from "./devices/deviceSignIns";
 import type { FarBuild } from "./devices/farBuilds";
+import type { HomeDevices } from "./devices/homeDevices";
 import type { NearbyMacs } from "./devices/nearby";
 import type { DevicePairing } from "./devices/pairing";
 import type { RemoteLogin } from "./devices/remoteLogin";
@@ -56,6 +57,7 @@ import type { FreezeRecorder } from "./freeze/freezeRecorder";
 import type { StepRunner } from "./freeze/passSteps";
 import type { HomeImages } from "./image/homeImages";
 import type { Inbox, IntegrationsService, SavedOutsideData } from "./integrations";
+import type { DiscordBinding } from "./integrations/providers/discord/discordIntegration";
 import type { JobManager } from "./jobs/jobManager";
 import type { KnowledgeService } from "./knowledge/knowledgeService";
 import type { ServedModels } from "./models/servedModels";
@@ -114,12 +116,23 @@ import type { LeftoverPrograms } from "./tasks/leftoverPrograms";
 import type { TaskProtocol } from "./tasks/taskProtocol";
 import type { TaskService } from "./tasks/taskService";
 import type { TaskTimeline } from "./tasks/taskTimeline";
+import type { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
 import type { UpdateChecker } from "./update/updateChecker";
 import type { ProjectChanges } from "./workspace/projectChanges";
 import type { ProjectContributions } from "./workspace/projectContributions";
 import type { ProjectSetups } from "./workspace/projectSetups";
 import type { RepoRegistry } from "./workspace/repoRegistry";
 import type { WorkspaceService } from "./workspace/workspaceService";
+
+export type CoreServiceOptions = {
+  computerLanguage?: string;
+  /** A home stopped mid-move starts no timer, recovery or quota reading (docs/devices.md, "The stop"). */
+  paused?: boolean;
+  /** Called once the saved data is accepted, before anything starts; it may throw to start nothing. */
+  accepted?: () => void;
+  progress?: (step: import("@shared/startStep").StartStep) => void;
+  policy?: ManagedPolicyOwner;
+};
 
 /**
  * The services the app wiring hands the shell (`createServices` in
@@ -235,6 +248,8 @@ export type CoreServices = {
   pluginFetch: MediatedFetch;
   /** The `sql` read's engine: the query process over the published views. */
   sql: SqlService;
+  /** The agents' own query process (docs/ui-plugins.md, "Agents' queries"). */
+  agentSqlService: SqlService;
   recordReader: import("./recordReads/recordReader").RecordReader;
   /** Personal extensions (talk-to-personalize Step 2): the seeded workspace, compiled and served. */
   personal: PersonalExtensions;
@@ -278,6 +293,8 @@ export type CoreServices = {
   integrations: IntegrationsService;
   /** The inbox integration's door, key and receipts (docs/integrations.md, "The inbox"). */
   integrationInbox: Inbox;
+  /** The Discord binding's own asks: a new token for a row, and which team member is the person. */
+  integrationDiscord: DiscordBinding;
   /** Trusted Secrets controls; only its closed command facade reaches a crewmate. */
   secrets: SecretsSettings;
   /** Bringing secrets from another tool: Infinitary's own card and the window's Bring (docs/secrets.md). */
@@ -394,6 +411,8 @@ export type CoreServices = {
   computerResourceFeed: ComputerResourceFeed;
   loadLine: LoadLine;
   githubRuns: GithubRuns;
+  /** Each computer's System resource scheduler switch (`HomeDevices.scheduler`). */
+  loadScheduler: HomeDevices["scheduler"];
   computerLoads: ComputerLoads;
   automaticPlacement: AutomaticPlacement;
   /** What the standing directions said of each computer, for its Devices row. */
@@ -432,6 +451,8 @@ export type CoreServices = {
   forgeChanges: () => Promise<ForgeChangesView>;
   forgeProjects: (host: string) => Promise<import("@shared/forges").ForgeProject[]>;
   forgeProjectsListed: (host: string) => Promise<import("@shared/forges").ForgeProjectListing>;
+  /** The code-host account a project at an origin is added with (`HomeForges.accountToAdd`). */
+  forgeAccountToAdd: (origin: string) => Promise<import("./forge/homeForges").AccountToAdd>;
   /** The one event seam: feed, Observe, and the renderer. */
   broadcastEvent: (event: FmEvent) => void;
   /**
@@ -459,6 +480,9 @@ export type CoreServices = {
    * Terminal's login is asked for its one sign-in again (`ClaudeAccountCards.signInEnded`).
    */
   claudeSignInEnded: (accountId: string) => void;
+  moveBeforeDisconnect: (
+    accountKey: string,
+  ) => Promise<import("./accounts/claudeAccountCardsHost").ClaudeDisconnect | undefined>;
   /**
    * Uses one of a Codex account's saved resets (docs/codex-client.md) and
    * says what it came to in the feed; with `deviceId` on that computer that
@@ -512,4 +536,5 @@ export type CoreServices = {
   /** Knowledge (docs/knowledge.md); present in every home, absent only in a helper or test. */
   knowledge?: KnowledgeService;
   updateChecker: UpdateChecker;
+  adminSteps: HomeAdminSteps;
 };

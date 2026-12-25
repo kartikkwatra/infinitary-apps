@@ -64,7 +64,7 @@ import {
 } from "./claudeSessionOptions";
 import { resetStoreLeasesForTest } from "./claudeStoreLease";
 import { claudeToolOf, claudeToolServer, claudeToolsOf, zodShapeOf } from "./claudeTaskTools";
-import { locateClaudeTranscript } from "./claudeTranscript";
+import { locateClaudeTranscriptAsync } from "./claudeTranscript";
 import { createClaudeSessionFactory } from "./session";
 
 /**
@@ -741,7 +741,7 @@ describe("what the Claude client adds to the Firstmate seat", () => {
       await session.closed();
       expect(quietCalls, "the quiet run reached the client").toBe(0);
 
-      const transcript = locateClaudeTranscript({
+      const transcript = await locateClaudeTranscriptAsync({
         configDir: b.configDir,
         cwd: b.cwd,
         sessionId: session.sessionId,

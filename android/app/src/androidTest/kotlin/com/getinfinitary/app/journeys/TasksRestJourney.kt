@@ -65,7 +65,7 @@ class TasksRestJourney : Journey() {
         repeat(4) {
             if (exists(selector)) return
             waitFor(By.res("tasks-list"))?.scroll(Direction.DOWN, 0.6f)
-            device.waitForIdle()
+            CardNodes.awaitSettled()
         }
     }
 }

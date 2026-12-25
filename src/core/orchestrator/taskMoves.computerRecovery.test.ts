@@ -187,7 +187,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       () => expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined(),
       REAL_GIT_WAIT,
     );
-    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId);
+    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId, expect.any(Number));
     expect(existsSync(h.there)).toBe(false);
     expect(h.tasks.get(h.taskId)).toMatchObject({ deviceId: null, worktreeDir: h.cwd });
     expect(readFileSync(join(h.cwd, "meter.ts"), "utf8")).toBe("export const unit = 'mWh';\n");
@@ -218,7 +218,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
       () => expect(h.tasks.get(h.taskId)?.shape?.computer_move).toBeUndefined(),
       REAL_GIT_WAIT,
     );
-    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId);
+    expect(h.retireMoved).toHaveBeenCalledWith(MINI, h.taskId, expect.any(Number));
     expect(existsSync(h.there)).toBe(false);
     expect(h.tasks.get(h.taskId)).toMatchObject({ deviceId: null, worktreeDir: h.cwd });
     expect(readFileSync(join(h.cwd, "meter.ts"), "utf8")).toBe("export const unit = 'mWh';\n");

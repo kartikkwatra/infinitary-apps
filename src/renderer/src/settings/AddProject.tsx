@@ -1,3 +1,4 @@
+import { type DeviceView, deviceRunsWork, wordedDeviceLabel } from "@shared/devices";
 import { forgeOf } from "@shared/forge";
 import type { ForgeProject, ForgesView } from "@shared/forges";
 import { formatList } from "@shared/i18n/format";
@@ -10,6 +11,7 @@ import { useShellStore } from "../app/store";
 import { Button, Input } from "../design";
 import { useFirstMatePlace } from "../devices/useFirstMatePlace";
 import { isView } from "../devices/viewWords";
+import { AccountChoice, choosableAccounts } from "./AccountChoice";
 import {
   ADD_PROJECT_WORDS,
   FOLDER_THERE_WORDS,
@@ -20,11 +22,25 @@ import {
   taskKeyTyped,
 } from "./addProjectWords";
 import { startFirstmateMove } from "./firstmateMove";
+import { FIRSTMATE_SELECT_STYLE } from "./GeneralTab";
 import { type ProjectAccountChoice, ProjectAccountChoices } from "./ProjectAccountChoices";
 import type { GroupProject } from "./projectGroups";
 
 /** The add row's mode that takes a folder's path on the first mate's computer. */
 const FOLDER_MODE = "folder";
+
+/** The add row's mode that takes a folder's path on a computer that runs work, by its device id. */
+const folderModeOn = (deviceId: string) => `folder:${deviceId}`;
+
+/** The contract change a home lists once it adds a folder on a computer that runs work (`folder-bundle`). */
+const FOLDER_BUNDLE = "folder-bundle";
+
+/**
+ * A computer that runs work whose folder Add project offers (docs/fleet.md,
+ * "A folder on another computer"): by its folder picker when this window is
+ * on it, by its path there otherwise.
+ */
+type FolderComputer = { id: string; name: string; here: boolean };
 
 /**
  * Design skill components/projects/AddProject: the foot of the projects list
@@ -63,8 +79,11 @@ export function AddProject({
   const [forges, setForges] = useState<ForgesView | null>(null);
   const [mode, setMode] = useState<string | null>(null);
   const [folderPath, setFolderPath] = useState("");
+  const [folderAccount, setFolderAccount] = useState("");
   const [name, setName] = useState("");
   const [link, setLink] = useState("");
+  // The link the core last refused: adding it again lets the Account choice decide between accounts.
+  const [refusedLink, setRefusedLink] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [projects, setProjects] = useState<ForgeProject[]>([]);
   // False when the host's listing stopped at its page budget: some projects were not read.
@@ -78,20 +97,52 @@ export function AddProject({
   const [taskKey, setTaskKey] = useState("");
   const [accountChoices, setAccountChoices] = useState<ProjectAccountChoice[]>([]);
   const [homeTakesChoices, setHomeTakesChoices] = useState(false);
+  // The first mate's own window always adds a folder on another computer; a view only once its home lists the change.
+  const [homeBundles, setHomeBundles] = useState(!there);
+  const [workers, setWorkers] = useState<readonly DeviceView[]>([]);
   useEffect(() => {
-    if (!there || into) return;
+    if (!there) return;
     let live = true;
     void window.infinitary.app
       .healthcheck()
       .then((home) => {
-        if (live)
-          setHomeTakesChoices(home.changes?.includes("project-setup-account-choices") ?? false);
+        if (!live) return;
+        setHomeTakesChoices(home.changes?.includes("project-setup-account-choices") ?? false);
+        setHomeBundles(home.changes?.includes(FOLDER_BUNDLE) ?? false);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [there, into]);
+  }, [there]);
+  useEffect(() => {
+    // The push can arrive before the first read answers, and is newer.
+    let heard = false;
+    const read = (devices: readonly DeviceView[]) =>
+      setWorkers(devices.filter((device) => deviceRunsWork(device.kind)));
+    const off = window.infinitary.devices.onDevices((devices) => {
+      heard = true;
+      read(devices);
+    });
+    void window.infinitary.devices.list().then(
+      (devices) => {
+        if (!heard) read(devices);
+      },
+      () => undefined,
+    );
+    return off;
+  }, []);
+  const ownId = isView(thisMac) ? thisMac.deviceId : undefined;
+  const folderComputers: FolderComputer[] = homeBundles
+    ? workers.map((device) => ({
+        id: device.id,
+        name: wordedDeviceLabel(device),
+        here: device.id === ownId,
+      }))
+    : [];
+  // A window on a computer that runs work picks its own folders with its own picker.
+  const ownComputer = folderComputers.find((computer) => computer.here);
+  const typedComputer = folderComputers.find((computer) => folderModeOn(computer.id) === mode);
   const offersChoices = !into && (!there || homeTakesChoices);
   useEffect(() => {
     const refresh = () =>
@@ -114,17 +165,41 @@ export function AddProject({
   }, []);
   const host = forges?.hosts.find((entry) => entry.host === mode);
   const signedIn = !!forges?.signIns.some((entry) => entry.host === mode);
+  // A host with several accounts lists one account's projects at a time,
+  // and a project added from that list uses that account for everything.
+  const hostAccounts = forges?.signIns.filter((entry) => entry.host === mode) ?? [];
+  const [accountKey, setAccountKey] = useState<string | null>(null);
+  const account =
+    hostAccounts.find((entry) => (entry.key ?? entry.host) === accountKey) ?? hostAccounts[0];
+  const listed = account ? (account.key ?? account.host) : host?.host;
+  const forgeAccount =
+    hostAccounts.length > 1 && account?.user ? { forgeAccount: account.user } : {};
+  // A folder's host is known only once the core reads its git, so its choice lists every host's accounts.
+  const folderAccounts = choosableAccounts(forges);
+  const folderChoice = folderAccount ? { accountChoice: folderAccount } : {};
+  // With such accounts the folder button opens a form that offers the choice before the folder is picked.
+  const folderForm = !!there || folderAccounts.length > 0;
+  const folderAccountChoice = folderAccounts.length > 0 && (
+    <AccountChoice
+      id={`${ids}-folder-account`}
+      accounts={folderAccounts}
+      forges={forges}
+      value={folderAccount}
+      onChange={setFolderAccount}
+      disabled={!!busy}
+    />
+  );
   useEffect(() => {
     let live = true;
     setProjects([]);
     setComplete(true);
-    if (!host || !signedIn) {
+    if (!host || !signedIn || !listed) {
       setLoading(false);
       return;
     }
     setLoading(true);
     void window.infinitary.forges
-      .projects(host.host)
+      .projects(listed)
       .then(
         (listing) => {
           if (!live) return;
@@ -141,9 +216,10 @@ export function AddProject({
     return () => {
       live = false;
     };
-  }, [host, signedIn]);
+  }, [host, signedIn, listed]);
   const chooseMode = (next: string | null) => {
     setMode(next);
+    setAccountKey(null);
     setError(null);
     setStatus(null);
     setSearch("");
@@ -163,13 +239,21 @@ export function AddProject({
       const said =
         into && result.created
           ? m.settingsAddRepositoryAdded({ name: result.repo.name, project: into.name })
-          : result.initializedGit
-            ? m.settingsAddProjectAddedGit({ name: result.repo.name })
-            : result.leftFolder
-              ? m.settingsAddProjectAddedLeftFolder({ name: result.repo.name })
-              : result.created
-                ? m.settingsAddProjectAdded({ name: result.repo.name })
-                : m.settingsAddProjectAlreadyAdded({ name: result.repo.name });
+          : result.copiedFrom
+            ? m.settingsAddProjectAddedCopy({
+                name: result.repo.name,
+                // The label the person chose it by, which the core's name for it may not match.
+                computer:
+                  folderComputers.find((one) => spec.kind === "adopt" && one.id === spec.computer)
+                    ?.name ?? result.copiedFrom.computer,
+              })
+            : result.initializedGit
+              ? m.settingsAddProjectAddedGit({ name: result.repo.name })
+              : result.leftFolder
+                ? m.settingsAddProjectAddedLeftFolder({ name: result.repo.name })
+                : result.created
+                  ? m.settingsAddProjectAdded({ name: result.repo.name })
+                  : m.settingsAddProjectAlreadyAdded({ name: result.repo.name });
       const failures = result.accountAccessFailed?.map(
         (account: ProjectAccountRef) =>
           accountChoices.find(
@@ -191,18 +275,23 @@ export function AddProject({
       }
       setStatus(notice);
     } catch (caught) {
+      if (spec.kind === "clone" && key === "link") setRefusedLink(spec.origin);
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
       setBusy(null);
     }
   };
-  const chooseFolder = async () => {
+  const chooseFolder = async (computer?: string) => {
     setError(null);
     setStatus(null);
     setBusy("folder");
     try {
       const path = await window.infinitary.app.chooseFolder();
-      if (path) await add({ kind: "adopt", path }, "folder");
+      if (path)
+        await add(
+          { kind: "adopt", path, ...folderChoice, ...(computer ? { computer } : {}) },
+          "folder",
+        );
     } catch {
       setError(m.settingsProjectsFolderPickerFailed());
     } finally {
@@ -227,7 +316,19 @@ export function AddProject({
       setError(m.settingsAddProjectWrongHost({ host: host.name }));
       return;
     }
-    void add({ kind: "clone", origin: link.trim() }, "link");
+    // The core picks the account that can open a pasted link. Added again after a refusal, the
+    // Account choice decides, which the core heeds only when several accounts could serve it.
+    const origin = link.trim();
+    void add(
+      {
+        kind: "clone",
+        origin,
+        ...(refusedLink === origin && hostAccounts.length > 1 && account?.user
+          ? { accountChoice: account.user }
+          : {}),
+      },
+      "link",
+    );
   };
   return (
     <section
@@ -259,9 +360,9 @@ export function AddProject({
           size="sm"
           style={{ borderRadius: "var(--radius-pill)" }}
           disabled={!!busy}
-          {...(there ? { "aria-expanded": mode === FOLDER_MODE } : {})}
+          {...(folderForm ? { "aria-expanded": mode === FOLDER_MODE } : {})}
           onClick={() =>
-            there ? chooseMode(mode === FOLDER_MODE ? null : FOLDER_MODE) : void chooseFolder()
+            folderForm ? chooseMode(mode === FOLDER_MODE ? null : FOLDER_MODE) : void chooseFolder()
           }
         >
           <svg
@@ -277,6 +378,38 @@ export function AddProject({
           </svg>
           {there ? FOLDER_THERE_WORDS.button(there) : ADD_PROJECT_WORDS.folderHere}
         </Button>
+        {ownComputer && (
+          <Button
+            variant="secondary"
+            size="sm"
+            style={{ borderRadius: "var(--radius-pill)" }}
+            disabled={!!busy}
+            data-add-project-folder-on={ownComputer.id}
+            onClick={() => void chooseFolder(ownComputer.id)}
+          >
+            <PlusMark />
+            {ADD_PROJECT_WORDS.folderHere}
+          </Button>
+        )}
+        {folderComputers
+          .filter((computer) => !computer.here)
+          .map((computer) => (
+            <Button
+              key={computer.id}
+              variant="secondary"
+              size="sm"
+              style={{ borderRadius: "var(--radius-pill)" }}
+              disabled={!!busy}
+              data-add-project-folder-on={computer.id}
+              aria-expanded={mode === folderModeOn(computer.id)}
+              onClick={() =>
+                chooseMode(mode === folderModeOn(computer.id) ? null : folderModeOn(computer.id))
+              }
+            >
+              <PlusMark />
+              {FOLDER_THERE_WORDS.button(computer.name)}
+            </Button>
+          ))}
         {forges?.hosts.map((entry) => (
           <Button
             key={entry.host}
@@ -406,14 +539,24 @@ export function AddProject({
             paddingTop: "var(--space-3)",
           }}
         >
-          {mode === FOLDER_MODE && there ? (
+          {(mode === FOLDER_MODE && there) || typedComputer ? (
             <form
               onSubmit={(event) => {
                 event.preventDefault();
-                void add({ kind: "adopt", path: folderPath.trim() }, "folder");
+                void add(
+                  {
+                    kind: "adopt",
+                    path: folderPath.trim(),
+                    ...folderChoice,
+                    ...(typedComputer ? { computer: typedComputer.id } : {}),
+                  },
+                  "folder",
+                );
               }}
             >
-              <label htmlFor={`${ids}-folder`}>{FOLDER_THERE_WORDS.label(there)}</label>
+              <label htmlFor={`${ids}-folder`}>
+                {FOLDER_THERE_WORDS.label(typedComputer?.name ?? there ?? "")}
+              </label>
               <div style={{ display: "flex", gap: "var(--space-2)", marginTop: "var(--space-2)" }}>
                 <Input
                   id={`${ids}-folder`}
@@ -427,7 +570,20 @@ export function AddProject({
                   {busy === "folder" ? m.settingsAddProjectAdding() : FOLDER_THERE_WORDS.add}
                 </Button>
               </div>
+              {folderAccountChoice}
+              {typedComputer && (
+                <p style={{ color: "var(--fg-3)" }}>
+                  {FOLDER_THERE_WORDS.copied(typedComputer.name)}
+                </p>
+              )}
             </form>
+          ) : mode === FOLDER_MODE ? (
+            <div>
+              {folderAccountChoice}
+              <Button size="sm" disabled={!!busy} onClick={() => void chooseFolder()}>
+                {busy === "folder" ? m.settingsAddProjectAdding() : ADD_PROJECT_WORDS.folderHere}
+              </Button>
+            </div>
           ) : mode === "new" ? (
             <form
               onSubmit={(event) => {
@@ -470,6 +626,24 @@ export function AddProject({
                 )}
                 {signedIn && (
                   <div>
+                    {hostAccounts.length > 1 && (
+                      <p data-add-project-account="">
+                        <label htmlFor={`${ids}-account`}>{m.settingsAddProjectAccount()}</label>{" "}
+                        <select
+                          id={`${ids}-account`}
+                          value={listed}
+                          disabled={!!busy}
+                          onChange={(event) => setAccountKey(event.target.value)}
+                          style={{ ...FIRSTMATE_SELECT_STYLE, fontFamily: "var(--font-ui)" }}
+                        >
+                          {hostAccounts.map((entry) => (
+                            <option key={entry.key ?? entry.host} value={entry.key ?? entry.host}>
+                              {entry.login ?? entry.host}
+                            </option>
+                          ))}
+                        </select>
+                      </p>
+                    )}
                     <p>{m.settingsAddProjectYourRepos({ host: host.name })}</p>
                     <Input
                       aria-label={m.settingsAddProjectFind()}
@@ -526,7 +700,7 @@ export function AddProject({
                                 disabled={!!busy}
                                 onClick={() =>
                                   void add(
-                                    { kind: "clone", origin: project.cloneUrl },
+                                    { kind: "clone", origin: project.cloneUrl, ...forgeAccount },
                                     project.fullName,
                                   )
                                 }
@@ -595,5 +769,22 @@ export function AddProject({
         {error ?? status ?? (busy === "folder" ? m.settingsAddProjectAdding() : null)}
       </div>
     </section>
+  );
+}
+
+/** The plus each Add project pill leads with. */
+function PlusMark() {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      aria-hidden="true"
+    >
+      <path d="M5 12h14M12 5v14" />
+    </svg>
   );
 }

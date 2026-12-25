@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "flaky-windows-copy-and-card-focus-tests",
+      "reason": "Internal: two tests that failed now and then on a loaded runner wait for or count from the moment they check, keeping every assertion; nothing in the app changes."
+    }
+  ]
+}

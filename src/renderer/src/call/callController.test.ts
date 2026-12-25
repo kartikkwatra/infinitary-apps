@@ -7,13 +7,16 @@ import { shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { card, DECIDE } from "../app/storeTestKit";
 import { readCallLevels } from "../voice/callLevels";
+import { SPEAKERS_POLL_MS, SPEAKERS_WAIT_MS } from "./callAudio";
 import { type CallProblem, endCall, startCall, toggleMute, useCallStore } from "./callController";
 import {
   clearCallStage,
   openMicrophone,
+  playSpeakers,
   reaches,
   type StageContext,
   settled,
+  speakers,
   stage,
   stubCallStage,
 } from "./callTestKit";
@@ -31,6 +34,7 @@ beforeEach(() => {
   unfollow = followDictationKey();
 });
 afterEach(async () => {
+  vi.useRealTimers();
   endCall();
   await settled();
   unfollow();
@@ -40,6 +44,13 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
+/** The speakers' sound reaches the device, and the window has looked since. */
+async function speakersPlay(): Promise<void> {
+  playSpeakers();
+  await new Promise((looked) => setTimeout(looked, SPEAKERS_POLL_MS));
+  await settled();
+}
+
 async function onACall(call: () => unknown = startCall): Promise<void> {
   void call();
   await settled();
@@ -48,6 +59,7 @@ async function onACall(call: () => unknown = startCall): Promise<void> {
   await settled();
   openMicrophone();
   await settled();
+  await speakersPlay();
   expect(useCallStore.getState().state).toBe("live");
 }
 
@@ -125,6 +137,54 @@ it("sends a second of silence after a mute, so the voice answers words said just
   expect(stage.computer.spoken).toEqual(Array(10).fill(btoa("\0".repeat(3_200))));
 });
 
+// The captain's ask (INF-17105): "Make sure the audio can actually be heard before saying the
+// call has started, otherwise the response comes back and the user cannot hear anything."
+// Chromium says a new context is running before its first sound reaches the device, which took
+// 0.3 seconds on a Mac mini.
+describe("a call that waits for its speakers to play", () => {
+  const speech = new Float32Array(CALL_AUDIO_IN_RATE / 10).fill(0.5);
+  const speak = () => {
+    for (const listen of stage.heard) listen(speech);
+  };
+  async function toTheSpeakers(): Promise<void> {
+    void startCall();
+    await settled();
+    stage.computer.take();
+    stage.computer.answer();
+    await settled();
+    openMicrophone();
+    await settled();
+  }
+
+  it("says the call is on only once its speakers play, and sends the captain's words only from then", async () => {
+    await toTheSpeakers();
+    speak();
+    await new Promise((later) => setTimeout(later, SPEAKERS_POLL_MS * 3));
+    expect(useCallStore.getState()).toMatchObject({ state: "connecting", liveAt: null });
+    expect(stage.computer.spoken).toEqual([]);
+
+    await speakersPlay();
+    expect(useCallStore.getState().state).toBe("live");
+    speak();
+    expect(stage.computer.spoken).toHaveLength(1);
+  });
+
+  it("ends a call whose speakers never play as one that could not start, and gives the microphone back", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await toTheSpeakers();
+    vi.advanceTimersByTime(SPEAKERS_WAIT_MS - SPEAKERS_POLL_MS);
+    await settled();
+    expect(useCallStore.getState().state).toBe("connecting");
+
+    vi.advanceTimersByTime(SPEAKERS_POLL_MS);
+    await settled();
+    expect(useCallStore.getState()).toMatchObject({ state: "idle", problem: "not-started" });
+    expect(stage.tracks.filter((track) => track.live)).toHaveLength(0);
+    expect(stage.computer.call).toBeNull();
+    expect(speakers()?.closed).toBe(true);
+  });
+});
+
 // The captain's pick on the INF-15074 answer: a steady 30 Hz hum from call
 // start to call end keeps USB speakers and adapters awake, so each reply
 // keeps its first word. INF-15944 measured its level on a MacBook's built-in
@@ -132,11 +192,9 @@ it("sends a second of silence after a mute, so the voice answers words said just
 // words in the call's first seconds; at -60 dB the sentence stayed whole and
 // the USB speakers stayed awake.
 describe("the hum that keeps the sound device awake", () => {
-  const speakers = (): StageContext | undefined =>
-    stage.contexts.find((ctx) => ctx.sampleRate === CALL_AUDIO_OUT_RATE);
   const humOf = (ctx: StageContext) => ctx.nodes.filter((node) => node.kind === "oscillator");
 
-  it("plays from the moment the call is live, before any reply, and stops when it ends", async () => {
+  it("plays from the moment the speakers open, before the call is live or any reply, and stops when it ends", async () => {
     void startCall();
     await settled();
     stage.computer.take();
@@ -145,10 +203,10 @@ describe("the hum that keeps the sound device awake", () => {
     expect(speakers()).toBeUndefined();
     openMicrophone();
     await settled();
-    expect(useCallStore.getState().state).toBe("live");
+    expect(useCallStore.getState().state).toBe("connecting");
 
     const ctx = speakers();
-    if (!ctx) throw new Error("the call opened no speakers when it went live");
+    if (!ctx) throw new Error("the call opened no speakers once the microphone opened");
     const hum = humOf(ctx);
     expect(hum).toHaveLength(1);
     expect(hum[0]).toMatchObject({ type: "sine", frequency: { value: 30 }, started: true });

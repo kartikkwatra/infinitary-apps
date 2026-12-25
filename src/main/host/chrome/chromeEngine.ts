@@ -51,6 +51,16 @@ function minimumChromeMajor(platform: NodeJS.Platform): number {
   return platform === "darwin" ? MIN_MAC_CHROME_MAJOR : MIN_CHROME_MAJOR;
 }
 
+/**
+ * Chrome on Linux never answers its own screenshot of a minimized window,
+ * and on Windows it leaves a fresh page's first one unanswered and then
+ * every other one (#540), so there pictures come from the page's picture
+ * stream. A Mac's Chrome answers every screenshot.
+ */
+function pictureFromStream(platform: NodeJS.Platform): boolean {
+  return platform === "linux" || platform === "win32";
+}
+
 /** Whether the engine refuses a Chrome or Edge of `product` on `platform`, as too old or unreadable. */
 export function chromeTooOld(product: string, platform: NodeJS.Platform): boolean {
   const major = chromeMajor(product);
@@ -1000,7 +1010,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         cookies: context.cookies,
         clipboard: options.clipboard,
         grants: context.grants,
-        pictureFromStream: options.platform === "linux",
+        pictureFromStream: pictureFromStream(options.platform),
         showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
         claims,
         close: () => release(state, context),
@@ -1037,7 +1047,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       cookies: context.cookies,
       clipboard: options.clipboard,
       grants: context.grants,
-      pictureFromStream: options.platform === "linux",
+      pictureFromStream: pictureFromStream(options.platform),
       showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
       claims,
       close: () => {
@@ -1463,7 +1473,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * start for it and closed after.
    */
   const clearOrigins = async (state: Running, origins: readonly string[]): Promise<void> => {
-    // Bounded: a page that closes while it clears never answers.
+    // Bounded: a page Chrome is slow to clear never holds up the hand back.
     const clear = async (sessionId: string): Promise<void> => {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_resolve, reject) => {

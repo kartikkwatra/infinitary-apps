@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { failureLines } from "../scripts/android-journeys.ts";
+import { type DeviceList, deviceLists } from "../scripts/android-adb-link.ts";
+import { failureLines, linkDrop, linkLines, runUnfinished } from "../scripts/android-journeys.ts";
 
 // The ask: a failed Android journey's words stay in its job's log after its reports' three-day artifact expires, since a
 // PanelsTabJourney failure could not be read back once its artifact had gone. The reports are real ones from the Android
@@ -56,5 +57,95 @@ describe("a failed journey's words in the log", () => {
     expect(
       failureLines("com.getinfinitary.app.journeys.PanelsTabJourney", [report("shortcuts-title")]),
     ).toEqual(["com.getinfinitary.app.journeys.PanelsTabJourney: no JUnit result names it"]);
+  });
+});
+
+// The ask: when a journey class loses the emulator's adb link, the runner keeps the device's and the adb server's record
+// of that moment with the class's results and names the drop in the failure lines, so the next drop shows its cause (the
+// adb link drop in CardsShareJourney of run 50662855615 left none). A test run that ended before every test reported is
+// how that drop showed in the class's own report.
+describe("a journey whose test run ended early", () => {
+  const cardsShare = "com.getinfinitary.app.journeys.CardsShareJourney";
+
+  it("reads the plugin's testRunFailed test in the report of the class whose link dropped", () => {
+    expect(runUnfinished(cardsShare, [report("cards-share-adb-drop")])).toBe(true);
+  });
+
+  it("reads a run whose every test reported, its failure included, as finished", () => {
+    expect(
+      runUnfinished("com.getinfinitary.app.journeys.ShortcutsJourney", [report("shortcuts-title")]),
+    ).toBe(false);
+  });
+
+  it("leaves a testRunFailed in a report another class left to that class", () => {
+    expect(
+      runUnfinished("com.getinfinitary.app.journeys.CardsPlaceJourney", [
+        report("cards-share-adb-drop"),
+      ]),
+    ).toBe(false);
+  });
+});
+
+// The same ask: the runner follows the adb server's device list while a class runs and names a drop it shows. The capture is
+// `adb track-devices`' raw output from a hosted runner whose adb link was dropped on purpose mid-CardsShareJourney, and the
+// times are when the runner read each list there (tests/fixtures/android-journeys/README.md).
+describe("the adb link while a journey runs", () => {
+  const cardsShare = "com.getinfinitary.app.journeys.CardsShareJourney";
+  const capture = readFileSync(
+    new URL("./fixtures/android-journeys/track-devices-drop.txt", import.meta.url),
+  );
+  const readAt = [
+    "2026-12-20T20:03:52.775Z",
+    "2026-12-20T20:04:07.767Z",
+    "2026-12-20T20:04:08.016Z",
+    "2026-12-20T20:04:09.016Z",
+    "2026-12-20T20:04:09.016Z",
+  ].map((at) => Date.parse(at));
+  const sent = deviceLists(capture).lists;
+  const read: DeviceList[] = readAt.map((at, index) => ({ at, devices: sent[index] ?? {} }));
+
+  it("reads each list the adb server sent as the emulator went offline, left and came back", () => {
+    expect(deviceLists(capture)).toEqual({
+      lists: [
+        { "emulator-5554": "device" },
+        { "emulator-5554": "offline" },
+        {},
+        { "emulator-5554": "offline" },
+        { "emulator-5554": "device" },
+      ],
+      rest: Buffer.alloc(0),
+    });
+  });
+
+  it("reads the same lists wherever the pipe splits the output", () => {
+    for (let split = 0; split <= capture.length; split++) {
+      const first = deviceLists(capture.subarray(0, split));
+      const second = deviceLists(Buffer.concat([first.rest, capture.subarray(split)]));
+      expect([...first.lists, ...second.lists]).toEqual(deviceLists(capture).lists);
+    }
+  });
+
+  it("names when the link dropped and when the emulator came back", () => {
+    expect(linkDrop(read)).toEqual({
+      serial: "emulator-5554",
+      lostAt: Date.parse("2026-12-20T20:04:07.767Z"),
+      state: "offline",
+      backAt: Date.parse("2026-12-20T20:04:09.016Z"),
+    });
+  });
+
+  it("puts the drop and where its record is kept in the log's lines", () => {
+    expect(linkLines(cardsShare, { lists: read }, true, "CardsShareJourney")).toEqual([
+      "com.getinfinitary.app.journeys.CardsShareJourney: the adb link to emulator-5554 dropped at 2026-12-20T20:04:07.767Z (offline) and came back 1249 ms later; the device's log and the adb server's log are kept under CardsShareJourney in the job's adb link records",
+    ]);
+  });
+
+  it("names a run that ended early while the link held, and nothing for a run that finished", () => {
+    const held = read.slice(0, 1);
+    expect(linkLines(cardsShare, { lists: held }, true, "CardsShareJourney")).toEqual([
+      "com.getinfinitary.app.journeys.CardsShareJourney: its test run ended before every test reported, while adb listed the device online throughout; the device's log and the adb server's log are kept under CardsShareJourney in the job's adb link records",
+    ]);
+    expect(linkDrop(held)).toBeUndefined();
+    expect(linkLines(cardsShare, { lists: held }, false, "CardsShareJourney")).toEqual([]);
   });
 });

@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { offeringKey } from "@shared/modelSlots";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
@@ -136,6 +136,8 @@ function world() {
     path: join(h.paths.fleetDir, "meter"),
     setupKind: "init",
   });
+  // The project's folder is on this computer, as a move home's landing rehearsal reads it.
+  mkdirSync(project.path, { recursive: true });
   seedTask(h.tasks, {
     id: TASK,
     title: "Correct the meter units",

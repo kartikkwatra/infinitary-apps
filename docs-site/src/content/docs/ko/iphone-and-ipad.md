@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone과 iPad
 description: App Store에서 iPhone과 iPad용 Infinitary를 받고, 컴퓨터에 연결해 카드를 읽고 메시지를 보내세요.
 ---
@@ -73,7 +32,8 @@ iPhone과 iPad용 Infinitary는 [App Store](https://apps.apple.com/app/infinitar
 
 코드는 10분 동안 한 번만 쓸 수 있어요.
 카메라를 쓸 수 없다면 대신 링크를 붙여 넣으세요.
-**주소로 연결**은 컴퓨터에서 원격 로그인이 켜져 있을 때, `you@studio.local`처럼 그 컴퓨터에 SSH로 접속할 때 쓰는 주소를 받아요.
+**주소로 연결**은 Mac 또는 Linux 컴퓨터에 쓸 수 있어요.
+Mac에서는 원격 로그인이, Linux에서는 SSH 서버가 켜져 있을 때, `you@desktop.local`처럼 그 컴퓨터에 SSH로 접속할 때 쓰는 주소를 받아요.
 
 휴대폰과 컴퓨터는 같은 네트워크에 있어야 해요: 같은 Wi-Fi, 또는 밖에 있을 때는 같은 사설 네트워크요.
 내 컴퓨터에만 연결하세요.
@@ -242,6 +202,7 @@ Infinitary는 단축어 앱에 세 가지 동작을 추가해요. Siri나 Spotli
 일등항해사가 다른 컴퓨터로 옮겨 가기 전에, 휴대폰도 다른 기기처럼 그 컴퓨터에 닿을 수 있는지 확인해요.
 
 알림을 켜 두면 휴대폰에서 Infinitary가 닫혀 있어도 새 카드마다 알림이 와요.
+알림은 종단간 암호화되어 내 휴대폰만 읽을 수 있어요. Infinitary Labs와 Apple은 알림이 왔다는 것만 알 수 있고, 내용은 절대 알 수 없어요.
 휴대폰은 자체 알림 설정만 따라요.
 컴퓨터 설정의 **일등항해사가 나를 필요로 할 때 알림**은 컴퓨터에만 적용돼요.
 일등항해사를 보여 주는 컴퓨터 앞에 있는 동안에는 휴대폰이 조용해요. 그사이 온 카드는 자리를 떠나면 휴대폰에 와요. 키보드나 마우스를 5분 동안 쓰지 않거나 화면이 잠기면 떠난 거예요. 컴퓨터에서 이미 본 카드는 오지 않아요.

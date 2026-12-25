@@ -6,10 +6,11 @@ import type { CrewResponse } from "@shared/crewResponses";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmUsage } from "@shared/events";
 import type { ImageGenerationChoice } from "@shared/imageGeneration";
-import type { SqlViewName } from "@shared/personal/contracts";
+import type { SqlAnswer, SqlViewName } from "@shared/personal/contracts";
 import type { PlanPart } from "@shared/planParts";
 import type { PutOffUntil } from "@shared/putOff";
 import type { RequiredAction, RequiredActionRevisionInput } from "@shared/requiredActions";
+import type { ConversationWindowInput, ConversationWindowPage } from "@shared/reviewWindow";
 import type { Rigor } from "@shared/rigor";
 import type { RiskAssessment, RiskDeclaration } from "@shared/risk";
 import type {
@@ -31,6 +32,7 @@ import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { type Static, type TObject, type TUnsafe, Type } from "typebox";
 import { z } from "zod";
 import type { CrewmateBrowser } from "../browser/taskBrowsers";
+import type { ProtectedPlaces } from "../files/fileReach";
 import type { TaskFiles } from "../files/taskFiles";
 import type {
   DownloadArtifactInput,
@@ -44,10 +46,13 @@ import type { RecordInput } from "../knowledge/writes";
 import type { PanelCaptureResult, PanelPlaceResult } from "../personal/personalExtensions";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import type { SecretsCatalog, UseComputer } from "../secrets/requests";
+import type { AgentSqlInput } from "../sql/agentSql";
 import type { CardRefusal, CardRefusalReason } from "../storage/taskRecords";
 import type { TaskQueryInput, TaskQueryProject, TaskQueryRow } from "../tasks/taskQuery";
 import type { ReportDeclaration } from "../tasks/taskTurns";
+import type { TaskWindowSummary } from "../tasks/taskWindow";
 import type { WebReadInput } from "../web/publicPage";
+import type { PersistentAsk, PersistentSelection } from "./session";
 
 /**
  * One tool spec for every seat and both runtimes (primitives P7). A tool is
@@ -90,6 +95,7 @@ export type EmittedAction = {
   declines?: true;
   /** The care the captain's click sets on the task; the host's own, never declared. */
   care?: Rigor;
+  confirmDiscard?: true;
   /** Critique on a ready plan card; the host's own, never declared. */
   critique?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
@@ -238,7 +244,10 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique"> & {
+export type DeclaredAction = Omit<
+  EmittedAction,
+  "label" | "care" | "critique" | "confirmDiscard"
+> & {
   label?: string;
 };
 
@@ -383,6 +392,12 @@ export type CrewmateToolDelegate = {
     selection: SpeedSelection,
   ) => void;
   requestedSpeed?: (model: { provider: string; id: string }) => CrewSpeed | Promise<CrewSpeed>;
+  /** The task's Persistent reasoning, read from the home before each request (`SessionSpec.persistent`). */
+  persistent?: (model: { provider: string; id: string }) => PersistentAsk | Promise<PersistentAsk>;
+  onPersistent?: (
+    model: { provider: string; id: string; name?: string },
+    selection: PersistentSelection,
+  ) => void;
   /**
    * Its provider's own search with the coding set: false takes it away, and
    * a function is asked before each Claude WebSearch here; a computer that
@@ -413,6 +428,8 @@ export type CrewmateToolDelegate = {
   }) => void;
   taskId?: string;
   cwd?: string;
+  /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
+  tempDir?: string;
   /**
    * Where the host keeps copies of the pictures this crewmate's cards name
    * (`crewmates/<taskId>/cards`, card pictures phase 2). Absent, a card that
@@ -420,10 +437,10 @@ export type CrewmateToolDelegate = {
    */
   picturesDir?: string;
   /**
-   * The app's own sign-ins and keys on the computer this crewmate runs on
+   * Closed places on the computer this crewmate runs on
    * (`protectedPlaces`), which a card's files never copy.
    */
-  protectedPlaces?: readonly string[];
+  protectedPlaces?: ProtectedPlaces;
   /** Author-editable UTF-8 card bodies, outside the working copy. */
   cardBodiesDir?: string;
   /**
@@ -511,6 +528,8 @@ export type CrewmateToolDelegate = {
       signsOff?: boolean;
       /** What the crewmate judged the captain's message decided, settling the card (#454). */
       settles?: string;
+      /** When the captain's message asked to see the card again, putting it off until then (INF-13176). */
+      putsOff?: PutOffUntil;
       operationId?: string;
       /** The correlated response this line carries (INF-2222's one writer). */
       response?: CrewResponse;
@@ -544,7 +563,25 @@ export type CrewmateToolDelegate = {
     total: number;
     projects?: TaskQueryProject[];
     order?: string[];
+    /** A review window's first page (`TaskQueryInput.since`). */
+    summary?: TaskWindowSummary;
   }>;
+  /**
+   * The captain's own rounds with the first mate in a review window, from
+   * the home's record (docs/axi-commands.md, "Reading a review window").
+   * Reads only; an unsafe data reader is never given it.
+   */
+  onReadConversation?: (
+    input: ConversationWindowInput,
+    signal?: AbortSignal,
+  ) => Awaitable<ConversationWindowPage>;
+  /**
+   * The read-only query over the record's views (`sql`, docs/ui-plugins.md,
+   * "Agents' queries"): on this Mac the agents' query engine, on a computer
+   * that runs work the home's (`inf:work:sql`). Never an unsafe data
+   * reader's, which reads none of the record. Reads only.
+   */
+  onSql?: (input: AgentSqlInput, signal?: AbortSignal) => Awaitable<SqlAnswer>;
   /**
    * The live-build checks (talk-to-personalize Step 4), handed only to a
    * crewmate on the personal workspace: the adherence lint over the extension's

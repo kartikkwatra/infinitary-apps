@@ -7,7 +7,7 @@ import type { HostCapabilities } from "../host";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
 import { appCommandFolders } from "./commandFolders";
-import { SECRET_APPROVER_FROM_CONTROLLER, SIGNED_SECRET_REMOVALS } from "./fromAWindow";
+import { SIGNED_SECRET_REMOVALS } from "./fromAWindow";
 import { hostSecretsInstall, startSecrets } from "./wiring";
 
 type SecretsOptions = Parameters<typeof startSecrets>[0];
@@ -46,6 +46,10 @@ export function startHomeSecrets({
   /** The home's own policy turns Always allowed off (`SecretsSettingsOptions.alwaysOff`). */
   alwaysOff: () => boolean;
 }) {
+  const approvingComputer = (id: string) => {
+    const device = deviceById(id);
+    return !!device && isControllingComputer(device) && approvesSecretUses(device);
+  };
   const { secrets, secretBrings } = startSecrets({
     host: host.secrets,
     install: hostSecretsInstall(host.app),
@@ -60,22 +64,17 @@ export function startHomeSecrets({
     emit,
     homeName,
     computerName: (device) => deviceById(device)?.name,
+    approvingComputer,
     approvingMac: (id) =>
-      workDevices.viewSupports(id, SIGNED_SECRET_REMOVALS) &&
-      devices
-        .list()
-        .some(
-          (device) =>
-            device.id === id && (device.system === "macos" || device.system === "windows"),
-        ),
+      workDevices.viewSupports(id, SIGNED_SECRET_REMOVALS) && approvingComputer(id),
     approves: (id) => {
       const device = devices.list().find((listed) => listed.id === id);
       return !device || approvesSecretUses(device);
     },
-    // Never a phone or a computer that only runs work (docs/secrets.md, "Setting up from a computer that controls it").
-    controller: (id) =>
-      workDevices.viewSupports(id, SECRET_APPROVER_FROM_CONTROLLER) &&
-      devices.list().some((device) => device.id === id && isControllingComputer(device)),
+    controller: (id) => {
+      const device = deviceById(id);
+      return !!device && isControllingComputer(device) && device.abilities?.control.on !== false;
+    },
     note: (line) => broadcastEvent({ type: "firstmate_note", ...saidLine(line), tone: "info" }),
   });
   workDevices.onViewDevice(() => emit("inf:secrets:changed", {}));

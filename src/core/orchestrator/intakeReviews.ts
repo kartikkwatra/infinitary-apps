@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { said } from "@shared/i18n/said";
 import { latestValidationRun, validationAssignment } from "@shared/liveValidation";
 import {
   isPlanCritique,
@@ -17,7 +18,7 @@ import { TaskService } from "../tasks/taskService";
 import { briefCarriesPictures } from "./crewBrief";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { TaskIntakeHost } from "./intake";
-import { renderReviewBrief, type SpawnIntent } from "./intentBrief";
+import { renderReviewBrief, type SpawnConstraint, type SpawnIntent } from "./intentBrief";
 import { critiqueFacts } from "./planCritiqueFacts";
 import {
   nameRunningModel,
@@ -32,7 +33,7 @@ import {
   storeFilesTree,
   taskChangeReader,
 } from "./reviewCarry";
-import { reviewPick, reviewPickLine } from "./reviewPick";
+import { reviewPick, reviewPickSaid } from "./reviewPick";
 import { describeStatus } from "./settleService";
 import { workspaceOf } from "./taskClose";
 import { limitWaitFor } from "./useOnHold";
@@ -265,7 +266,7 @@ export class IntakeReviews {
       })
       .finally(() => forgetTaskProject(this.options.tasks, taskId));
     if (pick)
-      this.options.tasks.note(taskId, reviewPickLine(pick, routed, this.options.router), {
+      this.options.tasks.note(taskId, reviewPickSaid(pick, routed, this.options.router), {
         news: true,
       });
     // No hold: the parent edge is the one join, a child out of the close
@@ -314,9 +315,11 @@ export class IntakeReviews {
    * captain's words, its report and evidence - never its session - in a
    * fresh copy of the default branch, and answers with one typed verdict.
    * The captain's Critique press starts it; so does review_of naming a
-   * planning task. Refused before a row exists when the planner has no plan
-   * card up or a critique already runs; with no model to take it, nothing
-   * starts and the line says so.
+   * planning task, whose constraints and delivery note the critic's brief
+   * and record keep beside the critique's own read-only one. Refused before
+   * a row exists when the planner has no plan card up, a critique already
+   * runs or that spawn asks for an operation; with no model to take it,
+   * nothing starts and the line says so.
    */
   async commissionCritique(
     plannerRef: string,
@@ -324,14 +327,35 @@ export class IntakeReviews {
       started: "critique" | "first-mate";
       /** The words the captain sent with the press. */
       words?: string;
+      /**
+       * The user words the first mate's spawn carried beside review_of: no
+       * press, so never `words`, which the reviewer question, the run record
+       * and the planner's notice read as the press's.
+       */
+      userWords?: string;
       /** The model the first mate's words named (override_model_id). */
       named?: string;
       /** The first mate's spawn: answered once the critique is recorded. */
       behind?: boolean;
+      /** The constraints the first mate's spawn passed beside review_of. */
+      constraints?: readonly SpawnConstraint[];
+      /** The delivery note the first mate's spawn passed beside review_of. */
+      deliveryNote?: string;
     },
   ): Promise<{ taskId: string; crewmate: string; started?: Promise<void> }> {
     const planner = this.resolveTaskRef(plannerRef, "review_of");
     const handle = planner.key || planner.id;
+    // An operation constraint would make the critique's record an operation
+    // (`deliverableFor` reads it before read-only), and a critique makes no effect.
+    if (input.constraints?.some((constraint) => constraint.kind === "operation"))
+      throw new Error(
+        `${NOTHING_SPAWNED} A critique of ${handle}'s plan reads it and changes nothing, so it takes no operation constraint. The same call without operation starts the critique; pass what the critic should weigh as a free constraint.`,
+      );
+    // A bare read-only is the critique's own constraint already.
+    const constraints = (input.constraints ?? []).filter(
+      (constraint) => constraint.kind !== "read-only" || constraint.text?.trim(),
+    );
+    const deliveryNote = input.deliveryNote?.trim();
     const record = planCritiqueOf(planner);
     const shown = record?.shown;
     const card = shown ? this.host.cards.get(shown.cardId) : undefined;
@@ -353,8 +377,15 @@ export class IntakeReviews {
       planner,
       card,
       input.words,
+      input.userWords,
     );
-    const brief = keepAppToolMentions(() => renderPlanCritiqueBrief(facts));
+    const brief = keepAppToolMentions(() =>
+      renderPlanCritiqueBrief({
+        ...facts,
+        ...(constraints.length ? { constraints } : {}),
+        ...(deliveryNote ? { deliveryNote } : {}),
+      }),
+    );
     const told = renderKeptAppToolMentions(brief, "tools");
     // i18n-exempt: a task title the critic and the record read, like a review's
     const title = shortTaskTitle(`Critique: ${planner.title}`);
@@ -403,7 +434,8 @@ export class IntakeReviews {
             // i18n-exempt: served to the critic crewmate as its goal
             goal: `Critique the plan "${planner.title}" and report one typed verdict.`,
             userWords: planner.intent?.userWords ?? "",
-            constraints: [{ kind: "read-only" }],
+            constraints: [{ kind: "read-only" }, ...constraints],
+            ...(deliveryNote ? { deliveryNote } : {}),
           },
           repoId: planner.repoId,
           difficulty: routed?.bucket ?? tierFor(shape).bucket ?? null,
@@ -449,14 +481,15 @@ export class IntakeReviews {
       reviewId: taskId,
       ...(model ? { model } : {}),
       ...(input.words ? { words: input.words } : {}),
+      // The press's send-away mark keeps the card off the stack until the critique is in.
+      ...(kept?.awayAt !== undefined ? { awayAt: kept.awayAt } : {}),
       at: kept?.at ?? this.host.now(),
     });
     if (pick)
-      this.options.tasks.note(taskId, reviewPickLine(pick, routed, this.options.router), {
+      this.options.tasks.note(taskId, reviewPickSaid(pick, routed, this.options.router), {
         news: true,
       });
-    // i18n-exempt: an English record note
-    this.options.tasks.note(planner.id, `the plan's critique started: ${title}`, {
+    this.options.tasks.note(planner.id, said("recordNoteReviewPlanCritiqueStarted", { title }), {
       news: true,
       data: { reviewTaskId: taskId },
     });

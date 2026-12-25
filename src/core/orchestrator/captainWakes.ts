@@ -238,7 +238,7 @@ export type CaptainFacts =
     }
   | {
       /**
-       * The captain pressed Run in Terminal on a step's card and it did not
+       * The captain ran a command from a step's card and it did not
        * complete the step: the command exited non-zero, or its folder was not
        * ready, so nothing ran (docs/required-actions.md, "A step that runs in
        * your terminal"). The card is offered again, as It failed does.
@@ -249,7 +249,8 @@ export type CaptainFacts =
       /** The computer's name it ran on. */
       computer: string;
       exit?: number;
-      /** The end of its output, as the card's thread shows it. */
+      ssh?: true;
+      /** Only local terminals return the end of their output. */
       output?: string;
       refused?: string;
       /** What the folder was at, for a folder off the step's version. */
@@ -499,6 +500,10 @@ export function threadSteerPreamble(mode?: AppToolWordsMode): string {
     // i18n-exempt: served to the crewmate, never shown to a person
     "The host refuses settles on a card only their click answers (a merge, settle, write or host action, browser hand-off, allows or validation_request); there its choices stay for their click, so answer in the thread without settles.",
     // i18n-exempt: served to the crewmate, never shown to a person
+    "When their words ask to see your card later, however put (in a couple of hours, tomorrow morning, once another task closes, when they say), answer naming answers_message with puts_off: that moment, in an action's until shape. The card leaves Waiting on you and the same card comes back then with its choices.",
+    // i18n-exempt: served to the crewmate, never shown to a person
+    "A check_back hides no card and the card waits on them while it is up, so never promise to raise it again yourself; the host refuses puts_off on another's card or the app's own step, so there answer in the thread and leave the card up.",
+    // i18n-exempt: served to the crewmate, never shown to a person
     "When their words ask to continue this same work on another model, named or described, report them verbatim with needs_firstmate naming this card's id and leave the card up: a model switch keeps the task's cards and their unsent picks.",
     `Putting the change in, discarding it, a fresh try after they reject the result, or unrelated work is not yours: close your card with ${appTool("close_card", mode)} and report the captain's words verbatim with needs_firstmate naming this card's id, so the first mate runs it.`,
     THIS_CARD_RELAY,
@@ -685,17 +690,19 @@ function renderDeviceAdd(facts: Extract<WakeFacts, { kind: "device-add" }>): str
   return `[fm-op] the captain chose on your card to add the ${COMPUTER.one} at ${facts.address}, and it was not added. The app said: ${said} Tell the captain in full what happened and what it says to do, and offer the next step on one card: what those words say to try, or another way to add it.`;
 }
 
-/** How Run in Terminal ended without completing the step, as the first mate hears it once. */
+/** The SSH route returns a status, never evidence that the command was silent. */
 function renderTerminalStep(facts: Extract<WakeFacts, { kind: "terminal-step" }>): string {
-  const lead = `[fm-op] the captain pressed Run in Terminal on step "${facts.card.title}" (${facts.task.key}, card ${facts.card.id}) on ${facts.computer}`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  const how =
-    facts.exit !== undefined
+  const lead = `[fm-op] the captain pressed ${facts.ssh ? "Run command over SSH" : "Run in Terminal"} on step "${facts.card.title}" (${facts.task.key}, card ${facts.card.id}) on ${facts.computer}`;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  const how = facts.ssh
+    ? `, and the command exited with status ${facts.exit}. SSH output is not returned.`
+    : facts.exit !== undefined
       ? `, and the command exited with status ${facts.exit}.${facts.output ? "" : " It printed nothing."}`
       : `, and nothing ran: ${facts.refused === "folder-missing" ? "its folder is not on that computer" : facts.refused === "folder-version" ? `its folder is at ${facts.head || "an unreadable version"}, not the step's version` : "its folder has uncommitted edits"}.`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
   const next = ` The step is offered again, as It failed is. Answer on that card: find out why, and correct the step or offer the captain what to do next.`;
-  if (facts.exit === undefined || !facts.output) return `${lead}${how}${next}`;
+  if (facts.ssh || facts.exit === undefined || !facts.output) return `${lead}${how}${next}`;
   // A fence longer than any run of backticks in the output keeps the output inside it.
   const fence = "`".repeat(
     Math.max(3, ...[...facts.output.matchAll(/`+/g)].map((run) => run[0].length + 1)),
@@ -900,9 +907,19 @@ function renderAnswerMissing(facts: Extract<WakeFacts, { kind: "answer-missing" 
     : facts.filedOn
       ? ` It was filed on task ${facts.filedOn.id} "${facts.filedOn.title}".`
       : "";
+  // A message typed in the main input is answered only by the first mate's
+  // own card: a line on the crewmate's card is a comment that ends no
+  // question (INF-8644), so a retry that sent it there ended the message in
+  // its notice (#505).
+  const typedToFirstmate = facts.refusal === "crewmate-owns" && !facts.aboutCard;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  const owner = facts.ownedBy ? `the crewmate's card ${facts.ownedBy}` : "the crewmate's card";
+  // i18n-exempt: a wake served to the first mate, never shown to a person
   const refused = facts.refusal
     ? facts.refusal === "crewmate-owns"
-      ? ` Your card was refused because ${facts.ownedBy ? `the crewmate's card ${facts.ownedBy}` : "the crewmate's card"} is already on screen for that work: write on it with ${seatTool("emit_card")} and its id.`
+      ? typedToFirstmate
+        ? ` Your card was refused because ${owner} is already on screen for that work. They typed this to you, so a line on that card does not answer it: send your card again with ${seatTool("emit_card")} and answering true.`
+        : ` Your card was refused because ${owner} is already on screen for that work: write on it with ${seatTool("emit_card")} and its id.`
       : " Your card was refused."
     : "";
   // A message typed outside any card has no thread line, so answers_message
@@ -926,7 +943,9 @@ function renderAnswerMissing(facts: Extract<WakeFacts, { kind: "answer-missing" 
   const answer =
     facts.aboutCard && !facts.refusal
       ? ` Answer it once, in that card's thread: ${seatTool("emit_card")} with id ${facts.aboutCard.id}, reply and answers_message ${facts.aboutCard.messageId ?? "naming their message"}. Change the card itself only when the answer changes what it says. A reaction may stand in only when the message asks for nothing.`
-      : ` Show them the answer now with ${seatTool("emit_card")} and answering true, or answer in the card's thread; a reaction may stand in only when the message asks for nothing.`;
+      : typedToFirstmate
+        ? " A reaction may stand in only when the message asks for nothing."
+        : ` Show them the answer now with ${seatTool("emit_card")} and answering true, or answer in the card's thread; a reaction may stand in only when the message asks for nothing.`;
   return `[fm-op] ${ANSWER_MISSING_OPENING}, so they have no answer yet. Their words, verbatim: "${facts.excerpt}".${about}${refused}${answer}${noNumber} Starting, steering, stopping or closing work and changing settings are refused this turn.`;
 }
 

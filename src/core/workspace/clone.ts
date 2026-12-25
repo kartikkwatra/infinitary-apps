@@ -1,6 +1,7 @@
 import { rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { git } from "./git";
+import { initRepository } from "./objectFormat";
 
 /** Git never waits on a terminal nobody sees. */
 export const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" } as const;
@@ -11,6 +12,14 @@ export const NO_PROMPT = { GIT_TERMINAL_PROMPT: "0" } as const;
  * seeds a first commit, a computer that runs work refuses in words).
  */
 export type Cloned = { empty: boolean };
+
+/**
+ * Whether `origin` answers this computer's git now, read the way a clone
+ * first reads it and changing nothing: throws as that read would.
+ */
+export async function originAnswers(origin: string, cwd: string, timeoutMs: number): Promise<void> {
+  await git(cwd, ["ls-remote", "--symref", "--", origin, "HEAD"], { timeoutMs, env: NO_PROMPT });
+}
 
 /**
  * The one clone of a project from where it lives, on every computer
@@ -42,7 +51,7 @@ export async function cloneProject(
     const format = objectFormatOf(/^([0-9a-f]+)\s+HEAD$/m.exec(head)?.[1]);
     // Stated either way, so a git that makes SHA-256 repositories by default
     // still clones a SHA-1 project.
-    await git(dirname(dir), ["init", "--quiet", "--bare", `--object-format=${format}`, "--", dir]);
+    await initRepository(dir, format, "bare");
     await git(dir, ["remote", "add", "--", "origin", origin]);
     const name = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(head)?.[1];
     if (!name) {

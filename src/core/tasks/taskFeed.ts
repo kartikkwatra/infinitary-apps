@@ -40,8 +40,8 @@ import type { TaskService } from "./taskService";
  */
 export const SETTLE_FOLD = "settle";
 
-/** A discarded task's own line: its close says it, with nothing more to add. */
-export const DISCARDED_LINE = englishOf(said("feedDiscarded"));
+/** The close and recovery guidance share one Activity line. */
+export const DISCARDED_LINE = englishOf(said("feedDiscardedSaved"));
 
 /** An answered task's own line when its close names no choice and no use. */
 export const ANSWERED_LINE = englishOf(said("feedAnswered"));
@@ -185,7 +185,7 @@ export function taskFeedLine(record: FeedSubject, event: TaskEvent): FeedLine | 
       } else if (reason === "answered") {
         fact = said("feedAnswered");
       } else if (reason === "discarded") {
-        fact = said("feedDiscarded");
+        fact = said("feedDiscardedSaved");
       } else if (reason === "released") {
         fact = said("feedReleased");
       } else if (reason === "finished" && record.delivery?.mode === "in-place") {

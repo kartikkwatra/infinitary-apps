@@ -741,6 +741,7 @@ export class ChangePresentations {
         });
         if (opened.number) publication.number = opened.number;
         if (opened.base) publication.base = opened.base;
+        opening?.opened?.(opened);
       }
       // Neither GitHub nor GitLab offers an atomic conditional body update. Reread both sides and disclose the race.
       // Only the generated region is the app's: GitLab runs and strips a project
@@ -1019,6 +1020,25 @@ export class ChangePresentations {
       }));
       return { branch, headSha: story.head, url: null, title };
     });
+  }
+
+  /**
+   * Takes back a branch confirmation its batch did not take, such as one whose write at the
+   * project's batches was dropped unrun (`BatchTurnDropped`): the completion goes back to
+   * `before`, so the merge card reads the story as not confirmed and opening it again
+   * confirms it and sends it to the batch again.
+   */
+  async unconfirmBranch(
+    taskId: string,
+    branch: string,
+    before: ChangePresentationRecord["completion"],
+  ): Promise<void> {
+    await this.serial(taskId, () =>
+      this.save(taskId, branch, (kept) => {
+        const { completion: _confirmed, ...rest } = this.required(kept);
+        return before ? { ...rest, completion: before } : rest;
+      }),
+    );
   }
 
   /**

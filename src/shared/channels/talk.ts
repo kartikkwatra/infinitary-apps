@@ -320,6 +320,23 @@ export const talkChannels = {
       z.object({ ok: z.literal(false), text: z.string().min(1) }),
     ]),
   },
+  // The task record's footer for a change of a started task's reasoning
+  // effort that waits for the running turn to end (docs/task-record.md,
+  // "Changing a started task's effort"): "now" for Change now, which ends
+  // that turn and carries the work on at the new effort, or null for Keep,
+  // which ends the change and puts back the effort before. The first mate
+  // names the effort with update_task. A refusal comes back as text and
+  // writes nothing.
+  "inf:task:switch-effort": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(64), z.literal("now").nullable()]),
+    response: z.discriminatedUnion("ok", [
+      z.object({ ok: z.literal(true), text: z.string() }),
+      z.object({ ok: z.literal(false), text: z.string().min(1) }),
+    ]),
+  },
   // Setup, policy and removal share the action catalog with Settings.
   "inf:repos:list": {
     effect: "read",

@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "Zapauzowanie wszystkich automatyzacji",
   "panelChangeAutomationState": "Zapauzowanie lub wznowienie automatyzacji",
   "panelChangeCardSize": "Rozmiar karty",
+  "panelChangeCardView": "Pokazuj oczekujące karty jako stos lub listę",
   "panelChangeCopyStop": "Zakończenie przechowywania kopii na innym komputerze",
   "panelChangeCostLimit": "Kiedy zadanie pyta, zanim wyda więcej",
   "panelChangeCrewGrouping": "Jak animacja załogi grupuje załogę",
@@ -109,6 +110,7 @@
     "other": "Odczyty z {place} nie udają się od {time} – {count} nieudanej próby z rzędu."
   },
   "panelFailingStillShows": "Panel nadal pokazuje to, co odczytał ostatnio.",
+  "panelHeaderSearchTasks": "Szukaj zadań",
   "panelHide": "Ukryj",
   "panelIntegrationAskAgain": "Zapytaj ponownie",
   "panelIntegrationAsking": "Ten panel prosi o zgodę na działanie „{action}” w {place}. Karta z prośbą o zatwierdzenie jest już widoczna.",
@@ -163,5 +165,14 @@
   "panelSettingsUsage": "Użycie",
   "panelStillWorking": "Praca nad tym nadal trwa",
   "panelStoppedLine": "Ten panel przestał się rysować.",
-  "panelUnresponsiveLine": "Ten panel przestał odpowiadać."
+  "panelTitleActivity": "Aktywność",
+  "panelTitleAutomation": "Automatyzacja",
+  "panelTitleBatches": "Pakiety",
+  "panelTitleKnowledge": "Wiedza",
+  "panelTitleTasks": "Zadania",
+  "panelUnresponsiveLine": "Ten panel przestał odpowiadać.",
+  "panelViewCaptainMessages": "twoje wiadomości do pierwszego oficera",
+  "panelViewCardAnswers": "twoje odpowiedzi na kartach",
+  "panelViewCardThreads": "wątki pod twoimi kartami",
+  "panelViewCards": "twoje karty i wybory na nich"
 }

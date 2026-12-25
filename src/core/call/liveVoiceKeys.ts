@@ -139,7 +139,24 @@ function rejectedKey(status: number, body: string): boolean {
  */
 const NOT_A_CALL = ["transcribe", "translate", "robotics", "extended-thinking"];
 
-/** The live models in Google's list that can hold a call: those that take a bidirectional session, less `NOT_A_CALL`'s. */
+/**
+ * Gemini versions Live voice no longer offers. Google still lists their live
+ * models and they pass the test call, but in the call replay they did what
+ * was asked about 7 times in 10, where a call needs 9
+ * (docs/live-voice.md, "Settings"). This names what is left out, never what
+ * is offered, so a newer model Google lists shows with no change to the app.
+ */
+const REMOVED_VERSIONS = ["2.5", "3.1"];
+
+const holdsWord = (model: string, words: readonly string[]) =>
+  words.some((word) => `-${model}-`.includes(`-${word}-`));
+
+/** Whether a Gemini live model is one Live voice no longer offers, which a pick saved earlier may still name. */
+export function geminiVoiceRemoved(model: string): boolean {
+  return holdsWord(model, REMOVED_VERSIONS);
+}
+
+/** The live models in Google's list that Live voice offers: those that take a bidirectional session, less `NOT_A_CALL`'s and the removed versions'. */
 export function geminiLiveModels(body: unknown): GeminiLiveModel[] {
   const models = (body as { models?: unknown[] } | undefined)?.models ?? [];
   return models.flatMap((entry) => {
@@ -151,7 +168,7 @@ export function geminiLiveModels(body: unknown): GeminiLiveModel[] {
     if (typeof row.name !== "string" || !Array.isArray(row.supportedGenerationMethods)) return [];
     if (!row.supportedGenerationMethods.includes("bidiGenerateContent")) return [];
     const model = row.name.replace(/^models\//, "");
-    if (NOT_A_CALL.some((word) => `-${model}-`.includes(`-${word}-`))) return [];
+    if (holdsWord(model, NOT_A_CALL) || geminiVoiceRemoved(model)) return [];
     return [
       {
         model,

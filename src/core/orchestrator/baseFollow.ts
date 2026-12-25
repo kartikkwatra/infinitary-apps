@@ -111,23 +111,88 @@ export function approvedBaseCandidates(
 }
 
 /**
+ * The versions of other tasks an approved head holds that `newBase` does
+ * not, whether or not the change's own record names one: a crewmate may move
+ * its branch onto another task's version by itself (INF-17102). Only a
+ * version of work that goes in by itself counts (`goesInByItself`), since
+ * any other work under the approved head goes in with it, and never one that
+ * carries an earlier version of this change, whose files it would hide. None
+ * when git cannot read the range: the approved change is then read from the
+ * recorded candidates alone, which asks for more paths, never fewer.
+ */
+export async function stackedOnVersions(
+  tasks: TaskService,
+  record: TaskRecord,
+  repoDir: string,
+  approvedHead: string,
+  newBase: string,
+): Promise<string[]> {
+  if (!record.repoId) return [];
+  const listed = await git(repoDir, ["rev-list", `${approvedHead}^@`, `^${newBase}`]).catch(
+    () => "",
+  );
+  const commits = listed.split("\n").filter(Boolean);
+  const under = new Set(commits);
+  const own = (tasks.changeFor(record.id)?.versions ?? []).filter(({ head }) => under.has(head));
+  const versions = new Set<string>();
+  for (const { taskId, head } of tasks.changesAt(record.repoId, commits)) {
+    if (taskId === record.id || versions.has(head) || !goesInByItself(tasks, taskId, head))
+      continue;
+    const carried = await Promise.all(own.map((version) => holds(repoDir, head, version.head)));
+    if (!carried.includes(true)) versions.add(head);
+  }
+  return [...versions];
+}
+
+/**
+ * Whether `head` is a version of a task's own change that goes in, or went
+ * in, on a merge approval of its own: one was given at any of its versions,
+ * as each version's record keeps it after the approval ends, and the task did
+ * not close without its work merging. A task that did may have handed its
+ * work to the change built on it.
+ */
+function goesInByItself(tasks: TaskService, taskId: string, head: string): boolean {
+  const task = tasks.get(taskId);
+  if (!task || (TaskService.isClosed(task) && !TaskGraph.workMerged(task))) return false;
+  const versions = tasks.changeFor(taskId)?.versions ?? [];
+  return (
+    versions.some((version) => version.head === head) &&
+    versions.some(({ consent }) => consent?.click || consent?.direction || consent?.carried)
+  );
+}
+
+/**
  * The version an approved change was built on, which its own difference is
  * read from: the nearest of the `candidates` the approved head holds and
  * where the approved head and `newBase` meet - the one each of the others
  * is an ancestor of. Where the approved head and `newBase` meet stands
  * alone when no candidate is held, or when two held ones are on separate
- * lines, since no one of them is then the change's own base.
+ * lines, since no one of them is then the change's own base. A version of
+ * another task (`stackedOn`, `stackedOnVersions`) is the base instead when it
+ * holds that one and each other of them.
  */
 export async function approvedChangeBase(
   repoDir: string,
   approvedHead: string,
   newBase: string,
   candidates: readonly string[] = [],
+  stackedOn: readonly string[] = [],
 ): Promise<string> {
   const meet = await git(repoDir, ["merge-base", approvedHead, newBase]);
-  const held: string[] = [meet];
+  const recorded = await nearestHeld(repoDir, approvedHead, meet, candidates);
+  return nearestHeld(repoDir, approvedHead, recorded, stackedOn);
+}
+
+/** The one of `from` and the `candidates` that `head` holds which each of the others is an ancestor of; else `from`. */
+async function nearestHeld(
+  repoDir: string,
+  head: string,
+  from: string,
+  candidates: readonly string[],
+): Promise<string> {
+  const held: string[] = [from];
   for (const sha of candidates)
-    if (sha !== meet && (await holds(repoDir, approvedHead, sha))) held.push(sha);
+    if (sha !== from && (await holds(repoDir, head, sha))) held.push(sha);
   for (const sha of held) {
     let nearest = true;
     for (const other of held)
@@ -137,5 +202,5 @@ export async function approvedChangeBase(
       }
     if (nearest) return sha;
   }
-  return meet;
+  return from;
 }

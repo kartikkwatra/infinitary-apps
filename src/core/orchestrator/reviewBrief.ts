@@ -7,7 +7,7 @@ import type { RequiredAction } from "@shared/requiredActions";
 import { roundLinesWords } from "@shared/vocabulary";
 import type { SinceRead } from "@shared/work";
 import { appTool } from "../axi/appToolWords";
-import { deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
+import { constraintText, deliveryText, USER_WORDS_PRECEDENCE } from "./briefLines";
 import type { SpawnIntent } from "./intentBrief";
 import { grownFrom, type ReviewHistoryEntry, renderReviewHistory } from "./reviewHistory";
 
@@ -102,8 +102,9 @@ export type ReviewBriefFacts = {
   /** The change reading at the assigned commit, when it could be read. */
   changeReading?: string;
   /**
-   * The change's lines at the assigned commit, read as the merge card reads
-   * them (#411's plan, part size-each-round); absent when unread.
+   * The change's lines at the assigned commit, counted from where
+   * `changedFiles` starts (#411's plan, part size-each-round); absent when
+   * unread.
    */
   changeLines?: RoundLines;
   /**
@@ -195,9 +196,9 @@ export type RepairAssessmentFacts = {
   newBase: string;
   /**
    * The version the approved head was built on, which the approved change
-   * is read from: the part under it, or a batch or practice version it was
-   * rebuilt on (`approvedChangeBase`). Absent, the approved change is read
-   * from where it meets `newBase`.
+   * is read from: the part under it, another task's version it sat on, or a
+   * batch or practice version it was rebuilt on (`approvedChangeBase`).
+   * Absent, the approved change is read from where it meets `newBase`.
    */
   approvedBase?: string;
   /** Paths the approved change touches against its own base, and the repaired one against the base it sits on. */
@@ -390,6 +391,7 @@ export type ReviewBriefPart = {
 export type ReviewBriefPartKey =
   | "words"
   | "goal"
+  | "constraints"
   | "instruction"
   | "scope"
   | "outgrown"
@@ -430,6 +432,29 @@ export function renderReviewBrief(
   return reviewBriefParts(intent, delivery, facts)
     .parts.flatMap((part) => part.lines)
     .join("\n");
+}
+
+/**
+ * The constraints and delivery note the review was started with (#564): the
+ * review's own goal replaces the spawn's (`commissionReview`), so an ask the
+ * first mate passed beside review_of reaches its reviewer only here.
+ */
+function startConstraintLines(intent: SpawnIntent): string[] {
+  const constraints = intent.constraints ?? [];
+  if (!constraints.length && !intent.deliveryNote) return [];
+  // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+  return [
+    ...(constraints.length
+      ? [
+          "Constraints this review was started with:",
+          ...constraints.map((constraint) => `- ${constraintText(constraint)}`),
+        ]
+      : []),
+    ...(intent.deliveryNote
+      ? [`Delivery note this review was started with: ${intent.deliveryNote}`]
+      : []),
+    "",
+  ];
 }
 
 /** The brief's parts, and the sentence naming the assigned commit that a handoff repeats. */
@@ -507,6 +532,7 @@ export function reviewBriefParts(
         "",
       ],
     },
+    { key: "constraints", lines: startConstraintLines(intent) },
     {
       key: "instruction",
       lines: [
@@ -587,7 +613,7 @@ export function reviewBriefParts(
     {
       key: "validationRules",
       lines: [
-        "Careful live validation: Careful proves once, after the code passes, and one proof read judges that run. Until a proof run is assigned below, the round judges the code and the scenario set: coverage says whether the scenarios cover the captain's words, omitted names a missing required scenario, the verdict is inconclusive and the reason says proof runs after the code passes; missing proof is never a finding in a code round. A run recorded at an earlier version than your assigned head counts for your head only when you confirm the difference since that run reaches none of its scenarios, as a docs, comment or wording commit does; then judge it as this version's proof. An observation naming carriedFrom N is run N's, served below with run N and its kept files: judge it at run N's version the same way, counting it only when the difference since run N reaches none of that scenario. When the difference reaches a scenario, coverage is missing, omitted names each scenario it reaches and the verdict is inconclusive, so the builder reruns only those. Independently compare the scenario set with the captain's words; an omitted required scenario is a finding. Sensitive or costly validation access without the captain's consent is a finding, including sign-ins, accounts, allowance, money, real data, production, keychain or signing access and credentials. One approval covers what it named for the rest of the task; do not demand another approval of the same thing for each check, run or version. A check approval is kept by the check's id while the check declares the same resources and cost per run: a run that used more or cost more than its check declares is a finding. A passing run of the same check at the version it proves counts as proof even when it started before the check's approval, or before the approval of the effect that started it: the late approval is a consent finding you report, never a reason to run the check again. A check request that names an allowance takes its approval from the current captain-origin direction the task's crew is served, named by its d: id, or the yes on the Already allowed list (standing names the captain's override): it is a finding when those words do not cover what the check declares it uses and costs. A captain-accepted gap is kept by the check's id until that check fails or leaves the list; when a check's words changed under the same id, judge whether it still claims the same thing, and a widened claim under the same id is a finding. When an exact effect names an allowance, include its id in effects only if the named current direction, task reply recorded as standing, or kept yes covers this action and you independently clear the code and exact effect. Compare the request's allowance snapshot to the current source where applicable. If the words do not cover it, leave the id out and say why so the builder can request fresh review and an exact-action card without the allowance. Your clearance never creates consent. A request naming diagnosticFor gathers evidence for that finding of yours: while you keep it as a finding that blocks, include the effect's id in effects only if you clear its exact action and its allowance as above. That clears neither the finding nor the code, and under code findings no other effect counts as cleared. Separate write approvals and handoffs still apply. Run nothing. Read the kept evidence, not a mutable original. The same typed review carries the live-proof judgment: coverage complete/missing with its reason and omitted scenarios, the exact effect ids whose code and lasting effects you inspected, verdict go/no-go/inconclusive/no-surface and your reason. With no live-validation record assigned below (null), coverage is missing, the verdict inconclusive and the reason says no live validation was planned for this change; whether that holds the change is the care guidance's and the first mate's, never the host's. An observed failure is no-go, even with other proof missing; missing proof or an omitted required scenario alone is inconclusive, not no-go. Code findings and the live-proof verdict are separate. Code clearance is not final proof acceptance or permission. Missing required proof needs the captain's recorded exception, asked after safe alternatives fail or, for a required scenario whose plan names no observedBy, with the plan before any run; you cannot grant one. An accepted exception leaves that proof missing, so your verdict stays inconclusive, as the run's must; the host shows the exception. It is not omitted coverage: leave its check out of omitted, and coverage is complete when nothing else is missing. No-surface is only for nothing to run, never missing access. An evidence-only change needs a fresh review. Changed validation facts, including a captain-granted gap exception or an effect requested after assignment, also permit re-review at the same head and evidence revision; inspect the current assigned record without rerunning validation.",
+        "Careful live validation: Careful proves once, after the code passes, and one proof read judges that run. Until a proof run is assigned below, the round judges the code and the scenario set: coverage says whether the scenarios cover the captain's words, omitted names a missing required scenario, the verdict is inconclusive and the reason says proof runs after the code passes; missing proof is never a finding in a code round. A run recorded at an earlier version than your assigned head counts for your head only when you confirm the difference since that run reaches none of its scenarios, as a docs, comment or wording commit does; then judge it as this version's proof. An observation naming carriedFrom N is run N's, served below with run N and its kept files: judge it at run N's version the same way, counting it only when the difference since run N reaches none of that scenario. When the difference reaches a scenario, coverage is missing, omitted names each scenario it reaches and the verdict is inconclusive, so the builder reruns only those. Independently compare the scenario set with the captain's words; an omitted required scenario is a finding. Sensitive or costly validation access without the captain's consent is a finding, including sign-ins, accounts, allowance, money, real data, production, keychain or signing access and credentials. One approval covers what it named for the rest of the task; do not demand another approval of the same thing for each check, run or version. A check approval is kept by the check's id while the check declares the same resources and cost per run: a run that used more or cost more than its check declares is a finding. A passing run of the same check at the version it proves counts as proof even when it started before the check's approval, or before the approval of the effect that started it: the late approval is a consent finding you report, never a reason to run the check again. A check request that names an allowance takes its approval from the current captain-origin direction the task's crew is served, named by its d: id, or the yes on the Already allowed list (standing names the captain's override): it is a finding when those words do not cover what the check declares it uses and costs. A captain-accepted gap is kept by the check's id until that check fails or leaves the list; when a check's words changed under the same id, judge whether it still claims the same thing, and a widened claim under the same id is a finding. When an exact effect names an allowance, include its id in effects only if the named current direction, task reply recorded as standing, or kept yes covers this action and you independently clear the code and exact effect. Compare the request's allowance snapshot to the current source where applicable. If the words do not cover it, leave the id out and say why so the builder can request fresh review and an exact-action card without the allowance. Your clearance never creates consent. A request naming diagnosticFor gathers evidence for that finding of yours: while you keep it as a finding that blocks, include the effect's id in effects only if you clear its exact action and its allowance as above. That clears neither the finding nor the code, and under code findings no other effect counts as cleared. Separate write approvals and handoffs still apply. Run nothing. Read the kept evidence, not a mutable original. The same typed review carries the live-proof judgment: coverage complete/missing with its reason and omitted scenarios, the exact effect ids whose code and lasting effects you inspected, verdict go/no-go/inconclusive/no-surface and your reason. A validation write asked at an earlier version keeps its clearance and the captain's yes only while your newest review names it, so list its id in effects again in each later round that still clears it. With no live-validation record assigned below (null), coverage is missing, the verdict inconclusive and the reason says no live validation was planned for this change; whether that holds the change is the care guidance's and the first mate's, never the host's. An observed failure is no-go, even with other proof missing; missing proof or an omitted required scenario alone is inconclusive, not no-go. Code findings and the live-proof verdict are separate. Code clearance is not final proof acceptance or permission. Missing required proof needs the captain's recorded exception, asked after safe alternatives fail or, for a required scenario whose plan names no observedBy, with the plan before any run; you cannot grant one. An accepted exception leaves that proof missing, so your verdict stays inconclusive, as the run's must; the host shows the exception. It is not omitted coverage: leave its check out of omitted, and coverage is complete when nothing else is missing. No-surface is only for nothing to run, never missing access. An evidence-only change needs a fresh review. Changed validation facts, including a captain-granted gap exception or an effect requested after assignment, also permit re-review at the same head and evidence revision; inspect the current assigned record without rerunning validation.",
       ],
     },
     { key: "pushCondition", lines: [pushConditionLine(facts.validation)] },

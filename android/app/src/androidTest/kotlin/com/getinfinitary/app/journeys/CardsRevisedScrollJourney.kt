@@ -1,6 +1,5 @@
 package com.getinfinitary.app.journeys
 
-import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -59,11 +58,9 @@ class CardsRevisedScrollJourney : CardLayoutJourney() {
         home("revised-scroll-card-revise", body = """{"version":"$version"}""")
         // A node read before a redraw answers unequal once its view is gone.
         fun rebuilt() = runCatching { frame(card, 1_000)?.findObject(body())?.let { it != before } }.getOrNull() == true
-        val deadline = SystemClock.uptimeMillis() + REACH_MS
-        while (!rebuilt() && SystemClock.uptimeMillis() < deadline) SystemClock.sleep(250)
-        if (!rebuilt()) fail("The $version revision never reached the card\n${dump()}")
+        if (!CardNodes.waitUntil(REACH_MS, ::rebuilt)) fail("The $version revision never reached the card\n${dump()}")
         waitForBody(card)
-        frame(card)?.let { steady(scroller(it).visibleBounds) }
+        CardNodes.awaitSettled()
     }
 
     /** The shown card after one step, read where it rests and again at its end; the card is left where it rested. */
@@ -71,7 +68,7 @@ class CardsRevisedScrollJourney : CardLayoutJourney() {
         val problems = mutableListOf<String>()
         fun say(words: String) { problems += "$step: $words" }
         val frame = frame(card) ?: return listOf("$step: no frame for ${card.title}\n${dump()}")
-        steady(scroller(frame).visibleBounds)
+        CardNodes.awaitSettled()
 
         // UiAutomator reads no word scrolled out of the card, so the first words are read only while the body's top
         // shows; the body keeps no scroller of its own, so they can only leave its top by sliding inside it.

@@ -1,4 +1,5 @@
 import {
+  type BatchChange,
   type BatchMember,
   type BatchRecord,
   creditTrailer,
@@ -12,15 +13,8 @@ import {
 import type { Said } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
-import {
-  type Forge,
-  ForgeAllowanceSpent,
-  type ForgeChange,
-  ForgeError,
-  ForgeMergeUnconfirmed,
-  ForgeWriteError,
-  isTransientForgeFailure,
-} from "../forge";
+import { type Forge, type ForgeChange, ForgeError, isTransientForgeFailure } from "../forge";
+import { sendMerge } from "../forge/sendMerge";
 import type { BatchesOptions } from "./batches";
 import { landedCommits, missingCredit } from "./combine";
 import { batchList } from "./description";
@@ -51,7 +45,12 @@ export type MergeOwner = {
   save: (repoId: string, record: BatchRecord) => BatchRecord;
   label: (repo: RepoView, open: OpenBatch) => string;
   atBatchAddress: (repo: RepoView, open: OpenBatch) => boolean;
-  recombine: (repo: RepoView, record: BatchRecord, join: "none" | "line") => Promise<BatchRecord>;
+  recombine: (
+    repo: RepoView,
+    record: BatchRecord,
+    join: "none" | "line",
+    options?: { holdBack: readonly BatchChange[] },
+  ) => Promise<BatchRecord>;
   withCurrentApprovals: (repo: RepoView, record: BatchRecord) => BatchRecord;
   title: (members: readonly BatchMember[]) => string;
   settleTold: (record: BatchRecord, branch: string) => void;
@@ -162,22 +161,15 @@ export class BatchMerges {
         this.host.label(repo, open),
         this.host.options.forgeFor(repo).place,
       );
-    if (!closed.paused) {
-      await this.host.recombine(repo, closed, "line");
-      return undefined;
-    }
-    // While the captain paused new batches, the waited batch's own changes go up again and
-    // the rest of the line keeps waiting behind whatever of them the combine left out.
-    // The line is saved without the rest first, so whatever the combine saves or throws,
-    // the rest goes back exactly once.
-    const waiting = new Set(record.line);
-    const own = closed.line.filter((change) => !waiting.has(change));
-    try {
-      await this.host.recombine(repo, this.host.save(repo.id, { ...closed, line: own }), "line");
-    } finally {
-      const after = this.host.record(repo.id);
-      this.host.save(repo.id, { ...after, line: [...after.line, ...record.line] });
-    }
+    // While the captain paused new batches, only the waited batch's own changes go up again. The
+    // rest are named to the combine, never saved out of the line: whoever reads the record
+    // meanwhile, a story confirmed for one of them included, still finds them waiting.
+    await this.host.recombine(
+      repo,
+      closed,
+      "line",
+      closed.paused ? { holdBack: record.line } : undefined,
+    );
     return undefined;
   }
 
@@ -300,76 +292,60 @@ export class BatchMerges {
     if (held.length) return this.waitForWords(repo, record, held);
     if (waits) record = this.host.save(repo.id, { ...record, open });
     const only = open.members.length === 1 ? (open.members[0] as BatchMember) : undefined;
-    let sha: string | undefined;
-    let mergedHead: string | undefined;
-    try {
-      if (!this.host.atBatchAddress(repo, open)) return record;
-      const answer = await forge.putIn(
-        {
-          ...change,
-          title: only ? only.title : this.host.title(open.members),
-          ...(only?.squashSubject ? { squashSubject: only.squashSubject } : {}),
-          // A squash lets the host pick the author, so its words credit every person.
-          squashMessage: only
-            ? withCredit(only.body, creditTrailer(only.credit, true))
-            : batchList(open.members),
-        },
-        open.head,
-        way,
+    if (!this.host.atBatchAddress(repo, open)) return record;
+    const result = await sendMerge(
+      forge,
+      {
+        ...change,
+        title: only ? only.title : this.host.title(open.members),
+        ...(only?.squashSubject ? { squashSubject: only.squashSubject } : {}),
+        // A squash lets the host pick the author, so its words credit every person.
+        squashMessage: only
+          ? withCredit(only.body, creditTrailer(only.credit, true))
+          : batchList(open.members),
+      },
+      open.head,
+      way,
+    );
+    if (result.kind === "queued") {
+      // The branch's own merge queue took it: the host merges or removes it, and the passes read which.
+      const { hold: _hold, ...waiting } = open;
+      const next = this.host.save(repo.id, {
+        ...record,
+        open: { ...waiting, queued: open.head },
+      });
+      this.host.options.note(
+        BATCH_WORDS.queued(repo.name, this.host.label(repo, open), forge.place),
       );
-      if (answer?.queued) {
-        // The branch's own merge queue took it: the host merges or removes it, and the passes read which.
-        const { hold: _hold, ...waiting } = open;
-        const next = this.host.save(repo.id, {
-          ...record,
-          open: { ...waiting, queued: open.head },
-        });
-        this.host.options.note(
-          BATCH_WORDS.queued(repo.name, this.host.label(repo, open), forge.place),
-        );
-        return next;
-      }
-      sha = answer?.sha;
-      mergedHead = answer?.mergedHead;
-    } catch (caught) {
-      // An unbound post-write response is not a refusal, even on a version-holding host.
-      const unbound = caught instanceof ForgeWriteError && caught.outcome === "uncertain";
-      // A merge the host took and could not report on is never sent again at this version:
-      // the next pass reads how it ended (#1941).
-      if (
-        unbound ||
-        (caught instanceof ForgeMergeUnconfirmed && !caught.beforeSend) ||
-        (forge.mergeNamesNoVersion &&
-          caught instanceof ForgeError &&
-          !caught.beforeSend &&
-          !(caught instanceof ForgeAllowanceSpent) &&
-          isTransientForgeFailure(caught))
-      ) {
-        console.warn(
-          `[batches] ${repo.name}: the merge of ${this.host.label(repo, open)} was sent and not confirmed, so it is not sent again at this version: ${caught.message}`,
-        );
-        const { hold: _hold, ...waiting } = open;
-        return this.host.save(repo.id, {
-          ...record,
-          open: {
-            ...waiting,
-            unconfirmed: {
-              head: open.head,
-              ...(unbound
-                ? {
-                    result: {
-                      members: open.members,
-                      ...(way === "squash" ? { squash: true as const } : {}),
-                    },
-                  }
-                : {}),
-              ...(caught instanceof ForgeMergeUnconfirmed && caught.mergeTask
-                ? { mergeTask: caught.mergeTask }
-                : {}),
-            },
+      return next;
+    }
+    if (result.kind === "unconfirmed") {
+      const { message, unbound, mergeTask } = result;
+      console.warn(
+        `[batches] ${repo.name}: the merge of ${this.host.label(repo, open)} was sent and not confirmed, so it is not sent again at this version: ${message}`,
+      );
+      const { hold: _hold, ...waiting } = open;
+      return this.host.save(repo.id, {
+        ...record,
+        open: {
+          ...waiting,
+          unconfirmed: {
+            head: open.head,
+            ...(unbound
+              ? {
+                  result: {
+                    members: open.members,
+                    ...(way === "squash" ? { squash: true as const } : {}),
+                  },
+                }
+              : {}),
+            ...(mergeTask ? { mergeTask } : {}),
           },
-        });
-      }
+        },
+      });
+    }
+    if (result.kind === "refused") {
+      const caught = result.cause;
       if (caught instanceof ForgeError && isTransientForgeFailure(caught))
         return this.failedTry(repo, record, open, caught);
       if (!(caught instanceof ForgeError) || caught.failure !== "refused") throw caught;
@@ -389,6 +365,7 @@ export class BatchMerges {
       }
       return held.record;
     }
+    const { sha, mergedHead } = result.answer;
     // Persist the successful answer before either confirmation or receipt preparation can fail.
     const waiting = this.host.save(repo.id, {
       ...record,

@@ -1,6 +1,7 @@
 package com.getinfinitary.app.pictures
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.Modifier
 import com.getinfinitary.app.CardFileRows
+import com.getinfinitary.app.Head
+import com.getinfinitary.app.InfoContent
+import com.getinfinitary.app.RecordBar
 import com.getinfinitary.app.LocalPalette
 import com.getinfinitary.app.PhoneLook
 import com.getinfinitary.app.PhoneTheme
@@ -28,6 +32,7 @@ import com.getinfinitary.kit.PhoneTaskFiles
 import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
 import com.getinfinitary.kit.list
+import com.getinfinitary.kit.numeric
 import com.getinfinitary.kit.text
 import kotlinx.serialization.json.Json
 
@@ -119,5 +124,19 @@ fun SentFilesPicture() = PhoneLook {
     val session = pictureSession()
     Column(Modifier.fillMaxSize().background(LocalPalette.current.raised).padding(PhoneTheme.space4)) {
         SentRows(session, null, listOf(PhoneSentFile("boiler-service-log.txt", 6_144), PhoneSentFile("paste-1.txt", 900, pasted = true)))
+    }
+}
+
+/** Outside request #1316: the discarded record's close line and the action it names. */
+@Composable
+fun DiscardedRecordPicture() = PhoneLook {
+    val recorded = StandInComputer.recorded("PhoneTaskRecord.generated.json")
+    val now = recorded["now"].numeric!!
+    val task = PhoneTask.read(recorded["cases"].list.single { it["name"].text == "discarded change" }["row"]!!)
+    Column(Modifier.fillMaxSize().background(LocalPalette.current.background).padding(PhoneTheme.space4),
+        verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
+        Head(task, now)
+        Column(Modifier.weight(1f, fill = false)) { InfoContent(pictureSession(), task, now) {} }
+        RecordBar(task, checkNotNull(PhoneRecord.bar(task)), false, null, true, {}, {}, {}, {}, {})
     }
 }

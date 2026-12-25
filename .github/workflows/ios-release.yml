@@ -160,7 +160,7 @@ jobs:
           HOME="$install_home" CFFIXED_USER_HOME="$install_home" \
             INFINITARY_LOCAL_CODESIGN_DIR="$install_home/local-codesign" \
             pnpm install --frozen-lockfile --store-dir "$store"
-      # The same-source unsigned phone job must pass before this host job starts.
+      # This host job starts only once this commit's unsigned phone checks passed, here or in an earlier release run.
       - id: upload
         name: Archive and upload Infinitary
         env:

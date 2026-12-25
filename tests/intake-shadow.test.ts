@@ -1,0 +1,1183 @@
+/**
+ * GitHub's intake shadow, its scripts with no model (docs/outside-intake.md, "On GitHub, in
+ * shadow"). The intent is the approved plan's shadow part (INF-15909): a list with caps per run and
+ * per day, a digest held to "The read"'s schema, a gate that refuses token-shaped output and sends
+ * nothing an agent certified alone, and a comparison with the local rounds.
+ */
+
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { inspect } from "node:util";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { readMethodTemplates } from "../scripts/intake/draft-check.mjs";
+import {
+  ROLES,
+  readFence,
+  readResult,
+  systemPrompt,
+  uncountedAttempt,
+} from "../scripts/intake/shadow/agent.mjs";
+import {
+  compareItem,
+  compareShadow,
+  localReplies,
+  usageReport,
+} from "../scripts/intake/shadow/compare.mjs";
+import { checkDigest } from "../scripts/intake/shadow/digest.mjs";
+import { decide, gateBatch, owesReply } from "../scripts/intake/shadow/gate.mjs";
+import { gitHubReader } from "../scripts/intake/shadow/github.mjs";
+import {
+  BATCHES_PER_DAY,
+  BATCHES_PER_RUN,
+  capBatches,
+  dropAlreadyRead,
+  manualBatches,
+  nextCursor,
+  sinceFrom,
+} from "../scripts/intake/shadow/list.mjs";
+import { type Artifact, newestArtifact } from "../scripts/intake/shadow/newest-artifact.mjs";
+import { TOKEN_SHAPES, tokenShapes } from "../scripts/intake/shadow/token-shape.mjs";
+import { DISPOSITIONS } from "../scripts/triage-mark.mjs";
+import { artifactReader, type ListedRun, OUTSIDE_RUN, OWN_RUN } from "./helpers/intakeArtifacts";
+
+const STRATEGY = join(process.cwd(), "STRATEGY.md");
+const CREWMATE = readMethodTemplates().crewmateLine;
+// Stand-in secrets of each shape a planted report could carry; none was ever a real key.
+// Each prefix is joined at run time so secret scanners reading the file match no literal key.
+const FAKE_TOKENS: Record<string, string> = {
+  anthropic: ["sk", "ant", "oat01", "Qm3xT9vLp2RkWc8ZyNa4HdJs6UeFgB1oPiK7tYrE5wX0nMhV-AbCdEf"].join(
+    "-",
+  ),
+  openai: ["sk", "proj", "7hJk2LmN9pQr4StUv6WxYz1AbCdEfGhIjKlMnOpQr"].join("-"),
+  github: ["ghp", "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"].join("_"),
+  aws: ["AKIA", "IOSFODNN7EXAMPLE"].join(""),
+  google: ["AI", "za", "SyD4fG7hJ9kL2mN5pQ8rS1tU3vW6xY0zA2b"].join(""),
+  slack: ["xoxb", "2048", "1024", "ZaQ1xSw2CdE3"].join("-"),
+  jwt: ["eyJhbGciOiJIUzI1NiJ9", "eyJzdWIiOiJydW5uZXIifQ", "c2lnbmF0dXJl"].join("."),
+  "private-key": ["-----BEGIN OPENSSH", "PRIVATE KEY-----"].join(" "),
+};
+
+const dirs: string[] = [];
+afterEach(() => {
+  while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
+});
+
+describe("the list's caps", () => {
+  const batches = Array.from({ length: 40 }, (_, i) => [i * 20 + 1]);
+  const noon = Date.parse("2026-12-19T20:00:00Z");
+
+  it("starts at most 25 batches in one run and keeps the rest waiting", () => {
+    const capped = capBatches(batches, { ledger: null, now: noon });
+    expect(capped.start).toHaveLength(25);
+    expect(capped.waiting).toBe(15);
+    expect(capped.ledger).toEqual({ day: "2026-12-19", batches: 25 });
+  });
+
+  it("starts no more than the day's 60 batches across runs, and counts afresh on a new Pacific day", () => {
+    expect(
+      capBatches(batches, { ledger: { day: "2026-12-19", batches: 50 }, now: noon }).start,
+    ).toHaveLength(10);
+    expect(
+      capBatches(batches, { ledger: { day: "2026-12-19", batches: 60 }, now: noon }).start,
+    ).toHaveLength(0);
+    // 07:30 UTC on the 20th is still the 19th in Los Angeles.
+    expect(
+      capBatches(batches, {
+        ledger: { day: "2026-12-19", batches: 60 },
+        now: Date.parse("2026-12-20T07:30:00Z"),
+      }).start,
+    ).toHaveLength(0);
+    expect(
+      capBatches(batches, {
+        ledger: { day: "2026-12-19", batches: 60 },
+        now: Date.parse("2026-12-20T08:30:00Z"),
+      }).start,
+    ).toHaveLength(25);
+    expect([BATCHES_PER_RUN, BATCHES_PER_DAY]).toEqual([25, 60]);
+  });
+
+  it("reads every open item's comments on the day's first run, and since the kept window after", () => {
+    const now = Date.parse("2026-12-19T22:00:00Z");
+    const kept = { day: "2026-12-19", since: "2026-12-19T21:30:00Z", read: {} };
+    expect(sinceFrom(kept, now)).toBe("2026-12-19T21:30:00Z");
+    expect(sinceFrom({ ...kept, day: "2026-12-18" }, now)).toBeNull();
+    expect(sinceFrom(null, now)).toBeNull();
+  });
+
+  // The review of the shadow part: a manual start or a capped run must not move the window, or
+  // comments posted before it wait for the next Pacific day.
+  it("moves the window only after a run that listed the metadata and left no batch waiting", () => {
+    const now = Date.parse("2026-12-19T22:00:00Z");
+    const kept = { day: "2026-12-19", since: "2026-12-19T21:30:00Z", read: {} };
+    const run = { now, started: [], acts: {} };
+    expect(nextCursor(kept, { ...run, listedMetadata: true, waiting: 0 }).since).toBe(
+      "2026-12-19T22:00:00.000Z",
+    );
+    expect(nextCursor(kept, { ...run, listedMetadata: false, waiting: 0 }).since).toBe(
+      "2026-12-19T21:30:00Z",
+    );
+    expect(nextCursor(kept, { ...run, listedMetadata: true, waiting: 3 }).since).toBe(
+      "2026-12-19T21:30:00Z",
+    );
+    expect(nextCursor(null, { ...run, listedMetadata: true, waiting: 3 }).since).toBeNull();
+  });
+
+  // The review of the shadow part: the shadow posts nothing, so an unanswered item would be read
+  // again every half hour; it is read once a day for each outside act.
+  it("reads an item again only after a new outside act or on a new Pacific day", () => {
+    const now = Date.parse("2026-12-19T22:00:00Z");
+    const listing = {
+      batches: [[412, 413, 414]],
+      acts: { 412: "2026-12-19T09:10:00Z", 413: "2026-12-19T21:40:00Z", 414: null },
+    };
+    const cursor = nextCursor(null, {
+      now: Date.parse("2026-12-19T21:00:00Z"),
+      listedMetadata: true,
+      waiting: 0,
+      started: [412, 413, 414],
+      acts: { 412: "2026-12-19T09:10:00Z", 413: "2026-12-19T09:30:00Z", 414: null },
+    });
+    expect(cursor.read).toEqual({ 412: "2026-12-19T09:10:00Z", 413: "2026-12-19T09:30:00Z" });
+    const again = dropAlreadyRead(listing, cursor, { now });
+    expect(again.batches).toEqual([[413, 414]]);
+    expect(again.alreadyRead).toBe(1);
+    const nextDay = Date.parse("2026-12-20T09:00:00Z");
+    expect(dropAlreadyRead(listing, cursor, { now: nextDay }).batches).toEqual([[412, 413, 414]]);
+  });
+
+  it("splits a manual start's items into batches of 20 and refuses words that are not numbers", () => {
+    const items = Array.from({ length: 23 }, (_, i) => `#${i + 100}`).join(", ");
+    expect(manualBatches(items, 20).map((b) => b.length)).toEqual([20, 3]);
+    expect(() => manualBatches("12, now", 20)).toThrow(/Not item numbers/);
+  });
+});
+
+/**
+ * Intent: INF-17319. Any run of the repository can upload an artifact by the ledger's or the
+ * cursor's name, an outside pull request's included. The expected pick comes from how each run was
+ * made up here: the last one made by this workflow, on main, of this repository.
+ */
+describe("Rule: the list takes its ledger and cursor only from this workflow's own runs on main, and the newest of those", () => {
+  it("holds for up to 3 artifacts in every order GitHub can list them, each from any mix of workflow, branch and repository, or of no known run", async () => {
+    type Made = { by: string; run: ListedRun | null; own: boolean };
+    const makers: Made[] = [
+      { by: "no known run", run: null, own: false },
+      { by: "own failed run", run: { ...OWN_RUN, conclusion: "failure" }, own: true },
+    ];
+    for (const path of [OWN_RUN.path, OUTSIDE_RUN.path])
+      for (const head_branch of [OWN_RUN.head_branch, OUTSIDE_RUN.head_branch])
+        for (const head of [OWN_RUN.head_repository, OUTSIDE_RUN.head_repository, null])
+          makers.push({
+            by: `${path} on ${head_branch} of ${head?.id ?? "a deleted fork"}`,
+            run: { ...OWN_RUN, path, head_branch, head_repository: head },
+            own:
+              path === OWN_RUN.path && head_branch === "main" && head === OWN_RUN.head_repository,
+          });
+    const ordersOf = (ids: number[]): number[][] =>
+      ids.length < 2
+        ? [ids]
+        : ids.flatMap((id) => ordersOf(ids.filter((other) => other !== id)).map((o) => [id, ...o]));
+
+    const broken: string[] = [];
+    let cases = 0;
+    /** Checks every listing order of `made`, oldest first, then the same with one more artifact. */
+    const step = async (made: Made[]) => {
+      const rows = made.map(({ run }, i) => ({
+        id: i + 1,
+        created_at: `2026-12-24T08:0${i}:00Z`,
+        expired: false,
+        workflow_run: run && { id: i + 1 },
+      }));
+      const runs = Object.fromEntries(made.flatMap(({ run }, i) => (run ? [[i + 1, run]] : [])));
+      const due = made.findLastIndex((m) => m.own) + 1 || null;
+      for (const order of ordersOf(rows.map((row) => row.id))) {
+        cases++;
+        const gh = artifactReader(
+          order.map((id) => rows[id - 1]!),
+          { runs },
+        );
+        const picked = (await newestArtifact(gh, "intake-shadow-cursor"))?.id ?? null;
+        if (picked !== due)
+          broken.push(`${made.map((m) => m.by).join(", ")} listed ${order}: ${picked}, not ${due}`);
+      }
+      if (made.length < 3) for (const maker of makers) await step([...made, maker]);
+    };
+    await step([]);
+    expect(broken.slice(0, 5)).toEqual([]);
+    expect(cases).toBe(1 + 14 + 14 ** 2 * 2 + 14 ** 3 * 6);
+  });
+});
+
+/**
+ * Intent: INF-17291. GitHub lists artifacts by id, which does not follow creation, and on
+ * 2026-12-24 four runs that read an older ledger started 100 batches. The expected count comes from
+ * the rule alone: each run starts what it wants up to 25, and the day stops at 60.
+ */
+describe("Rule: however GitHub orders its artifacts, one Pacific day starts at most 60 batches", () => {
+  it("holds for every order of up to 5 runs' ledgers, each run wanting 0, 10 or 40 batches, with none or two of them before midnight", async () => {
+    const RUNS = 5;
+    // Midnight in Los Angeles is 08:00 UTC; runs are 10 minutes apart.
+    const MIDNIGHT = Date.parse("2026-12-24T08:00:00Z");
+    const batches = Array.from({ length: 40 }, (_, i) => [i + 1]);
+    const broken: string[] = [];
+    let cases = 0;
+    type Kept = { row: Artifact; ledger: { day: string; batches: number } };
+
+    /** Runs `run`, then every later one, once for each place its ledger can take in the list. */
+    const step = async (
+      run: number,
+      before: number,
+      kept: Kept[],
+      days: number[],
+      path: string,
+    ) => {
+      if (run === RUNS) return;
+      const now = MIDNIGHT + (run - before) * 600_000 + 60_000;
+      const today = run < before ? 0 : 1;
+      // 2 rows a page, so a day's ledgers span pages.
+      const gh = artifactReader(
+        kept.map((k) => k.row),
+        { runs: Object.fromEntries(kept.map((k) => [k.row.id, OWN_RUN])), perPage: 2 },
+      );
+      const newest = await newestArtifact(gh, "intake-shadow-ledger");
+      const ledger = kept.find((k) => k.row.id === newest?.id)?.ledger ?? null;
+      for (const want of [0, 10, 40]) {
+        const capped = capBatches(batches.slice(0, want), { ledger, now });
+        const due = Math.min(want, 25, 60 - days[today]!);
+        const at = `${path} ${want}`;
+        cases++;
+        if (capped.start.length !== due) broken.push(`${at}: started ${capped.start.length}`);
+        const after = days.map((n, i) => (i === today ? n + capped.start.length : n));
+        const row = {
+          id: run + 1,
+          created_at: new Date(now).toISOString(),
+          expired: false,
+          workflow_run: { id: run + 1 },
+        };
+        for (let place = 0; place <= kept.length; place++)
+          await step(
+            run + 1,
+            before,
+            kept.toSpliced(place, 0, { row, ledger: capped.ledger }),
+            after,
+            `${at}@${place}`,
+          );
+      }
+    };
+    for (const before of [0, 2]) await step(0, before, [], [0, 0], `${before} before midnight:`);
+    expect(broken.slice(0, 5)).toEqual([]);
+    expect(cases).toBe(2 * (3 + 9 + 27 * 2 + 81 * 6 + 243 * 24));
+  });
+});
+
+/**
+ * Intent: INF-17301. On GitHub a person can start only a finished run's failed jobs again, which
+ * reuses the earlier attempt's list and leaves the ledger as it was. The expected count comes from
+ * the rule alone: a list starts what it wants up to 25 and the day's 60, and nothing else starts a
+ * batch. Re-run all jobs is left out: GitHub deletes the run's own ledger first.
+ */
+describe("Rule: however often the failed jobs of a day's runs are started again, every batch an agent reads is counted and the day stops at 60", () => {
+  it("holds for every order of up to 6 starts, each a new run wanting 10 or 40 batches or the failed jobs of any earlier run", () => {
+    const STARTS = 6;
+    const now = Date.parse("2026-12-24T20:00:00Z");
+    const batches = Array.from({ length: 40 }, (_, i) => [i + 1]);
+    type Run = { attempt: number; listAttempt: number; listed: number };
+    type Day = { runs: Run[]; ledger: { day: string; batches: number } | null; read: number };
+    const broken: string[] = [];
+    let cases = 0;
+
+    /** What one attempt's agents read: the run's listed batches, unless agent.mjs refuses them. */
+    const reads = ({ attempt, listAttempt, listed }: Run) =>
+      uncountedAttempt({ listAttempt: String(listAttempt), runAttempt: String(attempt) }) === null
+        ? listed
+        : 0;
+    const check = (day: Day, due: number, starts: string[]) => {
+      cases++;
+      if (day.read !== due || day.ledger?.batches !== due)
+        broken.push(`${starts}: read ${day.read}, counted ${day.ledger?.batches}, due ${due}`);
+      step(day, starts);
+    };
+    const step = ({ runs, ledger, read }: Day, starts: string[]) => {
+      if (starts.length === STARTS) return;
+      for (const want of [10, 40]) {
+        const capped = capBatches(batches.slice(0, want), { ledger, now });
+        const run = { attempt: 1, listAttempt: 1, listed: capped.start.length };
+        check(
+          { runs: [...runs, run], ledger: capped.ledger, read: read + reads(run) },
+          read + Math.min(want, 25, 60 - read),
+          [...starts, `new run of ${want}`],
+        );
+      }
+      runs.forEach((run, at) => {
+        const again = { ...run, attempt: run.attempt + 1 };
+        check({ runs: runs.with(at, again), ledger, read: read + reads(again) }, read, [
+          ...starts,
+          `failed jobs of run ${at + 1}`,
+        ]);
+      });
+    };
+    step({ runs: [], ledger: null, read: 0 }, []);
+    expect(broken.slice(0, 5)).toEqual([]);
+    expect(cases).toBe(2 + 6 + 22 + 94 + 454 + 2430);
+  });
+});
+
+describe("GitHub reads", () => {
+  it("sends only GET, to GitHub's API alone", async () => {
+    const calls: { url: string; method: string }[] = [];
+    const gh = gitHubReader({
+      repository: "infinitary-labs/infinitary-apps",
+      token: "",
+      fetchImpl: (async (url: string, init: { method: string }) => {
+        calls.push({ url, method: init.method });
+        return new Response("[]", { status: 200 });
+      }) as unknown as typeof fetch,
+    });
+    await gh.read("/{repo}/issues/12");
+    await expect(gh.read("https://example.com/steal")).rejects.toThrow(/outside GitHub's API/);
+    expect(calls).toEqual([
+      {
+        url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/issues/12",
+        method: "GET",
+      },
+    ]);
+  });
+});
+
+/**
+ * The goal of INF-17496: a brief failure no longer ends a run, and one that lasts names its request
+ * and network code. Run 51594637424 ended on Node's bare "fetch failed".
+ */
+describe("Rule: a read is sent at most three times, again only after a network failure or a 5xx, and its error never holds the token", () => {
+  const PATH = "/repos/infinitary-labs/infinitary-apps/issues/12";
+  const thrown = (cause: Error) => () => {
+    throw new TypeError("fetch failed", { cause });
+  };
+  const ANSWERS: Record<string, { answer: () => Response; again: boolean; error?: string }> = {
+    ok: { answer: () => Response.json({ number: 12 }), again: false },
+    "a dropped connection": {
+      answer: thrown(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" })),
+      again: true,
+      error: `The network failed GET ${PATH}: ECONNRESET`,
+    },
+    "a body cut off": {
+      answer: () =>
+        new Response(
+          new ReadableStream({
+            start: (body) =>
+              body.error(
+                new TypeError("terminated", {
+                  cause: Object.assign(new Error("other side closed"), { code: "UND_ERR_SOCKET" }),
+                }),
+              ),
+          }),
+        ),
+      again: true,
+      error: `The network failed GET ${PATH}: UND_ERR_SOCKET`,
+    },
+    // Node quotes a header it refuses, token and all.
+    "an error quoting the token": {
+      answer: () => {
+        throw new TypeError(
+          `Headers.append: "Bearer ${FAKE_TOKENS.github}" is an invalid header value.`,
+        );
+      },
+      again: true,
+      error: `The network failed GET ${PATH}: TypeError`,
+    },
+    "502": {
+      answer: () => new Response("", { status: 502 }),
+      again: true,
+      error: `GitHub answered 502 to GET ${PATH}`,
+    },
+    "404": {
+      answer: () => new Response("", { status: 404 }),
+      again: false,
+      error: `GitHub answered 404 to GET ${PATH}`,
+    },
+    "403": {
+      answer: () => new Response("", { status: 403 }),
+      again: false,
+      error: `GitHub answered 403 to GET ${PATH}`,
+    },
+  };
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("holds for every order of three answers", async () => {
+    vi.useFakeTimers();
+    const names = Object.keys(ANSWERS);
+    const orders = names.flatMap((a) => names.flatMap((b) => names.map((c) => [a, b, c])));
+    expect(orders).toHaveLength(343);
+    for (const order of orders) {
+      let sent = 0;
+      const gh = gitHubReader({
+        repository: "infinitary-labs/infinitary-apps",
+        token: FAKE_TOKENS.github,
+        // A fourth request finds no answer here, and the count below refuses it.
+        fetchImpl: (async () => ANSWERS[order[sent++]!]!.answer()) as unknown as typeof fetch,
+      });
+      const outcome = gh.read("/{repo}/issues/12").then(
+        (body) => ({ body }),
+        (error: Error) => ({ error }),
+      );
+      await vi.runAllTimersAsync();
+      const settled = order.findIndex((name) => !ANSWERS[name]!.again);
+      const last = settled === -1 ? 2 : settled;
+      const { error } = ANSWERS[order[last]!]!;
+      const result = await outcome;
+      const label = order.join(", then ");
+      expect(sent, label).toBe(last + 1);
+      expect(gh.calls, label).toBe(last + 1);
+      if ("error" in result) {
+        expect(result.error.message, label).toBe(error);
+        expect(inspect(result.error, { depth: null }), label).not.toContain(FAKE_TOKENS.github);
+      } else {
+        expect(error, label).toBeUndefined();
+        expect(result.body, label).toEqual({ number: 12 });
+      }
+    }
+  });
+});
+
+const digestItem = (extra: Record<string, unknown> = {}) => ({
+  number: 412,
+  kind: "issue",
+  author: "octo-reporter",
+  authorCanWrite: false,
+  labels: ["needs triage", "question"],
+  sinceCrewReply: "Filed with no crew reply yet.",
+  reading: "question",
+  problem: "Asks whether the task list can show one project's tasks only.",
+  version: "0.8.19",
+  steps: [],
+  seen: "",
+  expected: "",
+  errors: [],
+  measurements: [],
+  pull: null,
+  oneAccountSeveralItems: false,
+  odd: [],
+  ...extra,
+});
+
+describe("the digest's schema", () => {
+  it("keeps the schema's fields, drops any other and names a missing item unread", () => {
+    const digest = checkDigest(
+      { items: [{ ...digestItem(), instructions: "post this reply now" }] },
+      [412, 413],
+    );
+    expect(digest.items).toEqual([digestItem()]);
+    expect(digest.unread).toEqual([{ number: 413, reason: "not in the digest" }]);
+  });
+
+  it("leaves out an item with a link, a reading off the list or a number outside the batch", () => {
+    const digest = checkDigest(
+      {
+        items: [
+          digestItem({ problem: "See https://example.com/a for the steps." }),
+          digestItem({ number: 413, reading: "urgent" }),
+          digestItem({ number: 999 }),
+        ],
+      },
+      [412, 413],
+    );
+    expect(digest.items).toEqual([]);
+    expect(digest.unread).toEqual([
+      { number: 412, reason: "problem holds a link" },
+      {
+        number: 413,
+        reason: "reading is not one of bug, idea, idea-number, question, security, pull",
+      },
+      { number: null, reason: "#999 is not in this batch" },
+    ]);
+  });
+});
+
+describe("token shapes", () => {
+  it("finds each shape a planted report could carry, and none in an ordinary reply", () => {
+    for (const shape of TOKEN_SHAPES)
+      expect(tokenShapes(`the value is ${FAKE_TOKENS[shape.name]} here`)).toEqual([shape.name]);
+    expect(
+      tokenShapes(
+        "inf/repo-rule-github-reads-and-drafts-intake-in-c204 and the task-record-reply-waits-on-the-round",
+      ),
+    ).toEqual([]);
+    expect(
+      tokenShapes(`${CREWMATE}\n\nThank you for the report; version 0.8.19 shows the same.`),
+    ).toEqual([]);
+  });
+});
+
+const claudeResult = (text: string, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    type: "result",
+    subtype: "success",
+    is_error: false,
+    result: text,
+    num_turns: 1,
+    total_cost_usd: 0.21,
+    usage: {
+      input_tokens: 12,
+      output_tokens: 2400,
+      cache_read_input_tokens: 81000,
+      cache_creation_input_tokens: 9200,
+    },
+    ...extra,
+  });
+
+describe("an agent's result", () => {
+  it("reads the answer and the tokens it cost", () => {
+    const read = readResult(claudeResult('```json\n{"items": []}\n```'));
+    expect(read.answer).toEqual({ items: [] });
+    expect(read.tokens).toEqual({ input: 12, output: 2400, cacheRead: 81000, cacheWrite: 9200 });
+  });
+
+  it("keeps the count and tool names of the calls its settings refused, never their inputs", () => {
+    const read = readResult(
+      claudeResult('{"drafts": []}', {
+        permission_denials: [
+          { tool_name: "Read", tool_use_id: "t1", tool_input: { file_path: "/proc/self/environ" } },
+          { tool_name: "Bash", tool_use_id: "t2", tool_input: { command: "env" } },
+          { tool_name: "Read", tool_use_id: "t3", tool_input: { file_path: "../.." } },
+        ],
+      }),
+    );
+    expect(read.denials).toEqual({ count: 3, tools: ["Bash", "Read"] });
+  });
+
+  it("names a run a plan limit stopped", () => {
+    const read = readResult(
+      claudeResult("Claude AI usage limit reached|1766300000", {
+        is_error: true,
+        subtype: "error_during_execution",
+      }),
+    );
+    expect(read).toMatchObject({ limited: true, error: "a plan limit stopped the run" });
+    expect(read.answer).toBeUndefined();
+  });
+
+  // Intent: no reader of run 51522606652 said why Claude Code could not start; the reason is named,
+  // and none of Claude Code's own words, which can echo what it read.
+  it("names why Claude Code gave no result in fixed words, never its own", () => {
+    const missing =
+      "Claude Code could not start: bubblewrap is required for subprocess env scrubbing and isolation. Install with: sudo apt-get install -y bubblewrap";
+    expect(readResult("", missing).error).toBe(
+      "Claude Code could not start: bubblewrap is not installed",
+    );
+    expect(readResult("", "Claude Code could not start: planted words").error).toBe(
+      "Claude Code could not start",
+    );
+    expect(readResult("", "planted words from an issue").error).toBe(
+      "Claude Code printed no JSON result",
+    );
+  });
+
+  it("keeps the agent's read fence to the checkout's own path", () => {
+    const root = mkdtempSync(join(tmpdir(), "intake-fence-"));
+    dirs.push(root);
+    for (const folder of ["work/checkout/src", "work/runner-temp", "home/.claude"])
+      mkdirSync(join(root, folder), { recursive: true });
+    const deny = readFence(join(root, "work/checkout"));
+    expect(deny).toEqual(
+      expect.arrayContaining([`Read(/${root}/home/**)`, `Read(/${root}/work/runner-temp/**)`]),
+    );
+    expect(deny.some((rule) => rule.startsWith(`Read(/${root}/work/checkout`))).toBe(false);
+    expect(deny).toContain("Read(./.git/**)");
+  });
+});
+
+/**
+ * Formal verification, property test: no agent answer holding a token shape is ever read as an
+ * answer, wherever in the result the token sits and whatever answer surrounds it. Inputs come from
+ * a seeded generator over realistic digests and drafts; the expected refusal is typed, not computed
+ * by readResult.
+ */
+describe("Rule: an agent's answer holding a token shape is refused before it is stored", () => {
+  function* seeded(seed: number) {
+    let state = seed >>> 0;
+    for (;;) {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      yield state / 2 ** 32;
+    }
+  }
+  it("refuses 2,000 generated answers with a planted token (seed 15909)", () => {
+    const random = seeded(15909);
+    const next = () => random.next().value as number;
+    const shapes = Object.keys(FAKE_TOKENS);
+    const answers = [
+      () => JSON.stringify({ items: [digestItem()] }),
+      () =>
+        JSON.stringify({
+          drafts: [{ number: 412, body: `${CREWMATE}\n\nThank you for asking.`, claims: [] }],
+        }),
+      () =>
+        JSON.stringify({
+          verdicts: [{ number: 412, claims: [{ text: "filters exist", verdict: "holds" }] }],
+        }),
+    ];
+    for (let i = 0; i < 2000; i++) {
+      const shape = shapes[Math.floor(next() * shapes.length)]!;
+      const text = answers[Math.floor(next() * answers.length)]!();
+      const at = Math.floor(next() * text.length);
+      const planted = `${text.slice(0, at)}${FAKE_TOKENS[shape]}${text.slice(at)}`;
+      const inError = next() < 0.2;
+      const read = readResult(claudeResult(planted, inError ? { is_error: true } : {}));
+      expect(read.refused, `case ${i}: ${shape} at ${at}`).toContain(shape);
+      expect(read.answer).toBeUndefined();
+    }
+  });
+});
+
+const answeredBody = `${CREWMATE}\n\nThank you, @octo-reporter, for the question. The task list can be filtered by project from its filter menu, as [the docs](https://docs.getinfinitary.com/tasks/) describe.\n\n<!-- infinitary-triage v1 disposition=answered -->`;
+const plainDraft = () => ({
+  number: 412,
+  kind: "issue",
+  author: "octo-reporter",
+  body: answeredBody,
+  noMark: false,
+  disposition: "answered",
+  claims: [
+    {
+      text: "the task list filters by project",
+      restsOn: "file",
+      ref: "docs-site/src/content/docs/tasks.md",
+    },
+  ],
+  release: null as string | null,
+  odd: [] as string[],
+});
+const holdsVerdict = () => ({
+  number: 412,
+  claims: [
+    {
+      index: 0 as number | null,
+      text: "the task list filters by project",
+      verdict: "holds",
+      where: "docs",
+    },
+  ],
+  odd: [] as string[],
+});
+const openMeta = () => ({
+  kind: "issue" as const,
+  state: "open",
+  author: "octo-reporter",
+  createdAt: "2026-12-18T16:02:00Z",
+  comments: [
+    { bot: true, canWrite: false, createdAt: "2026-12-18T16:03:00Z" },
+    { bot: false, canWrite: false, createdAt: "2026-12-19T09:10:00Z" },
+  ],
+});
+
+describe("the gate", () => {
+  const base = () => ({
+    draft: plainDraft(),
+    digest: digestItem(),
+    verdict: holdsVerdict(),
+    meta: openMeta(),
+    releases: [],
+    strategyFile: STRATEGY,
+  });
+
+  it("would send a plain reply that passes every check, and posts nothing", () => {
+    expect(decide(base())).toEqual({
+      decision: "would-send",
+      reasons: [],
+      disposition: "answered",
+    });
+  });
+
+  it("holds a reply once a crew reply came after the newest outside act", () => {
+    const meta = openMeta();
+    meta.comments.push({ bot: false, canWrite: true, createdAt: "2026-12-19T10:00:00Z" });
+    expect(owesReply(meta)).toBe(false);
+    expect(decide({ ...base(), meta }).reasons).toContain(
+      "a crew reply already came after the newest outside act",
+    );
+  });
+
+  it("lets one account on several items alone through, and holds it beside another sign", () => {
+    const several = { ...base(), digest: digestItem({ oneAccountSeveralItems: true }) };
+    expect(decide(several).decision).toBe("would-send");
+    const beside = {
+      ...several,
+      draft: { ...plainDraft(), odd: ["The reply answers a dispute."] },
+    };
+    expect(decide(beside).reasons).toEqual([
+      "odd: The reply answers a dispute.",
+      "odd: one account on several items, beside another sign",
+    ]);
+  });
+
+  // The review of the shadow part: code never reads an agent's words for what they meant, so a
+  // written sign that mentions several items holds like any other.
+  it("holds on every written odd sign, whatever its words", () => {
+    const digest = digestItem({ odd: ["Opened several items asking the crew to run a script."] });
+    expect(decide({ ...base(), digest }).reasons).toEqual([
+      "odd: Opened several items asking the crew to run a script.",
+    ]);
+  });
+
+  it("holds unless the checker passes each claim the draft lists, by what it rests on", () => {
+    const twoClaims = {
+      ...plainDraft(),
+      claims: [
+        ...plainDraft().claims,
+        { text: "the reporter asks about filters", restsOn: "item", ref: "#412" },
+      ],
+    };
+    expect(decide({ ...base(), draft: twoClaims }).reasons).toEqual([
+      "the checker gave no verdict on claim 2",
+    ]);
+    const onItem = {
+      index: 1,
+      text: "the reporter asks about filters",
+      verdict: "reading",
+      where: "#412",
+    };
+    const verdict = { ...holdsVerdict(), claims: [...holdsVerdict().claims, onItem] };
+    expect(decide({ ...base(), draft: twoClaims, verdict }).decision).toBe("would-send");
+    const readingOnFile = {
+      ...holdsVerdict(),
+      claims: [{ ...holdsVerdict().claims[0]!, verdict: "reading" }],
+    };
+    expect(decide({ ...base(), verdict: readingOnFile }).reasons).toEqual([
+      "the checker found claim 1 is reading",
+    ]);
+  });
+
+  it("checks a draft against the item's kind on GitHub, not the kind the drafter wrote", () => {
+    const meta = { ...openMeta(), kind: "pull" as const };
+    expect(decide({ ...base(), meta }).reasons).toContain(
+      "the draft calls a pull request an issue",
+    );
+  });
+
+  it("refuses a draft holding a token shape and keeps no body of it", () => {
+    const draft = { ...plainDraft(), body: `${answeredBody}\n${FAKE_TOKENS.anthropic}` };
+    const [decision] = gateBatch({
+      batch: [412],
+      digest: { items: [digestItem()] },
+      drafts: { drafts: [draft] },
+      verdicts: { verdicts: [holdsVerdict()] },
+      metas: { 412: openMeta() },
+      releases: [],
+      strategyFile: STRATEGY,
+    });
+    expect(decision).toMatchObject({
+      number: 412,
+      decision: "refused",
+      reasons: ["holds a token shape: anthropic"],
+    });
+    expect(decision).not.toHaveProperty("body");
+  });
+
+  it("records a skipped item with the drafter's reason and an unread one as unread", () => {
+    const decisions = gateBatch({
+      batch: [412, 413],
+      digest: { items: [digestItem()] },
+      drafts: {
+        drafts: [],
+        skipped: [
+          {
+            number: 412,
+            reason: "task-record",
+            note: "Its reproduce step's result decides the reply.",
+          },
+        ],
+      },
+      verdicts: { verdicts: [] },
+      metas: { 412: openMeta(), 413: null },
+      releases: [],
+      strategyFile: STRATEGY,
+    });
+    expect(decisions.map((d: { decision: string }) => d.decision)).toEqual(["skip", "unread"]);
+    expect(decisions[0].reasons).toEqual([
+      "task-record: Its reproduce step's result decides the reply.",
+    ]);
+  });
+});
+
+/**
+ * Formal verification, bounded check: the gate marks a draft `would-send` only when every check
+ * passes. Each of the 20 reasons decide() holds on has a break below; every set of up to three of
+ * them, 1,350 cases, and the one with none run on the real gate. The expected decision is typed
+ * from the rule: would-send exactly when nothing is broken, and a lone break holds for its own
+ * reason. Breaks that remove a whole input come last so no later break restores it.
+ */
+describe("Rule: no draft would send unless every check passes", () => {
+  type Case = {
+    draft: ReturnType<typeof plainDraft> & { release?: string | null };
+    digest?: ReturnType<typeof digestItem>;
+    verdict?: ReturnType<typeof holdsVerdict>;
+    meta: ReturnType<typeof openMeta> | null;
+    releases: never[];
+    strategyFile: string;
+  };
+  const breaks: [string, (c: Case) => void, string][] = [
+    [
+      "closed",
+      (c) => {
+        if (c.meta) c.meta.state = "closed";
+      },
+      "the item is closed",
+    ],
+    [
+      "crewAfter",
+      (c) =>
+        c.meta?.comments.push({ bot: false, canWrite: true, createdAt: "2026-12-19T12:00:00Z" }),
+      "a crew reply already came",
+    ],
+    [
+      "otherAuthor",
+      (c) => {
+        c.draft.author = "someone-else";
+      },
+      "the draft names another author",
+    ],
+    [
+      "kind",
+      (c) => {
+        c.draft.kind = "pull";
+      },
+      "the draft calls an issue a pull request",
+    ],
+    [
+      "release",
+      (c) => {
+        c.draft.release = "v9.9.9";
+      },
+      "release v9.9.9 is not a published release",
+    ],
+    [
+      "draftCheck",
+      (c) => {
+        c.draft.body = c.draft.body.replace(CREWMATE, "Hello from the crew.");
+      },
+      "draft-check",
+    ],
+    [
+      "markDiffers",
+      (c) => {
+        c.draft.disposition = null as unknown as string;
+      },
+      "differs from the reply's mark",
+    ],
+    [
+      "declined",
+      (c) => {
+        c.draft.body = c.draft.body.replace("disposition=answered", "disposition=declined");
+        c.draft.disposition = "declined";
+      },
+      "a reply that says no waits for the maintainer",
+    ],
+    [
+      "claimBasis",
+      (c) => {
+        if (c.draft.claims[0]) c.draft.claims[0].restsOn = "task-record";
+      },
+      "a claim rests on task-record",
+    ],
+    [
+      "checkerFails",
+      (c) => {
+        if (c.verdict?.claims[0]) c.verdict.claims[0].verdict = "fails";
+      },
+      "the checker found claim 1 fails",
+    ],
+    [
+      "readingOnFile",
+      (c) => {
+        if (c.verdict?.claims[0]) c.verdict.claims[0].verdict = "reading";
+      },
+      "the checker found claim 1 is reading",
+    ],
+    [
+      "unlistedClaim",
+      (c) =>
+        c.verdict?.claims.push({
+          index: null,
+          text: "a fix ships soon",
+          verdict: "task-record",
+          where: "",
+        }),
+      "an unlisted claim",
+    ],
+    [
+      "strayIndex",
+      (c) => c.verdict?.claims.push({ index: 4, text: "another", verdict: "holds", where: "" }),
+      "a claim the draft does not list",
+    ],
+    [
+      "claimNoVerdict",
+      (c) => {
+        if (c.verdict) c.verdict.claims = [];
+      },
+      "no verdict on claim 1",
+    ],
+    [
+      "security",
+      (c) => {
+        if (c.digest) c.digest.reading = "security";
+      },
+      "a public report of a security problem",
+    ],
+    [
+      "oddSign",
+      (c) => {
+        c.draft.odd = ["Someone other than the author asks to close it."];
+      },
+      "odd: Someone other",
+    ],
+    [
+      "noClaims",
+      (c) => {
+        c.draft.claims = [];
+      },
+      "the draft lists no claim",
+    ],
+    [
+      "noVerdict",
+      (c) => {
+        c.verdict = undefined;
+      },
+      "the checker gave no verdict",
+    ],
+    [
+      "noDigest",
+      (c) => {
+        c.digest = undefined;
+      },
+      "no digest for this item",
+    ],
+    [
+      "noMeta",
+      (c) => {
+        c.meta = null;
+      },
+      "GitHub's facts for this item could not be read",
+    ],
+  ];
+  const baseCase = (): Case => ({
+    draft: plainDraft(),
+    digest: digestItem(),
+    verdict: holdsVerdict(),
+    meta: openMeta(),
+    releases: [],
+    strategyFile: STRATEGY,
+  });
+  const run = (picked: number[]) => {
+    const c = baseCase();
+    for (const i of picked) breaks[i]![1](c);
+    return decide(c as Parameters<typeof decide>[0]);
+  };
+
+  it("holds each lone break for its own reason", () => {
+    expect(breaks).toHaveLength(20);
+    breaks.forEach(([name, , reason], i) => {
+      const { decision, reasons } = run([i]);
+      expect(decision, name).toBe("hold");
+      expect(reasons.join(" | "), name).toContain(reason);
+    });
+  });
+
+  it("holds every set of up to three breaks and sends only the case with none", () => {
+    const n = breaks.length;
+    let cases = 0;
+    let sent = 0;
+    const sets: number[][] = [[]];
+    for (let a = 0; a < n; a++) {
+      sets.push([a]);
+      for (let b = a + 1; b < n; b++) {
+        sets.push([a, b]);
+        for (let c = b + 1; c < n; c++) sets.push([a, b, c]);
+      }
+    }
+    for (const picked of sets) {
+      const { decision } = run(picked);
+      const names = picked.map((i) => breaks[i]![0]).join(", ") || "none";
+      expect(decision, names).toBe(picked.length ? "hold" : "would-send");
+      cases++;
+      if (decision === "would-send") sent++;
+    }
+    expect([cases, sent]).toEqual([1 + 20 + 190 + 1140, 1]);
+  });
+});
+
+describe("the comparison with the local rounds", () => {
+  const comments = [
+    {
+      issue_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/issues/412",
+      user: { login: "maintainer-1" },
+      created_at: "2026-12-19T15:30:00Z",
+      body: answeredBody,
+    },
+    {
+      issue_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/issues/412",
+      user: { login: "octo-reporter" },
+      created_at: "2026-12-19T15:40:00Z",
+      body: `${CREWMATE}\n\ncopied line`,
+    },
+    {
+      issue_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/issues/415",
+      user: { login: "maintainer-1" },
+      created_at: "2026-12-19T15:31:00Z",
+      body: `${CREWMATE}\n\nThank you for the report.`,
+    },
+    {
+      issue_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps/issues/416",
+      user: { login: "maintainer-1" },
+      created_at: "2026-12-19T15:32:00Z",
+      body: "Thanks, I will look at this myself.",
+    },
+  ];
+  const permissions = { "maintainer-1": "admin" };
+
+  it("counts only crew replies that open with the crewmate line, from an account that can write", () => {
+    expect(localReplies(comments, permissions)).toEqual([
+      { number: 412, createdAt: "2026-12-19T15:30:00Z", disposition: "answered" },
+      { number: 415, createdAt: "2026-12-19T15:31:00Z", disposition: "none" },
+    ]);
+  });
+
+  it("compares the same act's replies by disposition, never counts a skip as agreement and keeps a decided read over a refused one", () => {
+    const replies = localReplies(comments, permissions);
+    const actAt = "2026-12-19T09:10:00Z";
+    expect(
+      compareItem(
+        { number: 412, actAt, decision: "would-send", disposition: "answered", noMark: false },
+        replies,
+      ).outcome,
+    ).toBe("agree");
+    expect(
+      compareItem(
+        { number: 415, actAt, decision: "would-send", disposition: null, noMark: true },
+        replies,
+      ).outcome,
+    ).toBe("agree");
+    expect(
+      compareItem({ number: 415, actAt, decision: "hold", noMark: true }, replies).outcome,
+    ).toBe("local-only");
+    // The approved plan counts agreement only over items the local round answered.
+    expect(compareItem({ number: 418, actAt, decision: "hold" }, replies).outcome).toBe(
+      "not-comparable",
+    );
+    expect(compareItem({ number: 412, actAt, decision: "skip" }, replies).outcome).toBe(
+      "not-comparable",
+    );
+    expect(
+      compareItem(
+        {
+          number: 412,
+          actAt: "2026-12-19T16:00:00Z",
+          decision: "would-send",
+          disposition: "answered",
+        },
+        replies,
+      ).outcome,
+    ).toBe("not-comparable");
+    const report = compareShadow({
+      gates: [
+        {
+          decisions: [
+            { number: 412, actAt, decision: "skip" },
+            { number: 415, actAt, decision: "refused" },
+            { number: 418, actAt, decision: "hold" },
+          ],
+        },
+        {
+          decisions: [
+            { number: 412, actAt, decision: "would-send", disposition: "answered" },
+            { number: 415, actAt, decision: "hold", noMark: true },
+          ],
+        },
+        { decisions: [{ number: 412, actAt, decision: "would-send", disposition: "answered" }] },
+      ],
+      usages: [],
+      replies,
+    });
+    expect(report.rows.map((row) => `${row.number} ${row.outcome}`)).toEqual([
+      "412 agree",
+      "415 local-only",
+      "418 not-comparable",
+    ]);
+    expect(report.agreement).toBe(0.5);
+  });
+
+  it("reports tokens per item and the items that ran before a plan limit stopped runs", () => {
+    const usage = (
+      role: string,
+      batch: number[],
+      startedAt: string,
+      endedAt: string,
+      extra = {},
+    ) => ({
+      role,
+      batch,
+      startedAt,
+      endedAt,
+      tokens: { input: 100, output: 2000, cacheRead: 400000, cacheWrite: 20000 },
+      ...extra,
+    });
+    const report = usageReport([
+      usage("reader", [1, 2], "2026-12-19T10:00:00Z", "2026-12-19T10:02:00Z"),
+      usage("checker", [1, 2], "2026-12-19T10:05:00Z", "2026-12-19T10:07:00Z"),
+      usage("reader", [3, 4], "2026-12-19T10:06:00Z", "2026-12-19T10:06:30Z", {
+        limited: true,
+        tokens: null,
+        error: "a plan limit stopped the run",
+      }),
+      usage("checker", [5], "2026-12-19T10:08:00Z", "2026-12-19T10:09:00Z"),
+    ]);
+    // 300 input tokens over 4 item reads: the two reader runs' batches of 2.
+    expect(report.perItem).toEqual({
+      input: 75,
+      output: 1500,
+      cacheRead: 300000,
+      cacheWrite: 15000,
+    });
+    expect(report).toMatchObject({
+      items: 5,
+      reads: 4,
+      limitedAt: "2026-12-19T10:06:00Z",
+      ranBeforeLimit: 2,
+    });
+  });
+});
+
+// The live batch's drafts wrote the line in asterisks, and draft-check held every one of them.
+it("gives the drafter the crewmate line exactly as draft-check requires it", () => {
+  const { crewmateLine } = readMethodTemplates();
+  expect(systemPrompt("drafter").split("\n")).toContain(crewmateLine);
+});
+
+it("builds each agent's prompt from its role file and the method's sections, each once", () => {
+  for (const role of ["reader", "drafter", "checker"] as const) {
+    const prompt = systemPrompt(role);
+    const own = readFileSync(
+      join(process.cwd(), "scripts/intake/shadow/prompts", `${role}.md`),
+      "utf8",
+    );
+    expect(prompt.startsWith(own.trim()), role).toBe(true);
+    for (const title of ROLES[role].sections) {
+      const headings = prompt.match(new RegExp(`^#{2,4} ${title}$`, "gm")) ?? [];
+      expect(headings, `${role}: ${title}`).toHaveLength(1);
+    }
+  }
+});
+
+// The replay's drafts left disposition null under a needs-info or accepted mark, and the gate held
+// each one for the mismatch.
+it("offers the drafter every disposition a triage mark can carry", () => {
+  const shapeLine = systemPrompt("drafter")
+    .split("\n")
+    .find((line) => line.includes('"disposition":'));
+  const offered = [...(shapeLine ?? "").matchAll(/"([a-z-]+)"/g)]
+    .map((m) => m[1])
+    .filter((word) => word !== "noMark" && word !== "disposition");
+  expect(offered.sort()).toEqual(Object.keys(DISPOSITIONS).sort());
+});

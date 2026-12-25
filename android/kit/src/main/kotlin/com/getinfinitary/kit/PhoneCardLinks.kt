@@ -6,6 +6,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import java.text.NumberFormat
+import java.time.ZoneId
 
 /**
  * A card shared as a link, from the phone (docs/card-links.md, "Sharing from the app"; docs/android.md, "Sharing a card
@@ -14,16 +15,21 @@ import java.text.NumberFormat
  * way. The phone never seals or sends a card: every step is one request to the first mate's computer.
  */
 object PhoneCardLinks {
-    /** The lengths a link may last, in days, as the panel offers them; the allowance caps the list. */
+    /** The lengths a link may last, in days, as the sheet lists them. */
     val DAY_CHOICES = listOf(1, 3, 7, 14, 30)
 
-    data class Allowance(val inUse: Int, val links: Int, val days: Int, val grows: Double?) {
+    /** One length in the Share sheet's Link lasts list: open to pick now, or listed with the day it opens. */
+    data class Length(val days: Int, val open: Boolean, val words: String)
+
+    /** [unlimited]: the share service counts no open links for this first mate; an older computer never says so. */
+    data class Allowance(val inUse: Int, val links: Int, val days: Int, val grows: Double?, val unlimited: Boolean = false) {
         companion object {
             fun read(value: JsonElement?): Allowance = Allowance(
                 inUse = value["inUse"].whole ?: 0,
                 links = value["links"].whole ?: PhoneContract.shareLinks,
                 days = value["days"].whole ?: PhoneContract.shareDays,
                 grows = value["grows"].numeric,
+                unlimited = value["unlimited"].flag,
             )
         }
     }
@@ -202,6 +208,9 @@ object PhoneCardLinks {
     private val CONTROLS = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]+")
     private val SPACES = Regex(" {2,}")
 
+    /** The marks that order a right-to-left language's line on the screen (`PhoneWords`), which a typed name never holds (`plainName`). */
+    private const val MARKS = "\u200F\u2068\u2069"
+
     /**
      * A typed name with its control and format characters - line breaks, direction overrides and isolates - made spaces,
      * so a name cannot start a line of its own or turn "(name not checked)" around.
@@ -228,7 +237,7 @@ object PhoneCardLinks {
      * behind "> ", so no line break in the note can end the marking.
      */
     fun noteQuote(note: Note): String =
-        (listOf(PhoneMessages.`cardLinkNoteQuote`(`who` = voterWords(note.voter, onScreen = false))) + note.text.split(LINES).map { "> $it" })
+        (listOf(PhoneMessages.`cardLinkNoteQuote`(`who` = voterWords(note.voter, onScreen = false)).filterNot { it in MARKS }) + note.text.split(LINES).map { "> $it" })
             .joinToString("\n")
 
     /** The quote after what is already typed, a blank line between them. */
@@ -248,10 +257,24 @@ object PhoneCardLinks {
         return hidden + words
     }
 
-    fun dayChoices(allowanceDays: Int): List<Int> = DAY_CHOICES.filter { it <= allowanceDays }
+    /**
+     * The Link lasts list as the Mac's ShareDaysSelect draws it. A length past the allowance stays listed, unavailable and
+     * naming when it opens, rather than left out: a sharer in the first week otherwise sees 7 days as the most a link can
+     * last and never learns that 30 days comes after it.
+     */
+    fun dayLengths(allowance: Allowance, zone: ZoneId = ZoneId.systemDefault()): List<Length> = DAY_CHOICES.map { days ->
+        val grows = allowance.grows
+        when {
+            days <= allowance.days -> Length(days, true, PhoneMessages.`cardShareDayCount`(`count` = days))
+            // Before the first link the week has not started, so there is no date to name yet.
+            grows == null -> Length(days, false, PhoneMessages.`cardShareDayCountAfterFirstWeek`(`count` = days))
+            else -> Length(days, false, PhoneMessages.`cardShareDayCountFrom`(`count` = days, `date` = PhoneFormats.monthLongDay(grows, zone)))
+        }
+    }
 
-    /** The allowance line: links in use, and in the first week how it grows. */
+    /** The allowance line: links in use, without a limit when the service counts none, and in the first week how it grows. */
     fun allowanceWords(allowance: Allowance): String {
+        if (allowance.unlimited) return PhoneMessages.`cardShareAllowanceUnlimited`(`count` = allowance.inUse)
         val inUse = PhoneMessages.`cardShareAllowance`(`inUse` = number(allowance.inUse), `links` = number(allowance.links))
         if (allowance.links >= PhoneContract.shareLinks) return inUse
         val links = number(allowance.links)

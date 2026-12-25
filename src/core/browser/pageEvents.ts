@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { TASK_BROWSER_PAGES_MAX } from "@shared/taskBrowser";
 import type { HostBrowserPage, HostFileChooser, HostPageEvents, HostPopup } from "../host";
 import {
@@ -11,6 +12,7 @@ import {
   siteOf,
   toldApp,
 } from "./browserRecord";
+import { attachPick } from "./captainFiles";
 import { browserCommand } from "./commandWords";
 import { decideRequest } from "./destinations";
 import { PageDiagnostics } from "./diagnostics";
@@ -30,8 +32,8 @@ export class PageEvents {
 
   /**
    * A page the captain holds asked for a file: the app's own picker opens
-   * over the app's window, and the page gets what the captain picks. On a
-   * computer with no window of the app's, the request waits for the
+   * over the controlling window, and the page gets what the captain picks.
+   * On a separate work computer, the request waits for the
    * crewmate, which may attach a file from its working copy.
    */
   private async captainFiles(
@@ -40,18 +42,36 @@ export class PageEvents {
     entry: PageEntry,
     chooser: HostFileChooser,
   ): Promise<void> {
+    entry.captainChooser = chooser;
+    const live = () =>
+      this.core.browsers.get(taskId) === browser &&
+      browser.current === entry &&
+      browser.pages.includes(entry) &&
+      entry.captainChooser === chooser &&
+      (browser.control === "captain" || browser.control === "taking");
+    const picker = browser.picker;
+    if (picker) {
+      await attachPick(
+        picker.ask,
+        picker.deviceId,
+        chooser.multiple,
+        live,
+        (paths) => entry.page.setFiles(chooser.target, paths),
+        (release) => {
+          browser.releasePicks ??= new Set();
+          browser.releasePicks.add(release);
+        },
+      ).catch(() => undefined);
+      return;
+    }
     const choose = this.core.options.host.chooseFiles;
     if (!choose) {
       entry.chooser = chooser;
-      this.core.options.note?.(
-        taskId,
-        "its page asked for a file, which you cannot attach to a browser on another computer; return control and its crewmate can attach one from its working copy",
-      );
+      this.core.options.note?.(taskId, said("recordNoteHostBrowserFileAskedElsewhere"));
       return;
     }
     const paths = await choose({ multiple: chooser.multiple }).catch(() => []);
-    if (paths.length === 0 || this.core.browsers.get(taskId) !== browser) return;
-    if (!browser.pages.includes(entry)) return;
+    if (paths.length === 0 || !live()) return;
     await entry.page
       .setFiles(chooser.target, chooser.multiple ? paths : paths.slice(0, 1))
       .catch(() => undefined);
@@ -66,6 +86,7 @@ export class PageEvents {
         entry.refs = this.core.newBook(taskId);
         entry.answered = undefined;
         // A new document has none of the old one's file fields.
+        entry.captainChooser = undefined;
         entry.chooser = undefined;
         entry.lastUrl = url;
         if (!entry.loading && browser.control !== "captain") entry.moved = url;
@@ -117,7 +138,7 @@ export class PageEvents {
         if (entry === browser.pages[0]) {
           this.core.stop(taskId, "gone");
           this.core.stopped.set(taskId, `stopped working (${reason})`);
-          this.core.options.note?.(taskId, "its browser stopped working and was closed");
+          this.core.options.note?.(taskId, said("recordNoteHostBrowserGone"));
           return;
         }
         this.leave(taskId, browser, entry, "stopped working and was closed");

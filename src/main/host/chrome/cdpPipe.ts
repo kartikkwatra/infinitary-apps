@@ -28,7 +28,7 @@ export type CdpListener = (
   sessionId: string | undefined,
 ) => void;
 
-/** A command Chrome answered with an error, or one the closed pipe never answered. */
+/** A command Chrome refused, or one its ended session or the closed pipe left unanswered. */
 export class CdpError extends Error {
   constructor(
     readonly method: string,
@@ -42,8 +42,15 @@ export class CdpPipe {
   private nextId = 0;
   private readonly waiting = new Map<
     number,
-    { method: string; resolve: (value: unknown) => void; reject: (error: Error) => void }
+    {
+      method: string;
+      sessionId: string | undefined;
+      resolve: (value: unknown) => void;
+      reject: (error: Error) => void;
+    }
   >();
+  /** Each frame's or worker's session, and the session of the page or frame it is under. */
+  private readonly parents = new Map<string, string>();
   private readonly listeners = new Set<CdpListener>();
   private readonly closedListeners = new Set<() => void>();
   private pending: Buffer[] = [];
@@ -72,7 +79,12 @@ export class CdpPipe {
     if (this.closed) return Promise.reject(new CdpError(method, "Chrome is gone"));
     const id = ++this.nextId;
     return new Promise<T>((resolve, reject) => {
-      this.waiting.set(id, { method, resolve: resolve as (value: unknown) => void, reject });
+      this.waiting.set(id, {
+        method,
+        sessionId,
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
       this.out.write(
         `${JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })}\0`,
       );
@@ -97,6 +109,7 @@ export class CdpPipe {
     for (const listener of this.closedListeners) listener();
     this.closedListeners.clear();
     this.listeners.clear();
+    this.parents.clear();
   }
 
   private read(chunk: Buffer): void {
@@ -132,8 +145,33 @@ export class CdpPipe {
       return;
     }
     if (!message.method) return;
+    const params = message.params ?? {};
+    if (message.method === "Target.attachedToTarget" && message.sessionId) {
+      this.parents.set(String(params.sessionId), message.sessionId);
+    }
     for (const listener of [...this.listeners]) {
-      listener(message.method, message.params ?? {}, message.sessionId);
+      listener(message.method, params, message.sessionId);
+    }
+    // After the listeners, so a command that fails with its page finds the page already gone.
+    if (message.method === "Target.detachedFromTarget") this.ended(String(params.sessionId));
+  }
+
+  /**
+   * Chrome drops a session without answering what it still held: a press
+   * whose click closes its own page can lose its answer this way. So those
+   * commands fail here, and so do those of every session under it.
+   */
+  private ended(sessionId: string): void {
+    const gone = new Set([sessionId]);
+    // A set's walk reaches what is added to it on the way, so this finds every depth.
+    for (const each of gone) {
+      for (const [child, parent] of this.parents) if (parent === each) gone.add(child);
+      this.parents.delete(each);
+    }
+    for (const [id, wait] of this.waiting) {
+      if (wait.sessionId === undefined || !gone.has(wait.sessionId)) continue;
+      this.waiting.delete(id);
+      wait.reject(new CdpError(wait.method, "the page or frame it was sent to is gone"));
     }
   }
 }

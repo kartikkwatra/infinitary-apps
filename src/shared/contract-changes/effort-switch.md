@@ -1,0 +1,3 @@
+A task's view gains the optional `effortSwitch`: a change of its started work's reasoning effort that waits for its crewmate's turn to end, or reopens the conversation now, with the effort it goes to and the one it runs at as served levels.
+The request `inf:task:switch-effort` with "now" ends the running turn and carries the work on at the new effort, or with null keeps the effort the conversation runs at, ending a change still waiting and putting back the effort before.
+A view without this change shows no waiting change of effort and offers neither Change now nor Keep; the conversation still reopens at the new effort when the turn ends.

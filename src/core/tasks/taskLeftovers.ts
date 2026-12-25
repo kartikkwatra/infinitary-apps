@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { fileSizeWords } from "@shared/attachments";
+import { type Said, said } from "@shared/i18n/said";
+import { CAPTAIN_WORDS_FILE, CAPTAIN_WORDS_NEXT_FILE } from "../paths";
 import { lstat, mkdir, readdir, rename, rm } from "../plainFs";
 import {
   OLDER_TEMP_MARKER_NAME,
@@ -29,8 +31,10 @@ export const APP_KEPT_PARTS: ReadonlySet<string> = new Set([
 /**
  * What the app itself derives in a task's folder and never keeps past the
  * week, whatever the person chose: the completions journal its follower
- * reads (with SQLite's sidecars), the task browser's last page and the
- * registered stops. Nobody reads them as working files.
+ * reads (with SQLite's sidecars), the task browser's last page, the
+ * registered stops and the captain's words the merge question last read
+ * (with the file their next words are written to).
+ * Nobody reads them as working files.
  */
 export const NEVER_KEPT_PARTS: ReadonlySet<string> = new Set([
   "completions.sqlite",
@@ -38,6 +42,8 @@ export const NEVER_KEPT_PARTS: ReadonlySet<string> = new Set([
   "completions.sqlite-shm",
   "browser.json",
   "stops.json",
+  CAPTAIN_WORDS_FILE,
+  CAPTAIN_WORDS_NEXT_FILE,
 ]);
 
 /**
@@ -122,14 +128,16 @@ export async function sizeOf(path: string): Promise<number> {
   return total;
 }
 
-/** "leftover files removed: the evidence folder and 2 other things its crewmate left, 1.4 GB" */
-export function removedWords(names: readonly string[], bytes: number): string {
+/**
+ * "leftover files removed: the evidence folder and 2 other things its
+ * crewmate left, 1.4 GB", as a fact the record words in the reader's language.
+ */
+export function removedSaid(names: readonly string[], bytes: number): Said {
   const others = names.filter((name) => name !== "evidence").length;
-  const things = `${others} ${others === 1 ? "thing" : "things"} its crewmate left`;
-  const what = !names.includes("evidence")
-    ? things
-    : others > 0
-      ? `the evidence folder and ${others} other ${others === 1 ? "thing" : "things"} its crewmate left`
-      : "the evidence folder";
-  return `leftover files removed: ${what}, ${fileSizeWords(bytes)}`;
+  const size = fileSizeWords(bytes);
+  if (!names.includes("evidence"))
+    return said("recordNoteTaskLeftoversRemoved", { count: others, size });
+  return others > 0
+    ? said("recordNoteTaskLeftoversRemovedEvidenceAnd", { count: others, size })
+    : said("recordNoteTaskLeftoversRemovedEvidence", { size });
 }

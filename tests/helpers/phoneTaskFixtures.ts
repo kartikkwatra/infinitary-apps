@@ -103,3 +103,29 @@ export function updateTaskList(tasks: TaskService, body: string) {
   }
   return { ok: true };
 }
+
+/** Outside request #1316: Activity opens the dropped record by the key of the work it can restart. */
+export function discardChart(tasks: TaskService) {
+  const discarded = seedTask(tasks, {
+    id: "discarded-chart",
+    title: "Chart the outer harbour",
+    status: "idle",
+    intent: {
+      goal: "Chart the outer harbour before the storm.",
+      userWords: "chart the outer harbour before the storm",
+    },
+  });
+  tasks.close(discarded.id, { status: "dropped", reason: "discarded", actor: "captain" });
+  tasks.placement.markWorkspaceRemoved(discarded.id);
+  return { key: discarded.key };
+}
+
+/** INF-944 item 4: an Activity list longer than the screen, so scrolling it makes the tabs recede. */
+export function longActivity(tasks: TaskService, taskId: string) {
+  for (let line = 1; line <= 30; line++)
+    tasks.turns.recordReport(taskId, {
+      text: `Checked the harbour chart (${line})`,
+      summary: `Checked the harbour chart (${line})`,
+    });
+  return { newest: "Checked the harbour chart (30)" };
+}

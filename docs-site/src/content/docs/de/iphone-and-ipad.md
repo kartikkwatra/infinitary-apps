@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone und iPad
 description: Hol dir Infinitary für iPhone und iPad im App Store und verbinde dich dann mit deinem Computer, um Karten zu lesen und Nachrichten zu senden.
 ---
@@ -73,7 +32,8 @@ Die Demo zeigt ein Telefon, das sich mit **Link einfügen** verbindet und dann e
 
 Der Code funktioniert einmal, zehn Minuten lang.
 Wenn die Kamera nicht erlaubt ist, füg stattdessen den Link ein.
-**Über die Adresse verbinden** nimmt die Adresse, mit der du dich per SSH mit deinem Computer verbindest, zum Beispiel `you@studio.local`, wenn dort „Entfernte Anmeldung“ eingeschaltet ist.
+**Über die Adresse verbinden** erreicht einen Mac oder einen Linux-Computer.
+Es nimmt die Adresse, mit der du dich per SSH mit ihm verbindest, zum Beispiel `you@desktop.local`, wenn auf einem Mac „Entfernte Anmeldung“ oder unter Linux der SSH-Server eingeschaltet ist.
 
 Dein Telefon und dein Computer müssen im selben Netzwerk sein: im selben WLAN oder, wenn du unterwegs bist, im selben privaten Netzwerk.
 Verbinde dich nur mit deinem eigenen Computer.
@@ -242,6 +202,7 @@ Das Telefon behält die Adresse nur, wenn dein Computer dort mit seinem eigenen 
 Bevor dein erster Offizier auf einen anderen Computer umzieht, prüft auch dein Telefon, ob es diesen Computer erreicht, wie deine anderen Geräte.
 
 Mit eingeschalteten Mitteilungen zeigt dein Telefon für jede neue Karte eine Mitteilung, auch wenn Infinitary dort geschlossen ist.
+Die Mitteilungen sind Ende-zu-Ende-verschlüsselt, daher kann nur dein Telefon sie lesen: Infinitary Labs und Apple sehen, dass eine Mitteilung ankam, aber nie, was darin steht.
 Dein Telefon folgt nur seiner eigenen Mitteilungseinstellung: **Benachrichtigen, wenn mein erster Offizier mich braucht** in den Einstellungen deines Computers gilt nur für deine Computer.
 Während du an einem Computer bist, der deinen ersten Offizier zeigt, bleibt dein Telefon still; die Karten, die inzwischen kamen, erreichen es, sobald du gehst, nach fünf Minuten ohne Tastatur oder Maus oder sobald sich der Bildschirm sperrt, und eine Karte, die du dort schon gesehen hast, nie.
 Wenn du mehr als einen Computer behältst, sendet jeder seine eigenen, und die Mitteilung nennt den Computer, von dem sie kommt; tippst du darauf, zeigt das Telefon diesen Computer und öffnet die Karte.

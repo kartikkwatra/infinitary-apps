@@ -1,12 +1,14 @@
 /**
  * The labels that sort outside issues and pull requests (docs/public-ci.md,
- * "Intake"), and the one rule the two required checks share for "waiting on
+ * "Intake"), the one rule the two required checks share for "waiting on
  * author": a pull request waits on its author while either check fails, and
- * goes back to triage once both pass.
+ * goes back to triage once both pass, and the reading of the maintainer's
+ * crew's updates that the Careful review check and the failed-check note
+ * share.
  *
  * The workflows that run this (contributor-agreement.yml,
- * careful-review-check.yml) check out only this project's own copy of this
- * file, never the pull request's code.
+ * careful-review-check.yml, failed-checks.yml) check out only this project's
+ * own copy of this file, never the pull request's code.
  */
 
 export const NEEDS_TRIAGE = "needs triage";
@@ -22,6 +24,73 @@ export const REQUIRED = Object.freeze([
   "Contributor License Agreement",
   "PR raised with Infinitary's Careful review",
 ]);
+
+/**
+ * The mark the maintainer's crew ends its comment with before it pushes an
+ * update to the author's own branch (docs/outside-intake.md, "Carrying it
+ * to the merge"): the version the update starts from and the version it pushes.
+ */
+const UPDATE_MARK = /<!-- infinitary-crew-update v1 from=([0-9a-f]{40}) to=([0-9a-f]{40}) -->/g;
+/** GitHub's collaborator permissions that can write to the project. */
+const WRITERS = new Set(["admin", "write"]);
+/** At most this many updates in a row, so a cycle of marks ends. */
+const MOST_UPDATES = 20;
+
+/** Every update a comment's marks name, as `{from, to}` pairs. */
+export function readUpdates(body) {
+  return [...String(body ?? "").matchAll(UPDATE_MARK)].map((match) => ({
+    from: match[1],
+    to: match[2],
+  }));
+}
+
+/**
+ * The versions the maintainer's crew brought up to date to `head`, nearest
+ * first: each update a comment from an account that can write marks leads
+ * from its `from` to its `to`, and the updates are followed back from `head`
+ * at most MOST_UPDATES deep. Commit authorship is never read: a contributor
+ * can write any name on a commit, but cannot write a comment as an account
+ * that can write.
+ */
+export async function crewUpdatedFrom({ github, owner, repo, comments, head }) {
+  const marked = comments
+    .map((comment) => ({ login: comment.user?.login, updates: readUpdates(comment.body) }))
+    .filter((each) => each.login && each.updates.length > 0);
+  // Most pull requests carry no update; asking GitHub who can write waits for one that does.
+  if (!marked.some((each) => each.updates.some((update) => update.to === head))) return [];
+  const writes = new Map();
+  const canWrite = async (login) => {
+    if (!writes.has(login)) {
+      const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+        owner,
+        repo,
+        username: login,
+      });
+      writes.set(login, WRITERS.has(data.permission));
+    }
+    return writes.get(login);
+  };
+  const into = new Map();
+  for (const each of marked) {
+    if (!(await canWrite(each.login))) continue;
+    for (const update of each.updates) into.set(update.to, [...(into.get(update.to) ?? []), update.from]);
+  }
+  const found = [];
+  const seen = new Set([head]);
+  let reached = [head];
+  for (let step = 0; step < MOST_UPDATES && reached.length > 0; step += 1) {
+    const next = [];
+    for (const at of reached)
+      for (const from of into.get(at) ?? [])
+        if (!seen.has(from)) {
+          seen.add(from);
+          found.push(from);
+          next.push(from);
+        }
+    reached = next;
+  }
+  return found;
+}
 
 /**
  * Takes a label off an item. The other required check may run at the same
@@ -59,8 +128,11 @@ export async function requiredStates({ github, owner, repo, sha }) {
  * - otherwise nothing changes: the other check has not written yet, or a
  *   maintainer's event left the label on.
  *
- * Only the author's own event takes the label off, so a maintainer's reply
- * asking for changes keeps it although both checks pass.
+ * Only the author's own event takes the label off here, so a maintainer's
+ * reply asking for changes keeps it although both checks pass. The crew's
+ * push of an update is a maintainer's event too: the failed-check note takes
+ * its own label off once every check of that version passes
+ * (scripts/failed-checks.mjs).
  *
  * Each check writes its status before calling this, so of two checks running
  * at once the later reader always sees both.

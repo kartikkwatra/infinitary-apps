@@ -1,49 +1,4 @@
 ---
-source:
-  start:
-    "9d7e569be61670c2"
-  "#the-stack":
-    "825662c3f206eb1f"
-  "#which-project-a-card-is-about":
-    "18593b55bd1241fb"
-  "#the-list":
-    "67cce1561ba5ecb6"
-  "#side-by-side-on-a-wide-window":
-    "2de24cc20d9b6468"
-  "#notes-and-decisions":
-    "bf6b3aee1900440d"
-  "#answering-a-decision":
-    "27659f570cb7b6b8"
-  "#old-and-new-wording":
-    "c05bed1b00287465"
-  "#the-reply-field-and-the-thread":
-    "8861058583725f9d"
-  "#pointing-at-part-of-a-card":
-    "17ae29046cff3be6"
-  "#pointing-at-a-picture":
-    "fcd6ef23f15f740f"
-  "#putting-a-card-aside":
-    "141f9d556dcc6aad"
-  "#maximizing-a-card":
-    "85b900b8ab9b6012"
-  "#when-a-card-no-longer-fits":
-    "7933ab3dbe226270"
-  "#finding-words-in-a-card":
-    "e60b2c150ee7b36d"
-  "#links-in-a-card":
-    "385e226415cbfc72"
-  "#copying-text-from-a-card":
-    "5d35743894a1d425"
-  "#sharing-a-card":
-    "763d878c61598082"
-  "#merge-cards":
-    "59de266b96e346e0"
-  "#critique-a-plan":
-    "b0dd380476e9a04a"
-  "#things-only-you-can-do":
-    "ad10259ea803e191"
-  "#past-cards":
-    "db44c21a731ab8a2"
 title: Cartões e decisões
 description: Como o seu imediato e a sua tripulação trazem respostas e decisões para você em cartões, e como respondê-los.
 ---
@@ -61,8 +16,10 @@ Entre cartões do mesmo tipo, os de tarefas mais urgentes vêm primeiro, depois 
 - **Mostrar o próximo cartão**: ⇧⌘] (Ctrl+Shift+] no Linux e no Windows).
 - **Mostrar o cartão anterior**: ⇧⌘[ (Ctrl+Shift+[ no Linux e no Windows).
 
-Para encontrar um cartão diretamente, abra a busca de comandos com ⌘K (Ctrl+K no Linux e no Windows) e digite parte do título, do projeto ou da chave da tarefa.
+Para encontrar um cartão diretamente, abra a busca de comandos com ⌘K (Ctrl+K no Linux e no Windows) e digite algumas palavras do título, do título da tarefa, do projeto ou da chave da tarefa; elas não precisam ser exatas, então “disconnecting” encontra um cartão sobre “disconnect”.
+Os cartões que têm mais das suas palavras aparecem primeiro, depois os que têm menos.
 Selecione o cartão em **Cartões** e pressione Enter para trazê-lo à frente, mesmo se você o deixou de lado ou se o foco do projeto o mantém oculto.
+Uma pergunta dentro do cartão de uma automação traz esse cartão para a frente, e um cartão que espera fora da pilha diz quando volta.
 Escolha **Ir para um cartão** na busca de comandos para listar todos os cartões abertos sem digitar um filtro.
 
 Uma tarefa com um cartão esperando por você aparece em Aguardando você, em Tarefas.
@@ -82,6 +39,7 @@ Aponte para um projeto, ou chegue a ele com Tab, para ver o resumo; clicar nele 
 ## A lista {#the-list}
 
 Para ver todos os cartões em espera de uma vez, pressione **Lista** no seletor de visualizações à esquerda dos números dos cartões, ou ⇧⌘U (Ctrl+Shift+U no Linux e no Windows).
+Você também pode pedir ao seu imediato para alternar entre a lista e a pilha.
 O seletor tem três partes, **Lista**, **Pilha** e **Conversa**, e destaca a visualização que você vê; ⌥⌘← e ⌥⌘→ mostram a visualização à esquerda ou à direita dela.
 Em repouso, ele mostra só a visualização em que você está; as outras duas aparecem quando o ponteiro ou o teclado chega até ele.
 Cada cartão vira uma linha, na mesma ordem da pilha, com o tipo, a chave da tarefa, o título e quando chegou; um ponto azul marca um cartão que você ainda não leu, e um ponto laranja marca um cujo tripulante está trabalhando agora (substituindo o ponto azul enquanto o título continua claro e em negrito).
@@ -166,6 +124,11 @@ Quando suas palavras na conversa decidem o que um cartão de decisão pergunta, 
 As opções do cartão somem, e ele fica na sua frente marcado como "Resolvido pela sua resposta", com o que foi decidido e um único **Fechar**.
 Suas palavras ficam como a resposta do cartão, então a mesma pergunta não é feita de novo.
 
+Quando suas palavras na conversa pedem para ver um cartão de novo mais tarde, como daqui a duas horas, amanhã de manhã ou quando outro trabalho terminar, o autor pode adiar o cartão até lá.
+O cartão sai de Aguardando você, e o mesmo cartão volta sozinho nesse momento com as opções dele.
+Suas escolhas e o que você digitou voltam com ele.
+Se você já o tinha visto, ele fica na sua frente marcado como "Adiado pela sua resposta até 16:30", ou o que o traz de volta, com um único **Fechar**.
+
 ## Apontar para uma parte de um cartão {#pointing-at-part-of-a-card}
 
 Para dizer de qual parte de um cartão as suas palavras falam, aponte para ela.
@@ -218,8 +181,11 @@ Em uma decisão, o trabalho que aguarda essa decisão continua parado até você
 - **Deixar o cartão de lado**: ⇧⌘M (Ctrl+Shift+M no Linux e no Windows).
 - **Deixar todos os cartões de lado ou trazê-los de volta**: ⌥⇧⌘M (Ctrl+Alt+Shift+M no Linux e no Windows).
 
+Com um projeto em foco, **Deixar todos os cartões de lado ou trazê-los de volta** traz de volta só os cartões desse projeto e os do seu imediato; escolha **Todos os projetos** para trazer de volta todos os cartões deixados de lado.
+
 Para trazer um cartão de volta, clique na tarefa dele em Tarefas.
 Seu imediato só deixa um cartão de lado quando você pede, e pode trazer de volta um cartão ou todos.
+Você pode citar o cartão com suas próprias palavras, até um cartão fechado, que volta só para leitura; quando suas palavras servem para mais de um cartão, ele pergunta qual você quer dizer.
 Um cartão mostrado dentro do cartão de uma automação se move junto com esse cartão.
 
 ## Maximizar um cartão {#maximizing-a-card}
@@ -237,6 +203,7 @@ Cada motivo pelo qual você quer encerrar ou tirar um cartão da frente tem um c
 - **Resolvido em outro lugar**: escreva onde foi resolvido e pressione **Recusar**. O cartão fecha e o autor lê esse trabalho e segue a partir dele sem refazê-lo nem desfazê-lo.
 - **Não se aplica mais**: escreva o motivo e pressione **Recusar**. O cartão fecha e o autor descarta a pergunta.
 - **Ainda não**: pressione **Deixar de lado**. O cartão se esconde e o trabalho continua esperando por você.
+- **Mais tarde**: na conversa, diga quando quer ver o cartão de novo. O autor o adia, e ele volta sozinho nesse momento.
 - **Conversar sobre isso**: escreva sua mensagem e pressione **Chat**. O cartão continua aberto enquanto o autor responde, revisa ou retira.
 - **Visto e resolvido**: pressione **Fechar** em um cartão encerrado ou **Entendi** em uma nota. O cartão sai da tela e o registro não muda.
 
@@ -307,7 +274,8 @@ Um PDF, uma gravação, uma imagem ou um som também tem **Ver**, que abre o arq
 Um arquivo da mudança vem da versão oferecida, e a linha diz quando um arquivo foi feito a partir de uma versão anterior.
 
 **Os botões.**
-**Mesclar a solicitação de pull** mescla a mudança, **Revisar com cuidado** pede antes uma revisão independente, e **Descartar** abandona o trabalho.
+**Mesclar a solicitação de pull** mescla a mudança, **Revisar com cuidado** pede antes uma revisão independente, e **Descartar** pede confirmação antes de encerrar a tarefa sem mesclar as alterações.
+Seu trabalho fica salvo.
 **Revisar com cuidado** também aparece em um projeto que mescla sozinho quando o tripulante, seguindo uma das suas diretrizes, deixa essa mesclagem com você.
 Quando o servidor do projeto ainda precisa da revisão de uma pessoa, o botão diz **Mesclar quando for aprovada**: seu clique fica guardado, a tarefa espera pelos revisores indicados, e a mudança é mesclada assim que eles aprovam. Se o GitHub deixa sua conta conectada mesclar sem a revisão, o botão continua **Mesclar a solicitação de pull**, a linha **Aprovação** diz que sua conta pode mesclar sem ela, e seu clique mescla na hora.
 Quando as mesclagens de um projeto precisam de revisão, a solicitação de pull abre como um rascunho, e o botão diz **Enviar para revisão**: seu clique a marca como pronta para quem o cartão nomeia, ou o cartão diz quem pode aprovar quando o serviço não chama ninguém, e a mudança é mesclada quando aprovada.
@@ -321,8 +289,10 @@ Indicar alguém em uma resposta solicita a revisão dessa pessoa, mas não marca
 
 Um cartão de plano pronto para aprovar tem um botão **Criticar** à esquerda do botão principal.
 Aperte para que um revisor independente leia o plano antes de você aprovar: ele lê o cartão, suas palavras e o relatório do planejador, nunca a conversa do planejador, e vê se a direção e a forma do plano estão certas.
-Nada é aprovado nem fechado, e o cartão continua aberto com uma linha de crítica que diz qual modelo está lendo.
-Quando a crítica termina, a linha conta os apontamentos por gravidade, e o planejador revisa o mesmo cartão: muda o plano onde concorda, pergunta a você onde só sua escolha decide e recolhe os apontamentos no cartão.
+Nada é aprovado nem fechado.
+O cartão sai da sua pilha na hora e o próximo aparece; a conversa dele e o feed dizem que a crítica começou, e a linha do planejador diz qual modelo está lendo o plano.
+O cartão volta quando a crítica chega e o planejador já respondeu a ela, ou na hora se a crítica não pôde rodar; mesmo assim você pode abri-lo antes pela linha ou pelo registro da tarefa, pela busca de comandos, por um telefone, numa chamada ou pedindo ao imediato, e aprovar.
+Uma linha de crítica no fim do cartão, logo acima dos botões, diz como está a crítica: conta os apontamentos por gravidade, e o planejador revisa o mesmo cartão: muda o plano onde concorda, pergunta a você onde só sua escolha decide e recolhe os apontamentos no cartão.
 Depois que o plano muda, o botão passa a ser **Criticar de novo**.
 Decidir automaticamente e deslizar nunca apertam esse botão.
 
@@ -359,7 +329,12 @@ Uma etapa que precisa de permissões de administrador, como reconstruir o sistem
 Na janela do Infinitary em um computador que a etapa indica, **Executar no Terminal** abre o comando no seu próprio terminal lá.
 Seu terminal mostra o comando de novo e só o executa quando você pressiona Return; fechar a janela não executa nada.
 Como terminou volta para a conversa do cartão com o final da saída, e uma etapa concluída pelo sucesso do comando se conclui sozinha.
-Em uma janela em outro computador, ou no seu celular, o cartão diz onde tocar em **Executar no Terminal**.
+Se a etapa indicar o Mac ou o computador Linux do seu imediato, você também pode escolher **Executar via SSH** na janela de outro computador.
+Confira o computador, a conta e o comando, digite a senha de administrador se necessário e escolha **Executar comando**.
+Só o sudo recebe essa senha, não o comando nem seu imediato.
+O cartão fica sabendo se o comando deu certo, mas não recebe a saída dele.
+Você precisa de uma chave SSH que permita iniciar sessão a partir deste computador e do Login Remoto no Mac ou de um servidor SSH no Linux.
+Se o computador de destino usa Windows, se você estiver no celular ou se não tiver SSH, escolha **Copiar** e execute o comando por conta própria.
 Se você executou o comando por conta própria, escolha **Executei por conta própria** no cartão, em qualquer janela ou no seu celular, e a etapa é concluída pela sua palavra.
 Quando um tripulante precisa de uma etapa assim antes de qualquer aprovação, como um relatório do disco que só um administrador pode executar, o cartão próprio da etapa aparece na hora, e o cartão do tripulante diz que ele já está à vista.
 

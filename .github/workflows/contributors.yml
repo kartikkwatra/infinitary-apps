@@ -108,6 +108,9 @@ jobs:
       project_mac_runner: macos-15
       confirm_in_group: true
       confirm_lanes_in_group: true
+      # As in the batch, a pi.dev drift warns rather than failing a change
+      # that did not cause it; the alpha still gates on the probe.
+      live_catalog: warn
 
   # Each edited journey file three rounds and then by itself (the run-alone
   # pass) on hosted Ubuntu, and once on GitHub's Mac, with base naming the

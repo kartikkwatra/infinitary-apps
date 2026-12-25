@@ -241,7 +241,9 @@ export const PERSON_HERE_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Core
  * process (docs/view.md, "Joining by its address"), and a reset's undoing
  * and a reset asked by a computer that controls this one, which each only
  * follow the system's own confirmation (docs/reset.md), and setting up an
- * approving device confirmed on such a computer (docs/secrets.md). The desktop adapter
+ * approving device confirmed on such a computer (docs/secrets.md), a Copy
+ * value the window beside a command writes (`window-secret-copy.md`), and an
+ * SSH run’s grant and receipt (docs/required-actions.md). The desktop adapter
  * serves the page none of them (`src/main/ipc/index.ts`), and
  * `infinitary-axi` reaches none (`commandReaches`).
  */
@@ -250,7 +252,9 @@ export const PROGRAM_ONLY_CHANNELS: ReadonlySet<CoreInvokeChannel> = new Set<Cor
   "inf:app:reset-prepare",
   "inf:secrets:paired-copy",
   "inf:home-reset:start",
+  "inf:admin-step:home",
   "inf:secrets:enroll-confirm",
+  "inf:own-window:secret-copy",
 ]);
 
 /**
@@ -455,7 +459,8 @@ export const pushContract = {
   "inf:composer:lend-ask": { payload: lendAskSchema, surface: "host" },
   // The overlay went: the message it was lent comes back, taken only while the window's box is as it lent it.
   "inf:composer:hand-back": { payload: lentDraftSchema, surface: "host" },
-  // The overlay went with words no window lent for: a window with an empty box takes them (`inf:composer:take-kept`).
+  // Words are kept - the overlay went with words no window lent for, or a window typed in as they came
+  // gave them back: a window with an empty box takes them (`inf:composer:take-kept`).
   "inf:composer:kept": { payload: z.object({}), surface: "host" },
   // The window filled the screen or stopped filling it.
   "inf:window:state": { payload: windowStateSchema, surface: "host" },

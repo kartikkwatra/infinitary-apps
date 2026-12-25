@@ -1,3 +1,4 @@
+import { liveGates } from "../tasks/taskHolds";
 /**
  * A background job's wakes: one running past its bound, its exit, a turn
  * that ended while it ran, a timed wait that came due, and a heavy run that
@@ -7,7 +8,7 @@
  * kind's words, are in `wakes.ts`.
  */
 
-import { LOAD_COMMAND } from "@shared/load";
+import { LOAD_COMMAND, type LoadRun } from "@shared/load";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { JOB_ID } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
@@ -67,7 +68,7 @@ export type JobFacts =
        * The task's oldest background job, still running when the wait ended
        * (INF-1244): its command, already capped, and how long it has run.
        */
-      job?: { command: string; runMs: number; jobId?: string };
+      job?: { command: string; runMs: number; jobId?: string; waiting?: RunWaitFacts };
     }
   | {
       /**
@@ -80,6 +81,8 @@ export type JobFacts =
       runMs: number;
       /** How long a job counts as the task moving (`JOB_BOUND_MS`). */
       boundMs: number;
+      /** The heavy run the job wraps has not left its line (#516). */
+      waiting?: RunWaitFacts;
     }
   | {
       /** A background job finished (R2): its owner's next wake or turn. */
@@ -99,13 +102,58 @@ export type JobFacts =
     };
 
 export type RunningJob = { jobId: string; command: string; startedAt: number };
-export type BoundJob = RunningJob & { lineState?: "waiting" | "running" };
+/** Where and why a task's heavy run waits in its computer's line (`LoadRun`). */
+export type RunWait = {
+  /** The computer whose line it is, as the first mate names it. */
+  computer: string;
+  ahead: number;
+  reason?: LoadRun["reason"];
+  /** Its line holds it for the disk holding its task's work (`diskFreeBytes`). */
+  disk?: true;
+};
+export type BoundJob = RunningJob & {
+  lineState?: "waiting" | "running";
+  /** Present while `lineState` is waiting. */
+  waits?: RunWait;
+};
+/** A job as its crewmate's words name it, with its heavy run's wait while that run waits. */
+export type CrewJob = RunningJob & { waiting?: RunWait & { since: number } };
+/** A waiting run's facts in a wake: how long it has waited, read on the line's own clock. */
+export type RunWaitFacts = RunWait & { waitedMs: number };
 
-export function oldestBoundJob(
+/**
+ * The job a crewmate hears about: its oldest shell or client job, whose id
+ * and command it knows. While the heavy run that job declared still waits in
+ * its line, the job runs but its program has not started, so the words carry
+ * the run's wait (#516). A line run with no shell or client job is named by
+ * no crewmate words, as before.
+ */
+export function crewJob(
+  shell: RunningJob | undefined,
+  line: BoundJob | undefined,
+): CrewJob | undefined {
+  if (!shell) return undefined;
+  return line?.lineState === "waiting" && line.waits
+    ? { ...shell, waiting: { ...line.waits, since: line.startedAt } }
+    : shell;
+}
+
+function runWaitFacts(job: CrewJob, now: number): { waiting?: RunWaitFacts } {
+  if (!job.waiting) return {};
+  const { since, ...wait } = job.waiting;
+  return { waiting: { ...wait, waitedMs: Math.max(0, now - since) } };
+}
+
+/**
+ * The job a task's bound counts: its heavy run in a line when it has one,
+ * since the shell or client job that declared the run wraps it and is older,
+ * and otherwise its oldest shell job (docs/report-sort.md).
+ */
+export function boundJob(
   shell: RunningJob | undefined,
   line: BoundJob | undefined,
 ): BoundJob | undefined {
-  return line && (!shell || line.startedAt < shell.startedAt) ? line : shell;
+  return line ?? shell;
 }
 
 /**
@@ -114,7 +162,7 @@ export function oldestBoundJob(
  */
 export function timedWaitOver(
   gate: TaskGate,
-  job?: RunningJob,
+  job?: CrewJob,
   now?: number,
   event?: string,
 ): TypedWake {
@@ -129,6 +177,7 @@ export function timedWaitOver(
               command: capWithOverflow(job.command, "timed-wait-command"),
               runMs: now - job.startedAt,
               jobId: job.jobId,
+              ...runWaitFacts(job, now),
             },
           }
         : {}),
@@ -154,16 +203,15 @@ export function jobBoundOnce(job: Pick<BoundJob, "jobId" | "startedAt" | "lineSt
  * backstop.
  */
 export function checkBackPastBound(
-  record: Pick<TaskRecord, "gate" | "delivery">,
+  record: Pick<TaskRecord, "gate" | "delivery" | "status">,
   running: boolean,
   now: number,
   boundMs: number,
 ): boolean {
   const back = record.delivery?.checkBack;
   return (
-    record.gate?.kind === "at-time" &&
     back !== undefined &&
-    record.gate.until === back.until &&
+    liveGates(record).continuation?.until === back.until &&
     !running &&
     now - back.at >= boundMs &&
     back.until > now
@@ -225,10 +273,35 @@ export function unnamedBackgroundWork(computer?: string): string {
  * id, whether its client's own for a named task or a host-internal key the
  * crewmate never saw for unnamed work.
  */
-function jobWords(job: { command: string; runMs: number; jobId?: string }): string {
+function jobWords(job: {
+  command: string;
+  runMs: number;
+  jobId?: string;
+  waiting?: RunWaitFacts;
+}): string {
   const id = job.jobId && JOB_ID.test(job.jobId) ? `${job.jobId} ` : "";
+  if (job.waiting) {
+    const { waitedMs, computer, ahead } = job.waiting;
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    return `background job ${id}has not started yet: its heavy run "${job.command}" has waited ${formatDurationShort(waitedMs)} in ${computer}'s heavy-run line, with ${ahead === 0 ? "no" : ahead} run${ahead === 1 ? "" : "s"} ahead, and starts once ${startsOnce(job.waiting)}.`;
+  }
   // i18n-exempt: a wake served to the crewmate's model, never shown to a person
   return `background job ${id}is still running after ${formatDurationShort(job.runMs)}: "${job.command}".`;
+}
+
+/** What a waiting run's line waits for, by the reason its line gave (`LoadRun.reason`). */
+function startsOnce(wait: RunWait): string {
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.disk) return "the disk holding its work has free space again";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.reason === "pressure") return "the computer's memory pressure eases";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.reason === "unavailable") return "the computer's readings come back";
+  if (wait.reason === "capacity")
+    // i18n-exempt: words served to the crewmate's model, never shown to a person
+    return "the computer has room for the processors and memory it declared";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  return "the runs ahead of it have started";
 }
 
 /**
@@ -251,13 +324,15 @@ export function checkBackAskOnce(job: { jobId: string; startedAt: number }): str
 }
 
 /** The one ask for a check-back time while a job runs (INF-1244). */
-export function checkBackAsk(
-  job: { jobId: string; command: string; startedAt: number },
-  now: number,
-  boundMs: number,
-): TypedWake {
+export function checkBackAsk(job: CrewJob, now: number, boundMs: number): TypedWake {
   return {
-    facts: { kind: "check-back-ask", command: job.command, runMs: now - job.startedAt, boundMs },
+    facts: {
+      kind: "check-back-ask",
+      command: job.command,
+      runMs: now - job.startedAt,
+      boundMs,
+      ...runWaitFacts(job, now),
+    },
     once: checkBackAskOnce(job),
   };
 }
@@ -314,11 +389,13 @@ export const JOB_WORDS: KindWords<JobFacts> = {
   "check-back-bound": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited ${Math.round((facts.setMs / 3_600_000) * 10) / 10} hours on its crewmate's own check-back, with nothing of its running: "${facts.waitingFor}", due in ${formatDurationShort(facts.dueMs)}. It no longer counts as the task moving, so the idle ladder now watches the task.`,
   "timed-wait-over": (facts) =>
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     facts.event !== undefined
       ? `The event this task was waiting for came${facts.reason ? ` (${facts.reason})` : ""}:\n${facts.event}\nCarry on from where you stopped.`
-      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.` : ""} Carry on from where you stopped.`,
+      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} ${facts.job.waiting ? `If you no longer need it, ${stopWords(facts.job.jobId)}; otherwise report again with check_back for your next look.` : `Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.`}` : ""} Carry on from where you stopped.`,
   "check-back-ask": (facts) =>
-    `Your turn ended while your ${jobWords(facts)} Nothing tells you if it stalls until it ends or runs for ${formatDurationShort(facts.boundMs)}. Report again with check_back: how many minutes until you look at it again, and what you wait for. The app wakes you then with the job's facts. If you are not waiting on it, say so in that report.`,
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    `Your turn ended while your ${jobWords(facts)} ${facts.waiting ? "Nothing tells you when it starts." : `Nothing tells you if it stalls until it ends or runs for ${formatDurationShort(facts.boundMs)}.`} Report again with check_back: how many minutes until you look at it again, and what you wait for. The app wakes you then with the job's facts. If you are not waiting on it, say so in that report.`,
   "job-exit": (facts) => renderJobExit(facts),
   "heavy-run-quiet": (facts) => renderQuietRun(facts),
   "crew-memory": (facts) => renderCrewMemory(facts),

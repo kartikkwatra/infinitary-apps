@@ -1,29 +1,4 @@
 ---
-source:
-  start:
-    "97a4321c6dc93ec5"
-  "#a-tasks-own-browser":
-    "3ee678d55900e96f"
-  "#how-it-finds-pages":
-    "07592330cd06580f"
-  "#watch-it-work":
-    "5c437ad4a0b07294"
-  "#take-control":
-    "80e0d46038b47f19"
-  "#point-at-a-place-on-the-page":
-    "510b7d8da72dba9b"
-  "#when-a-page-needs-you":
-    "00899ce5117f2c30"
-  "#signed-in-sites":
-    "bdf09ef89570d32c"
-  "#private-sites":
-    "06be0830f254c7a1"
-  "#purchases-and-bookings-are-yours":
-    "9ddf67213f52de9a"
-  "#files-and-downloads":
-    "e5a532ba7dfc59d5"
-  "#on-your-other-computers":
-    "3c5b77fe6edff70f"
 title: 船員的瀏覽器
 description: 船員可以為自己的任務在專屬的瀏覽器中打開網站。你可以觀看它工作、在網頁需要你時接手控制，並決定之後的任務可以使用你的哪些登入。
 ---
@@ -115,6 +90,7 @@ Antigravity 上的船員用它們自己的搜尋工具搜尋。
 - 如果網站無法透過 https 連線，或連結指向未加密的 http，網址列下方的提示行會提供 **透過 http 開啟**；點按後，在你交還控制權之前都可以透過 http 開啟該網站，期間網址列顯示 **不安全**，而船員仍然只透過 https 開啟網站。
 - 要求使用你的相機、麥克風、剪貼簿或通知的網頁，會在網頁上方的一行詢問你，並提供「**允許一次**」和「**暫時不要**」，而交還控制會收回你允許的權限；
 - 要求選擇檔案的網頁，會為你打開 Infinitary 自己的檔案選擇器。
+  如果網頁在大副的電腦上開啟，請在你正在使用的電腦上選擇檔案。
 
 你交還之後，船員會重新查看網頁。
 它不會讀取你在網頁欄位中輸入的內容：那些欄位會顯示為已填寫，但文字是隱藏的。

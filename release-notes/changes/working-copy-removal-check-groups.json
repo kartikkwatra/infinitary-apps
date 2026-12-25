@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "working-copy-removal-check-groups",
+      "reason": "Only a test changes: the working copy removal check runs its same cases in smaller groups, each its own test with its own time limit, and reads each copy once instead of twice; nothing a person sees changes."
+    }
+  ]
+}

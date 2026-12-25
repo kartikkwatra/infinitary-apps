@@ -5,19 +5,23 @@ import type { SessionFileLook, SessionFileRead } from "./sessionReader";
 
 /**
  * SQLite databases, and the transcripts they index, on a thread of their
- * own, for a store whose disk work the main thread must never wait on: the
- * completion journal (`SessionCompletionStore`), which reads a crewmate's
- * transcript as it grows and commits what it found. Each read and each
- * commit waits for the disk, and on a busy disk those waits held the whole
- * app (the alpha.205 freeze record).
+ * own, for disk work the main thread must never wait on: the completion
+ * journal (`SessionCompletionStore`), which reads a crewmate's transcript as
+ * it grows and commits what it found, and the folding of the record's
+ * write-ahead log (`foldLogOffThread`). Each waits for the disk, and on a
+ * busy disk those waits held the whole app (the alpha.205 freeze record).
  *
  * - One thread runs every database's work and every read, one ask at a
  *   time, in the order asked, so a write asked before another is kept
  *   before it, and a follower's read and write run in its scan's order.
  * - A write is one transaction: all its statements are kept, or none.
  * - The thread holds nothing a lost thread would need: a database it had
- *   open is gone with it, and its owner opens it again; a read opens and
- *   closes its file within the ask.
+ *   open is gone with it, and its owner opens it again; a read and a fold
+ *   open and close their file within the ask.
+ * - A database the main thread also has open is safe here only because both
+ *   threads load the one SQLite library file: two copies of SQLite in one
+ *   process would drop each other's file locks
+ *   (https://www.sqlite.org/howtocorrupt.html, section 2.2.1).
  * - An ask keeps its process alive until it is answered, as a pending file
  *   write would, and an idle thread, open databases and all, keeps none
  *   alive: a plain Node process that used it ends on its own once its last
@@ -43,12 +47,28 @@ export type SqliteThread = {
   read: SessionFileLook;
 };
 
+/** The one ask of the thread for a database another thread writes (`foldLogOffThread`, `StandbyLogs`). */
+export type LogFolding = {
+  /**
+   * Folds a database's write-ahead log back into its file once the log is at
+   * least `from` frames long, and answers the log as it then stands. A commit
+   * made meanwhile stays in the log, and waits only while the fold flushes
+   * the log, the one file both write: 10 to 20 ms for 1,000 frames on a busy
+   * Mac, where the whole fold took 50 to 200.
+   */
+  foldLog(path: string, from: number): Promise<FoldedLog>;
+};
+
+/** A write-ahead log's length in frames, and how many of them, from its first, are in the database's file. */
+export type FoldedLog = { frames: number; folded: number };
+
 type Ask =
   | { kind: "open"; path: string; setup: string }
   | { kind: "all"; handle: number; sql: string; params: readonly SqliteValue[] }
   | { kind: "write"; handle: number; statements: readonly SqliteStatement[] }
   | { kind: "close"; handle: number }
-  | { kind: "read"; path: string; from: number; max: number };
+  | { kind: "read"; path: string; from: number; max: number }
+  | { kind: "foldLog"; path: string; from: number };
 
 type Answer = { id: number; value?: unknown; error?: string };
 
@@ -124,6 +144,19 @@ function answer(ask) {
         fs.closeSync(fd);
       }
     }
+    case "foldLog": {
+      const db = new Database(ask.path, { fileMustExist: true });
+      try {
+        const checkpoint = (mode) => {
+          const [{ log, checkpointed }] = db.pragma("wal_checkpoint(" + mode + ")");
+          return { frames: log, folded: checkpointed };
+        };
+        const now = checkpoint("NOOP");
+        return now.frames < ask.from || now.folded === now.frames ? now : checkpoint("PASSIVE");
+      } finally {
+        db.close();
+      }
+    }
   }
   throw new Error("no such ask: " + ask.kind);
 }
@@ -143,12 +176,12 @@ parentPort.on("message", ({ id, ask }) => {
  * app.asar, which a thread's `require` cannot load a native module from, so
  * the thread takes the unpacked copy the package ships beside it.
  */
-function sqliteEntry(): string {
+export function sqliteEntry(): string {
   const resolved = createRequire(import.meta.url).resolve("better-sqlite3");
   return unpackedAsarPath(resolved) ?? resolved;
 }
 
-class SqliteWorker implements SqliteThread {
+class SqliteWorker implements SqliteThread, LogFolding {
   private worker: Worker | undefined;
   private id = 0;
   private readonly waiting = new Map<
@@ -175,6 +208,10 @@ class SqliteWorker implements SqliteThread {
   async read(path: string, from: number, max: number): Promise<SessionFileRead | undefined> {
     const read = (await this.ask({ kind: "read", path, from, max })) as SessionFileRead | null;
     return read ?? undefined;
+  }
+
+  foldLog(path: string, from: number): Promise<FoldedLog> {
+    return this.ask({ kind: "foldLog", path, from }) as Promise<FoldedLog>;
   }
 
   private ask(ask: Ask): Promise<unknown> {
@@ -220,7 +257,7 @@ class SqliteWorker implements SqliteThread {
 let shared: SqliteWorker | undefined;
 
 /** The process's one database thread, started at its first ask. */
-export function sqliteThread(): SqliteThread {
+export function sqliteThread(): SqliteThread & LogFolding {
   shared ??= new SqliteWorker();
   return shared;
 }

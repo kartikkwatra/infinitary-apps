@@ -20,6 +20,11 @@ import {
   CREW_LABELS,
   DEVICE_ADDS_BY_ADDRESS,
   DEVICE_SAVED_NAMES,
+  DISCORD_INTEGRATION,
+  DISCORD_UNREAD,
+  FORGE_ACCOUNT_ADDRESS,
+  FORGE_ACCOUNTS,
+  FORGE_ACCOUNTS_UNREAD,
   FORGE_COMMIT_IDENTITY,
   GOOGLE_ACCOUNTS,
   GOOGLE_ACCOUNTS_UNREAD,
@@ -27,12 +32,15 @@ import {
   INTEGRATION_RUNS_AT,
   INTEGRATION_USE_ON,
   INTEGRATION_USE_ON_FIELDS,
+  LOAD_SCHEDULER,
   MCP_COMMAND_EDIT,
   MCP_OWN_APP_TOKEN_HOST,
   OWN_COLOR_THEMES,
   PACKAGE_INSTALL_ORDER,
+  PACKAGE_INSTALL_ORDER_FIELDS,
   PACKAGE_KEPT_COPY,
   PHONE_TAILSCALE,
+  PRIVATE_DETAILS_SHOWN,
   REMOTE_ALLOW_LIST,
   SETTINGS_CURRENT,
   SIDE_BY_SIDE_VIEWS,
@@ -115,6 +123,8 @@ export function unnumberedFor(hello: ViewHello, name: FoldedInto16): Unnumbered 
 export function unreadLook(hello: ViewHello): string[] {
   return [
     ...(listsChange(hello.changes, FORGE_COMMIT_IDENTITY) ? [] : ["commitIdentity"]),
+    ...(listsChange(hello.changes, FORGE_ACCOUNTS) ? [] : [FORGE_ACCOUNTS_UNREAD]),
+    ...(listsChange(hello.changes, FORGE_ACCOUNT_ADDRESS) ? [] : ["accountAddress"]),
     ...(viewHas(hello, "language-choice") ? [] : ["language"]),
     ...(viewHas(hello, "font-choice") ? [] : ["fonts"]),
     ...(listsChange(hello.changes, AMBIENT_MUSIC) ? [] : ["ambientMusic", "ambientVolume"]),
@@ -126,6 +136,7 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, CREW_LABELS) ? [] : ["crewLabels"]),
     ...(listsChange(hello.changes, CARD_VIEW) ? [] : ["cardView"]),
     ...(listsChange(hello.changes, SIDE_BY_SIDE_VIEWS) ? [] : ["sideBySideViews"]),
+    ...(listsChange(hello.changes, PRIVATE_DETAILS_SHOWN) ? [] : ["privateDetailsShown"]),
     ...(listsChange(hello.changes, SMALLER_SIZES) ? [] : [SIZES_BELOW_100]),
     ...(listsChange(hello.changes, COLOR_THEME) ? [] : ["colorTheme"]),
     ...(listsChange(hello.changes, OWN_COLOR_THEMES) ? [] : ["ownColorThemes"]),
@@ -150,6 +161,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, COMPUTER_RESTARTING) ? [] : ["restarting"]),
     // A computer's awake line, which an older view's strict device list and own names cannot read.
     ...(listsChange(hello.changes, COMPUTER_AWAKE) ? [] : ["awake"]),
+    // A computer's scheduler switch, which an older view's strict device list and own names cannot read.
+    ...(listsChange(hello.changes, LOAD_SCHEDULER) ? [] : ["scheduler"]),
     // A work service that could not join its home, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, WORK_JOINS_HOME) ? [] : ["joinFailed"]),
     // A device's own name under the one the person chose, which an older view's strict device list cannot read.
@@ -162,8 +175,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, DEVICE_ABILITIES_CHANGE) ? [] : ["abilities"]),
     // A computer on its system package, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, SYSTEM_PACKAGE_HELLO) ? [] : ["systemPackage"]),
-    // A computer's package install order and its line, which an older view's strict device list cannot read.
-    ...(listsChange(hello.changes, PACKAGE_INSTALL_ORDER) ? [] : ["packageOrder", "packageLine"]),
+    // A computer's package install order, its line by hand and that line's Ubuntu guess, which an older view's strict device list cannot read.
+    ...(listsChange(hello.changes, PACKAGE_INSTALL_ORDER) ? [] : PACKAGE_INSTALL_ORDER_FIELDS),
     ...(listsChange(hello.changes, MCP_COMMAND_EDIT) ? [] : ["runsRevision"]),
     // Where an MCP server's row runs, which an older view's strict integrations view cannot read.
     ...(listsChange(hello.changes, INTEGRATION_RUNS_AT) ? [] : ["runsAt"]),
@@ -177,6 +190,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, MCP_OWN_APP_TOKEN_HOST) ? [] : ["signInTokenHost"]),
     // X's credits line, which an older view's strict integrations view cannot read.
     ...(listsChange(hello.changes, X_INTEGRATION) ? [] : ["outOfCredits"]),
+    // Discord's rows and chip, a kind an older view's strict integrations view cannot read.
+    ...(listsChange(hello.changes, DISCORD_INTEGRATION) ? [] : [DISCORD_UNREAD]),
     // An Android phone's system word, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, ANDROID_SYSTEM) ? [] : ["androidSystem"]),
     // A switch's policy reason, which an older view's strict device list cannot read.

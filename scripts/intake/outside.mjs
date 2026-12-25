@@ -2,7 +2,7 @@
  * Who counts as an outside account: not automation, and without write or admin permission on the
  * project. Intake's list (owed-items.mjs) and the stable release card's contributor row
  * (scripts/release-card.ts) share the bot test and the write permissions; intake's writer test also
- * requires an owner, member or collaborator association, while the card judges by permission alone.
+ * requires an owner, member, collaborator or contributor association, while the card judges by permission alone.
  */
 
 /** The collaborator permission answers that can write; GitHub's `permission` field folds maintain into write and triage into read. */

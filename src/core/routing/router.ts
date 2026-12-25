@@ -1,8 +1,15 @@
-import { findNamedOffering, offeringKey, type Slot, slotSchema } from "@shared/modelSlots";
+import {
+  findNamedOffering,
+  offeringKey,
+  type ReasoningChoice,
+  type Slot,
+  slotSchema,
+} from "@shared/modelSlots";
 import { providerFencesReaders } from "@shared/providers";
 import {
   type CatalogModelView,
   type IntelligenceBucket,
+  type QuotaProviderView,
   SLOTS,
   servedModelKey,
   servedProviderOf,
@@ -159,8 +166,8 @@ export type RouteOptions = {
   /**
    * Reviewer placement (delivery rigor phase 3, Q5): the Pi provider
    * that served the builder, which the ladder prefers away from at the
-   * same tier. Recorded as rule R9; the tier still comes from the
-   * shape's own row.
+   * same tier. Recorded as rule R9, unless the shape names a model (R0);
+   * the tier still comes from the shape's own row.
    */
   avoidProvider?: string;
   /**
@@ -216,6 +223,12 @@ export class Router {
   constructor(
     private readonly options: {
       quota: QuotaService;
+      /**
+       * Lays each of this Mac's held accounts at no room over its reading: a
+       * refusal holds the account at once, and the reading that shows it
+       * lands only with the next allowance request.
+       */
+      layHeld?: (rows: readonly QuotaProviderView[]) => QuotaProviderView[];
       placedWork?: PlacedWorkScores;
       settings: SettingsStore;
       decisions: DecisionStore;
@@ -269,15 +282,28 @@ export class Router {
 
   /** Read and score history apart from the window before the synchronous policy runs. */
   async prepare(options: RouteOptions = {}): Promise<PreparedRouteOptions> {
-    const rows = options.pool
-      ? (options.pool.readings ?? [])
-      : (this.options.quota.latest()?.providers ?? []);
+    const rows = options.pool ? (options.pool.readings ?? []) : this.homeReadings();
     const placed = await this.options.placedWork?.prepare(rows, Date.now(), options.pool?.deviceId);
     return { ...options, placed: placed ?? { work: [], samples: [], charges: {}, readings: rows } };
   }
 
+  private homeReadings(): QuotaProviderView[] {
+    const rows = this.options.quota.latest()?.providers ?? [];
+    return this.options.layHeld?.(rows) ?? rows;
+  }
+
   reasoningChoice(ref: PiModelRef, slot: Slot) {
     return this.options.slots?.reasoningChoice(ref, slot);
+  }
+
+  /** Whether that choice is Persistent (`ModelSlots.persistentChoice`). */
+  persistentChoice(ref: PiModelRef, slot: Slot): boolean {
+    return this.options.slots?.persistentChoice(ref, slot) === true;
+  }
+
+  /** The reasoning a session on `ref` asked for `requested` opens at (`ModelSlots.servedReasoning`). */
+  servedReasoning(ref: PiModelRef, requested: ReasoningChoice, quick: boolean) {
+    return this.options.slots?.servedReasoning(ref, requested, quick);
   }
 
   /**
@@ -443,8 +469,7 @@ export class Router {
             crewAccount(servedProviderOf(model.provider), model.id, placed, options.taskId)
         : undefined;
     const readings =
-      options.placed?.readings ??
-      (pool ? (pool.readings ?? []) : (this.options.quota.latest()?.providers ?? []));
+      options.placed?.readings ?? (pool ? (pool.readings ?? []) : this.homeReadings());
     const catalog =
       this.options.placedWork?.catalog(
         rawCatalog,
@@ -584,12 +609,15 @@ export class Router {
     // The shape and the rule lead the record (S2): what the work was taken
     // to be is why this slot was asked for, so a routing decision reads
     // top to bottom without a second table. Reviewer placement (R9) is
-    // recorded as the rule and names the tier row it rode on.
-    const rule: RuleId = options.avoidProvider ? "R9" : tier.rule;
+    // recorded as the rule and names the tier row it rode on, except under
+    // a named model: R0 wins outright, so a review started on a model keeps
+    // R0, the rule Why this model reads as the captain's own choice.
+    const avoided = tier.rule === "R0" ? undefined : options.avoidProvider;
+    const rule: RuleId = avoided ? "R9" : tier.rule;
     decision.reasons.unshift(
       ...shapeReasons(shape),
-      options.avoidProvider
-        ? `rule R9: reviewer placement away from ${options.avoidProvider}; tier from ${tier.reason}`
+      avoided
+        ? `rule R9: reviewer placement away from ${avoided}; tier from ${tier.reason}`
         : tier.reason,
       ...(options.pool ? [`routed among ${options.pool.note}`] : []),
       ...(without ? [`left out ${without}, the provider the task moved off`] : []),

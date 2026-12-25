@@ -888,18 +888,27 @@ export function crewmateOwesCompletionRefusal(taskId: string): string {
  * question went to the first mate, not to the crewmate's card, and an answer
  * pushed into that card's thread went unseen twice on 2026-12-03 (INF-8950
  * finding 5). `typed` names the way through when the turn read such a
- * message, so the retry passes the one value that lets it through.
+ * message, so the retry passes the one value that lets it through. That way
+ * comes first: told last, after "write on that card", a first mate joined
+ * the two and wrote its answer on the crewmate's card with answering true,
+ * which a line there ignores, so the captain's thread got a stray comment
+ * (INF-16917).
  */
 export function steerNotAnswerRefusal(
   taskId: string,
   card: { id: string; title: string },
   typed = false,
 ): string {
-  const answer = typed
-    ? // i18n-exempt: a refusal served to the first mate model alone, which stays English
-      " When this card answers the message the captain typed to you, send it again with answering true instead."
-    : "";
-  return `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen: write on that card instead of a second one beside it. Read it with ${seatTool("tasks")} card, then ${seatTool("emit_card")} with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. Steer the crewmate with ${seatTool("steer_crewmate")} when the work is its to do.${answer}`;
+  // i18n-exempt: a refusal served to the first mate model alone, which stays English
+  const onScreen = `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen`;
+  // i18n-exempt: a refusal served to the first mate model alone, which stays English
+  const steer = `Steer the crewmate with ${seatTool("steer_crewmate")} when the work is its to do.`;
+  if (typed) {
+    // i18n-exempt: a refusal served to the first mate model alone, which stays English
+    return `${onScreen}. When this card answers the message the captain typed to you, send it again with answering true: a line on that card does not answer that message. Otherwise write on that card instead of a second one beside it: read it with ${seatTool("tasks")} card, then ${seatTool("emit_card")} with id ${card.id}, with its expected_revision to revise it or with reply alone to write in its thread. ${steer}`;
+  }
+  // i18n-exempt: a refusal served to the first mate model alone, which stays English
+  return `${onScreen}: write on that card instead of a second one beside it. Read it with ${seatTool("tasks")} card, then ${seatTool("emit_card")} with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. ${steer}`;
 }
 
 /**

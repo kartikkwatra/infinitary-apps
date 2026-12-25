@@ -82,6 +82,11 @@ export const RULES: readonly Rule[] = [
   },
   {
     class: "history",
+    why: "the read ledger records the file names a run read, including a file still named for the old product",
+    path: /^tests\/helpers\/readLedger\.json$/,
+  },
+  {
+    class: "history",
     why: "NOTICE names the earlier name the code was distributed under, to state who owns it",
     path: /^NOTICE$/,
   },
@@ -244,7 +249,7 @@ export const RULES: readonly Rule[] = [
   {
     class: "reader",
     why: "a reader of an old name, beside its Infinitary twin",
-    path: /^(src\/core\/workspace\/(workspaceService|artifacts)\.ts|src\/shared\/work(Update|CopyOrders)?\.ts|src\/core\/placed\/(placedCopies|placedSessions)\.ts|src\/core\/storage\/sessionReader\.ts|src\/core\/tasks\/(taskTemp|taskExport|taskLeftovers)\.ts|src\/shared\/userDataFolders\.ts|src\/main\/userDataDir\.ts|scripts\/ensure-bundled-git\.ts|src\/renderer\/src\/design\/fixtures\/index\.tsx|src\/shared\/devices\.ts|src\/core\/devices\/ownKey\.ts|src\/shared\/plugins\/frameScript\.ts|src\/shared\/personal\/manifest\.ts|src\/renderer\/src\/personal\/hostModules\.ts|src\/preload\/index\.ts|src\/renderer\/src\/env\.d\.ts|tests\/e2e\/global\.d\.ts|scripts\/generate-personal-env\.ts|src\/core\/personal\/seed\/infinitaryEnv\.generated\.ts|src\/core\/personal\/workspace\.ts|src\/core\/axi\/names\.ts|scripts\/app-runtime-version\.mjs|scripts\/windows-feasibility\/browser\.ts|scripts\/bench\/attempt\.ts|scripts\/evals\/caseChannel\.ts|scripts\/local-codesign\.mjs|electron\.vite\.config\.ts|src\/core\/devices\/farSystems\.ts|src\/shared\/envSettings\.ts|resources\/axi-bin\/infinitary-axi|scripts\/git-launcher\.c|src\/core\/plugins\/pluginLint\.ts)$/,
+    path: /^(src\/core\/workspace\/(workspaceService|workspaceRefs|artifacts)\.ts|src\/shared\/work(Update|CopyOrders)?\.ts|src\/core\/placed\/(placedCopies|placedSessions)\.ts|src\/core\/storage\/sessionReader\.ts|src\/core\/tasks\/(taskTemp|taskExport|taskLeftovers)\.ts|src\/shared\/userDataFolders\.ts|src\/main\/userDataDir\.ts|scripts\/ensure-bundled-git\.ts|src\/renderer\/src\/design\/fixtures\/index\.tsx|src\/shared\/devices\.ts|src\/core\/devices\/ownKey\.ts|src\/shared\/plugins\/frameScript\.ts|src\/shared\/personal\/manifest\.ts|src\/renderer\/src\/personal\/hostModules\.ts|src\/preload\/index\.ts|src\/renderer\/src\/env\.d\.ts|tests\/e2e\/global\.d\.ts|scripts\/generate-personal-env\.ts|src\/core\/personal\/seed\/infinitaryEnv\.generated\.ts|src\/core\/personal\/workspace\.ts|src\/core\/axi\/names\.ts|scripts\/app-runtime-version\.mjs|scripts\/windows-feasibility\/browser\.ts|scripts\/bench\/attempt\.ts|scripts\/evals\/caseChannel\.ts|scripts\/local-codesign\.mjs|electron\.vite\.config\.ts|src\/core\/devices\/farSystems\.ts|src\/shared\/envSettings\.ts|resources\/axi-bin\/infinitary-axi|scripts\/git-launcher\.c|src\/core\/plugins\/pluginLint\.ts)$/,
   },
   {
     class: "reader",

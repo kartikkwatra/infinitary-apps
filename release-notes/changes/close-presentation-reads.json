@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "close-presentation-reads",
+      "reason": "Task closes reuse unchanged database facts without changing which files survive, what the board shows or how required actions work."
+    }
+  ]
+}

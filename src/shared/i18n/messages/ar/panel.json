@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "إيقاف كل الأتمتة مؤقتًا",
   "panelChangeAutomationState": "إيقاف أتمتة مؤقتًا أو استئنافها",
   "panelChangeCardSize": "حجم البطاقات",
+  "panelChangeCardView": "عرض البطاقات المنتظرة في كومة أو قائمة",
   "panelChangeCopyStop": "إيقاف الاحتفاظ بنسخة على حاسوب آخر",
   "panelChangeCostLimit": "متى تسأل المهمة قبل أن تنفق أكثر",
   "panelChangeCrewGrouping": "كيف تجمّع رسوم الطاقم المتحركة الطاقم",
@@ -113,6 +114,7 @@
     "other": "القراءة من {place} تفشل منذ {time}، {count} محاولة متتالية."
   },
   "panelFailingStillShows": "لا تزال اللوحة تعرض آخر ما قرأته.",
+  "panelHeaderSearchTasks": "البحث في المهام",
   "panelHide": "إخفاء",
   "panelIntegrationAskAgain": "الطلب مجددًا",
   "panelIntegrationAsking": "تطلب هذه اللوحة الإذن بـ: {action} على {place}. بطاقة الموافقة الخاصة بها معروضة.",
@@ -167,5 +169,14 @@
   "panelSettingsUsage": "الاستخدام",
   "panelStillWorking": "لا يزال العمل على هذا جاريًا",
   "panelStoppedLine": "توقفت هذه اللوحة عن الرسم.",
-  "panelUnresponsiveLine": "توقفت هذه اللوحة عن الاستجابة."
+  "panelTitleActivity": "النشاط",
+  "panelTitleAutomation": "الأتمتة",
+  "panelTitleBatches": "الدفعات",
+  "panelTitleKnowledge": "المعرفة",
+  "panelTitleTasks": "المهام",
+  "panelUnresponsiveLine": "توقفت هذه اللوحة عن الاستجابة.",
+  "panelViewCaptainMessages": "رسائلك إلى نائب القبطان",
+  "panelViewCardAnswers": "إجاباتك على البطاقات",
+  "panelViewCardThreads": "السلاسل تحت بطاقاتك",
+  "panelViewCards": "بطاقاتك وما اخترته فيها"
 }

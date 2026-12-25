@@ -281,6 +281,11 @@
   },
   "cardConsentUsesLine": "Nutzt {integration}: {names}",
   "cardConsentUsesWhy": "Warum, in seinen Worten: „{why}“",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "one": "{count} Commit wird niemandem gutgeschrieben: Seine Autor- oder Committer-Adresse gehört keiner Person",
+    "other": "{count} Commits werden niemandem gutgeschrieben: Ihre Autor- oder Committer-Adresse gehört keiner Person"
+  },
   "cardCreditsKeepWaiting": "Weiter warten",
   "cardCrewRefusedHeld": "Auf diesem Konto startet keine neue Crew-Arbeit, und Crew-Arbeit, die schon darauf läuft, wartet, bis du es fortsetzt. Pausieren oder Entfernen des Kontos bleibt in den Einstellungen.",
   "cardCrewRefusedKeep": "Zurückgehalten lassen",
@@ -300,6 +305,10 @@
   "cardEndedLineCrewmateReason": "Sein Crewmitglied hat diese Karte beendet: {reason}. Nichts darauf wartet auf dich.",
   "cardEndedLineFirstmate": "Dein erster Offizier hat diese Karte beendet. Nichts darauf wartet auf dich.",
   "cardEndedLineFirstmateReason": "Dein erster Offizier hat diese Karte beendet: {reason}. Nichts darauf wartet auf dich.",
+  "cardEndedPutOffCloseLine": "Durch deine Antwort verschoben, bis {task} abgeschlossen ist. Dann kommt sie wieder.",
+  "cardEndedPutOffEventLine": "Durch deine Antwort verschoben bis zu einem Ereignis von {source}. Dann kommt sie wieder.",
+  "cardEndedPutOffTimeLine": "Durch deine Antwort verschoben bis {time}. Dann kommt sie wieder.",
+  "cardEndedPutOffWordLine": "Durch deine Antwort verschoben, bis du es sagst. Dein erster Offizier holt sie zurück, wenn du darum bittest.",
   "cardEndedSettledLine": "Durch deine Antwort entschieden: {reason}. Nichts darauf wartet auf dich.",
   "cardFileInChange": "in der Änderung",
   "cardFileInFolder": "im Ordner {folder} gesichert",
@@ -408,6 +417,8 @@
     "one": "{count} Stimme über den Link",
     "other": "{count} Stimmen über den Link"
   },
+  "cardMergeDiscard": "Verwerfen",
+  "cardMergeDiscardConfirm": "Die Aufgabe endet ohne Zusammenführen, aber deine Arbeit bleibt gespeichert.",
   "cardModelAndEffort": "{model} · Denkaufwand: {level}",
   "cardModelCreditsMove": "Deinen ersten Offizier bis dahin zu {model} wechseln?",
   "cardModelCreditsOthers": "Die anderen Modelle haben noch Kontingent, und deine Nachrichten bleiben gespeichert.",
@@ -487,6 +498,8 @@
   "cardPlanCritiqueFailed": "Kritik: nicht gelaufen, weil die App sie nicht starten konnte.",
   "cardPlanCritiqueNoModel": "Kritik: nicht gelaufen, weil gerade kein Modell sie übernehmen kann.",
   "cardPlanCritiqueRunning": "Kritik: läuft auf {model}.",
+  "cardPlanCritiqueStarted": "Kritik gestartet. Diese Karte kommt zurück, sobald die Kritik da ist.",
+  "cardPlanCritiqueStartedWords": "Kritik gestartet, mit deinen Worten: {words}. Diese Karte kommt zurück, sobald die Kritik da ist.",
   "cardPlanCritiqueStarting": "Kritik: startet.",
   "cardPlanCritiqueStopped": "Kritik: nicht gelaufen, weil sie vor ihrem Bericht anhielt.",
   "cardQuickAnswer": "Schnelle Antwort",
@@ -550,6 +563,9 @@
   "cardRequiredActionCrewBrowser": "Im Browser der Crew erledigen",
   "cardRequiredActionMergedApart": "{task} wurde in {project} zusammengeführt und der Rest der Arbeit in {rest}, daher wird kein einzelnes Tag alles enthalten.",
   "cardRequiredActionNothingMerged": "{task} wurde ohne Merge geschlossen, daher wird kein Tag ihre Arbeit enthalten.",
+  "cardRequiredActionSshOpen": "Dieser Schritt läuft bereits über SSH auf {computer}.",
+  "cardRequiredActionSshRan": "Der Befehl lief über SSH auf {computer} und endete mit Status {exit}.",
+  "cardRequiredActionSshResult": "Über SSH ausgeführt",
   "cardRequiredActionTagFound": "Das Tag {tag} enthält die Arbeit, auf die dieser Schritt gewartet hat.",
   "cardRequiredActionTerminalClosed": "Nichts lief: Das Terminal wurde geschlossen, bevor du Return gedrückt hast.",
   "cardRequiredActionTerminalCompletes": "Der Schritt ist erledigt, wenn der Befehl mit Status 0 endet oder wenn du „Ich habe ihn selbst ausgeführt“ wählst.",
@@ -594,11 +610,32 @@
     "other": "{count} weitere Abschnitte"
   },
   "cardRevisionLineNamed": "„{name}“",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "one": "„{name} {number}“",
+    "other": "„{name} {number}“"
+  },
   "cardRevisionLinePreview": "Vorschau",
   "cardRevisionLineQuestion": "Frage",
   "cardRevisionLineQuiet": "{parts} geändert; Frage und Auswahl unverändert",
+  "cardRevisionLineSaved": "überarbeitet: {title}",
   "cardRevisionLineText": "Text",
   "cardRevisionLineTitle": "Titel",
+  "cardRevisionLinkBlankHeading": "Änderung",
+  "cardRevisionLinkButtons": "Schaltflächen",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "one": "Änderung {number}",
+    "other": "Änderung {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "one": "{name} {number}",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "Vorschau aktualisiert",
+  "cardRevisionLinkTitle": "Titel",
+  "cardRevisionLinkWhole": "Ganze Karte",
   "cardRevisionLinksUnavailable": "Änderungslinks nicht verfügbar",
   "cardRevisionMore": "{count} weitere",
   "cardRevisionShowFewer": "Weniger anzeigen",
@@ -638,6 +675,11 @@
   },
   "cardSavedResetsOpenPage": "Nutzungsseite auf {site} öffnen",
   "cardShareAllowance": "{inUse} von {links} kostenlosen Links in Gebrauch.",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "one": "{count} kostenloser Link in Gebrauch, ohne Begrenzung.",
+    "other": "{count} kostenlose Links in Gebrauch, ohne Begrenzung."
+  },
   "cardShareChanged": "Die Karte hat sich geändert, seit du sie geteilt hast, und „Link aktualisieren“ sendet diese Version.",
   "cardShareClose": "Schließen",
   "cardShareClosed": "Das Teilen per Link ist gerade geschlossen",
@@ -719,6 +761,7 @@
   "cardSinceSeenApproved": "Du hast eine frühere Version genehmigt · {when}",
   "cardSinceSeenChose": "Du hast „{button}“ gewählt · {when}",
   "cardSinceSeenSaw": "Seit der Karte, die du gesehen hast · {when}",
+  "cardSkipStripCallLine": "{change} bei {version} · Squash · überspringt",
   "cardSkipStripExempt": {
     "plural": "count",
     "one": "{place} sagt, dass deine Anmeldung vom Regelsatz {names} ausgenommen ist, daher wendet es keine seiner Regeln auf dieses Zusammenführen an.",

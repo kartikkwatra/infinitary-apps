@@ -6,6 +6,7 @@ import { freshDatabase, rowsRead } from "../../../tests/helpers/database";
 import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { planDetails } from "../../../tests/helpers/statementPlans";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { DECISION_RECORD_SCHEMA, type DecisionRecord } from "../../shared/provenance";
 import type { WorkShape } from "../../shared/routingPolicy";
@@ -492,6 +493,28 @@ describe("close invariants (interaction P0, WI-7)", () => {
       expect(record.closedAt, record.id).toBeGreaterThan(0);
     }
   });
+
+  // Intent: INF-17050, a task's allowance on a secret ends when the task closes,
+  // even if the task is open again before anyone reads that. Opening clears closed_at.
+  it("still tells that a task closed once it is open again, from the time it closed", () => {
+    const { tasks, tick } = setup();
+    tasks.create({ id: "stream", title: "Stream", prompt: "p", repoId: null });
+    tasks.create({ id: "part", title: "Part", prompt: "p", repoId: null, parentId: "stream" });
+    tick(9);
+    expect(tasks.closedSince("stream", 1_000)).toBe(false);
+    tasks.close("stream", {
+      status: "done",
+      reason: "finished",
+      actor: "host",
+      data: { container: true },
+    });
+    tick(10);
+    expect(tasks.reopenHeldContainers()).toEqual(["stream"]);
+    expect(tasks.get("stream")?.closedAt ?? null).toBeNull();
+    expect(tasks.closedSince("stream", 1_009)).toBe(true);
+    expect(tasks.closedSince("stream", 1_010)).toBe(false);
+    expect(tasks.closedSince("part", 1_000)).toBe(false);
+  });
 });
 
 describe("TaskService (task-system P0)", () => {
@@ -726,7 +749,11 @@ describe("TaskService (task-system P0)", () => {
     seedDelivery(tasks, "older", { ci: "merged" });
     expect(saved()).toEqual({
       shape: { ...shape, deliverable: "change" },
-      delivery: { ...facts, ci: "merged" },
+      delivery: {
+        ...facts,
+        // The writer's receipt keeps the reported merge time (ciAt), not the retired landedAt.
+        standaloneReceipt: { outcome: "merged", approved: false, origin: "unknown", at: 5_200 },
+      },
     });
   });
 
@@ -887,6 +914,8 @@ describe("TaskService (task-system P0)", () => {
       firstAt: createdAt,
       lastAt: again[0]?.at,
       kinds: { created: 1, progress: foldedCount - 1 + secondFold - 1 },
+      // Its line as a fact, worded in the reader's language.
+      said: { m: "recordCompacted", a: { count: foldedCount + secondFold - 1 } },
     });
     expect(tasks.get("t")?.status).toBe("active");
   });
@@ -1171,28 +1200,6 @@ it("INF-203 F4: keeps transcript bytes out of delivery rewrites and validation t
   );
 });
 
-/** Each statement `read` ran through `all`, with its arguments, as SQLite received it. */
-function statementsRun(
-  db: ReturnType<typeof freshDatabase>,
-  read: () => void,
-): { source: string; args: unknown[] }[] {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as {
-    all: (this: { source: string }, ...args: unknown[]) => unknown[];
-  };
-  const { all } = statement;
-  const ran: { source: string; args: unknown[] }[] = [];
-  statement.all = function (this: { source: string }, ...args: unknown[]) {
-    ran.push({ source: this.source, args });
-    return all.apply(this, args);
-  };
-  try {
-    read();
-  } finally {
-    statement.all = all;
-  }
-  return ran;
-}
-
 // INF-940: macOS reported the app's main thread writing 549.76 GB in a day,
 // nearly all of it SQLite's sorter writing an ORDER BY over every task row
 // to a temporary file, once per read of a 3,411-task record.
@@ -1249,7 +1256,7 @@ describe("reading many tasks (INF-940)", () => {
       let rows: readonly { id: string }[] = [];
       // Each read runs cold, building every record from its statements.
       KeptTaskRecords.of(db).forgetAll();
-      const ran = statementsRun(db, () => {
+      const { runs } = statementsDuring(db, () => {
         rows = read();
       });
       expect(
@@ -1261,6 +1268,7 @@ describe("reading many tasks (INF-940)", () => {
         read().map((row) => row.id),
         `${name}, kept`,
       ).toEqual(oldestFirst);
+      const ran = runs.filter((run) => run.method === "all");
       expect(ran, name).not.toHaveLength(0);
       for (const { source, args } of ran) {
         const steps = db.prepare(`EXPLAIN QUERY PLAN ${source}`).all(...args) as {

@@ -13,7 +13,7 @@ const NORMAL_TASK_RANK = 2;
 
 /** What the ranks read: the task record, and the cards a run card lists in its place. */
 type StackRankReader = {
-  tasks: Pick<TaskService, "rankRow" | "capture" | "listedTasks">;
+  tasks: Pick<TaskService, "rankRow" | "readProjection" | "capture" | "listedTasks">;
   /** The open cards a run card lists in its place (`RunCards.listedIn`). */
   listedIn(runCardId: string): readonly string[];
   /** An open card by id, for a run card's rows. */
@@ -102,7 +102,7 @@ export class StackOrder {
 
   /** These cards in stack order. */
   sort<C extends Card>(cards: readonly C[]): C[] {
-    const rank = stackRanks(this.read, cards);
+    const rank = this.read.tasks.readProjection(() => stackRanks(this.read, cards));
     return [...cards].sort((a, b) => compareStack(a, b, rank));
   }
 

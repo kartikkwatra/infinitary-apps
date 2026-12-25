@@ -1,4 +1,4 @@
-import { KEY_FORMATS } from "../keyFormats";
+import { type OnScreenKind, onScreenDetails, SSH_ADDRESS } from "@shared/privateDetails";
 
 /**
  * The feedback guard (docs/feedback.md, "The guard"): before a draft is
@@ -55,25 +55,22 @@ const PUBLIC_WORDS = new Set([
   "localhost",
 ]);
 
-// i18n-exempt: the guard's refusal is read by a crewmate, in English
-const PATTERNS: ReadonlyArray<{ kind: PatternKind; pattern: RegExp }> = [
-  { kind: "email address", pattern: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
-  {
-    kind: "home-folder path",
-    pattern: /(?:\/Users\/|\/home\/|[A-Za-z]:[\\/]Users[\\/])[^\s/\\'"`)<>]+/g,
-  },
-  { kind: "home-folder path", pattern: /~\/[^\s'"`)<>]+/g },
-  {
-    kind: "network address",
-    pattern: /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g,
-  },
-  { kind: "network address", pattern: /\b(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}\b/g },
-  {
-    kind: "network address",
-    pattern: /\b(?:[0-9A-Fa-f]{1,4}:){1,6}:(?:[0-9A-Fa-f]{1,4}(?::[0-9A-Fa-f]{1,4}){0,5})?\b/g,
-  },
-  ...Object.values(KEY_FORMATS).map((pattern) => ({ kind: "key" as const, pattern })),
+/**
+ * The home-folder paths the guard refuses; emails, network addresses and keys come from the one list of private
+ * details (`@shared/privateDetails`), which the screen hides too, and so does a user name at a computer's local name,
+ * which the screen leaves drawn.
+ */
+const HOME_PATTERNS: readonly RegExp[] = [
+  /(?:\/Users\/|\/home\/|[A-Za-z]:[\\/]Users[\\/])[^\s/\\'"`)<>]+/g,
+  /~\/[^\s'"`)<>]+/g,
 ];
+
+// i18n-exempt: the guard's refusal is read by a crewmate, in English
+const LISTED_KIND: Record<OnScreenKind, PatternKind> = {
+  email: "email address",
+  address: "network address",
+  key: "key",
+};
 
 /**
  * Text as the guard compares it: curly apostrophes and quotes as straight
@@ -132,10 +129,11 @@ export function guardMatches(text: string, held: readonly HeldIdentifier[]): Gua
     add({ kind: entry.kind, text: hit[0] });
     rest = rest.replace(new RegExp(pattern.source, "giu"), (found) => " ".repeat(found.length));
   }
-  for (const { kind, pattern } of PATTERNS) {
-    for (const hit of compared.matchAll(new RegExp(pattern.source, pattern.flags)))
-      add({ kind, text: hit[0] });
-  }
+  for (const detail of onScreenDetails(compared))
+    add({ kind: LISTED_KIND[detail.kind], text: detail.text });
+  for (const hit of compared.matchAll(SSH_ADDRESS)) add({ kind: LISTED_KIND.email, text: hit[0] });
+  for (const pattern of HOME_PATTERNS)
+    for (const hit of compared.matchAll(pattern)) add({ kind: "home-folder path", text: hit[0] });
   return found;
 }
 

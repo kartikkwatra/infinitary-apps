@@ -276,6 +276,7 @@ describe("the command catalog", () => {
       "automation.pause-all",
       "ambient.toggle",
       "ambient.style",
+      "private.toggle",
       "crew-grouping.computer",
       "crew-grouping.project",
       "crew-grouping.none",

@@ -1,21 +1,4 @@
 ---
-source:
-  start:
-    "fbd0ab74252b686a"
-  "#the-sections":
-    "08a7ecd211af637e"
-  "#general":
-    "0b527c3fb40bd1dd"
-  "#appearance":
-    "639faa02c09bcb75"
-  "#fonts":
-    "1aabbfb466bd221d"
-  "#language":
-    "37425fed18206a47"
-  "#sound":
-    "ce8c318fad843683"
-  "#runbooks":
-    "c087bb55ce4698c1"
 title: Réglages
 description: Ce que contient chaque section des Réglages, avec Général et Apparence expliqués ici et un lien pour le reste.
 ---
@@ -60,10 +43,15 @@ Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 
 ## Général {#general}
 
-- **Ouvrir à la connexion** ouvre Infinitary quand vous vous connectez à votre ordinateur.
+- **Ouvrir à la connexion** démarre votre second quand vous ouvrez une session sur l’ordinateur où il vit.
 - **Afficher dans le Dock**, sur un Mac, masque l’icône du Dock quand il est désactivé, tandis que la fenêtre reste.
 - **M’avertir quand mon second a besoin de moi** envoie une notification discrète pour les décisions et les rapports pendant que la fenêtre est à l’arrière-plan.
   Il ne concerne que vos ordinateurs : les téléphones et les tablettes suivent leurs propres réglages de notifications.
+- **Afficher les données personnelles** est désactivé dès le départ : les adresses e-mail, les adresses réseau et les clés s’affichent en barres grises, et tu peux partager, enregistrer ou diffuser ton écran sans les montrer.
+  Pointe une barre pour voir ce qu’elle masque, puis clique dessus, ou appuie sur Retour dessus, pour l’afficher ; Échap la masque à nouveau.
+  ⌥⌘S (Ctrl+Alt+S sous Linux et Windows) active ou désactive l’interrupteur.
+  Les images restent telles qu’elles sont dessinées, et rien de ce que lisent ton second et ton équipage ne change.
+  Les notifications et les demandes de Touch ID, de mot de passe ou de Windows Hello disent [adresse e-mail masquée] et autres à leur place.
 - **Hooks** exécute vos propres hooks Claude Code avant et après chaque appel d’un équipier, sur les modèles Claude, Pi et Antigravity sans distinction.
   Il est désactivé au départ ; une fois activé, il liste chaque hook de vos réglages utilisateur Claude Code, des réglages `.claude` de vos projets et ceux que vous y ajoutez, avec sa commande exacte et les fichiers qu’il exécute.
   Aucun ne s’exécute tant que vous n’appuyez pas sur son **Activer**, et un hook peut arrêter un appel ou faire échouer son résultat.
@@ -141,7 +129,7 @@ Chacune propose la police d’Infinitary, **Police de cet ordinateur**, ou l’u
 
 **Langue** règle les mots qu’affiche Infinitary, et la langue dans laquelle votre second et votre équipage vous écrivent.
 L’anglais est la langue par défaut.
-Les autres sont le chinois simplifié, le chinois traditionnel, le japonais, le coréen, l’espagnol, le français, l’allemand, le portugais tel qu’il s’écrit au Brésil, le vietnamien, l’arabe, le russe et le polonais, chacune nommée dans sa propre langue.
+Les autres sont le chinois simplifié, le chinois traditionnel, le japonais, le coréen, l’espagnol, le français, l’allemand, le portugais tel qu’il s’écrit au Brésil, le vietnamien, l’arabe, le russe, le polonais et le tchèque, chacune nommée dans sa propre langue.
 Certaines parties d’Infinitary s’affichent encore en anglais.
 
 ### Son {#sound}

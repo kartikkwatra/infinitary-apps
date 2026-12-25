@@ -33,8 +33,19 @@ export function hoursEndOf(
     movable: (record) => !crew.moves.eligibility.moveBlocker(record),
     kept: (record) => kept(record.id, record.deviceId ?? null),
     safePause: (taskId) => crew.moves.eligibility.pauseBlockers(taskId).length === 0,
+    // Its rehearsal there, so a computer that would refuse the landing is never asked to take it,
+    // and a refused move is asked again only once that computer's answer changed. Read from what
+    // this Mac last heard of its accounts, as each sweep and the ask read it; the safe pause reads fresh.
     takes: async (record, computerId) =>
-      !(await crew.moves.eligibility.destinationRefusal(record, computerId ?? RUNS_ON_THIS_MAC)),
+      !(await crew.moves.eligibility
+        .landingRefusal(
+          record,
+          computerId ?? RUNS_ON_THIS_MAC,
+          crew.moves.eligibility.computerOf(record),
+          undefined,
+          false,
+        )
+        .catch(() => ({ kind: "reach" as const, text: "" }))),
     move: (record, to, direction) =>
       crew.moves.requestComputerMove(
         record.id,

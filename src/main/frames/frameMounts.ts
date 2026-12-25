@@ -267,6 +267,8 @@ export class FrameMountRegistry {
       ...(votes ? { script: FRAME_VOTE_AUTHOR_SCRIPT } : {}),
       // A card's page waits to run its scripts until the card is shown.
       ...(kind === "card" ? { held: true } : {}),
+      // A window's page hides personal details until its look says otherwise (docs/private-details.md).
+      private: true,
     });
     const mountId = (this.options.newId ?? randomUUID)();
     this.documents.set(mountId, { body, csp, kind });
@@ -364,6 +366,7 @@ export class FrameMountRegistry {
       config: { ...request.config, module },
       bootIntegrity: library?.pins[FRAME_LIB_BOOT] ?? boot,
       ...(library ? { libHost } : {}),
+      private: true,
     });
     this.documents.set(mountId, {
       body,

@@ -424,7 +424,7 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
       // In the gateway's words for a write an answer task keeps (`keepAsk` in githubGateway.ts).
       return [
         `Not sent: this task only answers, so every write it makes but a run start or rerun on its own project asks the captain. Kept as ask ${write.ask}: ${input.method} ${input.path} on GitHub.`,
-        `To ask, ${appTool("emit_card")} with one action whose effect is {"kind":"request_write","ask":"${write.ask}"} and no label - the app adds the exact call and names the button - beside your own Not now, and say in the body why it is needed.`,
+        `To ask, ${appTool("emit_card")} with one action whose effect is {"kind":"request_write","ask":"${write.ask}"} and no label - the app adds the exact call and names the button - beside your own Not now, and say in the body what it does and why, for a captain who has forgotten the task, naming any choice of theirs it changes.`,
         "Only the captain's click sends it, once, and you then hear GitHub's answer. Never send it another way.",
       ].join("\n");
     }

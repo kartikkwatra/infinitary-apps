@@ -159,6 +159,11 @@ html[data-window-material="translucent"] body {
   inherits: true;
   initial-value: 0px;
 }
+@property --rail-panels-left {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
 
 html {
   --rail-docked-left: 0px;
@@ -199,17 +204,21 @@ html[data-rails-folded-for-prompt] {
    folded or gathered into More only to clear the input, by the lift or the
    header-only fallback) still counts as expanded: this ask sets the input's width, so its lines and the
    rail's room, and an ask the fold changed would fold and unfold the panel
-   without end. One that left its rail counts for nothing. */
+   without end. One that left its rail counts for nothing.
+   `--rail-panels-left` is the same ask without the slot: a maximized view
+   keeps room only for panels, so the slot alone never holds it between
+   empty bands (`ShellLayout.panelsWidth`). */
 html:has(
   [data-rail="left"]
-    > :is(
-      [data-side-panel]:not([data-side-panel-off-rail]):is(
-        :not([data-side-panel-collapsed], [hidden]),
-        [data-side-panel-held]
-      ),
-      [data-create-panel-slot]:not([hidden])
+    > [data-side-panel]:not([data-side-panel-off-rail]):is(
+      :not([data-side-panel-collapsed], [hidden]),
+      [data-side-panel-held]
     )
 ) {
+  --rail-docked-left: var(--rail-width);
+  --rail-panels-left: var(--rail-width);
+}
+html:has([data-rail="left"] > [data-create-panel-slot]:not([hidden])) {
   --rail-docked-left: var(--rail-width);
 }
 html:has(
@@ -595,7 +604,6 @@ html[data-panel-dragging] iframe {
   position: fixed;
   z-index: 999;
   height: 2px;
-  border-radius: 1px;
   background: var(--accent);
   pointer-events: none;
 }

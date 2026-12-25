@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -73,7 +75,6 @@ import com.getinfinitary.kit.PhoneAnswer
 import com.getinfinitary.kit.PhoneBoard
 import com.getinfinitary.kit.PhoneIntent
 import com.getinfinitary.kit.PhoneMessages
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneRowMoves
 import com.getinfinitary.kit.PhoneRowOpening
@@ -82,6 +83,7 @@ import com.getinfinitary.kit.PhoneTask
 import com.getinfinitary.kit.PhoneTaskFacts
 import com.getinfinitary.kit.PhoneTaskGroup
 import com.getinfinitary.kit.PhoneTaskList
+import com.getinfinitary.kit.PhoneWords
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -105,7 +107,6 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     val scope = rememberCoroutineScope()
     val board by session.taskBoard.collectAsState()
     val cards by session.cards.collectAsState()
-    val reach by session.reach.collectAsState()
     // Changes go off the moment the computer leaves reach, well before the reach line says so; the rows follow them.
     val changesOff by session.changesOff.collectAsState()
     val canChange = changesOff == null
@@ -128,14 +129,17 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
     }
     LaunchedEffect(focusAsked) { if (focusAsked > 0) runCatching { searchFocus.requestFocus() } }
     // A search also reads older closed work the board does not carry, once the computer is in reach.
-    LaunchedEffect(query, reach) {
+    LaunchedEffect(session, query) {
         earlier = emptyList(); problem = null
-        val asked = query
-        if (asked.isEmpty() || reach != PhoneReach.InReach) return@LaunchedEffect
-        if (asked.length > SEARCH_MOST) { problem = PhoneMessages.`phoneTasksSearchTooLong`(); return@LaunchedEffect }
-        attempt { session.read(PhoneRequest.`search`.raw, listOf(JsonPrimitive(asked))) }
-            .onSuccess { found -> earlier = (found as? JsonArray).orEmpty().mapNotNull { runCatching { PhoneTask.read(it) }.getOrNull() } }
-            .onFailure { problem = it.message }
+        session.follow {
+            problem = null
+            val asked = query
+            if (asked.isEmpty()) return@follow
+            if (asked.length > SEARCH_MOST) { problem = PhoneMessages.`phoneTasksSearchTooLong`(); return@follow }
+            attempt { session.read(PhoneRequest.`search`.raw, listOf(JsonPrimitive(asked))) }
+                .onSuccess { found -> earlier = (found as? JsonArray).orEmpty().mapNotNull { runCatching { PhoneTask.read(it) }.getOrNull() } }
+                .onFailure { problem = it.message }
+        }
     }
 
     val list = remember(board, cards, query, tag, earlier, focus.focus) {
@@ -233,7 +237,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             onDismissRequest = { asking = null },
             containerColor = LocalPalette.current.panel,
-            text = { Text(ask.sentence, style = PhoneFonts.callout, color = LocalPalette.current.text, modifier = Modifier.testTag("row-ask")) },
+            text = { Text(ask.sentence, style = PhoneFonts.callout.ownDirectionFromLeading(), color = LocalPalette.current.text, modifier = Modifier.testTag("row-ask")) },
             dismissButton = { PhoneButton(PhoneMessages.`phoneCommonCancel`()) { asking = null } },
             confirmButton = {
                 PhoneButton(ask.confirm, danger = ask.op == "drop-task" || ask.op == "stop-task", enabled = canChange, tag = "row-ask-confirm") { confirm(ask) }
@@ -259,7 +263,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                                 .heightIn(min = 32.dp).padding(horizontal = PhoneTheme.space3, vertical = 6.dp).testTag("tag-chip-${chip.handle}"),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(chip.name, style = PhoneFonts.mono, color = if (pressed) palette.text else palette.secondary)
+                            Text(chip.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
                             chip.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.small) }
                         }
                     }
@@ -273,7 +277,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                 ) { Icon(PhoneIcons.search, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(18.dp)) }
             }
         }
-        problem?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.padding(horizontal = PhoneTheme.space4)) }
+        problem?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.padding(horizontal = PhoneTheme.space4)) }
 
         if (list.isEmpty) {
             Box(Modifier.fillMaxWidth().padding(PhoneTheme.space5), contentAlignment = Alignment.Center) {
@@ -284,7 +288,17 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             }
             return@Column
         }
-        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("tasks-list"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2)) {
+        val scroll = rememberLazyListState()
+        // A lazy list keeps the item it shows first in place when items arrive before it, so a list resting at its top
+        // would leave new work out of sight above. Asked in composition, the scroll lands in the same measure as the new
+        // items, so a list at rest at its top stays there, as the iPhone's does; a list scrolled away keeps its rows.
+        // Read through derivedStateOf, so a scroll recomposes the pane only when the list reaches or leaves its top.
+        val atRestAtTop by remember(scroll) {
+            derivedStateOf { scroll.firstVisibleItemIndex == 0 && scroll.firstVisibleItemScrollOffset == 0 && !scroll.isScrollInProgress }
+        }
+        if (atRestAtTop) scroll.requestScrollToItem(0)
+        PhoneMotion.Scroll(scroll)
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag("tasks-list"), state = scroll, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2)) {
             for (part in list.parts) {
                 val folds = part.section.folds
                 // A search shows every group's rows, as the Mac's does.
@@ -312,7 +326,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                         ) {
                             Icon(PhoneIcons.card, contentDescription = null, tint = palette.accent, modifier = Modifier.size(14.dp).padding(end = 0.dp))
                             Spacer(Modifier.width(PhoneTheme.space3))
-                            Text(card.title, style = PhoneFonts.body, color = palette.text, maxLines = 2)
+                            Text(card.title, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text, maxLines = 2)
                         }
                     }
                 }
@@ -335,7 +349,7 @@ private fun SearchField(query: String, change: (String) -> Unit, focus: FocusReq
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) Text(PhoneMessages.`phoneTasksSearch`(), style = PhoneFonts.body, color = palette.muted)
             BasicTextField(
-                query, change, singleLine = true, textStyle = PhoneFonts.body.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
+                query, change, singleLine = true, textStyle = PhoneFonts.body.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("tasks-search").stylusField(LocalStylus.current).onPreviewKeyEvent { event ->
                     if (event.type == KeyEventType.KeyDown && event.key == Key.Escape) { close(); true } else false
                 },
@@ -405,8 +419,10 @@ private fun TaskRow(
     var menu by remember { mutableStateOf(false) }
     val waiting = part.section == PhoneTaskList.Section.group(PhoneTaskGroup.waiting)
     val title = buildAnnotatedString {
-        withStyle(SpanStyle(color = palette.muted, fontFamily = PhoneFonts.data)) { append("${task.key} ") }
-        withStyle(SpanStyle(color = if (waiting) palette.text else palette.secondary)) { append(task.title) }
+        val said = PhoneWords.led(task.key, task.title)
+        val end = said.indexOf(' ', said.indexOf(task.key) + task.key.length) + 1
+        withStyle(SpanStyle(color = palette.muted, fontFamily = PhoneFonts.data)) { append(said.take(end)) }
+        withStyle(SpanStyle(color = if (waiting) palette.text else palette.secondary)) { append(said.drop(end)) }
         if (word.isNotEmpty()) withStyle(SpanStyle(color = if (word == PhoneMessages.`phoneTaskFactsCouldNotStart`()) palette.warning else palette.muted)) { append(" · $word") }
     }
     val spoken = listOfNotNull(
@@ -444,7 +460,7 @@ private fun TaskRow(
                         Text(trailing.reach, style = PhoneFonts.mono, color = if (trailing.connecting) palette.small else palette.warning, maxLines = 1)
                     }
                 }
-                wait?.let { Text(it, style = PhoneFonts.mono, color = palette.secondary) }
+                wait?.let { Text(it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) }
             }
             // One press starts the task with no ask, as on the Mac; a start it cannot make says why in the row's moves.
             controls.start?.takeIf { it.reason == null }?.let { rowStart ->
@@ -466,7 +482,7 @@ private fun TaskRow(
                             text = {
                                 Column {
                                     Text(entry.label, style = PhoneFonts.body, color = if (entry.danger) palette.danger else palette.text)
-                                    entry.detail?.let { Text(it, style = PhoneFonts.caption, color = palette.small) }
+                                    entry.detail?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.small) }
                                 }
                             },
                             enabled = enabled,

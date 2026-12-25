@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "Pausar todas las automatizaciones",
   "panelChangeAutomationState": "Pausar o reanudar una automatización",
   "panelChangeCardSize": "Tamaño de las tarjetas",
+  "panelChangeCardView": "Mostrar las tarjetas en espera en una pila o una lista",
   "panelChangeCopyStop": "Dejar de guardar una copia en otra computadora",
   "panelChangeCostLimit": "Cuándo una tarea pregunta antes de gastar más",
   "panelChangeCrewGrouping": "Cómo agrupa la animación a la tripulación",
@@ -107,6 +108,7 @@
     "other": "Las lecturas de {place} fallan desde las {time}, {count} intentos seguidos."
   },
   "panelFailingStillShows": "El panel sigue mostrando lo último que leyó.",
+  "panelHeaderSearchTasks": "Buscar tareas",
   "panelHide": "Ocultar",
   "panelIntegrationAskAgain": "Volver a preguntar",
   "panelIntegrationAsking": "Este panel pide permiso para {action} en {place}. Su tarjeta de aprobación está abierta.",
@@ -161,5 +163,14 @@
   "panelSettingsUsage": "Uso",
   "panelStillWorking": "Todavía trabajando en esto",
   "panelStoppedLine": "Este panel dejó de dibujarse.",
-  "panelUnresponsiveLine": "Este panel dejó de responder."
+  "panelTitleActivity": "Actividad",
+  "panelTitleAutomation": "Automatización",
+  "panelTitleBatches": "Lotes",
+  "panelTitleKnowledge": "Conocimiento",
+  "panelTitleTasks": "Tareas",
+  "panelUnresponsiveLine": "Este panel dejó de responder.",
+  "panelViewCaptainMessages": "tus mensajes a tu primer oficial",
+  "panelViewCardAnswers": "tus respuestas en las tarjetas",
+  "panelViewCardThreads": "los hilos de tus tarjetas",
+  "panelViewCards": "tus tarjetas y lo que elegiste en ellas"
 }

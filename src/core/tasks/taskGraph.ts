@@ -1,16 +1,19 @@
 import type { OpenEffect } from "@shared/cards";
-import { overridePasses } from "@shared/holds";
 import { isHostAssessment } from "@shared/planCritique";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import { READER_HOLD } from "@shared/sql";
 import { taskStatusSchema } from "@shared/tasks";
 import { seatTool } from "../axi/appToolWords";
+import { readerWroteTitle } from "../orchestrator/readerData";
+import { approvalCovers } from "../storage/changeProjection";
 import type { TaskEventActor } from "../storage/taskEventStore";
-import type { TaskLink, TaskLinkType } from "../storage/taskLinkStore";
+import type { ClosedBlocker, TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
 import { holdingWaits } from "./holdingWaits";
 import { type FirstmateGo, gateAfterEventWait } from "./queueWait";
 import { projectShares, type UntaggedWaits } from "./tagProjects";
+import { blockerCleared, liveGate, taskHolds } from "./taskHolds";
 import { TaskGraphRefusal, TaskLinkWrites } from "./taskLinkWrites";
 import { TaskService } from "./taskService";
 import { keyOrId, type TaskWriter, withShapeKey } from "./taskWriter";
@@ -99,7 +102,8 @@ export type SettleWay = { label: string } & (
  * - `waits-on`: a `blocks_me` promise still stands; its ways land the
  *   blocker or remove the edge - no override, the promise is the crewmate's.
  * - `unlanded-work`: a discard would destroy commits or edits nothing
- *   landed; its ways confirm the discard, or merge/land instead.
+ *   landed; its ways confirm the discard, or merge/land instead on work
+ *   that has a merge (`hasMerge`).
  * - `autonomy-off`: the Firstmate tried to merge or land a task whose
  *   effective autonomy is off, so the decision is the captain's; its one
  *   way out is the completion card's own merge button, which he clicks.
@@ -292,8 +296,12 @@ export class TaskGraph {
   }
 
   /** Every edge from or to one of these tasks, in `allLinks` order. */
-  linksTouching(ids: readonly string[]): TaskLink[] {
-    return this.writer.links.listTouching(ids);
+  linksTouching(ids: readonly string[], closed?: Map<string, ClosedBlocker>): TaskLink[] {
+    return this.writer.links.listTouching(ids, closed);
+  }
+
+  shareIncoming(id: string, links: readonly TaskLink[]): void {
+    this.writer.links.shareIncoming(id, links);
   }
 
   /**
@@ -432,12 +440,40 @@ export class TaskGraph {
     while (current && !seen.has(current.id)) {
       seen.add(current.id);
       origins.push(...this.discoveredOrigins(current.id));
-      const { key } = current;
-      current = this.replacedPredecessors(current.id).find((predecessor) =>
-        this.writer.events.hasNoteWith(predecessor.id, START_AGAIN_KEY, key),
-      );
+      current = this.startedAgainFrom(current);
     }
     return origins;
+  }
+
+  /**
+   * The tasks whose words an agent's query over the record's views holds
+   * back, with their `READER_HOLD` bits (docs/ui-plugins.md, "Agents'
+   * queries"): each unsafe data reader, and each task whose title a reader
+   * wrote, as `readerWroteTitle` reads `titleOrigins`. The walk runs forward
+   * from the readers - their follow-ups, then the tasks each was started
+   * again into - and keeps a task only when that same rule says so, so the
+   * rule keeps its one home.
+   */
+  readerHeld(): Record<string, number> {
+    const held: Record<string, number> = {};
+    const readers = this.writer.store.shapes.readerTasks();
+    for (const id of readers) held[id] = READER_HOLD.words;
+    const seen = new Set<string>();
+    let frontier = readers.flatMap((id) =>
+      this.writer.links.listTo(id, "discovered-from").map((link) => link.fromId),
+    );
+    while (frontier.length > 0) {
+      const next: string[] = [];
+      for (const id of frontier) {
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (!readerWroteTitle(id, this)) continue;
+        held[id] = (held[id] ?? 0) | READER_HOLD.title;
+        for (const link of this.writer.links.listFrom(id, "replaced-by")) next.push(link.toId);
+      }
+      frontier = next;
+    }
+    return held;
   }
 
   /**
@@ -605,6 +641,13 @@ export class TaskGraph {
     return this.writer.escalationRefs(id, "escalated_to");
   }
 
+  /** A replaced-by link alone can also mean the work was folded into another task. */
+  startedAgainFrom(task: Pick<TaskRecord, "id" | "key">): TaskRecord | undefined {
+    return this.replacedPredecessors(task.id).find((previous) =>
+      this.writer.events.hasNoteWith(previous.id, START_AGAIN_KEY, task.key),
+    );
+  }
+
   /** Predecessors are work to recover, never a spec or a routing discount. */
   replacedPredecessors(id: string): TaskRecord[] {
     return this.writer.links
@@ -664,7 +707,7 @@ export class TaskGraph {
     if (!base) return undefined;
     const waits = this.blocksIn(
       record.id,
-      statusesWhere((blocker) => !TaskService.blockerCleared(blocker)),
+      statusesWhere((blocker) => !blockerCleared(blocker)),
     );
     if (!waits.some(({ task }) => task.id === base.task.id)) return undefined;
     if (waits.some(({ task }) => task.id !== base.task.id && !base.carried.has(task.id)))
@@ -695,7 +738,7 @@ export class TaskGraph {
     const needs = this.needsMerge(record);
     const waits = this.blocksIn(
       record.id,
-      statusesWhere((blocker) => !TaskService.blockerCleared(blocker)),
+      statusesWhere((blocker) => !blockerCleared(blocker)),
     ).map(({ task }) => task);
     // A start mark chooses only while it names a wait still unfinished; once
     // that work merged or the wait went, the default rule picks among the rest.
@@ -826,6 +869,34 @@ export class TaskGraph {
   }
 
   /**
+   * Those of `commits`, in their order, that a merge approval of another
+   * task covers in this task's project: the versions this task's change may
+   * be built on, whether or not its record names one (`startedOn`). An
+   * approval its merge spent counts too, since a squash merge never puts
+   * the approved version on the default branch.
+   */
+  approvedAmong(record: Pick<TaskRecord, "id" | "repoId">, commits: readonly string[]): string[] {
+    const { repoId } = record;
+    if (!repoId) return [];
+    const approved = new Set<string>();
+    for (const { taskId, head } of this.writer.store.changes.recordedAt(repoId, commits)) {
+      if (taskId === record.id || approved.has(head)) continue;
+      const top = this.tasks.get(taskId)?.delivery?.mergeAuthorization;
+      if (
+        [top, ...(top?.queued ?? [])].some(
+          (approval) =>
+            approval !== undefined &&
+            APPROVED_TO_MERGE.has(approval.status) &&
+            approval.target.repoId === repoId &&
+            approvalCovers(approval, head),
+        )
+      )
+        approved.add(head);
+    }
+    return commits.filter((commit) => approved.has(commit));
+  }
+
+  /**
    * The waits among `blockers` that this task's approved base answers
    * (`approvedBase`): the base itself, and the parts under it that the
    * base's recorded base carries. They neither hold the start nor the
@@ -888,7 +959,7 @@ export class TaskGraph {
    * The waits of open side-effect work that every closed done with nothing
    * merged (docs/task-graph.md, "A side-effect task"): there is nothing for
    * its outside action to tell, so it stays unstarted and the first mate
-   * hears once. Undefined for any other task, one with no waits, or one
+   * hears of it while the go is its own. Undefined for any other task, one with no waits, or one
    * still waiting on work that is not done.
    */
   nothingMerged(record: TaskRecord): TaskRecord[] | undefined {
@@ -896,14 +967,13 @@ export class TaskGraph {
       return undefined;
     const waits = this.blockers(record.id);
     if (waits.length === 0) return undefined;
-    if (waits.some((wait) => !TaskService.blockerCleared(wait) || this.workShipped(wait)))
-      return undefined;
+    if (waits.some((wait) => !blockerCleared(wait) || this.workShipped(wait))) return undefined;
     return waits;
   }
 
   /**
    * Open, unheld, when-ready side-effect work whose every wait closed with
-   * nothing merged, each with those waits: the ready sweep's one wake each.
+   * nothing merged, each with those waits: the ready sweep's wake each.
    */
   listNothingMerged(): { record: TaskRecord; waits: TaskRecord[] }[] {
     return this.writer.store.listReady().flatMap((record) => {
@@ -912,7 +982,7 @@ export class TaskGraph {
     });
   }
 
-  /** Open, unheld, when-ready tag-moment work merged in more than one project: one wake each. */
+  /** Open, unheld, when-ready tag-moment work merged in more than one project: the ready sweep's wake each. */
   listMergedApart() {
     return this.writer.store.listReady().flatMap((record) => {
       const untagged = this.untaggedWaits(record);
@@ -1114,7 +1184,7 @@ export class TaskGraph {
 
   /**
    * Work the ready query would start but for an answered plan's parts, each
-   * with those plans: the ready sweep's one wake each, once the first mate
+   * with those plans: the ready sweep's wake each, once the first mate
    * has finished a turn on the plan's close.
    */
   listAwaitingPlanParts(): { record: TaskRecord; plans: TaskRecord[] }[] {
@@ -1140,7 +1210,7 @@ export class TaskGraph {
       id,
       this.blocksIn(
         id,
-        statusesWhere((blocker) => !TaskService.blockerCleared(blocker)),
+        statusesWhere((blocker) => !blockerCleared(blocker)),
       ).map(({ task }) => task),
     );
     const record = this.writer.store.get(id);
@@ -1175,7 +1245,7 @@ export class TaskGraph {
   tagStartable(record: Pick<TaskRecord, "id" | "status" | "shape">, kept?: KeptTag): boolean {
     if (!TaskGraph.startsAtTag(record)) return true;
     // A wait added since the match, open or dropped, holds it as any wait does.
-    if (this.blockers(record.id).some((wait) => !TaskService.blockerCleared(wait))) return false;
+    if (this.blockers(record.id).some((wait) => !blockerCleared(wait))) return false;
     return this.tagHeld(record, this.mergedWaits(record), kept);
   }
 
@@ -1193,18 +1263,40 @@ export class TaskGraph {
    * `listDeadBlocked`); the gate still holds.
    */
   waitsClear(record: TaskRecord, read: { kept?: KeptTag; untaggedClears?: boolean } = {}): boolean {
+    if (record.status !== "open") return false;
+    const result = taskHolds(record, "start", {
+      restingGate: gateAfterEventWait(record),
+      waitingOn: () =>
+        this.blocksIn(
+          record.id,
+          statusesWhere((blocker) => !blockerCleared(blocker)),
+        ).map(({ task }) => task),
+      tagStartable: () => this.tagStartable(record, read.kept),
+    });
     return (
-      record.status === "open" &&
-      !TaskGraph.gateHolds(record) &&
-      (this.waitedWorkClear(record, read.kept) ||
+      !result.gate &&
+      (result.holds.length === 0 ||
         (read.untaggedClears === true && this.untaggedWaits(record) !== undefined))
     );
   }
 
-  /** Every task it waits on closed done, and for tag-moment work a matching tag holds their merged work. */
-  private waitedWorkClear(record: TaskRecord, kept: KeptTag | undefined): boolean {
-    const unclear = statusesWhere((blocker) => !TaskService.blockerCleared(blocker));
-    return this.blocksIn(record.id, unclear).length === 0 && this.tagStartable(record, kept);
+  /** Explicit Start spends a gate but not a dependency. The approved base covers only open work. */
+  requestedStartHolds<T extends TaskRecord | ClosedBlocker = TaskRecord>(
+    record: TaskRecord,
+    requested: "tool" | "captain",
+    linked: readonly (TaskRecord | T)[] = this.blockers(record.id),
+  ) {
+    const result = taskHolds(record, "start", {
+      requested,
+      waitingOn: () => linked,
+      approvedBase: () => Boolean(this.approvedBase(record)),
+      tagStartable: () => this.tagStartable(record),
+    });
+    // The plan-parts clock still needs the closed plans even when no live wait holds Start.
+    return {
+      ...result,
+      queueWaits: result.blockers.length ? result.blockers : linked.filter(blockerCleared),
+    };
   }
 
   /**
@@ -1213,8 +1305,8 @@ export class TaskGraph {
    * rests on its own card's gate, so only another holds it, such as an
    * outside event's wait.
    */
-  static gateHolds(record: Pick<TaskRecord, "gate" | "kind" | "delivery">): boolean {
-    return record.gate !== null && record.gate.kind !== gateAfterEventWait(record)?.kind;
+  static gateHolds(record: Pick<TaskRecord, "status" | "gate" | "kind" | "delivery">): boolean {
+    return taskHolds(record, "start", { restingGate: gateAfterEventWait(record) }).gate !== null;
   }
 
   /**
@@ -1298,7 +1390,7 @@ export class TaskGraph {
     if (record.status === "open") {
       const waiting = this.waitingOn(record.id);
       const blocked = waiting.length > 0;
-      const held = record.gate !== null;
+      const held = liveGate(record) !== null;
       return {
         blocked,
         held,
@@ -1311,13 +1403,12 @@ export class TaskGraph {
       // mid-task still holds its close - so the row being held must say so
       // rather than look free until the merge refuses. A dropped blocker does
       // not hold a close (`blockerHoldsClose`), so it is no dead wait here. A
-      // gate holds an active row the way it holds an open one: a card up
-      // for the captain, or a timed wait (docs/task-graph.md).
+      // gate holds an active row only while something can end it.
       // The captain's words pass the wait (the recorded override), so a
       // released row reads free, as its Blocked by and the close gate do.
       return {
         blocked: this.holdingClose(record.id, record).length > 0,
-        held: record.gate !== null,
+        held: liveGate(record) !== null,
         ready: false,
         deadBlocker: false,
       };
@@ -1410,9 +1501,8 @@ export class TaskGraph {
    * in Blocked by (./holdingWaits.ts).
    */
   holdingClose(id: string, record = this.writer.store.get(id)): TaskRecord[] {
-    const delivery = record?.delivery;
-    if (overridePasses(delivery, "waits", delivery?.headSha)) return [];
-    return this.blockersHoldingClose(id);
+    if (!record) return this.blockersHoldingClose(id);
+    return taskHolds(record, "close", { waitingOn: () => this.blockersHoldingClose(id) }).blockers;
   }
 
   /**

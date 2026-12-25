@@ -56,12 +56,17 @@ describe("the plugin frame boundary", () => {
     }
   });
 
-  it("lets a frame's policy only take away, and takes away focus without the captain's gesture", () => {
+  it("lets a frame's policy only take away, and takes away focus without the captain's gesture and sound before a press in the frame", () => {
     // `allow` is a permissions policy: `<feature> <allowlist>` per directive.
     // Every directive is 'none', so the attribute grants a frame nothing it
-    // would not have, and focus without a gesture is the one it takes away.
+    // would not have. It takes away focus without a gesture, and sound on
+    // the strength of a press outside the frame: a card's or panel's script
+    // makes no sound until the captain presses in its own frame.
     const policy = FRAME_ALLOW.split(";").map((directive) => directive.trim().split(/\s+/));
-    expect(policy.map(([feature]) => feature)).toEqual(["focus-without-user-activation"]);
+    expect(policy.map(([feature]) => feature)).toEqual([
+      "focus-without-user-activation",
+      "autoplay",
+    ]);
     for (const [, ...allowlist] of policy) expect(allowlist).toEqual(["'none'"]);
     // The policy is honoured only with Chromium's feature on (src/main/app.ts).
     expect(FRAME_FOCUS_BLINK_FEATURE).toBe("BlockingFocusWithoutUserActivation");

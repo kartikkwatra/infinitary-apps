@@ -24,13 +24,13 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 - **Cover every setup or name the reason for excluding it; write rules about what every computer keeps once** (`docs/principles.md`, `docs/helper.md`, "A new feature").
 - **Assume nobody visits the first mate's computer**: give the captain full control from another computer's Infinitary window (`docs/principles.md`, 2026-12-20).
 - **Only a click updates the home first; other computers and apps only catch up** (`docs/principles.md`).
-- **The captain decides and the fleet does the work** (`docs/required-actions.md`).
+- **The captain decides and grants permission; the fleet does the work, every mechanical step included** (`docs/principles.md`, `docs/required-actions.md`).
 
 ## Rules no check will stop you from breaking
 
 - **Signing.** Never package with release `electron-builder.yml`; leave `pnpm dev`, `pnpm codesign:local` and `pnpm package:mac` to the person (`docs/local-code-signing.md`, "In a crewmate's working copy").
 - **Sign-ins.** No real Claude sign-in or home folders in tests or probes; use `tests/e2e/launch.ts` (`docs/e2e-contracts.md`, `docs/claude-client.md`) and follow the [lab-copy safeguards](docs/testing.md#copying-a-real-record-for-a-lab-run).
-- **Tests.** Get the captain’s approval before weakening, skipping or deleting existing tests; never run the full journey suite locally or call an edited test a flake.
+- **Tests.** Get the captain’s approval before weakening, skipping or deleting existing tests; never run the full journey suite locally, call an edited test a flake or crash an app on purpose on a Mac someone uses (`docs/testing.md`, "A crash on purpose").
 - **Pictures.** Photograph changed views before the first edit and after; show old and new rule wording side by side (`docs/testing.md`, "Capturing pictures of a change").
 - **Architecture.** Escalate contradictions with recorded decisions as `needs-decision` (`docs/architecture.md` §14).
 - **Vision.** Align with `STRATEGY.md`; edit it only on the captain’s deliberate ask or approval.
@@ -38,7 +38,7 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 - **Seams.** Every child process gets its environment from `hostEnv()`, every `ModelRuntime` comes from `src/core/pi/modelRuntime.ts` and every model session from a `SessionFactory`. Never spawn a path inside app.asar; never read `~/.pi`.
 - **Saved sessions and failures.** Nothing prunes a session (`docs/task-retention.md`). A provider-failed turn stays a `turn_failed` event, and `src/shared/authFailure.ts` alone classifies sign-in failures (`docs/firstmate-runaway-hardening.md`).
 - **Test rows.** Seed task rows through `seedTask`, never raw SQL (`docs/e2e-contracts.md`); a migration test that reverses a column a published view reads drops the views first (`docs/ui-plugins.md`).
-- **One writer.** Find the store’s sole writer before writing (`primitives/`, `docs/architecture.md`).
+- **One owner.** Find the store’s sole writer before writing (`primitives/`, `docs/architecture.md`). When fixing one reader to match another, move the rule into one owner every reader calls and check that all readers agree (`docs/principles.md`, line 80).
 - **Docs.** Describe current behavior in present tense; keep records of work out of commits (`docs/README.md`).
 
 ## Every change
@@ -47,8 +47,9 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 2. Put every user-facing word in the catalog in all languages, following the vocabulary (`docs/i18n.md`, "Translating"). Text served to a model stays English.
 3. Add a release note for visible work or a reasoned exclusion for internal work in `release-notes/changes/`; follow the docs-site coverage rules (`docs/release-notes.md`, "The ledger").
 4. Use the generator, never hand-edit generated files (`docs/testing.md`).
-5. Run `pnpm check:changed` bare (it takes its own load place) after the final file change and before every push; any later change makes that proof stale, and after a rebase that brings in only others' changes it re-checks only what the rebase changed, which is the push's proof (`docs/testing.md`, "After a rebase"); a declared conflict repair runs focused tests on the clashing files and its branch checks instead (`docs/testing.md`, "A conflict repair's gate").
-6. An edited test file needs three passing runs with no retries: unit files locally, journeys through the branch check's own journeys run at the final version, and phone parts through the requests in `docs/testing.md`, "What a task branch requests", made once at the final version.
+5. A push's proof is its branch check's code checks on GitHub (`Branch push · Code checks (Linux)`), read at the pushed version, never a local `pnpm check:changed` (`docs/testing.md`, "A push's proof").
+6. An edited test file needs three passing runs with no retries: unit files in the branch check, and locally too only those `pnpm test:repeats` names, journeys through the branch check's own journeys run at the final version, and phone parts through the requests in `docs/testing.md`, "What a task branch requests", made once at the final version.
+   A conflict repair, such as a rebuild the batch line asks for, takes its own gate instead: before running anything, read `docs/testing.md`, "A conflict repair's gate", and run only what it names.
 7. This project merges in batches: a change is a task's pushed branch with no pull request of its own (`docs/testing.md`, "The swept batch").
 8. Commit subjects are `type(scope): summary` (`CONTRIBUTING.md`). Final reports carry Intent, What changed, Verified, Risk, Not done (`docs/delivery-rigor.md`).
 9. Label each piece on plans, merge cards and reports: repo rule (our repositories only) or app change (all users).
@@ -70,6 +71,7 @@ Find subsystem owners in `docs/README.md` and reusable contracts in `primitives/
 | Accounts, sign-ins, quota, the Claude client | `docs/quota.md`, `docs/claude-client.md`, `docs/architecture.md` §16 |
 | Where the project lives, pull requests, batches | `docs/forge.md` |
 | A release, an alpha, signing, packaging | `docs/alpha.md`, `docs/local-code-signing.md`, `tests/release-contract.test.ts` |
+| A conflict repair, such as a rebuild the batch line asks for | `docs/testing.md`, "A conflict repair's gate", before running anything |
 | A failing main or a held batch | `docs/testing.md`, "A main repair's priority label" and "A held batch's repair" |
 | The iPhone, iPad and Android apps | `docs/ios.md`, `docs/android.md` |
 | Saved data and where state lives | `docs/saved-data-compatibility.md` |

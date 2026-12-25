@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "github-rate-limit-waits",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Workflow runs and automations wait out GitHub's rate limits",
+      "body": "When GitHub asks the app to slow down, a crewmate's watched workflow run and your automations on GitHub's events now wait until the time GitHub named, at least a minute and longer while it keeps asking. Before, a watched run could end as unreadable, and automations asked GitHub again two minutes later.",
+      "noPicture": "This changes when the app reads GitHub in the background, with no new screen or control.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

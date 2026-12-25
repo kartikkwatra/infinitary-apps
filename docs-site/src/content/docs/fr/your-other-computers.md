@@ -1,50 +1,10 @@
 ---
-source:
-  start:
-    "1f791b6a915fd394"
-  "#the-computer-where-your-first-mate-lives":
-    "4b2f3b5445024d6a"
-  "#add-a-computer":
-    "718566354b368004"
-  "#control-your-first-mate-from-another-computer":
-    "a13a3db7be571d91"
-  "#keep-several-first-mates":
-    "017bd29577dda77d"
-  "#rename-a-computer":
-    "b1feef273d5da84f"
-  "#choose-what-a-computer-can-do":
-    "43c4df03c159b3ad"
-  "#add-a-computer-that-only-takes-work":
-    "5984b9c3f468ad3f"
-  "#a-computer-that-runs-work":
-    "c918b32c4789e214"
-  "#keep-a-computer-awake-while-it-works":
-    "b15bd2620c0aef19"
-  "#disk-space-on-a-computer-that-runs-work":
-    "4cc1823a0ed39d32"
-  "#move-a-task-to-another-computer":
-    "459a5044ad06307a"
-  "#files-on-another-computer":
-    "d6e1536f63b7c2d1"
-  "#move-your-first-mate":
-    "b4262d55b97ef36c"
-  "#keep-a-copy-on-another-computer":
-    "99f32f246ccf2f87"
-  "#take-over":
-    "aa03ed3a1d83433d"
-  "#if-the-lost-computer-comes-back":
-    "9fb9c31ba707d999"
-  "#how-computers-find-each-other":
-    "ad34814b06cb5570"
-  "#reach-your-first-mate-at-another-address":
-    "a353ca76b8c6dcc7"
-  "#built-in-tailscale":
-    "00ac164c668af6a7"
 title: Vos autres ordinateurs
 description: Ajoutez vos autres ordinateurs pour piloter votre second depuis n’importe lequel d’entre eux, leur confier le travail de vos projets et garder une copie capable de prendre le relais.
 ---
 
 Si votre organisation désactive l’accès à distance sur un ordinateur géré, seuls sa fenêtre et son interface en ligne de commande permettent d’accéder au second et à l’équipage. Les appareils jumelés restent dans la liste et peuvent se reconnecter après la levée de la restriction.
+Sur un tel ordinateur, le premier lancement d’Infinitary ne propose que **Cet ordinateur**.
 
 Votre second vit sur un seul ordinateur.
 Ses tâches, ses cartes et sa conversation y restent.
@@ -57,6 +17,8 @@ Ouvrez les Réglages avec ⌘, (Ctrl+, sous Linux et Windows).
 
 Choisissez un ordinateur qui reste allumé le plus possible.
 Vos autres ordinateurs et votre téléphone ont besoin qu’il soit éveillé, avec Infinitary ouvert.
+Au premier lancement, Infinitary demande où votre second doit vivre : **Cet ordinateur**, **Un autre ordinateur** ou **Un qui tourne déjà** (voir [Premier lancement](/fr/first-launch/)).
+Vous pourrez [déplacer votre second](#move-your-first-mate) plus tard.
 
 Pendant qu’il est en veille ou hors de portée :
 
@@ -64,6 +26,34 @@ Pendant qu’il est en veille ou hors de portée :
   Un message que vous y tapez n’est pas envoyé, et vos mots restent dans la zone de message jusqu’au retour de cet ordinateur.
 - Automatisation ne s’exécute que lorsqu’Infinitary y est ouvert et que l’ordinateur est éveillé.
   Une exécution manquée entre-temps a lieu une fois à son retour.
+
+## La carte de vos appareils {#the-map-of-your-devices}
+
+Sous **Vos appareils**, Réglages → **Appareils** dessine vos appareils sous forme de carte.
+
+<img class="picture-dark" src="/pictures/devices-map-dark.webp" alt="La carte dans Réglages, Appareils : Cet ordinateur, marqué Ordinateur principal, au centre, entouré de build-box, MacBook Air, iPhone et iPad. Les traits indiquent Connecté, Hors de portée et, en orange, Sans Tailscale ; la barre au-dessus indique 3 sur 4 connectés et 2 sur 5 sur Tailscale à côté de Carte et Liste, et une légende en dessous nomme chaque trait." width="1056" height="486" />
+<img class="picture-light" src="/pictures/devices-map-light.webp" alt="La carte dans Réglages, Appareils : Cet ordinateur, marqué Ordinateur principal, au centre, entouré de build-box, MacBook Air, iPhone et iPad. Les traits indiquent Connecté, Hors de portée et, en orange, Sans Tailscale ; la barre au-dessus indique 3 sur 4 connectés et 2 sur 5 sur Tailscale à côté de Carte et Liste, et une légende en dessous nomme chaque trait." width="1056" height="486" />
+
+L’ordinateur où vit votre second se trouve au centre, marqué **Ordinateur principal**, avec vos autres ordinateurs et vos téléphones autour.
+La carte en montre jusqu’à huit à la fois ; s’il y en a plus, **Précédent** et **Suivant**, en dessous, tournent la page.
+Un trait relie chaque appareil au centre, et ses mots disent où en est cette connexion :
+
+- **Connecté**, sur un trait plein.
+- **Connexion en cours**, sur un trait en pointillé.
+- **Hors de portée**, sur un trait interrompu.
+- **Connexion en cours** aussi, sur un trait plein, pendant que cet appareil se connecte à Tailscale.
+- **Sans Tailscale**, en orange, quand cette connexion ne peut pas passer par Tailscale (voir [Tailscale intégré](#built-in-tailscale)).
+
+Un appareil peut en dire plus sous son nom, par exemple **Mise à jour**, **Redémarrage**, **Connecté · pas de nouveau travail** quand il lui faut une mise à jour avant de prendre du nouveau travail, ou **Fenêtre connectée · travail indisponible** tant qu’Infinitary y est ouvert et que son travail n’a pas démarré.
+La barre au-dessus de la carte compte vos appareils, par exemple « 3 sur 4 connectés » et « 2 sur 5 sur Tailscale » ; le deuxième décompte inclut l’ordinateur où vit votre second.
+
+Sélectionnez un appareil pour afficher sa ligne sous la carte, avec ses détails, ses interrupteurs et son menu.
+À l’ouverture d’Appareils, l’ordinateur où vit votre second est sélectionné.
+Chaque fois que cette page parle de la ligne d’un ordinateur, sélectionnez d’abord cet ordinateur.
+
+**Liste**, à côté de **Carte** en haut à droite, montre tous les appareils à la fois, chacun avec son état en toutes lettres, et garde l’appareil que vous avez sélectionné.
+Une fenêtre trop étroite pour la carte affiche la liste à la place.
+Au clavier, Tab atteint **Carte**, **Liste** et les appareils ; sur un appareil, les flèches passent au suivant ou au précédent, et Entrée le sélectionne.
 
 ## Ajouter un ordinateur {#add-a-computer}
 
@@ -77,19 +67,20 @@ Session à distance doit y être activée ; sous Linux, son serveur SSH.
 Les ordinateurs du même réseau sont listés sous **Sur ce réseau**, pour que vous puissiez en choisir un.
 Vous pouvez aussi demander à votre second d’ajouter un ordinateur, et il recommande l’adresse.
 
-Sur un nouveau Mac ou un nouvel ordinateur Linux x64 ou ARM64, le premier lancement d’Infinitary affiche l’adresse à taper : choisissez **Configurer depuis l’ordinateur de votre second**.
+Sur un nouveau Mac ou un nouvel ordinateur Linux x64 ou ARM64, le premier lancement d’Infinitary affiche l’adresse à taper : choisissez **Un qui tourne déjà**, puis **Configurer depuis l’ordinateur de votre second**.
 Il affiche d’abord l’adresse de l’ordinateur que vous utilisez sur le réseau privé, comme celle de Tailscale, puis son adresse sur le réseau local, chacune avec **Copier**.
 Une fois que l’ordinateur où vit votre second l’a ajouté, cette fenêtre ouvre votre second d’elle-même, tant que rien n’y a encore été configuré.
 Une fenêtre où vous vous êtes déjà connecté, avez ajouté un projet ou parlé à son second garde son propre second, tout comme une fenêtre à côté d’un Infinitary que vous avez lancé vous-même depuis Terminal.
 Si Infinitary était fermé sur cet ordinateur quand il a été ajouté, il ouvre votre second au prochain lancement, quoi qu’on y ait configuré.
-Un PC Windows rejoint plutôt avec **Coller son lien**.
+Un PC Windows rejoint plutôt avec **Coller son lien**, également sous **Un qui tourne déjà**.
 
 Sous l’adresse, **Impossible d’y activer la Session à distance ?** propose deux autres façons.
 Chacune ajoute un ordinateur qui peut faire ce que disent les interrupteurs au-dessus (voir [Ajouter un ordinateur qui ne fait que prendre du travail](#add-a-computer-that-only-takes-work)).
 
 **Coller un lien dans Infinitary là-bas**, quand vous êtes devant cet ordinateur, ou que c’est un PC Windows.
 Copiez le lien, puis ouvrez Infinitary pour la première fois sur l’autre ordinateur.
-Sous **Votre second est sur un autre ordinateur**, choisissez **Coller son lien**, collez-le et appuyez sur **Continuer**.
+Quand votre second demande où il doit vivre, choisissez **Un qui tourne déjà**.
+Puis, sous **Votre second est sur un autre ordinateur**, choisissez **Coller son lien**, collez-le et appuyez sur **Continuer**.
 Infinitary demande une fois s’il faut piloter votre second depuis là ; appuyez sur **Le contrôler d’ici**.
 
 **Exécuter une commande là-bas**, quand vous pouvez taper dans Terminal là-bas mais que Session à distance est désactivée.
@@ -99,7 +90,7 @@ Elle récupère Infinitary depuis l’ordinateur où vit votre second, les deux 
 Quand votre second vit sur un PC Windows, **+ Un ordinateur** ne propose que le lien et la commande.
 
 Un lien ou une commande fonctionne une fois, pendant dix minutes, et vous pouvez appuyer sur **L’arrêter** avant.
-Vous pouvez aussi rejoindre depuis l’autre ordinateur : à son premier lancement, choisissez **Rejoindre par son adresse** et tapez l’adresse de l’ordinateur où vit votre second.
+Vous pouvez aussi rejoindre depuis l’autre ordinateur : à son premier lancement, choisissez **Un qui tourne déjà**, puis **Rejoindre par son adresse**, et tapez l’adresse de l’ordinateur où vit votre second.
 
 ## Piloter votre second depuis un autre ordinateur {#control-your-first-mate-from-another-computer}
 
@@ -112,7 +103,7 @@ Vos propres thèmes et styles de musique font exception : chaque ordinateur affi
 Quand vous demandez à votre second de modifier un de ces réglages depuis un ordinateur, il le lit et le modifie sur cet ordinateur sauf si vous en nommez un autre.
 Les autres sections des Réglages se lisent et se changent sur l’ordinateur où vit votre second.
 Un panneau qui change des réglages, comme **Lots**, fonctionne aussi là-bas : les réglages de votre second changent sur l’ordinateur où il vit, et l’apparence de l’ordinateur que vous utilisez change sur celui-ci.
-Les réglages que seul l’ordinateur où vit votre second possède, comme l’ouverture à la connexion, n’y figurent pas.
+Dans Réglages → **Général**, vous pouvez changer **Ouvrir à la connexion** ou réactiver **Vos panneaux** après un plantage, même sans fenêtre ouverte sur cet ordinateur.
 
 Pour arrêter, ouvrez Réglages → **Appareils** sur cet ordinateur et appuyez sur **Quitter**.
 Pour couper un ordinateur de l’ordinateur où vit votre second, ouvrez son menu, les trois points sur sa ligne, et choisissez **Retirer**.
@@ -151,7 +142,7 @@ Désactivez-le, et les tâches déjà là-bas s'y terminent, aucune nouvelle tâ
 Désactiver un interrupteur demande d'abord, et désactiver le dernier de **Peut contrôler votre second**, **Peut prendre du travail** et **Peut faire tourner votre second** (plus bas) demande plutôt de retirer l'ordinateur.
 Un interrupteur qu'un ordinateur ne peut pas utiliser reste désactivé et dit pourquoi : un téléphone ne fait que contrôler, par exemple.
 
-Sur l’ordinateur où vit votre second, un ordinateur qui exécute le travail a deux interrupteurs de plus :
+Dans toute fenêtre qui contrôle votre second, un ordinateur qui exécute le travail a deux interrupteurs de plus :
 
 - **Peut faire tourner votre second** : il garde une copie à jour de votre second, pour pouvoir [prendre le relais](#take-over).
 - **Fait tourner votre second** : votre second tourne là-bas.
@@ -178,11 +169,14 @@ Vous pouvez aussi demander à votre second un ordinateur qui ne fait que prendre
 
 Tout ordinateur que vous ajoutez peut exécuter le travail d’un projet, sans fenêtre ouverte.
 Il se connecte à ses propres abonnements, et une tâche qui s’y exécute n’utilise que ceux-là.
-Connectez-le à un abonnement dans Réglages → **Intelligence**, où les connexions de chaque ordinateur sont listées sous son nom.
+Connectez-le à un abonnement dans Réglages → **Intelligence**, où les connexions de chaque ordinateur sont dans un onglet à son nom.
 Confiez-lui ensuite un projet.
 
 Dans Réglages → **Projets**, ouvrez un projet et réglez **S’exécute sur** : **Automatiquement**, **Cet ordinateur**, c’est-à-dire l’ordinateur où vit votre second, ou l’un de **Vos ordinateurs**.
 Tant que cet ordinateur est hors de portée, les tâches du projet attendent, et ne s’exécutent jamais sur l’ordinateur où vit votre second à la place.
+
+Un projet qui n’existe que sur l’ordinateur où vit votre second peut aussi s’exécuter sur vos autres ordinateurs.
+Infinitary envoie à cet ordinateur l’historique du projet, et le travail de chaque tâche revient pour être fusionné dans le dossier du projet.
 
 Avec **Automatiquement**, vos consignes permanentes peuvent dire quel ordinateur prend le travail, et quand, comme « utilise le MacBook seulement de 2 h à 8 h du matin » ou « pas pendant que je l’utilise ».
 Ce réglage les confronte à votre heure locale et au fait que quelqu’un utilise ou non chaque ordinateur, et une tâche attend les heures d’un ordinateur quand une consigne en écarte le nouveau travail pour l’instant.
@@ -223,12 +217,21 @@ La ligne de chaque ordinateur dans Réglages → **Appareils** dit ce qu’il fa
 Pour le changer, dites-le à votre second, par exemple « Laisse mon MacBook se mettre en veille après 22 h » ou « Garde le Mac mini éveillé même sur batterie », et gardez-le comme consigne.
 Un ordinateur Linux dont le bureau n’offre aucun moyen d’empêcher la veille, et qui n’a pas `systemd-inhibit`, ne peut pas être gardé éveillé, et sa ligne le dit.
 
+## Laisser les exécutions lourdes attendre leur tour {#let-heavy-runs-wait-their-turn}
+
+Les exécutions lourdes de votre équipage, comme les installations, les compilations et les suites de tests, démarrent aussitôt sur chaque ordinateur, sauf si vous activez le **Planificateur de ressources système** de cet ordinateur.
+Activez-le dans Réglages → **Appareils**, sous **Pendant qu’il travaille** sur la ligne de cet ordinateur, et ses exécutions lourdes attendent leur tour pour qu’il garde assez de processeurs et de mémoire.
+La fiche de la tâche montre alors une exécution qui attend son tour, et elle démarre d’elle-même dès qu’il y a de la place.
+Le désactiver pendant que des exécutions attendent demande d’abord confirmation et indique combien démarrent aussitôt.
+Les exécutions déjà en cours continuent dans les deux cas.
+Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
+
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
 
 L’activité vous avertit une fois si un disque risque d’être plein dans les deux heures ou s’il reste moins de 20 Gio, même lorsque l’équipage ne travaille pas.
 Votre second contacte le membre d’équipage dont la tâche écrit le fichier, ou s’adresse à vous si l’équipage ne peut pas intervenir.
 Un avertissement n’empêche pas le démarrage de nouvelles tâches.
-Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
+Tant que le disque qui contient le travail d’une tâche a moins de 10 Gio libres, son ordinateur, si son Planificateur de ressources système est activé, lance une seule exécution lourde à la fois sur ce disque, comme une installation, une compilation ou une vérification, pour qu’un petit disque fasse quand même son travail ; celles déjà en cours continuent.
 La fiche de la tâche montre une exécution qui attend son tour comme en attente d’espace disque, avec l’espace libre, et elle démarre d’elle-même dès que l’exécution précédente se termine ou que le disque en a plus.
 S’il reste moins de 10 Gio sur un Mac, Infinitary peut mettre en pause un programme de tâche dont le fichier continue de grossir et remplirait le disque en 30 minutes.
 L’activité et le dossier de la tâche nomment le programme. Les autres tâches continuent, et un espace libre faible mais stable ne déclenche aucune pause.
@@ -241,6 +244,13 @@ Ouvrez sa fiche et appuyez sur **Déplacer vers un ordinateur**, puis choisissez
 Elle garde sa clé, sa branche, ses fichiers et sa fiche.
 La tâche se déplace une fois que son équipier a fini ce qu’il fait ; d’ici là, vous pouvez appuyer sur **Annuler le déplacement**.
 
+Quand l’ordinateur sur lequel une tâche s’exécute est éteint ou hors de portée, **Déplacer vers un ordinateur** fonctionne quand même.
+La tâche reprend alors à partir du commit le plus récent que l’ordinateur où vit votre second en a rapporté.
+Avant le déplacement, une ligne sous les ordinateurs nomme ce commit, dit depuis combien de temps il a été rapporté et énumère ce qui reste sur l’autre ordinateur : les commits postérieurs à celui-là, les modifications pas encore enregistrées dans un commit, les fichiers que git ne suit pas et les fichiers de ses dossiers de tâche là-bas.
+Appuyez sur **Déplacer sans cela** pour poursuivre la même tâche, avec ses cartes et sa branche, sur l’ordinateur que vous choisissez, dans une nouvelle conversation informée de ce qui peut manquer.
+Un déplacement qui attendait son équipier quand cet ordinateur est passé hors de portée propose **Déplacer sans cela** à côté de **Annuler le déplacement**, tout comme un déplacement dont l’ordinateur reste connecté mais ne répond à rien depuis 15 minutes.
+Quand l’autre ordinateur revient, il cesse de travailler sur la tâche et enregistre son travail non fusionné sur l’ordinateur où vit votre second.
+
 ## Les fichiers sur un autre ordinateur {#files-on-another-computer}
 
 Un équipier peut copier un fichier d’un autre de vos ordinateurs dans sa tâche, pour le lire.
@@ -249,6 +259,8 @@ Chaque copie ajoute une ligne à l’Activité de la tâche, qui nomme le fichie
 
 ## Déplacer votre second {#move-your-first-mate}
 
+Vous pouvez déplacer votre second, garder une copie ou choisir entre deux seconds sans ouvrir de fenêtre sur l’ordinateur où vit votre second.
+Vous pouvez le déplacer sur l’ordinateur que vous utilisez si celui-ci exécute le travail. Votre fenêtre suit votre second après le déplacement.
 Activez **Fait tourner votre second** sur la ligne d’un ordinateur qui exécute le travail pour y déplacer votre second.
 Une liste montre d’abord tout ce qui fait obstacle, et seul **Déplacer maintenant** lance le déplacement.
 La liste vérifie aussi que vos autres appareils pourraient joindre votre second là-bas : cet ordinateur écoute un instant à chaque adresse qu’il leur donnerait, et l’ordinateur où vit votre second l’y appelle.
@@ -259,11 +271,11 @@ Si le nouvel ordinateur répond à cette adresse, vos appareils l’essaient en 
 Sur un Mac où macOS n’a pas laissé Infinitary utiliser votre réseau local, la liste le dit et nomme où l’autoriser : Réglages Système › Confidentialité et sécurité › Réseau local.
 Vos autres ordinateurs, fenêtres et téléphones connectés l’appellent aussi, chacun par son propre Tailscale intégré lorsqu’il est activé, et la liste nomme ceux qui l’ont joint ; un appareil qui n’a pas pu apparaît en avertissement avec chaque adresse essayée, et **Déplacer maintenant** reste possible, car vous joindrez peut-être votre second autrement après le déplacement.
 La liste propose aussi **Démarrer le second à la connexion sur Mac mini**, avec le nom de cet ordinateur, et c’est activé sauf si vous décochez la case.
-À l’arrivée de votre second, Activité indique s’il y démarre à la connexion ; vous pouvez changer cela plus tard avec **Ouvrir à la connexion** dans Réglages → **Général** sur cet ordinateur.
+À l’arrivée de votre second, Activité indique s’il y démarre à la connexion ; vous pouvez changer cela plus tard avec **Ouvrir à la connexion** dans Réglages → **Général** dans toute fenêtre qui contrôle votre second.
 Une fois qu’il y tourne, cet ordinateur peut contrôler et faire tourner votre second.
 L’ordinateur qu’il a quitté continue à prendre du travail, et garde **Peut contrôler votre second** et **Peut faire tourner votre second** activés, sauf si vous avez désactivé l’un d’eux pour lancer le déplacement.
 Il garde les abonnements et les autres connexions que votre second y avait, et prend donc du travail sans vous demander de vous reconnecter.
-Vos [Secrets](/fr/secrets/#when-your-first-mate-moves) partent avec lui une fois que vous confirmez sur l’ordinateur qu’il quitte, et vous vous reconnectez là-bas seulement aux abonnements qui lui manquent.
+Pour emporter vos [Secrets](/fr/secrets/#when-your-first-mate-moves), confirmez sur l’ordinateur que quitte votre second ou sur le Mac ou PC Windows d’approbation que vous utilisez. Sur le nouvel ordinateur, connectez-vous seulement aux abonnements qui lui manquent.
 Ce que cet ordinateur exécutait déjà pour vous revient à votre second : ses abonnements, ses autres connexions et ses tâches, si bien qu’il reste un seul ordinateur dans votre liste.
 Si votre second s’y est installé avec une version antérieure, il fait de même au premier démarrage après une mise à jour, et Activité le dit une fois ; s’il n’y arrive pas, la ligne de cet ordinateur dans Réglages → **Appareils** le dit, son travail continue comme avant, et votre second réessaie après sa prochaine mise à jour.
 Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, **Chercher de l’espace à libérer** sous cette ligne demande à votre second d’y regarder ; sa carte liste ce qui peut partir, et rien n’est supprimé sans votre choix.
@@ -273,7 +285,7 @@ Quand un ordinateur manque de l’espace disque dont le déplacement a besoin, *
 Un ordinateur qui exécute le travail peut garder une copie à jour de la fiche de votre second.
 Si l’ordinateur où vit votre second est alors perdu, ou longtemps hors de portée, cet ordinateur peut [prendre le relais](#take-over).
 
-1. Sur l’ordinateur où vit votre second, ouvrez Réglages → **Appareils** et choisissez l’autre ordinateur.
+1. Dans une fenêtre qui contrôle votre second, ouvrez Réglages → **Appareils** et choisissez l’ordinateur qui gardera la copie.
 2. Activez **Peut faire tourner votre second** sur sa ligne.
 
 Il prend une copie complète, puis chaque changement qu’enregistre votre second.
@@ -327,6 +339,7 @@ Sous **Relayé**, ses Réglages → **Appareils** listent ce qu’il a enregistr
 Il garde cette fiche de côté, et rien ne l’ouvre de nouveau.
 
 Si deux ordinateurs disent tous deux faire tourner votre second, Réglages → **Appareils** demande sous **Deux seconds** : **Garder celui-ci**, ou garder l’autre.
+Dans une autre fenêtre, chaque bouton indique le nom de l’ordinateur que vous garderez.
 Les fusions, les envois et les utilisations de secret attendent votre choix, et celui que vous ne gardez pas cesse de faire tourner votre second et garde une copie de l’autre.
 
 ## Comment les ordinateurs se trouvent {#how-computers-find-each-other}

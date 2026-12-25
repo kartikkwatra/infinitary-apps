@@ -11,7 +11,7 @@ import {
   intelligenceBucketSchema,
   reasoningChoiceSchema,
 } from "./modelSlots";
-import { modelSwitchSchema } from "./modelSwitch";
+import { effortSwitchSchema, modelSwitchSchema } from "./modelSwitch";
 import {
   awayCopySchema,
   computerMoveSchema,
@@ -203,6 +203,18 @@ export const workShapeSchema = z.object({
    * capped to what the serving model offers; absent inherits them.
    */
   override_reasoning: reasoningChoiceSchema.optional(),
+  /**
+   * The captain named OpenAI's Persistent level for this task: only beside
+   * `override_reasoning` max, so a version that knows no Persistent runs Max
+   * (docs/task-record.md, "Requested reasoning").
+   */
+  override_persistent: z.literal(true).optional(),
+  /**
+   * When the task's first Persistent request went (epoch ms): its time budget
+   * runs from here (docs/model-lists.md, "Persistent"). Naming Persistent
+   * again clears it, so a new budget starts.
+   */
+  persistent_since: z.number().int().nonnegative().optional(),
   /** The task the captain rejected; the Firstmate's escalation ask (S4). */
   escalate_from: z.string().optional(),
   /** The host's stamp for that ask (S4). */
@@ -273,6 +285,8 @@ export const workShapeSchema = z.object({
   hours_watch: hoursWatchSchema.optional(),
   /** A switch to another model waiting for its crewmate's turn to end, written only by the host (`modelSwitchSchema`). */
   model_switch: modelSwitchSchema.optional(),
+  /** A change of effort waiting for its crewmate's turn to end, written only by the host (`effortSwitchSchema`). */
+  effort_switch: effortSwitchSchema.optional(),
   /** A cancelled move the computer it waited on has not confirmed yet, written only by the host (`moveCancelSchema`). */
   move_cancel: moveCancelSchema.optional(),
   /** The commit this Mac last brought home of its branch on a computer that runs work, written only by the host (`homeCopySchema`). */
@@ -569,6 +583,7 @@ export const CAPTAIN_OWNED_SHAPE_FIELDS = [
   "level_ask",
   "override_speed",
   "override_reasoning",
+  "override_persistent",
   "escalate_from",
   "rigor_ask",
   "delivery_ask",
@@ -618,6 +633,8 @@ export const HOST_KEPT_SHAPE_FIELDS = [
   "hours_watch",
   "line_places",
   "model_switch",
+  "effort_switch",
+  "persistent_since",
   "move_cancel",
   "home_copy",
   "away_copies",
@@ -667,6 +684,7 @@ export const workShapeAskSchema = workShapeSchema
     override_model_id: true,
     override_speed: true,
     override_reasoning: true,
+    override_persistent: true,
     escalate_from: true,
     rigor_ask: true,
     delivery_ask: true,

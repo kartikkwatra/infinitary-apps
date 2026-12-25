@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { AuditBody, AuditEvent } from "@shared/auditEvents";
 import { browserRulesOf } from "@shared/browserRules";
+import { englishOf } from "@shared/i18n/said";
 import type { WorkInvokeChannel } from "@shared/ipc";
 import {
   type BrowserRuleValues,
@@ -209,8 +210,10 @@ export class ComputerBrowsers {
       evidenceDir: options.evidenceDir,
       ...(options.workingCopy ? { workingCopy: options.workingCopy } : {}),
       ...(options.lookup ? { lookup: options.lookup } : {}),
-      // What happens to a task's browser is news on its record at the home.
-      note: (task, text) => this.event(task, { kind: "note", text }),
+      // What happens to a task's browser is news on its record at the home,
+      // which hears its English: the event carries words alone.
+      note: (task, line) =>
+        this.event(task, { kind: "note", text: typeof line === "string" ? line : englishOf(line) }),
       // Sent to this computer's own managed setup, and to the home's from
       // a home that takes it; an older one hears nothing.
       ...(options.audit

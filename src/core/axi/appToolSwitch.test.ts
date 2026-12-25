@@ -49,15 +49,16 @@ describe("appToolCommandsOn", () => {
   // Intent: INF-9584's approved plan, part 9 (`switch-on`), as the captain revised it: "turn on
   // everything in alpha, but off in release builds"; INF-14533's answer `claude-release` then
   // turned Claude crewmates on in release builds, INF-15568's answer "Start the release change"
-  // Antigravity crewmates and INF-15109's answer `release` Pi crewmates: every crewmate, and no
-  // first mate.
-  it("serves commands on every runtime in an alpha build, and in a release build to every crewmate only", () => {
+  // Antigravity crewmates and INF-15109's answer `release` Pi crewmates; INF-15553's answer
+  // `switch-now`, "Switch Claude now; Pi after its title fix passes a rerun", a Claude first mate:
+  // every crewmate, and a first mate on Claude alone.
+  it("serves commands on every runtime in an alpha build, and in a release build to every crewmate and a Claude first mate", () => {
     for (const seat of ["crewmate", "firstmate"] as const)
       for (const runtime of ["claude", "pi", "antigravity"]) {
         const at = `${seat} ${runtime}`;
         expect(appToolCommandsOn(seat, runtime, { version: ALPHA, env: NO_ENV }), at).toBe(true);
         expect(appToolCommandsOn(seat, runtime, { version: RELEASE, env: NO_ENV }), at).toBe(
-          seat === "crewmate",
+          seat === "crewmate" || runtime === "claude",
         );
       }
   });
@@ -92,8 +93,10 @@ describe("appToolCommandsOn", () => {
   // Intent: INF-9584's approved plan, part 9 (`switch-on`): "turn on everything in alpha";
   // INF-14533's answer `claude-release`: Claude crewmates get commands in release builds;
   // INF-15568's answer: Antigravity crewmates too; INF-15109's answer `release`: Pi crewmates
-  // too; INF-9709's seat answer `first-mate-stays`: the first mate keeps alpha on and release off. A bounded check of the shipped table over every seat,
-  // runtime, build kind and environment setting below (2 x 3 x 3 x 7 = 126 cases).
+  // too; INF-15553's answer `switch-now`: "Switch Claude now; Pi after its title fix passes a
+  // rerun", so a release build serves the first mate commands on Claude alone. A bounded check of
+  // the shipped table over every seat, runtime, build kind and environment setting below
+  // (2 x 3 x 3 x 7 = 126 cases).
   it("serves commands by the shipped table over every seat, runtime, build and setting", () => {
     const builds = [
       { version: ALPHA, alpha: true },
@@ -113,7 +116,11 @@ describe("appToolCommandsOn", () => {
               .map((word) => word.trim());
             const expected = named.includes("none")
               ? false
-              : named.includes("all") || named.includes(runtime) || alpha || seat === "crewmate";
+              : named.includes("all") ||
+                named.includes(runtime) ||
+                alpha ||
+                seat === "crewmate" ||
+                runtime === "claude";
             const at = `${seat} ${runtime} ${version} ${JSON.stringify(setting)}`;
             expect(appToolCommandsOn(seat, runtime, { version, env }), at).toBe(expected);
             cases++;
@@ -169,7 +176,7 @@ describe("appCommandLines", () => {
         "  - `infinitary-task-axi progress --text \"<One line, sentence case, factual>\" --plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>`",
         `    ${NOTE_PROGRESS_TOOL_DESCRIPTION}`,
         "  - `infinitary-task-axi program`",
-        '  - `infinitary-task-axi tasks --key "<One task by key or id>" [--field "<field>"] [--limit <Task-list rows per page: 1 to 100, default 30>]`',
+        '  - `infinitary-task-axi tasks --key "<One task by key or id>" [--field "<field>"] [--limit <1-100 list rows (default 30) or history entries>]`',
       ].join("\n"),
       [
         "- `infinitary-card-axi`: Show cards to the captain.",

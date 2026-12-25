@@ -7,6 +7,19 @@ import { sameRequestLink } from "./forge.ts";
  */
 const WRITE_SLOT = "{write}";
 
+export type HoldOwner = "captain" | "firstmate" | "crewmate" | "outside" | "nobody";
+export type HoldAction =
+  | "close"
+  | "start"
+  | "move"
+  | "merge"
+  | "run"
+  | "write"
+  | "link"
+  | "publish"
+  | "file"
+  | "escalate";
+
 /**
  * Every hold the app places on work, in one list, each with its level
  * (INF-242's plan, moves 2 and 3 of INF-484; docs/delivery-rigor.md, "The
@@ -27,53 +40,73 @@ const WRITE_SLOT = "{write}";
  */
 export const HOLDS = {
   "asks-first": {
+    appliesWhen: ["merge"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "consent",
     name: "asking first",
   },
   decisions: {
+    appliesWhen: ["close", "merge"],
+    endedBy: ["captain", "outside"],
     level: "soft",
     restsOn: "record",
     name: "the open decisions",
   },
   waits: {
+    appliesWhen: ["close", "merge"],
+    endedBy: ["crewmate", "outside", "firstmate"],
     level: "soft",
     restsOn: "record",
     name: "the waits",
   },
   parts: {
+    appliesWhen: ["close", "merge"],
+    endedBy: ["crewmate"],
     level: "soft",
     restsOn: "record",
     name: "the open parts",
   },
   checks: {
+    appliesWhen: ["merge"],
+    endedBy: ["outside"],
     level: "soft",
     restsOn: "record",
     name: "the checks",
   },
   proof: {
+    appliesWhen: ["close", "merge"],
+    endedBy: ["crewmate"],
     level: "soft",
     restsOn: "record",
     name: "the delivery proof",
   },
   story: {
+    appliesWhen: ["publish", "merge"],
+    endedBy: ["crewmate"],
     level: "soft",
     restsOn: "consent",
     name: "the saved story",
   },
   escalation: {
+    appliesWhen: ["escalate"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "made-up number",
     name: "the stronger-model limit",
     way: "the captain names the model",
   },
   "program-bound": {
+    appliesWhen: ["file"],
+    endedBy: ["firstmate", "crewmate"],
     level: "soft",
     restsOn: "consent",
     name: "the program's bound",
     way: "on the captain's words the crewmate that started it raises it with start_program, or the first mate with update_task program_bound",
   },
   "start-waits": {
+    appliesWhen: ["start", "move"],
+    endedBy: ["firstmate", "crewmate", "outside", "captain"],
     level: "soft",
     restsOn: "record",
     name: "a start's waits",
@@ -81,23 +114,31 @@ export const HOLDS = {
   },
   // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
   "card-question": {
+    appliesWhen: ["start"],
+    endedBy: ["captain", "firstmate"],
     level: "soft",
     restsOn: "consent",
     name: "the open question card",
     way: "the first mate has read the captain's answer on that card, the captain types their own words, or the first mate withdraws the card, and the first mate starts the task again",
   },
   "load-line": {
+    appliesWhen: ["run"],
+    endedBy: ["outside"],
     level: "soft",
     restsOn: "record",
     name: "the heavy-run line",
   },
   "cost-limit": {
+    appliesWhen: ["run"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "consent",
     name: "the cost limit",
   },
   // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
   "model-levels": {
+    appliesWhen: ["start", "move"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "record",
     name: "the model levels",
@@ -105,6 +146,8 @@ export const HOLDS = {
   },
   // i18n-exempt: hold words served to the agents in their soft-hold sentence, not shown to a person
   "kept-write": {
+    appliesWhen: ["write"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "consent",
     name: "the kept write",
@@ -112,32 +155,44 @@ export const HOLDS = {
   },
   // i18n-exempt: the merge refusal is served to agents in English
   "draft-review-only": {
+    appliesWhen: ["merge"],
+    endedBy: ["captain"],
     level: "soft",
     restsOn: "consent",
     name: "the review-only merge hold",
     way: "the captain chooses Send for review only if this pull request is still a draft, then clicks Merge on its current merge card; neither words nor an override pass it",
   },
   "host-rules": {
+    appliesWhen: ["merge"],
+    endedBy: ["outside"],
     level: "fixed",
     restsOn: "outside fact",
     name: "the rules where the project lives",
   },
   "nothing-to-merge": {
+    appliesWhen: ["merge"],
+    endedBy: ["nobody"],
     level: "fixed",
     restsOn: "physical limit",
     name: "nothing to merge",
   },
   "sign-in": {
+    appliesWhen: ["run"],
+    endedBy: ["captain"],
     level: "fixed",
     restsOn: "outside fact",
     name: "the sign-in",
   },
   "sent-once": {
+    appliesWhen: ["write", "merge"],
+    endedBy: ["nobody"],
     level: "fixed",
     restsOn: "outside fact",
     name: "sending once",
   },
   "recorded-path": {
+    appliesWhen: ["merge", "link"],
+    endedBy: ["nobody"],
     level: "fixed",
     restsOn: "physical limit",
     name: "the recorded path",
@@ -145,6 +200,8 @@ export const HOLDS = {
 } as const satisfies Record<
   string,
   {
+    appliesWhen: readonly [HoldAction, ...HoldAction[]];
+    endedBy: readonly [HoldOwner, ...HoldOwner[]];
     level: "soft" | "fixed";
     restsOn: "consent" | "record" | "made-up number" | "outside fact" | "physical limit";
     name: string;
@@ -431,6 +488,15 @@ export function overrideRefusal(kinds: readonly HoldKind[]): string | undefined 
         : softHoldWords(kind as Exclude<HoldKind, FixedHold>, "firstmate"),
   );
   return `Override refused: nothing was recorded. ${sentences.join(" ")}`;
+}
+
+/** Reads the sentences above by their opening, which a reader's own names for the tools leave as it is. */
+const HOLD_NAMED = /(?:Soft hold|This is the fixed limit) ([a-z-]+):/g;
+
+/** The hold a refusal's sentence names, the last one when it names several; undefined when it names none. */
+export function holdNamedIn(text: string): HoldKind | undefined {
+  const kind = [...text.matchAll(HOLD_NAMED)].at(-1)?.[1];
+  return kind && Object.hasOwn(HOLDS, kind) ? (kind as HoldKind) : undefined;
 }
 
 /**

@@ -17,8 +17,134 @@
   "taskBrowserStoppedIdle": "zatrzymana po 30 minutach nieużywania",
   "taskBrowserStoppedQuit": "zatrzymana przy zamknięciu Infinitary",
   "taskBrowserStoppedTaskClosed": "zatrzymana przy zamknięciu zadania",
-  "taskChecksRequiredNotReported": "wymagane, niezgłoszone",
+  "taskCaptainPartActivity": "Twój pierwszy oficer zadał ci pytanie tego zadania na karcie: tylko ty możesz na nie odpowiedzieć.",
+  "taskChecksAllowedToFail": "może się nie powieść",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "one": "{count} może się nie powieść",
+    "few": "{count} mogą się nie powieść",
+    "many": "{count} może się nie powieść",
+    "other": "{count} może się nie powieść"
+  },
+  "taskChecksCancelled": "anulowana",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "one": "{count} anulowana",
+    "few": "{count} anulowane",
+    "many": "{count} anulowanych",
+    "other": "{count} anulowanej"
+  },
+  "taskChecksCannotReadAll": "nie można odczytać wszystkich kontroli",
+  "taskChecksConflict": "rozmija się z nowszą pracą",
+  "taskChecksDidNotStart": "nie uruchomiła się",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "one": "{count} nie uruchomiła się",
+    "few": "{count} nie uruchomiły się",
+    "many": "{count} nie uruchomiło się",
+    "other": "{count} nie uruchomiło się"
+  },
+  "taskChecksError": "z błędem",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "one": "{count} z błędem",
+    "few": "{count} z błędem",
+    "many": "{count} z błędem",
+    "other": "{count} z błędem"
+  },
+  "taskChecksFailed": "niezaliczona",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "one": "{count} niezaliczona",
+    "few": "{count} niezaliczone",
+    "many": "{count} niezaliczonych",
+    "other": "{count} niezaliczonej"
+  },
+  "taskChecksIncomplete": "odczyt niepełny",
+  "taskChecksNeedsDecision": "wymaga decyzji",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "one": "{count} wymaga decyzji",
+    "few": "{count} wymagają decyzji",
+    "many": "{count} wymaga decyzji",
+    "other": "{count} wymaga decyzji"
+  },
+  "taskChecksNeutral": "neutralna",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "one": "{count} neutralna",
+    "few": "{count} neutralne",
+    "many": "{count} neutralnych",
+    "other": "{count} neutralnej"
+  },
+  "taskChecksNone": "bez kontroli",
+  "taskChecksNoneReported": "nic nie zgłoszono",
+  "taskChecksOutOfDate": "nieaktualna",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "one": "{count} nieaktualna",
+    "few": "{count} nieaktualne",
+    "many": "{count} nieaktualnych",
+    "other": "{count} nieaktualnej"
+  },
+  "taskChecksPassed": "zaliczona",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "one": "{count} zaliczona",
+    "few": "{count} zaliczone",
+    "many": "{count} zaliczonych",
+    "other": "{count} zaliczonej"
+  },
+  "taskChecksRequiredNotReported": "wymagana, niezgłoszona",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "one": "{count} wymagana, niezgłoszona",
+    "few": "{count} wymagane, niezgłoszone",
+    "many": "{count} wymaganych, niezgłoszonych",
+    "other": "{count} wymaganej, niezgłoszonej"
+  },
+  "taskChecksRunning": "trwa",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "one": "{count} trwa",
+    "few": "{count} trwają",
+    "many": "{count} trwa",
+    "other": "{count} trwa"
+  },
+  "taskChecksSkipped": "pominięta",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "one": "{count} pominięta",
+    "few": "{count} pominięte",
+    "many": "{count} pominiętych",
+    "other": "{count} pominiętej"
+  },
+  "taskChecksTimedOut": "przekroczyła limit czasu",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "one": "{count} przekroczyła limit czasu",
+    "few": "{count} przekroczyły limit czasu",
+    "many": "{count} przekroczyło limit czasu",
+    "other": "{count} przekroczyło limit czasu"
+  },
+  "taskChecksUnreadable": "nie można odczytać wszystkich kontroli: {problem}",
   "taskChecksWaitingForBatch": "czekają na swój pakiet",
+  "taskChecksWaitingInQueue": "czeka w kolejce swojego CI",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "one": "{count} czeka w kolejce swojego CI",
+    "few": "{count} czekają w kolejce swojego CI",
+    "many": "{count} czeka w kolejce swojego CI",
+    "other": "{count} czeka w kolejce swojego CI"
+  },
+  "taskChecksWaitingToStart": "czeka na uruchomienie",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "one": "{count} czeka na uruchomienie",
+    "few": "{count} czekają na uruchomienie",
+    "many": "{count} czeka na uruchomienie",
+    "other": "{count} czeka na uruchomienie"
+  },
   "taskFilesListen": "Posłuchaj",
   "taskFilesNone": "Żadna karta tego zadania nie zawiera jeszcze pliku, obrazu, nagrania ani klipu dźwiękowego.",
   "taskFilesOpenPicture": "Otwórz obraz: {alt}",
@@ -69,6 +195,7 @@
   "taskMoveCrashHeld": "Aplikacja dwukrotnie nieoczekiwanie przestała działać podczas jego tury, więc o dalszym ciągu decyduje twój pierwszy oficer.",
   "taskMoveWithFirstmate": "Jest u twojego pierwszego oficera.",
   "taskNextMoveCrewStopped": "Członek załogi zatrzymał je {ago} temu i przeniósł do backlogu: {why}. Czeka na: {until}, a do recenzji nic nie wróci, dopóki się nie uruchomi.",
+  "taskNextMoveFirstmateSilent": "Twój pierwszy oficer został powiadomiony dwa razy i nie odpowiedział.",
   "taskNextMoveReviewStopped": "Recenzja {review} zatrzymała je {ago} temu i przeniosła do backlogu: {why}. Czeka na: {until}, a do recenzji nic nie wróci, dopóki się nie uruchomi.",
   "taskNoteReworkHeld": "Wstrzymano pokazanie ci karty scalenia „{title}”, dopóki nie zakończą się kontrole jej nowej wersji.",
   "taskNoteSameFiles": "Wersja {head} ma te same pliki co {reviewed}, więc tamtejsza recenzja i potwierdzenie ją obejmują.",
@@ -83,6 +210,8 @@
   "taskPostureChangesRequested": "O zmiany prosi: {who}",
   "taskPostureChangesRequestedUnnamed": "Zażądano zmian",
   "taskPostureCrashHeld": "Aplikacja dwukrotnie nieoczekiwanie przestała działać podczas jego tury",
+  "taskPostureCritique": "Krytyka trwa, model {model}",
+  "taskPostureCritiqueStarting": "Krytyka: uruchamianie",
   "taskPostureMaintainers": "Czeka na opiekunów projektu",
   "taskPosturePutOffDate": "Odroczone do ustalonego czasu",
   "taskPosturePutOffEvent": "Odroczone do zdarzenia ze źródła {source}",

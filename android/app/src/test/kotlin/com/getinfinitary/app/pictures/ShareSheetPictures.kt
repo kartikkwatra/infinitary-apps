@@ -15,6 +15,7 @@ import com.getinfinitary.app.LocalPalette
 import com.getinfinitary.app.PhoneFonts
 import com.getinfinitary.app.PhoneLook
 import com.getinfinitary.app.PhoneTheme
+import com.getinfinitary.app.ShareDays
 import com.getinfinitary.app.ShareSheetActions
 import com.getinfinitary.app.ShareSheetBody
 import com.getinfinitary.app.ShareSheetState
@@ -52,6 +53,25 @@ fun ShareSheetPicture() = PhoneLook {
                 Text("The group reads one book at a time. The schedule is in [file path].", style = PhoneFonts.body, color = LocalPalette.current.text)
             }
         }
+    }
+}
+
+/** 2026-12-26 at noon UTC, so the day reads December 26 in every time zone the pictures may run in. */
+private const val WEEK_ENDS = 1_798_286_400_000.0
+
+/**
+ * Link lasts as a sharer sees it before their first link, in their first week once a link started it, and after the
+ * week (INF-15953): the lengths past 7 days held off with the day they open, then every length open.
+ */
+@Composable
+fun ShareDaysPicture() = PhoneLook {
+    Column(
+        Modifier.fillMaxSize().background(LocalPalette.current.panel).padding(PhoneTheme.space4),
+        verticalArrangement = Arrangement.spacedBy(PhoneTheme.space5),
+    ) {
+        ShareDays(PhoneCardLinks.Allowance(0, 3, 7, null), days = 7) {}
+        ShareDays(PhoneCardLinks.Allowance(1, 3, 7, WEEK_ENDS), days = 7) {}
+        ShareDays(PhoneCardLinks.Allowance(1, 10, 30, null), days = 30) {}
     }
 }
 

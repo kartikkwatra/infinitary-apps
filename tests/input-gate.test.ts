@@ -207,6 +207,9 @@ describe("the input gate", () => {
         counted: 523,
         usage: { fresh: 3, cacheRead: 400, cacheWrite: 120 },
         messageId: "msg_gate_1",
+        startedAt: expect.any(Number),
+        endedAt: expect.any(Number),
+        meter: { model: "claude-opus-5-5", output: 4 },
       },
     ]);
     expect(JSON.stringify(gate.requests())).not.toContain(TOKEN);

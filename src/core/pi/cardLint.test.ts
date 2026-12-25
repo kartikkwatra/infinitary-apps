@@ -1401,6 +1401,25 @@ describe("lintFirstmateCard", () => {
     expect(steerNotAnswerRefusal("t58", crew)).not.toContain("answering");
   });
 
+  // INF-16917, from the first mate's Dec 22 session: told "write on that card"
+  // first and "send it again with answering true" last, it wrote its answer
+  // on the crewmate's card with answering true, a comment that answered nothing.
+  it("WI-12: in a turn that read a message typed in the main input, the refusal leads with sending the card again with answering true", () => {
+    const crew = { id: "card-t58-3", title: "PR 58 is ready" };
+    const typedTurn = context({
+      openCrewmateCard: (taskId) => (taskId === "t58" ? crew : undefined),
+      readTypedMessage: () => true,
+    });
+    const refusal = lintFirstmateCard(
+      note({ relatedTaskIds: ["t58"], title: "PR 58 waits", body: "<p>It waits.</p>" }),
+      typedTurn,
+    );
+    expect(refusal).toMatch(
+      /^task t58 already has its crewmate's card "PR 58 is ready" \(card-t58-3\) on screen\. When this card answers the message the captain typed to you, send it again with answering true: a line on that card does not answer that message\. Otherwise write on that card instead of a second one beside it: /,
+    );
+    expect(refusal).toContain("emit_card with id card-t58-3");
+  });
+
   it("v3.6: refuses a merge card while the task's own crewmate still owes its merge card (INF-2744)", () => {
     // The Sep 19 defect this exists for: after each of four reviews passed,
     // the Firstmate steered the crewmate to emit its completion card AND

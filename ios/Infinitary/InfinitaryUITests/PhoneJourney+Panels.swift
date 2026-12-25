@@ -9,6 +9,8 @@ extension PhoneJourney {
     /// (tests/fixtures/phone-panels/phone-shy) decides for itself whether it shows. Completion: the tab is absent with no
     /// panel, and appears and leaves as the self-deciding panel says it shows and does not; a library file the build did not make leaves the panel's place saying so; the panel draws, follows a write
     /// on the computer, runs one press exactly once, stays folded across a relaunch, shows the computer's stop as a dot on the title's line whose details hold Retry,
+    /// and, as on the desktop, starts no sound before its first tap, which the computer keeps as its press, so its page after
+    /// the relaunch may start sound with no tap while its note on Home still may not (docs/live-prototype-security.md, "Sound"),
     /// starts a message and opens Settings from its own presses, and the tab leaves once the panel is gone. INF-6295: with a rule saved on the test home's real core (`panel-automation-on`),
     /// the app's own Automation panel joins the tab with no owner word and the rule's name, the Tasks and Activity panels
     /// stay out, an iPad on its side draws it from the sidebar's Panels choice, and the tab leaves once the rule is deleted.
@@ -48,6 +50,8 @@ extension PhoneJourney {
                        "The captain's own panel names no owner")
         let tally = { (count: Int) in self.app.webViews.staticTexts["Tally \(count)"] }
         XCTAssertTrue(tally(0).waitForPresence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(app.webViews.staticTexts["Sound refused"].waitForPresence(timeout: 20),
+                      "A panel never tapped in starts no sound as its page loads: \(app.debugDescription)")
         XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label ENDSWITH[c] %@", " tasks")).firstMatch
             .waitForPresence(timeout: 20), "The panel reads the computer's board: \(app.debugDescription)")
         try await appearances("panels", showing: header)
@@ -67,6 +71,11 @@ extension PhoneJourney {
         XCTAssertTrue(tally(42).waitForPresence(timeout: 20), app.debugDescription)
         let pressed = try await home("panel-state", method: "GET")
         XCTAssertEqual(pressed["tally"] as? Int, 42, "One press, one call on the computer")
+        // The tap reached the computer as the panel's press, which it keeps for the panel's later pages.
+        let kept = try await readPhoneUntil(20, read: {
+            try await home("panel-state", method: "GET")["pressed"] as? Bool == true
+        }) { $0 }
+        XCTAssertTrue(kept, "The computer keeps the tap in the panel's page as its press")
         try await verifyPanelAfterReread(tally: tally, add: add)
 
         tapOnPhone(header, repeatDiscarded: false)
@@ -81,6 +90,8 @@ extension PhoneJourney {
         picture("panels-folded")
         tapOnPhone(header, repeatDiscarded: false)
         XCTAssertTrue(tally(42).waitForPresence(timeout: 60), app.debugDescription)
+        XCTAssertTrue(app.webViews.staticTexts["Sound allowed"].waitForPresence(timeout: 20),
+                      "The pressed panel's page after the relaunch starts sound with no tap in it: \(app.debugDescription)")
         // The panel's buttons are pressed while its body is drawn on the Panels tab, before an iPad turns: a press
         // before the body draws reaches no page.
         try await verifyPanelCards(header: header)
@@ -287,6 +298,8 @@ extension PhoneJourney {
         XCTAssertTrue(app.staticTexts["Tally note"].exists, app.debugDescription)
         XCTAssertTrue(app.webViews.staticTexts["Note from button"].waitForPresence(timeout: 60), app.debugDescription)
         XCTAssertTrue(app.webViews.staticTexts["Put up 1 times"].exists, app.debugDescription)
+        XCTAssertTrue(app.webViews.staticTexts["Sound refused"].waitForPresence(timeout: 20),
+                      "A panel's card waits for a tap on every load, its panel pressed or not: \(app.debugDescription)")
         // The note in light and dark, as the release note's picture pair shows it.
         try await appearances("panel-card-home", showing: app.staticTexts["panel-card-title"])
 

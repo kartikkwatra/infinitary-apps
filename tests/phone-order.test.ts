@@ -1,15 +1,17 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  androidStableOrder,
   contractOf,
   GITHUB_PATIENCE,
   PLAY_INTERNAL_JOB,
-  PLAY_MOVE_JOB,
+  type PlayRelease,
   phoneChanges,
   phoneRuns,
   playInternalBuilds,
-  playProductionBuild,
+  playLiveBuilds,
   readGitHub,
+  readPlayReleases,
   storeRelease,
   testFlightBuilds,
 } from "../scripts/phone-order.ts";
@@ -17,6 +19,7 @@ import type { AppleRead } from "../scripts/phone-release.ts";
 import { contractAccess } from "../src/shared/contractFeatures.ts";
 import { PROTOCOL_VERSION, VIEW_FLOOR } from "../src/shared/protocolVersion.ts";
 import { runJobNames } from "./helpers/ciJobNames";
+import { jobStarts, loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 /**
  * INF-1649, the captain's words: "alpha desktop builds wait for phone build is on
@@ -302,7 +305,7 @@ describe("the release order between the phone and the desktop app", () => {
       name.endsWith(PLAY_INTERNAL_JOB),
     ) as string;
     const moveJob = names({ version: "0.1.0", move: "production", build: "3" }, "production").find(
-      (name) => name.endsWith(PLAY_MOVE_JOB),
+      (name) => name.endsWith("Publish the listing and move the build"),
     ) as string;
     // android-release.yml's runs as GitHub lists them, newest first, titled by its run-name.
     const androidRuns = [
@@ -326,11 +329,10 @@ describe("the release order between the phone and the desktop app", () => {
       return [];
     };
 
-    it("names the jobs it reads as android-release.yml names them", () => {
+    it("names the job it reads as android-release.yml names it", () => {
       expect(internalJob).toBe(
         "Requested Play upload · Confirm the build on Play's internal track",
       );
-      expect(moveJob).toBe("Requested Play move · Publish the listing and move the build");
     });
 
     it("counts a build on the internal track only once its upload run confirmed it there", async () => {
@@ -383,16 +385,244 @@ describe("the release order between the phone and the desktop app", () => {
       expect(cases).toBe(1 + 6 + 36 + 216 + 1296);
     });
 
-    it("reads the build of the newest passed move to production, with its upload run's commit", async () => {
-      expect(await playProductionBuild(androidRuns, jobs([42100000005]))).toEqual({
-        build: "3",
-        source: "e".repeat(40),
+    // A stable reads Play's production track itself, so a build moved there in Play Console counts like one the
+    // workflow moved. Each release as Play lists it (applications.tracks.releases.list), in the shape Play
+    // answered for the closed track: {"releaseName": "17 (0.2.2)", "activeArtifacts": [{"versionCode": 17}],
+    // "releaseLifecycleState": "RELEASE_LIFECYCLE_STATE_PUBLISHED", "track": "alpha"}.
+    const release = (name: string, codes: number[], state: string): PlayRelease => ({
+      releaseName: name,
+      activeArtifacts: codes.map((versionCode) => ({ versionCode })),
+      releaseLifecycleState: state,
+      track: "production",
+    });
+
+    it("reads every build Play published on production, with its upload run's commit", () => {
+      const rollout = [
+        release("4 (0.1.1)", [4], "RELEASE_LIFECYCLE_STATE_PUBLISHED"),
+        release("3 (0.1.0)", [3], "RELEASE_LIFECYCLE_STATE_PUBLISHED"),
+      ];
+      expect(playLiveBuilds(rollout, androidRuns)).toEqual([
+        { build: "4", source: "d".repeat(40) },
+        { build: "3", source: "e".repeat(40) },
+      ]);
+      for (const state of [
+        "RELEASE_LIFECYCLE_STATE_DRAFT",
+        "RELEASE_LIFECYCLE_STATE_NOT_SENT_FOR_REVIEW",
+        "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+        "RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED",
+        "RELEASE_LIFECYCLE_STATE_NOT_APPROVED",
+      ])
+        expect(playLiveBuilds([release("4 (0.1.1)", [4], state)], androidRuns), state).toEqual([]);
+      // Run 5 moved build 3, so a version code 5 names no upload run, and neither does one past every run.
+      expect(
+        playLiveBuilds(
+          [release("9 (0.2.0)", [9, 5], "RELEASE_LIFECYCLE_STATE_PUBLISHED")],
+          androidRuns,
+        ),
+      ).toEqual([
+        { build: "9", source: null },
+        { build: "5", source: null },
+      ]);
+    });
+
+    it("says what a stable waits for on Android, naming the build Play published", () => {
+      const fits = (source: string) => source === "d".repeat(40);
+      const published = (codes: number[]) => [
+        release("0.1.1", codes, "RELEASE_LIFECYCLE_STATE_PUBLISHED"),
+      ];
+      expect(androidStableOrder([], androidRuns, fits, 7)).toEqual({
+        waits: false,
+        line: "Play's production track publishes no Android build yet, so this stable waits for no Android build.",
       });
-      expect(await playProductionBuild(androidRuns, jobs([42100000003]))).toBeNull();
-      expect(await playProductionBuild(androidRuns.slice(0, 1), jobs([42100000005]))).toEqual({
-        build: "3",
-        source: null,
+      expect(androidStableOrder(published([4]), androidRuns, fits, 7)).toEqual({
+        waits: false,
+        line: "The Android build 4 published on Play's production track keeps changing things on contract 7.",
       });
+      expect(androidStableOrder(published([4, 3]), androidRuns, () => true, 7)).toEqual({
+        waits: false,
+        line: "The Android builds 4 and 3 published on Play's production track keep changing things on contract 7.",
+      });
+      expect(androidStableOrder(published([4, 3]), androidRuns, fits, 7)).toEqual({
+        waits: true,
+        line: "the Android build 3 published on Play's production track does not change things on contract 7. Publish an Android build that does to production and complete its rollout before this stable.",
+      });
+      expect(androidStableOrder(published([9]), androidRuns, fits, 7)).toEqual({
+        waits: true,
+        line: "the Android build 9 published on Play's production track has no android-release.yml upload run to read its contract from.",
+      });
+    });
+
+    // Play answered the app's production track, which lists no release yet, with HTTP 204, content type
+    // application/json and no body, and its closed track with the list below.
+    it("reads a track's releases from Play, an empty track included, waiting out Play not answering", async () => {
+      const path = "/tracks/production/releases";
+      const listed = {
+        releases: [release("17 (0.2.2)", [17], "RELEASE_LIFECYCLE_STATE_PUBLISHED")],
+      };
+      const reader = (...answers: Array<() => Response>) => {
+        let clock = 0;
+        const asked: Array<[string, unknown]> = [];
+        const waits: string[] = [];
+        const options = {
+          request: (async (url: string | URL | Request, init?: RequestInit) => {
+            asked.push([String(url), init?.headers]);
+            return (answers[Math.min(asked.length - 1, answers.length - 1)] as () => Response)();
+          }) as typeof fetch,
+          pause: async (ms: number) => {
+            clock += ms;
+          },
+          now: () => clock,
+          log: (line: string) => waits.push(line),
+        };
+        return { read: () => readPlayReleases("token", "production", options), asked, waits };
+      };
+
+      const empty = reader(
+        () =>
+          new Response(null, {
+            status: 204,
+            headers: { "content-type": "application/json; charset=UTF-8" },
+          }),
+      );
+      await expect(empty.read()).resolves.toEqual([]);
+      expect(empty.asked).toEqual([
+        [
+          "https://androidpublisher.googleapis.com/androidpublisher/v3/applications/com.getinfinitary.app/tracks/production/releases",
+          { authorization: "Bearer token" },
+        ],
+      ]);
+
+      const blip = reader(
+        () => new Response("Service Unavailable", { status: 503 }),
+        () => Response.json(listed),
+      );
+      await expect(blip.read()).resolves.toEqual(listed.releases);
+      expect(blip.waits).toEqual([
+        `Play gave HTTP 503 for ${path} after 0s; it is not answering, so the read is tried again in ${GITHUB_PATIENCE.pauseMs / 1000}s.`,
+      ]);
+
+      const refused = reader(() => new Response("{}", { status: 403 }));
+      await expect(refused.read()).rejects.toThrow(`Play answered 403 for ${path}.`);
+      expect(refused.asked).toHaveLength(1);
+      const garbled = reader(() => new Response("<html>"));
+      await expect(garbled.read()).rejects.toThrow(`Play's answer for ${path} is not JSON.`);
+    });
+
+    // Play's service account lives in the main-only android-release environment, so release.yml reads the production
+    // track in a job of its own there and the phone check, in desktop-release, holds no Play credential.
+    it("reads Play's production track in release.yml's Play job, for a stable from main, and checks the phone on it", () => {
+      type Job = {
+        environment?: string;
+        if?: string;
+        permissions?: Record<string, string>;
+        outputs?: Record<string, string>;
+        steps?: { id?: string; run?: string; env?: Record<string, string> }[];
+      };
+      const { jobs } = loadYamlFile(".github/workflows/release.yml") as {
+        jobs: Record<string, Job>;
+      };
+      const play = jobs.play as Job;
+      const phone = jobs.phone as Job;
+      // tests/release-workflows-resolve.test.ts owns which step holds Play's key.
+      expect([play.environment, play.permissions]).toEqual([
+        "android-release",
+        { contents: "read" },
+      ]);
+      expect(play.steps?.find((step) => step.id === "read")?.run).toBe(
+        "node scripts/phone-order.ts play",
+      );
+      // What the Play job's read wrote to its output reaches the phone check as PLAY_PRODUCTION.
+      const listed = JSON.stringify([
+        release("17 (0.2.2)", [17], "RELEASE_LIFECYCLE_STATE_PUBLISHED"),
+      ]);
+      const handed = workflowString(play.outputs?.releases ?? "", {
+        steps: { read: { outputs: { releases: listed } } },
+      });
+      const check = phone.steps?.find((step) => step.run === "node scripts/phone-order.ts");
+      expect(
+        workflowString(check?.env?.PLAY_PRODUCTION ?? "", {
+          needs: { play: { outputs: { releases: handed } } },
+        }),
+      ).toBe(listed);
+
+      const passed = { success: true, failure: false, always: true, cancelled: false };
+      const resolve = (channel: string, skip = "false") => ({
+        result: "success",
+        outputs: { channel, skip },
+      });
+      const reads = (channel: string, ref: string) =>
+        jobStarts(play.if ?? "", { needs: { resolve: resolve(channel) }, github: { ref } }, passed);
+      expect(reads("stable", "refs/heads/main")).toBe(true);
+      expect(reads("alpha", "refs/heads/main")).toBe(false);
+      expect(reads("stable", "refs/heads/inf/other")).toBe(false);
+      expect(
+        jobStarts(
+          play.if ?? "",
+          { needs: { resolve: resolve("stable", "true") }, github: { ref: "refs/heads/main" } },
+          passed,
+        ),
+      ).toBe(false);
+      // An alpha skips the Play job and still checks the phone; a stable whose Play read failed checks nothing.
+      const checks = (channel: string, read: string) =>
+        jobStarts(
+          phone.if ?? "",
+          { needs: { resolve: resolve(channel), play: { result: read } } },
+          {
+            success: read !== "failure",
+            failure: read === "failure",
+            always: true,
+            cancelled: false,
+          },
+        );
+      expect(checks("alpha", "skipped")).toBe(true);
+      expect(checks("stable", "success")).toBe(true);
+      expect(checks("stable", "failure")).toBe(false);
+    });
+
+    // Formal verification, a bounded check: every list of up to three releases, each in one of Play's states and
+    // holding up to two of three builds - one that fits, one that does not and one with no upload run - run on
+    // androidStableOrder itself. The rule, from the captain's "stable desktop releases wait for phone builds are live"
+    // and docs/alpha.md: a stable waits until every build Play has published on production keeps changing things on
+    // its contract, and while Play publishes none it waits for no Android build.
+    it("waits exactly while a build Play published on production does not fit, for every list of up to three releases", () => {
+      const states = [
+        "RELEASE_LIFECYCLE_STATE_PUBLISHED",
+        "RELEASE_LIFECYCLE_STATE_IN_REVIEW",
+        "RELEASE_LIFECYCLE_STATE_APPROVED_NOT_PUBLISHED",
+      ];
+      // Build 4's upload run fits, build 3's does not, and build 9 has no upload run.
+      const holds = [[], [4], [3], [9], [4, 3], [4, 9], [3, 9]];
+      const fitting = new Set([4]);
+      const fits = (source: string) => source === "d".repeat(40);
+      const options = states.length * holds.length;
+      let cases = 0;
+      for (let length = 0; length <= 3; length++) {
+        for (let index = 0; index < options ** length; index++) {
+          const listed = Array.from({ length }, (_, at) => {
+            const pick = Math.floor(index / options ** at) % options;
+            return release(
+              `release ${at}`,
+              holds[pick % holds.length] as number[],
+              states[Math.floor(pick / holds.length)] as string,
+            );
+          });
+          const live = listed
+            .filter((each) => each.releaseLifecycleState === states[0])
+            .flatMap((each) =>
+              (each.activeArtifacts ?? []).map((artifact) => artifact.versionCode as number),
+            );
+          const behind = live.filter((code) => !fitting.has(code));
+          const order = androidStableOrder(listed, androidRuns, fits, 7);
+          const what = JSON.stringify(
+            listed.map((each) => [each.releaseLifecycleState, each.activeArtifacts]),
+          );
+          expect(order.waits, what).toBe(behind.length > 0);
+          if (order.waits)
+            expect(behind, what).toContain(Number(/build (\d+) published/.exec(order.line)?.[1]));
+          cases++;
+        }
+      }
+      expect(cases).toBe(1 + 21 + 21 ** 2 + 21 ** 3);
     });
   });
 });

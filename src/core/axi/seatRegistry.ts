@@ -24,8 +24,9 @@ export const PROJECT_AXI_COMMAND = "infinitary-project-axi";
 
 /**
  * A verb's tool, alone or with the optional fields its call template shows
- * (`AppToolVerbDef`'s `shows` and `showsWhenNeeded`) and the field rules under it
- * (`rulesUnder`): field names and a rule's opening words, never words of its own.
+ * (`AppToolVerbDef`'s `shows` and `showsWhenNeeded`, where `shape.review_of` names a JSON
+ * object's own field) and the field rules under it (`rulesUnder`): field names and a rule's
+ * opening words, never words of its own.
  */
 type SeatVerb =
   | string
@@ -102,7 +103,9 @@ function seatCommand<const V extends Readonly<Record<string, SeatVerb>>>(
  * and queued work with no blocked_by. Update shows the title that makes an unstarted task an
  * approved plan's piece: shown only its start fields, a first mate filed a new first piece beside
  * the plan's waiting build where, after update's help, it retitled that build. Shown its start
- * policy too, it queued the build with --start-now and no blocked_by, which is refused.
+ * policy too, it queued the build with --start-now and no blocked_by, which is refused. Emit
+ * shows the title, which only a reply alone leaves out, so a card's first call writes it as it did
+ * while the field was required.
  */
 // i18n-exempt: a description's opening words that find its rule, never shown to a person
 const TITLE_RULES: readonly SeatRule[] = [
@@ -116,11 +119,19 @@ const BRIEF_RULES: readonly SeatRule[] = [
 ];
 const BLOCKED_BY_RULE: SeatRule = { field: "blocked_by", opens: "Required for when-ready" };
 
+/**
+ * A work call's source fields, which the host refuses a call without when its turn read several
+ * sources: on a day of the first mate on commands, 30 of 106 refusals were origin or ask_id left
+ * out. Their rule stays in the first mate's core and in the refusal that states it
+ * (`withAskAttribution`).
+ */
+const SOURCE_FIELDS = ["origin", "ask_id"] as const;
+
 export const SEAT_COMMANDS = [
   seatCommand(CARD_AXI_COMMAND, {
     emit: {
       tool: "emit_card",
-      shows: ["body", "id"],
+      shows: ["title", "body", "id"],
       showsWhenNeeded: [
         "reply",
         "answering",
@@ -139,11 +150,11 @@ export const SEAT_COMMANDS = [
   seatCommand(CREW_AXI_COMMAND, {
     spawn: {
       tool: "spawn_crewmate",
-      shows: ["short_title", "user_words", "constraints", "shape"],
-      showsWhenNeeded: ["repo_id", "personal_ui"],
+      shows: ["short_title", "user_words", "constraints", "shape.runs_on_ask", "shape.review_of"],
+      showsWhenNeeded: ["repo_id", "personal_ui", ...SOURCE_FIELDS],
       rulesUnder: BRIEF_RULES,
     },
-    steer: "steer_crewmate",
+    steer: { tool: "steer_crewmate", showsWhenNeeded: SOURCE_FIELDS },
     interrupt: "interrupt_crewmate",
     status: { tool: "crew_status", showsWhenNeeded: ["task_id"] },
     log: "supervision_log",
@@ -154,18 +165,41 @@ export const SEAT_COMMANDS = [
     create: {
       tool: "create_task",
       shows: ["short_title", "user_words", "start_policy"],
-      showsWhenNeeded: ["parent", "basis", "kind", "blocked_by", "constraints", "captain_stop"],
+      showsWhenNeeded: [
+        "repo_id",
+        "parent",
+        "basis",
+        "kind",
+        "blocked_by",
+        "constraints",
+        "captain_stop",
+        ...SOURCE_FIELDS,
+      ],
       rulesUnder: [...BRIEF_RULES, BLOCKED_BY_RULE],
     },
     update: {
       tool: "update_task",
-      showsWhenNeeded: ["start_now", "start_plan", "title", "short_title"],
+      showsWhenNeeded: [
+        "start_now",
+        "start_plan",
+        "title",
+        "short_title",
+        "project",
+        "repository",
+        ...SOURCE_FIELDS,
+      ],
       rulesUnder: TITLE_RULES,
     },
     link: "link_tasks",
     move: "move_task",
-    settle: { tool: "settle_task", shows: ["why"], showsWhenNeeded: ["closing_sentence"] },
+    settle: {
+      tool: "settle_task",
+      shows: ["why"],
+      showsWhenNeeded: ["closing_sentence", ...SOURCE_FIELDS],
+    },
     "open-work": { tool: "open_work", showsWhenNeeded: ["index"] },
+    // Only a first mate on commands holds it (`sqlTool.ts`).
+    sql: { tool: "sql", showsWhenNeeded: ["param"] },
   }),
   seatCommand(KNOWLEDGE_AXI_COMMAND, {
     search: "knowledge",
@@ -188,7 +222,7 @@ export const SEAT_COMMANDS = [
   // Reads of a project's folder, which only a first mate on commands holds (`projectReadTools.ts`).
   seatCommand(PROJECT_AXI_COMMAND, {
     read: "read_project_file",
-    search: "search_project",
+    search: { tool: "search_project", showsWhenNeeded: ["text", "names", "under"] },
   }),
 ] as const;
 

@@ -77,6 +77,7 @@ import { type CardOverlayHost, cardOverlayAbsence, startCardOverlay } from "./ca
 import { disableChromiumFeatures } from "./chromiumFeatures";
 import { chooseChromiumPasswordStore } from "./chromiumPasswordStore";
 import { commandStarter, letViewAgentGo, moveLoginToCommand } from "./commandStarter";
+import { keepCrashFile } from "./crashFile";
 import { windowFileViews } from "./frames/fileViews";
 import { frameFontFiles } from "./frames/fontFiles";
 import { frameLibPins } from "./frames/frameLibFiles";
@@ -94,11 +95,13 @@ import {
 import { createElectronKeychainFile } from "./host/electronKeychain";
 import {
   approverCustodyForMoves,
+  type NativeApprover,
   nativeApproverForView,
   nativeSecrets,
   nativeStandbyLock,
 } from "./host/nativeSecrets";
 import { openWindowStandIn } from "./host/openWindowStandIn";
+import { followWindowHiding } from "./host/outsideWords";
 import { chooseSecretRecoveryPaths } from "./host/secretRecoveryDialogs";
 import { sessionScreen } from "./host/sessionScreen";
 import { broadcast, registerIpc } from "./ipc";
@@ -261,7 +264,10 @@ const RUN_START_STOPPED = "stop asked before start";
 export async function startApp(
   mainDir: string,
   run: RunStart | null = null,
-  capabilities: Pick<ElectronHostOptions, "secrets"> & { started?: (core: Core) => void } = {},
+  capabilities: Pick<ElectronHostOptions, "secrets"> & {
+    started?: (core: Core) => void;
+    viewApprover?: NativeApprover;
+  } = {},
 ): Promise<void> {
   const windowless = run !== null;
   const options = run ? runOptions(run.args) : {};
@@ -623,6 +629,8 @@ export async function startApp(
       app.quit();
     }
   } else {
+    // A folder move's profile is thrown away, its crash files with it.
+    if (!move) keepCrashFile();
     // On a Windows PC, whose lock names no holder, a command holds a pipe of its own from once it
     // holds the lock until it ends, so a window launch refused the lock tells it from a window
     // (`commandPipe`); a command refused the lock holds none, so it is never taken for the holder.
@@ -890,6 +898,7 @@ export async function startApp(
           platform: hostPlatform(),
           flavor: userDataChoice.kind === "flavor" ? userDataChoice.flavor : undefined,
           window: confirmationWindow,
+          screen: desktopScreen,
         });
       // This Mac's own approval key, which a move carries to the new home
       // so this computer approves there once it is its window
@@ -1073,6 +1082,7 @@ export async function startApp(
       let coreCode: typeof import("./coreCode") | undefined;
       const shell: Shell = new Shell({
         keyReminders: () => keyReminders,
+        chooseBrowserFiles: host.browser?.chooseFiles,
         keySystem: desktop.keys,
         policy,
         ...viewTailscale(dataDir, app.isPackaged, process.resourcesPath, remoteAccessDisabled),
@@ -1105,6 +1115,7 @@ export async function startApp(
                 chooseFiles: async (choice) => (await host.browser?.chooseFiles?.(choice)) ?? [],
                 chooseRecoveryPaths: chooseSecretRecoveryPaths,
                 ...(host.capture ? { capturePanel: host.capture.capturePanel } : {}),
+                ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
                 // Only a window installs an update on a Mac that updates itself.
                 installsUpdates: Boolean(host.macUpdates),
                 programReplaced,
@@ -1182,13 +1193,18 @@ export async function startApp(
           // starts its own core.
           if (!windowless) armFreezeRecorder();
           coreCode = await import("./coreCode");
-          const core = await coreCode.startCore(voiceHost, {
+          const commandLogin = windowless ? commandStarter(starterOptions)?.atLogin : undefined;
+          const coreHost = commandLogin
+            ? { ...voiceHost, presence: { ...voiceHost.presence, commandLogin } }
+            : voiceHost;
+          const core = await coreCode.startCore(coreHost, {
             policy,
             startedByCommand: windowless,
             // A run reads the stops asked of it once its saved data is accepted, before its first
             // mate starts; one a stop already reached starts nothing.
             ...(windowless
               ? {
+                  ...(life.progress ? { progress: life.progress } : {}),
                   accepted: () => {
                     // A stop the first reader found sets nothing more up, a force watch included.
                     for (const read of readers.splice(0)) {
@@ -1225,7 +1241,9 @@ export async function startApp(
           // The shell opens the connection only on a core startCore returned, so the code is loaded.
           if (!coreCode) throw new Error("The connection opened before its core started.");
           return coreCode.openHomeConnection(core, () => nameNow, {
-            ...(life.ownRun ? { localDoorRun: life.ownRun } : {}),
+            ...(life.ownRun
+              ? { localDoorRun: life.ownRun, localDoorOpened: () => life.progress?.("connected") }
+              : {}),
             ...(standInContract ? { protocolVersion: standInContract } : {}),
             ...(Number.isInteger(standInViewFloor) ? { viewFloor: standInViewFloor } : {}),
             ...(changes ? { changes } : {}),
@@ -1268,11 +1286,12 @@ export async function startApp(
           if (isAllowedOpenExternalUrl(url)) await host.openExternal(url);
         },
         ...(standInReturnHost ? { returnHost: standInReturnHost } : {}),
-        approver: () => nativeApproverForView(capabilities.secrets, userDataChoice),
+        approver: () =>
+          capabilities.viewApprover ?? nativeApproverForView(capabilities.secrets, userDataChoice),
         ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
+        ...(host.secrets?.recovery ? { secretRecovery: host.secrets.recovery } : {}),
         // This computer's own system confirmation, as its Secrets confirm a use:
-        // it confirms setting up an approver on a home that cannot confirm the
-        // person, and on a Windows PC also Take over (docs/devices.md, "Taking over").
+        // it confirms the first approving device, and on a Windows PC also Take over (docs/devices.md, "Taking over").
         ownAuthentication: () => secrets?.authentication,
         // The view's dial hands the look its own signal, which ends with the
         // policy's remote access and with the view's connection, so a look
@@ -1310,6 +1329,8 @@ export async function startApp(
           policy: channelPolicyOf(policy),
         }),
       });
+      // Notifications and confirmation reasons hide what this window's look hides (docs/private-details.md).
+      followWindowHiding(() => shell.preferences.get().appearance.privateDetailsShown !== true);
       if (besideRun && starter)
         void moveLoginToCommand(starter, host.presence, commandStart ?? Promise.resolve(true));
       configurePermissions(

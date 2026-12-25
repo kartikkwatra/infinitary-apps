@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-share-sheet-remade-journey",
+      "reason": "The Android card share journey waits, after its light and dark pictures, until the Share sheet made again for the new night mode stands alone and still with its preview drawn before it reaches for Hide words; only the journey changes, so nothing a person sees changes."
+    }
+  ]
+}

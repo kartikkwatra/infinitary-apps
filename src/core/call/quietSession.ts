@@ -3,9 +3,11 @@ import { OneStream } from "./novaVoice";
 import type { SpeechDetector } from "./speechDetector";
 import {
   type Carry,
+  failureOf,
   type Said,
   VOICE_INPUT_RATE,
   type VoiceClosed,
+  type VoiceClosedDetail,
   type VoiceEvents,
   type VoicePressArgs,
   type VoiceSession,
@@ -127,6 +129,22 @@ export async function openQuietVoice(input: {
    * person's words before it.
    */
   const unwritten = new Map<string, Said>();
+  /**
+   * The person's turns the current session wrote out while they spoke and has
+   * not completed, with the words so far; a session the call leaves ends each.
+   */
+  const writing = new Map<string, string>();
+  /** The provider's words for turn `item`, or the words a turn ended with. */
+  const written = (text: string, item: string | undefined) => {
+    if (item !== undefined) writing.delete(item);
+    const place = item === undefined ? undefined : unwritten.get(item);
+    if (place && item !== undefined) {
+      unwritten.delete(item);
+      place.text = text.trim();
+      trimSaid(said);
+    } else if (text) addSaid(said, "USER", text);
+    events.heard(text, item);
+  };
   /** Which session asked each request, and in what words. */
   const asked = new Map<string, { session: number; request: string }>();
   const sessions = new WeakMap<VoiceSession, number>();
@@ -154,6 +172,8 @@ export async function openQuietVoice(input: {
   let turnSpeaks = false;
   /** When the detector last heard the person. */
   let spokeAt = 0;
+  /** Whether the detector's last piece held the person's speech. */
+  let speaking = false;
   /**
    * The provider took a turn its voice has not answered yet; a session closed
    * now would lose the answer, and a realtime transcript can follow it.
@@ -181,7 +201,7 @@ export async function openQuietVoice(input: {
   const line = new OneStream<VoiceSession | undefined, Piece>(undefined, put);
   line.hold();
 
-  const finish = (how: VoiceClosed, detail?: string) => {
+  const finish = (how: VoiceClosed, detail?: VoiceClosedDetail) => {
     if (done) return;
     done = true;
     clearInterval(tick);
@@ -208,13 +228,13 @@ export async function openQuietVoice(input: {
       heard: (text, item) => {
         if (!live()) return;
         active = Date.now();
-        const place = item === undefined ? undefined : unwritten.get(item);
-        if (place && item !== undefined) {
-          unwritten.delete(item);
-          place.text = text.trim();
-          trimSaid(said);
-        } else addSaid(said, "USER", text);
-        events.heard(text, item);
+        written(text, item);
+      },
+      hearing: (text, item) => {
+        if (!live()) return;
+        active = Date.now();
+        writing.set(item, text);
+        events.hearing?.(text, item);
       },
       said: (text) => {
         if (!live()) return;
@@ -312,18 +332,25 @@ export async function openQuietVoice(input: {
         openedAt = active = Date.now();
         line.release(next);
       },
-      (error: unknown) => finish("failed", error instanceof Error ? error.message : ""),
+      (error: unknown) => finish("failed", { error: failureOf(error) }),
     );
   };
 
-  /** Closes the session; the call goes on with none until someone speaks or a result comes. */
-  const sleep = () => {
+  /**
+   * Closes the session; the call goes on with none until someone speaks or a
+   * result comes. `resent` says the untaken turn's audio goes to the next
+   * session, which writes it out again under its own item.
+   */
+  const sleep = (resent = false) => {
     if (phase !== "open") return;
     phase = "closed";
     closedAt = Date.now();
     answerOwed = false;
     session?.close();
     session = undefined;
+    // Words a closed session wrote out but never completed are all it will
+    // say of them: they settle, or go where the next session hears them again.
+    for (const [item, text] of writing) written(resent && !unwritten.has(item) ? "" : text, item);
   };
 
   const tick = setInterval(() => {
@@ -341,7 +368,7 @@ export async function openQuietVoice(input: {
     const quietMoment = now - last >= MOMENT_MS && !turnSpeaks && !answerOwed;
     if (ending || left <= times.moveByMs || (left <= times.moveLookMs && quietMoment)) {
       const speaking = turnSpeaks ? turn : [];
-      sleep();
+      sleep(turnSpeaks);
       held = speaking;
       reopen("move");
     }
@@ -375,12 +402,18 @@ export async function openQuietVoice(input: {
         turnSpeaks = true;
         reopen("speech");
       };
+      const read = (speech: boolean) => {
+        if (done) return;
+        if (speech) heard();
+        if (speech !== speaking) {
+          speaking = speech;
+          events.speaking?.(speech);
+        }
+      };
       void detector.hears(pcm, events.scored).then(
-        (speech) => {
-          if (speech && !done) heard();
-        },
+        read,
         // A detector that fails hears speech, so nothing said is left waiting.
-        heard,
+        () => read(true),
       );
     },
     setCard(next) {

@@ -1,27 +1,4 @@
 ---
-source:
-  start:
-    "58f760ea0cb8cda0"
-  "#what-the-window-shows":
-    "a42188c82c0713ad"
-  "#connect-a-subscription":
-    "4bd296e5db7148ca"
-  "#set-it-up-on-another-computer":
-    "7d5b8745b4e7e204"
-  "#with-commands":
-    "854ccbe3edcaf9a2"
-  "#if-your-first-mate-already-lives-on-another-computer":
-    "d8878be2e3628b82"
-  "#the-diagnostics-notice":
-    "1391c90b9f61dd6d"
-  "#what-greets-you-after-sign-in":
-    "b46ed796cb1e9b44"
-  "#your-first-crewmate":
-    "fcdc6b0e84fb759e"
-  "#add-your-first-project":
-    "c9e6ee30d7a4c9d6"
-  "#later-launches":
-    "929dc9f5544022f1"
 title: Der erste Start
 description: Was Infinitary beim ersten Öffnen zeigt, wie du wählst, wo dein erster Offizier lebt, wie du ein Abo verbindest und wie du dein erstes Projekt hinzufügst.
 ---
@@ -58,6 +35,25 @@ Unter den Möglichkeiten sagt dein erster Offizier, dass du ihn später unter Ei
 
 Das Nachrichtenfeld unten nimmt noch keine Eingabe an und sagt „Verbinde zuerst ein Abo“.
 Nichts anderes funktioniert, bis ein Abo deinem ersten Offizier antworten kann.
+
+### Auf einem Computer, den deine Organisation verwaltet {#on-a-computer-your-organization-manages}
+
+Auf einem Computer, den deine Organisation verwaltet, bietet der erste Start vielleicht weniger als drei Möglichkeiten an.
+
+Hat deine Organisation den Fernzugriff ausgeschaltet, ist **Dieser Computer** die einzige Möglichkeit.
+Darunter steht statt der Zeile über den späteren Umzug deines ersten Offiziers die Zeile deiner Organisation:
+
+> Von deiner Organisation festgelegt · Verbindungen von anderen Geräten: Aus.
+> Nur das Fenster und die Befehlszeile dieses Computers erreichen deinen ersten Offizier.
+
+<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="Der erste Start auf einem verwalteten Computer: der erste Offizier, seine Willkommensworte und die Frage, wo er wohnen soll, über der einzigen Möglichkeit „Dieser Computer“, darunter die Zeile „Von deiner Organisation festgelegt · Verbindungen von anderen Geräten: Aus“." width="924" height="497" />
+<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="Der erste Start auf einem verwalteten Computer: der erste Offizier, seine Willkommensworte und die Frage, wo er wohnen soll, über der einzigen Möglichkeit „Dieser Computer“, darunter die Zeile „Von deiner Organisation festgelegt · Verbindungen von anderen Geräten: Aus“." width="924" height="497" />
+
+Erlaubt deine Organisation nur einige Arten von Verbindungen, bietet der erste Start die Möglichkeiten an, die diese Arten zulassen.
+**Dieser Computer** wird immer angeboten.
+**Ein anderer Computer** und **Einer, der schon läuft** werden nur angeboten, wenn deine Organisation Fenster anderer Computer erlaubt.
+Die Zeile über den späteren Umzug deines ersten Offiziers erscheint nur, wenn deine Organisation Arbeit auf anderen Computern erlaubt.
+Fehlt eine Möglichkeit oder diese Zeile, nennt die Zeile deiner Organisation die erlaubten Arten.
 
 ## Ein Abo verbinden {#connect-a-subscription}
 

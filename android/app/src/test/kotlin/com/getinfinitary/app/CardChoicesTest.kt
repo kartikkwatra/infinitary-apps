@@ -233,7 +233,7 @@ class CardChoicesTest {
 
     /**
      * #426, "Critique on plan cards": a tap on the drawn Critique hands the card page that very action, which it sends
-     * in place (`PhoneCard.isCritique`, `PhoneSession.pressInPlace`) instead of as the card's answer.
+     * as the card's `act` (`PhoneCard.isCritique`).
      */
     @Test fun aTapOnCritiqueChoosesTheCritique() {
         val chosen = mutableListOf<JsonElement>()

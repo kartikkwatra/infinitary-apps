@@ -123,6 +123,13 @@ The panel keeps its own copy of each file, up to 2 GB, and lets the oldest go fi
 Its copies go when you remove the panel.
 On your iPhone or iPad, the file opens in your phone's own viewer instead, as [a card's files](/iphone-and-ipad/#open-a-cards-files) do.
 
+## What a panel can read
+
+A panel reads only what its card named when you added it, such as your tasks or the tokens each task used.
+A panel can also read your cards and what you chose on them, your answers on cards, the threads under your cards and your messages to the first mate.
+Its card names each of these before you choose **Add it**, and a newer version that wants one asks again.
+A panel never reads a card's full text or your settings.
+
 ## Panels from your projects
 
 A repository can bring panels of its own, in its `.infinitary/panels` folder (see [Project files](/project-files/#panels)).

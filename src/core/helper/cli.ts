@@ -156,6 +156,11 @@ export type CliContext = Pick<
     env: NodeJS.ProcessEnv;
     stdin: NodeJS.ReadableStream;
     stdout: NodeJS.WritableStream;
+    /**
+     * Lets go of what this process itself holds open in the work folder, asked
+     * before a removal deletes it: Windows refuses to delete what a program holds.
+     */
+    letGoOfFolder?: () => Promise<void>;
     /** Resolves when the person asks the running process to stop (Ctrl-C, or a service stopping it). */
     stopSignal: () => Promise<void>;
     /**
@@ -697,7 +702,10 @@ async function runCommand(
           })
         ).login;
       const inBackground = backgroundOf(context, uid, { dataDir, spelling: folderSpelling });
-      const removing = () => cleanUp({ dataDir, background: inBackground, signOutClaude });
+      const removing = async () => {
+        await context.letGoOfFolder?.();
+        return cleanUp({ dataDir, background: inBackground, signOutClaude });
+      };
       // A removal an earlier run could not finish comes first: its home is gone.
       const finished = await finishRemoval({
         dataDir,
@@ -840,14 +848,18 @@ function localYesStatus(dataDir: string): string[] {
  * every time, naming both versions, so a plain `allow` leaves it waiting and
  * names it; `allow --update [name]` allows that one update.
  */
-async function answerLocalYes(
+export async function answerLocalYes(
   dataDir: string,
-  command: "allow" | "end",
+  command: "allow" | "end" | "home-allow",
   named: string,
   update = false,
 ): Promise<{ ok: boolean; words: readonly string[] }> {
   const read = await askDoor(dataDir, { verb: "state" });
-  if (!read) return { ok: false, words: helperWords.localYesNoRun };
+  if (!read)
+    return {
+      ok: false,
+      words: command === "home-allow" ? helperWords.localYesNothingAsks : helperWords.localYesNoRun,
+    };
   if (!read.ok) return { ok: false, words: [read.refused] };
   if (command === "end") {
     const ended = await askDoor(dataDir, { verb: "end", ...(named ? { device: named } : {}) });

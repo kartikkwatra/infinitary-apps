@@ -7,6 +7,7 @@ import type {
 } from "@modelcontextprotocol/client";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { z } from "zod";
+import { actionWatchEvent } from "../../answerWatch";
 import {
   type IntegrationActionSpec,
   type IntegrationAnswer,
@@ -231,6 +232,13 @@ export function eventsOf(
       description: `Fires when the server says one of its resources changed; each item names the resource's address, and ${MCP_READ_RESOURCE} reads what it holds now.`,
       every: 1,
     });
+  // A watch on the server's read-only tools looks at the server's own event
+  // cadence: the slowest of its other events, which keeps a server with
+  // tight limits (Slack's) at the pace its events already keep.
+  const watch = actionWatchEvent(actionsOf(server, service), {
+    every: Math.max(1, ...events.map((event) => event.every)),
+  });
+  if (watch) events.push(watch);
   return events.length > 0 ? { events } : {};
 }
 

@@ -17,6 +17,7 @@
   "panelChangeAutomationPauseAll": "Mettre en pause toutes les automatisations",
   "panelChangeAutomationState": "Mettre en pause ou reprendre une automatisation",
   "panelChangeCardSize": "Taille des cartes",
+  "panelChangeCardView": "Afficher les cartes en attente en pile ou en liste",
   "panelChangeCopyStop": "Arrêter de garder une copie sur un autre ordinateur",
   "panelChangeCostLimit": "Quand une tâche demande avant de dépenser plus",
   "panelChangeCrewGrouping": "Comment l’animation groupe l’équipage",
@@ -107,6 +108,7 @@
     "other": "Les lectures depuis {place} échouent depuis {time}, {count} essais d’affilée."
   },
   "panelFailingStillShows": "Le panneau affiche toujours ce qu’il a lu en dernier.",
+  "panelHeaderSearchTasks": "Rechercher des tâches",
   "panelHide": "Masquer",
   "panelIntegrationAskAgain": "Redemander",
   "panelIntegrationAsking": "Ce panneau demande l’autorisation de {action} sur {place}. Sa carte d’approbation est affichée.",
@@ -161,5 +163,14 @@
   "panelSettingsUsage": "Utilisation",
   "panelStillWorking": "Toujours en cours",
   "panelStoppedLine": "Ce panneau a cessé de s’afficher.",
-  "panelUnresponsiveLine": "Ce panneau ne répond plus."
+  "panelTitleActivity": "Activité",
+  "panelTitleAutomation": "Automatisation",
+  "panelTitleBatches": "Lots",
+  "panelTitleKnowledge": "Connaissances",
+  "panelTitleTasks": "Tâches",
+  "panelUnresponsiveLine": "Ce panneau ne répond plus.",
+  "panelViewCaptainMessages": "vos messages à votre second",
+  "panelViewCardAnswers": "vos réponses sur les cartes",
+  "panelViewCardThreads": "les fils de vos cartes",
+  "panelViewCards": "vos cartes et ce que vous y avez choisi"
 }

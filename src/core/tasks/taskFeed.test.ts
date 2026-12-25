@@ -1,5 +1,5 @@
+import { deviceJoinedLine } from "@shared/deviceJoined";
 import { HERE } from "@shared/deviceNames";
-import { deviceJoinedLine } from "@shared/devices";
 import { feedLineFrom } from "@shared/feed";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { wordSaid } from "@shared/i18n/said";
@@ -69,7 +69,11 @@ describe("task feed updates", () => {
       'You chose "Approve and build"',
     ],
     ["status", { reason: "answered" }, "Answered"],
-    ["status", { reason: "discarded" }, "Discarded"],
+    [
+      "status",
+      { reason: "discarded" },
+      "Discarded. Work saved. Choose Start again on the task record to restore it.",
+    ],
     ["status", { reason: "released" }, "Released outside this task"],
     ["status", { reason: "finished" }, "Finished"],
     ["status", { reason: "cancelled" }, "Stopped"],

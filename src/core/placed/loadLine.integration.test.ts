@@ -50,6 +50,10 @@ const reading: ResourceObservation = {
 // sampler, so the line's clock stands still: the reading stays as fresh as when it was given,
 // however long a loaded runner takes between steps. The stale-reading case owns its age.
 const stillClock = () => 0;
+// Nor may that load fail a read of this computer's process table: past the app's limit a run is
+// told its table is unavailable and prints its whole answer again. These cases list the real table
+// however long that takes; the unreadable-table case hands the line its own null.
+vi.mock("@shared/resourceReadTimeout", () => ({ RESOURCE_READ_TIMEOUT_MS: 60_000 }));
 const bin = resolve(__dirname, "../../../resources/axi-bin");
 let entry: string;
 const channels: AxiChannel[] = [];
@@ -505,7 +509,7 @@ describe("the declared heavy-run line through its native command", () => {
     const line = new LoadLine({
       stateFile: join(dir, "load.json"),
       now: stillClock,
-      moving: (taskId) => moving.has(taskId),
+      moving: () => moving,
     });
     lines.push(line);
     const channel = await AxiChannel.open({
@@ -550,7 +554,7 @@ describe("the declared heavy-run line through its native command", () => {
     const line = new LoadLine({
       stateFile: join(dir, "load.json"),
       now: stillClock,
-      moving: (taskId) => moving.has(taskId),
+      moving: () => moving,
     });
     lines.push(line);
     // A fully busy CPU: the lone front group runs and the moving task's run waits.
@@ -1062,7 +1066,7 @@ describe("the declared heavy-run line through its native command", () => {
       a.child.stdin.end();
       expect(await a.ended).toBe(0);
       await expect.poll(b.output).toContain("started");
-      expect(b.errors().match(/warning:/g)).toHaveLength(1);
+      expect(b.errors().match(/warning:/g), b.errors()).toHaveLength(1);
     } finally {
       for (const each of started) each.child.stdin.end();
       channel.close();
@@ -1150,7 +1154,12 @@ describe("the declared heavy-run line through its native command", () => {
       renameSync(stateFile, join(dir, "before.json"));
       mkdirSync(stateFile); // A real failed atomic replacement, confined to this disposable store.
       expect(() => line.observe(reading, null)).not.toThrow();
-      expect(reader.read(null)).toEqual({ ...before, status: "unknown" });
+      // #1536: the unknown reading names why the line stopped; a folder in the file's place is no errno the line names.
+      expect(reader.read(null)).toEqual({
+        ...before,
+        status: "unknown",
+        stopped: { cause: "other", since: expect.any(Number) },
+      });
       const sampler = new ResourceSampler({
         memory: () => reading.memory,
         processes: readProcessPass,

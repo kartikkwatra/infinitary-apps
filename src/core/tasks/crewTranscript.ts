@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync, statSync } from "node:fs";
+import { rename, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { sentFilesOf, sentPicturesOf, wordsWithFiles } from "@shared/attachments";
 import {
@@ -23,6 +25,7 @@ import type { FmEvent } from "@shared/events";
 import { userTextOf, withoutWordsMarks } from "@shared/servedFrame";
 import { planItemStateSchema } from "@shared/taskPlan";
 import { cutText, cutTextEnd } from "@shared/textCut";
+import { z } from "zod";
 import { bridgedToolFromShellCommand } from "../axi/appToolRegistry";
 import { APP_COMMAND_TOOL_NAME, runsTaskCommand, taskCommandShown } from "../axi/names";
 import { redactObserveText } from "../observe/redact";
@@ -34,6 +37,7 @@ import {
   CLIENT_INTERRUPT_NOTICE,
   CLIENT_NOTICE,
   type FollowerRead,
+  jsonlFilesIn,
   SessionFollower,
   sessionFilesIn,
 } from "../storage/sessionReader";
@@ -66,7 +70,24 @@ export type CrewTranscriptsOptions = {
    * turn's tail the copy has not caught up with yet.
    */
   currentSession?: (task: TaskRecord) => string | null;
+  /**
+   * The file where the reader keeps a task's captain's words (`captainSent`) with the revision
+   * they were read at, in the folder that holds its record dir, so the first read after a start
+   * takes them without reading a session that has not moved since. Absent, they are kept in
+   * memory only.
+   */
+  keptWordsOf?: (taskId: string) => string;
 };
+
+/**
+ * The record's events a transcript reads beside its sessions: its steers, its stopped turns and
+ * its brief's receipt. A reader that needs no other may pass only these (`TaskService.eventsOfKinds`).
+ */
+export const TRANSCRIPT_EVENT_KINDS = [
+  "steered",
+  "interrupted",
+  "briefed",
+] as const satisfies readonly TaskEvent["kind"][];
 
 /**
  * A session file of a task, and a read of it through this reader's follower,
@@ -76,10 +97,17 @@ export type CrewTranscriptsOptions = {
 export type FollowedSession = {
   path: string;
   read: () => FollowerRead;
+  /** The same read, its lines taken in a slice at a time first (`SessionFollower.readAhead`). */
+  readAhead: () => Promise<FollowerRead>;
 };
 
 /** How many session files the reader follows at once, the least recently read let go first. */
 const FOLLOWED_MAX = 16;
+/**
+ * How many tasks' captain's lines the reader keeps (`captainSent`), the least recently read let go
+ * first: words alone, never a session's entries, so many more than the transcripts it keeps.
+ */
+const CAPTAIN_SENT_MAX = 256;
 
 /**
  * A crewmate's sessions read as its Crewmate tab's transcript, at each read
@@ -94,15 +122,22 @@ const FOLLOWED_MAX = 16;
 export class CrewTranscripts {
   private readonly followed = new Map<string, SessionFollower>();
   private readonly built = new Map<string, CrewTranscript>();
+  private readonly captain = new Map<string, { revision: string; sent: readonly string[] }>();
   private readonly tails = new TranscriptTails();
+  private keeping: Promise<void> = Promise.resolve();
 
   constructor(private readonly options: CrewTranscriptsOptions) {}
+
+  /** Resolves once every captain's words this reader read so far are kept (`keptWordsOf`). */
+  kept(): Promise<void> {
+    return this.keeping;
+  }
 
   /**
    * The transcript of the task's crewmate: its sessions, oldest first, with
    * the lines it was sent told apart by the record's own `steered` events,
    * and the ones the captain sent that its session does not hold yet at the
-   * end, queued. `events` is the task's timeline; `servedBrief` reads its `briefed` receipt
+   * end, queued. `events` is the task's timeline, or only its `TRANSCRIPT_EVENT_KINDS`; `servedBrief` reads its `briefed` receipt
    * back whole (`TaskService.servedBrief`), only when the transcript is read again.
    */
   of(
@@ -112,17 +147,10 @@ export class CrewTranscripts {
     servedBrief: (receipt: TaskEvent) => string = (receipt) => receipt.text,
   ): CrewTranscript {
     const sessions = this.files(task).map((path) => ({ path, ...this.follower(path).read() }));
-    const steers = events.filter((event) => event.kind === "steered");
-    const stops = events.filter(
-      (event) => event.kind === "interrupted" && event.data?.effect === "aborted-turn",
-    );
+    const { steers, stops } = recordParts(events);
     const revision = [
       ...sessions.map((session) => `${basename(session.path)}:${session.generation}`),
-      `s${steers.length}:${steers.at(-1)?.id ?? 0}`,
-      // A read noted on a steer already recorded changes where it reads, though no event was added.
-      `r${steers.reduce((count, steer) => count + (readsOf(steer)?.length ?? 0), 0)}`,
-      `i${stops.length}`,
-      closed ? "closed" : "open",
+      ...recordMarks(steers, stops, closed),
     ].join("|");
     const held = this.built.get(task.id);
     if (held?.revision === revision) return held;
@@ -160,6 +188,54 @@ export class CrewTranscripts {
       }
     }
     return transcript;
+  }
+
+  /**
+   * The words of each line the captain sent in the transcript `of` reads, oldest first, kept per
+   * task against each session file as it stands on disk and the record's own marks, never against
+   * a follower, in memory and in the task's kept words file (`keptWordsOf`). A reader that needs
+   * only these - the merge question's current answer, read for every approved change on each pass
+   * over a project's batch - then reads and redacts no session while none moved, however many
+   * other tasks' transcripts pushed this one out of the followers and transcripts this reader
+   * keeps, and after a start.
+   */
+  captainSent(task: TaskRecord, events: readonly TaskEvent[], closed: boolean): readonly string[] {
+    const recorded = jsonlFilesIn(this.options.recordDirOf(task.id));
+    const current = this.options.currentSession?.(task) ?? null;
+    // More than `files` reads, sidecars and the copy the current session stands in for included,
+    // so any session `of` reads that moves moves these marks, and no file is opened for them.
+    const files = current && !recorded.includes(current) ? [...recorded, current] : recorded;
+    const marks = files.map(fileMark);
+    const held = this.captain.get(task.id);
+    this.captain.delete(task.id);
+    // A file gone from under its name reads as whatever its follower still holds, which no mark
+    // can name: `of` answers for it each time.
+    if (marks.some((mark) => mark === undefined))
+      return captainSentWords(this.of(task, events, closed).lines);
+    const { steers, stops } = recordParts(events);
+    const revision = [...marks, ...recordMarks(steers, stops, closed)].join("|");
+    // Only a task whose record dir holds a session keeps its words, so no read makes a task's folder.
+    const keptAt = recorded.length > 0 ? this.options.keptWordsOf?.(task.id) : undefined;
+    let sent =
+      held?.revision === revision
+        ? held.sent
+        : keptAt === undefined
+          ? undefined
+          : keptWordsAt(keptAt, revision);
+    if (!sent) {
+      const read = captainSentWords(this.of(task, events, closed).lines);
+      sent = read;
+      // Off the main thread, one at a time, so a later write never lands under an earlier one
+      // and no two share the temporary file.
+      if (keptAt !== undefined)
+        this.keeping = this.keeping.then(() => keepWords(keptAt, revision, read));
+    }
+    this.captain.set(task.id, { revision, sent });
+    if (this.captain.size > CAPTAIN_SENT_MAX) {
+      const oldest = this.captain.keys().next().value;
+      if (oldest !== undefined) this.captain.delete(oldest);
+    }
+    return sent;
   }
 
   /**
@@ -217,7 +293,16 @@ export class CrewTranscripts {
    * (`CrewTurnSpans`) that keeps none of them.
    */
   sessions(task: TaskRecord): FollowedSession[] {
-    return this.files(task).map((path) => ({ path, read: () => this.follower(path).read() }));
+    return this.files(task).map((path) => ({
+      path,
+      read: () => this.follower(path).read(),
+      readAhead: async () => {
+        // One follower for both, so letting it go under the cap meanwhile loses nothing it took in.
+        const follower = this.follower(path);
+        await follower.readAhead();
+        return follower.read();
+      },
+    }));
   }
 
   private files(task: TaskRecord): string[] {
@@ -237,6 +322,90 @@ export class CrewTranscripts {
       if (oldest !== undefined) this.followed.delete(oldest);
     }
     return follower;
+  }
+}
+
+/** The words of each line the captain sent, oldest first. */
+export function captainSentWords(lines: readonly CrewLine[]): string[] {
+  return lines.flatMap((line) =>
+    line.kind === "sent" && line.from === "captain" ? [line.text] : [],
+  );
+}
+
+/** What a transcript reads of the record beside its sessions: its steers and its stopped turns. */
+function recordParts(events: readonly TaskEvent[]) {
+  return {
+    steers: events.filter((event) => event.kind === "steered"),
+    stops: events.filter(
+      (event) => event.kind === "interrupted" && event.data?.effect === "aborted-turn",
+    ),
+  };
+}
+
+/** The part of a transcript's revision its record gives. */
+function recordMarks(
+  steers: readonly TaskEvent[],
+  stops: readonly TaskEvent[],
+  closed: boolean,
+): string[] {
+  return [
+    `s${steers.length}:${steers.at(-1)?.id ?? 0}`,
+    // A read noted on a steer already recorded changes where it reads, though no event was added.
+    `r${steers.reduce((count, steer) => count + (readsOf(steer)?.length ?? 0), 0)}`,
+    `i${stops.length}`,
+    closed ? "closed" : "open",
+  ];
+}
+
+/**
+ * A session file as it stands on disk, read without opening it: which file it is, how long and
+ * when it was last written, so any line added or another file in its place moves it; undefined
+ * when it cannot be read.
+ */
+function fileMark(path: string): string | undefined {
+  try {
+    const { ino, size, mtimeMs } = statSync(path);
+    return `${path}:${ino}:${size}:${mtimeMs}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The kept words' format. Their revision names the files and record marks they were read from,
+ * never how they were read, so a change to which lines `transcriptLines` and `captainSentWords`
+ * take as the captain's moves this number, and words an earlier version kept are read again.
+ */
+const KEPT_WORDS_FORMAT = 1;
+
+const keptWordsSchema = z.object({
+  format: z.literal(KEPT_WORDS_FORMAT),
+  revision: z.string(),
+  sent: z.array(z.string()),
+});
+
+/** The words kept at `path` when they were read at `revision`; a missing or unreadable file keeps none. */
+function keptWordsAt(path: string, revision: string): readonly string[] | undefined {
+  try {
+    const kept = keptWordsSchema.safeParse(JSON.parse(readFileSync(path, "utf8")));
+    return kept.success && kept.data.revision === revision ? kept.data.sent : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Keeps the words at `path` whole: a read finds the file it replaces until the rename. */
+async function keepWords(path: string, revision: string, sent: readonly string[]): Promise<void> {
+  const next = `${path}.next`;
+  try {
+    await writeFile(next, `${JSON.stringify({ format: KEPT_WORDS_FORMAT, revision, sent })}\n`, {
+      mode: 0o600,
+    });
+    await rename(next, path);
+  } catch (caught) {
+    // The file only spares a later start reading the sessions: one not kept reads them again
+    // then, and the words this read answered stand.
+    console.warn("[crew] the captain's words could not be kept:", caught);
   }
 }
 

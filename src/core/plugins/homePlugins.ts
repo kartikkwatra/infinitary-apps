@@ -47,7 +47,13 @@ export async function startHomePlugins({
   broadcastEvent: (event: FmEvent) => void;
   personal: Pick<
     PersonalExtensions,
-    "refresh" | "hasOwnFolder" | "offPanel" | "snapshot" | "remove"
+    | "refresh"
+    | "hasOwnFolder"
+    | "offPanel"
+    | "snapshot"
+    | "remove"
+    | "forgetPressed"
+    | "forgetSlicePresses"
   >;
   preferences: Pick<ShellPreferencesService, "get" | "clearPanel">;
   tasks: PanelRemovalParts["tasks"];
@@ -72,6 +78,7 @@ export async function startHomePlugins({
     refresh: () => personal.refresh(),
     offPanel: (id) => personal.offPanel(id, "installed"),
     hasOwnPanel: (id) => personal.hasOwnFolder(id),
+    forgetPresses: (which) => personal.forgetSlicePresses(which),
     // An added plugin may not take the id of an app panel or of one of the
     // captain's own, whether or not the switch has them mounted right now.
     reservedIds: async () => [

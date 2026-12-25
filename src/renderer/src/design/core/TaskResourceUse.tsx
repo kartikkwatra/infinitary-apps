@@ -31,8 +31,10 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
     });
     const read = () => {
       const requested = ++generation;
-      void window.infinitary.plugins
-        .read("computers.resources", {})
+      // The Use cell's own read: while it is all that asks and no crew work
+      // goes on, the home refreshes every four seconds (`task-use-readings.md`).
+      void window.infinitary.devices
+        .resourcesForUse()
         .then((value) => {
           if (live && generation === requested) setView(value);
         })

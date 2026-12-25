@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { type Said, said, saidPart } from "./i18n/said.ts";
 
 /** Speed is separate from intelligence, reasoning, account choice and care. */
 export const crewSpeedSchema = z.enum(["standard", "fast", "ultrafast"]);
@@ -19,17 +20,30 @@ export const speedSelectionSchema = z.object({
 });
 export type SpeedSelection = z.infer<typeof speedSelectionSchema>;
 
-export function speedNote(
+/** A speed's name as a provider's reply confirms it, its own word when it is none of ours. */
+function confirmedName(confirmed: string): string {
+  if (confirmed === "default") return "Standard";
+  if (confirmed === "priority") return "Fast";
+  if (confirmed === "ultrafast") return "Ultrafast";
+  return confirmed;
+}
+
+/** The task record's line for the speed a crewmate's model was asked for, as a fact. */
+export function speedNoteSaid(
   model: { provider: string; id: string; name?: string },
   selection: SpeedSelection,
-): string {
-  const lead = `${model.name ?? "Crew speed"}: ${SPEED_NAMES[selection.requested]} requested`;
-  const confirmation = selection.confirmed
-    ? ` Provider confirmed ${selection.confirmed === "default" ? "Standard" : selection.confirmed === "priority" ? "Fast" : selection.confirmed === "ultrafast" ? "Ultrafast" : selection.confirmed}.`
-    : "";
+): Said {
+  const speed = SPEED_NAMES[selection.requested];
+  const lead =
+    model.name !== undefined
+      ? saidPart("recordNoteCrewSpeedRequestedOn", { model: model.name, speed })
+      : saidPart("recordNoteCrewSpeedRequested", { speed });
+  const confirmed = selection.confirmed ? confirmedName(selection.confirmed) : undefined;
   if (selection.reason)
-    return `${lead}. Using Standard on the same model and account because ${selection.reason}.${confirmation}`;
-  return selection.confirmed
-    ? `${lead}.${confirmation}`
-    : `${lead}; ${SPEED_NAMES[selection.sent]} sent, not yet confirmed by the provider.`;
+    return confirmed
+      ? said("recordNoteCrewSpeedStandardConfirmed", { lead, reason: selection.reason, confirmed })
+      : said("recordNoteCrewSpeedStandard", { lead, reason: selection.reason });
+  return confirmed
+    ? said("recordNoteCrewSpeedConfirmed", { lead, confirmed })
+    : said("recordNoteCrewSpeedSent", { lead, sent: SPEED_NAMES[selection.sent] });
 }

@@ -50,6 +50,11 @@ data class PhonePanel(
     val project: Project? = null,
     /** A newer version of a project's panel asks to read or do more: the mark offers Allow. */
     val asksMore: Boolean = false,
+    /**
+     * The captain has pressed in its page before, on the computer or a phone (docs/live-prototype-security.md, "Sound"):
+     * its pages may start sound with no tap of their own. An older computer sends none.
+     */
+    val pressed: Boolean = false,
 ) {
     data class Placement(val x: String, val y: String)
     data class Paused(val asked: Boolean)
@@ -87,6 +92,20 @@ data class PhonePanel(
             val declined = integrationAsks.filter { it.state == "declined" }
             if (declined.isNotEmpty()) add(PhonePanelStatus.Declined(declined))
         }
+
+    /**
+     * Its page is drawn with sound handed down, as the desktop draws a panel the captain has pressed in
+     * (docs/live-prototype-security.md, "Sound"): only a panel of the captain's own or one added, never one of its cards on
+     * Home, which keep the tap rule on every load, as the app's own panels do.
+     */
+    fun playsUntapped(card: Boolean): Boolean = pressed && !card && !isApp
+
+    /**
+     * The captain's tap in its page goes to the computer as the panel's press (`inf:plugins:pressed`): a panel of the
+     * captain's own or one added, not pressed in yet, on a computer that keeps presses (`panel-pressed-once`). A tap in one
+     * of its cards on Home or in one of the app's own panels is no press, as on the desktop.
+     */
+    fun sendsPress(card: Boolean, kept: Boolean): Boolean = kept && !pressed && !card && !isApp
 
     /**
      * The granted settings its page is handed: those that live with the first mate (`PhonePanelRequest.sharedChanges`),
@@ -144,6 +163,7 @@ data class PhonePanel(
                     Project(it["id"].text ?: return null, it["name"].text ?: return null)
                 },
                 asksMore = fields["asksMore"].bool == true,
+                pressed = fields["pressed"].bool == true,
             )
         }
 

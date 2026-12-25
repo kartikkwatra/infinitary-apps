@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "confirm-merge-discard",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Discard on a merge card asks for confirmation",
+      "body": "Choosing Discard now puts focus on Cancel. Choose Discard again to end the task without merging. Your work stays saved. Pressing Enter or repeating the shortcut won’t discard it.",
+      "docsSite": ["cards-and-decisions", "tasks-and-crewmates", "your-first-task"],
+      "picture": {
+        "dark": "confirm-merge-discard-dark.webp",
+        "light": "confirm-merge-discard-light.webp",
+        "alt": "A merge card explains that the work stays saved, with Cancel beside Discard."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -51,8 +51,9 @@ jobs:
   # Its name leads with what started it (scripts/ci-job-names.mjs).
   browsers:
     name: ${{ github.event_name == 'pull_request' && 'Pull request · Shared card page in three browsers (Linux)' || 'Branch push · Shared card page in three browsers (Linux)' }}
-    # Installing the browsers' system libraries needs sudo, which GitHub's
-    # hosted machines give and the project's own Linux machines do not.
+    # The browsers run in a container, which GitHub's hosted machines can
+    # start; some of the project's own Linux machines are containers
+    # themselves.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -70,10 +71,33 @@ jobs:
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
-      - name: Install the three browsers
-        run: pnpm exec playwright install --with-deps chromium firefox webkit
+      # Playwright's own image for the version the project locks holds the three
+      # browsers and every system library they load. Installing those here
+      # (playwright install --with-deps) takes about 230 Ubuntu packages, and a
+      # mirror sending 180 kB/s spends the job's 30 minutes on them before any
+      # test runs. A pull that stalls ends after seven minutes and starts once
+      # more, which still leaves the tests their time.
+      - name: Fetch the three browsers
+        run: |
+          image="mcr.microsoft.com/playwright:v$(node -p 'require("@playwright/test/package.json").version')-noble"
+          echo "BROWSERS_IMAGE=$image" >> "$GITHUB_ENV"
+          for try in 1 2; do
+            if timeout --kill-after=10s 7m docker pull --quiet "$image"; then exit 0; fi
+            echo "::warning title=The browsers did not arrive::Pull $try of 2 of $image failed or took seven minutes."
+          done
+          echo "::error title=The browsers did not arrive::$image could not be pulled, so no test ran."
+          exit 1
+      # The tests run as the runner's own user with its home, checkout, Node and
+      # network, as they would outside the container: Firefox starts only with a
+      # home its user owns, and the tests' servers listen on localhost. Chromium
+      # needs more shared memory than Docker's own 64 MiB.
       - name: Shared card page tests
-        run: pnpm exec playwright test --config playwright.share-page.config.ts
+        run: |
+          docker run --rm --init --network host --ipc host \
+            --user "$(id -u):$(id -g)" --env CI --env HOME --env PATH \
+            --volume "$HOME:$HOME" --volume "$RUNNER_TOOL_CACHE:$RUNNER_TOOL_CACHE:ro" \
+            --workdir "$GITHUB_WORKSPACE" "$BROWSERS_IMAGE" \
+            node_modules/.bin/playwright test --config playwright.share-page.config.ts
       - if: ${{ failure() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

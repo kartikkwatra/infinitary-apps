@@ -23,7 +23,7 @@ import {
   placementFactsRequestSchema,
 } from "./placement";
 import { privateSiteSchema } from "./privateSites";
-import { reasoningSchema } from "./reasoning";
+import { persistentAskSchema, persistentSelectionSchema, reasoningSchema } from "./reasoning";
 import { runbookSkillFilesSchema, servedRunbookSchema } from "./runbooks";
 import { sourceIdentitySchema } from "./selfSource";
 import { inputReadEventSchema, SESSION_IMAGES_MAX } from "./sessionOrders";
@@ -51,11 +51,13 @@ import {
   workOrderIdSchema,
 } from "./workIdentity";
 import { secretWorkRequests } from "./workSecretRequests";
+import { staySchema } from "./workStay";
 import { HANDOVER_FILE_NAME, workRequestsOfTools } from "./workTools";
 import { updateSaveOrders } from "./workUpdate";
 
 export { type PlacedCardAnswer, placedCardAnswerSchema, placedCardSchema } from "./workCards";
 export {
+  COMMITS_UNDER_READ,
   SINCE_READ_COMMITS,
   SINCE_READ_PATHS,
   type SinceRead,
@@ -241,6 +243,11 @@ export const placedSpecSchema = z.object({
   homeSource: sourceIdentitySchema.optional(),
   /** Resolve the home’s saved speed before each request; eligibility stays on this computer. */
   speed: z.boolean().optional(),
+  /**
+   * Read the home's Persistent ask before each request (`inf:work:persistent`);
+   * whether the account's list names Persistent is read on this computer.
+   */
+  persistent: z.boolean().optional(),
   binding: z.object({
     backend: z.enum(["pi", "claude", "antigravity"]),
     accountId: z.string().min(1).max(256).optional(),
@@ -545,6 +552,16 @@ export const workRequests = {
     request: asked({ model: modelRefSchema }),
     response: crewSpeedSchema,
   },
+  "inf:work:persistent-note": {
+    effect: "change",
+    request: asked({ model: modelRefSchema, selection: persistentSelectionSchema }),
+    response: doneSchema,
+  },
+  "inf:work:persistent": {
+    effect: "read",
+    request: asked({ model: modelRefSchema }),
+    response: persistentAskSchema,
+  },
   /**
    * What a bare task command shows of its task (`task-command-facts.md`;
    * docs/axi-commands.md): the home reads its own record for the command
@@ -808,6 +825,8 @@ export const workRequests = {
     request: z.tuple([
       z.object({
         task: placedTaskIdSchema,
+        /** The stay the events' conversation belongs to (`stay-numbers.md`); absent as `asked`'s is. */
+        stay: staySchema.optional(),
         events: z.array(placedEventRecordSchema).min(1).max(PLACED_EVENTS_MAX_PER_REQUEST),
       }),
     ]),
@@ -979,6 +998,12 @@ export const placedRosterTaskSchema = z.object({
   accountId: z.string().min(1).max(256).optional(),
   /** Its working copy is there, not yet retired (`inf:working-copy:retire`). */
   workingCopy: z.boolean().optional(),
+  /**
+   * The stay what it holds of the task belongs to (`stay-numbers.md`);
+   * absent from a computer without the change, or for a task it holds no
+   * number of.
+   */
+  stay: staySchema.optional(),
 });
 export type PlacedRosterTask = z.infer<typeof placedRosterTaskSchema>;
 

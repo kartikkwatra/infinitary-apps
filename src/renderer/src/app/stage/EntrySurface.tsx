@@ -19,9 +19,12 @@ import { BrowserRequestColumn, BrowserRequestLine } from "./BrowserRequestColumn
 import type { EntryView } from "./entryView";
 import { StackedCard, type StackedCardProps } from "./StackedCard";
 
-// A task's record, its crewmate, its browser and a panel's card load the
+// Shell-held views such as a task record or the restart card load the
 // first time one is shown, never with the window, whose first frame draws
 // only the home view (docs/renderer.md, "What the first frame loads").
+const RestartLockCard = lazy(() =>
+  import("./RestartLockCard").then((module) => ({ default: module.RestartLockCard })),
+);
 const RecordCard = lazy(() =>
   import("../../cards/RecordCard").then((module) => ({ default: module.RecordCard })),
 );
@@ -145,6 +148,7 @@ export function EntrySurface({
           !entry.conversation &&
           !entry.browserTaskId &&
           !entry.crewmateTaskId &&
+          !entry.restartLock &&
           !entry.panelCard
         ? cardPresentation(entry)
         : "",
@@ -240,6 +244,13 @@ export function EntrySurface({
           onDrawn={drew}
           onPicture={onPicture}
         />
+      </Suspense>
+    );
+  }
+  if (entry.restartLock) {
+    return (
+      <Suspense fallback={null}>
+        <RestartLockCard lock={entry.restartLock} onDrawn={drew} />
       </Suspense>
     );
   }

@@ -26,6 +26,8 @@ export const REVERSE_MIGRATION_102 =
   "ALTER TABLE captain_asks DROP COLUMN through; " +
   // A call's spoken mark (docs/live-voice.md) is newer than every captain_asks shape these tests compare.
   "ALTER TABLE captain_asks DROP COLUMN spoken; " +
+  // A spoken message's call turn (docs/live-voice.md, "Turns") is newer than every captain_asks shape these tests compare.
+  "ALTER TABLE captain_asks DROP COLUMN call_turn; " +
   // The approved correction source migration is newer than both historical schemas.
   // Undo its private ask column first, preserving the original full-shape assertions.
   "ALTER TABLE captain_asks DROP COLUMN captain_text; DROP INDEX IF EXISTS captain_asks_continues; DROP INDEX IF EXISTS captain_asks_unanswered; ALTER TABLE captain_asks DROP COLUMN followed; ALTER TABLE captain_asks DROP COLUMN continues; ALTER TABLE captain_asks DROP COLUMN answer_card_id; ALTER TABLE captain_asks DROP COLUMN accepted_at; ALTER TABLE captain_asks DROP COLUMN answered_at; ALTER TABLE captain_asks DROP COLUMN crewmate_asked_at;\n";
@@ -154,8 +156,11 @@ export const REVERSE_CARD_DRAFTS =
 export const REVERSE_SCHEDULE_NOTES = `${REVERSE_CARD_DRAFTS}DROP TABLE IF EXISTS schedule_notes;\n`;
 /** INF-3108's record of the close controls it gave back, undone: its one table. */
 export const REVERSE_CLOSE_CONTROL_RESTORE = "DROP TABLE IF EXISTS card_close_control_restore;\n";
-/** Undo the revision fields before any earlier migration drops the revision table. */
-export const REVERSE_CARD_WRITER = `ALTER TABLE card_revisions DROP COLUMN model_effort;
+/** How a card's row ended (docs/saved-data/card-row-endings.md), the newest card columns, undone first. */
+export const REVERSE_CARD_ROW_ENDINGS =
+  "ALTER TABLE cards DROP COLUMN resolved_by;\nALTER TABLE cards DROP COLUMN resolved_how;\n";
+/** Undo the revision fields before any earlier migration drops the revision table, after the newer card columns. */
+export const REVERSE_CARD_WRITER = `${REVERSE_CARD_ROW_ENDINGS}ALTER TABLE card_revisions DROP COLUMN model_effort;
 ALTER TABLE card_revisions DROP COLUMN model;
 ALTER TABLE cards DROP COLUMN model_effort;
 `;
@@ -217,8 +222,10 @@ export const REVERSE_MIGRATION_66 = `${REVERSE_USAGE_REQUEST_FACTS}
 `;
 /** Migration 65's live attachment, undone: the `cards` column. */
 export const REVERSE_MIGRATION_65 = "ALTER TABLE cards DROP COLUMN attachment_json;\n";
-/** A project's working branch, the newest project column, undone first. */
-export const REVERSE_PROJECT_WORKING_BRANCH = "ALTER TABLE repos DROP COLUMN working_branch;\n";
+/** The code-host account a project uses (docs/forge.md, "Several accounts on one host"), the newest project column, undone first. */
+export const REVERSE_PROJECT_FORGE_ACCOUNT = "ALTER TABLE repos DROP COLUMN forge_account;\n";
+/** A project's working branch, undone after the later code-host account. */
+export const REVERSE_PROJECT_WORKING_BRANCH = `${REVERSE_PROJECT_FORGE_ACCOUNT}ALTER TABLE repos DROP COLUMN working_branch;\n`;
 /** Who answers a repository's decision cards (docs/fleet.md, "Decision cards"), undone after the later working branch. */
 export const REVERSE_PROJECT_DECISION_CARDS = `${REVERSE_PROJECT_WORKING_BRANCH}ALTER TABLE repos DROP COLUMN decision_cards;\n`;
 /** Whether a project's merges need a review (docs/forge.md, "A project whose merges need a review"), undone after the later decision cards. */

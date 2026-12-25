@@ -51,27 +51,29 @@ import { CrewToolHooks } from "./crewToolHooks";
 import { CrewTurns } from "./crewTurns";
 import { CrewUpdates } from "./crewUpdates";
 import { CrewWatch } from "./crewWatch";
-import { mergeCardBehindWake } from "./deliveryWakes";
+import { critiqueHolds } from "./critiqueHold";
 import { ForgeSignInWaits } from "./forgeSignInWaits";
 import { HoldRules } from "./holdRules";
 import { premiumRetryPossible } from "./holds";
 import { HostOps } from "./hostOps";
 import { hoursEndOf } from "./hoursEndHost";
-import { IdleLadder } from "./idleLadder";
+import { type HeartbeatWaits, IdleLadder } from "./idleLadder";
 import { InPlaceWork } from "./inPlaceWork";
 import { TaskIntake } from "./intake";
 import { IntegrationAsks } from "./integrationAsks";
-import { oldestBoundJob } from "./jobWakes";
+import { boundJob, crewJob } from "./jobWakes";
 import { mergeHold, standingAuthorization } from "./mergeAuthorization";
 import { MergeDirections } from "./mergeDirections";
 import { approvalOwner } from "./mergeIssuerWords";
 import { momentsUnsaid } from "./momentsUnsaid";
+import { endCritiqueAway } from "./planCritiques";
 import {
   checkPlanDeclaration,
   type PlanStartHost,
   remindUnfiledPlans,
   startApprovedPlan,
 } from "./planStarts";
+import { notePriorityChange } from "./priorityNotice";
 import { publicationRepo } from "./publicationRepo";
 import { removePurgedFolders } from "./purgedFolders";
 import { ReportIntake } from "./reportIntake";
@@ -81,7 +83,7 @@ import { ReviewReads } from "./reviewReads";
 import { Reviews } from "./reviews";
 import { ownMergeThread, reworkHold } from "./reworkHold";
 import { RuleNotes, type RuleNotesRules } from "./ruleNotes";
-import { type MergeBehind, SettleFacts } from "./settleCardFacts";
+import { SettleFacts } from "./settleCardFacts";
 import { createSettleOwners, type SettleOwners } from "./settleOwners";
 import { CrewStarts } from "./starts";
 import { eventWatchGoneWake } from "./startWakes";
@@ -100,6 +102,9 @@ import { deliverableOf } from "./workShape";
  * a fixed length. capWithOverflow's own MESSAGE_EXCERPT_LIMIT is the cap;
  * anything longer spills to a file and the excerpt carries a pointer.
  */
+
+/** What the inbox keeps a policy edit's notice under once the edit is finished. */
+const policyNoticeName = (revision: number) => `task-policies:${revision}`;
 
 /**
  * The crew supervisor: task lifecycle, event fan-out, and card production.
@@ -417,6 +422,7 @@ export class CrewSupervisor {
       ...(options.step ? { step: options.step } : {}),
       tasks: options.tasks,
       cardStore: options.cardStore,
+      cardSlices: options.cardSlices,
       syncCaptainGate: (taskId, at) => {
         this.ladder.syncCaptainGate(taskId, at);
         // A card about the task moved: a merge kept for the review's answers
@@ -431,7 +437,7 @@ export class CrewSupervisor {
       sendOnlyRound: (card) => this.cardActions.merges.sendOnlyRound(card),
       mergeAnyway: (card) => this.cardActions.merges.mergeAnyway(card),
       mergeBehind: (card) => this.cardActions.merges.mergeBehind(card),
-      mergeFellBehind: (cardId, behind) => this.mergeFellBehind(cardId, behind),
+      mergeFellBehind: (cardId, behind) => this.cardActions.merges.mergeFellBehind(cardId, behind),
       holdsUntilMerge: (card) => this.storyNotes.holdsUntilMerge(card),
       reworkHold: (card) =>
         reworkHold(card, {
@@ -448,6 +454,14 @@ export class CrewSupervisor {
       readAfterTurn: (taskId) => {
         if (this.holdReadable) this.watch.readAfterTurn(taskId);
       },
+      critiqueBack: (card) => endCritiqueAway(options.tasks, card),
+      critiqueHold: (card, closeOut) =>
+        critiqueHolds(
+          card.taskId ? options.tasks.get(card.taskId) : undefined,
+          card,
+          closeOut,
+          this.now(),
+        ),
       mergedLine: (card) => this.storyNotes.mergedLineOf(card),
       otherChangeOpen: (taskId) => this.storyNotes.otherChangeOpen(taskId),
       followupNotice: (taskId) => this.settleFacts.followupNotice(taskId),
@@ -471,6 +485,8 @@ export class CrewSupervisor {
       },
       chooseAutomatically: (card) => this.cardActions.chooseAutomatically(card.id),
       recommendAgain: (card) => this.cardActions.recommendAgain(card.id),
+      ...(options.keptCardDraft ? { keptDraft: options.keptCardDraft } : {}),
+      ...(options.giveBackCardDraft ? { giveBackDraft: options.giveBackCardDraft } : {}),
       checkCardResponse: (_taskId, response, card) =>
         this.reportIntake.checkCardResponse(response, card),
       submitCardResponse: (taskId, response, text, line) => {
@@ -528,6 +544,8 @@ export class CrewSupervisor {
       modelName: (model) => this.turns.modelName(model),
       beingUpdated: (deviceId) => this.updates.isUpdating(deviceId),
       laneHeld: (taskId) => this.facts.laneHeld(taskId),
+      spentHold: (taskId) => this.facts.spentHold(taskId),
+      boundAccount: (taskId) => this.boundAccount(taskId),
       clearSignInCard: (taskId) =>
         this.cards.hostCards.clearAuthDecisionCard(crewSignInCardId(taskId)),
       disposed: () => this.disposed,
@@ -562,6 +580,7 @@ export class CrewSupervisor {
       ...(options.killJobs ? { killJobs: options.killJobs } : {}),
       ...(options.leftovers ? { leftovers: options.leftovers } : {}),
       ...(options.step ? { step: options.step } : {}),
+      ...(options.ownTurn ? { ownTurn: options.ownTurn } : {}),
       ...(options.machines ? { placed: options.machines } : {}),
       ...(options.copiesOf ? { copiesOf: options.copiesOf } : {}),
       endLiveTask: (taskId) => options.personal?.endLiveTask(taskId),
@@ -572,6 +591,8 @@ export class CrewSupervisor {
         : {}),
       ...(options.validateLocalStory ? { validateLocalStory: options.validateLocalStory } : {}),
       ...(options.mergeReview ? { mergeReview: options.mergeReview } : {}),
+      localRepair: (taskId, clash, actor) =>
+        this.cardActions.merges.localRepair(taskId, clash, actor),
       keptStopped: (taskId, wake) => {
         const still = this.options.tasks.get(taskId);
         if (!still || TaskService.isClosed(still)) return;
@@ -662,7 +683,7 @@ export class CrewSupervisor {
         ...(machines?.retireMoved
           ? {
               retireThere: (deviceId: string, taskId: string) =>
-                machines.retireMoved?.(deviceId, taskId) ?? Promise.resolve(),
+                machines.retireMoved?.(deviceId, taskId, this.now()) ?? Promise.resolve(),
             }
           : {}),
         moving: (taskId) => this.moves.isMoving(taskId),
@@ -781,6 +802,7 @@ export class CrewSupervisor {
       broadcastCrewCounts: () => this.facts.broadcastCrewCounts(),
       relayedCaptainWords: (taskId, from) => this.overrides.relayedCaptainWords(taskId, from),
       relayWakesNow: (task) => this.turns.relayWakesNow(task),
+      retirePages: (taskId, why) => this.integrationAsks.retirePages(taskId, why),
     });
     this.inPlaceWork = new InPlaceWork(options, {
       now: this.now,
@@ -809,6 +831,9 @@ export class CrewSupervisor {
       openReviewOf: (builderId) => this.reviewReads.openReviewOf(builderId),
       startTask: (spec) => this.starts.startTask(spec),
       startBehind: (taskId, options) => this.starts.startBehind(taskId, options),
+      directionCanSetMerging: (repoId) =>
+        this.mergeDirections?.enabled() === true &&
+        this.overrides.startDirectionServed({ taskId: "", repoId }),
       startTaskBehind: (taskId, title, start, named) =>
         this.starts.startTaskBehind(taskId, title, start, named),
       announceReach: (taskId) => this.steer.announceReach(taskId),
@@ -859,7 +884,10 @@ export class CrewSupervisor {
         this.starts.clientJobStart(taskId) !== undefined,
       oldestRunningJob: (taskId) => this.starts.oldestJob(taskId),
       oldestBoundJob: (taskId, now) =>
-        oldestBoundJob(this.starts.oldestJob(taskId), options.oldestLineJob?.(taskId, now)),
+        boundJob(this.starts.oldestJob(taskId), options.oldestLineJob?.(taskId, now)),
+      crewJob: (taskId, now) =>
+        crewJob(this.starts.oldestJob(taskId), options.oldestLineJob?.(taskId, now)),
+      lineWaiting: (taskId) => options.lineRun?.(taskId) !== undefined,
       openCards: () => this.cards.values(),
       place: (id) => this.cards.place(id),
       heldMerge: (record) => heldMergeFact(record, this.cards, this.facts),
@@ -878,6 +906,8 @@ export class CrewSupervisor {
       dispatchQueuedTask: (taskId) => this.starts.dispatchQueuedTask(taskId),
       ...(serveability ? { serveability } : {}),
       placedAccount: (deviceId, taskId) => options.machines?.accountOf(deviceId, taskId),
+      ...(options.router ? { spentMove: (taskId: string) => this.turns.spentMove(taskId) } : {}),
+      disposed: () => this.disposed,
       outOfReach: (taskId) => this.facts.outOfReach(taskId),
       waitsForUpdate: (taskId) => this.updates.waitsForUpdateThere(taskId),
       deliverLane: (taskId) => this.watch.deliverLane(taskId),
@@ -938,18 +968,7 @@ export class CrewSupervisor {
     // interrupted. Resume the captain's durable intent only after the
     // Firstmate wake path is attached, so its eventual outcome is not lost.
     queueMicrotask(() => {
-      // Recover a committed edit whose notice a quit prevented us from queuing.
-      for (const record of this.options.tasks.listLive()) {
-        const revision = record.shape?.policies?.revision;
-        if (!revision) continue;
-        const event = this.options.tasks.timeline(record.id).findLast((entry) => {
-          const changes = entry.data?.changes;
-          return changes && typeof changes === "object" && "policies" in changes;
-        });
-        const changes = event?.data?.changes as { policies?: unknown } | undefined;
-        const edits = taskPolicyEditsSchema.safeParse(changes?.policies);
-        if (edits.success) this.policiesChanged(record.id, edits.data);
-      }
+      this.recoverPolicyNotices();
       // A stop between a click taking a card's asks and the next card coming
       // up leaves that card down: it comes up now, and a card up is redrawn.
       for (const record of this.options.tasks.listLive())
@@ -964,6 +983,24 @@ export class CrewSupervisor {
       const unsaid = momentsUnsaid(this.options.tasks);
       if (unsaid) this.hooks.notifyOp(unsaid, "agent");
     });
+  }
+
+  /**
+   * Finishes each committed policy edit a quit cut off before its crewmate's
+   * notice and what follows from it were done (docs/task-record.md, "Live
+   * task policies"). An edit whose name is saved was finished, and costs no
+   * read of the task's history: reading every edited task's timeline here
+   * held the main thread for seconds on a cold record.
+   */
+  private recoverPolicyNotices(): void {
+    for (const record of this.options.tasks.listLive()) {
+      const revision = record.shape?.policies?.revision;
+      if (!revision || this.options.inbox.woken(record.id, policyNoticeName(revision))) continue;
+      const changes = this.options.tasks.latestWithObject(record.id, "note", "changes.policies")
+        ?.data?.changes as { policies?: unknown } | undefined;
+      const edits = taskPolicyEditsSchema.safeParse(changes?.policies);
+      if (edits.success) this.policiesChanged(record.id, edits.data);
+    }
   }
 
   /**
@@ -1210,7 +1247,8 @@ export class CrewSupervisor {
   ): string {
     // A decision its crewmate withdraws ends with none of its actions
     // chosen; the turn's report wake names it (INF-2828). close throws on
-    // every refusal, so a returned close withdrew this card.
+    // every refusal, and a card already closed is not among the open cards
+    // read here, so a returned close of an open card withdrew it.
     const author = actor.kind === "crewmate" ? actor.taskId : undefined;
     const id = cardId.trim();
     const card = author ? this.cards.get(id) : undefined;
@@ -1291,31 +1329,6 @@ export class CrewSupervisor {
     return this.options.tasks.get(taskId)?.shape?.kind === "review";
   }
 
-  /**
-   * A merge card behind its change (INF-4031): a crewmate's card is redrawn
-   * at its newest story once that story is ready at the current version;
-   * otherwise its author hears it once per card and version, and
-   * show_merge_card revises the card. A first mate card is never redrawn,
-   * since its words are its own. A newer story at the same version is only
-   * redrawn: the click it keeps needs no one woken.
-   */
-  private mergeFellBehind(cardId: string, behind: MergeBehind): void {
-    const card = this.cards.get(cardId);
-    const record = card?.taskId ? this.options.tasks.get(card.taskId) : undefined;
-    if (!card || !record || TaskService.isClosed(record)) return;
-    const crewmate = !card.id.startsWith(FIRSTMATE_CARD_PREFIX);
-    const tell = () => {
-      if (behind.why === "story") return;
-      const wake = mergeCardBehindWake(card, record, behind, crewmate ? "crewmate" : "firstmate");
-      // A task that merged or closed meanwhile takes no wake: its card goes with it.
-      if (crewmate)
-        void this.steer.steerInternal(record.id, wake, SUPERVISOR_STEER).catch(() => undefined);
-      else this.hooks.notifyOp(wake, "agent", record.id);
-    };
-    const runtime = crewmate ? this.tasks.get(record.id) : undefined;
-    if (!runtime || !this.crewmateCards.redrawBehind(runtime, card, behind, tell)) tell();
-  }
-
   /** Called after the atomic record edit; never dispatches or restarts work. */
   policiesChanged(
     taskId: string,
@@ -1339,10 +1352,8 @@ export class CrewSupervisor {
         ...(guidance.length > 0 ? { guidance } : {}),
       },
     };
-    this.options.inbox.enqueueSteerOnce(taskId, {
-      ...wake,
-      once: `task-policies:${policies.revision}`,
-    });
+    const once = policyNoticeName(policies.revision);
+    this.options.inbox.enqueue(taskId, { ...wake, once });
     // A change that cancels unsent merges ends a merge waiting for the
     // turn's end, whose intent the edit cleared, and the task's other kept
     // approvals too, and its crewmate hears which (INF-2746).
@@ -1390,6 +1401,9 @@ export class CrewSupervisor {
       this.ladder.syncCaptainGate(taskId, this.now());
     }
     this.facts.broadcastCrewCounts();
+    // Saved last: a quit before this line has the next start do the whole
+    // edit again, so no kept merge approval it should end outlives it.
+    this.options.inbox.recordOnce(taskId, once);
     return policyEditConsequences({
       edits,
       now: policies,
@@ -1398,8 +1412,24 @@ export class CrewSupervisor {
     });
   }
 
+  /**
+   * A started task's priority moved from `before`: its crewmate's notice, in
+   * the edit's own transaction so a quit between them loses neither. Answers
+   * whether one waits, for `deliverPriority` once the edit is saved.
+   */
+  notePriority(taskId: string, before: number): boolean {
+    const record = this.options.tasks.get(taskId);
+    if (record?.status !== "active") return false;
+    return notePriorityChange(this.options.inbox, taskId, before, record.priority);
+  }
+
+  /** The notice goes to an idle crewmate now; a running turn reads it once it ends. */
+  deliverPriority(taskId: string): void {
+    void this.watch.sweepTaskLane(taskId, this.now());
+  }
+
   /** The work a task waits on and what holds it, as the idle ladder reads them, for the Heartbeat's standing list. */
-  get waits(): Pick<IdleLadder, "unstartedWaits" | "underwayWaits" | "witnesses"> {
+  get waits(): HeartbeatWaits {
     return this.ladder;
   }
 

@@ -17,7 +17,7 @@ import type { QuotaService } from "../quota/quotaService";
 import type { DecisionStore } from "../storage/decisionStore";
 import type { SettingsStore } from "../storage/settingsStore";
 import type { AccountSelector, AccountSelectorOptions } from "./accountRouter";
-import { computerBoardModels, computerServedSpeed } from "./computerPool";
+import { computerBoardModels, computerServedSpeed, heldReadings } from "./computerPool";
 import { ModelSlots } from "./modelSlots";
 import type { PlacedWorkScores } from "./placedWork";
 import { Router } from "./router";
@@ -145,6 +145,8 @@ export function startHomeRouting(options: {
         return here || there.length ? [...new Set([...(here ?? []), ...there])] : undefined;
       };
     },
+    // A computer that runs work says it on each row (`computerPool`), so only this Mac's lists are read here.
+    persistent: (accountId, ref) => served.persistent(accountId, ref.id),
     servedSpeed: (accountId, ref) => {
       const here = served.servedSpeed(accountId, ref.id);
       const there = computerServedSpeed(computerSignIns.view?.() ?? [], ref);
@@ -243,6 +245,7 @@ export function startHomeRouting(options: {
     decisions: ledger,
     availableModels,
     poolRead: () => vault.poolRead(),
+    layHeld: (rows) => heldReadings(rows, vault.viewsNow(), ticker.now()),
     slots,
     capabilityFor,
     withheldModels: () =>

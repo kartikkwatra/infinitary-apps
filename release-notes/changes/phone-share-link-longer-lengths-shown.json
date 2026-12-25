@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "phone-share-link-longer-lengths-shown",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Sharing from your iPhone, iPad or Android phone shows 14 and 30 days in your first week, with the day they open",
+      "body": "In your first week of sharing, links last up to 7 days. The Link lasts list in the Share sheet on your iPhone, iPad and Android phone now also lists 14 and 30 days, unavailable until your first week ends, and names that day. Before, the list stopped at 7 days.",
+      "picture": {
+        "dark": "phone-share-link-longer-lengths-shown-dark.png",
+        "light": "phone-share-link-longer-lengths-shown-light.png",
+        "alt": "Link lasts in the Android Share sheet: 1 day, 3 days and 7 days, 7 days picked, then 14 days and 30 days greyed, each from December 26."
+      },
+      "noDocsSite": "The docs site does not describe the Share sheet's Link lasts list or the sharing allowance.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

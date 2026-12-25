@@ -13,7 +13,7 @@ Those settings stay with each repository, so one repository can take Careful whi
 In a project of several, the repository's own Name sits in its Details.
 
 **Add a repository.**
-The button follows the last tab on every project's page, and its form, inside the panel in place of the settings, is `AddProject.prompt.md`'s, with the label "Add a repository", the same pills (Folder on this computer, one "{host name} repo" per host, and New repository in place of New project) and no Task key field.
+The button follows the last tab on every project's page, and its form, inside the panel in place of the settings, is `AddProject.prompt.md`'s, with the label "Add a repository", the same pills (Folder on this computer, one "Folder on {computer}" per computer that runs work, one "{host name} repo" per host, and New repository in place of New project) and no Task key field.
 A quiet line under the pills says "A repository added here joins Harbor Ledger, and its tasks take the task key HBL."
 A project of one offers it after its one tab, so its second repository can be added from Settings.
 A ghost Cancel under the form brings the settings back.

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
@@ -11,6 +11,7 @@ import {
   journeyReach,
   readAndroidPartTimes,
 } from "./android-test-plan.ts";
+import { androidSource, androidWordsFile, androidWordsReach } from "./android-words.ts";
 
 /**
  * The Android check's chooser (docs/testing.md, "The Android check on request"), plain Node with no install.
@@ -22,16 +23,53 @@ import {
  *     Writes `android=true|false`: whether the batch changes the Android app, a phone generator or the check itself.
  */
 
-/** Every path the change touches since where it left base, a rename counted at both ends; undefined when unreadable. */
-function changedSince(base: string): string[] | undefined {
+const git = (...args: string[]) =>
+  execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 });
+
+/** Where the change left base; undefined when unreadable. */
+function leftAt(base: string): string | undefined {
   try {
-    const git = (...args: string[]) =>
-      execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-    const from = git("merge-base", base, "HEAD").trim();
+    return git("merge-base", base, "HEAD").trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every path the change touches since where it left base, a rename counted at both ends; undefined when unreadable. */
+function changedSince(from: string | undefined): string[] | undefined {
+  if (from === undefined) return undefined;
+  try {
     return git("diff", "--name-only", "--no-renames", from, "HEAD").split("\n").filter(Boolean);
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The parts each changed words file reaches (scripts/android-words.ts), read from the checked-out head; a file whose
+ * change cannot be placed is left out and keeps its own reach.
+ */
+function wordsReached(from: string, paths: readonly string[]): Map<string, string[]> {
+  const placed = new Map<string, string[]>();
+  const changed = paths.filter(androidWordsFile);
+  if (changed.length === 0) return placed;
+  const read = (path: string) => { try { return readFileSync(path, "utf8"); } catch { return undefined; } };
+  const sources = new Map<string, string>();
+  try {
+    for (const path of git("ls-files", "-z", "--", "android/").split("\0").filter(androidSource)) {
+      const text = read(path);
+      if (text !== undefined) sources.set(path, text);
+    }
+  } catch {
+    return placed;
+  }
+  for (const path of changed) {
+    let diff: string | undefined;
+    try { diff = git("diff", "-U0", "--no-renames", from, "HEAD", "--", path); } catch { /* It keeps its own reach. */ }
+    const reach = androidWordsReach(diff, read(path), sources, path);
+    if (reach) placed.set(path, reach);
+  }
+  return placed;
 }
 
 /** Whether a batch's change needs the Android check; an unreadable change does. */
@@ -65,7 +103,7 @@ function main(): void {
   });
   if (!values.base) throw new Error("usage: node scripts/affected-android.ts --base <ref> [--batch | --affected | --parts <names>]");
   if (values.batch) {
-    const paths = changedSince(values.base);
+    const paths = changedSince(leftAt(values.base));
     const runs = batchRunsAndroid(paths);
     output([`android=${runs}`], [
       paths === undefined
@@ -82,7 +120,9 @@ function main(): void {
     parts = namedParts(values.parts);
     summary.push(`The request names ${parts.join(", ")}.`);
   } else if (values.affected) {
-    const reach = journeyReach(changedSince(values.base));
+    const from = leftAt(values.base);
+    const paths = changedSince(from);
+    const reach = journeyReach(paths, ANDROID_PARTS, from && paths ? wordsReached(from, paths) : undefined);
     parts = reach.parts;
     summary.push(parts.length ? `The change reaches ${parts.join(", ")}.` : "The change reaches no journey part.", ...reach.why);
   } else {

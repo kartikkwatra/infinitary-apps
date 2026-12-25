@@ -1,38 +1,17 @@
 ---
-source:
-  start:
-    "d3d868fc33767f98"
-  "#a-subscription-needs-you-to-sign-in-again":
-    "f42f9260cfecf48f"
-  "#your-plans-allowance-ran-out":
-    "80737f491e714212"
-  "#your-first-mate-is-not-answering":
-    "5387c94a2c8542df"
-  "#a-crewmate-is-waiting":
-    "cc82fce1890bbc60"
-  "#the-checks-failed-on-a-pull-request":
-    "573940ba47c96c3d"
-  "#another-computer-is-out-of-reach":
-    "d9438a4e80f53599"
-  "#a-computer-is-listed-twice":
-    "289823aac24ea8ee"
-  "#the-window-stops-answering":
-    "a961dd55a956a04f"
-  "#infinitary-could-not-start":
-    "82b30c6b83923d17"
-  "#reset-from-a-terminal":
-    "196f96bf9df428dd"
-  "#macos-asks-about-other-apps-data":
-    "200e1559573a7d1b"
-  "#claude-code-is-missing":
-    "c6c5482eb9430d5e"
-  "#still-stuck":
-    "0226f3408ff7aff0"
 title: Khắc phục sự cố
 description: Các sự cố thường gặp trong Infinitary, những chữ ứng dụng hiển thị cho từng sự cố, và việc cần làm.
 ---
 
 Mỗi sự cố dưới đây bắt đầu bằng những chữ Infinitary hiển thị cho bạn.
+
+## Infinitary không phản hồi {#infinitary-is-not-answering}
+
+Hãy chờ nếu các bước vẫn thay đổi. Sau 30 giây ở một bước hoặc tổng cộng 3 phút, hãy thử khởi động lại. Nếu không được, hãy thử khởi động tại đây.
+Nếu cửa sổ báo kết nối cục bộ bị từ chối sau khi khởi động, hãy kiểm tra xem phần mềm bảo mật có cho phép Infinitary kết nối cục bộ không.
+
+Sao chép chi tiết lấy tối đa 50 dòng từ run.log. Báo cáo vấn đề này mở bản nháp để bạn xem lại và gửi bằng tài khoản GitHub.
+Kiểm tra thông tin riêng tư trong nhật ký đã sao chép trước khi chia sẻ. Bản nháp báo cáo công khai trên GitHub không chứa nhật ký.
 
 ## Một gói đăng ký cần bạn đăng nhập lại {#a-subscription-needs-you-to-sign-in-again}
 
@@ -50,6 +29,8 @@ Một tác vụ chạy trên máy tính khác dùng thông tin đăng nhập ri�
 Thuyền phó của bạn hiển thị một thẻ có tiêu đề “Thuyền phó của bạn đã dùng hết hạn mức”.
 Một phản hồi gửi tới thủy thủ trên gói đăng ký đó hiển thị “Đã lưu, chưa gửi”, kèm thời điểm hạn mức được đặt lại.
 Công việc sẽ tự tiếp tục khi hạn mức được đặt lại.
+Khi còn lâu mới đặt lại, thuyền phó có thể cho công việc đã bắt đầu tiếp tục sớm hơn, bằng tài khoản khác hoặc mô hình khác cùng mức.
+Hãy bảo thuyền phó chờ, hoặc hỏi bạn trước, nếu bạn muốn vậy.
 
 Để tiếp tục sớm hơn:
 

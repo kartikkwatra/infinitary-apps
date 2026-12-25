@@ -160,6 +160,17 @@ const USE_ANSWERS: Record<DecisionUseId, (answers: readonly Answer[]) => (string
       fails: m.settingsDecisionsAnswerSentencesLong,
       unclear: m.settingsDecisionsAnswerSentencesUnsure,
     }),
+    oriented: options({
+      passes: m.settingsDecisionsAnswerOrientedSays,
+      fails: m.settingsDecisionsAnswerOrientedUnsaid,
+      unclear: m.settingsDecisionsAnswerOrientedUnsure,
+    }),
+    "next-step": options({
+      passes: m.settingsDecisionsAnswerNextStepSays,
+      fails: m.settingsDecisionsAnswerNextStepUnsaid,
+      unclear: m.settingsDecisionsAnswerNextStepUnsure,
+    }),
+    // A last answer saved before INF-16227 replaced this reading still reads in words.
     "effect-stated": options({
       passes: m.settingsDecisionsAnswerOpeningSays,
       fails: m.settingsDecisionsAnswerOpeningUnsaid,

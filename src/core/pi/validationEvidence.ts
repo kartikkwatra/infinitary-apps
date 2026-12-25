@@ -14,6 +14,7 @@ import type {
   KeptValidationInput,
   LiveValidationInput,
   ValidationEvidence,
+  ValidationRun,
 } from "@shared/liveValidation";
 import {
   type CardPictureRoot,
@@ -227,6 +228,19 @@ export function verifyKeptValidationEvidenceSync(
         throw new Error("Kept validation proof changed; record and review fresh evidence.");
     }
   }
+}
+
+/**
+ * Every gate that reads a run beside the earlier runs it carries observations
+ * from checks each run as the report it was kept as: each holds its own 1 MB
+ * of text and 64 MB of proof, and their sum is no report's size.
+ */
+export function verifyKeptValidationRunsSync(
+  runs: readonly Pick<ValidationRun, "evidence">[],
+  dir: string,
+  taskId: string,
+): void {
+  for (const run of runs) verifyKeptValidationEvidenceSync(run.evidence, dir, taskId);
 }
 
 /** Re-read the selected bytes at review and delivery, never a mutable source path. */

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "test-repeats-within-one-run",
+      "reason": "Repository's own test command: pnpm test:repeats asks this computer's load line for no more memory than it gives one run, so a wide selection starts on a 16 GiB computer instead of being refused; nothing in the app changes."
+    }
+  ]
+}

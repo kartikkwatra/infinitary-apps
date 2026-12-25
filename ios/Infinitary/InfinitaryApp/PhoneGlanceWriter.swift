@@ -83,7 +83,7 @@ import WidgetKit
     }
 }
 
-/// Watches what the widget shows of the computer shown, apart from Home's own views, so a board change redraws only
+/// Watches what the widget shows of the computer shown, apart from Home's own views, so a change of it redraws only
 /// this empty view. Leaving the app writes the record again, stamped with the last time the computer was heard.
 struct PhoneGlanceWatch: View {
     let session: ReadOnlySession
@@ -92,16 +92,21 @@ struct PhoneGlanceWatch: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        let colors = appearance.map { PhoneGlanceWriter.colors($0.look) }
-        let facts = session.board.map { board in
-            PhoneGlance.of(computer: .init(pin: session.mac.pin, name: session.mac.name), board: board,
-                           stack: session.openStack, at: .distantPast, colors: colors)
-        }
+        let facts = Self.facts(session, colors: appearance.map { PhoneGlanceWriter.colors($0.look) })
         Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
             .onChange(of: facts, initial: true) { _, facts in if let facts { writer.shown(facts, heard: session.heardAt) } }
             .onChange(of: phase) { _, phase in
                 if phase == .background, let facts { writer.shown(facts, heard: session.heardAt) }
             }
+    }
+
+    /// What the widget shows of `session`'s computer, drawn in `colors`. It reads the session's record and never its
+    /// board, which changes at every push while the crew works: a body reading the board would run again over every
+    /// task at each one, on the main thread (docs/ios.md, "Smooth while the crew works").
+    static func facts(_ session: ReadOnlySession, colors: PhoneGlance.Colors?) -> PhoneGlance? {
+        guard var facts = session.glance else { return nil }
+        facts.colors = colors
+        return facts
     }
 }
 

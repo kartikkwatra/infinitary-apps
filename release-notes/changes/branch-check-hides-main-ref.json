@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "branch-check-hides-main-ref",
+      "reason": "The branch check's parts that run the tests a change reaches now remove the checkout's origin/main ref before the tests, as the swept batch's one-commit checkout holds none; this changes only how the project checks itself, and the app is unchanged."
+    }
+  ]
+}

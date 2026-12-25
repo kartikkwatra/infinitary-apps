@@ -60,6 +60,13 @@ extension PhoneCardPane {
     }
 
     func choose(_ action: PhoneJSON) {
+        guard host.cardReady else { return }
+        if action["confirmDiscard"].flag { discardOffer = PhoneSwipeCardVersion(card); return }
+        sendChoice(action)
+    }
+
+    func sendChoice(_ action: PhoneJSON) {
+        guard host.cardReady else { return }
         deckBridge?.flushBeforeTap?()
         if onMac(action) { host.notice = PhoneMessages.phoneCardsDoThisOn(computer: session.mac.name); return }
         if PhoneSecretAsk.isKeep(action) {
@@ -77,24 +84,9 @@ extension PhoneCardPane {
             pending = id
             defer { pending = nil }
             let prepared = try await buildSwipeRequest(.action(action, label: label))
-            guard let flyDirection else { try await sendStaying(prepared); return }
             let sent = await dispatchPrepared(prepared, flyOff: flyDirection)
             if sent { host.chosen = true; onSent() }
         }
-    }
-
-    /// A press that answers nothing, a plan's Critique (#426): it goes with no choice intent, so the card neither leaves
-    /// the stage nor turns chosen, and the computer redraws it in place, as the Mac's `cardActions.ts` keeps it. The
-    /// field's words, photos and notes went with it, so they leave the field once it is accepted.
-    private func sendStaying(_ prepared: PhoneSwipePreparedSend) async throws {
-        CharacterCues.pressed(card.id)
-        let result = try await session.ask(prepared.channel, prepared.args)
-        if let refusal = result["refusal"].text { throw PhoneRequestError(refusal) }
-        if prepared.clearsDraft {
-            if replyWords == prepared.words { reply = "" }
-            PhoneCardHeld(photos: prepared.photos, notes: prepared.notes).take(from: $photos, $notes)
-        }
-        onSent()
     }
 
     /// The answers as the home reads them: one that does not list `card-answer-skipped` reads them strictly, so each skip's
@@ -287,13 +279,11 @@ extension PhoneCardPane {
     }
     /// A read the connection's end fails says nothing on the card: the card asks again once back in reach, and the
     /// reach line and Settings' value already say whether it is (the captain: "everywhere else in the ios app said it's in reach").
-    func readThread() {
+    func readThread() async {
         guard !card.isPast, reachable else { return }
-        Task {
-            do { try await session.readThread(card.id) }
-            catch PhoneError.unavailable {}
-            catch { problem = error.localizedDescription }
-        }
+        do { try await session.readThread(card.id) }
+        catch PhoneError.unavailable {}
+        catch { if !Task.isCancelled { problem = error.localizedDescription } }
     }
     /// INF-9611: binds the shown card pane to the deck controller so Swipe to decide reads live form state,
     /// steps to unanswered required questions, and captures the exact payload a tap would send.
@@ -303,8 +293,8 @@ extension PhoneCardPane {
         deckBridge.readState = {
             PhoneSwipeCardState(
                 canChange: session.canChange,
-                changing: host.changing,
-                revealed: footReady,
+                changing: host.changing || discardOffer != nil,
+                revealed: host.cardReady,
                 showsBack: showsBack,
                 requiredUnanswered: unanswered,
                 carryHolds: carry.holds,
@@ -396,9 +386,10 @@ extension PhoneCardPane {
 
     /// Runs a popover menu row whose button has special handling (`onMac` or Secrets approval/save/bring).
     func runMenuDirectAction(_ action: PhoneJSON) {
+        guard host.cardReady else { return }
         if !card.isPast, let secrets, let use = secrets.use(card: card.id, answers: host.reading["answers"].list) {
             let choice = secrets.choice(action["id"].text, for: use)
-            if let words = choice.notice(computer: session.mac.name) {
+            if let words = choice.notice(computer: session.mac.name, approvers: secrets.approvals?.approvers) {
                 host.notice = words
             } else if choice == .deny && secrets.shares(card: card.id) {
                 choose(action)

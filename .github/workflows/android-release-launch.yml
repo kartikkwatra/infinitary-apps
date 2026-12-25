@@ -39,6 +39,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      # Main's Gradle cache holds what this build reads, since android.yml's fill builds the release bundle too.
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
         with:
           cache-read-only: true

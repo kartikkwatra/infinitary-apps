@@ -93,6 +93,8 @@ It reads three things and stores nothing:
   A working crewmate's new line then costs a view about its own bytes; the window on the home takes these answers, a paired view or phone only when its hello lists that change, and any other reader, or one naming an older revision, gets the whole transcript.
   A reader whose tail does not fit what it holds reads the whole transcript again.
   The revision names each session by its file's name and its follower's generation, which no other follower shares, because the client's own file and the app's copy share a name: when one stands in for the other, the transcript moves too, and never keeps lines from before the swap.
+  The merge question reads only the words of the lines the captain sent (`captainSent`), from the task's steer, interrupt and brief events alone (`TaskService.eventsOfKinds`), which the reader keeps per task with each session file's path, inode, size and last write and the record's own part of the revision; while none of them moved, a read takes those words without reading or redacting a session, even after other tasks' reads pushed the task out of the followers and transcripts the reader keeps.
+  A task whose record folder holds a session also keeps them on disk, in `crewmates/<task>/captain-words.json` beside its `sessions/`, written off the main thread after a read that had to read its sessions, so the first read after a start takes them while nothing moved; a file whose revision or format differs, or that does not parse, reads as none, and the read reads the sessions again.
 - `tasks.crewmate.live` (`inf:tasks:crewmate:live`) is what the crewmate is writing now that its session does not hold yet, and when its running turn began: `CrewLiveText`, fed at the `broadcastEvent` seam and cleared at each call and each turn's end, and the supervisor's own turn clock.
   It is the product's own buffer, in every build: Observe's stays behind Observe's own gate (`docs/dev-observe.md`).
 - `tasks.detail`, for the chrome, the status line, the cards a card block names and the pull request a change block names.
@@ -124,7 +126,7 @@ The transcript's lines (`CrewLine`, `src/shared/crewTranscript.ts`):
 It never shows the crewmate's thinking, a system prompt, sign-ins, usage or token counts, nor the client's own notices (a background command finishing, `[Request interrupted by user]`); every string is redacted as an Observe line is (`redactObserveText`).
 The transcript keeps its newest 10,000 lines and counts the rest.
 It draws only the lines near its visible box, each measured as it draws, with the lines above and below standing as space of their height (`useWindowedRows`, [`docs/renderer.md`](renderer.md), "Long lists"), so a long session opens at its newest line as fast as a short one.
-It follows its end while the captain reads at its end, and stays where the captain scrolled otherwise.
+It follows its end while the captain reads at its end, and stays where the captain scrolled otherwise, however short their scroll up, such as a slow trackpad stroke.
 The message box under it is drawn apart from the transcript, so a streamed word never redraws the box a letter is typed into.
 A fold's whole result and a call's pictures are read when shown and let go when the tab closes, so an idle task keeps none of them in the window.
 

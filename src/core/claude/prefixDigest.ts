@@ -27,9 +27,10 @@ export function chainTo(
 }
 
 /**
- * The prefix fingerprint of a rolling Claude session (docs/provenance-capture.md,
- * `served.prompt.prefix`): the sha256 of `JSON.stringify(chain)`, the recorded
- * chain the prompt was appended to.
+ * The prefix fingerprint of a rolling session (docs/provenance-capture.md,
+ * `served.prompt.prefix`): the sha256 of `JSON.stringify(chain)`, the chain
+ * the prompt was appended to - a Claude session's recorded entries, or a Pi
+ * session's live messages (`ServedPrefix`).
  *
  * A rolling session's chain only grows between its prompts, so the digest
  * keeps the hash of the chain it last read and serializes only the entries
@@ -40,20 +41,21 @@ export function chainTo(
  *
  * A chain that does not continue the last one read (a compaction's new root,
  * a renewal's new copy, an entry the copy replaced) is read whole again;
- * entries are compared by identity, the copy's own parsed objects.
+ * entries are compared by identity, so an owner that changes an entry in
+ * place lets go of the digest (`release`) before the next read.
  */
 export class PrefixDigest {
   /** The chain read so far, in order: the hash covers exactly these. */
-  private entries: SessionRecordEntry[] = [];
+  private entries: object[] = [];
   private hash: Hash = opened();
   /** Moves whenever the digest starts over, so a priming pass knows it lost its place. */
   private generation = 0;
 
   /** The fingerprint of `chain`, reading only what the last chain read lacks. */
-  of(chain: readonly SessionRecordEntry[]): PrefixFingerprint {
+  of(chain: readonly object[]): PrefixFingerprint {
     if (!this.continuedBy(chain)) this.reset();
     while (this.entries.length < chain.length) {
-      this.add(chain[this.entries.length] as SessionRecordEntry);
+      this.add(chain[this.entries.length] as object);
     }
     return { messageCount: chain.length, sha256: this.hash.copy().update("]").digest("hex") };
   }
@@ -63,7 +65,7 @@ export class PrefixDigest {
    * of the event loop, so the main thread keeps answering meanwhile. A close
    * that comes first reads the rest itself (`of`), and this pass stops.
    */
-  async prime(chain: readonly SessionRecordEntry[]): Promise<void> {
+  async prime(chain: readonly object[]): Promise<void> {
     if (!this.continuedBy(chain)) {
       if (this.covers(chain)) return;
       this.reset();
@@ -73,24 +75,24 @@ export class PrefixDigest {
       const at = this.entries.length;
       await new Promise<void>((resolve) => setImmediate(resolve));
       if (this.generation !== generation || this.entries.length !== at) return;
-      this.add(chain[at] as SessionRecordEntry);
+      this.add(chain[at] as object);
     }
   }
 
   /** The last chain read is the start of `chain`. */
-  private continuedBy(chain: readonly SessionRecordEntry[]): boolean {
+  private continuedBy(chain: readonly object[]): boolean {
     if (this.entries.length > chain.length) return false;
     return this.entries.every((entry, at) => entry === chain[at]);
   }
 
   /** `chain` is the start of the last chain read: there is nothing to read ahead. */
-  private covers(chain: readonly SessionRecordEntry[]): boolean {
+  private covers(chain: readonly object[]): boolean {
     return (
       chain.length <= this.entries.length && chain.every((entry, at) => entry === this.entries[at])
     );
   }
 
-  /** Let go of the chain read: its session ended or moved to a new id (INF-2392). */
+  /** Let go of the chain read: its session ended or moved to a new id (INF-2392), or an entry changed in place. */
   release(): void {
     this.reset();
   }
@@ -101,7 +103,7 @@ export class PrefixDigest {
     this.generation += 1;
   }
 
-  private add(entry: SessionRecordEntry): void {
+  private add(entry: object): void {
     if (this.entries.length > 0) this.hash.update(",");
     this.hash.update(JSON.stringify(entry));
     this.entries.push(entry);

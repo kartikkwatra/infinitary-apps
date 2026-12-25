@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: Painéis
 description: Os painéis ficam nos lados esquerdo e direito da janela e mostram suas tarefas, a atividade da sua tripulação e qualquer outra coisa que você peça ao seu imediato para criar.
 ---
@@ -143,6 +122,13 @@ Passe as páginas e dê zoom em um PDF com as setas e + ou -, reproduza um víde
 O painel guarda sua própria cópia de cada arquivo, até 2 GB, e descarta as mais antigas primeiro.
 As cópias vão embora quando você remove o painel.
 No seu iPhone ou iPad, o arquivo abre no visualizador do seu celular, como [os arquivos de um cartão](/pt-br/iphone-and-ipad/#open-a-cards-files).
+
+## O que um painel pode ler {#what-a-panel-can-read}
+
+Um painel lê só o que o cartão dele nomeou quando você o adicionou, como suas tarefas ou os tokens que cada tarefa usou.
+Um painel também pode ler seus cartões e o que você escolheu neles, suas respostas nos cartões, as conversas dos seus cartões e suas mensagens ao seu imediato.
+O cartão dele nomeia cada um desses antes de você escolher **Adicionar**, e uma versão mais nova que queira um deles pergunta de novo.
+Um painel nunca lê o texto completo de um cartão nem suas configurações.
 
 ## Painéis dos seus projetos {#panels-from-your-projects}
 

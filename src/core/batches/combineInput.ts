@@ -3,6 +3,7 @@ import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import type { BatchesOptions } from "./batches";
 import type { CombineInput } from "./combine";
+import { mergedWith } from "./line";
 import { heldVersions } from "./repairSet";
 
 /**
@@ -35,7 +36,6 @@ export async function batchCombineInput(
     ...(mergedBase ? { mergedBase } : {}),
     held: heldVersions(record),
     ...(record.regenerated !== undefined ? { regenerates: true } : {}),
-    mergedWith: (taskId) =>
-      record.receipts.find((entry) => entry.taskId === taskId)?.head ?? merged?.(taskId),
+    mergedWith: (taskId) => mergedWith(record, taskId, merged),
   };
 }

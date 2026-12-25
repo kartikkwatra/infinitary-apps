@@ -17,8 +17,104 @@
   "taskBrowserStoppedIdle": "stopped after 30 minutes unused",
   "taskBrowserStoppedQuit": "stopped when Infinitary quit",
   "taskBrowserStoppedTaskClosed": "stopped when the task closed",
+  "taskCaptainPartActivity": "Your first mate put this task's question to you on a card: only you can answer it.",
+  "taskChecksAllowedToFail": "allowed to fail",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "one": "{count} allowed to fail",
+    "other": "{count} allowed to fail"
+  },
+  "taskChecksCancelled": "cancelled",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "one": "{count} cancelled",
+    "other": "{count} cancelled"
+  },
+  "taskChecksCannotReadAll": "cannot read all checks",
+  "taskChecksConflict": "conflicts with newer work",
+  "taskChecksDidNotStart": "did not start",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "one": "{count} did not start",
+    "other": "{count} did not start"
+  },
+  "taskChecksError": "error",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "one": "{count} error",
+    "other": "{count} error"
+  },
+  "taskChecksFailed": "failed",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "one": "{count} failed",
+    "other": "{count} failed"
+  },
+  "taskChecksIncomplete": "reading incomplete",
+  "taskChecksNeedsDecision": "needs a decision",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "one": "{count} needs a decision",
+    "other": "{count} needs a decision"
+  },
+  "taskChecksNeutral": "neutral",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "one": "{count} neutral",
+    "other": "{count} neutral"
+  },
+  "taskChecksNone": "no checks",
+  "taskChecksNoneReported": "none reported",
+  "taskChecksOutOfDate": "out of date",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "one": "{count} out of date",
+    "other": "{count} out of date"
+  },
+  "taskChecksPassed": "passed",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "one": "{count} passed",
+    "other": "{count} passed"
+  },
   "taskChecksRequiredNotReported": "required, not reported",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "one": "{count} required, not reported",
+    "other": "{count} required, not reported"
+  },
+  "taskChecksRunning": "running",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "one": "{count} running",
+    "other": "{count} running"
+  },
+  "taskChecksSkipped": "skipped",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "one": "{count} skipped",
+    "other": "{count} skipped"
+  },
+  "taskChecksTimedOut": "timed out",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "one": "{count} timed out",
+    "other": "{count} timed out"
+  },
+  "taskChecksUnreadable": "cannot read all checks: {problem}",
   "taskChecksWaitingForBatch": "waiting for its batch",
+  "taskChecksWaitingInQueue": "waiting in its CI's queue",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "one": "{count} waiting in its CI's queue",
+    "other": "{count} waiting in its CI's queue"
+  },
+  "taskChecksWaitingToStart": "waiting to be started",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "one": "{count} waiting to be started",
+    "other": "{count} waiting to be started"
+  },
   "taskFilesListen": "Listen",
   "taskFilesNone": "No card of this task holds a file, picture, recording or sound clip yet.",
   "taskFilesOpenPicture": "Open picture: {alt}",
@@ -65,6 +161,7 @@
   "taskMoveCrashHeld": "The app stopped unexpectedly twice during its turn, so your first mate chooses how it goes on.",
   "taskMoveWithFirstmate": "It is with your first mate.",
   "taskNextMoveCrewStopped": "Its crewmate stopped it {ago} ago and moved it to the backlog: {why}. It waits until {until}, and nothing returns to review until it starts.",
+  "taskNextMoveFirstmateSilent": "Your first mate was told twice and did not answer.",
   "taskNextMoveReviewStopped": "Its review {review} stopped it {ago} ago and moved it to the backlog: {why}. It waits until {until}, and nothing returns to review until it starts.",
   "taskNoteReworkHeld": "Kept the merge card “{title}” from you until its new version's checks end.",
   "taskNoteSameFiles": "{head} has the same files as {reviewed}, so the review and proof there cover it.",
@@ -79,6 +176,8 @@
   "taskPostureChangesRequested": "Changes requested by {who}",
   "taskPostureChangesRequestedUnnamed": "Changes requested",
   "taskPostureCrashHeld": "The app stopped unexpectedly twice during its turn",
+  "taskPostureCritique": "Critique running on {model}",
+  "taskPostureCritiqueStarting": "Critique starting",
   "taskPostureMaintainers": "Waiting for the maintainers",
   "taskPosturePutOffDate": "Put off until a set time",
   "taskPosturePutOffEvent": "Put off until an event from {source}",

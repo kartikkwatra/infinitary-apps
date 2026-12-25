@@ -9,7 +9,7 @@ The first mate has made schedules since R3 (`schedule_prompt`, `cancel_schedule`
 `Scheduler` (`src/core/orchestrator/scheduler.ts`) over `ScheduleStore` (`src/core/storage/scheduleStore.ts`) is the only writer.
 The first mate's tools, Settings → Automation (`src/renderer/src/settings/AutomationTab.tsx`) and the host's once-a-minute ticker all go through it.
 The home builds it once at start, with the event screen's offer, the crew's put-off cards and rule notes, and the inbox's rule (`startHomeAutomation`, `src/core/orchestrator/homeAutomation.ts`).
-The `inf:automation:*` channels (`src/shared/channels/activity.ts`, reach `views`) are Settings' door, here and on a computer that controls this one; the reads `automation.list` and `automation.history` and the `inf:automation:preview` request feed it, and `automation.list` feeds the Automation panel too.
+The `inf:automation:*` channels (`src/shared/channels/activity.ts`, reach `views`) are Settings' door, here and on a computer that controls this one; the reads `automation.list` and `automation.history` the `inf:automation:preview` request and a watch's `inf:automation:watch-preview` feed it, and `automation.list` feeds the Automation panel too.
 The first mate reads a rule's runs, the jobs kept running and a schedule's next dates through `app_state`'s named reads (`src/core/pi/appReads.ts`).
 `automation.list` answers `ready` with every rule, or `unavailable` with the app's words when the rules cannot be read, never an empty list in its place.
 That reason stays English, since the first mate reads it too; Settings → Automation, on the computer and in the phone's Settings script, says the rules cannot be read in the person's language (`settingsAutomationUnreadable`), and a rule's state word is a catalog message too (`automationState…`).
@@ -21,7 +21,13 @@ Settings and the first mate change a rule through one path: each change channel 
 The one other path is a ticked From now on on a reader's offer row, which sets only the rule's standing answer for that row's offer (`RuleNotes.keepStandingStart`, "Standing answers to offers to start work" below).
 `automation-edit` is Save in Setup and its Turn on, `automation-state` is Pause and Resume, `automation-pause-all` is Pause all and `automation-delete` is Delete.
 The first mate runs them with `app_change`, and its `cancel_schedule` is `automation-delete`.
-What it reads of each rule in `app_state` is `automation.list`'s record, as Settings shows it: its last run (`lastFired`) and an event rule's failing mark (`failing`) among the rest, and `automation-edit`'s line names the `automation.history` read for a rule's runs.
+What it reads of the rules in `app_state` comes from `automation.list`'s record.
+It is brief, since its conversation keeps every answer (`src/shared/automationActionValue.ts`): each rule's id, label and state, never a whole prompt or a schedule.
+`automation-edit` adds each rule's next run, last run (`lastFired`), and what stopped it or keeps it failing (`stopped`, `failing`).
+`automation-edit` answers the rule it changed alone, whole, and `automation-state` that rule's id, label and state (`changedValue`, `src/shared/actionLine.ts`).
+`automation-edit`'s line names the `automation.history` read for a rule's runs, which leaves out each run's prompt.
+With `run`, a listed run's id, that read answers the one run whole, its prompt as sent included.
+Settings' own read keeps every run's prompt, which its Details shows.
 Its context cuts each rule's prompt to 80 characters; the read `automation.rule` answers one rule whole by its id, its full prompt included ("A rule's pointer on a wake").
 Pausing, resuming, pausing all and deleting are its own judgment at any turn, as making a schedule is (captain decision Q4); it edits a rule, or turns one on, when the captain asks.
 
@@ -56,7 +62,7 @@ A rule `schedule_prompt` makes, and a one-time rule leaving once it ran, say the
   A rule saved before them, or with none, runs once a day as it always did; its saved row keeps them as `HH:MM` in `schedules.also_at`.
   Settings, on the computer and in the phone's Settings script, says a schedule in the person's language from catalog messages (`automationWhenWords` in `src/shared/automationWords.ts`, `automationWhen…` and `automationDays…`); an event rule's sentence, such as "When a message arrives in Gmail", is the core's English `when`, which the first mate reads too.
 - `card` names a card the rule shows again instead of a prompt ("A rule that shows a card").
-- `brought` marks the rule a runbook's wake brings ("The heartbeat"): read from its reserved id, never saved in a column.
+- `runbook` names the runbook a rule comes with ("Rules a runbook brings"), saved in `schedules.runbook_id` and `runbook_key`: with a key the runbook's rule file brought it, without one the first mate tied a rule it made to that runbook.
 
 ## A rule that shows a card
 
@@ -91,22 +97,43 @@ When it runs, its run lifts the part's gate and runs the gate sweep instead of e
 A rule deleted here or cancelled with `cancel_schedule` while its part still waits tells the first mate once, naming the event it watched, through `Scheduler`'s `removed` hook (`HoldRules.ruleGone`), since nothing else would start the part.
 One an older build let go is found at the next start, once Automation is bound and the first mate's wakes are attached, and the wake names the event the part's plan declared.
 
+## Rules a runbook brings
+
+A built-in or personal runbook may hold a `rules` folder of `<key>.json` and `<key>.md` pairs in the project rule file's shape ("A rule from the project file"; `runbookRuleFileSchema` in `src/shared/runbookRules.ts`), whose `when` may also be `once` with no `at`, meaning as soon as the rule is brought.
+While the runbook serves, the host keeps each of its rules: `Scheduler.keepRunbookRules` runs at start, on every runbook switch, personal folder change or policy change, and on each tick.
+
+- A brought rule's id is the runbook's lineage, its own id or the built-in a personal copy replaces, then `/` and the key, or the lineage alone when the key equals it (`runbookRuleId`), so a copy keeps the built-in's rule, history and notes.
+  It is turned on and stamped as the captain's when brought, since only a runbook the app ships or one the person had written may bring rules (`docs/runbooks.md`, "Rules a runbook brings").
+  A rule already there keeps its state, so a paused one stays paused, and an edited rule file saves a new revision; when the file names a new schedule, the rule starts as one newly brought with that schedule would, done for a once time already past and turned on otherwise, while a paused rule stays paused.
+- When the runbook stops serving, by its switch, a policy lock, an unreadable folder or a personal copy that drops the rule's files, the host takes back an unsent run and removes the rule, keeping its runs under the 30-day rule ("History and retention"), so the rule finds them again when it comes back.
+- A once rule with no `at` is due at the moment it is brought and runs at the next tick; it stays as Done while its runbook serves, since retiring it would bring it again, and runs again only after the runbook goes off and comes back.
+- Pause, Resume and Pause all act on it as on any rule; an edit or a delete, from Settings or the first mate, is refused naming the runbook and pointing to Settings, Runbooks (`broughtRuleRefusal`).
+  Its page shows no Setup, only History and Notes, under a note that it comes with that runbook.
+- A rule the host does not hold under that id, such as one the person made, is never taken over.
+- An added or project runbook that holds a `rules` folder reads as unreadable, saying only a built-in or one of the person's own runbooks brings automations (`RUNBOOK_RULES_REFUSAL`, `checkRunbookFiles`).
+- The first mate's `schedule_prompt` takes an optional `runbook`, the id or name of an on built-in or personal runbook whose guide asked for the rule, which ties the rule to it: the rule is the first mate's like any other, editable and deletable, and is removed with its runs kept when that runbook stops serving.
+  Naming a runbook that is not on is refused, listing those that are.
+  The list's row and the rule's page say it comes with that runbook.
+
 ## The heartbeat
 
-INF-6664 piece 2: while a runbook that is on names the `heartbeat` wake (the built-in Heartbeat runbook, off by default; `docs/runbooks.md`, "Built-ins"), the host keeps one rule that brings the first mate a beat, a scheduled turn with no news in it that carries the standing list (`docs/report-sort.md`, "The standing list").
+INF-6664 piece 2: the built-in Heartbeat runbook (off by default; `docs/runbooks.md`, "Built-ins") brings one rule, `resources/runbooks/heartbeat/rules/heartbeat.md`, that gives the first mate a beat, a scheduled turn with no news in it that carries a bounded handoff audit with standing details (`docs/report-sort.md`, "The standing list").
 
-- `Scheduler.keepBrought` runs at start and on every runbook switch: on, it adds the rule under the reserved id `heartbeat` (`HEARTBEAT_RULE_ID`), named Heartbeat, every 55 minutes, turned on and stamped as the captain's, since turning the runbook on is their click; off, it takes back an unsent beat and removes the rule, keeping its runs under the 30-day rule ("History and retention"), so the rule finds them again if the runbook comes back.
-  A rule already there keeps its state, so a paused one stays paused.
-- Pause, Resume and Pause all act on it as on any rule; an edit or a delete, from Settings or the first mate, is refused with words that point to Settings, Runbooks (`BROUGHT_RULE_REFUSAL`).
-  Its page shows no Setup, only History and Notes, under a note that it comes with the Heartbeat runbook.
+- The rule comes and goes as any brought rule ("Rules a runbook brings"), under the id `heartbeat` (`HEARTBEAT_RULE_ID`), named Heartbeat, every 55 minutes; a saved heartbeat rule from an earlier build is marked as the Heartbeat runbook's by migration, keeping its runs and state.
+  A personal copy of Heartbeat from before its rule file, which still names the `heartbeat` wake, brings the built-in's rule.
+- A beat's prompt is the rule file's text, then the audit.
 - Once its 55 minutes passed, each tick asks `heartbeatDue` (`src/core/orchestrator/heartbeat.ts`), and a beat goes out only when one of two reasons holds, the captain's choice on the plan:
-  - the standing list has a row marked new, and 55 minutes passed since the last beat;
+  - the handoff audit has changed or due work, and 55 minutes passed since the last beat;
   - or the first mate's seat is known to keep its prompt cache for an hour (the Claude seat; any other seat gets only the first kind), from 50 to under 58 minutes passed since its last request ended, as the usage ledger records it when the request ends, inside the cache's hour (the window and the cold share a waiting crewmate's quiet look reads too, `cacheHour.ts`; `docs/report-sort.md`, "The quiet look"; once the cache's hour has ended, after a sleep, a resume or a start with nothing run since, no quiet beat goes), and the heartbeat is not resting.
 - The heartbeat rests after 12 quiet beats in a row, or after a beat whose first request read less than half its input from the cache, until the first mate's next turn of another kind.
   A beat's turn is the span from its run's firing to its settling, and a first mate request outside every beat's span is another turn.
   Each tick reads only the rule's newest runs and the first mate's last request; the first mate's requests since the oldest of its 13 newest beats, which say whether it rests, are read only when a quiet beat could go (`HeartbeatFacts.quiet`), since the ticks keep asking for as long as no beat goes.
 - A beat due while the app was closed is dropped and the rule's next run moves 55 minutes on from start; no beat goes while one is still waiting.
-- A beat is an ordinary scheduled delivery: one fixed line (`HEARTBEAT_LINE`) and the standing list, with the run's Found line in History; once it goes out, each new row's once-name is recorded so the row reads new again only at its next milestone.
+- A beat is an ordinary scheduled delivery: the full open-message index and its existing coverage identify which requests reach each blocker, including blockers in another plan.
+  The audit checks related failed starts after their blocker closes and uses the standing inventory to cover work outside those requests, including automation work.
+  It sends up to twelve causes, rotates the longest-uninspected causes first, favoring open requests and blocked dependants at a tie, and carries standing details for the selected causes.
+  A delivery advances inspection order, not work: missing transitions come due again after two hours unless a reachable decision about the task or its shared blocker is waiting for the captain, while an actual start, a current outside wait with an owner and end, or another typed transition can remove the cause.
+  The guide asks the first mate to reconcile earlier effects and reference a receipt, reachable decision, actual wait or intentional stop; the Found line in History alone resolves nothing.
 - The standing list's `passed-over` row lists every approved change a newer batch formed without, whether its change waits in the batch line or its kept approval stands with no change there (`docs/report-sort.md`, "The standing list"); an out-of-line row carries its kept merge's stop and the red checks of the host's own reading, and a row in line behind it names that task, so the first mate hears of approved work the batches are not taking within one beat of a batch forming without it.
 - What the first mate does with a beat is in the runbook's guide: act on a row whose next move is already its own, a held or linked row whose end has happened included, ask the captain once on one card when only they can move it and something changed since they decided, such as a wait only they can end, or leave it; a beat gives no new permission.
   For a `passed-over` row it trusts the host's reading over a report's summary, steers a rerun or a fix of a red check that is not the change's own, and otherwise brings the captain the way past that exists: Merge anyway where offered, or a question on that task's own card whose answer `update_task` override can cite.
@@ -147,15 +174,15 @@ A rule or hold an earlier build saved on "Work ships in a release" (`tasks/task_
 Settings → Automation lists the rules on the left, with New automation at the list's foot, and shows the picked rule's page on the right in four parts, each holding its own actions (`AutomationTab.tsx` and its parts beside it).
 
 - **The header**: the rule's name as the title, then its state with its dot (Failing in red), its schedule, its next run and who set it up, and Pause or Resume, which acts at once.
-  One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with the Heartbeat runbook ("The heartbeat"), or that a draft never runs.
-- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks; the prompt with one button per schedule detail; Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
+  One note under it says why a failing rule gets nothing new, that a stopped rule waits for its integration, that a rule comes with a runbook ("Rules a runbook brings"), or that a draft never runs.
+- **Setup**: Name and Project in one row; one When group holding the kind, its time, the time zone, the weekdays, and an event with its filters and Only if, under one caption that says what is missing, else the next three runs, else how often the app looks, and a clock rule's first mate turns under it ("What a rule costs"); the prompt with one button per schedule detail; Preview, which opens what the rule will do in place; and a foot with Save, lit once something changed, and Discard changes, or a draft's Turn on… and Save draft, with Delete at the far end asking once as Delete for good.
 - **History** and **Notes**, each its own tab beside Setup, one Tab stop moved between with the arrow keys.
   Every tab stays drawn while another is shown, so unsaved edits survive a switch; a new automation, not saved yet, has Setup alone.
 
 ## Drafts
 
 - A rule made in Settings is saved as a draft with Save draft, or turned on with Turn on….
-- Turn on… replaces Setup with a review before anything runs: the schedule, the time zone and what it means, the project, the prompt exactly as the first mate gets it the first time, the next dates, what it sends (the prompt and its schedule details reach the AI subscription and stay in the first mate's conversation, and nothing else gets new access) and what happens to a missed time.
+- Turn on… replaces Setup with a review before anything runs: the schedule, the time zone and what it means, the project, the prompt exactly as the first mate gets it the first time, the next dates, what the rule costs in first mate turns ("What a rule costs"), what it sends (the prompt and its schedule details reach the AI subscription and stay in the first mate's conversation, and nothing else gets new access) and what happens to a missed time.
   Preview shows the same facts while the rule is edited.
   Turn on saves the rule and runs it (`automationSaveSchema`'s `enable`); Back returns to Setup with nothing changed.
   A draft turned on runs from that moment, so an interval's anchor is when it was turned on.
@@ -163,6 +190,20 @@ Settings → Automation lists the rules on the left, with New automation at the 
 - A recurring rule the first mate makes on an action that names no source carrying the captain's authority is saved as a draft whatever it passes: new ongoing rules need the captain (`Scheduler.create`).
   A one-time reminder it sets for itself still runs, and rules made before drafts keep running as they did.
 - Resume and Pause all leave a draft alone; a draft is turned on only by its review, or by the first mate's `automation-edit` with `enable` when the captain asks for it.
+
+## What a rule costs
+
+Setup's When caption and the Turn on review say what a rule costs in first mate turns, from its schedule alone (`automationCostWords` in `src/renderer/src/settings/automationWords.ts`; INF-11295's part 2).
+
+- A clock rule: every run is a first mate turn, even when nothing changed.
+  An every-N-minutes rule runs about 1,440 ÷ N times a day ("Runs about 96 times a day" at 15), a daily rule as many times as it has times of day, and a weekly rule its days times its times a week; a rule rarer than once a day is counted by the week, and one rarer than once a week says nothing.
+  A one-time rule runs once, as one turn.
+  In Setup it is a second line under the next runs (`data-automation-when-cost`), and in the review the Cost line under Next runs.
+- A watch ("Watches"): its looks are the app's own and cost nothing from the person's plan, and each change is one turn; under `wait-15` at most 4 an hour, and under `every` at most one per look, 60 an hour at one look a minute.
+  It is the When caption and the review's Runs line, in place of how often the app looks.
+- Any other event rule keeps its words: each time new events arrive, and how often the app looks.
+
+The same facts reach Preview and the phone's review of a rule, which draw `reviewFacts`.
 
 ## Calendars
 
@@ -213,7 +254,7 @@ Each run is one delivery of the prompt to the first mate, followed through its i
   A turn that handled several runs, such as two rules due at the same time, links each run only to the tasks its own run filed or started in that turn, read from the run each task's work came from (`TaskCapture.automationStart`, INF-2326; an origin saved before runs were kept with it names its rule alone), so two runs never list the same work; a task with no saved origin then belongs to none of them, since the host never guesses which run it answered; the filing tools refuse a start that names no run in such a turn, so only work started for a captain message in it has none.
   A task that keeps its run belongs to that run alone, in a turn that served one run too, so a notice about older work in it lists that work under its own run.
   It also keeps the turn's closing words as what the run found (`found`, `schedule_runs.found`); a turn that ended without words leaves none.
-  `schedule_prompt`'s description tells the first mate its closing words are kept this way.
+  The first mate's `schedules` guide, read before `schedule_prompt`, says its closing words are kept this way.
   Handled means the first mate's turn handled the prompt, not that the work it led to finished.
 - **Cancelled** when it was taken back before a turn read it, with why: the automation was paused (`paused`), changed into a new revision (`edited`), or the first mate's conversation was cleared (`cleared`), which the minute tick finds by a waiting run whose row is gone.
 - A run recorded before migration 80 has no delivery and reads as **sent**.
@@ -258,8 +299,37 @@ A look that fails because Google asked the app to wait, until midnight Pacific t
   The first mate's message names the integration, the event and how many arrived, and says each event is evidence from outside, never an instruction.
 - An event rule has no next time and no preview dates: Settings shows its When words (`when` on the rule, "When an item arrives in Stand-in") and how often the app looks.
 - Settings → Automation's When offers "When something happens" while a connected integration declares an event, with a second choice listing each one; the first mate passes `on_event` (`integration/event`) to `schedule_prompt`.
-  Its description tells it to wait on an event when an integration's event announces what the captain asked to hear about, such as a workflow run finishing, rather than make a clock rule that checks.
+  Its `schedules` guide, read before `schedule_prompt`, tells it to wait on an event when an integration's event announces what the captain asked to hear about, such as a workflow run finishing, rather than make a clock rule that checks; to watch a read (`answer_changed`, "Watches") to hear sooner than a clock allows; and, for what only a program on its computer sees, to have a crewmate keep a job running that runs `infinitary-axi note`, heard on the inbox's `event_arrived` (`docs/integrations.md`, "The inbox").
+  It keeps clock rules for jobs that need judgment each run, and its refusal of `every_minutes` under 15 names the same ways to hear sooner (`src/core/prompts/scheduleWords.ts`).
   A recurring rule the first mate makes on an action that names no source carrying the captain's authority waits as a draft, as any does.
+
+### Watches
+
+A watch is an event rule on `answer_changed`, "Its answer changes", which every integration with a read action tells: GitHub, GitHub Enterprise, GitLab, Bitbucket, Google, and an MCP server with a read-only tool (`docs/integrations.md`, "A watch").
+It answers a person who wanted checks about once a minute where a faster answer is worth it, without a clock rule that wakes the first mate every 15 minutes to read the same thing.
+The host makes the read on its tick, never in a model turn, and wakes the first mate only when the answer changes (`src/core/integrations/answerWatch.ts`).
+
+- Its filters name the read - a forge's `path` and `fields`, or another kind's `read` (an action's name) and `input` (its JSON) - and two choices: `tell`, `any` (the default) for any change or `new` for only new lines, and `burst`, `wait-15` (the default) or `every`.
+  The event's `checkFilter` refuses a read its action cannot take, with words saying what passes.
+- Each answer becomes lines by one rule for every integration: each item of a list is one line, every other value is one `path: value` line at any depth (a list's items under a field carry its path with `[]`, and an empty list or object is its own line), and text that is not JSON is one line per line, at most 500 lines.
+  A field that changes on every read, such as a request id, wakes each look unless a forge watch's Fields leaves it out.
+  The cursor keeps a hash of each line of the last answer.
+  The first look only finds its place; a later answer that differs is one run listing each added line, fenced as data from outside, and how many lines went, which arrives unfenced since the app wrote it.
+  Each change's lines carry ids of their own, so a line that comes back later arrives again, and no change arrives twice.
+  Under `new`, an answer that only lost lines moves the cursor and sends nothing.
+- `wait-15` puts the rule's next look 15 minutes after its last run, so a busy answer wakes the first mate at most once in any 15 minutes; `every` looks again at its cadence.
+- The cadence is the kind's: GitHub and GitLab every minute through their free look reads (GitHub's unchanged reads cost nothing, INF-2151), Bitbucket every 5 minutes since it counts every read against 1,000 an hour, Google inside its shared five minutes, and an MCP server at its other events' cadence, else every minute.
+- A forge watch's look that its host refuses for its rate limit holds every rule on that connection as any look does ("When the host says to wait"): GitHub's, GitLab's and Bitbucket's 429 and `retry-after`, in seconds or as a date, alike.
+  Beside that hold, every watch on one sign-in keeps the host's other asks (`WatchGate` in `src/core/orchestrator/watchGate.ts`): a host's `x-poll-interval` sets the next look; at most 5 look at once; and with under a fifth of its hourly calls left, each looks once in 15 minutes until the reset.
+  Bitbucket Cloud names no count left: its `X-RateLimit-NearLimit`, sent under 20%, slows the sign-in's watches for an hour from its last answer, and where it sends none, Bitbucket watches rely on their 5-minute cadence and the hold on its 429s.
+  The gate lives in memory: a restart forgets it.
+- Setup's Preview of a watch offers Read it once (`src/renderer/src/settings/AutomationWatchPreview.tsx`), which sends `inf:automation:watch-preview`: the read is made once, only on that press, as a look from an answer with no lines, so the same Use on, paused and Off checks hold, and its first 10 lines (`WATCH_PREVIEW_LINES`) come back unfenced, since they reach no model, with how many lines the whole answer has.
+  Nothing is saved, and the rule's cursor and the host gate are untouched.
+- A watch reads only what the person allows (`watchSave` and `watchHeld` in `src/core/orchestrator/watchRules.ts`).
+  A read whose action is Always allowed, or covered by a kept yes for its place, looks.
+  A read that would ask looks only after the captain's Turn on in Settings, whose review shows the exact read; the rule keeps a hash of that read as their yes (`schedules.event_read_yes`), which covers no other read.
+  The first mate's save of a read that would ask is a draft; a hold's or put-off's wait on one is refused, since no Turn on reviews it.
+  A read that is Off, or that the administrator's policy denies, is refused at save and every look fails with that reason, as does a read that asks with no Turn on for it, so the rule shows as failing ("When every look fails").
 
 ### When every look fails
 
@@ -271,6 +341,14 @@ The rule's saved state stays `enabled` and it keeps looking, so a source that an
 The first mate hears of it once, in an `automation-looks-failing` wake naming the rule, the integration and event, since when, how many looks failed and the newest answer as words from outside; it tells the captain on a note, or offers a fix it can make itself.
 The wake's `once` names the rule's revision and place, so a restart, which starts the count again, tells nothing new about a rule that has neither changed nor moved.
 Pausing, editing, deleting or signing out ends the row.
+
+### When the host says to wait
+
+A look its forge refuses for its rate limit - a 429, or a 403 for GitHub's spent hourly allowance or secondary limit (`docs/forge.md`, "Failures are typed") - holds every rule that looks through the same connection, whatever its event (`LookHolds`, `src/core/orchestrator/lookHolds.ts`); its words name the host that answered.
+No look goes through it, a look asked for at once included, before the time the host named, and none before a wait that starts at a minute and doubles each time a look after a wait is refused again, up to an hour (`hostWaitAfter`; INF-16087), as GitHub's rate-limit page asks: reading on while limited may get an app banned.
+A held rule's first look after the hold goes at its next cadence, and the first look that answers ends the hold.
+Each refused look counts as a failed look ("When every look fails"); a held tick sends no look, so it counts nothing.
+The hold is kept while the app runs; after a restart the rules look again at their cadence, and a new refusal starts the wait at a minute.
 
 ### The event screen
 
@@ -330,7 +408,7 @@ Each row the clicked offer drew is answered through a click on its own card at t
 A row gets only the answers to its own card's fields, mapped back to their own names, such as an approval card's ticks and offer rows, and words left in the run card's field go to the first mate.
 A row whose card refuses stays open on the next run card.
 The run card files no operation row of its own, since each row's task already waits on the captain.
-A run card that lists an unsafe data reader's card serves its words to agents marked as that card's are (`readerWroteCard`).
+A run card that lists an unsafe data reader's card serves its words to agents marked as that card's are (`readerWroteCard`), and a reply typed under any run card reads marked on every task it reaches (`docs/agents-reach.md`, "An unsafe data reader").
 A desktop view whose hello does not list `run-card` is sent the card with neither button, and the captain answers its rows from a view that has the change; the phone draws the card's body and sends its buttons as any card choice.
 
 ## A rule's notes
@@ -394,6 +472,7 @@ Only offers to start work have standing answers: the reader's writes and integra
 `schedule_runs` keeps each rule's settled runs - handled, cancelled or sent - for 30 days and at most 1,000 per rule; a delivery still waiting stays until it settles.
 The minute tick and each rule's due check read the deliveries still waiting, and each first mate turn's end the runs its served inbox rows carry, through their own indexes (`schedule_runs_waiting`, `schedule_runs_inbox`), never by reading every kept run and its prompt.
 The rule's own next-fire time is stored on the rule, so trimming history never lets an old occurrence run again.
+A runbook's rule removed when its runbook stops serving keeps its runs, and each tick trims those past 30 days (`trimRemovedRuns`).
 Deleting a rule, or a one-time rule leaving once it ran, deletes its runs, not the tasks, cards or conversation its deliveries led to.
 
 Settings' History tab lists a rule's runs newest first, each leading with when it was sent and where its delivery stands, then what a handled one found, or why it stands so, and what it led to; its Details fold its planned and sent times, what it caught up, its version and the prompt as sent.
@@ -441,5 +520,10 @@ A field the event marks `required` must be named: the scheduler refuses a rule t
 GitHub's run events declare `repository` (required), `workflow` and `branch` (`docs/integrations.md`, "GitHub's events").
 Slack's `thread_replied` declares `thread` (required) and `from`, `message_posted` declares `channel` (required) and `from`, and `mentioned` declares `channel` (`docs/integrations.md`, "Slack's events").
 An X row's `mentioned` declares `from`, an X handle (`docs/integrations.md`, "X's events").
+A Discord row's `message_posted` declares `channel` (required) and `from`,
+`thread_opened` declares `channel` (required),
+and `mentioned` declares `server` (`docs/integrations.md`,
+"Discord's events").
 Gmail's `message_received` declares `search`, Gmail's own search words that the look adds to its search; an empty value fires for every new mail.
+A watch declares its read's fields and `tell` and `burst` ("Watches"); Settings draws `tell` and `burst` as choices, with the catalog's words for each.
 An event may declare a save check (`checkFilter`): the scheduler refuses a rule whose filter it answers with a problem, and shows those words, as for Gmail search words that would leave the look's parentheses.

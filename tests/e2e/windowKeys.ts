@@ -96,6 +96,17 @@ export async function pressWindowKey(
 }
 
 /**
+ * Someone came to the app's window: it is in front, as the main process hears
+ * it from the window's own focus, while the window stays hidden. A journey's
+ * window is never in front otherwise, so the app reads nobody at its computer
+ * (src/main/attendance.ts).
+ */
+export async function someoneAtWindow(app: ElectronApplication, page: Page): Promise<void> {
+  const shown = await readInMain(() => app.browserWindow(page));
+  await shown.evaluate((window) => window.emit("focus"));
+}
+
+/**
  * Brings the window forward as switching back to the app does, the window
  * still hidden: the main process focuses its page. Use it when a page the
  * stage prepared while the keyboard was in another page is waiting to hand

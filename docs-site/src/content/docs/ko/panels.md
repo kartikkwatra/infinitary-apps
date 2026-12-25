@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: 패널
 description: 패널은 창의 왼쪽과 오른쪽에 있으며, 작업, 선원들의 활동, 그리고 일등항해사에게 만들어 달라고 한 무엇이든 보여 줘요.
 ---
@@ -143,6 +122,14 @@ PDF는 화살표 키와 + 또는 -로 페이지를 넘기고 확대하며, 동�
 패널은 각 파일의 사본을 2GB까지 따로 보관하고, 가장 오래된 것부터 내보냅니다.
 패널을 제거하면 그 사본도 사라집니다.
 iPhone이나 iPad에서는 [카드의 파일](/ko/iphone-and-ipad/#open-a-cards-files)처럼 파일이 휴대폰의 뷰어에서 열려요.
+
+## 패널이 읽을 수 있는 것 {#what-a-panel-can-read}
+
+패널은 추가할 때 카드에 적힌 것만 읽습니다.
+예를 들어 작업이나 각 작업이 쓴 토큰입니다.
+패널은 카드와 카드에서 고른 내용, 카드에서 한 답, 카드의 스레드, 일등항해사에게 보낸 메시지도 읽을 수 있습니다.
+**추가**를 고르기 전에 카드가 이것들을 하나하나 알려 주고, 이 중 하나를 원하는 새 버전은 다시 묻습니다.
+패널은 카드의 전체 내용과 설정은 절대 읽지 않습니다.
 
 ## 내 프로젝트에서 온 패널 {#panels-from-your-projects}
 

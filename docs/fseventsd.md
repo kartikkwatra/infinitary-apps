@@ -14,13 +14,17 @@ A healthy copy typically uses a few megabytes; brief growth can subside, so Infi
 ## Restart on that Mac
 
 Choose Restart file change service on the affected Mac to open the macOS administrator prompt.
-Infinitary does not read or store the administrator password.
-From another computer, open Restart from Terminal on the card and run its one line on the affected Mac.
-Both paths check the daemon’s identity and footprint, save a ten-second diagnostic, then recheck identity and ensure the footprint still exceeds 1 GB before signaling it.
+That local prompt belongs to macOS; Infinitary receives no password from it.
+If that Mac runs the first mate, Restart file change service in a paired computer's window reviews the same one-time command over SSH (`docs/required-actions.md`, "Running from another computer").
+The current incident must still name that Mac and process; the first mate records the pending restart before allowing the command and waits for a replacement reading afterwards.
+During the SSH run the card in every window says Running over SSH instead of asking for approval in a macOS prompt.
+The SSH choice does not install the separate automatic restart job.
+Restart from Terminal on the card still gives the manual command for the affected Mac.
+All paths check the daemon’s identity and footprint, save a ten-second diagnostic, then recheck identity and ensure the footprint still exceeds 1 GB before signaling it.
 An identity mismatch, a healthy reading, or a failed sample does not signal the daemon.
 After the sample, the same step sends `SIGUSR1`, which makes the daemon log its client list (each client's process, path count, events and bytes held), and saves the next ten seconds of the daemon's log beside the sample as `fseventsd.clients.txt`; a failure there does not hold up the restart.
 The sample and client list stay on that Mac in a private administrator-owned directory under `/private/var/tmp`. macOS starts a fresh copy; the card measures the new footprint before reporting the difference.
-The in-app restart uses the footprint measured immediately before signaling.
+The native restart uses the footprint measured immediately before signaling; the SSH restart compares the last reading before the request with the replacement.
 The card reports an unconfirmed restart if the replacement cannot be measured within the confirmation window.
 Reopening Infinitary does not replay a pending restart.
 Do not assume this difference is the change in free RAM or swap.

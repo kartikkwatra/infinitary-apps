@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { type DeviceView, deviceRunsWork } from "@shared/devices";
 import {
   KEPT_FILES_LENGTHS,
@@ -8,6 +9,7 @@ import {
 import type { WorkOrderResponse } from "@shared/work";
 import type { OutsideReads } from "../integrations/outsideReads";
 import type { Ticker } from "../orchestrator/ticker";
+import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
 import type { WorkDevices } from "../placed/workDevices";
 import type { SettingsStore } from "../storage/settingsStore";
@@ -17,7 +19,14 @@ import { KeptFilesElsewhere } from "./keptFilesElsewhere";
 import { keptGoes } from "./keptFilesStore";
 import { KeptWorkingFiles, type KeptWorkingFilesOptions } from "./keptWorkingFiles";
 import type { LeftoverPrograms } from "./leftoverPrograms";
-import { TaskTempFiles, type TaskTempFilesOptions, type TempRemoval } from "./taskTemp";
+import { RESTING_PASS_MS, type RestingTask, RestingTaskFiles } from "./restingTaskFiles";
+import type { TaskService } from "./taskService";
+import {
+  TaskTempFiles,
+  type TaskTempFilesOptions,
+  TEMP_DIR_NAME,
+  type TempRemoval,
+} from "./taskTemp";
 
 /** Settings → General's Keep a closed task's working files, over its passes. */
 export type KeptFilesControl = {
@@ -42,13 +51,38 @@ export function tempRemovalOf(result: WorkOrderResponse<"inf:session:clean-temp"
 }
 
 /**
+ * The home's open tasks for `RestingTaskFiles`. A working copy counts only
+ * when the app made it on this computer: a project's own folder never does,
+ * and one elsewhere is that computer's to free (../helper/conversations.ts).
+ */
+export function homeRestingTasks(
+  tasks: Pick<TaskService, "listLive">,
+  paths: Pick<AppPaths, "worktreesDir" | "crewmatesDir">,
+): RestingTask[] {
+  return tasks.listLive().map(({ id, worktreeDir }) => ({
+    id,
+    work: worktreeDir && dirname(worktreeDir) === paths.worktreesDir ? worktreeDir : null,
+    temp: join(paths.crewmatesDir, id, TEMP_DIR_NAME),
+  }));
+}
+
+/** When a task last worked, by its saved conversations: each turn's end writes its own. */
+export function homeLastWorked(tasks: Pick<TaskService, "archive">, id: string): number | null {
+  const ended = tasks.archive.sessions(id).flatMap(({ last_at }) => last_at ?? []);
+  return ended.length > 0 ? Math.max(...ended) : null;
+}
+
+/**
  * Home wiring for what a closed task leaves on disk (docs/task-retention.md);
  * each owner keeps its own passes. `devices` is the home's list of devices,
- * for the computers that run work and their names; `homeName` names this one.
+ * for the computers that run work and their names; `homeName` names this one;
+ * `supervisor` and `jobs` say which tasks work now.
  */
 export function startHomeTaskFiles(
   devices: { list(): readonly Pick<DeviceView, "id" | "kind" | "name">[]; readable(): boolean },
   homeName: () => string,
+  supervisor: { sessions: { conversationBusy(taskId: string): boolean } },
+  jobs: { hasRunningJobs(taskId: string): boolean },
   {
     paths,
     tasks,
@@ -60,10 +94,14 @@ export function startHomeTaskFiles(
     settings,
     outsideReads,
   }: {
-    paths: ClosedTaskFilesOptions["paths"] & KeptWorkingFilesOptions["paths"];
-    tasks: ClosedTaskFilesOptions["tasks"] & TaskTempFilesOptions["tasks"];
+    paths: ClosedTaskFilesOptions["paths"] &
+      KeptWorkingFilesOptions["paths"] &
+      Pick<AppPaths, "worktreesDir">;
+    tasks: ClosedTaskFilesOptions["tasks"] &
+      TaskTempFilesOptions["tasks"] &
+      Pick<TaskService, "listLive" | "archive">;
     placed: Pick<PlacedSessions, "removeClosedTaskFiles" | "removeClosedTaskTemp">;
-    workspace: Pick<WorkspaceService, "deleteInBackground">;
+    workspace: Pick<WorkspaceService, "deleteInBackground" | "cleanCheckout">;
     leftoverPrograms: Pick<LeftoverPrograms, "settled">;
     workDevices: Pick<WorkDevices, "onWorkDevice" | "inReach" | "ask" | "version">;
     ticker: Pick<Ticker, "now" | "register">;
@@ -172,6 +210,17 @@ export function startHomeTaskFiles(
     if (contact.contact === "in-reach") void taskTempFiles.sweep();
   });
   ticker.register("task-temp-files", 60 * 60 * 1000, () => taskTempFiles.sweep());
+  const restingTaskFiles = new RestingTaskFiles({
+    tasks: () => homeRestingTasks(tasks, paths),
+    lastWorked: (id) => homeLastWorked(tasks, id),
+    working: (id) => supervisor.sessions.conversationBusy(id) || jobs.hasRunningJobs(id),
+    cleanCheckout: (work) => workspace.cleanCheckout(work),
+    trashDir: paths.worktreeTrashDir,
+    deleteInBackground: (dir) => workspace.deleteInBackground(dir),
+    now: ticker.now,
+  });
+  void restingTaskFiles.settle();
+  ticker.register("resting-task-files", RESTING_PASS_MS, () => restingTaskFiles.sweep());
   // The row's counts of what each length would delete include the files
   // kept on other computers, so a shorter choice says all that goes.
   const view = (): KeptFilesView => {

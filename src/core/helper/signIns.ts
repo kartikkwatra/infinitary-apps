@@ -10,6 +10,7 @@ import {
   type SignInStep,
   signInOrders,
 } from "@shared/signIns";
+import { installClient, missingClients } from "../accounts/clientSetup";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import type { SavedResetReach } from "../codex/savedReset";
 import {
@@ -193,6 +194,10 @@ export class SignInHost {
     request: SignInOrderRequest<C>,
   ): Promise<unknown> {
     switch (channel) {
+      case "inf:sign-ins:missing-clients":
+        return missingClients();
+      case "inf:sign-ins:install-client":
+        return installClient((request as SignInOrderRequest<"inf:sign-ins:install-client">)[0]);
       case "inf:sign-ins:list":
         return this.list();
       case "inf:sign-ins:start": {

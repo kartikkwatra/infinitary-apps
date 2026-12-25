@@ -1,7 +1,8 @@
 import type { AppDatabase } from "./db";
 import { feedGroups } from "./feedProjection";
 import { indexedBy } from "./indexReadiness";
-import { runTaskIds } from "./runTasks";
+import { presentationRead } from "./presentationReads";
+import { RUN_EVENT, runTaskIds } from "./runTasks";
 import { prepared } from "./statements";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
 import { taskReadTable } from "./taskRecordFields";
@@ -14,6 +15,9 @@ import { STOP_LINE } from "./taskStopLine";
  * of the global feed, which reads this table since P3
  * (src/core/tasks/taskFeed.ts authors the feed line from event and record).
  */
+
+/** A typed move of a task's start (`TaskEventStore.startMoves`). */
+export type StartMove = { move: "entered" | "left" | "queued" | "unqueued"; at: number };
 
 export type TaskEventActor = "captain" | "firstmate" | "crewmate" | "supervisor" | "host";
 
@@ -186,6 +190,22 @@ export const ORIGIN_EVENT = `(kind = 'ask' OR (kind = 'note'
   AND CASE WHEN json_valid(data_json) THEN json_type(data_json, '$.origin') END = 'object') OR (kind = 'note'
   AND CASE WHEN json_valid(data_json) THEN json_type(data_json, '$.startedFromCard') END = 'object'))`;
 
+/**
+ * The ref every go carries, so one indexed read finds it: the captain's
+ * queue's line, a requested start's line when it ended short of its claim,
+ * the start as is, and a claim's starting line, since a claim follows only
+ * a go (`TaskStarts.recordGo`).
+ */
+export const START_GO_REF = "start-go";
+
+/**
+ * A line carrying a task's start go (`startGoAtEach`). The
+ * `task_events_start_go` index repeats this text as its filter, and SQLite
+ * uses a partial index only for a query holding that same term.
+ */
+// i18n-exempt: SQL, never shown to a person
+export const START_GO_LINE = `kind IN ('note', 'status') AND ref = '${START_GO_REF}'`;
+
 export class TaskEventStore {
   private identities: boolean | undefined;
   constructor(private readonly db: AppDatabase) {}
@@ -343,12 +363,14 @@ export class TaskEventStore {
    * Data that is not valid JSON stores no wait, as `fromRow` reads it.
    */
   newestReportWait(taskId: string): { at: number; workWait: string | null } | undefined {
-    return prepared(
-      this.db,
-      // i18n-exempt: a SQL statement, read by the database and never by a person
-      `SELECT at, CASE WHEN json_valid(data_json) THEN data_json -> '$.workWait' END AS workWait
+    return presentationRead(this.db, "task_events", taskId, "reportWait", () =>
+      prepared(
+        this.db,
+        // i18n-exempt: a SQL statement, read by the database and never by a person
+        `SELECT at, CASE WHEN json_valid(data_json) THEN data_json -> '$.workWait' END AS workWait
        FROM task_events WHERE task_id = ? AND kind = 'report' ORDER BY at DESC, id DESC LIMIT 1`,
-    ).get(taskId) as { at: number; workWait: string | null } | undefined;
+      ).get(taskId),
+    ) as { at: number; workWait: string | null } | undefined;
   }
 
   /**
@@ -492,20 +514,25 @@ export class TaskEventStore {
       .run(requestId, eventId);
   }
 
-  /** The messages whose tie to a task asked it this response request. */
+  /**
+   * The messages whose tie to a task asked it this response request. It
+   * names the task's kinds index: left to choose, SQLite seeks every
+   * message in the record by kind (`task_events_ref`) and tests each one's
+   * task, a disk read apiece when they are not in memory (INF-17271).
+   */
   requestAsks(taskId: string, requestId: string): string[] {
     return (
-      this.db
-        .prepare(
-          // i18n-exempt: SQL, never shown to a person
-          `SELECT events.ref AS ref FROM task_events AS events
+      prepared(
+        this.db,
+        // i18n-exempt: SQL, never shown to a person
+        `SELECT events.ref AS ref FROM task_events AS events
+         ${indexedBy(this.db, "task_events_task_kind_at")}
          CROSS JOIN json_each(CASE WHEN json_valid(events.data_json)
            THEN COALESCE(json_extract(events.data_json, '$.requests'), '[]') ELSE '[]' END) AS asked
          WHERE events.task_id = ? AND events.kind = 'ask' AND events.ref IS NOT NULL
            AND asked.value = ?
          ORDER BY events.id`,
-        )
-        .all(taskId, requestId) as { ref: string }[]
+      ).all(taskId, requestId) as { ref: string }[]
     ).map((row) => row.ref);
   }
 
@@ -655,6 +682,23 @@ export class TaskEventStore {
     return row ? fromRow(row) : undefined;
   }
 
+  /**
+   * Every event of the task of `kind` holding an object under `key`, newest first, for a reader
+   * that takes the newest one whose object it accepts. SQLite tests the data by the task's kind
+   * index, so none of the task's other history is decoded.
+   */
+  newestWithObject(taskId: string, kind: TaskEventKind, key: string): TaskEvent[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: a SQL statement, read by the database and never by a person
+      `SELECT * FROM task_events ${indexedBy(this.db, "task_events_task_kind_at")}
+       WHERE task_id = ? AND kind = ?
+       AND CASE WHEN json_valid(data_json) THEN json_type(data_json, '$.' || ?) END = 'object'
+       ORDER BY at DESC, id DESC`,
+    ).all(taskId, kind, key) as Row[];
+    return rows.map(fromRow);
+  }
+
   latestWithObject(taskId: string, kind: TaskEventKind, key: string): TaskEvent | undefined {
     const row = this.db
       .prepare(
@@ -790,6 +834,35 @@ export class TaskEventStore {
     return row ? fromRow(row) : undefined;
   }
 
+  /**
+   * A task's typed moves after `after`, oldest first, from its stop lines
+   * (`latestStopLine`): a started task's move into or out of the backlog,
+   * and a start policy set by a board move, an edit that changed it
+   * (`startPolicyChanged`) or a start (`when-ready`
+   * starts it by itself, `on-request` waits for a Start). The record keeps
+   * only the newest of these, or none, so this is where each is read.
+   */
+  startMoves(taskId: string, after: number): StartMove[] {
+    const rows = prepared(
+      this.db,
+      // The partial index's filter is repeated word for word so SQLite uses it.
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT at, json_extract(data_json, '$.backlog') AS backlog,
+              COALESCE(json_extract(data_json, '$.startPolicy'),
+                       CASE WHEN json_extract(data_json, '$.startPolicyChanged') = 1
+                            THEN json_extract(data_json, '$.changes.startPolicy') END) AS policy
+         FROM task_events ${indexedBy(this.db, "task_events_stop_line")}
+        WHERE task_id = ? AND ${STOP_LINE} AND at > ? ORDER BY at, id`,
+    ).all(taskId, after) as { at: number; backlog: unknown; policy: unknown }[];
+    return rows.flatMap((row): StartMove[] => {
+      if (row.backlog === "entered" || row.backlog === "left")
+        return [{ move: row.backlog, at: row.at }];
+      if (row.policy === "when-ready") return [{ move: "queued", at: row.at }];
+      if (row.policy === "on-request") return [{ move: "unqueued", at: row.at }];
+      return [];
+    });
+  }
+
   /** `latestStopLine` of each of these tasks in one read; a task with none is left out. */
   latestStopLines(taskIds: readonly string[]): Map<string, TaskEvent> {
     if (taskIds.length === 0) return new Map();
@@ -807,20 +880,22 @@ export class TaskEventStore {
   }
 
   /**
-   * The newest note or status line under `ref` of each of these tasks, in
-   * one read; a task with none is left out. A task's first start go is such
-   * a line (`TaskStarts.recordGo`).
+   * When each of these tasks' start go was written (`TaskStarts.recordGo`),
+   * in one read; a task with none is left out. The idle pass reads it for
+   * every live task each minute, so it names the index whose rows are the go
+   * lines alone: left to choose, SQLite seeks the task's kinds index and
+   * reads the row of every note and status line of the task to test its ref.
    */
-  latestAtForRefEach(taskIds: readonly string[], ref: string): Map<string, number> {
+  startGoAtEach(taskIds: readonly string[]): Map<string, number> {
     if (taskIds.length === 0) return new Map();
     const rows = prepared(
       this.db,
       // i18n-exempt: SQL, never shown to a person
       `SELECT asked.value AS task_id,
-         (SELECT MAX(at) FROM task_events
-          WHERE task_id = asked.value AND kind IN ('note', 'status') AND ref = ?) AS at
+         (SELECT MAX(at) FROM task_events ${indexedBy(this.db, "task_events_start_go")}
+          WHERE task_id = asked.value AND ${START_GO_LINE}) AS at
        FROM json_each(?) AS asked`,
-    ).all(ref, JSON.stringify(taskIds)) as { task_id: string; at: number | null }[];
+    ).all(JSON.stringify(taskIds)) as { task_id: string; at: number | null }[];
     return new Map(rows.flatMap((row) => (row.at == null ? [] : [[row.task_id, row.at] as const])));
   }
 
@@ -1029,6 +1104,44 @@ export class TaskEventStore {
   /** The tasks run `run` of rule `ruleId` started, as each one's first run note and program parent say (`runTaskIds`). */
   runTaskIds(ruleId: string, run: number, partsInProgramTable: boolean): string[] {
     return runTaskIds(this.db, ruleId, run, partsInProgramTable);
+  }
+
+  /** A task's events of these kinds, in timeline order, by its kind index: none of its other history is decoded. */
+  listOfKinds(taskId: string, kinds: readonly TaskEventKind[]): TaskEvent[] {
+    if (kinds.length === 0) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM task_events ${indexedBy(this.db, "task_events_task_kind_at")}
+       WHERE task_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY at, id`,
+    ).all(taskId, JSON.stringify(kinds)) as Row[];
+    return rows.map(fromRow);
+  }
+
+  /** A task's events of `kind` dated inside [since, until], oldest first, by its kind and time index. */
+  listOfKindBetween(
+    taskId: string,
+    kind: TaskEventKind,
+    since: number,
+    until: number,
+  ): TaskEvent[] {
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM task_events ${indexedBy(this.db, "task_events_task_kind_at")}
+       WHERE task_id = ? AND kind = ? AND at >= ? AND at <= ? ORDER BY at, id`,
+    ).all(taskId, kind, since, until) as Row[];
+    return rows.map(fromRow);
+  }
+
+  firstRunNote(taskId: string): TaskEvent | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT * FROM task_events ${indexedBy(this.db, "task_events_run_order")}
+       WHERE task_id = ? AND ${RUN_EVENT} ORDER BY at, id LIMIT 1`,
+    ).get(taskId) as Row | undefined;
+    return row ? fromRow(row) : undefined;
   }
 
   listFor(taskId: string): TaskEvent[] {

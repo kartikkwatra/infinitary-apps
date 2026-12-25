@@ -332,7 +332,7 @@ it("starts a prepared copy on a restricted legacy worker and replaces a key clos
     if (channel === "inf:session:roster" && reconnecting) {
       expect(result).toMatchObject({
         tasks: expect.arrayContaining([
-          { task, open: false, closed: false, seq: 0, workingCopy: true },
+          { task, open: false, closed: false, seq: 0, workingCopy: true, stay: 1 },
         ]),
       });
       trace.push("copy-only roster");

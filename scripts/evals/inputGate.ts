@@ -47,6 +47,7 @@ const LOOPBACK = "localhost,127.0.0.1,::1";
 export type InputGateOptions = {
   /** Input tokens, fresh plus cache read plus cache write, the run may read. */
   ceiling: number;
+  maxRequests?: number;
   /** A scratch folder; the gate's certificate authority lives in a folder of its own inside, removed on close. */
   scratch: string;
   /** Where admitted requests go: the Claude API, unless a test names a stand-in. */
@@ -75,6 +76,9 @@ export type GateRequest = {
   counted?: number;
   usage?: InputUsage;
   messageId?: string;
+  startedAt?: number;
+  endedAt?: number;
+  meter?: NonNullable<ReturnType<typeof readAnswer>["meter"]>;
 };
 
 export type InputGate = {
@@ -111,6 +115,7 @@ export async function startInputGate(options: InputGateOptions): Promise<InputGa
     onRefused = resolve;
   });
   let firstRefusal = true;
+  let admittedRequests = 0;
 
   const track = (socket: Socket) => {
     sockets.add(socket);
@@ -143,7 +148,10 @@ export async function startInputGate(options: InputGateOptions): Promise<InputGa
       }
     }
     if (isRecord(parsed) && typeof parsed.model === "string") record.model = parsed.model;
-    const admitted = admission.admit(path === "/v1/messages" ? inputBound(parsed, windows) : { refused: "unmetered-endpoint" });
+    const admitted = admission.admit(
+      admittedRequests >= (options.maxRequests ?? Infinity) ? { refused: "request-ceiling" } :
+        path === "/v1/messages" ? inputBound(parsed, windows) : { refused: "unmetered-endpoint" },
+    );
     if (!admitted.admitted) {
       record.kind = "refused";
       record.reason = admitted.reason;
@@ -158,7 +166,9 @@ export async function startInputGate(options: InputGateOptions): Promise<InputGa
       }
       return;
     }
+    admittedRequests++;
     record.kind = "metered";
+    record.startedAt = Date.now();
     record.bound = admitted.bound;
     const stream = isRecord(parsed) && parsed.stream === true;
     forward(request, body, response, record, (answer, status, headers, complete) => {
@@ -169,6 +179,8 @@ export async function startInputGate(options: InputGateOptions): Promise<InputGa
       record.settled = settlement.kind;
       if (read.usage) record.usage = read.usage;
       if (read.messageId) record.messageId = read.messageId;
+      if (read.meter) record.meter = read.meter;
+      record.endedAt = Date.now();
       record.counted = admission.settle(admitted.id, settlement);
     });
   }
@@ -347,7 +359,7 @@ function decode(body: Buffer, encoding: string | string[] | undefined): Buffer {
 
 function readAnswerSafely(answer: Buffer, headers: IncomingHttpHeaders, stream: boolean): ReturnType<typeof readAnswer> {
   try {
-    return readAnswer(decode(answer, headers["content-encoding"]).toString("utf8"), stream);
+    return readAnswer(decode(answer, headers["content-encoding"]).toString("utf8"), stream, true);
   } catch {
     return {};
   }

@@ -43,7 +43,7 @@ import {
   report,
 } from "./service";
 import { askTurnstile } from "./turnstile";
-import { keepViewerName, viewerKey, viewerName } from "./viewer";
+import { keepViewerName, keptViewerKey, viewerKey, viewerName } from "./viewer";
 import {
   type Ballot,
   buttonState,
@@ -682,7 +682,7 @@ class SharedPage {
 
   /** The author updated the card: the page draws the new version, its votes matched by question name and option. */
   private async newVersion(version: number, live: boolean): Promise<void> {
-    const read = await readCard(config.service, this.id);
+    const read = await readCard(config.service, this.id, false);
     if ("gone" in read) return this.gone(read.gone);
     const card = await openCard(this.keys, read.sealed);
     if (!card) return this.gone("damaged");
@@ -1566,7 +1566,8 @@ async function boot(): Promise<void> {
   if (!keyBytes) return gonePage("incomplete");
   // The key never goes to the service: the address bar keeps the part after # to itself.
   const keys = await shareKeys(keyBytes);
-  const read = await readCard(config.service, link.id);
+  // Asked before the read and made only after it, so a link that is gone or damaged leaves no key in this browser.
+  const read = await readCard(config.service, link.id, keptViewerKey(link.id) === undefined);
   if ("gone" in read) return gonePage(read.gone);
   const card = await openCard(keys, read.sealed);
   if (!card) return gonePage("damaged");

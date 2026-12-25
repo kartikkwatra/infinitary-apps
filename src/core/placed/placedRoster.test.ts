@@ -79,6 +79,28 @@ function closedWithCopy(tasks: TaskService, id: string, deviceId: string) {
 }
 
 describe("a work computer's contact", () => {
+  it("releases its live tasks oldest first even when the roster omits them", async () => {
+    const tasks = new TaskService({ db: freshDatabase(), now: () => Date.now() });
+    seedTask(tasks, { id: "a", title: "later", status: "idle", deviceId: THERE, createdAt: 2 });
+    seedTask(tasks, { id: "b", title: "first", status: "queued", deviceId: THERE, createdAt: 1 });
+    seedTask(tasks, { id: "c", title: "elsewhere", status: "idle", deviceId: "other" });
+    seedTask(tasks, { id: "d", title: "home", status: "idle" });
+    closedWithCopy(tasks, "closed", THERE);
+    const roster = contactWith(tasks, []);
+    const releases: string[][] = [];
+    roster.placed.serve({
+      adopt: async () => {
+        throw new Error("An empty roster has no session to adopt.");
+      },
+      caughtUp: (ids) => releases.push([...ids]),
+      settled: () => {},
+      jobExit: () => {},
+      reopened: () => {},
+    });
+    await roster.reach();
+    expect(releases).toEqual([["b", "a"]]);
+  });
+
   it("counts a closed task's working copy gone once that computer no longer lists it, and only then", async () => {
     const tasks = new TaskService({ db: freshDatabase(), now: () => Date.now() });
     closedWithCopy(tasks, "t-unlisted", THERE);

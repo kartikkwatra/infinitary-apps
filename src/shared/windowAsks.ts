@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { browserFileRequest } from "./browserFiles";
 
 /**
  * What the first mate asks of a window's own computer (docs/view.md, "What
@@ -21,7 +22,10 @@ export const WINDOW_CHANNELS = [
   "inf:devices:local-tailscale:get",
   "inf:devices:local-tailscale:set",
   "inf:devices:local-tailscale:logout",
+  "inf:devices:browser-files",
   "inf:devices:reach",
+  "inf:devices:confirm-move",
+  "inf:devices:secret-recovery",
 ] as const;
 export type WindowChannel = (typeof WINDOW_CHANNELS)[number];
 
@@ -36,7 +40,10 @@ export const WINDOW_ONLY_CHANNELS: ReadonlySet<string> = new Set([
   "inf:devices:local-tailscale:get",
   "inf:devices:local-tailscale:set",
   "inf:devices:local-tailscale:logout",
+  "inf:devices:browser-files",
   "inf:devices:reach",
+  "inf:devices:confirm-move",
+  "inf:devices:secret-recovery",
 ]);
 
 /** The live frame that carries one ask to the window of one computer. */
@@ -73,6 +80,17 @@ export type WindowAnswer = z.infer<typeof windowAnswerSchema>;
 
 /** How long the first mate waits for a window's answer before saying it did not come. */
 export const WINDOW_ANSWER_WAIT_MS = 30_000;
+
+/** The sender and the connection holding the reply must both give the person time to use the picker. */
+export function windowAnswerWait(payload: unknown): number {
+  const ask = windowAskSchema.safeParse(payload).data;
+  if (
+    ask?.channel === "inf:devices:browser-files" &&
+    browserFileRequest.safeParse(ask.args[0]).data?.kind === "choose"
+  )
+    return 5 * 60_000;
+  return WINDOW_ANSWER_WAIT_MS;
+}
 
 // i18n-exempt: the first mate's tool answers, served to a model, never shown
 export const WINDOW_ASK_WORDS = {

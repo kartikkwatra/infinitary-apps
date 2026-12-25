@@ -50,15 +50,17 @@ class EndedCardWordsTest {
     }
 
     @Test fun aPastNotesGotItReadsInThePhonesLanguageAndAChosenLabelAsSaved() {
-        val note = card(""""ending":{"how":"chose","by":"captain","at":1793000005000,"actionId":"note-done","label":"Got it"}""")
+        val note = card(""""ending":{"how":"chose","by":"captain","at":1793000005000,"actionId":"note-done","label":"Got it","labelSaid":{"m":"cardGotIt"}}""")
         assertEquals("Vous avez choisi Compris", note.endingWords)
+        val older = card(""""ending":{"how":"chose","by":"captain","at":1793000005000,"actionId":"note-done","label":"Got it"}""")
+        assertEquals("Vous avez choisi Got it", older.endingWords)
         val decision = card(""""ending":{"how":"chose","by":"captain","at":1793000005000,"actionId":"ship","label":"Got it"}""")
         assertEquals("Vous avez choisi Got it", decision.endingWords)
     }
 
     /** INF-15314: the Done a crewmate's answer ends on when it signs the answer off, as `CardThreads.signOff` saves it. */
     @Test fun aSignedOffAnswersDoneReadsInThePhonesLanguage() {
-        val signedOff = card(""""ending":{"how":"chose","by":"crewmate","at":1793000005000,"actionId":"signed-off","label":"Done"}""")
+        val signedOff = card(""""ending":{"how":"chose","by":"crewmate","at":1793000005000,"actionId":"signed-off","label":"Done","labelSaid":{"m":"cardAnswerDone"}}""")
         assertEquals("Son équipier a choisi Terminé", signedOff.endingWords)
     }
 }

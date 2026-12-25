@@ -16,24 +16,32 @@
  * already there enough; a major that broke views makes the phone build go first.
  *
  * The Android app goes first the same way (part android-release of the approved
- * Android plan; docs/android.md, "Releases on Google Play"), read from
- * android-release.yml's runs alone, so the release holds no Play credential: an
- * alpha waits for such a build that run confirmed on Play's internal track once
- * any build ever reached it, and a stable for the build of the newest move to
- * production once any build was ever moved there.
+ * Android plan; docs/android.md, "Releases on Google Play"). An alpha waits for
+ * such a build that an android-release.yml run confirmed on Play's internal track,
+ * once any build ever reached it. A stable waits until every build Play has
+ * published on its production track is such a build, whatever moved it there:
+ * the workflow's move, or Play Console, where a move leaves alone the AI labels
+ * set on the listing's pictures, which the Android Publisher API has no field for.
+ * Each build's contract is its upload run's commit, the version code being that
+ * run's number.
  *
  * release.yml's phone job runs it from the workflow's own commit, in a clone with
- * main and the release's source commit, and reads each contract from git. Plain Node type
- * stripping, no install.
+ * main and the release's source commit, and reads each contract from git. Play's
+ * service account lives only in the main-only android-release environment, so the
+ * release's Play job reads the production track (`play`) and hands the phone job
+ * the releases Play listed in PLAY_PRODUCTION; the phone job holds no Play
+ * credential. Plain Node type stripping, no install.
  *
  *   CHANNEL=alpha|stable SOURCE_COMMIT=<sha> GH_TOKEN=... GITHUB_REPOSITORY=owner/name
- *   [DRY_RUN=true] [APP_STORE_CONNECT_*] node scripts/phone-order.ts
+ *   [DRY_RUN=true] [APP_STORE_CONNECT_*] [PLAY_PRODUCTION=<json>] node scripts/phone-order.ts
+ *   ANDROID_PUBLISHER_CREDENTIALS=<service account JSON> node scripts/phone-order.ts play
  *
  * A rehearsal says what a live release would wait for, and never fails on it.
  */
 import { appendFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { ANDROID_PACKAGE, playToken } from "./android-release.ts";
 import { legacyJobName, splitLevel } from "./ci-job-names.mjs";
 import { versionSourceAt } from "./phone-contract-flag.ts";
 import { type PhoneReleaseArchive, readPhoneReleaseArchive } from "./phone-release-archive.ts";
@@ -109,9 +117,8 @@ export async function testFlightBuilds(
   return builds;
 }
 
-/** android-release.yml's jobs that phoneOrder reads, by their purpose (docs/testing.md, "CI job names"). */
+/** The android-release.yml job that phoneOrder reads, by its purpose (docs/testing.md, "CI job names"). */
 export const PLAY_INTERNAL_JOB = "Confirm the build on Play's internal track";
-export const PLAY_MOVE_JOB = "Publish the listing and move the build";
 
 const passed = (jobs: readonly Job[], purpose: string) =>
   jobs.some((job) => splitLevel(job.name)?.purpose === purpose && job.conclusion === "success");
@@ -135,23 +142,47 @@ export async function playInternalBuilds(
 }
 
 /**
- * The Android build of the newest move to production whose move job passed, or
- * null while none ever did. Its commit is the commit of the upload run the
- * build's version code names; a move whose upload run is not listed has none.
- * Play reviews a build after the move, so this is the build Play offers people
- * or is about to.
+ * One release Play's production track lists, as the Android Publisher API's
+ * applications.tracks.releases.list answers it: its name, the version codes of
+ * its builds and its place in Play's review and rollout.
  */
-export async function playProductionBuild(
+export type PlayRelease = {
+  releaseName?: string;
+  track?: string;
+  activeArtifacts?: { versionCode?: number }[];
+  releaseLifecycleState?: string;
+};
+
+/**
+ * Play's state of a release people get from it: "Available to users on the
+ * track. This includes fully- or partially-rolled out releases and any halted
+ * release that can be resumed" (applications.tracks.releases). A draft, one not
+ * sent for review, one in review, one approved but not yet published and one
+ * Play rejected reach nobody.
+ */
+export const PLAY_PUBLISHED = "RELEASE_LIFECYCLE_STATE_PUBLISHED";
+
+/**
+ * The Android builds Play has published on its production track, highest
+ * version code first, each with the commit of the upload run its version code
+ * names, or null when no upload run is listed. A staged rollout publishes the
+ * new build beside the one it replaces, and both reach phones, so every
+ * published build counts, as the App Store's live build does for the iPhone.
+ */
+export function playLiveBuilds(
+  releases: readonly PlayRelease[],
   runs: readonly Run[],
-  jobsOf: (run: Run) => Promise<readonly Job[]>,
-): Promise<{ build: string; source: string | null } | null> {
-  for (const run of runs) {
-    const moved = / — move build (\d+) to production$/.exec(run.display_title);
-    if (!moved || !passed(await jobsOf(run), PLAY_MOVE_JOB)) continue;
-    const upload = runs.find((candidate) => String(candidate.run_number) === moved[1] && !/ — move build /.test(candidate.display_title));
-    return { build: moved[1]!, source: upload?.head_sha ?? null };
+): { build: string; source: string | null }[] {
+  const codes = new Set<number>();
+  for (const release of releases) {
+    if (release.releaseLifecycleState !== PLAY_PUBLISHED) continue;
+    for (const artifact of release.activeArtifacts ?? [])
+      if (Number.isInteger(artifact.versionCode)) codes.add(artifact.versionCode as number);
   }
-  return null;
+  return [...codes].sort((a, b) => b - a).map((code) => {
+    const upload = runs.find((run) => run.run_number === code && !/ — move build /.test(run.display_title));
+    return { build: String(code), source: upload?.head_sha ?? null };
+  });
 }
 
 /** A status check proves availability, but the original release run owns its source. */
@@ -205,78 +236,118 @@ function contractAt(commit: string): Contract {
   return contractOf(versionSourceAt(commit, process.cwd()) ?? "");
 }
 
-/** How a GitHub read waits out GitHub not answering: the pause between tries, and how long one read waits. */
+/** How a read waits out GitHub or Play not answering: the pause between tries, and how long one read waits. */
 export type Patience = { pauseMs: number; patienceMs: number };
 
 /**
  * The release's keyless downloads' patience (scripts/fetch-without-credential.sh):
  * 30 seconds between tries, for up to 30 minutes a read, since GitHub has answered
  * server errors for over twenty minutes during its own incidents (INF-3224).
+ * Play's production track is read with the same patience.
  */
 export const GITHUB_PATIENCE: Patience = { pauseMs: 30_000, patienceMs: 30 * 60_000 };
 
-/** A server error, a timeout or GitHub asking to slow down: none of them is an answer about what was read. */
+/** A server error, a timeout or a request to slow down: none of them is an answer about what was read. */
 const notAnswering = (status: number) => status >= 500 || status === 408 || status === 429;
 
-/** GitHub's answer about what was read, which no waiting changes. */
-class GitHubRefusal extends Error {}
+/** An answer about what was read, which no waiting changes. */
+class Refusal extends Error {}
 
-function answerOf<T>(text: string, path: string): T {
+function answerOf<T>(service: string, text: string, path: string): T {
   try {
     return JSON.parse(text) as T;
   } catch {
-    throw new GitHubRefusal(`GitHub's answer for ${path} is not JSON.`);
+    throw new Refusal(`${service}'s answer for ${path} is not JSON.`);
   }
 }
 
+type Waiting = {
+  request?: typeof fetch;
+  patience?: Patience;
+  pause?: (ms: number) => Promise<void>;
+  now?: () => number;
+  log?: (line: string) => void;
+};
+
 /**
- * One read of GitHub's API. Only an answer about what was read fails it: a
+ * One read of a service's API. Only an answer about what was read fails it: a
  * refusal, such as a 401 or a 404, fails at once, and so does an answer that is
  * not JSON. A server error (HTTP 5xx, 408 or 429) or a lost connection says
  * nothing about the phone builds: GitHub answered one 502 to an old phone run's
  * job list and an alpha failed, though a build that fit was on TestFlight. Those
  * are tried again, each wait named in the log, until the read's patience runs
- * out; the job's time limit leaves room for it (release.yml's phone job).
+ * out; each job's time limit leaves room for it (release.yml's phone and Play jobs).
+ * An answer with no content (HTTP 204) reads as noContent, for a service that
+ * answers an empty list that way; without one it is not JSON.
  */
-export async function readGitHub<T>(
+async function readPatiently<T>(
+  service: string,
+  url: string,
   path: string,
-  token: string,
+  headers: Record<string, string>,
+  noContent: T | undefined,
   {
     request = fetch,
     patience = GITHUB_PATIENCE,
     pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
     now = Date.now,
     log = (line: string) => console.log(line),
-  }: {
-    request?: typeof fetch;
-    patience?: Patience;
-    pause?: (ms: number) => Promise<void>;
-    now?: () => number;
-    log?: (line: string) => void;
-  } = {},
+  }: Waiting,
 ): Promise<T> {
   const started = now();
   for (;;) {
     let gave: string;
     try {
-      const response = await request(`https://api.github.com${path}`, {
-        headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
-      });
+      const response = await request(url, { headers });
       const text = await response.text();
-      if (response.ok) return answerOf<T>(text, path);
-      if (!notAnswering(response.status)) throw new GitHubRefusal(`GitHub answered ${response.status} for ${path}.`);
+      if (response.ok) return response.status === 204 && noContent !== undefined ? noContent : answerOf<T>(service, text, path);
+      if (!notAnswering(response.status)) throw new Refusal(`${service} answered ${response.status} for ${path}.`);
       gave = `HTTP ${response.status}`;
     } catch (error) {
-      if (error instanceof GitHubRefusal) throw error;
+      if (error instanceof Refusal) throw error;
       gave = `no answer (${error instanceof Error ? error.message : String(error)})`;
     }
     const elapsed = now() - started;
     const waited = Math.round(elapsed / 1000);
     if (elapsed >= patience.patienceMs)
-      throw new Error(`GitHub still gave ${gave} for ${path} after ${waited}s of waiting; it is not answering, so the phone builds are unread.`);
-    log(`GitHub gave ${gave} for ${path} after ${waited}s; it is not answering, so the read is tried again in ${patience.pauseMs / 1000}s.`);
+      throw new Error(`${service} still gave ${gave} for ${path} after ${waited}s of waiting; it is not answering, so the phone builds are unread.`);
+    log(`${service} gave ${gave} for ${path} after ${waited}s; it is not answering, so the read is tried again in ${patience.pauseMs / 1000}s.`);
     await pause(patience.pauseMs);
   }
+}
+
+/** One read of GitHub's API, waiting out GitHub not answering (readPatiently). */
+export function readGitHub<T>(path: string, token: string, waiting: Waiting = {}): Promise<T> {
+  return readPatiently<T>(
+    "GitHub",
+    `https://api.github.com${path}`,
+    path,
+    { authorization: `Bearer ${token}`, accept: "application/vnd.github+json" },
+    undefined,
+    waiting,
+  );
+}
+
+/**
+ * The releases one of Play's tracks lists now (applications.tracks.releases.list),
+ * read with the service account's token and waiting out Play not answering
+ * (readPatiently). The list needs no edit, so the read changes nothing on Play
+ * and spoils no edit an upload or a move has open. Play lists at most 20 and
+ * leaves out obsolete ones, which a newer release replaced. A track that lists
+ * no release, such as production before the app's first public release, Play
+ * answers with HTTP 204 and no body at all.
+ */
+export async function readPlayReleases(token: string, track: string, waiting: Waiting = {}): Promise<PlayRelease[]> {
+  const path = `/tracks/${track}/releases`;
+  const answer = await readPatiently<{ releases?: PlayRelease[] }>(
+    "Play",
+    `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${ANDROID_PACKAGE}${path}`,
+    path,
+    { authorization: `Bearer ${token}` },
+    { releases: [] },
+    waiting,
+  );
+  return answer.releases ?? [];
 }
 
 function github<T>(path: string, env: NodeJS.ProcessEnv): Promise<T> {
@@ -342,6 +413,17 @@ async function main() {
   if (process.argv[2] === "archive") {
     const archive = await archivePhoneRuns(process.argv[3] ?? "", env);
     console.log(JSON.stringify(archive, null, 2));
+    return;
+  }
+  if (process.argv[2] === "play") {
+    const releases = await readPlayReleases(await playToken(env.ANDROID_PUBLISHER_CREDENTIALS ?? ""), "production");
+    const listed = releases.map((release) =>
+      `${release.releaseName ?? "unnamed"} (${(release.activeArtifacts ?? []).map((artifact) => artifact.versionCode).join(", ")}; ${release.releaseLifecycleState ?? "no state"})`,
+    );
+    const line = `Play's production track lists ${listed.length === 0 ? "no release" : listed.join(", ")}.`;
+    console.log(line);
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${line}\n`);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `releases=${JSON.stringify(releases)}\n`);
     return;
   }
   const channel = env.CHANNEL;
@@ -422,15 +504,52 @@ async function androidOrder(channel: "alpha" | "stable", desktop: Contract, repo
       `no Android build on Play's internal track changes things on contract ${desktop.major} (view floor ${desktop.floor ?? desktop.major}). Run android-release.yml from main and wait for its internal track job before this alpha.`,
     );
   }
-  const live = await playProductionBuild(runs, jobs);
-  if (!live) return say("No Android build was moved to production on Play yet, so this stable waits for no Android build.");
-  if (!live.source)
-    return refuse(`the Android build ${live.build} moved to production has no android-release.yml upload run to read its contract from.`);
-  if (phoneChanges(contractAt(live.source), desktop))
-    return say(`The Android build ${live.build} moved to production on Play keeps changing things on contract ${desktop.major}.`);
-  return refuse(
-    `the Android build ${live.build} moved to production on Play does not change things on contract ${desktop.major}. Move an Android build that does to production before this stable.`,
+  if (!env.PLAY_PRODUCTION)
+    throw new Error("Play's production track was not read; release.yml's Play job, which runs only in a stable from main, says why.");
+  const order = androidStableOrder(
+    JSON.parse(env.PLAY_PRODUCTION) as PlayRelease[],
+    runs,
+    (source) => phoneChanges(contractAt(source), desktop),
+    desktop.major,
   );
+  return order.waits ? refuse(order.line) : say(order.line);
+}
+
+/**
+ * What a stable waits for on Android: every build Play has published on its
+ * production track (playLiveBuilds) must keep changing things on the stable's
+ * contract, which `changes` answers from the build's commit; while Play
+ * publishes none, it waits for no Android build. `line` says why, as a refusal
+ * or as the job's line.
+ */
+export function androidStableOrder(
+  releases: readonly PlayRelease[],
+  runs: readonly Run[],
+  changes: (source: string) => boolean,
+  major: number,
+): { waits: boolean; line: string } {
+  const live = playLiveBuilds(releases, runs);
+  if (live.length === 0)
+    return { waits: false, line: "Play's production track publishes no Android build yet, so this stable waits for no Android build." };
+  const unread = live.find((build) => build.source === null);
+  if (unread)
+    return {
+      waits: true,
+      line: `the Android build ${unread.build} published on Play's production track has no android-release.yml upload run to read its contract from.`,
+    };
+  const behind = live.find((build) => !changes(build.source as string));
+  if (behind)
+    return {
+      waits: true,
+      line: `the Android build ${behind.build} published on Play's production track does not change things on contract ${major}. Publish an Android build that does to production and complete its rollout before this stable.`,
+    };
+  const builds = live.map((build) => build.build);
+  return {
+    waits: false,
+    line: builds.length === 1
+      ? `The Android build ${builds[0]} published on Play's production track keeps changing things on contract ${major}.`
+      : `The Android builds ${builds.slice(0, -1).join(", ")} and ${builds.at(-1)} published on Play's production track keep changing things on contract ${major}.`,
+  };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

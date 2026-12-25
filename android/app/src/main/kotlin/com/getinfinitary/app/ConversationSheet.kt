@@ -58,7 +58,6 @@ import com.getinfinitary.kit.PhoneError
 import com.getinfinitary.kit.PhoneFormats
 import com.getinfinitary.kit.PhoneLastTurn
 import com.getinfinitary.kit.PhoneMessages
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
 import kotlinx.coroutines.CoroutineScope
@@ -128,11 +127,19 @@ fun ConversationKept.openOnHome(id: String, session: PhoneSession, focus: Projec
 
 /**
  * A card on Home by its id, as the iPhone's `PhoneMessageContext.openCard`: one on the stage comes forward, one put aside
- * comes back first, and one no longer live is read again and stands alone as a past card. `before` runs just before Home
- * shows it; a card the computer no longer keeps opens nothing.
+ * comes back first, one held off the stack (a plan card away for its critique) is brought forward on the computer first,
+ * and one no longer live is read again and stands alone as a past card. `before` runs just before Home shows it; a card
+ * the computer no longer keeps opens nothing.
  */
 fun openCardOnHome(id: String, session: PhoneSession, focus: ProjectFocus, scope: CoroutineScope, before: () -> Unit = {}) {
     fun show() { before(); session.show(id) }
+    if (session.cards.value.any { it.id == id && it.comesForward(session.taskBoard.value) }) {
+        if (!session.canChange) return
+        scope.launch {
+            if (attempt { session.bringForward(id) }.isSuccess) { focus.letThrough(id); show() }
+        }
+        return
+    }
     // The stage's own rule (`onStage`): a card awaiting its author is off the stage unless it was sent back.
     val live = session.cards.value.firstOrNull { it.id == id && !it.isPast && (it.awaiting == null || it.sentBackAt != null) }
     if (live != null) {
@@ -159,7 +166,6 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
     val scope = rememberCoroutineScope()
     val lastTurnJson by session.lastTurn.collectAsState()
     val busy by session.firstmateBusy.collectAsState()
-    val reach by session.reach.collectAsState()
     val cards by session.cards.collectAsState()
     val revision by session.conversationRevision.collectAsState()
     val turn = remember(lastTurnJson) { lastTurnJson?.let { runCatching { PhoneLastTurn.read(it) }.getOrNull() } }
@@ -183,25 +189,26 @@ fun ConversationSheet(session: PhoneSession, focus: ProjectFocus, frosted: Boole
 
     // Read on opening, again whenever the last turn moved, the strip read a newest page unlike the one it held (a card
     // answered or a line under a card) or the focus moved, and once the computer is back in reach.
-    LaunchedEffect(lastTurnJson, revision, focus.focus, reach) {
-        if (reach != PhoneReach.InReach) return@LaunchedEffect
-        val project = focus.focus
-        val asked = turn
-        try {
-            val newest = page(null, project)
-            // A page read across a message sent meanwhile cannot say which messages it holds; the turn's move reads again.
-            if (PhoneConversation.sentSince(asked, turn) != 0) return@LaunchedEffect
-            readAt = turn
-            val kept = read && !partial && readFor == project
-            val deeper = kept && rounds.size > newest.rounds.size
-            rounds = if (kept) PhoneConversation.merged(rounds, newest.rounds) else newest.rounds
-            if (!deeper) more = newest.more
-            read = true; partial = false; readFor = project
-        } catch (refused: PhoneError.Refused) {
-            if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
-        } catch (invalid: PhoneError.InvalidReply) {
-            if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
-        } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) {}
+    LaunchedEffect(session, lastTurnJson, revision, focus.focus) {
+        session.follow {
+            val project = focus.focus
+            val asked = turn
+            try {
+                val newest = page(null, project)
+                // A page read across a message sent meanwhile cannot say which messages it holds; the turn's move reads again.
+                if (PhoneConversation.sentSince(asked, turn) != 0) return@follow
+                readAt = turn
+                val kept = read && !partial && readFor == project
+                val deeper = kept && rounds.size > newest.rounds.size
+                rounds = if (kept) PhoneConversation.merged(rounds, newest.rounds) else newest.rounds
+                if (!deeper) more = newest.more
+                read = true; partial = false; readFor = project
+            } catch (refused: PhoneError.Refused) {
+                if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
+            } catch (invalid: PhoneError.InvalidReply) {
+                if (!read || partial) { read = true; partial = true; rounds = emptyList(); more = false }
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error } catch (_: Exception) {}
+        }
     }
 
     fun readEarlier() {
@@ -267,6 +274,7 @@ private fun Everything(
     val oldestFirst = rounds.asReversed()
     val newestMessage = rounds.firstOrNull { it.sentAsMessage }?.id
     val state = rememberLazyListState()
+    PhoneMotion.Scroll(state)
     val extra = (if (partial) 1 else 0) + (if (more) 1 else 0)
     LaunchedEffect(oldestFirst.lastOrNull()?.id) { if (oldestFirst.isNotEmpty()) state.scrollToItem(oldestFirst.lastIndex + extra) }
     LazyColumn(
@@ -392,7 +400,7 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
                 if (!rowsOnly) SelectionContainer(Modifier.weight(1f, fill = false)) {
                     Text(
                         if (choice) PhoneMessages.`shellConversationChose`(`label` = round.you) else round.cue,
-                        style = PhoneFonts.callout.copy(textDecoration = if (round.takenBack) TextDecoration.LineThrough else null),
+                        style = PhoneFonts.callout.copy(textDecoration = if (round.takenBack) TextDecoration.LineThrough else null).ownDirectionFromLeading(),
                         color = if (round.takenBack) palette.muted else palette.text,
                         modifier = Modifier.background(palette.text.copy(alpha = if (round.takenBack) 0.04f else 0.1f), BUBBLE)
                             .padding(horizontal = 12.dp, vertical = 6.dp).testTag("conversation-you"),
@@ -405,7 +413,7 @@ private fun RoundView(session: PhoneSession, round: PhoneConversationRound, befo
                     PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.micro, color = palette.small,
                     modifier = Modifier.clickable(role = Role.Button) { showsReplaced = !showsReplaced }.testTag("conversation-edited"),
                 )
-                if (showsReplaced) Text(replaced.ifBlank { PhoneMessages.`phoneComposerPictureOnly`() }, style = PhoneFonts.caption,
+                if (showsReplaced) Text(replaced.ifBlank { PhoneMessages.`phoneComposerPictureOnly`() }, style = PhoneFonts.caption.ownDirectionFromLeading(),
                     color = palette.secondary, modifier = Modifier.testTag("conversation-replaced"))
             }
         }
@@ -427,7 +435,7 @@ private fun Mate(words: String?, problem: Boolean, crewmate: Boolean, working: B
         else Box(Modifier.padding(top = 5.dp).size(10.dp).background(if (working) palette.hot else palette.accent, CircleShape))
         SelectionContainer(Modifier.weight(1f)) {
             Text(
-                words ?: PhoneMessages.`phoneComposerWorking`(), style = PhoneFonts.callout,
+                words ?: PhoneMessages.`phoneComposerWorking`(), style = PhoneFonts.callout.ownDirectionFromLeading(),
                 color = when { words == null -> palette.muted; problem -> palette.danger; else -> palette.text },
                 modifier = Modifier.testTag("conversation-words"),
             )
@@ -462,7 +470,7 @@ private fun Tile(id: String, title: String, presentation: String, taskKey: Strin
             Box(Modifier.size(6.dp).background(tone, CircleShape))
             Text(kind, style = PhoneFonts.micro, color = tone)
         }
-        Text(title, style = PhoneFonts.callout, color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text(title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         taskKey?.let { Text(it, style = PhoneFonts.mono, color = palette.small) }
         Spacer(Modifier.size(0.dp))
     }

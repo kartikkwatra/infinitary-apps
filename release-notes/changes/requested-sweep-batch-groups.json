@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "requested-sweep-batch-groups",
+      "reason": "A requested ci.yml sweep runs its unit, browser and integration tests in the merge batch's own groups, with the batch's 60-minute step limit, so it no longer times out on GitHub's hosted Ubuntu. This changes only how the project is checked; nothing in the app changes."
+    }
+  ]
+}

@@ -39,6 +39,17 @@ export async function mergedTree(
   }
 }
 
+/** `mergedTree`, where a clash is no refusal: git's own tree, its clash markers left in the clashing files. */
+export async function markedTree(repoDir: string, ours: string, theirs: string): Promise<string> {
+  try {
+    return await git(repoDir, ["merge-tree", "--write-tree", "--no-messages", ours, theirs]);
+  } catch (caught) {
+    const { code, stdout } = caught as { code?: unknown; stdout?: unknown };
+    if (code !== CONFLICT) throw caught;
+    return String(stdout).split("\n")[0] as string;
+  }
+}
+
 /** A merge's tree, and the clashing files it settled by keeping `ours`'s copy (`settledTree`). */
 export type Settled = { tree: string; kept: string[] };
 

@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "settings-from-any-window",
+      "kind": "improvement",
+      "area": "settings",
+      "title": "Manage startup, panels and runbooks from another computer",
+      "body": "In Settings → General, change Start at login on the computer where your first mate lives, even with no window open there. If safe mode turned your panels off, you can remove one and turn the rest back on. In Runbooks, View and Open folder let you read that computer’s files without changing them.",
+      "picture": {
+        "dark": "settings-from-any-window-dark.webp",
+        "light": "settings-from-any-window-light.webp",
+        "alt": "Your runbooks folder on Studio Mac, with the Field notes guide and manifest listed for reading in the controlling window"
+      },
+      "docsSite": ["settings", "runbooks", "your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

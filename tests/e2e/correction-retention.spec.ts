@@ -297,10 +297,8 @@ test("an older Jev approval asks once from the keyboard, beside the locked task 
     const locked = uses.getByRole("switch", { name: kind.name, exact: true });
     const replies = uses.getByRole("switch", { name: replyChecks.name, exact: true });
 
-    await pressKey(
-      models.getByRole("button", { name: "Decision model actions", exact: true }),
-      "Tab",
-    );
+    // The Uses list follows the Decisions list: Tab from its last step lands on the first switch.
+    await pressKey(models.locator("[data-decisions-list] button").last(), "Tab");
     await expect(locked).toBeFocused();
     await expect(locked).toHaveAttribute("aria-checked", "true");
     await expect(locked).toHaveAttribute("aria-disabled", "true");

@@ -132,22 +132,18 @@ abstract class KeyboardJourney : CardBodyJourney() {
 
     /** Waits until each reading `key` takes holds still across three looks, as the iPhone's `PhoneSteadyReading` does. */
     protected fun steadyLook(timeout: Long = WAIT_MS, key: (Look) -> Any?): Pair<Look?, Boolean> {
-        val deadline = SystemClock.uptimeMillis() + timeout
         var last: Look? = null
         var previous: Any? = null
         var same = 0
-        while (SystemClock.uptimeMillis() < deadline) {
+        val steady = CardNodes.waitUntil(timeout, 120) {
             val now = look()
-            if (now != null) {
-                val reading = key(now)
-                same = if (reading != null && reading == previous) same + 1 else 0
-                previous = reading
-                last = now
-                if (same >= 2) return now to true
-            }
-            SystemClock.sleep(120)
+            val reading = now?.let(key)
+            same = if (reading != null && reading == previous && CardNodes.settled()) same + 1 else 0
+            previous = reading
+            if (now != null) last = now
+            same >= 2
         }
-        return last to false
+        return last to steady
     }
 
     /**
@@ -160,13 +156,7 @@ abstract class KeyboardJourney : CardBodyJourney() {
         steadyLook { now -> now.keyTop?.let { top -> key(now)?.let { listOf(top, it) } } }
 
     protected fun waitForLook(why: String, timeout: Long = WAIT_MS, holds: (Look) -> Boolean): Look {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (SystemClock.uptimeMillis() < deadline) {
-            look()?.takeIf(holds)?.let { return it }
-            SystemClock.sleep(100)
-        }
-        fail("Never held: $why\n${dump()}")
-        error("unreachable")
+        return waitForLookOrNull(timeout, holds) ?: throw AssertionError("Never held: $why\n${dump()}")
     }
 
     protected fun keyboardUp(): Boolean = look()?.keyTop != null
@@ -199,7 +189,7 @@ abstract class KeyboardJourney : CardBodyJourney() {
         val look = waitForLook("the $tag field shows") { it.part(tag)?.shown?.isEmpty == false }
         val field = look.part(tag)!!
         if (look.keyTop == null) resting[tag] = field.whole.height()
-        device.click(field.shown.centerX(), field.shown.centerY())
+        device.tapWhenStill(field.shown.centerX(), field.shown.centerY())
     }
 
     /**
@@ -211,11 +201,7 @@ abstract class KeyboardJourney : CardBodyJourney() {
      */
     protected fun type(words: String, reads: String, into: () -> String?) {
         typeKeys(words)
-        val deadline = SystemClock.uptimeMillis() + WAIT_MS
-        while (SystemClock.uptimeMillis() < deadline) {
-            if (into()?.replace("\r", "") == reads) return
-            SystemClock.sleep(100)
-        }
+        if (CardNodes.waitUntil(WAIT_MS, 100) { into()?.replace("\r", "") == reads }) return
         fail("The field never read \"$reads\": it reads \"${into()}\"\n${dump()}")
     }
 
@@ -249,7 +235,7 @@ abstract class KeyboardJourney : CardBodyJourney() {
 
     private val naturalIsWide: Boolean by lazy {
         device.setOrientationNatural()
-        device.waitForIdle()
+        CardNodes.awaitSettled()
         device.displayWidth > device.displayHeight
     }
 
@@ -257,22 +243,18 @@ abstract class KeyboardJourney : CardBodyJourney() {
      * Turns the phone and waits until the window has turned with it and holds still. The window made again draws its bar,
      * except on its side with the keyboard up, where the bar steps aside for the field.
      *
-     * The window made again holds the shown card's body at a 48 dp place until its page reports its height, which can
-     * take seconds while everything else holds still; the reply under the body then moves down by the difference, so a
-     * press read before that lands where the reply was. A body drawn taller than that place before the turn is waited
-     * for until it is again; one drawn at that place gives no sign of drawing again and is not waited for.
+     * A turn can replace the body without changing its height. Wait on the new window's draw even for a short body.
      */
     protected fun turn(onItsSide: Boolean) {
         // A tablet's natural pose is the wide one, so turned on its side it is the taller window; read it before turning.
         val wideWhenSide = !naturalIsWide
-        val bodyDrawn = (look()?.part("card-body")?.whole?.height() ?: 0) > dp(BODY_PLACE_DP)
+        val hadCard = look()?.card != null
         if (onItsSide) device.setOrientationLeft() else device.setOrientationNatural()
         waitForLook(if (onItsSide) "the window turned on its side" else "the window turned upright") {
             (it.window.width() > it.window.height()) == (onItsSide == wideWhenSide) && (it.part("settings-button") != null || it.keyTop != null)
         }
-        if (bodyDrawn) waitForLook("the shown card's body drew again after the turn") { (it.part("card-body")?.whole?.height() ?: 0) > dp(BODY_PLACE_DP) }
-        steadyLook { listOf(it.window, it.keyTop, it.scroller, it.part("card-reply")?.whole) }
-        device.waitForIdle()
+        if (hadCard) waitForShownBodyRevealed()
+        CardNodes.awaitSettled()
     }
 
     /** Leaves the phone upright and free to turn, whatever a failed step left. */
@@ -446,16 +428,6 @@ abstract class KeyboardJourney : CardBodyJourney() {
     }
 
     protected fun waitForLookOrNull(timeout: Long = WAIT_MS, holds: (Look) -> Boolean): Look? {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (SystemClock.uptimeMillis() < deadline) {
-            look()?.takeIf(holds)?.let { return it }
-            SystemClock.sleep(100)
-        }
-        return null
-    }
-
-    private companion object {
-        /** The height Home gives a card's body until its page reports its own; a turn makes the window, and the body, again. */
-        const val BODY_PLACE_DP = 48
+        return CardNodes.readUntil(timeout) { look()?.takeIf(holds) }
     }
 }

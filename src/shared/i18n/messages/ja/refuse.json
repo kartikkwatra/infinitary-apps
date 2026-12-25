@@ -14,6 +14,10 @@
   "refuseFirstMateShownNow": "すでに表示中です",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary はこのコピーのインストール方法を確認できませんでした",
   "refuseNoCallIsOn": "通話中ではありません",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "other": "このプロジェクトで脇に置いたカードはありません。ほかのプロジェクトで{count}枚を脇に置いています"
+  },
   "refuseNoCardIsShown": "カードが表示されていません",
   "refuseNoCardIsShownOrPutAside": "表示中のカードも脇に置いたカードもありません",
   "refuseNoCardThreadIsReadAboveIts": "最新メッセージより上を読んでいるカードのスレッドはありません",

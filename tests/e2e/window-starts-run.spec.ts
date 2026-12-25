@@ -888,18 +888,22 @@ test("a computer added by its address while closed lets the run's Start at login
     // Section: this computer's own first mate, in the command its window started, starts at login.
     const own = await launchApp({ userDataDir, homeDir, env });
     opened.push(own);
-    // The window draws before the command it started welcomes it (docs/run.md, "Drawn before
-    // the first welcome"), and General reads Start at login once, when it opens: a read before
-    // the welcome is refused as out of reach and leaves the switch disabled.
+    // General reads Start at login only once. Wait for a successful presence read on the
+    // welcomed page: dismissing the startup notice can replace the page during that read.
     await expect
       .poll(
         () =>
-          own.page.evaluate(() =>
-            window.infinitary.presence.get().then(
-              () => true,
-              () => false,
-            ),
-          ),
+          own.page
+            .evaluate(() =>
+              window.infinitary.presence.get().then(
+                () => true,
+                () => false,
+              ),
+            )
+            .catch((error: Error) => {
+              if (error.message.includes("Execution context was destroyed")) return false;
+              throw error;
+            }),
         { timeout: 60_000 },
       )
       .toBe(true);

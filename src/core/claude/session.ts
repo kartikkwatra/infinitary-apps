@@ -187,12 +187,19 @@ export function createClaudeSessionFactory(deps: ClaudeSessionDeps): SessionFact
     // The client resumes what it has recorded. An id it has no transcript
     // for (a crash before its first turn, or the client's own sweep) cannot
     // resume, so the session starts fresh under a new id rather than failing
-    // every attach on a stale one; the app's copy of the old one stays.
+    // every attach on a stale one when neither the client nor the app kept it.
     const requested = record.resume?.backend === "claude" ? record.resume.sessionId : undefined;
     const transcripts = new ClaudeTranscriptLookup(configDirFor(deps, accountId), spec.cwd);
+    const store = records(record.dir);
     const recorded =
       requested !== undefined &&
-      (await carryTranscript(transcripts, deps.loginFolders?.() ?? [], spec.cwd, requested));
+      (await carryTranscript(
+        transcripts,
+        deps.loginFolders?.() ?? [],
+        spec.cwd,
+        requested,
+        spec.builtins === "coding" ? store.transcriptPath(requested) : undefined,
+      ));
     if (requested !== undefined && !recorded) {
       noteTo(deps)(`the client has no transcript for session ${requested}; starting fresh`);
     }
@@ -206,7 +213,7 @@ export function createClaudeSessionFactory(deps: ClaudeSessionDeps): SessionFact
       {
         accountId,
         env,
-        store: records(record.dir),
+        store,
         stamp: record.stamp,
         clock,
       },

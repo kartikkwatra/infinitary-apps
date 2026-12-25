@@ -1,3 +1,4 @@
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { CostLimit } from "@shared/costLimit";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -5,8 +6,11 @@ import { AT, FINISHED, GROK, row, snapshot } from "../../../tests/helpers/placed
 import { bundleRecordProcess } from "../../../tests/helpers/recordProcessBundle";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { watchStatements } from "../../../tests/helpers/statementRuns";
 import { PlacedWorkScores } from "../routing/placedWork";
 import { forkChildProcess } from "../sql/forkChildProcess";
+import { type CardSearchRow, searchCards } from "../storage/cardSearch";
+import { CardStore } from "../storage/cardStore";
 import { CostLimitStore } from "../storage/costLimitStore";
 import { openDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
@@ -14,6 +18,7 @@ import { homeUsage, usageReads } from "../storage/homeUsage";
 import { SettingsStore } from "../storage/settingsStore";
 import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
+import { queryTasksAsync } from "../tasks/taskQuery";
 import { TaskService } from "../tasks/taskService";
 import { RECORD_READER_TIMEOUTS, RecordReader } from "./recordReader";
 
@@ -151,6 +156,141 @@ describe("finding A: the actual background record reader", () => {
             }
           })
           .toBe(false);
+      db.close();
+    }
+  });
+
+  // INF-17247's goal: "a task read over a past window (since and until) holds the main thread
+  // under 50 ms per stretch". Milliseconds depend on the computer, so this counts what makes a
+  // stretch long: the statements the core's busiest turn runs and the rows they answer.
+  it("reads a review window with no turn of the core that grows with its page or its window", async () => {
+    const busiestTurn = async (count: number, limit: number) => {
+      const dir = scratchDir("infinitary-window-read-");
+      const db = openDatabase(dir);
+      const reader = new RecordReader(forkChildProcess(entry), join(dir, "firstmate.db"));
+      const tasks = new TaskService({ db, now: () => AT });
+      const usage = new UsageStore(db);
+      outsideCensus(() =>
+        db.transaction(() => {
+          for (let index = 0; index < count; index++) {
+            const id = `history-${index}`;
+            seedTask(tasks, { id, title: `Review session report ${index}`, status: "running" });
+            tasks.capture.saveOrigin(id, { kind: "automation", ruleId: "r-nightly-audit" });
+            usage.record({ taskId: id, model: GROK, usage: { input: 1_000 }, at: AT });
+          }
+        })(),
+      );
+      const read = () =>
+        queryTasksAsync(
+          tasks,
+          { since: AT - DAY, until: AT, limit },
+          undefined,
+          undefined,
+          undefined,
+          {
+            select: (input) => reader.tasks(input),
+            windowUsage: (input) => reader.windowUsage(input),
+          },
+        );
+      let busiest = 0;
+      let turn = 0;
+      let beat: ReturnType<typeof setImmediate> | undefined;
+      const restore = watchStatements(db.prepare("SELECT 1"), (run) => {
+        turn += 1 + run.rows.length;
+        busiest = Math.max(busiest, turn);
+      });
+      const nextTurn = () => {
+        turn = 0;
+        beat = setImmediate(nextTurn);
+      };
+      try {
+        beat = setImmediate(nextTurn);
+        const { rows, total, summary } = await read();
+        return { busiest, rows: rows.length, total, tokens: summary?.by_rule[0]?.input };
+      } finally {
+        clearImmediate(beat);
+        restore();
+        await reader.dispose();
+        db.close();
+      }
+    };
+    const short = await busiestTurn(10, 5);
+    const long = await busiestTurn(400, 100);
+    expect(long).toEqual({ busiest: short.busiest, rows: 100, total: 400, tokens: 400_000 });
+  });
+
+  // Folding every card's title waits seconds for the disk on a long record,
+  // so none of the search may run on the core's thread.
+  it("answers the first mate's card search slice by slice in the record process, as the core's own thread reads it", async () => {
+    const dir = scratchDir("infinitary-record-cards-");
+    const db = openDatabase(dir);
+    const reader = new RecordReader(forkChildProcess(entry), join(dir, "firstmate.db"));
+    let progress: ReturnType<typeof setImmediate> | undefined;
+    try {
+      const tasks = new TaskService({ db, now: () => AT });
+      const store = new CardStore(db);
+      seedTask(tasks, { id: "reach", title: "Send the weekly reach export", status: "running" });
+      // More cards than one slice reads, made out of rowid order and tied in twos.
+      const CARDS = 4_500;
+      outsideCensus(() =>
+        db.transaction(() => {
+          for (let index = 0; index < CARDS; index++)
+            store.upsert({
+              id: `card-${index}`,
+              ...(index % 90 === 0 ? { taskId: "reach" } : {}),
+              author: "crewmate",
+              priority: 30,
+              title: index % 70 === 0 ? `Allow reach audit ${index}?` : `Review report ${index}`,
+              meta: "crewmate 1",
+              body: "<p>One question.</p>",
+              actions: [{ id: "yes", label: "Yes", default: true }],
+              status: "ready",
+              createdAt: AT + ((Math.floor(index / 2) * 7) % 1_000),
+            });
+        })(),
+      );
+      let parentTurns = 0;
+      const tick = () => {
+        parentTurns++;
+        progress = setImmediate(tick);
+      };
+      progress = setImmediate(tick);
+      const slices = vi.spyOn(reader, "cards");
+      const onParent = vi.spyOn(CardStore.prototype, "searchSlice");
+      const pages: CardSearchRow[][] = [];
+      let before: { at: number; id: string } | undefined;
+      do {
+        const page: CardSearchRow[] = await searchCards((slice) => reader.cards(slice), {
+          words: ["REACH"],
+          limit: 21,
+          ...(before ? { before } : {}),
+        });
+        pages.push(page);
+        const last = page.at(-1);
+        before = page.length === 21 && last ? { at: last.createdAt, id: last.id } : undefined;
+      } while (before);
+      expect(onParent).not.toHaveBeenCalled();
+      expect(parentTurns).toBeGreaterThan(0);
+      expect(slices).toHaveBeenCalledTimes(3 * pages.length);
+      const listed = pages.flat();
+      const matching = Array.from({ length: CARDS }, (_, index) => index).filter(
+        (index) => index % 90 === 0 || index % 70 === 0,
+      );
+      expect(listed.map((row) => row.id).sort()).toEqual(
+        matching.map((index) => `card-${index}`).sort(),
+      );
+      // Every page together is the one list a single read here gives, in its order.
+      const { rows } = store.searchSlice({
+        words: ["REACH"],
+        limit: CARDS,
+        after: 0,
+        span: CARDS,
+      });
+      expect(listed).toEqual(rows);
+    } finally {
+      vi.restoreAllMocks();
+      if (progress) clearImmediate(progress);
+      await reader.dispose();
       db.close();
     }
   });
@@ -436,6 +576,60 @@ describe("finding A: the actual background record reader", () => {
       // Three points dropped over $60 since the first reading.
       expect(Object.values(settings.getAllowancePrices())).toEqual([3 / 60]);
     } finally {
+      await reader.dispose();
+      db.close();
+    }
+  });
+
+  // INF-17246: an agent's by-key task read parsed the crewmate's sessions on
+  // the core's thread; on the captain's record those run to hundreds of MB.
+  it("answers a long session's turns in the record process, a step at a time, while the parent's event loop continues", async () => {
+    const dir = scratchDir("infinitary-record-turns-");
+    const db = openDatabase(dir);
+    const reader = new RecordReader(forkChildProcess(entry), join(dir, "firstmate.db"));
+    let progress: ReturnType<typeof setImmediate> | undefined;
+    try {
+      const path = join(dir, "harbour.jsonl");
+      const line = (seconds: number, role: string, text: string) =>
+        `${JSON.stringify({
+          type: "message",
+          timestamp: new Date(AT + seconds * 1000).toISOString(),
+          message: { role, content: [{ type: "text", text }] },
+        })}\n`;
+      // Longer than one step (`SESSION_STEP_BYTES`, 16 MB): 20 answers of 1 MB, a minute apart.
+      const survey = "East quay 4.2 m, bar 2.9 m. ".repeat(38_000);
+      writeFileSync(
+        path,
+        [
+          `${JSON.stringify({ type: "session", version: 3, id: "pi-harbour", cwd: "/work/harbour" })}\n`,
+          line(0, "user", "Chart the harbour's soundings."),
+          ...Array.from({ length: 20 }, (_, index) => line(60 * (index + 1), "toolResult", survey)),
+          line(1_800, "user", "Use the lowest astronomical tide."),
+          line(1_860, "assistant", "Switched the datum."),
+        ].join(""),
+      );
+      let parentTurns = 0;
+      const tick = () => {
+        parentTurns++;
+        progress = setImmediate(tick);
+      };
+      progress = setImmediate(tick);
+      expect(await reader.sessionTurns(path)).toEqual({ more: true });
+      expect(await reader.sessionTurns(path)).toMatchObject({
+        more: false,
+        turns: [
+          { from: AT, to: AT + 1_200_000 },
+          { from: AT + 1_800_000, to: AT + 1_860_000 },
+        ],
+      });
+      expect(parentTurns).toBeGreaterThan(0);
+      expect(await reader.sessionTurns(join(dir, "gone.jsonl"))).toEqual({
+        more: false,
+        file: null,
+        turns: [],
+      });
+    } finally {
+      clearImmediate(progress);
       await reader.dispose();
       db.close();
     }

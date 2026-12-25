@@ -62,14 +62,15 @@ export type VoiceCardHost = {
 /**
  * What came of an act: words the voice says, a button pressed (with what a
  * window would open for it), a held button armed for its read-back, or why
- * nothing happened.
+ * nothing happened. `pressAgain` marks a refusal the voice mends itself by
+ * pressing again with what the refusal names (`cardPressAgainResult`).
  */
 export type VoiceCardActResult =
   | { changed: string }
   | { pressed: string; effect?: ShellEffect }
   | { armed: { button: string; label: string } }
   | { replied: true }
-  | { refused: string };
+  | { refused: string; pressAgain?: true };
 
 const CHOICE_KINDS = new Set(["radio", "checkbox", "select"]);
 
@@ -142,6 +143,20 @@ export function leftToTheComputer(action: Pick<CardAction, "effect">): boolean {
 
 function refused(refusal: string): VoiceCardActResult {
   return { refused: refusal };
+}
+
+/**
+ * The answer to a press or confirm that named no version of a card that has
+ * one. A voice that sends no version, as Gemini 2.5 native audio did on
+ * every press in the call replay, would otherwise hear that the card changed,
+ * tell the captain so and have nothing to press again with; this names the
+ * version and the button ids the card note gives.
+ */
+export function unversionedPress(card: Card): { refused: string; pressAgain: true } {
+  return {
+    refused: CARD_ACT_REFUSALS.noVersion(cardVersionOf(card) ?? "", cardButtonsOf(card)),
+    pressAgain: true,
+  };
 }
 
 function sameValues(a: readonly string[], b: readonly string[]): boolean {
@@ -336,8 +351,9 @@ function press(
   confirmed: boolean,
   fromPhone: boolean,
 ): VoiceCardActResult {
-  if ((args.version ?? "") !== (cardVersionOf(card) ?? ""))
-    return refused(CARD_ACT_REFUSALS.changed);
+  const version = cardVersionOf(card);
+  if (version !== undefined && !args.version?.trim()) return unversionedPress(card);
+  if ((args.version ?? "") !== (version ?? "")) return refused(CARD_ACT_REFUSALS.changed);
   const asked = args.button ?? "";
   const buttons = cardButtonsOf(card);
   const button =

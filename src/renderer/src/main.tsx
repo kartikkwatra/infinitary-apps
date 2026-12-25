@@ -8,6 +8,7 @@ import { LanguageRoot } from "./app/LanguageRoot";
 import { documentLanguage, followLanguage } from "./app/language";
 import { hydratePreferences } from "./app/preferences";
 import { countPresses } from "./app/presses";
+import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
 import { registerDesignFixtures } from "./design/fixtures";
@@ -28,6 +29,15 @@ if (!container) throw new Error("Renderer root element missing");
 countPresses();
 // The text cursor blinks only for a while after the last key or press (app/caretBlink.ts).
 followCaretBlink();
+// Personal details are hidden from the first frame, the window and the card
+// overlay alike, until the saved look says to show them (docs/private-details.md).
+startPrivateOnScreen(
+  () => !useShellStore.getState().privateDetailsShown,
+  (listener) =>
+    useShellStore.subscribe((state, previous) => {
+      if (state.privateDetailsShown !== previous.privateDetailsShown) listener();
+    }),
+);
 
 // The app's own UI is the first plugin (docs/ui-plugins.md); it registers
 // before the first render so every registry is populated when read.

@@ -65,7 +65,18 @@ export function pendingCiGate(
     }
     // A pull request merged outside the app has nothing left to check:
     // the captain's click closes the task as merged (FI3-213).
-    if (read.overall === "green" || read.overall === "merged") return "checked" as const;
+    if (read.overall === "merged") return "checked" as const;
+    // A conflict holds every card, a revision and an override included
+    // (#544): the merge boundary refuses it, and on GitHub the pull_request
+    // checks it lacks never start, so its passed checks are not the reading.
+    const conflict = "conflict" in read ? read.conflict : undefined;
+    if (conflict)
+      throw new CardRefusedError(
+        `Card refused: ${conflict.words}${waitingReplyNote(deps.host, taskId)}`,
+        "checks",
+        "it conflicts with its base",
+      );
+    if (read.overall === "green") return "checked" as const;
     // The captain's override on the checks lets the card go up at the
     // version it covers; the merge reads the same record.
     const record = deps.options.tasks.get(taskId);

@@ -10,10 +10,10 @@ import { operationRefs } from "../forge/gitEndpoint/appOperation";
 import { bundledGit, gitOperationKey, gitRouteParameters, hostEnv } from "../hostEnv";
 import { atUtilityQos } from "../utilityQos";
 import { fetchFailureKind } from "./fetchFailure";
-import { GitCleanups } from "./gitCleanup";
+import { GitCleanups, packLeftLooseObjects } from "./gitCleanup";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
-import { GitStarts } from "./gitStarts";
+import { gitStarts } from "./gitStarts";
 
 /**
  * The one identity the app commits under for itself (a fresh fleet init, the
@@ -136,6 +136,7 @@ const cleanups = new GitCleanups({
       );
       await run();
     }
+    await packLeftLooseObjects(gitFolder, (args) => runGit(gitFolder, args, { ownGroup: true }));
   },
   onFailure: (gitFolder, caught, waitMs) =>
     console.warn(
@@ -333,6 +334,42 @@ export function clearManagedOriginPush(repo: string): Promise<void> {
   });
 }
 
+/**
+ * A moved project's push addresses, written into its new clone's config as
+ * the old home's folder kept them (docs/devices.md, "What crosses"): each
+ * remote's `pushurl` lines, and the contribution push with the lines it
+ * replaced, which `clearManagedOriginPush` puts back there.
+ */
+export function placeMovedPushes(
+  repo: string,
+  remotes: readonly {
+    name: string;
+    pushUrls?: readonly string[];
+    managedPush?: { push: string; previous: readonly string[] };
+  }[],
+): Promise<void> {
+  const lines = remotes.flatMap(({ name, pushUrls }) =>
+    pushUrls?.length
+      ? [
+          `[remote ${gitConfigValue(name)}]`,
+          ...pushUrls.map((value) => `\tpushurl = ${gitConfigValue(value)}`),
+        ]
+      : [],
+  );
+  const managed = remotes.find(({ name }) => name === "origin")?.managedPush;
+  if (managed)
+    lines.push(
+      "[infinitary]",
+      `\tcontributionPush = ${gitConfigValue(managed.push)}`,
+      `\tcontributionPushPrevious = ${gitConfigValue(JSON.stringify(managed.previous))}`,
+    );
+  if (!lines.length) return Promise.resolve();
+  return withWorktreeFiles(repo, async () => {
+    const file = await git(repo, ["rev-parse", "--path-format=absolute", "--git-path", "config"]);
+    await editGitConfig(file, (lock) => appendFile(lock, `\n${lines.join("\n")}\n`), true);
+  });
+}
+
 async function unsetConfig(repo: string, args: string[]): Promise<void> {
   await git(repo, args).catch((error: unknown) => {
     if (
@@ -415,16 +452,13 @@ async function editGitConfig(
 
 const worktreeCommands = new Map<string, Promise<unknown>>();
 
-/** Every git the runner starts, in the order asked and a few per turn of the main thread. */
-const starts = new GitStarts();
-
 function runGit(
   repoDir: string,
   args: string[],
   options: Parameters<typeof startGit>[2],
 ): Promise<string> {
   // The whole start waits its turn, the environment it builds included: that is half its cost.
-  return starts.start(() => startGit(repoDir, args, options));
+  return gitStarts.start(() => startGit(repoDir, args, options));
 }
 
 async function startGit(

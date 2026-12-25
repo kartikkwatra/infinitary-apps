@@ -41,6 +41,7 @@ import {
   readerSavedLine,
   servedTaskTitle,
 } from "./readerData";
+import { servedReplyLine } from "./readerReplies";
 
 /** The task's prepared routing wins; local-only delivery never contributes to a host. */
 export function contributionForTask(
@@ -243,6 +244,9 @@ export function workShape(
       ...(ask?.override_model_id ? { override_model_id: ask.override_model_id } : {}),
       ...(ask?.override_speed ? { override_speed: ask.override_speed } : {}),
       ...(ask?.override_reasoning ? { override_reasoning: ask.override_reasoning } : {}),
+      ...(ask?.override_persistent && ask.override_reasoning === "max"
+        ? { override_persistent: true as const }
+        : {}),
       ...(basisRef ? { basis: basisRef, basis_verified: tasks.graph.basisHolds(basisRef) } : {}),
       ...(ask?.rigor_ask ? { rigor_ask: ask.rigor_ask } : {}),
       ...(deliveryAsk ? { delivery_ask: deliveryAsk } : {}),
@@ -274,6 +278,9 @@ export function workShape(
     ...(ask?.override_model_id ? { override_model_id: ask.override_model_id } : {}),
     ...(ask?.override_speed ? { override_speed: ask.override_speed } : {}),
     ...(ask?.override_reasoning ? { override_reasoning: ask.override_reasoning } : {}),
+    ...(ask?.override_persistent && ask.override_reasoning === "max"
+      ? { override_persistent: true as const }
+      : {}),
     ...(basis ? { basis, basis_verified: tasks.graph.basisHolds(basis) } : {}),
     ...(ask?.rigor_ask ? { rigor_ask: ask.rigor_ask } : {}),
     ...(ask?.delivery_ask ? { delivery_ask: ask.delivery_ask } : {}),
@@ -439,6 +446,16 @@ export function deliverableOf(record: TaskRecord | undefined): Deliverable {
 }
 
 /**
+ * Whether settling the task can merge or land it: only a change that is not
+ * a review. An answer and an operation ship nothing, and a review's copy is
+ * read, never delivered. A merge's last look and the discard refusal's
+ * "instead" way both read this, so the way is never one the merge refuses.
+ */
+export function hasMerge(record: Pick<TaskRecord, "shape">, deliverable: Deliverable): boolean {
+  return deliverable === "change" && record.shape?.kind !== "review";
+}
+
+/**
  * A shape with its basis verdict derived now, for the routing table. The
  * record never stores the verdict (`TaskService.graph.basisHolds`): a step
  * planned behind the task it builds on names a basis that has not
@@ -500,22 +517,29 @@ export function sourceFacts(
       ? basis.branch
       : undefined;
   const keptRef = change && !branch ? keptRefOf(options.tasks, basis.id) : undefined;
-  // Each reply reaches the builder with the settings it was sent with, as
-  // its author read it then; the thread shows them apart (FI3-617).
+  // Each reply reaches the builder with the notes and settings it was sent
+  // with, as its author read it then; the thread shows them apart (FI3-617).
+  // The reader's own lines are marked whole, a reply under its card has the
+  // card's words in it marked (`servedReplyLine`).
   const thread = card
     ? cards
         .messages(card.id)
         .filter((message) => message.text.trim() || message.notes?.length)
-        .map((message) => {
-          const text = replyWithSettings(
-            withoutFirstmateHint(cardMessageText(message)),
-            message.answers && authorWords(message.answers),
-          );
-          return {
-            who: message.who,
-            text: crewmateWriterOf(card, message) === basis.id ? mark(text) : text,
-          };
-        })
+        .map((message) => ({
+          who: message.who,
+          text:
+            crewmateWriterOf(card, message) === basis.id
+              ? mark(
+                  replyWithSettings(
+                    withoutFirstmateHint(cardMessageText(message)),
+                    message.answers && authorWords(message.answers),
+                  ),
+                )
+              : servedReplyLine(options.tasks, card, {
+                  ...message,
+                  text: withoutFirstmateHint(message.text),
+                }),
+        }))
     : [];
   // The choice, the answers and the body all come off that one card, so a
   // later card on the task never lends the builder its choice instead.
@@ -621,6 +645,15 @@ export function branchFromSource(
   return {
     refused: `branch_from ${key} has no branch or saved work to start from: name a task that has started work in this project.`,
   };
+}
+
+/** Start again carries only the replaced change's own work in this repository, never a basis or a retry. */
+export function restartWork(tasks: TaskService, record: TaskRecord) {
+  const task = tasks.graph.startedAgainFrom(record);
+  if (!task || task.repoId !== record.repoId || deliverableOf(task) !== "change") return undefined;
+  const ref = keptRefOf(tasks, task.id);
+  if (ref || sourceComingHome(tasks, task.id, record.repoId, record.id)) return { task, ref };
+  return undefined;
 }
 
 /**

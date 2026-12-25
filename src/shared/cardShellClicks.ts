@@ -1,5 +1,16 @@
 import type { CardAction } from "./cards.ts";
 
+/** A stored offer must still work on an older window, which recognizes only `fromHome`. */
+export function needsOwnSettings(
+  effect: CardAction["effect"],
+  support: { move: boolean; secrets: boolean },
+): boolean {
+  if (effect?.kind !== "open" || !effect.fromHome) return false;
+  if (effect.target === "devices") return !support.move;
+  if (effect.section === "secrets") return !support.secrets;
+  return true;
+}
+
 /**
  * Whether a click on this action opens a Settings section of the Mac where
  * Firstmate lives: an open effect on any section, or the host's

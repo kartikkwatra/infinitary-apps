@@ -1,7 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { type CardResolved, withdrawsAsk } from "@shared/cardLeave";
 import { CARD_REPLY_MAX_CHARS } from "@shared/cards";
-import { CORRECTION_OFFER_WORDS, type KeepReach, keptDirection } from "@shared/correctionWords";
+import {
+  CORRECTION_OFFER_WORDS,
+  type KeepReach,
+  keptDirection,
+  keptDirectionSaid,
+} from "@shared/correctionWords";
+import { type Said, said } from "@shared/i18n/said";
 import type { KnowledgeDirectionHeard, KnowledgeDirectionRow } from "@shared/knowledge";
 import { z } from "zod";
 import { seatTool } from "../axi/appToolWords";
@@ -215,6 +221,7 @@ export class CorrectionCases {
       this.withdrawOffer(
         input,
         chosen ? CORRECTION_OFFER_WORDS.endedNotSaved : CORRECTION_OFFER_WORDS.endedNotNeeded,
+        said(chosen ? "correctionEndedNotSaved" : "correctionEndedNotNeeded"),
       );
       this.finish(request.inputId);
       return { status: "ignored" };
@@ -466,20 +473,27 @@ export class CorrectionCases {
   }
   /**
    * What became of an instruction the captain chose to keep, said on its
-   * offer card and where their reply was: that card, or its task's record.
+   * offer card and where their reply was: that card, or its task's record,
+   * where `line` says it (the app's own words as a fact).
    */
-  private tell(input: CorrectionInput, offerCardId: string, text: string): void {
+  private tell(
+    input: CorrectionInput,
+    offerCardId: string,
+    text: string,
+    line: string | Said = text,
+  ): void {
     this.options.supervisor.cards.addMessage(offerCardId, "firstmate", text);
     if (input.source.cardId && input.source.cardId !== offerCardId)
       this.options.supervisor.cards.addMessage(input.source.cardId, "firstmate", text);
     else if (input.source.taskId)
-      this.options.tasks.note(input.source.taskId, text, {
+      this.options.tasks.note(input.source.taskId, line, {
         actor: "firstmate",
         feed: false,
         news: false,
       });
   }
-  private withdrawOffer(input: CorrectionInput, reason: string): void {
+  /** The offer card closes with `reason`, and its task with the same words as a fact. */
+  private withdrawOffer(input: CorrectionInput, reason: string, line: Said): void {
     if (!input.offer) return;
     if (this.options.supervisor.cards.has(input.offer.cardId))
       this.options.supervisor.cards.close(input.offer.cardId, { kind: "firstmate" }, reason);
@@ -489,7 +503,7 @@ export class CorrectionCases {
         status: "done",
         reason: "answered",
         actor: "firstmate",
-        text: reason,
+        said: line,
         feed: false,
       });
   }
@@ -614,16 +628,18 @@ export class CorrectionCases {
             status: "done",
             reason: "answered",
             actor: "firstmate",
-            text: "the direction was saved and read back",
+            said: said("recordClosedHostDirectionSaved"),
             feed: false,
           });
+        const reach: KeepReach = this.reachOf(offer.projectId) ?? {
+          kind: "project",
+          name: actual.scopeName,
+        };
         this.tell(
           input,
           offer.cardId,
-          keptDirection(
-            this.reachOf(offer.projectId) ?? { kind: "project", name: actual.scopeName },
-            actual.text,
-          ),
+          keptDirection(reach, actual.text),
+          keptDirectionSaid(reach, actual.text),
         );
       });
     }
@@ -691,7 +707,11 @@ export class CorrectionCases {
       const choice = this.options.cards.chosenAction(offer.cardId);
       const kept = pressed(offer, choice) !== undefined;
       if (!this.reaches(offer.projectId) && !kept && !input.explicitSourceId) {
-        this.withdrawOffer(input, CORRECTION_OFFER_WORDS.endedNoProject);
+        this.withdrawOffer(
+          input,
+          CORRECTION_OFFER_WORDS.endedNoProject,
+          said("correctionEndedNoProject"),
+        );
         this.finish(id);
         continue;
       }

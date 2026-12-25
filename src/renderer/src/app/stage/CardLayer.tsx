@@ -156,6 +156,7 @@ const CARD_COLUMN_LAYOUT: ShellLayout = {
   left: 0,
   right: 0,
   railsWidth: 0,
+  panelsWidth: 0,
 };
 /** The conversation's column with nothing opened in it yet: the latest rounds. */
 const LATEST_ROUNDS: ConversationEntry = {};

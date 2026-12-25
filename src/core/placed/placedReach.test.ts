@@ -1069,7 +1069,15 @@ describe("a task that runs on a computer that runs work", () => {
           expect(saved.kept).toBeGreaterThan(lastEnd);
           expect(saved.kept).toBeLessThan(terminalSeq ?? 0);
           expect(saved.ended).toBe(lastEnd);
-          expect(remote.state(taskId).running).toBeUndefined();
+          // The computer saves its state on the outbox's thread, after it may
+          // already have sent the home the end that state counts (INF-17284).
+          // One saved before the turn started shows nothing running either.
+          await expect
+            .poll(() => {
+              const { seq, running } = remote.state(taskId);
+              return { countsTheEnd: seq >= (terminalSeq ?? Number.POSITIVE_INFINITY), running };
+            })
+            .toEqual({ countsTheEnd: true, running: undefined });
           orders.mockRestore();
           await at.restartHome(undefined, (current) => {
             orders = observe(current);
@@ -1257,7 +1265,7 @@ describe("a task that runs on a computer that runs work", () => {
     // The turn ends there, but its last events never reach the home: every
     // events request waits once the crewmate's note_progress reaches the home.
     // That computer sends a tool's call only after the home has every event
-    // written before it (`SessionHost.call`), so the hold catches only what
+    // written before it (`SessionHostAsks.call`), so the hold catches only what
     // the turn wrote after its call. A hold that started when the home first
     // heard the tool start also caught any earlier event still on its way,
     // such as the transcript's observation of the first prompt; the call

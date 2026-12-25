@@ -143,6 +143,8 @@ export function wakeRef(payload: string): string {
   if (/^\[fm-op\] task \S+ ".*" failed:/s.test(payload)) {
     return `task-failed:${task(/^\[fm-op\] task (\S+)/)}`;
   }
+  const spent = /^\[fm-op\] (.+?) has used up this plan's allowance/.exec(payload)?.[1];
+  if (spent) return `spent:${spent}`;
   if (/the user chose/.test(payload)) return `chose:${task(/card "([^"]*)"/)}`;
   if (/dismissed the card/.test(payload)) return `dismissed:${task(/card "([^"]*)"/)}`;
   if (/deferred your card/.test(payload)) return `deferred:${task(/card "([^"]*)"/)}`;
@@ -199,6 +201,8 @@ export function factsWakeRef(
       return `guidance:${name(facts.task.id)}`;
     case "card-choice":
       return `chose:${name(facts.card.title)}`;
+    case "provider-cut-off":
+      return facts.class === "no_headroom" && !facts.model ? `spent:${facts.provider}` : null;
     default:
       return null;
   }

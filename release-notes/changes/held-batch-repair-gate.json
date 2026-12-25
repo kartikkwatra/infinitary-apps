@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "held-batch-repair-gate",
+      "reason": "Repo rule in docs/testing.md: a held batch's fix and send-back run focused tests directly instead of waiting in the heavy-run line. No app behavior changes."
+    }
+  ]
+}

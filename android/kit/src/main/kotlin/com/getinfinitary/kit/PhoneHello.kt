@@ -6,7 +6,7 @@ internal object PhoneHello {
     val CHANGES = listOf(
         PhoneContract.frameParts, PhoneContract.cardAnswerSkipped, PhoneContract.cardDrafts,
         PhoneContract.cardAnsweredByCrewmate, PhoneContract.catchUpShown, PhoneContract.removalNotice,
-        PhoneContract.planStepsInBody, PhoneContract.sentPictures, PhoneContract.sentFiles, PhoneContract.pastCardFiles,
+        PhoneContract.planStepsInBody, PhoneContract.sentPictures, PhoneContract.sentFiles, PhoneContract.cardLabelFacts, PhoneContract.pastCardFiles,
         PhoneContract.secretsAsk, PhoneContract.secretsBring,
         // A picked voice from a later provider, which a computer calls no pick for a phone that does not list it.
         PhoneContract.liveVoiceSources,

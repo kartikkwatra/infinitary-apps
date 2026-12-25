@@ -35,6 +35,7 @@ function linkLines(tasks: TaskService, id: string) {
             id: record.event.id,
             kind: record.event.kind,
             fromId: record.event.data?.fromId,
+            data: record.event.data,
             own: record.event.taskId === id,
             summary: entry.summary,
             text: record.event.text,
@@ -227,6 +228,8 @@ it("leaves no word of a reader's title outside its marks in any link line", () =
           for (const line of own) {
             expectServed(line.kind, line.text);
             expectServed(line.kind, line.summary);
+            // The fact the window words the line from names the title unmarked; agents never read it.
+            expect(line.data).toEqual({ fromId: found.id, type });
           }
           const seen = linkLines(tasks, found.id).filter((line) =>
             own.some((mine) => mine.id === line.id),
@@ -235,6 +238,7 @@ it("leaves no word of a reader's title outside its marks in any link line", () =
           for (const line of seen) {
             expectServed(line.kind, line.text);
             expect(marked(line.summary).words).toEqual([]);
+            expect(line.data).toEqual({ fromId: found.id, type });
           }
           cases++;
         }

@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: パネル
 description: パネルはウインドウの左右に並び、タスク、乗組員のアクティビティ、そして一等航海士に作ってもらったものを表示します。
 ---
@@ -143,6 +122,15 @@ PDF は矢印キーと + または - でページ送りとズームができ、�
 パネルは各ファイルのコピーを 2 GB まで自分で持ち、古いものから手放します。
 パネルを削除すると、そのコピーも消えます。
 iPhone や iPad では、[カードのファイル](/ja/iphone-and-ipad/#open-a-cards-files) と同じように、ファイルはスマートフォンのビューアで開きます。
+
+## パネルが読めるもの {#what-a-panel-can-read}
+
+パネルが読むのは、追加したときにカードが示したものだけです。
+たとえばタスクや、各タスクが使ったトークンです。
+パネルは、カードとそこで選んだ内容、カードでの回答、カードのスレッド、一等航海士へのメッセージも読めます。
+**追加** を選ぶ前に、カードがそれぞれを示します。
+それを求める新しいバージョンは、もう一度確認します。
+パネルがカードの全文や設定を読むことはありません。
 
 ## プロジェクトからのパネル {#panels-from-your-projects}
 

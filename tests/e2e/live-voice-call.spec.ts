@@ -6,6 +6,7 @@ import { coversEarlier } from "../../src/core/prompts/liveVoiceCall";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { SettingsStore } from "../../src/core/storage/settingsStore";
+import { OPENROUTER_PROVIDER_ID } from "../../src/shared/budgetProviders";
 import type { Card } from "../../src/shared/cards";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
@@ -14,10 +15,15 @@ import {
   GROK_VOICE_NAME,
   LIVE_VOICE_APPROVAL_VERSION,
 } from "../../src/shared/liveVoice";
+import {
+  BEDROCK_PROVIDER_ID,
+  CODEX_PROVIDER_ID,
+  GROK_PROVIDER_ID,
+} from "../../src/shared/providers";
 import { seedGrokSubscription } from "../helpers/liveVoiceHome";
 import { seedOpenAiConnection } from "../helpers/openAiConnection";
 import { scratchDir } from "../helpers/scratchDirs";
-import { seedAccountRegistry } from "./accountFixtures";
+import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { DICTATION_KEY, holdPastTheHold, voiceSettled } from "./dictation";
 import {
   bubbleWords,
@@ -29,6 +35,7 @@ import {
   yourBubble,
 } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
+import { regionShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { readSavedData } from "./savedData";
 import {
@@ -78,26 +85,11 @@ test.afterEach(async () => {
   standIn = undefined;
 });
 
+/** A ready voice's radio row, named by its model and provider. */
 const choiceOf = (group: Locator, model: string, provider: string) =>
-  group.getByRole("button", {
-    name: m.settingsLiveVoiceTalkThrough({
-      model: m.settingsLiveVoiceLine({ model, provider }),
-    }),
-  });
+  group.getByRole("radio", { name: m.settingsLiveVoiceLine({ model, provider }) });
 
-/** Opens the list of models with the keyboard. */
-async function openModels({ page }: LaunchedApp, group: Locator) {
-  const actions = group
-    .locator("[data-live-voice-row]")
-    .getByRole("button", { name: m.settingsLiveVoiceActions() });
-  await focusOn(actions);
-  await pressKey(actions, "Enter");
-  const models = page.getByRole("menuitem", { name: m.settingsLiveVoiceModels() });
-  await focusOn(models);
-  await pressKey(models, "Enter");
-}
-
-/** Picks a listed model with the keyboard, through its approval screen and test call. */
+/** Picks a listed voice with the keyboard, through its approval screen and test call. */
 async function pick({ page }: LaunchedApp, group: Locator, name: string, provider: string) {
   const choice = choiceOf(group, name, provider);
   await focusOn(choice);
@@ -109,9 +101,7 @@ async function pick({ page }: LaunchedApp, group: Locator, name: string, provide
   const turnOn = approval.getByRole("button", { name: m.settingsLiveVoiceTurnOn() });
   await focusOn(turnOn);
   await pressKey(turnOn, "Enter");
-  await expect(group.locator("[data-live-voice-row]")).toContainText(
-    m.settingsLiveVoiceLine({ model: name, provider }),
-  );
+  await expect(choice).toHaveAttribute("aria-checked", "true");
 }
 
 /**
@@ -161,23 +151,41 @@ test("a Grok subscription's Grok Voice is picked by keyboard after its test call
   const { page } = app;
   await keepFirstmateOnStandIn(page);
 
-  await test.step("with no model picked, Call opens the row where one is picked, and calls nobody", async () => {
+  await test.step("with no voice picked, Call lands on the first voice to pick, and calls nobody", async () => {
     const call = page.getByRole("button", { name: m.uiCallStart() });
     await focusOn(call);
     await pressKey(call, "Enter");
-    const choose = page.locator("[data-live-voice-row]").getByRole("button");
+    const choose = page.locator("[data-live-voice-land]");
     await expect(choose).toBeFocused();
+    await expect(choose).toHaveAccessibleName(
+      m.settingsLiveVoiceLine({ model: GROK_VOICE_NAME, provider: "Grok" }),
+    );
+    expect(standIn?.urls).toEqual([]);
+  });
+
+  // Settings keeps the Models heading's state only while it stays open, so ⌥⌘C is pressed there.
+  await test.step("with the Models heading closed in Settings, ⌥⌘C opens it on the first voice to pick", async () => {
+    const heading = page.locator('button[aria-controls="fm-subs-models-panel"]');
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await focusOn(heading);
+    await pressKey(heading, "Enter");
+    await expect(heading).toHaveAttribute("aria-expanded", "false");
+    await pressWindowKey(app.app, "C", ["meta", "alt"]);
+    const choose = page.locator("[data-live-voice-land]");
+    await expect(choose).toBeFocused();
+    await expect(heading).toHaveAttribute("aria-expanded", "true");
+    await expect(choose).toHaveAccessibleName(
+      m.settingsLiveVoiceLine({ model: GROK_VOICE_NAME, provider: "Grok" }),
+    );
     expect(standIn?.urls).toEqual([]);
     await pressKey(choose, "Escape");
     await expect(promptInput(page)).toBeVisible();
   });
 
   const group = await openIntelligence(launched);
-  const row = group.locator("[data-live-voice-row]");
-  await expect(row).toContainText(m.settingsLiveVoiceOff());
+  await expect(group.locator("[data-live-voice-off]")).toHaveAttribute("aria-checked", "true");
 
   await test.step("pick Grok Voice through its approval screen and test call", async () => {
-    await openModels(app, group);
     await pick(app, group, GROK_VOICE_NAME, "Grok");
     await expect
       .poll(() => savedPick(userDataDir))
@@ -252,7 +260,6 @@ test("an OpenAI connection's voices are listed, and GPT-Live is picked by keyboa
     env: { INFINITARY_LIVE_VOICE_OPENAI_URL: standIn.openAi },
   });
   const group = await openIntelligence(launched);
-  await openModels(launched, group);
   await expect(choiceOf(group, "GPT-Live 1.2", "OpenAI")).toBeVisible();
   await expect(choiceOf(group, "GPT-Realtime-2.1", "OpenAI")).toBeVisible();
   await pick(launched, group, "GPT-Live 1.2", "OpenAI");
@@ -261,6 +268,123 @@ test("an OpenAI connection's voices are listed, and GPT-Live is picked by keyboa
     .toEqual({ source: "openai", model: GPT_LIVE_MODEL });
   expect(standIn.urls).toEqual(["/v1/live/sessions"]);
   await expect.poll(() => standIn?.closes).toBe(1);
+});
+
+// INF-16350, from the captain's words: "it looks like supported model
+// choices don't show up until the user signs in to the right providers. but
+// the selection UX doesn't even tell them what providers we can work with".
+test("Live voice lists every provider with no voice to pick, and a sign-in turned on with Settings open lists its voice", async () => {
+  const userDataDir = scratchDir("infinitary-live-voice-catalog-");
+  // A Codex subscription, paused so the Models board stays empty, is the sign-in people
+  // took for OpenAI's voices.
+  seedAccountStore(userDataDir, CODEX_PROVIDER_ID, "acct-codex");
+  seedAccountAuth(userDataDir, CODEX_PROVIDER_ID, "acct-codex", {
+    [CODEX_PROVIDER_ID]: {
+      type: "oauth",
+      access: "made-up-access",
+      refresh: "made-up-refresh",
+      expires: Date.now() + 60 * 60 * 1000,
+      accountId: "made-up-codex-account",
+    },
+  });
+  seedAccountRegistry(userDataDir, [
+    { ...seedGrokSubscription(userDataDir), enabled: false },
+    {
+      id: "acct-codex",
+      providerId: CODEX_PROVIDER_ID,
+      kind: "subscription_oauth",
+      label: "Work",
+      enabled: false,
+      createdAt: Date.parse("2026-08-01T00:00:00Z"),
+    },
+  ]);
+  launched = await launchApp({ userDataDir, withMockProvider: true });
+  const { page } = launched;
+  await keepFirstmateOnStandIn(page);
+  // With its one sign-in paused, the Models board has nothing to show; Live voice still shows.
+  const group = await openIntelligence(launched);
+  await expect(page.locator('button[aria-controls="fm-subs-models-panel"]')).toHaveCount(0);
+  const grok = group.locator('[data-live-voice-source="xai"]');
+
+  await test.step("every provider is listed, each saying what it needs, with nothing to pick", async () => {
+    await expect(
+      group
+        .locator("[data-live-voice-source]")
+        .evaluateAll((sections) =>
+          sections.map((section) => section.getAttribute("data-live-voice-source")),
+        ),
+    ).resolves.toEqual(["xai", "gemini", "openai", "bedrock", "openrouter"]);
+    await expect(group.locator('[data-state="ready"]')).toHaveCount(0);
+    await expect(grok.locator('[data-live-voice-locked="paused"]')).toContainText(
+      m.settingsLiveVoiceWhyPaused({ provider: "Grok" }),
+    );
+    await expect(
+      group.locator('[data-live-voice-source="openai"] [data-live-voice-locked="other-plan"]'),
+    ).toContainText(m.settingsLiveVoiceWhyOtherPlan());
+    await expect(group.getByRole("radio")).toHaveCount(1);
+    await regionShot(group, test.info().outputPath("live-voice-every-provider.png"));
+  });
+
+  await test.step("Grok's step, with its subscription paused, opens Grok's sign-ins in Intelligence", async () => {
+    const step = grok.locator('[data-live-voice-unlock="xai"]');
+    await focusOn(step);
+    await pressKey(step, "Enter");
+    await expect(
+      page.locator(`[data-arrived] [data-connect-provider="${GROK_PROVIDER_ID}"]`),
+    ).toBeFocused();
+  });
+
+  await test.step("turning the Grok sign-in on lists Grok Voice without reopening Settings", async () => {
+    const actions = page
+      .locator('[data-account-row="acct-grok"]')
+      .getByRole("button", { name: m.settingsSubscriptionsRowActions({ account: "Personal" }) });
+    await focusOn(actions);
+    await pressKey(actions, "Enter");
+    const paused = page.getByRole("menuitemcheckbox", {
+      name: m.settingsMenuPaused(),
+      exact: true,
+    });
+    await focusOn(paused);
+    await pressKey(paused, "Enter");
+    await expect(choiceOf(group, GROK_VOICE_NAME, "Grok")).toBeVisible();
+    await expect(grok).toHaveAttribute("data-state", "ready");
+  });
+
+  await test.step("each locked provider's sign-in step opens Add account for it in Intelligence", async () => {
+    // Landing on a new account starts connecting it (accountArrival.ts). Bedrock's start opens a
+    // sign-in step a round trip later, which takes focus from the chip; its cancel runs before the
+    // next landing, so that late focus cannot fall in OpenRouter's turn. OpenRouter offers two
+    // ways in, so it shows its how-to-connect choice and focus stays on its chip.
+    const bedrockStep = group.locator('[data-live-voice-unlock="bedrock"]');
+    await focusOn(bedrockStep);
+    await pressKey(bedrockStep, "Enter");
+    const bedrockSignIn = page.locator(`[data-sign-in-step="${BEDROCK_PROVIDER_ID}"]`);
+    await expect(bedrockSignIn).toBeVisible();
+    await expect(bedrockSignIn.locator(":focus")).toHaveCount(1);
+    const bedrockCancel = bedrockSignIn.getByRole("button", {
+      name: m.accountsConnectCancel(),
+      exact: true,
+    });
+    await focusOn(bedrockCancel);
+    await pressKey(bedrockCancel, "Enter");
+    await expect(bedrockSignIn).toHaveCount(0);
+
+    const openRouterStep = group.locator('[data-live-voice-unlock="openrouter"]');
+    await focusOn(openRouterStep);
+    await pressKey(openRouterStep, "Enter");
+    await expect(
+      page.locator(`[data-arrived] [data-connect-provider="${OPENROUTER_PROVIDER_ID}"]`),
+    ).toBeFocused();
+    const openRouterChoice = page.locator(`[data-connect-method="${OPENROUTER_PROVIDER_ID}"]`);
+    await expect(openRouterChoice).toBeVisible();
+    const openRouterCancel = openRouterChoice.getByRole("button", {
+      name: m.accountsConnectCancel(),
+      exact: true,
+    });
+    await focusOn(openRouterCancel);
+    await pressKey(openRouterCancel, "Enter");
+    await expect(openRouterChoice).toHaveCount(0);
+  });
 });
 
 const HEARD = "What is left for today?";
@@ -471,6 +595,24 @@ test("a whole call by keys: its words, mute, the card in front, the top bar and 
     await expect.poll(() => microphones(page)).toEqual(["ended", "ended"]);
     await expect.poll(() => voice.closes).toBe(2);
     await expect(page.locator("[data-call-notice]")).toHaveCount(0);
+  });
+
+  // The captain's ask of the dropped call's line: "this banner should have a dismiss button, right?"
+  await test.step("Dismiss takes a dropped call's line down, calls nobody and leaves the keyboard in the box", async () => {
+    await focusOn(call);
+    await pressKey(call, "Enter");
+    await expect(row).toHaveAttribute("data-call-row", "live");
+    voice.hangUp();
+    const notice = page.locator('[data-call-notice="dropped"]');
+    await expect(notice).toContainText(m.shellCallDropped());
+    await expect.poll(() => microphones(page)).toEqual(["ended", "ended", "ended"]);
+    const dismiss = notice.getByRole("button", { name: m.shellCallDismiss() });
+    await focusOn(dismiss);
+    await pressKey(dismiss, "Enter");
+    await expect(notice).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+    await expect(promptInput(page)).toBeFocused();
+    expect(await microphones(page)).toEqual(["ended", "ended", "ended"]);
   });
 
   await test.step("the conversation keeps the mark on what was spoken", async () => {

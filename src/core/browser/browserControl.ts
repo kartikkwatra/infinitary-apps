@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import {
   FRESH_LOOK_WORDS,
   type TaskBrowserCommandResult,
@@ -73,7 +74,8 @@ export class BrowserControl {
     };
     browser.cancelIdle?.();
     browser.cancelIdle = undefined;
-    if (asked) this.core.options.note?.(taskId, `asked you to take over its browser at ${site}`);
+    if (asked)
+      this.core.options.note?.(taskId, said("recordNoteHostBrowserTakeOverAsked", { site }));
     this.core.options.onChange?.(taskId);
     await this.core.serial(taskId, async () => undefined);
     return { ok: true, handle: { session: this.core.session, generation: browser.generation } };
@@ -98,10 +100,7 @@ export class BrowserControl {
     browser.control = "crewmate";
     browser.request = undefined;
     this.core.touch(taskId, browser);
-    this.core.options.note?.(
-      taskId,
-      `withdrew its request for you to take over its browser at ${site}`,
-    );
+    this.core.options.note?.(taskId, said("recordNoteHostBrowserTakeOverWithdrawn", { site }));
     this.core.options.onChange?.(taskId);
     return {
       text: `Withdrew your request: the browser is yours again at ${site}, with its pages, history and sign-ins as they were. Close your request card with ${appTool("close_card")} if it is still up, and run ${browserCommand("snapshot")} to read the page.`,
@@ -144,7 +143,7 @@ export class BrowserControl {
       if (this.core.browsers.get(taskId) !== browser) {
         return { ok: false, text: "This browser stopped before you had control." };
       }
-      this.core.options.note?.(taskId, "you took control of its browser");
+      this.core.options.note?.(taskId, said("recordNoteHostBrowserControlTaken"));
       this.core.options.onChange?.(taskId);
       return { ok: true };
     });
@@ -174,10 +173,11 @@ export class BrowserControl {
     // A browser his own click started has no crewmate to go back to.
     if (browser.captains) {
       this.core.stop(taskId, "captain", true);
-      this.core.options.note?.(taskId, "you closed the page you opened in its browser");
+      this.core.options.note?.(taskId, said("recordNoteHostBrowserOwnPageClosed"));
       return { ok: true };
     }
     const shownSite = options.site ?? signInSite(siteOf(addressOf(browser, browser.current)));
+    for (const entry of browser.pages) entry.captainChooser = undefined;
     // Cancelled before the page settles, which waits on a page a dialog holds.
     this.core.dialogs.end(browser);
     return this.core.serial(taskId, async () => {
@@ -220,7 +220,7 @@ export class BrowserControl {
       browser.returns += 1;
       this.handBack(taskId, browser, {
         notice: `${RETURNED_NOTICE}${askedApp ? `\n${askedAppWords(askedApp)}` : ""}${block ? `\n${blockedPageWords(block, heldHttp)}` : ""}${google ? `\n${googleRefusalPageWords()}` : ""}${moved ? `\n${moved}` : ""}`,
-        note: "you returned control of its browser",
+        note: said("recordNoteHostBrowserControlReturned"),
         returned: {
           site: siteOf(addressOf(browser, browser.current)),
           ...(after ? { after } : {}),

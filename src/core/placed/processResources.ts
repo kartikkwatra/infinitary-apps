@@ -94,6 +94,16 @@ function cpuTime(text: string): number {
   );
 }
 
+/**
+ * V8 keeps a piece cut from a text, from 13 characters up, as a pointer into
+ * that text, so one birth stamp kept after a pass would hold the pass's whole
+ * listing in memory, about 170 KB on a busy Mac. Written out and read back,
+ * it is a text of its own.
+ */
+function ownText(piece: string): string {
+  return Buffer.from(piece).toString();
+}
+
 /** Metadata only: never ask ps for arguments, environment, paths or usernames. */
 export function processesFromPs(text: string): ProcessReading[] | null {
   const rows: ProcessReading[] = [];
@@ -103,14 +113,15 @@ export function processesFromPs(text: string): ProcessReading[] | null {
     if (!match) return null;
     const birth = match[6] ?? "";
     const state = /\s+([A-Za-z+<>-]+)$/.exec(birth);
+    const started = ownText(state ? birth.slice(0, state.index) : birth);
     const row = {
       pid: Number(match[1]),
       parent: Number(match[2]),
       group: Number(match[3]),
       cpuMs: cpuTime(match[4] ?? ""),
       residentBytes: Number(match[5]) * 1024,
-      started: state ? birth.slice(0, state.index) : birth,
-      bornMs: Date.parse(state ? birth.slice(0, state.index) : birth),
+      started,
+      bornMs: Date.parse(started),
       ...(state?.[1]?.includes("Z") || state?.[1]?.includes("X") ? { exited: true } : {}),
       ...(state?.[1]?.includes("T") || state?.[1]?.includes("t") ? { stopped: true } : {}),
     };

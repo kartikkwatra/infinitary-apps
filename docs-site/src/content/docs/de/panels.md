@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: Panels
 description: Panels sitzen links und rechts im Fenster und zeigen deine Aufgaben, die Aktivität deiner Crew und alles, was du deinen ersten Offizier bauen lässt.
 ---
@@ -143,6 +122,13 @@ Blättere und zoome in einem PDF mit den Pfeiltasten und + oder -, spiel ein Vid
 Das Panel behält von jeder Datei eine eigene Kopie, bis zu 2 GB, und gibt die ältesten zuerst ab.
 Seine Kopien verschwinden, wenn du das Panel entfernst.
 Auf deinem iPhone oder iPad öffnet sich die Datei stattdessen in der Vorschau deines Telefons, wie [die Dateien einer Karte](/de/iphone-and-ipad/#open-a-cards-files).
+
+## Was ein Panel lesen kann {#what-a-panel-can-read}
+
+Ein Panel liest nur, was seine Karte beim Hinzufügen genannt hat, zum Beispiel deine Aufgaben oder die Tokens, die jede Aufgabe verbraucht hat.
+Ein Panel kann auch deine Karten und was du darauf gewählt hast lesen, deine Antworten auf Karten, den Verlauf unter deinen Karten und deine Nachrichten an deinen ersten Offizier.
+Seine Karte nennt jedes davon, bevor du **Hinzufügen** wählst, und eine neuere Version, die eines davon will, fragt erneut.
+Ein Panel liest nie den ganzen Text einer Karte oder deine Einstellungen.
 
 ## Panels aus deinen Projekten {#panels-from-your-projects}
 

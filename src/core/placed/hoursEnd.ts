@@ -372,7 +372,7 @@ export type HoursEndHost = {
   /** The captain kept it in the line of the computer it runs on. */
   kept(record: TaskRecord): boolean;
   safePause(taskId: string): boolean;
-  /** Whether `computerId` can take the task now (`destinationRefusal`). */
+  /** Whether `computerId` can take the task now: its rehearsal there (`ComputerMoveEligibility.landingRefusal`). */
   takes(record: TaskRecord, computerId: string | null): Promise<boolean>;
   /** Asks the move through the move path, which moves it at its own safe pause. */
   move(record: TaskRecord, to: string | null, direction: string | undefined): Promise<unknown>;

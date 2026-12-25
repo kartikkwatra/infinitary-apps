@@ -12,6 +12,7 @@ import {
   type JsonSchema,
   parseAppToolParams,
   ruleFlag,
+  type TemplateDrop,
   verbCallTemplate,
 } from "./appToolCommands";
 import { type AppToolVerbDef, appToolCommandSpec } from "./appToolRegistry";
@@ -426,7 +427,7 @@ export function seatServing(
  * written for commands alone; the words around the list say only how a
  * command is run, the template line in the crew's words.
  */
-export function seatCommandsNote(tools: readonly BoundTool[]): string {
+export function seatCommandsNote(tools: readonly BoundTool[], dropped?: TemplateDrop[]): string {
   const held = new Map(tools.map((tool) => [tool.name, tool]));
   const lines = SEAT_COMMAND_TABLE.commands.flatMap((def) =>
     def.verbs.flatMap((entry: AppToolVerbDef) => {
@@ -440,6 +441,7 @@ export function seatCommandsNote(tools: readonly BoundTool[]): string {
         entry.shows,
         entry.showsWhenNeeded,
         SEAT_COMMAND_TABLE.files,
+        dropped,
       );
       // A rule line opens with its flag: "Required for when-ready" alone under create did not
       // say it was blocked_by's, and queued pieces came without it.

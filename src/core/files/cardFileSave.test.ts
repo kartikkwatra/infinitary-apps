@@ -267,15 +267,13 @@ describe("files for the captain on a card", () => {
       taskId: "t1",
       protectedPlaces: protectedPlaces({ userData, home }),
     };
+    const guidance =
+      "is protected. The files command never copies the app's own sign-ins or keys. In app data, name firstmate.db";
     await expect(
       keepCardFiles([join(userData, "accounts", "claude-1", "auth.json")], root),
-    ).rejects.toThrow("holds the app's own sign-ins or keys");
-    await expect(keepCardFiles(["my accounts/claude-1/auth.json"], root)).rejects.toThrow(
-      "holds the app's own sign-ins or keys",
-    );
-    await expect(keepCardFiles([".credentials.json"], root)).rejects.toThrow(
-      "holds the app's own sign-ins or keys",
-    );
+    ).rejects.toThrow(guidance);
+    await expect(keepCardFiles(["my accounts/claude-1/auth.json"], root)).rejects.toThrow(guidance);
+    await expect(keepCardFiles([".credentials.json"], root)).rejects.toThrow(guidance);
     expect(existsSync(root.dir) ? readdirSync(root.dir) : []).toEqual([]);
   });
 

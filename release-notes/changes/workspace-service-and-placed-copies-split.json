@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "workspace-service-and-placed-copies-split",
+      "reason": "Internal: the workspace service's ref names and its integration-ref reader move into workspaceRefs.ts and trackedIntegrationRefs.ts beside it, and the placed task move cases move into their own test file; nothing a person sees changes."
+    }
+  ]
+}

@@ -17,8 +17,10 @@ import {
   tick,
 } from "../../../tests/helpers/firstmateHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { sourceInstall } from "../../../tests/helpers/sourceInstall";
 import { appPathsFor } from "../paths";
 import type { ModelRuntime } from "../pi/types";
+import { readSelfSourceAsync, selfSourceStamp } from "../selfSource/resolve";
 import { CardStore } from "../storage/cardStore";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { ScheduleStore } from "../storage/scheduleStore";
@@ -261,6 +263,57 @@ describe("FirstmateAgent", () => {
     await drained(session, 2);
     expect(session.prompts[1]).toContain("bb22");
     expect(session.prompts[1]).not.toContain("aa11");
+    session.emitTurnEnd("Noted.");
+    session.resolveNextPrompt();
+    await tick();
+  });
+
+  // INF-16825: a drain every 2 s during the start's source walk started a
+  // walk each, about two dozen sharing the disk threads, so the first turn
+  // waited 41 s. Every drain and message under one stamp joins the one walk.
+  it("shares the start's source walk with drains and a message that arrive during it", async () => {
+    const installed = sourceInstall(scratchDir("firstmate-shared-walk-"));
+    const facts = await readSelfSourceAsync(installed.location);
+    const walks: Array<(read: typeof facts) => void> = [];
+    const { agent, db, session } = setup({
+      coalesceMs: 3_000,
+      selfSourceFactsAsync: () =>
+        new Promise((resolve) => {
+          walks.push(resolve);
+        }),
+      selfSourceStamp: () => selfSourceStamp(installed.location),
+    });
+    // tick() waits for every drain, which the held walk holds: the fake
+    // clock moves on its own here.
+    agent.startDeliveryAtBoot();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(walks).toHaveLength(1);
+    for (const key of ["aa11", "bb22", "cc33", "dd44", "ee55"]) {
+      notifyProse(
+        db,
+        agent,
+        `[fm-op] crewmate reported on task ${key} "x": done`,
+        "crewmate-report",
+        key,
+      );
+      await vi.advanceTimersByTimeAsync(2_000);
+      agent.pokeInbox();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    const message = agent.converse("how is it going?");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(walks).toHaveLength(1);
+    expect(session.prompts).toHaveLength(0);
+    walks[0]?.(facts);
+    await drained(session, 1);
+    expect(walks).toHaveLength(1);
+    expect(session.prompts[0]).toContain("ee55");
+    // Once the walk ends the message reaches the model, steered into the
+    // drain's turn while it runs.
+    await message;
+    expect(walks).toHaveLength(1);
+    const served = [...session.prompts, ...session.steers];
+    expect(served.join("\n")).toContain("how is it going?");
     session.emitTurnEnd("Noted.");
     session.resolveNextPrompt();
     await tick();

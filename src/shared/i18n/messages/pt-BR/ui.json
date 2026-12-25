@@ -124,9 +124,9 @@
   "uiTaskFactsDifficulty": "Dificuldade",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
-    "one": "{count} concluído",
-    "many": "{count} concluídos",
-    "other": "{count} concluídos"
+    "one": "{count} feito",
+    "many": "{count} feitos",
+    "other": "{count} feitos"
   },
   "uiTaskFactsFoldedMore": {
     "plural": "count",

@@ -624,6 +624,7 @@ it("INF-1610 leaves every older captain message unfollowed, follows a new one, k
     followed: true,
     answerCardId: "card-firstmate-taps",
   });
+  dropViews(reopened);
   reopened.exec(REVERSE_MIGRATION_102);
   expect(columnNames(reopened, "captain_asks")).toEqual(columns);
   expect(reopened.prepare("SELECT COUNT(*) AS n FROM captain_asks").get()).toEqual({ n: 2 });

@@ -38,7 +38,10 @@ import type { UsageWrappedQuery } from "@shared/usageWrapped";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 import { taskReadTable } from "./taskRecordFields";
-import { foldUsageDays, PRICED_RECORD, USAGE_DAY_SUMS } from "./usageDays";
+import { FIRSTMATE_USAGE_TASK_ID, foldUsageDays, PRICED_RECORD, USAGE_DAY_SUMS } from "./usageDays";
+import { type WindowUsage, type WindowUsageInput, windowUsage } from "./windowUsage";
+
+export { FIRSTMATE_USAGE_TASK_ID };
 
 /**
  * The per-account usage ledger (broker phase 2, D-18): one `usage_events`
@@ -125,9 +128,6 @@ export type UsageRow = {
   at: number;
 };
 
-/** The Firstmate's own conversation keeps its usage under this task id (orchestrator/homeFirstmate.ts). */
-export const FIRSTMATE_USAGE_TASK_ID = "firstmate";
-
 /** How the summary names a model and a provider: the names Settings gives them. */
 export type UsageNames = {
   model: (ref: { provider: string; id: string }) => string;
@@ -142,6 +142,16 @@ export type UsageNames = {
 const FINISHED_TASK =
   // i18n-exempt: SQL, never shown to a person
   "status = 'done' AND kind <> 'operation' AND assignee IS NOT NULL AND started_at IS NOT NULL AND closed_at IS NOT NULL";
+
+/**
+ * A ledger row of its task's own conversation. A decision question's row
+ * (`question`) shares the task's id, but its request read the question's
+ * own conversation, never the task's, and it can land after the task's last
+ * request, so every reading that stands for that conversation leaves it out.
+ */
+const OWN_CONVERSATION =
+  // i18n-exempt: SQL, never shown to a person
+  "question IS NULL";
 
 /** The largest tasks a summary names, per unit. */
 const LARGEST_TASKS = 3;
@@ -952,7 +962,11 @@ export class UsageStore {
     return { query, since, at: options.now, tasks };
   }
 
-  /** Latest available ledger reading, not a lifetime total or an inferred price. */
+  /**
+   * The newest ledger reading of a task's own conversation, not a lifetime
+   * total or an inferred price: the possible-repetition wake quotes it
+   * (docs/tool-repetition.md).
+   */
   latestForTask(taskId: string): {
     at: number;
     input: number | null;
@@ -964,7 +978,8 @@ export class UsageStore {
     return (
       (this.db
         .prepare(`SELECT at, input, output, cache_read, cache_write, cost
-      FROM usage_events WHERE task_id = ? ORDER BY at DESC, id DESC LIMIT 1`)
+      FROM usage_events WHERE task_id = ? AND ${OWN_CONVERSATION}
+      ORDER BY at DESC, id DESC LIMIT 1`)
         .get(taskId) as ReturnType<UsageStore["latestForTask"]>) ?? null
     );
   }
@@ -991,9 +1006,7 @@ export class UsageStore {
    * One task's newest ledger rows of its own conversation, newest first, as
    * the quiet look reads them (`quietLook.ts`): the newest is the
    * conversation's last request, and the run of quiet looks before any other
-   * turn's row lies among them. A decision question's row (`question`) is
-   * left out: its request read the question's own conversation, never the
-   * task's, and it can land after the task's last request.
+   * turn's row lies among them.
    */
   cacheReadings(taskId: string, limit: number): CacheReading[] {
     const rows = prepared(
@@ -1002,7 +1015,7 @@ export class UsageStore {
       `SELECT provider, input, cache_read AS cacheRead, cache_write AS cacheWrite,
               cache_lifetime AS cacheLifetime, request_started_at AS requestStartedAt,
               quiet_look AS quietLook, at
-         FROM usage_events WHERE task_id = ? AND question IS NULL
+         FROM usage_events WHERE task_id = ? AND ${OWN_CONVERSATION}
          ORDER BY at DESC, id DESC LIMIT ?`,
     ).all(taskId, limit) as (Omit<CacheReading, "cacheLifetime"> & {
       cacheLifetime: string | null;
@@ -1167,6 +1180,14 @@ export class UsageStore {
       rereadsBy: rereadsBy.map(judged),
       rereads: rereads.map(judged),
     };
+  }
+
+  /**
+   * A review window's token use (`windowUsage.ts`): a page's tasks by model,
+   * and the whole window's totals when asked.
+   */
+  windowUsage(input: WindowUsageInput): WindowUsage {
+    return windowUsage(this.db, input);
   }
 
   /**

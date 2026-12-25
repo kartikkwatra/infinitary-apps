@@ -5,13 +5,16 @@ import type { WriteAsk } from "@shared/writeAsk";
 import type { BrowserCommand, TestProject } from "vitest/node";
 import type { readerApprovalCard as ReaderApprovalCard } from "../../src/core/orchestrator/forgeApprovalCard";
 import type * as SecretApprovalCard from "../../src/core/secrets/approvalCard";
-import type { HomeRead, HomeSeed, holdLine, readHome } from "./browserFreshHome";
+import type { HomePolicy, HomeRead, HomeSeed, holdLine, readHome } from "./browserFreshHome";
 import type { LoadReading, ReducedMotion, SecretUseCard, WordGesture } from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
 import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
 import { pageGuardHolds } from "./pageGuardHolds";
+import { pageGuardMedia } from "./pageGuardMedia";
+import { pageGuardPasskeys } from "./pageGuardPasskeys";
+import { pageGuardReads } from "./pageGuardReads";
 
 /**
  * What a browser test asks of the page that holds it, beyond the runner's
@@ -336,15 +339,23 @@ const seededHome: BrowserCommand<[input?: unknown]> = async (
   if (!testPath) throw new Error("A seeded home is asked from a test file, which names its seed");
   const name = basename(testPath).replace(/\.test\.tsx?$/, "");
   const root = project.config.root;
-  const seed = await project.import<{ default: HomeSeed; asked?: HomeRead[] }>(
-    join(root, "tests/helpers/browserHomes", `${name}.ts`),
-  );
+  const seed = await project.import<{
+    default: HomeSeed;
+    asked?: HomeRead[];
+    policy?: HomePolicy;
+  }>(join(root, "tests/helpers/browserHomes", `${name}.ts`));
   const home = await freshHomeModule(project);
-  return home.readHome(seed.default, input, seed.asked, (inLine) => {
-    const waiting = (inLine ? 1 : -1) + (homesInLine.get(sessionId) ?? 0);
-    if (waiting > 0) homesInLine.set(sessionId, waiting);
-    else homesInLine.delete(sessionId);
-  });
+  return home.readHome(
+    seed.default,
+    input,
+    seed.asked,
+    (inLine) => {
+      const waiting = (inLine ? 1 : -1) + (homesInLine.get(sessionId) ?? 0);
+      if (waiting > 0) homesInLine.set(sessionId, waiting);
+      else homesInLine.delete(sessionId);
+    },
+    seed.policy,
+  );
 };
 
 /**
@@ -431,6 +442,9 @@ export const browserCommands = {
   firstmateIdleReadings,
   pageGuardCopies,
   pageGuardHolds,
+  pageGuardMedia,
+  pageGuardPasskeys,
+  pageGuardReads,
   loadReading,
   holdCommandProcess,
   holdBootLine,

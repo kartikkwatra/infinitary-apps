@@ -9,13 +9,23 @@ const SECRETS_USE_START = `Your task can request protected secret access: run \`
  * What a protected run leaves out (docs/secrets.md, "The recipient"), said
  * before the crew writes one: it is not the crewmate's shell, so a task
  * command inside it never reaches its task, and the load line cannot admit it.
+ * Where the computer's System resource scheduler is off the crewmate is never
+ * told to declare runs, so the words name no load wrapper (docs/heavy-runs.md,
+ * "When the scheduler is off").
  */
-// i18n-exempt: served to the asking agent, which reads English
-const SECRETS_USE_RUN = `A protected run starts outside your shell, from private copies with only a few variables, so never put \`infinitary-load-axi\` or another Infinitary command inside it; run a heavy one without the load wrapper. `;
+function secretsUseRun(loadWords: boolean): string {
+  // i18n-exempt: served to the asking agent, which reads English
+  return loadWords
+    ? "A protected run starts outside your shell, from private copies with only a few variables, so never put `infinitary-load-axi` or another Infinitary command inside it; run a heavy one without the load wrapper. "
+    : "A protected run starts outside your shell, from private copies with only a few variables, so never put an Infinitary command inside it. ";
+}
 const SECRETS_USE_END = `A waiting request releases your shell: end the turn, and its result resumes this task through its inbox. After an app restart, read its status before continuing; never repeat an unknown outcome. Listing or naming a reference grants no access, and approval to use a secret authorizes no external action; only the captain's Allow on a use's card also covers the check its request's reason named.`;
 
 /** Served only with the closed command facade, never because a task names a project or secret. */
-export const CREWMATE_SECRETS_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}When the work needs a secret the captain has not kept, or one that stopped working, run \`${SECRETS_COMMAND} ask --help\`. ${SECRETS_USE_END}`;
+export function crewmateSecretsLine(loadWords = true): string {
+  return `${SECRETS_USE_START}${secretsUseRun(loadWords)}When the work needs a secret the captain has not kept, or one that stopped working, run \`${SECRETS_COMMAND} ask --help\`. ${SECRETS_USE_END}`;
+}
+export const CREWMATE_SECRETS_LINE = crewmateSecretsLine();
 
 /**
  * Served instead to a task on a computer that runs work whose app takes uses
@@ -23,7 +33,10 @@ export const CREWMATE_SECRETS_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}When
  * uses, and no ask to keep a secret, which that computer's command does not
  * offer. One whose app takes asks too reads `CREWMATE_SECRETS_LINE`.
  */
-export const CREWMATE_SECRETS_THERE_LINE = `${SECRETS_USE_START}${SECRETS_USE_RUN}This task runs on another computer, where asking the captain to keep a new secret is not offered: when the work needs one the captain has not kept, name it and its place in your report so the first mate can ask for it. ${SECRETS_USE_END}`;
+export function crewmateSecretsThereLine(loadWords = true): string {
+  return `${SECRETS_USE_START}${secretsUseRun(loadWords)}This task runs on another computer, where asking the captain to keep a new secret is not offered: when the work needs one the captain has not kept, name it and its place in your report so the first mate can ask for it. ${SECRETS_USE_END}`;
+}
+export const CREWMATE_SECRETS_THERE_LINE = crewmateSecretsThereLine();
 
 /**
  * Served instead to a task on another computer, whose command lists the
@@ -73,7 +86,7 @@ export const SECRETS_CHECK_WORDS = {
   decision: {
     ask: "This run passed every check. Inject it with its reason to raise the captain's approval card; nothing has been asked yet.",
     allow:
-      "This run passed every check, and a saved decision or this task's Allow for this task already allows it: inject runs it without a card.",
+      "This run passed every check, and a saved decision already allows it: inject runs it without a card.",
     never:
       "This run passed every check, but a saved decision never gives a secret it names: inject is refused. When the work needs it, say so in your report.",
   } satisfies Record<Exclude<UseCheck, { problem: UseCheckProblem }>["decision"], string>,
@@ -85,6 +98,14 @@ export const SECRETS_CHECK_WORDS = {
   // i18n-exempt: served to the asking agent, which reads English
   allowedBySetting:
     "This run passed every check, and the captain set every secret it names to Always allowed: inject runs it without a card, where it is. That setting is the captain's yes to using these keys and spending on them; a send, deploy, publish, real data or anything others can see still needs its own consent.",
+  /**
+   * Instead of `decision.allow` when the asking task's allowance covers the
+   * run (docs/secrets.md, "Allow for this task"): the same yes as the
+   * setting's, inside this task.
+   */
+  // i18n-exempt: served to the asking agent, which reads English
+  allowedByTask:
+    "This run passed every check, and the captain pressed Allow for this task for every secret it names: inject runs it without a card, where it is. That allowance is the captain's yes to using these keys and spending on them inside this task; a send, deploy, publish, real data or anything others can see still needs its own consent.",
   /** Beside an inject that answered unavailable because no allow can be carried out here. */
   // i18n-exempt: served to the asking agent, which reads English
   cannotConfirm: `Nothing was asked: ${CANNOT_CONFIRM}, so this run cannot be allowed. ${REPORT_IT}`,
@@ -96,6 +117,14 @@ export const SECRETS_CHECK_WORDS = {
   // i18n-exempt: served to the asking agent, which reads English
   passesNow:
     "Nothing was asked: this request did not pass its checks when it was asked, but the same run passes them now. Inject it again with a new --id.",
+  /**
+   * Beside an inject that answered `denied` because its --id names a use the
+   * captain refused, such as with Not now, while the same run's check would
+   * ask (#505): that --id stays spent, so only a new one raises a card.
+   */
+  // i18n-exempt: served to the asking agent, which reads English
+  refused:
+    "The captain refused this use, so this --id answers with that refusal again: it raised no card and allows nothing. Once the captain asks you to run it, inject it again with a new --id to raise a new approval card.",
 } as const;
 
 /**
@@ -151,7 +180,7 @@ export const SECRETS_COPY_WORDS = {
     "Only the search path, home folder, user name, language, time zone, temporary folder, terminal and the app's git folder reach the run, with Windows' own folders on a Windows PC; your shell's other variables never do.",
   // i18n-exempt: served to the asking agent, which reads English
   firstInPlace:
-    "If the captain presses Allow for this task on its card, this run and the task's later runs of this program start where they are, beside their files.",
+    "If the captain presses Allow for this task on its card, this run and the task's later runs with these secrets, of any program, start where they are, beside their files.",
 } as const;
 
 export function checkWords(check: UseCheck): string {
@@ -159,7 +188,9 @@ export function checkWords(check: UseCheck): string {
   const words =
     check.allowedBy === "setting"
       ? SECRETS_CHECK_WORDS.allowedBySetting
-      : SECRETS_CHECK_WORDS.decision[check.decision];
+      : check.allowedBy === "task"
+        ? SECRETS_CHECK_WORDS.allowedByTask
+        : SECRETS_CHECK_WORDS.decision[check.decision];
   if (check.decision === "never") return words;
   return [
     words,

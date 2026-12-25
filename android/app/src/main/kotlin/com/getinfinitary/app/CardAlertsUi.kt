@@ -33,21 +33,27 @@ fun CardAlertAsk(pushes: PhonePushes, session: PhoneSession) {
     val scope = rememberCoroutineScope()
     val asking by pushes.asking.collectAsState()
     if (!asking) return
-    val palette = LocalPalette.current
     val mac by session.mac.collectAsState()
+    CardAlertAskDialog(mac.name) { turnOn -> scope.launch { pushes.answer(turnOn) } }
+}
+
+/** The ask itself, drawn from the computer's name alone, so a test reads its words and pictures it. */
+@Composable
+fun CardAlertAskDialog(computer: String, answer: (turnOn: Boolean) -> Unit) {
+    val palette = LocalPalette.current
     AlertDialog(
         modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("push-ask"),
-        onDismissRequest = { scope.launch { pushes.answer(false) } },
+        onDismissRequest = { answer(false) },
         containerColor = palette.panel,
         title = { Text(PhoneMessages.`phonePushAskTitle`(), style = PhoneFonts.headline, color = palette.text) },
         text = {
             Text(
-                PhoneMessages.`phonePushAskLineGoogle`(`computer` = mac.name, `device` = deviceName(LocalContext.current)),
-                style = PhoneFonts.callout, color = palette.secondary,
+                PhoneMessages.`phonePushAskLineGoogle`(`computer` = computer),
+                style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("push-ask-line"),
             )
         },
-        dismissButton = { PhoneButton(PhoneMessages.`phonePushNotNow`(), tag = "push-not-now") { scope.launch { pushes.answer(false) } } },
-        confirmButton = { PhoneButton(PhoneMessages.`phonePushTurnOn`(), primary = true, tag = "push-turn-on") { scope.launch { pushes.answer(true) } } },
+        dismissButton = { PhoneButton(PhoneMessages.`phonePushNotNow`(), tag = "push-not-now") { answer(false) } },
+        confirmButton = { PhoneButton(PhoneMessages.`phonePushTurnOn`(), primary = true, tag = "push-turn-on") { answer(true) } },
     )
 }
 

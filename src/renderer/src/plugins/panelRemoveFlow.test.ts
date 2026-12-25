@@ -15,8 +15,7 @@ import {
  * core can give - asking about one of two panels, Remove, Cancel or Escape,
  * the core's answers - run through the one step every door takes. The
  * person's own inputs through the window's doors are
- * `tests/browser/panel-remove-inputs.test.tsx` and
- * `tests/browser/panel-remove-row-inputs.test.tsx`.
+ * `tests/browser/panelRemoveWindow.ts` and `tests/browser/panelRemoveRow.ts`.
  */
 
 const CLOCK: RemovablePanel = { id: "tokyo-clock", title: "Tokyo clock", maker: null };

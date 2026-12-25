@@ -116,7 +116,7 @@ export const settingsActs = {
     current: "inf:accounts:list",
     value: z.strictObject({ accountId: idSchema }),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: "Check one account for new models now, as its row's Check for new models does, when asked: reads that account's model list with no model turn and answers how it ended (checked, busy, signed-out, timed-out, missing, failed, or none when the account offers no check). A checked answer may also carry the Codex client version Codex's list was asked as (Codex leaves out models a newer client needs), when the model catalog Infinitary runs from was published (catalogAt), cannotRun: models a Codex account offers that this catalog cannot run yet, and failsWithChatGpt: models a Codex account offers that never run with a ChatGPT account, so no newer catalog brings them. When a model is missing, name the one of these that holds it back. If none does and the answer carries catalogAt without cannotRun, the check did not compare the list with the catalog, so say it cannot tell whether the account's list or the catalog (published catalogAt) leaves the model out; otherwise say the account's list does not offer it.",
+    line: "Check one account for new models now, as its row's Check for new models does, when asked: reads that account's model list with no model turn and answers how it ended (checked, busy, signed-out, timed-out, missing, failed, or none when the account offers no check). A checked answer may also carry newModels: each model of the account's provider the Models board marks new, with the levels it takes (none means not in use until given a level), empty when none is new; client and clientVersion: the program whose version the list was asked as (codex: Codex leaves out models a newer client needs; claude-code: Claude Code lists only the models its installed version knows); when the model catalog Infinitary runs from was published (catalogAt), cannotRun: models a Codex account offers that this catalog cannot run yet, and failsWithChatGpt: models a Codex account offers that never run with a ChatGPT account, so no newer catalog brings them. When a model is missing, name the one of these that holds it back. If none does and the answer carries catalogAt without cannotRun, the check did not compare the list with the catalog, so say it cannot tell whether the account's list or the catalog (published catalogAt) leaves the model out; otherwise say the account's list does not offer it.",
     toRequest: (v) => [v.accountId],
     readValue: (current) => ({
       accounts: (current as AccountView[]).map((a) => ({
@@ -136,7 +136,18 @@ export const settingsActs = {
       const { outcome, list } = result as ModelCheck;
       return {
         outcome,
-        ...(list?.clientVersion ? { clientVersion: list.clientVersion } : {}),
+        ...(list?.newModels
+          ? {
+              newModels: list.newModels.map((model) => ({
+                id: model.id,
+                ...(model.name ? { name: model.name } : {}),
+                levels: model.slots,
+              })),
+            }
+          : {}),
+        ...(list?.clientVersion
+          ? { ...(list.client ? { client: list.client } : {}), clientVersion: list.clientVersion }
+          : {}),
         ...(list?.catalogAt !== undefined
           ? { catalogAt: new Date(list.catalogAt).toISOString() }
           : {}),

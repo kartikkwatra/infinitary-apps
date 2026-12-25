@@ -105,7 +105,8 @@ export function heldAgainst(
  * end it before its reset (`AccountVault.noteReading`): xAI's 402 takes the
  * limiting window of the latest reading (`heldAgainst`), and a refusal that
  * names its own reset (Claude's) keeps the lowest percent left the sensor's
- * own latest reading showed, before any refusal is laid over it. Without
+ * own latest reading showed, before any refusal is laid over it, or 0% before
+ * any reading, since the refusal says the window is spent. Without
  * that, a reset the vendor gives back early - Claude's Fable reset, which
  * keeps the week's reset time - left the account held and its meter at 0%
  * until the old reset passed.
@@ -132,8 +133,12 @@ export function spentAllowanceHold(
       cutOff: { ...cutOff, resetsAt: spent.resetsAt },
       seen: { leftPercent: spent.leftPercent },
     };
-  if (cutOff.class === "no_headroom" && cutOff.resetsAt !== undefined && sensedLeft !== undefined) {
-    return { cutOff, seen: { leftPercent: sensedLeft } };
+  if (cutOff.class === "no_headroom" && cutOff.resetsAt !== undefined) {
+    // Before any reading of the account the refusal itself is the reading:
+    // the vendor said the window is spent. Adopting the first later reading
+    // instead kept a reset Claude gave back held when that reading came
+    // after it, since an equal reading never ends a hold (#1552).
+    return { cutOff, seen: { leftPercent: sensedLeft ?? 0 } };
   }
   return { cutOff };
 }

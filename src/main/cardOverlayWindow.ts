@@ -137,6 +137,9 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
       alwaysOnTop: true,
       webPreferences: {
         preload: join(options.mainDir, "../preload/index.cjs"),
+        // As in the app window (src/main/mainWindow.ts): the page spends a
+        // press with empty share data (frameActivation.ts, src/preload/index.ts).
+        enableBlinkFeatures: "WebShare",
         additionalArguments: [...options.pageArguments(), cardOverlayArgument()],
         ...REQUIRED_WEB_PREFERENCES,
         devTools: options.devTools,

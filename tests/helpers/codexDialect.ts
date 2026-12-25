@@ -45,6 +45,20 @@ export type CodexStandIn = {
   close(): Promise<void>;
 };
 
+/** The size of the last turn's request, summaries aside: how full the conversation is. */
+export function filledTokens(service: CodexStandIn | undefined): number {
+  return service?.requests.findLast((request) => !request.summary)?.inputTokens ?? 0;
+}
+
+/**
+ * The tokens of the next update that fills a conversation: 10,000, then 1,000 once it holds
+ * `near`. The seat's tool text is in every request and changes length with the app, so near a
+ * limit a larger update can jump past the point its test waits for.
+ */
+export function fillingUpdate(service: CodexStandIn | undefined, near: number): number {
+  return filledTokens(service) < near ? 10_000 : 1_000;
+}
+
 function frame(event: object): string {
   return `data: ${JSON.stringify(event)}\n\n`;
 }

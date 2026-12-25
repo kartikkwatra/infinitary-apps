@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { BROWSER_SCHEMES } from "@core/browser/destinations";
 import type { BrowserKey } from "@core/browser/keys";
 import {
   applyMarks,
@@ -25,7 +24,8 @@ import {
   type HostPageStorage,
 } from "@core/host";
 import { TASK_BROWSER_PASTE_MAX } from "@shared/taskBrowser";
-import { type Holding, holdPage, holdReady, newHolding } from "./pageHold";
+import { pickerGuard } from "./pageGuard";
+import { answerScript, type Holding, holdPage, holdReady, newHolding } from "./pageHold";
 import { cropPng } from "./pngCrop";
 import { PageFrames, type SessionSend } from "./taskBrowserFrames";
 import { type ProtocolSend, wheelScroll } from "./wheelScroll";
@@ -86,328 +86,6 @@ const CHOOSE_OPTION = `function (wanted) {
   this.dispatchEvent(new Event("change", { bubbles: true }));
   return { kind: "chosen" };
 }`;
-
-/**
- * What a page may not open on the Mac (docs/task-browser.md, "A page that
- * asks for a file"): printing and the color picker each put a window of
- * the Mac's on the desktop, and printing holds the whole app until it is
- * answered. What needs a yes is asked of the host first (docs/task-browser.md,
- * "A site's asks"): a passkey, the camera or microphone, notifications and
- * the clipboard's words, and whether the device has a passkey of its own. A
- * yes lets the page's own call run, the permission granted first; a no ends
- * it as not allowed, as a browser with no passkey or a refused permission
- * answers, and the site offers its other ways. A request that waits quietly
- * for a passkey to be picked (`mediation: "conditional"`) is left to wait,
- * and the page is told the browser offers no such request, so a site asks
- * through its own passkey button instead.
- * A document's own move to an address only another app could open - a
- * link, a script's move, a refresh tag, a form sent there or a frame a
- * script points there - is cancelled before the browser hands it on, and
- * told to the host (docs/task-browser.md, "Where a page may go"). A form is
- * stopped as it is sent, since Chrome acts on a form's move before the
- * page's navigate event.
- * The clipboard is written only while the captain holds the browser
- * (docs/task-browser.md, "Copy"): until the host says so with `holdKey`
- * (`holdScript` in pageHold.ts), a page's copy and cut commands and its
- * clipboard writes are refused.
- * This runs in every document, a frame's too, before the page's own script,
- * tells the host through a binding whose name it removes at once, and hears
- * the host's answer through a function only the host knows the name of.
- */
-export function pickerGuard(binding: string, answerName: string, holdKey: string): string {
-  return `(() => {
-  const tell = globalThis[${JSON.stringify(binding)}];
-  delete globalThis[${JSON.stringify(binding)}];
-  const say = (kind) => { try { tell(kind); return true; } catch { return false; } };
-  const answers = new Map();
-  let asked = 0;
-  // The page may find the answer function by its name, but never the key.
-  const holdKey = ${JSON.stringify(holdKey)};
-  let held = false;
-  Object.defineProperty(globalThis, ${JSON.stringify(answerName)}, {
-    value: (n, allow, key) => {
-      if (n === "hold") { if (key === holdKey) held = allow === true; return; }
-      const answer = answers.get(n); answers.delete(n); if (answer) answer(allow === true);
-    },
-  });
-  // Read before the page's own script can replace them, so the clipboard's
-  // guards below call only what the browser gave.
-  const apply = Reflect.apply;
-  const lower = String.prototype.toLowerCase;
-  const reject = Promise.reject;
-  const Pending = Promise;
-  const ask = (kind) => new Promise((resolve) => {
-    const n = ++asked;
-    answers.set(n, (allow) => resolve({ n, allow }));
-    if (!say("ask " + n + " " + kind + " " + location.origin)) { answers.delete(n); resolve({ n, allow: false }); }
-  });
-  const done = (n) => say("done " + n);
-  const refused = () => new DOMException("The request is not allowed by the user agent or the platform in the current context.", "NotAllowedError");
-  const replace = (owner, name, make) => {
-    const own = owner && owner[name];
-    if (typeof own !== "function") return;
-    Object.defineProperty(owner, name, { value: make(own), writable: true, configurable: true });
-  };
-  const container = globalThis.CredentialsContainer && CredentialsContainer.prototype;
-  for (const name of ["get", "create"]) {
-    replace(container, name, (own) => ({ [name](options) {
-      if (!options || !options.publicKey || options.mediation === "conditional") {
-        return own.apply(this, arguments);
-      }
-      const self = this, args = arguments;
-      return ask("passkey").then(({ n, allow }) => {
-        if (!allow) { done(n); throw refused(); }
-        const call = own.apply(self, args);
-        call.then(() => done(n), () => done(n));
-        return call;
-      });
-    } })[name]);
-  }
-  // The quiet request is never offered: a passkey picked from Chrome's own list
-  // would skip the ask, so a site uses its passkey button instead.
-  replace(globalThis.PublicKeyCredential, "isConditionalMediationAvailable", () =>
-    function isConditionalMediationAvailable() { return Promise.resolve(false); });
-  replace(globalThis.PublicKeyCredential, "getClientCapabilities", (own) =>
-    function getClientCapabilities() {
-      return own.call(PublicKeyCredential).then((found) => ({ ...found, conditionalGet: false, conditionalCreate: false }));
-    });
-  replace(globalThis.PublicKeyCredential, "isUserVerifyingPlatformAuthenticatorAvailable", (own) =>
-    function isUserVerifyingPlatformAuthenticatorAvailable() {
-      return ask("platform").then(({ n, allow }) => { done(n); return allow ? own.call(PublicKeyCredential) : false; });
-    });
-  const asking = (kind, own, self, args) => ask(kind).then(({ n, allow }) => {
-    done(n);
-    if (!allow) throw refused();
-    return own.apply(self, args);
-  });
-  replace(globalThis.MediaDevices && MediaDevices.prototype, "getUserMedia", (own) =>
-    function getUserMedia(constraints) {
-      const video = !!(constraints && constraints.video), audio = !!(constraints && constraints.audio);
-      const kind = video && audio ? "camera-microphone" : video ? "camera" : audio ? "microphone" : "";
-      if (!kind) return own.apply(this, arguments);
-      return asking(kind, own, this, arguments);
-    });
-  for (const name of ["read", "readText"]) {
-    replace(globalThis.Clipboard && Clipboard.prototype, name, (own) =>
-      ({ [name]() { return asking("clipboard", own, this, arguments); } })[name]);
-  }
-  // A write and a copy are told, never what they hold: the host reads its own
-  // clipboard once the write ends, for a captain's window that does not share it.
-  // Unheld, a write is refused here, before the browser's own grant: in
-  // Chrome's kept profile that grant is by site, so it also covers a page
-  // the crewmate drives in another browser of the profile.
-  const guardWrites = (owner, told) => {
-    for (const name of ["write", "writeText"]) {
-      replace(owner, name, (own) =>
-        ({ [name]() {
-          if (!held) return apply(reject, Pending, [refused()]);
-          if (!told) return apply(own, this, arguments);
-          say("write");
-          const call = apply(own, this, arguments);
-          Promise.resolve(call).then(() => say("written"), () => say("refused"));
-          return call;
-        } })[name]);
-    }
-  };
-  // Unheld, a copy or cut command is refused as a browser refuses one no
-  // click asked for. The name is read once, so the command checked is the
-  // command run.
-  const guardCommands = (owner) =>
-    replace(owner, "execCommand", (own) =>
-      function execCommand(command) {
-        if (arguments.length === 0) return apply(own, this, arguments);
-        const name = \`\${command}\`;
-        const named = apply(lower, name, []);
-        if (!held && (named === "copy" || named === "cut")) return false;
-        return apply(own, this, [name, arguments[1], arguments[2]]);
-      });
-  guardWrites(globalThis.Clipboard && Clipboard.prototype, true);
-  guardCommands(globalThis.Document && Document.prototype);
-  // A window the page opens gets a guard of its own only once the browser
-  // reaches it, while the page reaches into it at once: this page's hold
-  // also covers that window's clipboard writes and copy commands, for as
-  // long as the window keeps the globals it opened with.
-  replace(globalThis, "open", (own) =>
-    function open() {
-      const opened = apply(own, this, arguments);
-      try {
-        guardWrites(opened.Clipboard && opened.Clipboard.prototype, false);
-        guardCommands(opened.Document && opened.Document.prototype);
-      } catch {
-        // No window, or one of another site, which the page cannot reach into.
-      }
-      return opened;
-    });
-  // A copy or cut is told as it starts and, once the page's handlers and the
-  // browser's own copy ran, whether it put words, so the host reads its
-  // clipboard only after a copy that did, never before a press: on Linux
-  // that read holds the page's computer until something else wakes it. A
-  // handler that cancels the copy puts the data it set on the event, and
-  // otherwise the browser puts the selected words, which a cut takes only
-  // where they may be edited. The page's own script may replace the calls
-  // the guard reads a copy's data and selection with, so it keeps the ones
-  // they had before that script ran.
-  const getter = (owner, name) => {
-    const found = owner && Object.getOwnPropertyDescriptor(owner, name);
-    return found && found.get;
-  };
-  const later = setTimeout;
-  const selectionOf = getSelection;
-  const selectionText = Selection.prototype.toString;
-  const clipboardData = getter(globalThis.ClipboardEvent && ClipboardEvent.prototype, "clipboardData");
-  const prevented = getter(Event.prototype, "defaultPrevented");
-  const phase = getter(Event.prototype, "eventPhase");
-  const dataTransfer = globalThis.DataTransfer && DataTransfer.prototype;
-  const dataTypes = getter(dataTransfer, "types");
-  const copies = new WeakMap();
-  // Only while the copy is dispatched: after it the data reads as empty and takes no change.
-  const noteData = (owner, names) => {
-    for (const name of names) {
-      replace(owner, name, (own) => ({ [name]() {
-        const result = own.apply(this, arguments);
-        const copy = copies.get(this);
-        if (copy && phase.call(copy.event) !== 0) copy.put = dataTypes.call(copy.data).length > 0;
-        return result;
-      } })[name]);
-    }
-  };
-  noteData(dataTransfer, ["setData", "clearData"]);
-  noteData(globalThis.DataTransferItemList && DataTransferItemList.prototype, ["add", "remove", "clear"]);
-  // Each read of a copy's items gives a new list, so every list read is tied to its copy.
-  const items = dataTransfer && Object.getOwnPropertyDescriptor(dataTransfer, "items");
-  if (items && items.get) {
-    const own = items.get;
-    const tied = { get items() {
-      const list = own.call(this);
-      const copy = copies.get(this);
-      if (copy) copies.set(list, copy);
-      return list;
-    } };
-    Object.defineProperty(dataTransfer, "items", { ...items, get: getter(tied, "items") });
-  }
-  const editable = (node) => {
-    const element = node && (node.nodeType === 1 ? node : node.parentElement);
-    return !!element && element.isContentEditable;
-  };
-  const selectedWords = (cut) => {
-    let field = document.activeElement;
-    while (field && field.shadowRoot && field.shadowRoot.activeElement) field = field.shadowRoot.activeElement;
-    if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
-      let start = null, end = null;
-      try { start = field.selectionStart; end = field.selectionEnd; } catch {}
-      if (typeof start === "number" && typeof end === "number") {
-        return end > start && (!cut || (!field.readOnly && !field.disabled));
-      }
-    }
-    const selection = selectionOf.call(globalThis);
-    if (!selection || selectionText.call(selection) === "") return false;
-    return !cut || (editable(selection.anchorNode) && editable(selection.focusNode));
-  };
-  const stopNow = Event.prototype.stopImmediatePropagation;
-  const unselect = Selection.prototype.removeAllRanges;
-  for (const type of ["copy", "cut"]) {
-    addEventListener(type, (event) => {
-      if (!event.isTrusted) return;
-      // Unheld, a copy command the wrapper above never saw, such as one run
-      // through a function the page took from a window it opened before that
-      // window's guard ran, still writes nothing: no handler of the page's
-      // sets words, and the browser's own copy, which looks at the selection
-      // only after this event, finds none.
-      if (!held) {
-        apply(stopNow, event, []);
-        const selection = apply(selectionOf, globalThis, []);
-        if (selection) apply(unselect, selection, []);
-        return;
-      }
-      const data = clipboardData && clipboardData.call(event);
-      const copy = { event, data, put: false };
-      if (data && dataTypes && phase) copies.set(data, copy);
-      const words = selectedWords(type === "cut");
-      say("copy");
-      later(() => say((prevented.call(event) ? copy.put : words) ? "copied" : "copied nothing"));
-    }, true);
-  }
-  // A right click whose menu the page left to the browser, which draws none of its own.
-  addEventListener("contextmenu", (event) => {
-    if (!event.defaultPrevented) say("menu");
-  });
-  replace(globalThis.Notification, "requestPermission", (own) =>
-    function requestPermission(callback) {
-      if (Notification.permission === "granted") return own.apply(this, arguments);
-      return ask("notifications").then(({ n, allow }) => {
-        done(n);
-        if (allow) return own.call(Notification, callback);
-        if (typeof callback === "function") callback("denied");
-        return "denied";
-      });
-    });
-  Object.defineProperty(window, "print", {
-    value: function print() { say("print"); },
-    writable: true,
-    configurable: true,
-  });
-  const isColor = (el) => el instanceof HTMLInputElement && el.type === "color";
-  addEventListener("click", (event) => {
-    if (isColor(event.composedPath()[0])) { event.preventDefault(); say("color"); }
-  }, true);
-  const showPicker = HTMLInputElement.prototype.showPicker;
-  HTMLInputElement.prototype.showPicker = function () {
-    if (isColor(this)) { say("color"); return; }
-    return showPicker.call(this);
-  };
-  const loads = new RegExp(${JSON.stringify(`^(?:${BROWSER_SCHEMES.join("|")}):`)}, "i");
-  const appAddress = (value) => {
-    try {
-      const href = new URL(String(value), document.baseURI).href;
-      return loads.test(href) ? "" : href;
-    } catch { return ""; }
-  };
-  const refuseApp = (where, href) => say("app " + where + " " + href);
-  const place = window.top === window ? "top" : "frame";
-  if (globalThis.navigation) {
-    navigation.addEventListener("navigate", (event) => {
-      const href = appAddress(event.destination.url);
-      if (!href || !event.cancelable) return;
-      event.preventDefault();
-      refuseApp(place, href);
-    });
-  }
-  // A field named action or method hides the form's own, so the form's getters
-  // are read as they were before the page's script ran.
-  const formReads = {
-    action: Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "action").get,
-    method: Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, "method").get,
-  };
-  addEventListener("submit", (event) => {
-    const form = event.target, by = event.submitter;
-    if (!(form instanceof HTMLFormElement)) return;
-    const pick = (attribute, byName, formName) =>
-      by && by.hasAttribute && by.hasAttribute(attribute) ? by[byName] : formReads[formName].call(form);
-    if (String(pick("formmethod", "formMethod", "method")).toLowerCase() === "dialog") return;
-    const href = appAddress(pick("formaction", "formAction", "action"));
-    if (!href) return;
-    event.preventDefault();
-    refuseApp(place, href);
-  }, true);
-  const frame = globalThis.HTMLIFrameElement && HTMLIFrameElement.prototype;
-  const src = frame && Object.getOwnPropertyDescriptor(frame, "src");
-  if (src && src.set) {
-    Object.defineProperty(frame, "src", { ...src, set(value) {
-      const href = appAddress(value);
-      if (href) { refuseApp("frame", href); return; }
-      src.set.call(this, value);
-    } });
-  }
-  replace(globalThis.Element && Element.prototype, "setAttribute", (own) =>
-    function setAttribute(name, value) {
-      if (this instanceof HTMLIFrameElement && String(name).toLowerCase() === "src") {
-        const href = appAddress(value);
-        if (href) { refuseApp("frame", href); return; }
-      }
-      return own.apply(this, arguments);
-    });
-})();`;
-}
 
 /** The engine's own permissions a yes to each ask grants: none for a passkey, which the page's call itself asks. */
 const ASK_PERMISSIONS: Record<HostAskKind, readonly AskPermission[]> = {
@@ -900,7 +578,7 @@ function pageAsked(
       .sendTo(
         "Runtime.evaluate",
         {
-          expression: `globalThis[${JSON.stringify(state.answerName)}](${number}, ${allow})`,
+          expression: answerScript(state.answerName, state.holding.key, number, allow),
           contextId: context,
         },
         sessionId,
@@ -1054,6 +732,9 @@ export async function restream(send: ProtocolSend, state: ProtocolState): Promis
 /** How long a wait for the page to draw lasts before it goes on anyway, since a page Chrome stopped drawing never answers. */
 const FRAME_WAIT_MS = 1_000;
 
+/** How long the pointer is aimed again at a frame the browser does not send it to yet. */
+const AIM_WAIT_MS = 1_000;
+
 /** Two frames: the one in flight, then one drawn with the document as it is now. */
 export function pageDrawn(send: ProtocolSend): Promise<unknown> {
   return Promise.race([
@@ -1114,6 +795,35 @@ async function streamPicture(
   } finally {
     await send("Page.stopScreencast").catch(() => undefined);
     state.picture = undefined;
+  }
+}
+
+/**
+ * A screenshot must finish well before the browser command's overall
+ * deadline. A screenshot command the browser never answers would otherwise
+ * hold the page until that deadline, and an answer that came after it, once
+ * the next screenshot made the browser draw again, would be a stale or half
+ * drawn frame (outside issues #540 and #1606).
+ */
+export const CAPTURE_MS = 5_000;
+
+/** Run one picture within `CAPTURE_MS`; its signal aborts once the picture ends either way. */
+export async function withinCapture<T>(action: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      action(abort.signal),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("the browser window did not answer the screenshot")),
+          CAPTURE_MS,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    abort.abort();
   }
 }
 
@@ -1269,6 +979,63 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
     }
   };
 
+  /**
+   * Moves the pointer to a point, and answers once what is there has it. The
+   * browser sends the pointer to a frame from another site by the layout it
+   * last put together, so for a moment after such a frame appears the pointer
+   * goes to the document around it, and a press there is lost though the
+   * browser answers it. The frame under the point says whether the pointer
+   * is over it, and the move goes again until it is.
+   */
+  const aim = async (point: { x: number; y: number }): Promise<void> => {
+    const move = () => send("Input.dispatchMouseEvent", { type: "mouseMoved", ...point });
+    await move();
+    if (frames.sessions().length === 0) return;
+    // A frame that went away meanwhile has nothing to aim at.
+    const under = await frames.under(point).catch(() => undefined);
+    if (!under) return;
+    const over = () =>
+      sendTo<{ result?: { value?: unknown } }>(
+        "Runtime.evaluate",
+        {
+          expression: "document.querySelector(':hover') !== null", // i18n-exempt: a script the page runs
+          returnByValue: true,
+        },
+        under,
+      ).then(
+        (answer) => answer.result?.value === true,
+        () => true,
+      );
+    const end = Date.now() + AIM_WAIT_MS;
+    while (!(await over()) && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await move();
+    }
+  };
+
+  /**
+   * Sends the page an input it acts on. A page may close itself on it, as a
+   * sign-in's or a payment's window does on its last button, and the browser
+   * then fails the input rather than answering it, though it landed. An
+   * input sent to a page already gone never landed, so it fails.
+   */
+  const land = async (sent: () => Promise<unknown>): Promise<void> => {
+    const there = page.alive();
+    try {
+      await sent();
+    } catch (error) {
+      if (!there || page.alive()) throw error;
+    }
+  };
+
+  /** Sends one action's inputs in order; the rest of them have nowhere to go once one closed the page. */
+  const act = async (method: string, inputs: Record<string, unknown>[]): Promise<void> => {
+    for (const [index, input] of inputs.entries()) {
+      if (index > 0 && !page.alive()) return;
+      await land(() => send(method, input));
+    }
+  };
+
   return {
     nodes: async () => {
       if (!page.alive()) return [];
@@ -1295,13 +1062,15 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       await sendTo("DOM.setFileInputFiles", { backendNodeId: node, files: [...paths] }, sessionId);
     },
     click: async ({ x, y }) => {
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        await send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
-      }
+      await aim({ x, y });
+      const at = { x, y, button: "left", clickCount: 1 };
+      await act("Input.dispatchMouseEvent", [
+        { type: "mousePressed", ...at },
+        { type: "mouseReleased", ...at },
+      ]);
     },
     hover: async ({ x, y }) => {
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+      await aim({ x, y });
     },
     drag: async (source, destination) => {
       // Scroll first, then measure both without moving the viewport again.
@@ -1318,31 +1087,26 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       if (!from || !to) return false;
       a = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
       const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
-      await send("Input.dispatchMouseEvent", { type: "mouseMoved", ...a });
-      await send("Input.dispatchMouseEvent", {
-        type: "mousePressed",
-        ...a,
-        button: "left",
-        buttons: 1,
-        clickCount: 1,
-      });
+      await aim(a);
+      const held = { button: "left", buttons: 1 };
+      const moves = Array.from({ length: 12 }, (_, step) => ({
+        type: "mouseMoved",
+        x: a.x + ((b.x - a.x) * (step + 1)) / 12,
+        y: a.y + ((b.y - a.y) * (step + 1)) / 12,
+        ...held,
+      }));
+      await act("Input.dispatchMouseEvent", [
+        { type: "mousePressed", ...a, ...held, clickCount: 1 },
+      ]);
+      if (!page.alive()) return true;
       try {
-        for (let step = 1; step <= 12; step++) {
-          await send("Input.dispatchMouseEvent", {
-            type: "mouseMoved",
-            x: a.x + ((b.x - a.x) * step) / 12,
-            y: a.y + ((b.y - a.y) * step) / 12,
-            button: "left",
-            buttons: 1,
-          });
-        }
+        await act("Input.dispatchMouseEvent", moves);
       } finally {
-        await send("Input.dispatchMouseEvent", {
-          type: "mouseReleased",
-          ...b,
-          button: "left",
-          clickCount: 1,
-        });
+        if (page.alive()) {
+          await act("Input.dispatchMouseEvent", [
+            { type: "mouseReleased", ...b, button: "left", clickCount: 1 },
+          ]);
+        }
       }
       return true;
     },
@@ -1361,17 +1125,19 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       }
     },
     insertText: async (text) => {
-      await send("Input.insertText", { text });
+      await act("Input.insertText", [{ text }]);
     },
     press: async (key) => {
       const def = KEYS[key];
       const base = { key: def.key, code: def.code, windowsVirtualKeyCode: def.keyCode };
-      await send("Input.dispatchKeyEvent", {
-        ...base,
-        type: def.text ? "keyDown" : "rawKeyDown",
-        ...(def.text ? { text: def.text } : {}),
-      });
-      await send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
+      await act("Input.dispatchKeyEvent", [
+        {
+          ...base,
+          type: def.text ? "keyDown" : "rawKeyDown",
+          ...(def.text ? { text: def.text } : {}),
+        },
+        { ...base, type: "keyUp" },
+      ]);
     },
     scroll: async (direction) => {
       if (direction === "top" || direction === "bottom") {
@@ -1502,7 +1268,7 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
           }
         }
         if (carry && watched && !putBack) copying.beforeWrite.add(beforeWrite);
-        ran = dispatchInput(input);
+        ran = land(() => dispatchInput(input));
       });
       state.inputs = turn.catch(() => undefined);
       try {
@@ -1514,9 +1280,8 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
         // sent beside the input before the input itself. A round trip on that
         // channel begun once the input's answer is in comes back behind it.
         // A frame from another site tells on its own session's channel, in
-        // no order with the page's, and only a hit test of the host's own,
-        // which a turned or covered frame would defeat, could name the frame
-        // under the pointer. So a right click's release, the one answer that
+        // no order with the page's, and the browser never says which frame it
+        // gave the click. So a right click's release, the one answer that
         // reads the menu, waits for a round trip with every such frame too.
         const rightUp = input.kind === "pointer" && input.button === "right" && input.type === "up";
         if (watched) {

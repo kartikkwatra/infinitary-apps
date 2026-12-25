@@ -541,12 +541,15 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       const checked = await asked("models-check", { accountId: account.id });
       // INF-12506's finding 1: a checked answer also names when the catalog
       // Infinitary runs from was published; this account has no pi.dev
-      // overlay, so that is the date of the data Pi ships.
+      // overlay, so that is the date of the data Pi ships. INF-16348's
+      // approved plan, part 2: it also says no new models when the board
+      // marks none of Grok's as new.
       const shipped = getBuiltinModelDataGeneratedAt();
       expect(shipped).toEqual(expect.any(Number));
       expect(checked.reply.answer).toEqual({
         outcome: "checked",
         catalogAt: new Date(shipped ?? 0).toISOString(),
+        newModels: [],
       });
       expect(checked.lines).toEqual(["checked Grok work for new models: checked"]);
 
@@ -584,6 +587,41 @@ describe("the first mate's Settings actions, driven through the whole core", () 
         cannotRun: ["gpt-6.3-astra"],
         failsWithChatGpt: ["gpt-5.5"],
       });
+    } finally {
+      check.mockRestore();
+    }
+  });
+
+  // INF-16348's approved plan, part 2: the first mate's models-check carries
+  // what the row says - the Claude Code version asked as and each model the
+  // board marks new with the levels it takes, or an empty list.
+  it("answers a Claude check with the Claude Code version asked as and each new model's levels", async () => {
+    const claudeCheck: ModelCheck = {
+      outcome: "checked",
+      list: {
+        client: "claude-code",
+        clientVersion: "2.1.330",
+        newModels: [
+          { id: "claude-opus-5-6", name: "Claude Opus 5.6", slots: [] },
+          { id: "claude-sonnet-5-6", slots: ["medium", "low"] },
+        ],
+      },
+    };
+    const check = vi.spyOn(core.services, "checkModels").mockResolvedValue(claudeCheck);
+    try {
+      const checked = await asked("models-check", { accountId: "claude-max" });
+      expect(checked.reply.answer).toEqual({
+        outcome: "checked",
+        newModels: [
+          { id: "claude-opus-5-6", name: "Claude Opus 5.6", levels: [] },
+          { id: "claude-sonnet-5-6", levels: ["medium", "low"] },
+        ],
+        client: "claude-code",
+        clientVersion: "2.1.330",
+      });
+      check.mockResolvedValue({ outcome: "checked", list: { newModels: [] } });
+      const nothingNew = await asked("models-check", { accountId: "claude-max" });
+      expect(nothingNew.reply.answer).toEqual({ outcome: "checked", newModels: [] });
     } finally {
       check.mockRestore();
     }
@@ -684,7 +722,13 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       ],
     } as IntegrationsView);
     try {
-      const state = (await tool("app_state").run({})).text;
+      const index = JSON.parse((await tool("app_state").run({})).text) as {
+        areas: { area: string }[];
+      };
+      const reads = await Promise.all(
+        index.areas.map(({ area }) => tool("app_state").run({ area })),
+      );
+      const state = JSON.stringify(reads.flatMap((read) => JSON.parse(read.text)));
       // Each sentinel reached the reads app_state makes: the device and the integration are there.
       expect(forgesView).toHaveBeenCalled();
       expect(devices).toHaveBeenCalled();
@@ -1190,6 +1234,7 @@ describe("the first mate's Settings actions, driven through the whole core", () 
     deviceId: string,
     own: {
       appearance: Appearance;
+      followsCardView?: boolean;
       layout?: Layout;
       reminders?: boolean;
       typingMark?: boolean;
@@ -1203,8 +1248,9 @@ describe("the first mate's Settings actions, driven through the whole core", () 
     vi
       .spyOn(core.services.workDevices, "liveToView")
       .mockImplementation((to, channel, payload, change, one) => {
-        if (to !== deviceId || channel !== "inf:view:ask" || change !== "window-asks" || !one)
-          return false;
+        const supported =
+          change === "window-asks" || (own.followsCardView && change === "card-view-follows");
+        if (to !== deviceId || channel !== "inf:view:ask" || !supported || !one) return false;
         void answerWindowAsk(
           payload,
           deviceId,
@@ -1300,6 +1346,65 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       await core.dispatch("inf:settings:appearance:set", [was]);
       window.mockRestore();
       devices.mockRestore();
+    }
+  });
+
+  // The approved first mate switch must not report success to a window that only stores the view.
+  it("switches the named window's card view only when it follows, leaving manual moves quiet", async () => {
+    const devices = vi
+      .spyOn(core.services.computers, "list")
+      .mockReturnValue([device({ id: "studio", name: "Studio" })]);
+    const home = await appearance();
+    const original = { ...home, cardView: "stack" as const, usageUnit: "tokens" as const };
+    const theirs = { appearance: original, followsCardView: false };
+    const window = playWindow("studio", theirs);
+    const request = {
+      action: "card-view",
+      value: { view: "list" },
+      evidence: "Show my cards as a list on Studio.",
+      computer: "Studio",
+    };
+    const activity: string[] = [];
+    const detach = core.events.subscribe((channel, payload) => {
+      const event = payload as FmEvent;
+      if (channel !== "inf:event" || event.type !== "personalized") return;
+      const line = feedLineFrom(event);
+      // Czech too: the switch reached a batch without its Czech words once Czech was on main.
+      if (line)
+        activity.push(...["de", "cs"].map((tag) => inLanguage(tag, () => wordedLine(line))));
+    });
+    const before = operations().length;
+    try {
+      const refused = await tool("app_change").run(request);
+      expect(refused.text).toMatch(/Studio.*update/);
+      expect(theirs.appearance).toEqual(original);
+      expect(operations()).toHaveLength(before);
+      theirs.followsCardView = true;
+      const answer = await tool("app_change").run(request);
+      expect(JSON.parse(answer.text).current).toEqual({ view: "list" });
+      expect(theirs.appearance).toEqual({ ...original, cardView: "list" });
+      expect(await appearance()).toEqual(home);
+      const lines: { action: string; current: unknown }[] = JSON.parse(
+        (await tool("app_state").run({ area: "appearance", computer: "Studio" })).text,
+      );
+      expect(lines.find((line) => line.action === "card-view")?.current).toEqual({ view: "list" });
+      await core.dispatch("inf:settings:appearance:set", [
+        { ...home, cardView: home.cardView === "list" ? "stack" : "list" },
+      ]);
+      expect(
+        operations()
+          .slice(before)
+          .map((row) => row.title),
+      ).toEqual(["Cards shown as a list on Studio"]);
+      expect(activity).toEqual([
+        "Erster Offizier · Studio · Karten als Liste angezeigt",
+        "První důstojník · Studio · Karty zobrazené jako seznam",
+      ]);
+    } finally {
+      detach();
+      window.mockRestore();
+      devices.mockRestore();
+      await core.dispatch("inf:settings:appearance:set", [home]);
     }
   });
 

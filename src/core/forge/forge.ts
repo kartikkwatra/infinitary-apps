@@ -50,6 +50,17 @@ export type ForgeLocation = {
   dir: string;
   /** A verified fork that supplies task branches while requests target this location. */
   source?: { id: number; fullName: string };
+  /**
+   * The project's account where it lives, by the host's permanent number
+   * for it (`RepoView.forgeAccount`); absent while its host held one.
+   */
+  account?: string;
+  /**
+   * The sign-in every request goes through, by its key, for work with no
+   * project (an integration row's calls); absent, the project's account
+   * decides (`ForgeSignIns.keyServing`).
+   */
+  signIn?: string;
 };
 
 export type ForgeChange = {
@@ -123,6 +134,16 @@ export type ForgeCheck = {
    * as the host's own pipeline passes with it (`@shared/checkSnapshot`).
    */
   failureAllowed?: boolean;
+  /**
+   * A `pending` check its CI has not started: it waits in the CI's own
+   * queue, such as a GitHub run a concurrency group holds, a GitLab job
+   * `created`, `pending` or `waiting_for_resource`, or a Bitbucket pipeline
+   * with no step running (`@shared/checkSnapshot`'s `checkItemSchema`).
+   * `queuedAt` is when the CI took it (epoch ms); `startedAt` stays unset
+   * until a machine starts it.
+   */
+  queued?: true;
+  queuedAt?: number;
   /**
    * A row that sums up a whole run rather than one check of its own, such as
    * GitHub's unfinished workflow run or a GitLab pipeline beside its jobs:
@@ -247,7 +268,7 @@ export type ForgePull = {
    */
   mergeNamesNoVersion?: true;
   /**
-   * The host refused the read of the merge it took (`ForgeMergeUnconfirmed.mergeTask`)
+   * The host refused the read of the merge it took (`MergeAnswer.unconfirmed.mergeTask`)
    * in a way that may mean the merge failed or that the task is not this
    * pull request's, or no longer keeps that merge's result (`Forge.mergeTaskFailed`
    * answering null): it does not confirm either, so nothing is sent again.
@@ -278,18 +299,17 @@ export type ForgeRuleset = {
 };
 
 /**
- * A host's answer to a merge it accepted: the commit it made where it says
- * one, or `queued` when the branch's own merge queue took the change and has
- * not merged it yet.
+ * A confirmed merge may omit its commit. A queue handoff is not a merge,
+ * and an unconfirmed send may still land: neither is permission to retry.
  */
 export type MergeAnswer = {
+  unconfirmed?: { message: string; mergeTask?: string };
   sha?: string;
   /**
    * Where the branch work goes into stood before a merge that moved it
    * straight to `sha`, as a plain Git host's push, GitHub's rebase merge and
-   * GitLab's fast-forward merge do: the merge brought in every commit
-   * `git rev-list from..sha` names, which for a fast-forward or a rebase of
-   * several commits is more than `sha` alone.
+   * GitLab's fast-forward merge do. For a rebase the activity range can
+   * include adjacent pushes, so only a matching suffix extends the credit.
    */
   from?: string;
   queued?: true;
@@ -387,15 +407,21 @@ export class ForgeWriteError extends ForgeError {
 }
 
 /**
- * The host refused because the sign-in's hourly allowance is spent (a 403
- * or 429 with no calls left), with the time the host said it resets: a wait
- * on a fact the host gave, not a verdict on what was asked. Its failure
- * stays `permission`, so a write is never retried as if nothing happened;
- * a timed read waits until `resetAt` and reads again (INF-2149).
+ * The host refused a call for its rate limit: the sign-in's hourly
+ * allowance is spent (a 403 or 429 with no calls left), or GitHub's
+ * secondary limit holds it (a 403 or 429 with calls left), with the time
+ * the host said to call again: a wait on a fact the host gave, not a
+ * verdict on what was asked. The host did nothing with the call. Its
+ * failure stays `permission`, so a write is never retried as if nothing
+ * happened; a timed read sends nothing before `resetAt` (INF-2149), and
+ * one refused again waits longer each time (`hostWaitAfter`).
  */
 export class ForgeAllowanceSpent extends ForgeError {
   constructor(
-    /** When the host said the allowance comes back, in epoch milliseconds. */
+    /**
+     * When the host said to call again, in epoch milliseconds: its reset or
+     * retry-after, or a minute on when it named no time, GitHub's floor.
+     */
     readonly resetAt: number,
     message: string,
   ) {
@@ -419,6 +445,24 @@ export class ForgeBaseMoved extends ForgeError {
 }
 
 /**
+ * The host answered that a branch does not exist there (`Forge.branchHead`):
+ * the one failed read of a branch that says anything about the branch. Every
+ * other failure is about the read, so a caller never takes one as a branch
+ * that is gone (INF-17480). Its failure stays `refused`, the verdict a story
+ * whose branch is not pushed yet was always refused with.
+ */
+export class ForgeBranchMissing extends ForgeError {
+  constructor(place: string) {
+    super(
+      "refused",
+      // i18n-exempt: an error's own words, handed on to `Error` by `ForgeError`
+      `The story's branch has not been confirmed on ${place}. Push the reviewed version first.`,
+    );
+    this.name = "ForgeBranchMissing";
+  }
+}
+
+/**
  * A merge the host took and has not confirmed: on a host whose merge names
  * no version, or one whose background merge's result could not be read,
  * such as GitHub's. An outcome not yet known, never sent again by a batch.
@@ -426,18 +470,35 @@ export class ForgeBaseMoved extends ForgeError {
  * which a later read asks how it ended (`Forge.mergeTaskRefused`,
  * `Forge.mergeTaskFailed`).
  */
-export class ForgeMergeUnconfirmed extends ForgeError {
-  constructor(
-    message: string,
-    readonly mergeTask?: string,
-  ) {
-    super("transient", message);
-    this.name = "ForgeMergeUnconfirmed";
-  }
+export function unconfirmedMerge(message: string, mergeTask?: string) {
+  return { unconfirmed: { message, mergeTask } };
 }
 
 export function allowanceResetOf(caught: unknown): number | undefined {
   return caught instanceof ForgeAllowanceSpent ? caught.resetAt : undefined;
+}
+
+/**
+ * GitHub's rate-limit page: with no time named, "wait for at least one
+ * minute before retrying", and while the limit holds, "wait for an
+ * exponentially increasing amount of time between retries".
+ */
+export const HOST_WAIT_FLOOR_MS = 60_000;
+/**
+ * The longest wait a repeated refusal grows to: the hourly allowance's own
+ * window, so a host that answers again is read within the hour.
+ */
+const HOST_WAIT_CAP_MS = 60 * 60_000;
+
+/**
+ * How long a timed read waits after the host refused it for its rate
+ * limit: a minute the first time, then double the last wait while the
+ * host keeps refusing, up to an hour. The read waits until this long from
+ * now or the host's own time (`ForgeAllowanceSpent.resetAt`), whichever is
+ * later.
+ */
+export function hostWaitAfter(lastWait: number | undefined): number {
+  return lastWait === undefined ? HOST_WAIT_FLOOR_MS : Math.min(lastWait * 2, HOST_WAIT_CAP_MS);
 }
 
 /** A change's own title, without the marker a host such as GitLab keeps in a draft's title (`Draft: `). */
@@ -507,13 +568,13 @@ export interface Forge {
   readonly mergeNamesNoVersion?: true;
   /**
    * Whether the host refused the read of a merge it took and had not
-   * confirmed (`ForgeMergeUnconfirmed.mergeTask`); false while it runs or
+   * confirmed (`MergeAnswer.unconfirmed.mergeTask`); false while it runs or
    * once it merged. A refusal is not proof the merge failed.
    */
   mergeTaskRefused?(number: number, task: string): Promise<boolean>;
   /**
    * The host's own word that a merge it took and had not confirmed
-   * (`ForgeMergeUnconfirmed.mergeTask`) failed, in its words, as its merge
+   * (`MergeAnswer.unconfirmed.mergeTask`) failed, in its words, as its merge
    * would have answered had the result been read in time: nothing went in.
    * Undefined while it runs and once it merged or went into a merge queue.
    * Null once the host no longer keeps that merge's result, such as GitHub
@@ -537,6 +598,12 @@ export interface Forge {
    * for one in place of the general refusal.
    */
   readonly noRunsWords?: string;
+  /**
+   * The sign-in its requests go through now, by its key
+   * (`@shared/forgeAccounts`), or none: the project's account alone. A
+   * kept write finds its connection by it (`IntegrationConnection.forgeSignIn`).
+   */
+  signInKey?: () => string | undefined;
   /** Native evidence attachments, offered only on hosts qualified for publication. */
   readonly attachments?: ForgeAttachments;
   readonly contributions?: ForgeContributions;
@@ -571,7 +638,10 @@ export interface Forge {
    * matches too; it is the change's own title, and GitLab keeps a draft's marker before it.
    */
   updateChangeBody?(change: ForgeChange, body: string, title?: string): Promise<void>;
-  /** Read the pushed branch before opening a story-bound change. */
+  /**
+   * The pushed branch's version. A branch the host says is not there throws
+   * `ForgeBranchMissing`; any other failed read keeps its own failure.
+   */
   branchHead?(branch: string): Promise<string>;
   /**
    * The page that shows what the pushed branch adds to the branch work goes
@@ -619,7 +689,8 @@ export interface Forge {
   holdsCommit?(sha: string): Promise<boolean>;
   /**
    * Put the change in, only while its head is still `headSha`. A host that
-   * confirms the merge answers its commit; one that cannot says nothing.
+   * confirms the merge names its commit when known. A send that might
+   * still land returns `unconfirmed` with the host's reference if available.
    * `queued` is a host whose branch has a merge queue of its own taking the
    * change into it instead (docs/forge.md, "The host's merge queue"): the
    * change is not merged, and the host merges or removes it later.
@@ -679,6 +750,16 @@ export interface Forge {
    * build statuses, which another service posts.
    */
   cancelChecks?(change: ForgeChange): Promise<void>;
+  /**
+   * The project's runs a machine runs now, repository-wide, whoever started
+   * them, by id and version: GitHub's workflow runs `in_progress`, GitLab's
+   * pipelines `running`, Bitbucket's pipelines in progress among its newest.
+   * One page of the newest, which is enough to say whether any runs. The
+   * check watch and run watch read it, once a tick per project and only
+   * while a watched run waits in its CI's queue (docs/forge.md, "The check
+   * watch"). Absent on a host whose runs the app cannot list.
+   */
+  runsRunning?(): Promise<{ id: number; head: string }[]>;
   /** Close a change with a note saying where its work went. */
   closeWithNote?(change: ForgeChange, note: string): Promise<void>;
   /**

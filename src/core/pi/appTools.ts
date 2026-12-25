@@ -33,7 +33,14 @@ import type { CoreDispatch } from "../dispatcher";
 import { renderSignInRefusal, SignInRequiredError } from "../forge";
 import { DIRECTION_HEARD_FIELD_REFUSAL } from "../orchestrator/captainOverrides";
 import { boundTool, stringEnum } from "../session/tools";
-import { appReadList, type ReadHost, runAppRead, windowComputer } from "./appReads";
+import {
+  APP_READ_NAMES,
+  type AppReadName,
+  appReadList,
+  type ReadHost,
+  runAppRead,
+  windowComputer,
+} from "./appReads";
 import { listSurfaces } from "./personalizeTool";
 
 export type AppToolsDelegate = {
@@ -165,6 +172,11 @@ export async function windowOf(
     : undefined;
 }
 
+/** The value app_change was given, checked by the line's own schema. */
+function checkedValue(line: ActionLine, raw: unknown): Record<string, unknown> {
+  return parseWithZodRefusal(line.value, raw, { prefix: "value" }) as Record<string, unknown>;
+}
+
 /** Each request preserves unrelated values on the existing whole-value channels. */
 export async function actionRequest(
   dispatch: CoreDispatch,
@@ -173,10 +185,7 @@ export async function actionRequest(
   evidence?: string,
 ): Promise<unknown[]> {
   const line: ActionLine = ACTIONS[action];
-  const value = parseWithZodRefusal(line.value, raw, { prefix: "value" }) as Record<
-    string,
-    unknown
-  >;
+  const value = checkedValue(line, raw);
   let current: unknown = line.current
     ? await dispatch(line.current as CoreInvokeChannel, [])
     : null;
@@ -295,13 +304,73 @@ async function stateOf(
     .catch(() => null);
 }
 
+/**
+ * How to read on from the index, in the reader's flags: a first mate served
+ * commands passes `--area`, where the tool takes `area`.
+ */
+function stateFlag(name: string): string {
+  return seatTool("app_state") === "app_state" ? name : `--${name}`;
+}
+
+function actionIndexNext(): string {
+  return `${stateFlag("area")} <area> answers an area's actions in full, ${stateFlag("action")} <name> one action; ${stateFlag("area")} reads lists the reads.`;
+}
+
+/**
+ * Said beside a refused area or read: a first mate that guessed a name for
+ * one setting read whole areas of about 60,000 characters instead.
+ */
+function oneActionPointer(): string {
+  return `${stateFlag("action")} <name> answers one action's value format, current value and who may act.`;
+}
+
+/**
+ * A bare app_state read: the areas and their action names, never a value or
+ * schema. The full list ran to about 400,000 characters, more than a first
+ * mate conversation holds, and folded one mid-call.
+ */
+function actionIndex(): { areas: { area: string; actions: ActionName[] }[]; next: string } {
+  const areas = new Map<string, ActionName[]>();
+  for (const name of ACTION_NAMES) {
+    const area = ACTIONS[name].area;
+    areas.set(area, [...(areas.get(area) ?? []), name]);
+  }
+  return {
+    areas: [...areas].map(([area, actions]) => ({ area, actions })),
+    next: actionIndexNext(),
+  };
+}
+
 export function createAppTools(delegate: AppToolsDelegate) {
+  /** What a one-action read answers, and every area line carries too. */
+  const actionReading = async (
+    name: ActionName,
+    namedWindow?: { deviceId: string; name: string },
+    windowReads?: Map<string, Promise<unknown>>,
+  ) => {
+    const line = ACTIONS[name];
+    return {
+      action: name,
+      ...actionActors(line),
+      allowedNow:
+        line.proposes === true ||
+        isProjectChange(name) ||
+        !actionRefusal(line, { ...delegate.actor(), evidence: "permission preview" }),
+      valueSchema: line.value.toJSONSchema(),
+      // A window's own setting: app_change's computer names which window.
+      ...(line.change && isWindowChannel(line.change) ? { window: true } : {}),
+      current: actionValue(
+        name,
+        line.current ? await stateOf(delegate, line, name, namedWindow, windowReads) : null,
+      ),
+    };
+  };
   return [
     boundTool({
       name: "app_state",
       label: "App actions",
       description:
-        "App actions: schemas, current values, who may act (captainAllowed, firstmateAllowed); asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake. area reads lists reads, a runbook's crew part among them, which your runbook text leaves out. No changes.",
+        "App actions. Bare: each area's action names; area answers them in full: schemas, current values, who may act (captainAllowed, firstmateAllowed); action answers one's schema, current value and who may act; asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake. area reads lists reads, a runbook's crew part among them, which your runbook text leaves out.",
       parameters: Type.Object({
         area: Type.Optional(
           stringEnum([
@@ -315,6 +384,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
             "reads",
           ]),
         ),
+        action: Type.Optional(Type.String({ minLength: 1 })),
         read: Type.Optional(Type.String()),
         args: Type.Optional(Type.Unsafe<Record<string, unknown>>({ type: "object" })),
         computer: Type.Optional(
@@ -325,17 +395,42 @@ export function createAppTools(delegate: AppToolsDelegate) {
           }),
         ),
       }),
+      refusalHints: {
+        get area() {
+          return oneActionPointer();
+        },
+      },
       run: async (params) => {
         if (params.read !== undefined) {
           if (params.computer !== undefined)
             throw new Error(
               "Reads answer the first mate's computer; computer names a window only for a window's own setting.",
             );
+          if (!APP_READ_NAMES.includes(params.read as AppReadName))
+            return {
+              text: `${seatWords(await runAppRead(delegate.dispatch, params.read, undefined))} ${oneActionPointer()}`,
+            };
           return {
             text: await runAppRead(delegate.dispatch, params.read, params.args, delegate),
           };
         }
         if (params.area === "reads") return { text: seatWords(appReadList()) };
+        const named = params.action as string | undefined;
+        if (named !== undefined && !ACTION_NAMES.includes(named as ActionName))
+          return { text: `No such app action "${named}". ${actionIndexNext()}` };
+        if (params.area === undefined && named === undefined)
+          return { text: JSON.stringify(actionIndex()) };
+        if (named !== undefined) {
+          try {
+            const namedWindow =
+              params.computer !== undefined
+                ? await windowComputer(delegate.dispatch, params.computer as string)
+                : undefined;
+            return { text: JSON.stringify(await actionReading(named as ActionName, namedWindow)) };
+          } catch (error) {
+            return { text: seatWords(error instanceof Error ? error.message : String(error)) };
+          }
+        }
         try {
           const namedWindow =
             params.computer !== undefined
@@ -346,28 +441,13 @@ export function createAppTools(delegate: AppToolsDelegate) {
             ACTION_NAMES.filter((name) => !params.area || ACTIONS[name].area === params.area).map(
               async (name) => {
                 const line = ACTIONS[name];
+                const { action, ...reading } = await actionReading(name, namedWindow, windowReads);
                 return {
-                  action: name,
+                  action,
                   area: line.area,
                   tier: line.tier,
-                  ...actionActors(line),
-                  allowedNow:
-                    line.proposes === true ||
-                    isProjectChange(name) ||
-                    !actionRefusal(line, {
-                      ...delegate.actor(),
-                      evidence: "permission preview",
-                    }),
                   line: seatWords(line.lineOn?.(delegate.platform ?? "darwin") ?? line.line),
-                  valueSchema: line.value.toJSONSchema(),
-                  // A window's own setting: app_change's computer names which window.
-                  ...(line.change && isWindowChannel(line.change) ? { window: true } : {}),
-                  current: actionValue(
-                    name,
-                    line.current
-                      ? await stateOf(delegate, line, name, namedWindow, windowReads)
-                      : null,
-                  ),
+                  ...reading,
                 };
               },
             ),
@@ -454,7 +534,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
             }
             return { text: seatWords(`${refusal} ${line.line}`) };
           }
-          const line = ACTIONS[action];
+          const line: ActionLine = ACTIONS[action];
           if (!line.change || !line.current) return { text: seatWords(line.line) };
           // A window's request is built from one reading of its value, which
           // the change carries so the window changes only what it changes.
@@ -479,11 +559,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
                   read,
                   ...(line.sets
                     ? {
-                        sets: line.sets(
-                          parseWithZodRefusal(line.value, params.value, {
-                            prefix: "value",
-                          }) as Record<string, unknown>,
-                        ),
+                        sets: line.sets(checkedValue(line, params.value)),
                       }
                     : {}),
                 },
@@ -505,7 +581,11 @@ export function createAppTools(delegate: AppToolsDelegate) {
               ...(line.answers ? { answer: line.answers(answer) } : {}),
               ...(action === "integration-settings" && (result as IntegrationsView).refreshPending
                 ? {}
-                : { current: actionValue(action, result) }),
+                : {
+                    current: line.changedValue
+                      ? line.changedValue(result, checkedValue(line, params.value))
+                      : actionValue(action, result),
+                  }),
             }),
           };
         } catch (error) {

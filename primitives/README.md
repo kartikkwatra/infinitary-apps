@@ -63,4 +63,4 @@ The judgment and authority principles stay in [`docs/principles.md`](../docs/pri
 Every page has the same sections: intended use, when to use it and when not, owner and entry points, operations and lifecycle, authority, compositions, failure and recovery, uses, checks, and where the detail lives.
 A page describes behavior that exists now; a possible future composition is marked "Possible:".
 This folder is guidance for people and agents building Infinitary, not a runtime registry, and no prompt loads it automatically.
-Its Markdown is one sentence per line, held by `tests/reflow-docs.test.ts`.
+Its Markdown is one sentence per line, held by `tests/reflow-docs.test.ts`; `docs/README.md` says when a long line breaks.

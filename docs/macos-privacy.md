@@ -2,7 +2,7 @@
 
 macOS protects the folders where other apps keep their private data.
 When a process the app started reads one, macOS asks a person "Infinitary would like to access data from other apps."
-It names Infinitary because Infinitary started the crewmate, and the crewmate never sees the dialog: its command waits until a person answers.
+It names Infinitary because Infinitary started the crewmate, and the crewmate never sees the dialog: its command waits until a person answers or stops it.
 A crewmate's search of the whole disk or the home folder is what walks into those folders (INF-1217).
 
 ## Fewer searches
@@ -36,7 +36,17 @@ A live read needs no password on an administrator account; where it cannot start
 
 A request macOS answers at once from an earlier choice shows no dialog and records nothing.
 One search's several requests make one waiting line and one answered line.
-The words are `PRIVACY_WORDS`, owned by the watch.
+Every desktop window shows the live question on the task’s Info tab.
+**Stop the command** names the task and the watch’s current request, not a process number.
+The watch checks that the same process still belongs to the task, has the same birth stamp and still has an unanswered question, then ends it without granting access.
+This stops a command, not the task, and does not save a macOS permission decision.
+An earlier line in the record never lets a window stop a later command.
+
+In Settings → Devices, the first mate’s Mac checks Local Network access with a short Bonjour browse.
+Only a policy denial names that Mac as needing permission in System Settings → Privacy & Security → Local Network.
+For either question, a window on another Mac offers **Open Screen Sharing** for the address it paired with, never an address a page supplies.
+The first mate’s Mac must already allow Screen Sharing.
+On its own screen the person can answer macOS directly, so the window offers no button and refuses to open `vnc://` to itself.
 
 What it does not cover:
 

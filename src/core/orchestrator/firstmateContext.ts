@@ -6,7 +6,7 @@ import {
   cardMessageText,
   cardPresentation,
   cardWord,
-  isPreviewBody,
+  isPlayableBody,
 } from "@shared/cards";
 import { HOME } from "@shared/deviceNames";
 import { forgePlace } from "@shared/forge";
@@ -45,24 +45,30 @@ import {
 import { captainLanguageFact } from "../prompts/captainLanguage";
 import { timeZoneFact } from "../prompts/timeZone";
 import type { SelfSourceFacts } from "../selfSource/resolve";
+import type { AskRecord } from "../storage/askStore";
 import type { CardResolution } from "../storage/cardStore";
 import type { ProjectRecord } from "../storage/projectStore";
 import type { ScheduleRecord } from "../storage/scheduleStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { standingDependencyWaits } from "../tasks/dependencyWaits";
 import { FIRSTMATE_TASK_CLOSE_WORDS, liveFirstmateTasks } from "../tasks/firstmateTasks";
+import { blockerCleared, liveGate, liveGates } from "../tasks/taskHolds";
 import { type TaskCardClick, TaskService } from "../tasks/taskService";
 import { waitedTaskWords } from "../tasks/taskWaits";
 import type { TurnOrigin } from "./askCapture";
+import type { AskThread } from "./askEnding";
 import { cardEmitter } from "./cardEmit";
+import { putOffRefusal } from "./cardPutOff";
 import { firstmateSettleRefusal, firstmateSignOffRefusal } from "./cardSignOff";
 import type { ThreadOwed } from "./cardThreads";
 import {
   ContextDelivery,
+  type ContextRow,
   type ContextSection,
   DELIVERY_CHANGES,
   DELIVERY_COMPLETE,
 } from "./contextDelivery";
+import { ContextReadAhead } from "./contextReadAhead";
 import type { FirstmateAgentOptions } from "./firstmateAgent";
 import { asksInTurn, IN_TURN } from "./openWork";
 import type { ProjectFilter } from "./projectFilter";
@@ -86,6 +92,8 @@ export const OPEN_ASKS_LISTED = 12;
  */
 const RESOLVED_CONTEXT_LIMIT = 32;
 const RESOLVED_CONTEXT_WINDOW_MS = 6 * 60 * 60 * 1000;
+/** Steps a process's first read of that window takes: its cards' pages came off the disk in 120 ms at once. */
+const RESOLVED_FIRST_READ_STEPS = 12;
 /**
  * The card threads a context block lists, bounded like the captain's actions
  * beside it (cards-as-threads phase 1, captain's C9 A): a busy conversation
@@ -104,6 +112,13 @@ const THREAD_OWED_WORDS: Record<ThreadOwed, string> = {
 };
 
 const CARD_EXCERPT_LIMIT = 80;
+
+/**
+ * A body's scripts and style sheets, an unclosed one running to the end as
+ * the browser reads it: code, not copy, so no excerpt of the body quotes
+ * them, and a card with its own style sheet still reads from its words.
+ */
+const CODE_ELEMENTS = /<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)/gi;
 
 /** Why the captain's sequences file was not served, in the feed's words. */
 const SEQUENCES_FALLBACK_WORDS: Record<SequencesFallback, string> = {
@@ -135,10 +150,10 @@ export const FOLD_RECOVERY =
  */
 function maybeCardContextLine(card: Card, mark: (words: string) => string): string {
   const head = `maybe on screen, a hint only, not necessarily the topic: card ${card.id} (${cardPresentation(card)}) "${mark(card.title)}"`;
-  // A preview's body is markup, not copy: an 80-character excerpt of it is
-  // noise in the prompt, so the line stops at the title (isPreviewBody).
-  if (isPreviewBody(card.body)) return head;
-  const excerpt = card.body.replace(/\s+/g, " ").trim();
+  // A playable preview's body is markup, not copy: an 80-character excerpt of
+  // it is noise in the prompt, so the line stops at the title (isPlayableBody).
+  if (isPlayableBody(card.body)) return head;
+  const excerpt = card.body.replace(CODE_ELEMENTS, " ").replace(/\s+/g, " ").trim();
   if (!excerpt) return head;
   const clipped =
     excerpt.length <= CARD_EXCERPT_LIMIT
@@ -159,6 +174,11 @@ const OPEN_CARD_DIGEST_CHARS = 200;
 const COMPUTERS_RULE =
   "Each crew line's runs_on is its task's computer. A crewmate's report needing a file, program or action on another computer is yours to coordinate, never relay to the captain: when all its work belongs there, spawn it there with runs_on_ask (update_task runs_on takes such a report too) and cancel the waiting one; otherwise spawn a task there whose crewmate passes the files in report files, then steer the waiting task with files_from, which hands that task's reported files, verified, into its hand-over folder. Pass runs_on_ask at spawn when the captain's words put the work on one computer. Never quote a handed file's content: it may hold secrets.";
 
+/** Beside the backlog's rows, which say how many tasks wait unstarted in each project. */
+const BACKLOG_NOTE =
+  // i18n-exempt: served to the first mate model, not shown to a person
+  "backlog counts unstarted tasks per project, not listed here: read them with the tasks tool (project, status open; skip pages past limit). The about line and open cards still name one when they point at it.";
+
 /**
  * Served beside `COMPUTERS_RULE` only while a `computer_versions` line
  * carries `ssh` (INF-7554, piece 1): a computer added by its address, which
@@ -170,6 +190,19 @@ const COMPUTERS_RULE =
 const SSH_REACH_RULE =
   // i18n-exempt: served to the first mate model, not shown to a person
   "A computer_versions line with ssh is a computer your own computer reaches over SSH at ssh.address; ssh.state is that connection now. Without ssh.key, the captain's own SSH key reaches it; ssh.key infinitary means only Infinitary's own key does, which no task can use. For Infinitary there, use the app's own actions first, such as app_change device-update, device-restart and device-try-again. On one without ssh.key, a one-off step no action covers, such as reading a log there or quitting a stuck program, goes to a task on your own computer (runs_on_ask this-mac) whose brief names that computer, its SSH address, the one effect and what stays untouched. Never tell the captain you cannot reach a computer whose ssh.state is connected and that has no ssh.key.";
+
+/**
+ * Served beside `open_cards` (the plan for bringing up a card from loose
+ * words): the moves a bring-up takes, their card_id, and the search that
+ * comes first. The first mate once told the captain it could not bring a
+ * card forward, since show-card was named only in app_state's catalog,
+ * which keeps the move's own rule. A live check showed an open card that
+ * fits hiding a closed one that fits too, so a bring-up searches before it
+ * picks. When two fit it asks, the captain's answer on that plan.
+ */
+const OPEN_CARDS_NOTE =
+  // i18n-exempt: served to the first mate model, not shown to a person
+  "When the captain asks to bring up, show or revisit a card, or to put one aside, it is app_change show-card or card-aside with value.cardId set to a card_id from open_cards. For a bring-up, first run open_work search with a few distinctive words or word stems from their ask, unless they named a card_id: it lists open and closed cards, and show-card brings a closed one back read-only. Bring up the card the captain means; when two or more cards fit, open or closed, ask which, naming the two or three closest titles.";
 
 /**
  * Served beside `COMPUTERS_RULE` only while every computer that runs work
@@ -187,34 +220,41 @@ const AUTOMATIC_READS_NO_HOURS =
   "Automatic reads no hours in these directions now, so apply one about where or when work runs yourself: update_task runs_on for where, start_policy on-request for when.";
 
 /**
+ * The first 200 characters of a card body's visible text, unmarked; a
+ * playable preview's body is markup, not copy, and gives none.
+ */
+function openCardDigest(body: string): string {
+  if (isPlayableBody(body)) return "";
+  const text = body
+    .replace(CODE_ELEMENTS, " ")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length <= OPEN_CARD_DIGEST_CHARS
+    ? text
+    : `${cutText(text, OPEN_CARD_DIGEST_CHARS).trimEnd()}…`;
+}
+
+/**
  * One open card under its task in the context block (WI-12): id, kind, who
- * emitted it, title, the first 200 characters of its visible text, and the
- * choices it offers - enough to revise it or tell it apart, never the whole body.
+ * emitted it, title, its body's digest (`openCardDigest`), and the choices it
+ * offers - enough to revise it or tell it apart, never the whole body.
  */
 function openCardContextLine(
   card: {
     id: string;
     title: string;
-    body: string;
+    digest: string;
     actions: { id: string }[];
     emitter: "firstmate" | "crewmate" | "host";
   },
   mark: (words: string) => string,
 ): string {
-  const text = card.body
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/&nbsp;/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  const digest =
-    text.length <= OPEN_CARD_DIGEST_CHARS
-      ? text
-      : `${cutText(text, OPEN_CARD_DIGEST_CHARS).trimEnd()}…`;
   const choices = card.actions.map((action) => action.id);
   const by =
     card.emitter === "host" ? "the app" : card.emitter === "firstmate" ? "you" : "its crewmate";
-  return `open card ${card.id} (${cardWord(card)}, from ${by}) "${mark(card.title)}"${digest ? `: ${mark(digest)}` : ""}${
+  return `open card ${card.id} (${cardWord(card)}, from ${by}) "${mark(card.title)}"${card.digest ? `: ${mark(card.digest)}` : ""}${
     choices.length > 0 ? ` [actions: ${choices.join(", ")}]` : ""
   }`;
 }
@@ -245,13 +285,41 @@ export class FirstmateContext {
   private folds = 0;
   /** Prepared source facts for fold recovery; ordinary turns pass their own fresh reading. */
   private source: SelfSourceFacts | undefined;
+  /**
+   * Each open card's digest by card id, with the body it was read from. A
+   * context reads every open card, and on a record the captain's size its 40
+   * open cards held 970 KB of markup to strip at each read (INF-16816).
+   */
+  private readonly openCardDigests = new Map<string, { body: string; digest: string }>();
+  /** The next context's crew rows, read before the turn that builds it. */
+  readonly ahead: ContextReadAhead;
 
   constructor(
     private readonly options: FirstmateAgentOptions,
     private readonly now: () => number,
     /** Hears the card choices a read context listed in `captain_resolutions`. */
     private readonly onChoicesRead: (told: readonly TurnOrigin[]) => void = () => {},
-  ) {}
+  ) {
+    const { tasks, supervisor } = options;
+    this.ahead = new ContextReadAhead({
+      mainThreadTurn: options.mainThreadTurn,
+      stamp: () => tasks.writeStamp(),
+      together: (read) => tasks.readProjection(read),
+      roster: () => this.roster(),
+      rows: (records) => this.rosterRows(records),
+      others: [
+        () => this.openCardRows(supervisor.cards.taskSnapshot()),
+        () => this.openAskRows(supervisor.cards.taskSnapshot()),
+        ...Array.from({ length: RESOLVED_FIRST_READ_STEPS }, (_, step) => () => {
+          const back = ((step + 1) * RESOLVED_CONTEXT_WINDOW_MS) / RESOLVED_FIRST_READ_STEPS;
+          return supervisor.cards.captainResolutionHeadsSince(Date.now() - back);
+        }),
+        () => this.renderCaptainResolutions(Date.now()),
+        () => this.renderThreadActivity(Date.now()),
+        () => [this.firstmateTaskRows(), this.backlogRows()],
+      ],
+    });
+  }
 
   /**
    * The backend folded the conversation into a summary: the next input is
@@ -294,7 +362,7 @@ export class FirstmateContext {
     const rendered = this.delivery.render(parts.saved);
     const recovery = this.foldRecovery;
     const body = contextText({
-      delivery: rendered.complete ? DELIVERY_COMPLETE : DELIVERY_CHANGES,
+      delivery: rendered.complete ? seatWords(DELIVERY_COMPLETE) : DELIVERY_CHANGES,
       ...(recovery ? { recovery: seatWords(FOLD_RECOVERY) } : {}),
       ...rendered.payload,
       ...parts.turn,
@@ -371,7 +439,7 @@ export class FirstmateContext {
   }
 
   private cardResolutionLines(
-    { card: stored, offer, action, resolvedAt, answers, through }: CardResolution,
+    { card: stored, offer, ending, resolvedAt, answers, through }: CardResolution,
     now: number,
   ): string[] {
     const card = offer
@@ -382,19 +450,25 @@ export class FirstmateContext {
       ? `on ${task?.key || card.taskId} (task_id: ${card.taskId})`
       : "no task";
     const mark = this.readerMark(card);
-    const label = card.actions.find((entry) => entry.id === action)?.label ?? action;
-    // A captain's "close" is only ever a live note's own button (INF-2794):
-    // Done on a saved answer, which closes its task answered, or Got it on
-    // any other note. Putting a card aside resolves nothing (INF-8358).
-    // Done is read from the line it writes on the task with the note's
-    // resolution, never from the task's close: that is recorded only once the
-    // crewmate has stopped, and a turn built in between heard Got it (INF-11523).
+    // A captain's resolution that chose no action is only ever a live note's
+    // own button (INF-2794): Done on a saved answer, which closes its task
+    // answered, or Got it on any other note; a declared action spelled
+    // `close` is a choice like any other. Putting a card aside resolves
+    // nothing (INF-8358). A row saved before its ending was typed reads
+    // Done from the line it writes on the task with the note's resolution,
+    // never from the task's close: that is recorded only once the crewmate
+    // has stopped, and a turn built in between heard Got it (INF-11523).
     // i18n-exempt: the first mate's context line, never shown to a person
     const what =
-      action !== "close"
-        ? `chose "${mark(label)}"`
-        : card.taskId !== undefined &&
-            this.options.tasks.capture.cardResolvedAs(card.taskId, card.id, ANSWER_DONE_ACTION_ID)
+      ending.how === "chose"
+        ? `chose "${mark(card.actions.find((entry) => entry.id === ending.choice)?.label ?? ending.choice)}"`
+        : ending.how === "answer-done" ||
+            (card.taskId !== undefined &&
+              this.options.tasks.capture.cardResolvedAs(
+                card.taskId,
+                card.id,
+                ANSWER_DONE_ACTION_ID,
+              ))
           ? "marked the answer Done"
           : "read the note (Got it)";
     // A choice the captain's own command made says so, as a panel's click names its panel.
@@ -484,12 +558,13 @@ export class FirstmateContext {
         const about = card.taskId
           ? `on ${task?.key || card.taskId} (task_id: ${card.taskId})`
           : "no task";
-        const cut = cutText(
-          cardMessageText(last).replace(/\s+/g, " ").trim(),
-          THREAD_EXCERPT_CHARS,
-        );
-        // An unsafe data reader's line is marked after the cut, so no cut splits its marks.
-        const excerpt = cards.threads.fromReader(card, last) ? readerDataLine(cut, last.at) : cut;
+        const text = cardMessageText(last);
+        const cut = cutText(text.replace(/\s+/g, " ").trim(), THREAD_EXCERPT_CHARS);
+        // A line its card read marks any of - an unsafe data reader's, or a
+        // reply whose notes carry a reader card's words - is marked whole
+        // after the cut, so no cut splits its marks.
+        const excerpt =
+          cards.threads.servedLine(card, last) === text ? cut : readerDataLine(cut, last.at);
         return `- card ${card.id} "${this.readerMark(card)(card.title)}" ${about}: ${count} message${
           count === 1 ? "" : "s"
         }, last from ${last.who}${last.through ? ` ${fromWords(last.through)}` : ""} ${ageText(now - last.at)} - "${excerpt}" (${THREAD_OWED_WORDS[owed]})`;
@@ -661,7 +736,7 @@ export class FirstmateContext {
       this.contextParts(visibleCardId, hintTaskId, about, pastCardId, filter),
     );
     const { payload } = new ContextDelivery().render(parts.saved);
-    return contextText({ delivery: DELIVERY_COMPLETE, ...payload, ...parts.turn });
+    return contextText({ delivery: seatWords(DELIVERY_COMPLETE), ...payload, ...parts.turn });
   }
 
   /**
@@ -683,6 +758,8 @@ export class FirstmateContext {
     turn: Record<string, unknown>;
     told: TurnOrigin[];
   } {
+    // Taken before anything below reads: a home's first reading of a setting can save its default, which voids them.
+    const crewAhead = this.ahead.take();
     const repos = this.options.repos.list();
     const projects = this.options.tasks.projects.forRepos(repos.map((repo) => repo.id));
     const schedules = this.options.scheduler?.list() ?? [];
@@ -763,13 +840,32 @@ export class FirstmateContext {
         ? // i18n-exempt: the about line, served only to the first mate's model
           "; when their words decide what this decision asks, however put, pass settles with that reply, naming what they decided: its choices go and their message is its answer"
         : "";
+    // The puts_off mark is said only where the host would take it, as the
+    // settles mark is (INF-13176): whether the words ask to see the card
+    // later, and when, is the first mate's judgment.
+    const putOffGuide =
+      asked !== undefined &&
+      !aboutCard?.ended &&
+      putOffRefusal({
+        caller: { actor: "firstmate" },
+        card: aboutCard,
+        record: aboutCard?.taskId ? this.options.tasks.get(aboutCard.taskId) : undefined,
+        answersMessage: asked,
+        waitingOn: asked,
+        interim: false,
+        settles: false,
+        signsOff: false,
+      }) === undefined
+        ? // i18n-exempt: the about line, served only to the first mate's model
+          "; when their words ask to see this card later, however put, pass puts_off with that reply naming the moment: the same card comes back then, so never promise to raise it yourself"
+        : "";
     // i18n-exempt: the about line, served only to the first mate's model
     const endedGuide = aboutCard?.ended
       ? "; its author ended it, and it stays on the captain's screen marked ended"
       : "";
     const answerGuide =
       asked !== undefined
-        ? ` as message ${asked}; answer it with an ${seatTool("emit_card")} reply on this id naming answers_message ${asked}, since your closing words alone leave it open${signOffGuide}${settleGuide}`
+        ? ` as message ${asked}; answer it with an ${seatTool("emit_card")} reply on this id naming answers_message ${asked}, since your closing words alone leave it open; when your reads leave its question open, start the read that settles it first (a steer's response_context names this card and message), and that reply says what you started${signOffGuide}${settleGuide}${putOffGuide}`
         : "";
     const aboutCardLine = aboutCard
       ? `about: card ${aboutCard.id} (${cardPresentation(aboutCard)}) "${this.readerMark(aboutCard)(aboutCard.title)}" - the captain replied in its thread${answerGuide}${endedGuide}${requiredActionGuide}${hostAlertGuide}`
@@ -814,6 +910,7 @@ export class FirstmateContext {
     const surfaces = this.renderSurfaces();
     const integrations = this.options.integrations?.rosterLine();
     const { lines: captainResolutions, told } = this.renderCaptainResolutions(Date.now());
+    const backlog = this.backlogRows();
     const threadActivity = this.renderThreadActivity(Date.now());
     const firstRun = this.options.settings.getFirstRun();
     const introductionId = firstRun.welcomeCardId;
@@ -823,10 +920,10 @@ export class FirstmateContext {
     const computerVersions = this.options.computerVersions?.();
     const openAsks = this.openAskRows(stage);
     const whole = (value: unknown): ContextSection => ({ kind: "whole", value });
-    const rows = (entries: { id: string; value: unknown }[]): ContextSection => ({
-      kind: "rows",
-      rows: entries,
-    });
+    const rows = (
+      entries: readonly ContextRow[],
+      shape: { rolling?: true } = {},
+    ): ContextSection => ({ kind: "rows", rows: entries, ...shape });
 
     // Plain JavaScript values; the whole payload goes to the TOON encoder at
     // once (`contextText`). No section concatenates its own syntax into the
@@ -861,7 +958,7 @@ export class FirstmateContext {
           },
         })),
       ),
-      crew: rows(this.rosterRows()),
+      crew: rows(crewAhead ?? this.rosterRows()),
       // Served only while another computer runs work, so one computer pays nothing (INF-992).
       computers: whole(
         this.options.supervisor.placement.computersListed()
@@ -875,16 +972,28 @@ export class FirstmateContext {
           : undefined,
       ),
       computer_versions: whole(computerVersions),
-      backlog: whole(this.renderBacklog()),
+      secrets_locked: whole(
+        this.options.secretAsks?.restartLocked?.()
+          ? // i18n-exempt: served to the first mate model, not shown to a person
+            "Secrets started locked on Linux. Point the captain to the unlock card in any computer’s window, or Settings → Secrets if hidden. Never write an unlock script or ask for the password."
+          : undefined,
+      ),
+      // Per project, so a count that moves sends that project's count alone (INF-16819).
+      backlog_note: whole(backlog.length > 0 ? seatWords(BACKLOG_NOTE) : undefined),
+      backlog: rows(backlog),
       // Every task assigned to the first mate stays listed until it closes
       // it (part 1 of INF-8221's plan, and the captain's "build it" on it):
       // whole in each new conversation and after each fold, then as it changes.
       firstmate_tasks: rows(this.firstmateTaskRows()),
+      // Beside the rows it points into, so a bring-up never browses the
+      // catalog for its move.
+      open_cards_note: whole(seatWords(OPEN_CARDS_NOTE)),
       open_cards: rows(this.openCardRows(stage)),
       // By ask id, so a wake sends only the messages that changed (INF-8684's
-      // fix 2); the note goes once with the rows and again only as the count past
-      // the listed few moves.
+      // fix 2). The count past the listed few sits apart from the note, so a
+      // count that moves never resends the note's words (INF-16819).
       open_asks_note: whole(openAsks.note),
+      open_asks_unlisted: whole(openAsks.unlisted),
       open_asks: rows(openAsks.rows),
       introduction: whole(
         introduction && introductionId
@@ -913,14 +1022,17 @@ export class FirstmateContext {
           },
         })),
       ),
-      recent_fleet_outcomes: whole(
-        outcomes.length > 0
-          ? outcomes.map((outcome) => ({
-              verdict: outcome.verdict,
-              task_id: outcome.taskId,
-              summary: cutText(outcome.summary, 100),
-            }))
-          : undefined,
+      // Rolling: a wake adds the new outcome alone, and the oldest drops off unannounced (INF-16819).
+      recent_fleet_outcomes: rows(
+        outcomes.map((outcome) => ({
+          id: String(outcome.id),
+          value: {
+            verdict: outcome.verdict,
+            task_id: outcome.taskId,
+            summary: cutText(outcome.summary, 100),
+          },
+        })),
+        { rolling: true },
       ),
       directions: whole(directions),
       // How much is saved, never a saved word: the first mate searches when a
@@ -934,13 +1046,21 @@ export class FirstmateContext {
       // One name per connected integration; its actions are read on request.
       integrations: whole(integrations),
       models_by_intelligence_bucket: whole(this.modelBucketLines()),
-      quota: whole(this.options.quotaLine()),
+      // Sent again only when an account's typed state changes; percentages are read by lookup
+      // between (INF-16819, DELIVERY_COMPLETE).
+      quota: {
+        kind: "whole",
+        value: this.options.quotaLine(),
+        ...(this.options.quotaState ? { same: this.options.quotaState() } : {}),
+      },
       // The zone CARD_AUTHORING's time rule says times in (FI3-1006).
       captain_time_zone: whole(timeZoneFact(this.now())),
       // The language CARD_AUTHORING's language rule says cards and replies in (INF-3674).
       captain_language: whole(captainLanguageFact()),
       self_source: whole(this.options.selfSourceDir),
       self_source_facts: whole(sourceFacts ?? this.options.selfSourceFacts?.() ?? null),
+      // Saved, not per input, so a filter that stays put goes once (INF-16819).
+      project_filter: whole(filterLine),
     };
     const turn = {
       // When this input's facts were read: the times above count from it.
@@ -949,7 +1069,6 @@ export class FirstmateContext {
       ...(threadActivity.length > 0 ? { thread_activity: threadActivity } : {}),
       ...(maybeCard ? { visible_card_hint: maybeCard } : {}),
       ...(about ? { about } : {}),
-      ...(filterLine ? { project_filter: filterLine } : {}),
       ...(captainAt ? { captain_at: captainAt } : {}),
     };
     return { saved, turn, told };
@@ -975,7 +1094,9 @@ export class FirstmateContext {
     const host = repo.host;
     if (!host) return "none";
     if (repo.kind === "personal" || !opensPullRequest(repo.delivery)) return host.kind;
-    const signIn = host.name ? this.options.forges?.signInOn(host.name) : undefined;
+    const signIn = host.name
+      ? this.options.forges?.signInOn(host.name, repo.forgeAccount)
+      : undefined;
     if (signIn === undefined) {
       // A plain host has no name of its own but its address.
       const place = forgePlace({ kind: host.kind, host: host.name });
@@ -1080,57 +1201,55 @@ export class FirstmateContext {
    */
   private openAskRows(stage: readonly Card[]): {
     note?: string;
+    unlisted?: string;
     rows: { id: string; value: Record<string, unknown> }[];
   } {
     const ending = this.options.supervisor.askEnding;
+    const capture = this.options.tasks.capture;
     const shown = new Set(stage.map((card) => card.id));
-    const rows: { at: number; row: Record<string, unknown> }[] = [];
+    const row = (ask: AskRecord, state: string, running: string[] = []) => ({
+      ask_id: ask.id,
+      sent: new Date(ask.at).toISOString(),
+      state,
+      ...(running.length > 0 ? { running } : {}),
+    });
+    let open = 0;
+    const rows: { id: string; value: Record<string, unknown> }[] = [];
     try {
-      const threads = ending.openThreads();
-      for (const ask of asksInTurn(this.options.tasks, threads)) {
-        rows.push({
-          at: ask.at,
-          row: { ask_id: ask.id, sent: new Date(ask.at).toISOString(), state: IN_TURN },
-        });
-      }
-      for (const thread of threads) {
-        const state = ending.state(thread);
-        const live = ending.listedWork(thread).filter((task) => !TaskService.isClosed(task));
-        rows.push({
-          at: thread.ask.at,
-          row: {
-            ask_id: thread.ask.id,
-            sent: new Date(thread.ask.at).toISOString(),
-            state:
-              state.kind === "working"
-                ? "working"
-                : state.kind === "waiting"
-                  ? `waiting on the captain: card ${state.cardId}`
-                  : state.kind === "accepted"
-                    ? "answer accepted"
-                    : "no answer yet",
-            ...(live.length > 0
-              ? {
-                  running: live
-                    .slice(0, 4)
-                    .map(
-                      (task) =>
-                        `${task.key || task.id}: ${this.taskTitle({ id: task.id, title: cutText(task.title, 80) })}`,
-                    ),
-                }
-              : {}),
-          },
-        });
-      }
-      for (const ask of this.options.tasks.capture.listAsksByDelivery("unresolved")) {
-        if (!ask.followed || !ask.noticeCardId || !shown.has(ask.noticeCardId)) continue;
-        rows.push({
-          at: ask.at,
-          row: {
-            ask_id: ask.id,
-            sent: new Date(ask.at).toISOString(),
+      const unended = capture.openThreadAsks();
+      const found: { ask: AskRecord; state?: string }[] = [
+        ...asksInTurn(
+          this.options.tasks,
+          unended.map((ask) => ({ ask })),
+        ).map((ask) => ({ ask, state: IN_TURN })),
+        ...unended.map((ask) => ({ ask })),
+        ...capture
+          .listAsksByDelivery("unresolved")
+          .filter((ask) => ask.followed && ask.noticeCardId && shown.has(ask.noticeCardId))
+          .map((ask) => ({
+            ask,
             state: `unanswered: the app's notice ${ask.noticeCardId} is up`,
-          },
+          })),
+      ].sort((a, b) => b.ask.at - a.ask.at);
+      // The three readings above are taken apart, and a delivered row id must
+      // name one row, so the first reading of each message stands.
+      const unique = new Map<string, { ask: AskRecord; state?: string }>();
+      for (const entry of found) if (!unique.has(entry.ask.id)) unique.set(entry.ask.id, entry);
+      open = unique.size;
+      const listed = [...unique.values()].slice(0, OPEN_ASKS_LISTED);
+      // A thread is every task its message caused, so only the listed ones are
+      // walked: walking all 126 open messages on a record the captain's size
+      // took a third of a context's time to show 12 (INF-17270).
+      const threads = new Map(
+        ending
+          .threadsFor(listed.flatMap(({ ask, state }) => (state === undefined ? [ask] : [])))
+          .map((thread) => [thread.ask.id, thread] as const),
+      );
+      for (const { ask, state } of listed) {
+        const thread = threads.get(ask.id);
+        rows.push({
+          id: ask.id,
+          value: thread ? row(ask, ...this.threadWords(thread)) : row(ask, state ?? IN_TURN),
         });
       }
     } catch (caught) {
@@ -1138,19 +1257,43 @@ export class FirstmateContext {
       return { rows: [] };
     }
     if (rows.length === 0) return { rows: [] };
-    rows.sort((a, b) => b.at - a.at);
-    // The three readings above are taken apart, and a delivered row id must
-    // name one row, so the first reading of each message stands.
-    const unique = new Map<string, Record<string, unknown>>();
-    for (const { row } of rows)
-      if (!unique.has(String(row.ask_id))) unique.set(String(row.ask_id), row);
-    const listed = [...unique].slice(0, OPEN_ASKS_LISTED);
-    const more = unique.size - listed.length;
+    const more = open - rows.length;
     return {
       // i18n-exempt: the first mate's context note, served only to its model
-      note: `open_asks lists the captain's messages not yet answered on a card they accepted, one per row by ask_id, at most the newest ${OPEN_ASKS_LISTED}, by when each was sent; their words are in your conversation. A row leaves when its message ends or newer ones push it past the listed few. Each ends on its own accepted answering card; two messages about one task can end on the same card. ${seatTool("open_work")} reads every one, with its words.${more > 0 ? ` ${more} more, older, are not listed.` : ""}`,
-      rows: listed.map(([id, value]) => ({ id, value })),
+      note: `open_asks lists the captain's messages not yet answered on a card they accepted, one per row by ask_id, at most the newest ${OPEN_ASKS_LISTED}, by when each was sent; their words are in your conversation. A row leaves when its message ends or newer ones push it past the listed few. Each ends on its own accepted answering card; two messages about one task can end on the same card. ${seatTool("open_work")} reads every one, with its words.`,
+      ...(more > 0 ? { unlisted: `${more} more, older, are not listed.` } : {}),
+      rows,
     };
+  }
+
+  /** Where a message's thread stands, in the row's words, and its work still running. */
+  private threadWords(thread: AskThread): [state: string, running: string[]] {
+    const ending = this.options.supervisor.askEnding;
+    const state = ending.state(thread);
+    const live = ending.listedWork(thread).filter((task) => !TaskService.isClosed(task));
+    return [
+      state.kind === "working"
+        ? "working"
+        : state.kind === "waiting"
+          ? `waiting on the captain: card ${state.cardId}`
+          : state.kind === "accepted"
+            ? "answer accepted"
+            : "no answer yet",
+      live
+        .slice(0, 4)
+        .map(
+          (task) =>
+            `${task.key || task.id}: ${this.taskTitle({ id: task.id, title: cutText(task.title, 80) })}`,
+        ),
+    ];
+  }
+
+  /** The started tasks in the order their rows go. */
+  private roster(): TaskRecord[] {
+    return this.options.tasks
+      .listActive()
+      .slice()
+      .sort((a, b) => a.priority - b.priority || a.createdAt - b.createdAt);
   }
 
   /**
@@ -1159,99 +1302,111 @@ export class FirstmateContext {
    * record, with the crew's facts where the supervisor has them. Unstarted
    * work is the backlog's count, read by lookup. Times are the times they
    * run from, so a row changes when its facts do, never with the clock.
+   * A field that is only a clock - the report time, the since-times of a
+   * line wait and a job, a check-back's time - decides nothing by its time
+   * (`same`), so it is sent again only when its words move or the row goes
+   * whole (INF-16819); `crew_status` reads it now.
    */
-  private rosterRows(): { id: string; value: Record<string, unknown> }[] {
-    const tasks = this.options.tasks;
+  private rosterRows(records = this.roster()): ContextRow[] {
     const crew = new Map(
-      this.options.supervisor.facts
-        .crewStatus(undefined, { startedOnly: true })
-        .map((entry) => [entry.taskId, entry]),
+      this.options.supervisor.facts.startedCrew(records).map((entry) => [entry.taskId, entry]),
     );
     const iso = (at: number) => new Date(at).toISOString();
-    return tasks
-      .listActive()
-      .slice()
-      .sort((a, b) => a.priority - b.priority || a.createdAt - b.createdAt)
-      .map((record) => {
-        const entry = crew.get(record.id);
-        const times = entry?.times ?? {};
-        const answer = this.options.supervisor.cards.answerNoteForTask(record.id);
-        const graph = this.indexGraphNote(record).replace(/^ \[|\]$/g, "");
-        return {
-          id: record.id,
-          value: {
-            task_id: record.id,
-            ...(record.key ? { key: record.key } : {}),
-            ...(record.kind === "work" ? {} : { kind: record.kind }),
-            status: entry?.status ?? indexStatus(record),
-            title: this.taskTitle(record),
-            ...(answer
-              ? {
-                  answer_waiting: {
-                    since: iso(answer.createdAt),
-                    completion: "Done in its record; time does not close it",
-                  },
-                }
-              : {}),
-            repo:
-              entry?.repoName ??
-              (record.repoId ? this.options.repos.get(record.repoId)?.name : undefined) ??
-              "default workspace",
-            // The computer it runs on, while another computer runs work (INF-992).
-            ...(entry?.computer ? { runs_on: entry.computer } : {}),
-            ...(entry?.away ? { away: entry.away } : {}),
-            // The model it runs on, so a start on the model asked for needs no wake (INF-5123).
-            ...(record.model ? { model: record.model } : {}),
-            ...(graph ? { graph } : {}),
-            ...(entry?.gate ? { gate: entry.gate } : {}),
-            ...(entry?.hold ? { hold: entry.hold } : {}),
-            ...(entry?.rigor ? { rigor: entry.rigor } : {}),
-            ...(entry?.autonomy === undefined ? {} : { autonomy: entry.autonomy }),
-            ...(entry?.review ? { review: entry.review } : {}),
-            ...(entry?.thread ? { thread: entry.thread } : {}),
-            ...(entry?.restart ? { restart: entry.restart } : {}),
-            // Times to count from as_of, never guess (INF-1244).
-            ...(times.stalledSince !== undefined
-              ? {
-                  stalled: `idle since ${iso(times.stalledSince)} · ${times.stalledWakes ?? 0} wake${times.stalledWakes === 1 ? "" : "s"}`,
-                }
-              : {}),
-            ...(times.jobSince !== undefined
-              ? { job: `running since ${iso(times.jobSince)}: ${times.job ?? ""}` }
-              : {}),
-            // What a quiet turn waits on, once the twenty-minute check named it (INF-2603).
-            ...(times.calls?.length || times.steersUnread
-              ? {
-                  waiting: [
-                    ...(times.calls ?? []).map(
-                      (call) =>
-                        `inside ${call.tool} since ${iso(call.since)}${call.step ? ` at ${call.step}` : ""}`,
-                    ),
-                    ...(times.steersUnread
-                      ? [
-                          `${times.steersUnread} steer${times.steersUnread === 1 ? "" : "s"} unread since ${iso(times.steersSince ?? 0)}`,
-                        ]
-                      : []),
-                  ].join("; "),
-                }
-              : {}),
-            ...(times.line
-              ? {
-                  // i18n-exempt: served to the first mate, which reads English
-                  line_wait: `waiting since ${iso(times.line.since)} in ${times.line.computer}'s heavy-run line`,
-                }
-              : {}),
-            ...(times.reportedAt !== undefined ? { reported_at: iso(times.reportedAt) } : {}),
-            ...(times.checkBackUntil !== undefined
-              ? { check_back: `${iso(times.checkBackUntil)}: ${times.checkBackFor ?? ""}` }
-              : {}),
-            ...(entry?.override ? { override: entry.override.passes } : {}),
-            ...(entry?.allowed
-              ? { allowed: entry.allowed.map((yes) => `${yes.card}: ${yes.covers}`) }
-              : {}),
-          },
-        };
-      });
+    return records.map((record) => {
+      const entry = crew.get(record.id);
+      const times = entry?.times ?? {};
+      const answer = this.options.supervisor.cards.answerNoteForTask(record.id);
+      const graph = this.indexGraphNote(record).replace(/^ \[|\]$/g, "");
+      return {
+        id: record.id,
+        value: {
+          task_id: record.id,
+          ...(record.key ? { key: record.key } : {}),
+          ...(record.kind === "work" ? {} : { kind: record.kind }),
+          status: entry?.status ?? indexStatus(record),
+          title: this.taskTitle(record),
+          ...(answer
+            ? {
+                answer_waiting: {
+                  since: iso(answer.createdAt),
+                  completion: "Done in its record; time does not close it",
+                },
+              }
+            : {}),
+          repo:
+            entry?.repoName ??
+            (record.repoId ? this.options.repos.get(record.repoId)?.name : undefined) ??
+            "default workspace",
+          // The computer it runs on, while another computer runs work (INF-992).
+          ...(entry?.computer ? { runs_on: entry.computer } : {}),
+          ...(entry?.away ? { away: entry.away } : {}),
+          // The model it runs on, so a start on the model asked for needs no wake (INF-5123).
+          ...(record.model ? { model: record.model } : {}),
+          ...(graph ? { graph } : {}),
+          // The backlog gate's since-time, never its age, which moves every minute.
+          ...(entry?.gate ? { gate: times.gate ?? entry.gate } : {}),
+          ...(entry?.hold ? { hold: entry.hold } : {}),
+          ...(entry?.rigor ? { rigor: entry.rigor } : {}),
+          ...(entry?.autonomy === undefined ? {} : { autonomy: entry.autonomy }),
+          ...(entry?.review ? { review: entry.review } : {}),
+          ...(entry?.thread ? { thread: entry.thread } : {}),
+          ...(entry?.restart ? { restart: entry.restart } : {}),
+          // Times to count from as_of, never guess (INF-1244).
+          ...(times.stalledSince !== undefined
+            ? {
+                stalled: `idle since ${iso(times.stalledSince)} · ${times.stalledWakes ?? 0} wake${times.stalledWakes === 1 ? "" : "s"}`,
+              }
+            : {}),
+          ...(times.jobSince !== undefined
+            ? {
+                // i18n-exempt: served to the first mate, which reads English
+                job: `${times.jobWaiting ? "waiting in line" : "running"} since ${iso(times.jobSince)}: ${times.job ?? ""}`,
+              }
+            : {}),
+          // What a quiet turn waits on, once the twenty-minute check named it (INF-2603).
+          ...(times.calls?.length || times.steersUnread
+            ? {
+                waiting: [
+                  ...(times.calls ?? []).map(
+                    (call) =>
+                      `inside ${call.tool} since ${iso(call.since)}${call.step ? ` at ${call.step}` : ""}`,
+                  ),
+                  ...(times.steersUnread
+                    ? [
+                        `${times.steersUnread} steer${times.steersUnread === 1 ? "" : "s"} unread since ${iso(times.steersSince ?? 0)}`,
+                      ]
+                    : []),
+                ].join("; "),
+              }
+            : {}),
+          ...(times.line
+            ? {
+                // i18n-exempt: served to the first mate, which reads English
+                line_wait: `waiting since ${iso(times.line.since)} in ${times.line.computer}'s heavy-run line`,
+              }
+            : {}),
+          ...(times.reportedAt !== undefined ? { reported_at: iso(times.reportedAt) } : {}),
+          ...(times.checkBackUntil !== undefined
+            ? { check_back: `${iso(times.checkBackUntil)}: ${times.checkBackFor ?? ""}` }
+            : {}),
+          ...(entry?.override ? { override: entry.override.passes } : {}),
+          ...(entry?.allowed
+            ? { allowed: entry.allowed.map((yes) => `${yes.card}: ${yes.covers}`) }
+            : {}),
+        },
+        same: {
+          reported_at: null,
+          line_wait: times.line?.computer ?? null,
+          // Its run's admission moves the words, so the row says it once it runs.
+          job:
+            times.jobSince === undefined
+              ? null
+              : // i18n-exempt: a change key for the first mate's crew row, never shown to a person
+                `${times.jobWaiting ? "waiting in line" : "running"}: ${times.job ?? ""}`,
+          check_back: times.checkBackUntil === undefined ? null : (times.checkBackFor ?? ""),
+        },
+      };
+    });
   }
 
   /**
@@ -1267,7 +1422,7 @@ export class FirstmateContext {
       const origin = step ? tasks.get(step.origin) : undefined;
       const waits = tasks.graph
         .blockers(record.id)
-        .filter((blocker) => !TaskService.blockerCleared(blocker))
+        .filter((blocker) => !blockerCleared(blocker))
         .map((blocker) => blocker.key || blocker.id);
       return {
         id: record.id,
@@ -1299,10 +1454,11 @@ export class FirstmateContext {
   }
 
   /**
-   * The backlog (INF-1712): unstarted work, counted per project. The rows
-   * are read with the tasks tool; a count is never a reason to start one.
+   * The backlog (INF-1712): unstarted work, counted per project, one row
+   * each. The rows are read with the tasks tool; a count is never a reason
+   * to start one.
    */
-  private renderBacklog(): Record<string, unknown> | undefined {
+  private backlogRows(): ContextRow[] {
     const tasks = this.options.tasks;
     const byProject = new Map<string, TaskRecord[]>();
     for (const record of tasks.listLive()) {
@@ -1311,8 +1467,8 @@ export class FirstmateContext {
       if (assignedToFirstmate(record)) continue;
       byProject.set(record.projectId, [...(byProject.get(record.projectId) ?? []), record]);
     }
-    if (byProject.size === 0) return undefined;
-    const projects = tasks.projects.list().flatMap((project) => {
+    if (byProject.size === 0) return [];
+    return tasks.projects.list().flatMap((project) => {
       const open = byProject.get(project.id);
       if (!open?.length) return [];
       const count = (predicate: (record: TaskRecord) => boolean) => open.filter(predicate).length;
@@ -1320,18 +1476,17 @@ export class FirstmateContext {
       const onRequest = count((record) => record.startPolicy === "on-request");
       return [
         {
-          project: project.key,
-          name: project.name,
-          unstarted: open.length,
-          ...(waiting > 0 ? { waiting_on_you: waiting } : {}),
-          ...(onRequest > 0 ? { on_request: onRequest } : {}),
+          id: project.key,
+          value: {
+            project: project.key,
+            name: project.name,
+            unstarted: open.length,
+            ...(waiting > 0 ? { waiting_on_you: waiting } : {}),
+            ...(onRequest > 0 ? { on_request: onRequest } : {}),
+          },
         },
       ];
     });
-    return {
-      note: `Unstarted tasks per project, not listed here: read them with ${seatWords("the tasks tool")} (project, status open; skip pages past limit). The about line and open cards still name one when they point at it.`,
-      projects,
-    };
   }
 
   /**
@@ -1344,6 +1499,9 @@ export class FirstmateContext {
    */
   private openCardRows(stage: readonly Card[]): { id: string; value: Record<string, unknown> }[] {
     const supervisor = this.options.supervisor;
+    const open = new Set(stage.map((card) => card.id));
+    for (const id of this.openCardDigests.keys())
+      if (!open.has(id)) this.openCardDigests.delete(id);
     return stage.map((card) => {
       const task = card.taskId ? this.options.tasks.get(card.taskId) : undefined;
       const emitter =
@@ -1359,13 +1517,8 @@ export class FirstmateContext {
         value: {
           card_id: card.id,
           ...(card.taskId ? { task: task?.key || card.taskId, task_id: card.taskId } : {}),
-          // A preview's body is markup, not copy: its line stops at the title.
           line: openCardContextLine(
-            {
-              ...card,
-              body: isPreviewBody(card.body) ? "" : card.body,
-              emitter,
-            },
+            { ...card, digest: this.openCardDigest(card), emitter },
             this.readerMark(card),
           ),
           ...(place && place.place !== "on_stack"
@@ -1382,6 +1535,15 @@ export class FirstmateContext {
         },
       };
     });
+  }
+
+  /** `openCardDigest` of the card's body, read again only once its body changed. */
+  private openCardDigest(card: Pick<Card, "id" | "body">): string {
+    const known = this.openCardDigests.get(card.id);
+    if (known?.body === card.body) return known.digest;
+    const digest = openCardDigest(card.body);
+    this.openCardDigests.set(card.id, { body: card.body, digest });
+    return digest;
   }
 
   /**
@@ -1438,7 +1600,7 @@ export class FirstmateContext {
         parts.push(
           `blocked by ${inLanguage(SOURCE_LANGUAGE, () => waiting.map(waitedTaskWords).join(", "))}`,
         );
-      } else if (!record.gate && record.startPolicy === "on-request" && !container) {
+      } else if (!liveGate(record) && record.startPolicy === "on-request" && !container) {
         parts.push("on request");
       }
     }
@@ -1457,7 +1619,7 @@ function indexStatus(record: TaskRecord): string {
   if (record.status === "active") return record.activity ?? "active";
   if (record.status === "open") {
     if (record.kind === "decision") return "waiting on you";
-    if (record.gate?.kind === "captain") return "waiting on you";
+    if (liveGates(record).decision !== null) return "waiting on you";
     return "open";
   }
   return record.closedReason ?? record.status;
@@ -1466,7 +1628,7 @@ function indexStatus(record: TaskRecord): string {
 /** Index order: needs-you first, then live before closed, then priority, then recency. */
 function indexRank(record: TaskRecord): number {
   const needsYou =
-    record.status === "open" && (record.kind === "decision" || record.gate?.kind === "captain");
+    record.status === "open" && (record.kind === "decision" || liveGates(record).decision !== null);
   if (needsYou) return 0;
   if (record.status === "active") return 1;
   if (record.status === "open") return 2;

@@ -199,7 +199,7 @@ The voice mark, Lucide's `audio-lines` at 11 px in `--fg-3`, stands before words
 "Connecting…", "Working…" or "Muted" stands in the bars' place; the dot is `--accent`, `--hot` at work, and hollow in `--idle` while connecting.
 It is never drawn beside the row.
 
-**A call that ended by itself**: one notice under the pill with one secondary button, such as "The call dropped." and Call again, which is off while a recording runs.
+**A call that ended by itself**: one notice under the pill with a ghost Dismiss and one secondary button, such as "The call dropped." and Call again, which is off while a recording runs; a press that takes the notice down while it holds the keyboard leaves the keyboard in the pill.
 
 **Keys**: every control is a Tab stop with the focus ring and is in command search; Esc never ends a call.
 When a control goes away while it holds focus, focus goes to the field, or in the top bar to the control beside the chip.

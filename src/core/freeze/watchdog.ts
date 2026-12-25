@@ -1,6 +1,8 @@
 import { Worker } from "node:worker_threads";
 import { settingFrom } from "@shared/envSettings";
 import { isAlphaVersion } from "@shared/semver";
+import { NATIVE_SAMPLER_SOURCE } from "./nativeSample";
+import { RECORD_FILE_SOURCE } from "./recordFile";
 
 /**
  * The freeze recorder's watchdog (docs/freeze-recorder.md), kept apart from
@@ -17,6 +19,13 @@ const LATE_NAMES_MS = 1_000;
  * starts one short sysctl on the watchdog's thread, never the main one.
  */
 const SYSTEM_READING_MS = 5_000;
+/**
+ * How long a stall lasts with no JavaScript frame read before the main
+ * thread's native stack is sampled. The stacks are all taken one and a half to
+ * three seconds later, and several of the long waits INF-17252 counted ended
+ * within three to four, so a later start would miss them.
+ */
+const NATIVE_SAMPLE_AFTER_MS = 1_000;
 /**
  * How long arming waits for the watchdog to start and connect to the main
  * thread. A physical bound, not a judgment: armed before the app's code
@@ -73,18 +82,25 @@ export function isFreezeRecorderEnabled(build: {
  * time the computer slept, seen as its wall clock running on past the
  * monotonic one, which stops in sleep, and the newest reading of the whole
  * computer's memory pressure and swap, read here every few seconds and again
- * as each stall begins. A watchdog look that came the line or more past its
- * due time, its own work aside, means the whole process or computer paused,
- * such as for sleep, and the main thread's silence until then is no freeze.
+ * as each stall begins. A stall that goes on for seconds with no JavaScript
+ * frame read is a wait or a call outside JavaScript, so on macOS a thread of
+ * its own then samples the main thread's native stack (./nativeSample.ts), and
+ * the watchdog puts it on the stall's own line whichever of the two ends
+ * first. It is not the watchdog's work: whatever holds the main thread, such
+ * as a stuck disk, can hold the watchdog's own write of the record too. A
+ * watchdog look that came the line or more past its due time, its own work
+ * aside, means the whole process or computer paused, such as for sleep, and
+ * the main thread's silence until then is no freeze.
  */
-const WATCHDOG_SOURCE = String.raw`
-const { parentPort, workerData } = require("node:worker_threads");
+export const WATCHDOG_SOURCE = String.raw`
+const { parentPort, Worker, workerData } = require("node:worker_threads");
 const inspector = require("node:inspector");
 const fs = require("node:fs");
 const os = require("node:os");
 const { randomUUID } = require("node:crypto");
 const { execFile } = require("node:child_process");
-const { lateMs, systemMs, armed } = workerData;
+const { lateMs, systemMs, nativeAfterMs, samplerSource, armed } = workerData;
+${RECORD_FILE_SOURCE}
 
 // Milliseconds on the process's monotonic clock, which every thread reads
 // alike and which stops while the computer sleeps. The main thread stamps
@@ -146,9 +162,9 @@ let beatHeard = false;
 let fastestProbe = null;
 let windowState = null;
 // The minute pass's step running and the steps whose work is unsettled, as
-// the main thread last said (./passSteps.ts), and its pass record.
+// the main thread last said (./passSteps.ts), and what adds to its pass record.
 let stepMark = null;
-let passLines = null;
+let appendPass = null;
 let passWriting = Promise.resolve();
 let tickAt = monoNow();
 let tickWall = Date.now();
@@ -157,6 +173,11 @@ let tickWall = Date.now();
 let lastSleep = null;
 let stall = null;
 let capturing = null;
+// The native samples asked for and the lines of the stalls long enough for
+// one, by the heartbeat the stall followed. A sample and its stall's end reach
+// this thread in either order, so each waits here for the other.
+const SAMPLES_KEPT = 20;
+const samples = new Map();
 // The whole computer's memory state, newest first read (./systemMemory.ts).
 let systemMemory = null;
 let systemReading = false;
@@ -177,13 +198,15 @@ let pausedAt = 0;
 const cpuOf = (usage) => usage.user + usage.system;
 
 // Where the main thread keeps its newest heartbeat's readings in the memory
-// the two threads share (./freezeRecorder.ts).
-const BEAT_SLOT = { at: 0, probeNs: 1, fastestNs: 2 };
+// the threads share (./freezeRecorder.ts). The last slot is the watchdog's to
+// write: the newest heartbeat whose silence has a call path read, which needs
+// no native sample.
+const BEAT_SLOT = { at: 0, probeNs: 1, fastestNs: 2, pathRead: 3 };
 const beatSlot = (slot) => Atomics.load(record.beatClock, slot);
 
 // The newest heartbeat's stamp, read from the memory the main thread writes
 // it to, so a heartbeat it posted no message for counts.
-const heard = () => msOf(beatSlot(BEAT_SLOT.at));
+const heard = () => beatSlot(BEAT_SLOT.at);
 
 // The wall time of a stamp, for labels only.
 const wallAt = (stamp) => new Date(Date.now() - (monoNow() - stamp)).toISOString();
@@ -377,6 +400,7 @@ function readScheduling() {
 // What the main thread's heartbeats said about the windows and its speed
 // just before a stall, and the speed in the heartbeat that ended it.
 function noteContext(line, target) {
+  noteSample(line, samples.get(target.beat));
   if (target.window) line.window = target.window;
   if (target.step) line.step = { ...target.step };
   if (target.ran && target.ran.length) {
@@ -453,33 +477,19 @@ function persist(line) {
       ids = ids.slice(-record.maxLines);
     }
     try {
-      fs.writeFileSync(record.path + ".next", lines.join("\n") + "\n", { mode: 0o600 });
-      fs.renameSync(record.path + ".next", record.path);
+      replaceRecord(record.path, lines);
     } catch {}
   });
 }
 
-// The pass record is written off this thread's timer, in turn, so a large
-// file never holds the watch long enough to look like the computer slept.
+// The pass record is written off this thread's timer, in turn, so trimming a
+// large file never holds the watch long enough to look like the computer slept.
 function writePass(pass) {
   const line = { at: pass.at, steps: pass.steps };
   if (pass.tallied && pass.tallied.length) line.tallied = pass.tallied;
   if (record.build) line.build = record.build;
-  passWriting = passWriting.then(async () => {
-    if (passLines === null) {
-      try {
-        passLines = (await fs.promises.readFile(record.passPath, "utf8")).split("\n").filter(Boolean);
-      } catch {
-        passLines = [];
-      }
-    }
-    passLines.push(JSON.stringify(line));
-    passLines = passLines.slice(-record.passMaxLines);
-    try {
-      await fs.promises.writeFile(record.passPath + ".next", passLines.join("\n") + "\n", { mode: 0o600 });
-      await fs.promises.rename(record.passPath + ".next", record.passPath);
-    } catch {}
-  });
+  appendPass ??= appendingTo(record.passPath, record.passMaxLines);
+  passWriting = passWriting.then(() => appendPass(JSON.stringify(line)));
 }
 
 function write(done) {
@@ -501,6 +511,7 @@ function write(done) {
   if (done.capturedAt !== undefined) line.capturedAt = new Date(done.capturedAt).toISOString();
   if (uncertain) line.uncertain = uncertain;
   noteContext(line, done);
+  if (done.endedAt - msOf(done.beat) >= nativeAfterMs) sampleOf(done.beat).line = line;
   persist(line);
   parentPort.postMessage(line);
 }
@@ -533,9 +544,59 @@ function capture(target) {
     target.capturedAt = Date.now();
     target.frames = read.frames;
     target.readAt = msOf(BigInt(read.at));
+    if (read.frames.length) Atomics.store(record.beatClock, BEAT_SLOT.pathRead, target.beat);
     if (target.endedAt === undefined) persistStarted(target);
     else write(target);
   });
+}
+
+function sampleOf(beat) {
+  let sample = samples.get(beat);
+  if (!sample) {
+    sample = {};
+    samples.set(beat, sample);
+    if (samples.size > SAMPLES_KEPT) samples.delete(samples.keys().next().value);
+  }
+  return sample;
+}
+
+function noteSample(line, sample) {
+  if (!sample || sample.requestedAt === undefined) return;
+  line.nativeRequestedAt = new Date(sample.requestedAt).toISOString();
+  if (sample.native) line.native = sample.native;
+}
+
+// Takes what the sampler's thread says of the silence after a heartbeat. The
+// sample joins the line the stall has by then: its start, which a process that
+// dies stuck leaves behind and an ended stall keeps while it waits for its call
+// path, or its completion, which the tally already counted and hears again as
+// sampled. A stall this thread has not noticed yet takes it as it is written.
+function hearSampler({ beat, requestedAt, native }) {
+  const sample = sampleOf(beat);
+  sample.requestedAt = requestedAt;
+  if (native) sample.native = native;
+  const open = [stall, capturing].find((target) => target && target.beat === beat);
+  if (open) {
+    persistStarted(open);
+    return;
+  }
+  if (!sample.line) return;
+  noteSample(sample.line, sample);
+  persist(sample.line);
+  if (native) parentPort.postMessage({ sampled: sample.line });
+}
+
+// A sampler that cannot start or fails leaves the record without native
+// samples, and the watch goes on.
+function startSampler() {
+  if (process.platform !== "darwin") return;
+  try {
+    const sampler = new Worker(samplerSource, { eval: true, workerData: { beatClock: record.beatClock,
+      slots: BEAT_SLOT, afterMs: nativeAfterMs, env: record.childEnv || {} } });
+    sampler.on("message", hearSampler);
+    sampler.on("error", () => {});
+    sampler.unref();
+  } catch {}
 }
 
 // Ends a stall at the heartbeat that ended it, whose stamp is at.
@@ -578,6 +639,7 @@ parentPort.on("message", (message) => {
       }
     });
     parentPort.postMessage({ recovered: true });
+    startSampler();
     readSystem();
     readScheduling();
     setInterval(() => { readSystem(); readScheduling(); }, systemMs);
@@ -604,20 +666,18 @@ parentPort.on("message", (message) => {
   const probe = typeof message.probeNs === "number" ? Math.round(message.probeNs) : null;
   if (typeof message.fastestNs === "number") fastestProbe = Math.round(message.fastestNs);
   const before = message.before && typeof message.before.at === "bigint" ? message.before : null;
-  if (stall && at <= stall.startedAt) {
-    // A heartbeat from before the stall, handled only now, ends nothing: the
-    // stall's readings come from the heartbeat that ends it, which carries
-    // those of the one before it.
-  } else if (stall) {
+  if (stall && at > stall.startedAt) {
     const done = stall;
     stall = null;
     if (before) readingsBefore(done, before);
     end(done, at, message, probe);
   } else if (record && before && at - Math.max(msOf(before.at), pausedAt) >= record.thresholdMs) {
     // A gap the watchdog did not see while it lasted, being busy or looking
-    // just before the line: complete at once, with what stood as it began.
+    // just before the line: complete at once, with what stood as it began. It
+    // may already have noticed the next stall by then, which goes on: a
+    // heartbeat from before a stall never ends it.
     const startedAt = Math.max(msOf(before.at), pausedAt);
-    const done = { incidentId: randomUUID(), at: wallAt(startedAt), startedAt };
+    const done = { incidentId: randomUUID(), at: wallAt(startedAt), startedAt, beat: before.at };
     if (windowState) done.window = windowState;
     readingsBefore(done, before);
     const loadAvg = readLoadAvg();
@@ -645,17 +705,18 @@ function watch() {
   look(now);
   let next = record.thresholdMs;
   if (!stall && beatHeard) {
-    const since = Math.max(heard(), pausedAt);
+    const beat = heard();
+    const since = Math.max(msOf(beat), pausedAt);
     const silentMs = now - since;
-    if (silentMs >= record.thresholdMs) begin(since);
+    if (silentMs >= record.thresholdMs) begin(since, beat);
     else next = Math.ceil(record.thresholdMs - silentMs);
   }
   dueAt = now + next;
   setTimeout(watch, next);
 }
 
-function begin(since) {
-  stall = { incidentId: randomUUID(), at: wallAt(since), startedAt: since };
+function begin(since, beat) {
+  stall = { incidentId: randomUUID(), at: wallAt(since), startedAt: since, beat };
   if (windowState) stall.window = windowState;
   // The start notes the newest heartbeat's speed from the shared memory; the
   // heartbeat that ends the stall carries every reading of the one before it,
@@ -693,6 +754,8 @@ function startWatchdog(wait: boolean): Worker | undefined {
       workerData: {
         lateMs: LATE_NAMES_MS,
         systemMs: SYSTEM_READING_MS,
+        nativeAfterMs: NATIVE_SAMPLE_AFTER_MS,
+        samplerSource: NATIVE_SAMPLER_SOURCE,
         armed: state,
       },
     });

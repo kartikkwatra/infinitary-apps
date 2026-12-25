@@ -12458,6 +12458,65 @@
       "innerCutPx": 70
     }
   },
+  "massiveFleet": {
+    "threshold": 96,
+    "web": {
+      "ringPx": 230,
+      "spreadPx": 36,
+      "depthPx": 24,
+      "smallShare": 0.8,
+      "fullCrew": 300,
+      "clearPx": 115,
+      "outerPx": 300,
+      "tiltDeg": 40,
+      "node": -0.42,
+      "degPerSec": 4,
+      "startRad": 0.2,
+      "gapRad": 0.12,
+      "knotShare": 0.5,
+      "knotCrew": 16,
+      "knotSpread": 0.55,
+      "knotDepth": 0.6,
+      "settleMs": 450
+    },
+    "nodes": {
+      "workingCorePx": 2.3,
+      "captainCorePx": 2.2,
+      "idleCorePx": 1.8,
+      "workingGlowPx": 11,
+      "captainGlowPx": 9,
+      "idleGlowPx": 7.5,
+      "glow": 1,
+      "captainRingPx": 6.5,
+      "waitRingPx": 2.7,
+      "solidUnderPointerPx": 25,
+      "hitPx": 12
+    },
+    "links": {
+      "reachPx": 46,
+      "perCrewmate": 4,
+      "betweenProjects": true,
+      "bridges": 3,
+      "bridgeReach": 3,
+      "fadeFrom": 0.8,
+      "fadeTo": 1.12
+    },
+    "motion": {
+      "driftPx": 6,
+      "signals": true,
+      "pulseMs": 520,
+      "programRingPx": 16,
+      "reviewCirclePx": 11
+    },
+    "moment": {
+      "style": "wire",
+      "durationMs": 1800,
+      "foldShare": 0.55,
+      "wireFrom": 0.45,
+      "wireReachPx": 600,
+      "backMs": 600
+    }
+  },
   "fixedStars": {
     "clearOfOrbitPx": 50,
     "edgePx": 240,

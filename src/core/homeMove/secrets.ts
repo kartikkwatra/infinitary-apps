@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { askedFromAView } from "../askedFromAView";
 import { makeApproverKey, readApproverKey } from "../secrets/approverKey";
 import type { ApprovalDevice } from "../secrets/authority";
 import { sealApprovers } from "../secrets/carriedApprovers";
 import type { SecretCustody } from "../secrets/custody";
+import type { MoveWindow } from "../secrets/moveApproval";
 import type { RecoveryFiles } from "../secrets/recoveryArchive";
 import type { SecretsSettings } from "../secrets/settings";
 import {
@@ -154,6 +156,7 @@ export function moveSecretsHost(
   speaks: (deviceId: string) => boolean,
   approver?: SecretCustody,
   hybrid?: (deviceId: string) => boolean,
+  askingWindow?: () => MoveWindow | undefined,
 ): NonNullable<OutgoingHost["moveSecrets"]> {
   return {
     speaks,
@@ -161,11 +164,27 @@ export function moveSecretsHost(
     approvers: approver ? "here" : "devices",
     ready: async () => {
       if (!secrets.shown() || (await secrets.sealedState()) === undefined) return "closed";
-      return (await (await secrets.moveOwner())?.canConfirm()) ? "ready" : "no-confirm";
+      const owner = await secrets.moveOwner();
+      if (askedFromAView()) {
+        const window = askingWindow?.();
+        return window?.active() && owner?.approvers().some((d) => d.paired === window.paired)
+          ? "sign"
+          : "no-approver";
+      }
+      return (await owner?.canConfirm()) ? "ready" : "no-confirm";
     },
-    confirm: async (move, lock, name) =>
-      (await secrets.moveOwner())?.confirmMove(move, lock, HOME_MOVE_WORDS.secretsReason(name)) ??
-      "unavailable",
+    confirm: async (move, lock, name) => {
+      const owner = await secrets.moveOwner();
+      const window = askingWindow?.();
+      return (
+        owner?.confirmMove(
+          move,
+          lock,
+          HOME_MOVE_WORDS.secretsReason(name),
+          window ? { window, name } : undefined,
+        ) ?? "unavailable"
+      );
+    },
     seal: async (move, self) => {
       const owner = await secrets.moveOwner();
       if (!owner) return false;

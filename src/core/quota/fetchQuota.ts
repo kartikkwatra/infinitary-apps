@@ -491,7 +491,9 @@ async function dispatch(
         options.endpoints?.grokKeyUrl,
       );
     case "claude":
-      return fetchClaudeQuota(http, auth, now, options.endpoints?.claudeUsageUrl);
+      return auth.clientUsage
+        ? auth.clientUsage(now)
+        : fetchClaudeQuota(http, auth, now, options.endpoints?.claudeUsageUrl);
     case "kimi":
       return fetchKimiQuota(http, auth, now, options.endpoints?.kimiUsageUrl);
     case "copilot":

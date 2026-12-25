@@ -1,5 +1,5 @@
 import { isAbsolute, relative, sep } from "node:path";
-import { type DueFile, rewriteDueOutsideData } from "../integrations";
+import { type DueFile, writeDueOutsideData } from "../integrations";
 
 /** A record's path under its task's `sessions` folder, slash-separated; none outside it. */
 export function recordName(sessions: string, path: string | undefined): string | undefined {
@@ -9,20 +9,17 @@ export function recordName(sessions: string, path: string | undefined): string |
   return name.split(sep).join("/");
 }
 
-export function rewriteSessionRecords(
+/**
+ * Names only the files it changed under `sessions`, the record the home
+ * copies whole; the Claude client's own files it changed are not copied.
+ */
+export async function rewriteSessionRecords(
   sessions: string,
   due: readonly DueFile[],
-  rule: Parameters<typeof rewriteDueOutsideData>[1],
-  legacy: Parameters<typeof rewriteDueOutsideData>[2],
-): { changed: string[]; replaced: number } {
-  const changed: string[] = [];
-  let replaced = 0;
-  for (const found of due) {
-    const count = rewriteDueOutsideData(found, rule, legacy);
-    if (count === 0) continue;
-    replaced += count;
-    const name = recordName(sessions, found.file);
-    if (name) changed.push(name);
-  }
-  return { changed, replaced };
+  rule: Parameters<typeof writeDueOutsideData>[1],
+  legacy: Parameters<typeof writeDueOutsideData>[2],
+): Promise<{ changed: string[]; replaced: number; finished: boolean }> {
+  const written = await writeDueOutsideData(due, rule, legacy);
+  const changed = written.changed.flatMap((file) => recordName(sessions, file) ?? []);
+  return { changed, replaced: written.replaced, finished: written.finished };
 }

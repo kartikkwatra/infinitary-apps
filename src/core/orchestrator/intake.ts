@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { AttachmentRef } from "@shared/attachments";
 import { formatDateTime } from "@shared/i18n/format";
+import { said } from "@shared/i18n/said";
 import type { InterruptEventData } from "@shared/provenance";
 import { deliveryFor, type RepoDelivery, type RepoView } from "@shared/repos";
 import {
@@ -11,11 +12,13 @@ import {
   type WorkShapeAsk,
 } from "@shared/routingPolicy";
 import { tagExpressionRefusal } from "@shared/tagExpression";
+import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import { shortTaskTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
 import { keepAppToolMentions, seatTool, seatWords } from "../axi/appToolWords";
 import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
+import { START_DIRECTION_UNSET } from "../prompts/startDirection";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
@@ -37,6 +40,7 @@ import {
   startAtApprovalNotABlocker,
 } from "../tasks/taskFieldEdits";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
+import { gateFacts, liveGate } from "../tasks/taskHolds";
 import type { SavedOrigin } from "../tasks/taskOrigin";
 import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
@@ -119,6 +123,12 @@ export type TaskIntakeHost = {
       message: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
     },
   ): Promise<void>;
+  /**
+   * Whether a standing direction could set new work's merging as it starts
+   * in this project: the merge decision use is on and a direction heard from
+   * the captain is served to its crew (`CaptainOverrides.startDirectionServed`).
+   */
+  directionCanSetMerging(repoId: string): boolean;
   /** A started task the first mate's answer did not wait for; a failure wakes it. */
   startTaskBehind(
     taskId: string,
@@ -149,16 +159,14 @@ export function levelGateEnd(gate: TaskGate, allowance: string): string {
 
 /** The waiting phrased for the feed, at queue time. */
 export function gateText(gate: TaskGate): string {
-  switch (gate.kind) {
-    case "quota-reset":
-      return gate.ref?.startsWith("bucket:")
-        ? `starts when a ${gate.ref.slice(7)} model ${levelGateEnd(gate, "has allowance again")}`
-        : `starts when ${gate.ref}'s allowance resets`;
-    case "at-time":
-      return gate.until !== undefined ? `starts at ${formatDateTime(gate.until)}` : "starts later";
-    case "captain":
-      return gate.reason ?? "waiting on you";
-  }
+  const { allowance, continuation } = gateFacts(gate);
+  if (allowance)
+    return gate.ref?.startsWith("bucket:")
+      ? `starts when a ${gate.ref.slice(7)} model ${levelGateEnd(gate, "has allowance again")}`
+      : `starts when ${gate.ref}'s allowance resets`;
+  if (continuation)
+    return gate.until !== undefined ? `starts at ${formatDateTime(gate.until)}` : "starts later";
+  return gate.reason ?? "waiting on you";
 }
 
 /** A link phrased for tool text: who waits on whom, in keys. */
@@ -272,6 +280,14 @@ export class TaskIntake {
      * reads it (docs/automation.md, "A rule's notes").
      */
     origin?: SavedOrigin;
+    /**
+     * What the first mate's spawn said of its merging beside autonomy_ask:
+     * `project` when it left merging to the project on purpose, `unsaid`
+     * when it said nothing, which a project change started now is refused
+     * for while a heard direction could set it (`directionCanSetMerging`).
+     * The app's own starts pass none.
+     */
+    merging?: "project" | "unsaid";
   }): Promise<{
     taskId: string;
     /** `starting` for a start behind the answer (INF-3060), or `queued` for a wait. */
@@ -301,9 +317,12 @@ export class TaskIntake {
         return this.commissionCritique(named.id, {
           started: "first-mate",
           behind: true,
+          ...(input.intent.constraints?.length ? { constraints: input.intent.constraints } : {}),
+          ...(input.intent.deliveryNote ? { deliveryNote: input.intent.deliveryNote } : {}),
           ...(input.shape.override_model_id?.trim()
             ? { named: input.shape.override_model_id.trim() }
             : {}),
+          ...(input.intent.userWords ? { userWords: input.intent.userWords } : {}),
         });
       return this.commissionReview(
         {
@@ -485,6 +504,26 @@ export class TaskIntake {
       return { taskId, crewmate: "queued" };
     }
 
+    // A standing direction sets merging only as work starts (docs/delivery-
+    // rigor.md, "Merging set at start from a direction"), and this work starts
+    // in this call: while one heard from the captain could set it, a change
+    // in a project that asks first, whose spawn said nothing of its merging,
+    // is refused before a row exists. A project that merges on its own needs
+    // no direction to merge, so its spawn passes.
+    const merging =
+      input.merging === "unsaid" && boundRepoId !== null
+        ? effectiveTaskPolicies(
+            { kind: "work", status: "open", shape },
+            this.options.repos.get(boundRepoId),
+          )?.autonomy
+        : undefined;
+    if (
+      boundRepoId !== null &&
+      merging?.source === "project" &&
+      merging.value === false &&
+      this.host.directionCanSetMerging(boundRepoId)
+    )
+      throw new Error(START_DIRECTION_UNSET);
     // The first mate's spawn is recorded now and starts behind its answer
     // (INF-3060): classification, placement, routing and the working copy
     // can take minutes on another computer, and the captain's reply waited
@@ -697,7 +736,7 @@ export class TaskIntake {
     if (
       assignedToFirstmate(filed) &&
       filed.startPolicy === "when-ready" &&
-      !filed.gate &&
+      !liveGate(filed) &&
       !eventStartWait(filed) &&
       this.options.tasks.graph.waitingOn(filed.id).length === 0
     )
@@ -1177,7 +1216,7 @@ export class TaskIntake {
           status: done ? "done" : "dropped",
           reason: done ? "finished" : "cancelled",
           actor: "host",
-          text: done ? "everything under it is finished" : "nothing under it went ahead",
+          said: said(done ? "recordClosedAllFinished" : "recordClosedNoneWentAhead"),
           data: { container: true },
         }),
       );
@@ -1350,7 +1389,7 @@ export class TaskIntake {
               status: "dropped",
               reason: "superseded",
               actor,
-              text: "superseded - its program was dropped",
+              said: said("recordClosedProgramDropped"),
             });
           this.dropTask(record.id, { ...input, confirm: true });
         })().catch((caught: unknown) => console.warn("[program] drop did not finish:", caught));

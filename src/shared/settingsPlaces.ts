@@ -25,6 +25,7 @@ export type SettingsPlace = {
   /**
    * The kind of window that draws the row, where not every one does: `home`
    * only where the first mate lives, not on a computer that controls it;
+   * `home-settings` there and in views of a first mate that offers them;
    * `dock` there only on a desktop with a Dock; `command` there only beside
    * a command that runs it (`ThisMac.byCommand`); `resets` where the first
    * mate lives or on a computer that may reset it (`homeResets`); `material`
@@ -42,6 +43,7 @@ export type SettingsPlace = {
     | "dock"
     | "command"
     | "resets"
+    | "home-settings"
     | "material"
     | "tmux"
     | "grouping"
@@ -104,7 +106,7 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     item: "start-at-login",
     title: m.settingsGeneralStartAtLogin,
     words: m.settingsPlaceWordsStartAtLogin,
-    drawnOn: "home",
+    drawnOn: "home-settings",
   },
   { section: "general", item: "show-in-dock", title: m.settingsGeneralShowInDock, drawnOn: "dock" },
   {
@@ -112,6 +114,12 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     item: "notifications",
     title: m.settingsGeneralNotify,
     words: m.settingsPlaceWordsNotifications,
+  },
+  {
+    section: "general",
+    item: "private-details",
+    title: m.settingsGeneralPrivateDetails,
+    words: m.settingsPlaceWordsPrivateDetails,
   },
   { section: "general", item: "crew-actions", title: m.settingsCrewActions },
   { section: "general", item: "hooks", title: m.settingsHooks },
@@ -122,7 +130,12 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     words: m.settingsPlaceWordsDictation,
     drawnOn: "home",
   },
-  { section: "general", item: "your-panels", title: m.settingsGeneralYourPanels, drawnOn: "home" },
+  {
+    section: "general",
+    item: "your-panels",
+    title: m.settingsGeneralYourPanels,
+    drawnOn: "home-settings",
+  },
   { section: "general", item: "kept-working-files", title: m.settingsGeneralKeptFiles },
   {
     section: "general",

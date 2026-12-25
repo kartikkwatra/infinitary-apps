@@ -24,7 +24,7 @@ export type CallProblem = "dropped" | "not-started" | "unavailable" | "busy";
 
 export type CallView = {
   callId: string | null;
-  /** `connecting` until the voice answers and the microphone is open. */
+  /** `connecting` until the voice answers, the microphone is open and the speakers play. */
   state: CallState | "idle";
   /** When the call came on, on `performance.now()`'s clock: the timer counts from here. */
   liveAt: number | null;
@@ -132,7 +132,7 @@ function heard(call: Attempt, live: CallLive): void {
       session: live.browser.session,
       generation: live.browser.generation,
     });
-  else if (live.state === "ended") finish(call, live.ended ?? "failed");
+  else if (live.kind === "state" && live.state === "ended") finish(call, live.ended ?? "failed");
 }
 
 /**
@@ -158,7 +158,7 @@ function move(call: Attempt, live: Extract<CallLive, { kind: "move" }>): void {
 
 async function ranMove(call: Attempt, live: Extract<CallLive, { kind: "move" }>): Promise<void> {
   const api = window.infinitary.voice;
-  const run = await runVoiceMove(live.move, live.card);
+  const run = await runVoiceMove(live.move, live.card, live.value);
   if (call.over) return;
   if (!run.ran) {
     void api
@@ -172,7 +172,10 @@ async function ranMove(call: Attempt, live: Extract<CallLive, { kind: "move" }>)
     if (answered || call.over) return;
     answered = true;
     const cardId = cardInFront() ?? null;
-    void api.callMoved(live.callId, live.moveId, { ran: true, cardId, ...from }).catch(() => {});
+    const view = run.view ? { view: run.view, ...(run.column ? { column: run.column } : {}) } : {};
+    void api
+      .callMoved(live.callId, live.moveId, { ran: true, cardId, ...from, ...view })
+      .catch(() => {});
   };
   const { target, leaves, brings } = run;
   if (target !== undefined || leaves !== undefined || brings !== undefined) {
@@ -306,11 +309,18 @@ export async function startCall(): Promise<CallEnd | null> {
   return null;
 }
 
+/**
+ * Opens the microphone, then the speakers, and says the call is on once the
+ * speakers play, so the person hears the voice's first reply. The microphone
+ * sends nothing until then, so the voice answers nothing the person could not
+ * hear. The speakers open second: opening the microphone can move a
+ * headset to its call profile, which reopens its sound.
+ */
 async function openMicrophone(call: Attempt, callId: string): Promise<void> {
   const api = window.infinitary.voice;
   const capture = new CallCapture((pcm) => {
     void api.callAudio(callId, pcm).catch(() => {});
-  }, microphoneOpen(useCallStore.getState()));
+  }, false);
   call.capture = capture;
   setCallLevels(() => ({
     captain: capture.level,
@@ -331,8 +341,15 @@ async function openMicrophone(call: Attempt, callId: string): Promise<void> {
     return;
   }
   if (call.over) return;
-  call.playback.open();
+  const played = await call.playback.open();
+  if (call.over) return;
+  if (!played) {
+    tellEnd(callId);
+    finish(call, "failed");
+    return;
+  }
   useCallStore.setState({ state: "live", liveAt: performance.now() });
+  capture.setOpen(microphoneOpen(useCallStore.getState()));
 }
 
 export function endCall(): void {
@@ -345,7 +362,8 @@ export function endCall(): void {
 function setMicrophone(next: Partial<Pick<CallView, "muted" | "heldOpen">>): void {
   if (!current) return;
   useCallStore.setState(next);
-  current.capture?.setOpen(microphoneOpen(useCallStore.getState()));
+  const call = useCallStore.getState();
+  current.capture?.setOpen(call.state === "live" && microphoneOpen(call));
 }
 
 /** Mute, or open the microphone again. It may be pressed while the call connects. */

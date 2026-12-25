@@ -27,6 +27,7 @@ import { runsWorkHere, ShellJoins } from "./shellJoin";
 import { SwitchablePreferences } from "./shellLooks";
 import type { BesideMode, HomeMode, ShellOptions, ViewMode } from "./shellOptions";
 import { ShellTailscale } from "./shellTailscale";
+import type { AdminConnection } from "./view/adminSteps";
 import { VIEW_PUSHES, ViewBackend } from "./view/viewBackend";
 import { settingsNowWithLook, WINDOW_LOOK } from "./view/windowLook";
 import { sizeCommands } from "./windowSize";
@@ -36,15 +37,12 @@ export type { ShellOptions } from "./shellOptions";
 
 /**
  * The pushes about a first mate's own work - the ones a view shows from the
- * first mate it controls, an open card's draft, and its standby copies and
- * home move, which Settings -> Devices takes from any push - kept out of a
+ * first mate it controls and an open card's draft - kept out of a
  * window showing another first mate.
  */
 const FIRST_MATE_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   ...VIEW_PUSHES,
   "inf:cards:draft",
-  "inf:standby:views",
-  "inf:home-move:progress",
 ]);
 
 /**
@@ -63,7 +61,8 @@ const FIRST_MATE_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
  * it always has: the core stops and the window starts over as the other
  * Mac's. Leaving the last first mate, or being removed there, switches back:
  * the core starts - once per process, so a second start means relaunching
- * the app.
+ * the app, as a window opened beside a command does, since its own profile
+ * is not the data folder.
  */
 export class Shell {
   readonly preferences = new SwitchablePreferences();
@@ -434,6 +433,12 @@ export class Shell {
     return this.mode?.kind === "beside" ? this.mode.beside.startHere() : false;
   }
 
+  commandDetails() {
+    return this.mode?.kind === "beside" && !this.shownView()
+      ? this.mode.beside.commandDetails()
+      : null;
+  }
+
   /**
    * Restart it, on the notice over the window opened beside a command that
    * runs and does not answer (docs/run.md, "A command that runs and does
@@ -480,6 +485,21 @@ export class Shell {
         : mode.core.dispatch(channel, rawArgs, { kind: "captain" }, viewer);
     if (mode.kind === "beside") return mode.beside.dispatch(channel, rawArgs, viewer);
     return mode.view.dispatch(channel, rawArgs, viewer);
+  }
+
+  adminConnection(): AdminConnection | null {
+    const shown = this.shownView();
+    if (!shown || this.switching || this.remoteOff()) return null;
+    const { view } = shown;
+    const signal = this.options.policy?.remoteAccessSignal(["computer-windows"]);
+    return {
+      current: () =>
+        !this.switching && !this.remoteOff() && this.shownView()?.view === view
+          ? this.thisMac()
+          : null,
+      ask: (request) => view.dispatch("inf:admin-step:home", [request]),
+      ...(signal ? { signal } : {}),
+    };
   }
 
   join(text: string): Promise<JoinOutcome> {
@@ -908,10 +928,10 @@ export class Shell {
     if (shown) {
       const { view } = shown;
       return {
-        fetch: (fileName: string) => view.picture(fileName),
+        fetch: (fileName: string) => view.pictures.picture(fileName),
         fetchMedia: (fileName: string, offset: number, length: number) =>
-          view.recordingPiece(fileName, offset, length),
-        fetchTypeface: (fileName: string) => view.typeface(fileName),
+          view.pictures.recordingPiece(fileName, offset, length),
+        fetchTypeface: (fileName: string) => view.pictures.typeface(fileName),
       };
     }
     if (mode?.kind === "beside") return { root: mode.beside.crewmatesDir() };
@@ -1064,6 +1084,7 @@ export class Shell {
     const workDir = primary ? this.options.work?.dataDir : undefined;
     const signal = this.options.policy?.remoteAccessSignal(["computer-windows"]);
     const view: ViewBackend = new ViewBackend({
+      chooseBrowserFiles: this.options.chooseBrowserFiles,
       ...(signal ? { remoteAccessSignal: signal } : {}),
       // Reached over that Mac's own SSH, it dials the route its work keeps.
       ...(workDir && record.grant.via === "ssh"
@@ -1101,6 +1122,7 @@ export class Shell {
       ...(this.options.returnHost ? { returnHost: this.options.returnHost } : {}),
       ...(this.options.approver ? { approver: this.options.approver } : {}),
       ...(this.options.secretClipboard ? { secretClipboard: this.options.secretClipboard } : {}),
+      ...(this.options.secretRecovery ? { secretRecovery: this.options.secretRecovery } : {}),
       ...(this.options.ownAuthentication
         ? { ownAuthentication: this.options.ownAuthentication }
         : {}),

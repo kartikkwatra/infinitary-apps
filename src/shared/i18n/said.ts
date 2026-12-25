@@ -15,7 +15,8 @@ import { MESSAGE_FILLS, MESSAGES, type MessageName } from "./messages.generated.
  * captain or the crew wrote), a count, a time of day worded where it is
  * shown, or another message with its own fills: one level deep, so the
  * shape stays plain data any reader can check. A list of the app's own names
- * fills a blank as such a message too (`saidList`).
+ * fills a blank as such a message too (`saidList`), and so does a tally of
+ * messages that each fill their own blanks (`saidTally`).
  */
 
 /** A time of day, worded where it is shown ("3:12 PM"). */
@@ -63,28 +64,85 @@ export const SAID_LIST = "[list]";
 type BareMessage = { [N in MessageName]: InputOf<N> extends undefined ? N : never }[MessageName];
 
 /**
- * Messages with no blanks of their own, worded as one list where the fact is
- * shown: "the checks and the cost limit" in English, the reader's own list in
- * another language (`formatList`). It is a message part named `SAID_LIST`
- * whose fills are the listed names under "0", "1" and on, so it keeps the
- * shape every reader already checks: a reader from before has no message by
- * that name and shows the English saved beside the fact.
+ * The app's own names worded as one list where the fact is shown: "the
+ * checks and the cost limit" in English, the reader's own list in another
+ * language (`formatList`). It is a message part named `SAID_LIST` whose
+ * fills are the listed names under "0", "1" and on, and what a listed
+ * message fills under its place and its blank's name ("1.name"), as a tally
+ * keeps them, so it keeps the shape every reader already checks: a reader
+ * from before has no message by that name and shows the English saved beside
+ * the fact.
  */
-export function saidList(names: readonly [BareMessage, ...BareMessage[]]): SaidPart {
-  return { m: SAID_LIST, a: Object.fromEntries(names.map((name, at) => [String(at), name])) };
+export function saidList(
+  items: readonly [BareMessage | SaidPart, ...(BareMessage | SaidPart)[]],
+): SaidPart {
+  return {
+    m: SAID_LIST,
+    a: numbered(items.map((item) => (typeof item === "string" ? { m: item } : item))),
+  };
 }
 
-/** A list fill in the reader's language, or undefined when any of its names is not a message this catalog words alone. */
-function wordList(fills: SaidPart["a"]): string | undefined {
+/** Each part's name under its place, and what it fills under its place and its blank's name. */
+function numbered(parts: readonly SaidPart[]): NonNullable<SaidPart["a"]> {
+  const a: NonNullable<SaidPart["a"]> = {};
+  for (const [at, part] of parts.entries()) {
+    a[String(at)] = part.m;
+    for (const [blank, value] of Object.entries(part.a ?? {})) a[`${at}.${blank}`] = value;
+  }
+  return a;
+}
+
+/**
+ * Each numbered part's words in the reader's language (`numbered`), or
+ * undefined when there are none or any is one this catalog cannot word.
+ */
+function wordNumbered(fills: SaidPart["a"]): string[] | undefined {
   const given = fills ?? {};
   const items: string[] = [];
-  for (let at = 0; at < Object.keys(given).length; at++) {
+  for (let at = 0; given[String(at)] !== undefined; at++) {
     const name = given[String(at)];
-    const item = typeof name === "string" ? wordSaid({ m: name }) : undefined;
+    if (typeof name !== "string") return undefined;
+    const lead = `${at}.`;
+    const own = Object.entries(given).flatMap(([key, value]) =>
+      key.startsWith(lead) ? [[key.slice(lead.length), value] as const] : [],
+    );
+    const item = wordSaid(own.length ? { m: name, a: Object.fromEntries(own) } : { m: name });
     if (item === undefined) return undefined;
     items.push(item);
   }
-  return items.length ? formatList(items) : undefined;
+  return items.length ? items : undefined;
+}
+
+/** A list fill in the reader's language, or undefined when it is empty or any of its items is not one this catalog words. */
+function wordList(fills: SaidPart["a"]): string | undefined {
+  const items = wordNumbered(fills);
+  return items && formatList(items);
+}
+
+/**
+ * The name a tally fill carries in place of a message (`saidTally`). No
+ * catalog message can take it, since a message's name is a camelCase
+ * identifier.
+ */
+export const SAID_TALLY = "[tally]";
+
+/**
+ * Messages that each fill their own blanks with words, counts and times,
+ * worded one after another with a middle dot between them where the fact is
+ * shown, as the app tallies a reading ("3 passed · 1 failed"). A blank
+ * takes it as a message part named `SAID_TALLY`: each message's name sits
+ * under "0", "1" and on, and what it fills under its place and its blank's
+ * name ("0.count"), so a fact holding counted items stays one level deep and
+ * keeps the shape every reader already checks; a reader from before has no
+ * message by that name and shows the English saved beside the fact.
+ */
+export function saidTally(parts: readonly SaidPart[]): SaidPart {
+  return { m: SAID_TALLY, a: numbered(parts) };
+}
+
+/** A tally fill in the reader's language, or undefined when it is empty or any of its messages is one this catalog cannot word. */
+function wordTally(fills: SaidPart["a"]): string | undefined {
+  return wordNumbered(fills)?.join(" · ");
 }
 
 /**
@@ -116,6 +174,7 @@ function fillOf(value: Said["a"] extends Record<string, infer V> | undefined ? V
   if (typeof value === "string" || typeof value === "number") return value;
   if ("time" in value) return formatTime(value.time, { hour: "numeric", minute: "2-digit" });
   if (value.m === SAID_LIST) return wordList(value.a);
+  if (value.m === SAID_TALLY) return wordTally(value.a);
   return wordSaid(value);
 }
 
@@ -155,7 +214,20 @@ export function englishOf(fact: Said): string {
   return inLanguage(SOURCE_LANGUAGE, () => wordSaid(fact)) ?? "";
 }
 
-export function saidLine(fact: Said): { text: string; said: Said } {
+export type SaidLine = { text: string; said: Said };
+export type VerbatimLine = { text: string; said: undefined };
+export type ReaderLine = SaidLine | VerbatimLine;
+
+export function verbatim(text: string): VerbatimLine {
+  return { text, said: undefined };
+}
+
+/** Keep a newer writer's words if this catalog cannot reconstruct them. */
+export function retainedLine(text: string, fact: Said | undefined): ReaderLine {
+  return fact ? { text: englishOf(fact) || text, said: fact } : verbatim(text);
+}
+
+export function saidLine(fact: Said): SaidLine {
   return { text: englishOf(fact), said: fact };
 }
 
@@ -291,7 +363,11 @@ export function cardTextSaid(text: string, body: string | undefined): Said | und
  * body carries the fact it was saved from (`cardTextSaid`); otherwise, or
  * when this catalog cannot word that fact, the words as saved.
  */
-export function wordedCardText(text: string, body: string | undefined): string {
-  const said = cardTextSaid(text, body);
+export function wordedCardText(
+  text: string,
+  body: string | undefined,
+  labelSaid?: SaidPart,
+): string {
+  const said = labelSaid ?? cardTextSaid(text, body);
   return said ? wordedLine({ text, said }) : text;
 }

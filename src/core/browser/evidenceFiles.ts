@@ -1,6 +1,7 @@
 import { chmodSync, closeSync, mkdirSync, openSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
+import { type Said, said } from "@shared/i18n/said";
 import { cutText } from "@shared/textCut";
 import type { HostDownloadOffer, HostDownloadTarget } from "../host";
 import { quoted, siteOf } from "./browserRecord";
@@ -68,7 +69,7 @@ export function saveDownload(
   evidenceDir: string,
   offer: HostDownloadOffer,
   notices: PageNotices,
-  told: { saved: (line: string) => void; ended: () => void },
+  told: { saved: (line: Said) => void; ended: () => void },
 ): HostDownloadTarget | undefined {
   const site = downloadSiteOf(offer.url);
   const dir = join(evidenceDir, DOWNLOADS_DIR);
@@ -95,7 +96,7 @@ export function saveDownload(
           // A file the host could not finish is not there to keep private.
         }
         notices.keepDownload(`${path} (${bytesWords(outcome.bytes)}, from ${site})`);
-        told.saved(`its browser downloaded ${basename(path)} from ${site}`);
+        told.saved(said("recordNoteHostBrowserDownloaded", { file: basename(path), site }));
       } else {
         // i18n-exempt: served only to the crewmate's model
         let kept = "nothing was kept";

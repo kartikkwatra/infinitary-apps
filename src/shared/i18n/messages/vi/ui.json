@@ -118,11 +118,11 @@
   "uiTaskFactsDifficulty": "Độ khó",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
-    "other": "{count} đã xong"
+    "other": "{count} xong"
   },
   "uiTaskFactsFoldedMore": {
     "plural": "count",
-    "other": "còn {count} mục"
+    "other": "còn {count}"
   },
   "uiTaskFactsModel": "Mô hình",
   "uiTaskFactsNow": "Hiện tại",

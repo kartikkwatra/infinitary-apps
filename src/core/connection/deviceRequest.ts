@@ -14,7 +14,9 @@ import {
 import type { BrowserViewer } from "../browser/browserViews";
 import type { CoreActor, CoreDispatch } from "../dispatcher";
 import type { LoopbackEnds } from "../placed/loopbackCaller";
+import { whileAnswering } from "./answerNote";
 import { automationFor } from "./automationCompatibility";
+import { boardText } from "./boardText";
 import {
   carriesFileKinds,
   decisionsFor,
@@ -28,6 +30,7 @@ import type { Client } from "./connectionState";
 import type { ConnectionOptions, PairedDevice } from "./connectionTypes";
 import { grokPicturesFor } from "./grokPicturesCompatibility";
 import { resultText } from "./heldAnswers";
+import { liveVoiceCatalogFor } from "./liveVoiceCatalogCompatibility";
 import { liveVoiceSourcesFor } from "./liveVoiceSourcesCompatibility";
 import { liveVoiceTriedFor } from "./liveVoiceTriedCompatibility";
 import type { FrameAbout } from "./outbox";
@@ -98,12 +101,20 @@ export async function answerRequest(
   } = seams;
   // Read in this home's own spelling, whichever the device wrote, with each string sent ahead in place.
   const { frame, refused } = readRequest(client, asked, ownChannel, CORE_CHANNELS);
-  const reply = (outcome: { ok: true; value: unknown } | { ok: false; error: string }) => {
+  type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
+  const reply = (outcome: Outcome) =>
+    refused ? answer(outcome) : whileAnswering(frame.channel, () => answer(outcome));
+  const answer = (outcome: Outcome) => {
     let text: string;
     let wholeBytes: number;
     try {
       // A view that names the answer it holds hears only that it stands (`held-answers`).
-      ({ text, wholeBytes } = resultText(frame.id, outcome, frame.held));
+      ({ text, wholeBytes } = resultText(
+        frame.id,
+        outcome,
+        frame.held,
+        frame.channel === "inf:tasks:board" ? boardText : undefined,
+      ));
     } catch {
       text = JSON.stringify({
         t: "result",
@@ -203,7 +214,11 @@ export async function answerRequest(
                     channel,
                     liveVoiceTriedFor(
                       channel,
-                      secretConsumersFor(channel, answered, client.changes),
+                      liveVoiceCatalogFor(
+                        channel,
+                        secretConsumersFor(channel, answered, client.changes),
+                        client.changes,
+                      ),
                       client.changes,
                     ),
                     client.changes,

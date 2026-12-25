@@ -16,6 +16,14 @@ export const TASK_COMMAND_NAME = /^(infinitary|fm)-[a-z][a-z0-9-]*-axi$/;
 export const CREW_SHELL_PROGRAM = "infinitary-crew-shell";
 
 /**
+ * The search path a Claude crewmate's session hands its client, which the
+ * crew shell program puts back ahead of each command on a Mac or Linux
+ * (docs/claude-client.md, "A crewmate's shell"): the person's start-up files,
+ * which may set another `PATH`, leave this name alone.
+ */
+export const CREW_SHELL_PATH_ENV = "INFINITARY_CREW_SHELL_PATH";
+
+/**
  * The one tool that carries a line of the app's commands where no shell can
  * reach the app: the first mate's (`seatCommands.ts`), and a crewmate's
  * (`crewCommandTool.ts`) when it is a Claude crewmate under a Claude Code

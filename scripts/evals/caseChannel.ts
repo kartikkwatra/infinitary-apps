@@ -131,7 +131,7 @@ export async function openCaseChannel(dir: string, version: string, run: CaseCom
   };
 }
 
-/** `shell` laid over a session's own shell: its variables over the session's, its folders first. */
+/** The channel supplies its own variables, but Claude must find the workspace's shell wrapper before the app's launcher. */
 export function withCaseShell(own: TaskShell | undefined, shell: TaskShell): TaskShell {
-  return { env: { ...own?.env, ...shell.env }, path: [...shell.path, ...(own?.path ?? [])] };
+  return { env: { ...own?.env, ...shell.env }, path: [...(own?.path ?? []), ...shell.path] };
 }

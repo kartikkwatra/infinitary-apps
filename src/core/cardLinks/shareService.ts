@@ -106,7 +106,7 @@ export class ShareServiceClient {
     sealed: Uint8Array<ArrayBuffer>,
     fingerprint: string,
     days: number,
-  ): Promise<ServiceAnswer<{ id: string; owner: string; expires: number }>> {
+  ): Promise<ServiceAnswer<{ id: string; owner: string; expires: number; unlimited: boolean }>> {
     const answer = await this.request("/v1/links", {
       method: "POST",
       headers: {
@@ -118,7 +118,7 @@ export class ShareServiceClient {
     });
     if (!answer.ok) return answer;
     const body = (await answer.response.json().catch(() => undefined)) as
-      | { id?: unknown; owner?: unknown; expires?: unknown }
+      | { id?: unknown; owner?: unknown; expires?: unknown; openLinks?: unknown }
       | undefined;
     if (
       typeof body?.id !== "string" ||
@@ -127,7 +127,16 @@ export class ShareServiceClient {
       typeof body.expires !== "number"
     )
       return { ok: false, refusal: "unavailable" };
-    return { ok: true, value: { id: body.id, owner: body.owner, expires: body.expires } };
+    return {
+      ok: true,
+      value: {
+        id: body.id,
+        owner: body.owner,
+        expires: body.expires,
+        // Only null says the service counts none: a service older than the field leaves it out.
+        unlimited: body.openLinks === null,
+      },
+    };
   }
 
   async replace(

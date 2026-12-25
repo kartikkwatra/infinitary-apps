@@ -1,11 +1,13 @@
 import type { AppToolWordsMode } from "../axi/appToolWords";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
+import { onConversationTurn } from "../session/conversationTurns";
 import { bindTools } from "../session/tools";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
+import { forgetServedFacts } from "./crewServedFacts";
 import { premiumWaitServed } from "./premiumHold";
 
 type PlacedSessionCore = Pick<
@@ -62,12 +64,7 @@ export class CrewSessionPlacement {
       // The conversation there may have started over, or folded while that
       // computer could not say so, under the session held here: its next
       // turn is told its directions again (`crewDirections.ts`).
-      task.directions = undefined;
-      task.heldAssignment = undefined;
-      task.heldReview = undefined;
-      task.heldPending = undefined;
-      task.heldComputers = undefined;
-      task.heldTimeZone = undefined;
+      forgetServedFacts(task);
       if (task.turn.busy && !this.core.restarts.observing(taskId)) {
         this.core.restarts.observe(taskId);
         this.core.restarts.recordRestartOutcome(
@@ -175,7 +172,8 @@ export class CrewSessionPlacement {
 
   /**
    * These tasks' computer is in reach again and caught up: what waited on
-   * their lanes goes now, and a start that waited for it may start.
+   * their lanes goes now, one lane per turn of the main thread, and a start
+   * that waited for it may start.
    */
   placedCaughtUp(taskIds: readonly string[]): void {
     // An open settling after the home quit: the task record may be closed already.
@@ -189,8 +187,10 @@ export class CrewSessionPlacement {
         .inFlight(taskId)
         .filter((row) => !holding.has(row.id))
         .map((row) => row.id);
+      // Before any lane waits its turn: a steer sent meanwhile puts rows in
+      // flight that no turn holds yet, and they are not stranded.
       this.core.options.inbox.reparkUndelivered(stranded);
-      void this.core.watch.sweepTaskLane(taskId, this.core.now());
+      void onConversationTurn(taskId, async () => this.placedSettled(taskId));
     }
     void this.core.watch.sweepGates(this.core.now());
     this.core.facts.broadcastCrewCounts();

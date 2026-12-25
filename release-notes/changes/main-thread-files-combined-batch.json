@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "main-thread-files-combined-batch",
+      "reason": "The repository's main-thread file check counts each file's synchronous references as they stand once the approved changes are combined: a file split on main and two performance changes moved or added references the new list did not yet hold."
+    }
+  ]
+}

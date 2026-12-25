@@ -88,15 +88,17 @@ import SwiftUI
               layout: prefs.map(PhonePanelLayout.of(preferences:)) ?? layout)
     }
 
-    /// One live push, or a replay's pushes in order, which each page hears in one call.
+    /// One live push, or a replay's pushes in order, which each page hears in one call: those its reads, store or cards
+    /// hear (`PhonePanelRequest.pagePushes`), never the panel list's own, which only this model reads.
     private func heard(_ pushes: [PhonePanelPush]) {
         for push in pushes { heardList(push.channel, push.payload) }
-        if pushes.count == 1, let push = pushes.first {
+        let paged = pushes.filter { PhonePanelRequest.pagePushes.contains($0.channel) }
+        if paged.count == 1, let push = paged.first {
             for host in pages { host.push(push.channel, push.payload) }
             return
         }
         // Read into the page's form once for every page, rather than once a page.
-        let list = pushes.compactMap { push in (try? push.payload.foundation).map { ["channel": push.channel, "payload": $0] as [String: Any] } }
+        let list = paged.compactMap { push in (try? push.payload.foundation).map { ["channel": push.channel, "payload": $0] as [String: Any] } }
         guard !list.isEmpty else { return }
         for host in pages { host.pushes(list) }
     }

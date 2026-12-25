@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -114,10 +115,9 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     var dirty by remember { mutableStateOf(false) }
     var word by remember { mutableStateOf("") }
     var style by remember { mutableStateOf<String?>(null) }
-    var drawn by remember { mutableIntStateOf(0) }
     var selected by remember { mutableStateOf("") }
     var hideNext by remember { mutableStateOf(false) }
-    val language = context.resources.configuration.locales[0].toLanguageTag()
+    val language = context.getString(R.string.catalog_language)
     val view = remember(WebRenderer.generation) { SharePreview(context, CardBody.assets(context, session)) }
     DisposableEffect(view) { onDispose { view.close() } }
 
@@ -158,7 +158,26 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
         if (answer == "changed") build(choices)
     }
 
-    view.onDrawn = { drawn = it }
+    val scale = PhoneTextSize.scale(context.resources.configuration.fontScale)
+    val page = preview?.let { shown ->
+        PhoneJson.obj(
+            "title" to JsonPrimitive(shown.title),
+            "html" to JsonPrimitive(shown.html),
+            "theme" to JsonPrimitive(if (dark) "dark" else "light"),
+            "colorTheme" to colorTheme,
+            "language" to JsonPrimitive(language),
+            "textScale" to JsonPrimitive(scale),
+        )
+    }
+
+    // Keep the old height for layout only. A late message cannot stand for the replacement page.
+    var drawn by remember(view) { mutableIntStateOf(0) }
+    var ready by remember(view, page) { mutableStateOf(false) }
+    LaunchedEffect(view, page) {
+        if (page == null) return@LaunchedEffect
+        view.onDrawn = { drawn = it; ready = true }
+        view.show(page)
+    }
     view.onSelection = { text ->
         selected = text
         if (hideNext && text.isNotEmpty()) { hideNext = false; hide(text) }
@@ -166,17 +185,6 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     LaunchedEffect(view) {
         if (style == null) style = view.stylesheet()
         build(null)
-    }
-    LaunchedEffect(view, preview, dark, colorTheme) {
-        val shown = preview ?: return@LaunchedEffect
-        view.show(PhoneJson.obj(
-            "title" to JsonPrimitive(shown.title),
-            "html" to JsonPrimitive(shown.html),
-            "theme" to JsonPrimitive(if (dark) "dark" else "light"),
-            "colorTheme" to colorTheme,
-            "language" to JsonPrimitive(language),
-            "textScale" to JsonPrimitive(PhoneTextSize.scale(context.resources.configuration.fontScale)),
-        ))
     }
 
     fun create() {
@@ -261,17 +269,14 @@ internal fun ShareSheet(session: PhoneSession, cardId: String, onClose: () -> Un
     )
     val most = (LocalConfiguration.current.screenHeightDp / 2).dp
     PhoneSheet(frosted = false, onClose = onClose, tall = true) {
-        ShareSheetBody(
-            ShareSheetState(preview, choices, link, refusal, busy, copied, dirty, live?.allowance),
-            word = word, onWord = { word = it.take(PhoneContract.shareHiddenWord) }, actions = actions,
-        ) {
-            // A page made again after its renderer went is a new view, which the old view's place cannot hold.
-            key(view) {
-                // The page stands at half the screen until it reports the height it drew, then takes that height and moves
-                // everything below it, Hide words included; `share-preview-drawn` says it has, so a journey's tap below it
-                // waits for the move rather than landing where a control stood before it. The tag sits on a Box of its own
-                // since the accessibility tree shows the page's own view in the AndroidView's place, without its tag.
-                Box(if (drawn > 0) Modifier.testTag("share-preview-drawn") else Modifier) {
+        // Hide words can stay in view after the preview scrolls away, so publish on the whole sheet.
+        Box(Modifier.cardDrawn(ready)) {
+            ShareSheetBody(
+                ShareSheetState(preview, choices, link, refusal, busy, copied, dirty, live?.allowance),
+                word = word, onWord = { word = it.take(PhoneContract.shareHiddenWord) }, actions = actions,
+            ) {
+                // A page made again after its renderer went is a new view, which the old view's place cannot hold.
+                key(view) {
                     AndroidView(
                         factory = { view },
                         modifier = Modifier.fillMaxWidth().height(if (drawn > 0) minOf(drawn.dp, most) else most),
@@ -301,7 +306,7 @@ internal fun ShareSheetBody(
     val link = state.link
     val allowance = state.allowance ?: preview?.allowance
     Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = PhoneTheme.space4)
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState().also { PhoneMotion.Scroll(it) }).padding(horizontal = PhoneTheme.space4)
             .padding(bottom = PhoneTheme.space5).testTag("share-sheet"),
         verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
     ) {
@@ -333,7 +338,7 @@ internal fun ShareSheetBody(
                     Modifier.fillMaxWidth().testTag("share-hidden-word"),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
                 ) {
-                    Text(hidden, style = PhoneFonts.mono, color = palette.text, modifier = Modifier.weight(1f))
+                    Text(hidden, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                     PhoneButton(PhoneMessages.`cardShareUnhide`()) { actions.change(choices.copy(hide = choices.hide - hidden)) }
                 }
             }
@@ -368,16 +373,7 @@ internal fun ShareSheetBody(
                 if (preview.files.isNotEmpty()) Quiet(PhoneMessages.`cardShareStaysFiles`(`names` = preview.files.joinToString(", ")))
                 if (preview.recordings) Quiet(PhoneMessages.`cardShareStaysRecordings`())
             }
-            if (link == null) Column(Modifier.testTag("share-days"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                Text(PhoneMessages.`cardShareDays`(), style = PhoneFonts.headline, color = palette.text)
-                val most = allowance?.days ?: PhoneContract.shareDays
-                val picked = minOf(choices.days, most)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                    for (days in PhoneCardLinks.dayChoices(most)) DayChip(PhoneMessages.`cardShareDayCount`(`count` = days), days == picked, "share-day-$days") {
-                        actions.change(choices.copy(days = days))
-                    }
-                }
-            }
+            if (link == null) ShareDays(allowance ?: preview.allowance, choices.days) { actions.change(choices.copy(days = it)) }
             allowance?.let {
                 Text(PhoneCardLinks.allowanceWords(it), style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("share-allowance"))
             }
@@ -438,7 +434,7 @@ private fun DetailRow(detail: PhoneCardLinks.Detail, onShow: (Boolean) -> Unit) 
     ) {
         Column(Modifier.weight(1f)) {
             Text(words, style = PhoneFonts.caption, color = palette.secondary)
-            Text(if (key) PhoneMessages.`cardShareKeyNeverShown`() else detail.text.orEmpty(), style = PhoneFonts.mono, color = palette.text,
+            Text(if (key) PhoneMessages.`cardShareKeyNeverShown`() else detail.text.orEmpty(), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text,
                 modifier = Modifier.testTag("share-detail-text"))
         }
         if (!key) ShareSwitch(detail.shown)
@@ -471,18 +467,38 @@ private fun ShareSwitch(on: Boolean) {
     )
 }
 
-/** One length the link may last, drawn as Report's reason rows are: the picked one in the accent. */
+/** Link lasts: every length a link may last, the ones past the allowance held off with the day they open. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DayChip(words: String, picked: Boolean, tag: String, pick: () -> Unit) {
+internal fun ShareDays(allowance: PhoneCardLinks.Allowance, days: Int, pick: (Int) -> Unit) {
+    val picked = minOf(days, allowance.days)
+    Column(Modifier.testTag("share-days"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+        Text(PhoneMessages.`cardShareDays`(), style = PhoneFonts.headline, color = LocalPalette.current.text)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
+            for (length in PhoneCardLinks.dayLengths(allowance)) {
+                DayChip(length.words, length.days == picked, length.open, "share-day-${length.days}") { pick(length.days) }
+            }
+        }
+    }
+}
+
+/**
+ * One length the link may last, drawn as Report's reason rows are: the picked one in the accent, and one past the
+ * allowance held off as a button is, with the day it opens in its words.
+ */
+@Composable
+private fun DayChip(words: String, picked: Boolean, open: Boolean, tag: String, pick: () -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(PhoneTheme.controlRadius)
+    // The 4 points above and below keep wrapped rows apart once large text makes a chip taller than its 48-point touch height.
     Box(
-        Modifier.heightIn(min = 48.dp).clickable(role = Role.RadioButton, onClick = pick).semantics { selected = picked }.testTag(tag),
+        Modifier.heightIn(min = 48.dp).clickable(enabled = open, role = Role.RadioButton, onClick = pick).padding(vertical = 4.dp)
+            .semantics { selected = picked }.testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             words, style = PhoneFonts.callout, color = if (picked) palette.accent else palette.text,
-            modifier = Modifier.background(if (picked) palette.accentDim else palette.raised, shape)
+            modifier = Modifier.alpha(if (open) 1f else 0.45f).background(if (picked) palette.accentDim else palette.raised, shape)
                 .border(1.dp, if (picked) palette.accent else palette.line, shape)
                 .padding(horizontal = PhoneTheme.space3, vertical = PhoneTheme.space2),
         )

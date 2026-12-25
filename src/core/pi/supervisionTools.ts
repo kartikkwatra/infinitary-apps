@@ -24,9 +24,7 @@ export function createSupervisionLogTool(recent: (limit: number) => SupervisionO
     description:
       "Read triaged routine fleet events: task, verdict and summary, newest first. Use when asked what happened in the fleet.",
     parameters: Type.Object({
-      recent: Type.Optional(
-        Type.Number({ description: "How many most-recent outcomes to read (default 20)" }),
-      ),
+      recent: Type.Optional(Type.Number({ description: "Default 20" })),
     }),
     run: async (params) => {
       const limit =
@@ -160,7 +158,7 @@ export function createFlagMissedEscalationTool(delegate: MissedEscalationDelegat
       "that reached them. It only labels: no card, message or task change.",
     ].join(" "),
     parameters: Type.Object({
-      task_id: Type.String({ description: "The task whose routine outcome was the miss" }),
+      task_id: Type.String(),
       what_was_missed: Type.String({
         description: "In the user's own terms, what should have been raised and why",
       }),

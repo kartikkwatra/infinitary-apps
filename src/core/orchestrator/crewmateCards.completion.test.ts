@@ -78,8 +78,10 @@ describe("CrewSupervisor", () => {
     ]);
     expect(settle.actions.find((action) => action.id === "merge")?.default).toBe(true);
     expect(settle.actions.find((action) => action.id === "discard")?.danger).toBe(true);
-    // `confirm` is never host-set: it is a claim about the body, and
-    // auto-confirming would destroy unlanded work without the captain.
+    // #1316: only the host's Discard asks inline, independently of the first mate's settle permission.
+    expect(
+      settle.actions.filter((action) => action.confirmDiscard).map((action) => action.id),
+    ).toEqual(["discard"]);
     expect(settle.actions.find((action) => action.id === "discard")?.effect).toEqual(
       SETTLE_DISCARD,
     );

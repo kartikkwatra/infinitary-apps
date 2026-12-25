@@ -8,6 +8,7 @@ import {
 import type { CardNote } from "@shared/cardNotes";
 import { CARD_ANSWERS_MAX_BYTES, CARD_MAX_ANSWERS, cardAnswersBytes } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
+import type { KeptCardDraft } from "@shared/putOff";
 import type { AppDatabase } from "../storage/db";
 
 /**
@@ -155,6 +156,52 @@ export class CardDrafts {
       },
       true,
     );
+  }
+
+  /**
+   * What the captain left on an open card as it is put off, read before the
+   * write that resolves it deletes the draft: undefined when it holds
+   * nothing (docs/card-authoring.md, "Not until").
+   */
+  kept(cardId: string): KeptCardDraft | undefined {
+    const draft = this.of(cardId);
+    const words = draft.words.trim().length > 0 ? draft.words : undefined;
+    const notes = draft.notes.length > 0 ? draft.notes : undefined;
+    if (draft.answers.length === 0 && !words && !notes) return undefined;
+    return { answers: draft.answers, ...(words ? { words } : {}), ...(notes ? { notes } : {}) };
+  }
+
+  /**
+   * A put-off card came back under a new opening (`PutOffs` raising it):
+   * what the captain left on it becomes the new opening's draft, at one new
+   * revision. It goes in whatever the opening already holds, a Recommend
+   * defaults pick the raise made included, since the captain's picks
+   * outrank the app's; the app's own last pick of a question it overwrites
+   * goes, so the question reads as the captain's. Refused like a window's
+   * change for a card that is no longer open or opened anew since.
+   */
+  giveBack(cardId: string, lifecycle: string | undefined, kept: KeptCardDraft): CardDraftChanged {
+    return this.db.transaction((): CardDraftChanged => {
+      const since = this.rows(cardId).reduce((most, row) => Math.max(most, row.revision), 0);
+      const changed = this.write(
+        cardId,
+        {
+          since,
+          ...(lifecycle ? { lifecycle } : {}),
+          answers: kept.answers,
+          ...(kept.words !== undefined ? { words: kept.words } : {}),
+          ...(kept.notes !== undefined ? { notes: kept.notes } : {}),
+        },
+        true,
+      );
+      if (!("draft" in changed)) return changed;
+      const forget = this.db.prepare<[string, string]>(
+        // i18n-exempt: SQL, never shown
+        "DELETE FROM card_drafts WHERE card_id = ? AND part = ?",
+      );
+      for (const answer of kept.answers) forget.run(cardId, APP + answer.name);
+      return changed;
+    })();
   }
 
   /**

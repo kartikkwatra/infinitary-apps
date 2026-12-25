@@ -1,40 +1,31 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PHONE_WORDS_FIXTURE } from "./generate-messages.ts";
 import { PHONE_PARTS } from "./phone-test-plan.ts";
 
 // The approved phone-check cuts: explicit ownership for production files; new files
 // must acquire owners rather than silently dropping out of branch coverage.
 const ALL = PHONE_PARTS.map(({ name }) => name);
 const family = (name: string) => ALL.filter((part) => part.split("-")[0] === name);
+// The parts whose journeys open Settings and read what it draws (scripts/phone-owner-witnesses.ts finds the rest of a
+// page's readers); Settings opens on a press, so its sheet is no part's launch path.
+const SETTINGS = [
+  "join-read", "join-activity", "join-away", "talk-drafts", "cards-swipe", "google", "settings-pages", "languages",
+  "sample", "panels", "fold", "take-over", "move-reach", "push", "homes", "tailscale", "talk-compose", "rest",
+];
 const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
+  // The launch path: what every part builds, signs, starts and draws from launch through joining to Home's first card,
+  // and the session it reads through. A file whose code runs only after a press, or only in one feature, names the
+  // parts that drive it instead, and a break a part at distance 2 misses surfaces at the phone release's whole run.
   { parts: ALL, files: [
-    "ios/ExportOptions.plist",
     "ios/Infinitary/Infinitary.xcodeproj/project.pbxproj",
     "ios/Infinitary/Infinitary.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
     "ios/Infinitary/Infinitary.xcodeproj/xcshareddata/xcschemes/Infinitary.xcscheme",
-    "ios/Infinitary/InfinitaryApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
-    "ios/Infinitary/InfinitaryApp/Assets.xcassets/AppIcon.appiconset/Contents.json",
     "ios/Infinitary/InfinitaryApp/Assets.xcassets/Contents.json",
     "ios/Infinitary/InfinitaryApp/Assets.xcassets/LaunchBackground.colorset/Contents.json",
-    "ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt",
     "ios/Infinitary/InfinitaryApp/Fonts/JetBrainsMono.ttf",
     "ios/Infinitary/InfinitaryApp/Fonts/SpaceGrotesk.ttf",
-    // Each language's InfoPlist.strings, the words of the permission prompts every part can raise, and the Shortcuts
-    // actions' Localizable.strings and AppShortcuts.strings, which iOS reads beside them.
-    "ios/Infinitary/InfinitaryApp/ar.lproj/",
-    "ios/Infinitary/InfinitaryApp/de.lproj/",
-    "ios/Infinitary/InfinitaryApp/en.lproj/",
-    "ios/Infinitary/InfinitaryApp/es.lproj/",
-    "ios/Infinitary/InfinitaryApp/fr.lproj/",
-    "ios/Infinitary/InfinitaryApp/ja.lproj/",
-    "ios/Infinitary/InfinitaryApp/ko.lproj/",
-    "ios/Infinitary/InfinitaryApp/pl.lproj/",
-    "ios/Infinitary/InfinitaryApp/pt-BR.lproj/",
-    "ios/Infinitary/InfinitaryApp/ru.lproj/",
-    "ios/Infinitary/InfinitaryApp/vi.lproj/",
-    "ios/Infinitary/InfinitaryApp/zh-Hans.lproj/",
-    "ios/Infinitary/InfinitaryApp/zh-Hant.lproj/",
     "ios/Infinitary/InfinitaryApp/InfinitaryApp.swift",
     "ios/Infinitary/InfinitaryApp/MessageComposer.swift",
     // What every part's message box, card field and steer box takes from the photo picker, and the photos waiting in it.
@@ -49,14 +40,6 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneConversation.swift",
     // Which newest message the revert icon and Edit may name on every part's strip (MessageComposer.swift).
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneTakeBack.swift",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-asn1-LICENSE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-asn1-NOTICE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-certificates-LICENSE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-certificates-NOTICE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-crypto-LICENSE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/swift-crypto-NOTICE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/libtailscale-LICENSE.txt",
-    "ios/Infinitary/InfinitaryApp/Notices/libtailscale-NOTICE.txt",
     "ios/Infinitary/InfinitaryKit/Sources/CLibtailscale/include/tailscale.h",
     "ios/Infinitary/InfinitaryKit/Sources/CLibtailscale/shim.c",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneTailscale.swift",
@@ -65,9 +48,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+Dial.swift",
     "ios/Infinitary/InfinitaryApp/LibtailscaleBackend.swift",
     "ios/Infinitary/InfinitaryApp/PhoneAppearance.swift",
-    // INF-6888's part 3: the chosen color theme every part's window carries, and the Theme tiles in Settings.
+    // INF-6888's part 3: the chosen color theme every part's window carries.
     "ios/Infinitary/InfinitaryApp/PhoneColorTheme.swift",
-    "ios/Infinitary/InfinitaryApp/PhoneThemeTiles.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneColorThemes.generated.swift",
     // The person's own themes the computer sends, kept for Yours, and the rule cards and panels draw them with.
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneOwnThemes.swift",
@@ -85,10 +67,10 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneReport.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCardWords.generated.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCards.swift",
-    // A call's voice moves through Home's cards and the record's tabs from every part's call (PhoneCards.swift).
-    "ios/Infinitary/InfinitaryApp/PhoneVoiceMoves.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneCardSignals.swift",
     "ios/Infinitary/InfinitaryApp/PhoneStageGreeting.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCardFoot.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneCardSections.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCardActions.swift",
     // A bring card's tick rows sit on every card's face beside its buttons (PhoneCardFoot.swift).
     "ios/Infinitary/InfinitaryApp/PhoneCardBring.swift",
@@ -109,7 +91,6 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     // INF-8811: what the bar, Home and the Filter read of the board, which every part's Home draws.
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneHomeReadings.swift",
     "ios/Infinitary/InfinitaryApp/PhoneQuestionBubble.swift",
-    "ios/Infinitary/InfinitaryApp/PhoneSettingsSheet.swift",
     "ios/Infinitary/InfinitaryApp/PhoneStyle.swift",
     "ios/Infinitary/InfinitaryApp/PhoneSymbol.swift",
     "ios/Infinitary/InfinitaryApp/PhoneTheme.generated.swift",
@@ -138,10 +119,13 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneSwipeToDecide.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCrewGrouping.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCardDeckOrder.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCardDraw.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneMessages.generated.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneRecordRules.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneUpdate.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneWords.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/FollowReads.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOrder.generated.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+CardPresentation.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/ReadOnlySession+Changes.swift",
@@ -159,15 +143,48 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     // INF-4794: the app's delegate owns the model every part drives, and its entitlements sign every build.
     "ios/Infinitary/InfinitaryApp/PhonePushApp.swift",
     "ios/Infinitary/Infinitary.entitlements",
-    // INF-7417: the Home Screen widget's record, which every connected window writes, and the widget part every build
-    // embeds; no part draws the widget itself, which iOS draws on the Home Screen.
+    // INF-7417: the Home Screen widget's record, which every connected window writes.
     "ios/Infinitary/InfinitaryApp/PhoneGlanceWriter.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryGlance/",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneGlanceFacts.swift",
+  ] },
+  // What the build bundles and no part reads or draws: the license notices, the app icon, the archive's export
+  // options and the Home Screen widget, which iOS draws outside the app. The smoke part's build catches a broken one.
+  { parts: ["join-read"], files: [
+    "ios/ExportOptions.plist",
+    "ios/Infinitary/InfinitaryApp/Assets.xcassets/AppIcon.appiconset/AppIcon.png",
+    "ios/Infinitary/InfinitaryApp/Assets.xcassets/AppIcon.appiconset/Contents.json",
+    "ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt",
+    "ios/Infinitary/InfinitaryApp/Notices/",
     "ios/Infinitary/InfinitaryWidget/",
     "ios/Infinitary/InfinitaryWidget.entitlements",
     "ios/Infinitary/SimulatorWidget.entitlements",
     "ios/Infinitary/WidgetInfo.plist",
+  ] },
+  // Each language's InfoPlist.strings, the words of the permission prompts, and the Shortcuts actions'
+  // Localizable.strings and AppShortcuts.strings, which iOS reads beside them. A journey presses a prompt's own
+  // system button, never reads its words; the rest part runs the Shortcuts' app-hosted test and pictures the Face ID
+  // prompt, and the smoke part's build compiles each file.
+  { parts: ["join-read", "rest"], files: [
+    "ios/Infinitary/InfinitaryApp/ar.lproj/",
+    "ios/Infinitary/InfinitaryApp/cs.lproj/",
+    "ios/Infinitary/InfinitaryApp/de.lproj/",
+    "ios/Infinitary/InfinitaryApp/en.lproj/",
+    "ios/Infinitary/InfinitaryApp/es.lproj/",
+    "ios/Infinitary/InfinitaryApp/fr.lproj/",
+    "ios/Infinitary/InfinitaryApp/ja.lproj/",
+    "ios/Infinitary/InfinitaryApp/ko.lproj/",
+    "ios/Infinitary/InfinitaryApp/pl.lproj/",
+    "ios/Infinitary/InfinitaryApp/pt-BR.lproj/",
+    "ios/Infinitary/InfinitaryApp/ru.lproj/",
+    "ios/Infinitary/InfinitaryApp/vi.lproj/",
+    "ios/Infinitary/InfinitaryApp/zh-Hans.lproj/",
+    "ios/Infinitary/InfinitaryApp/zh-Hant.lproj/",
+  ] },
+  // Settings' sheet and its Theme tiles, drawn once a part presses Settings.
+  { parts: SETTINGS, files: [
+    "ios/Infinitary/InfinitaryApp/PhoneSettingsSheet.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneThemeTiles.swift",
   ] },
   // INF-4794: card pushes, their Settings row and the notification part that opens each one.
   { parts: family("push"), files: [
@@ -293,6 +310,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryApp/PhoneCrewPainter.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCrewScene.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCrewSummary.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneCrewWeb.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneCrewWebPaint.swift",
     "ios/Infinitary/InfinitaryApp/PhoneFixedStars.swift",
     "ios/Infinitary/InfinitaryApp/PhoneFocusLight.swift",
     "ios/Infinitary/InfinitaryApp/PhoneLargeFleet.swift",
@@ -356,8 +375,9 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   ] },
   // INF-3830 pieces 2 and 3: the Panels tab, its frames and the panel order; a panel's title-row buttons and its cards on Home;
   // where a panel's point.openSettings opens Settings; the status mark by a panel's title. INF-2820 piece 2: the
-  // project-filter part reads the phone's focus in a panel.
-  { parts: [...family("panels"), "project-filter"], files: [
+  // project-filter part reads the phone's focus in a panel. The languages part opens the Batches panel and its card in
+  // each language and reads their words, which the panel page takes from the language handed it at mount.
+  { parts: [...family("panels"), "project-filter", "languages"], files: [
     "ios/Infinitary/CardRuntime/panelActions.ts",
     "ios/Infinitary/CardRuntime/panelHost.ts",
     "ios/Infinitary/InfinitaryApp/CardAssets/PanelHost.generated.js",
@@ -412,6 +432,8 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PinnedTransport.swift",
   ] },
   { parts: [...family("cards"), ...family("panels")], files: ["scripts/generate-phone-cards.ts"] },
+  // The page behind a card's or a panel's frame in its color scheme.
+  { parts: [...family("cards"), ...family("panels")], files: ["ios/Infinitary/CardRuntime/pageScheme.ts"] },
   // A held press: both the cards and panels parts draw pictures in frames that carry the rule, and both scroll their
   // frames natively under the watch that tells the frame a press moved.
   { parts: [...family("cards"), ...family("panels")], files: [
@@ -424,12 +446,15 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
     "ios/Infinitary/CardRuntime/textSize.ts",
     "ios/Infinitary/InfinitaryApp/PhoneTextSize.swift",
   ] },
-  // A call with the first mate: its sound, its controls and the stand-in voice the test home opens for it.
+  // A call with the first mate: its sound, its controls, the stand-in voice the test home opens for it, and the
+  // voice's moves through Home's cards and the record's tabs (PhoneCards.swift), which run only in a call.
   { parts: ["call"], files: [
+    "ios/Infinitary/InfinitaryApp/PhoneVoiceMoves.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCallSound.swift",
     "ios/Infinitary/InfinitaryApp/PhoneCallViews.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCall.swift",
     "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCallSoundKeeper.swift",
+    "ios/Infinitary/InfinitaryKit/Sources/InfinitaryKit/PhoneCallVoice.swift",
     "tests/helpers/phoneCall.ts",
     "tests/helpers/liveVoiceHome.ts",
     "src/core/call/voiceStandIn.ts",
@@ -443,11 +468,38 @@ const GROUPS: { parts: readonly string[]; files: readonly string[] }[] = [
   { parts: ["join-read"], files: ["ios/Infinitary/InfinitaryKit/Tests/InfinitaryKitTests/"] },
   // The test phone's identity kept in memory is shared by the package tests and the weak-link part's target.
   { parts: ["join-read", "weak-link"], files: ["ios/Infinitary/InfinitaryKit/Tests/PhoneTestIdentity/"] },
+  // Parts whose journeys press or read another feature's views by their identifiers
+  // (scripts/phone-owner-witnesses.ts): a finished recording and a message's removal, a computer's address, a note
+  // over the keyboard, the crew scene and its first mate, Settings' computer, Google, push and Tailscale rows, a
+  // task's record, and the Tasks list, its search and a minimized card.
+  { parts: ["task-files", "talk-compose"], files: ["ios/Infinitary/InfinitaryApp/CardMediaView.swift"] },
+  { parts: ["move-reach"], files: ["ios/Infinitary/InfinitaryApp/PhoneAddressSheet.swift"] },
+  { parts: ["join-read", "talk-drafts", "cards-media", "talk-compose"], files: ["ios/Infinitary/InfinitaryApp/PhoneCallViews.swift"] },
+  { parts: ["keyboard-pinned", "keyboard-scrolling"], files: ["ios/Infinitary/InfinitaryApp/PhoneCardNotes.swift"] },
+  { parts: ["join-activity", "cards-merge", "scene-drift", "call", "talk-compose"], files: [
+    "ios/Infinitary/InfinitaryApp/PhoneCharacter.swift",
+    "ios/Infinitary/InfinitaryApp/PhoneCrewScene.swift",
+  ] },
+  { parts: ["talk-drafts", "panels"], files: ["ios/Infinitary/InfinitaryApp/PhoneComputerPage.swift"] },
+  { parts: ["join-read"], files: ["ios/Infinitary/InfinitaryApp/PhoneGoogleSection.swift"] },
+  { parts: ["homes"], files: ["ios/Infinitary/InfinitaryApp/PhonePushSection.swift"] },
+  { parts: ["join-read", "sample"], files: ["ios/Infinitary/InfinitaryApp/PhoneTailscaleSection.swift"] },
+  { parts: ["join-activity", "cards-merge", "panels", "rest"], files: ["ios/Infinitary/InfinitaryApp/PhoneTaskRecord.swift"] },
+  { parts: ["join-read", "join-activity", "cards-merge", "cards-media", "project-filter", "sample", "panels", "fold", "sent-rows", "rest"],
+    files: ["ios/Infinitary/InfinitaryApp/PhoneTasks.swift"] },
 ];
 export const PART_OWNERS: Record<string, readonly string[]> = Object.fromEntries(
   ALL.map((part) => [part, GROUPS.filter((group) => group.parts.includes(part)).flatMap((group) => group.files)]),
 );
+// INF-16773's fix 2 (the captain's "a change to the words fixture runs the Swift word test alone, with no app build or
+// simulator part"): a package test fixture no part reads, with the package tests (target/suite) that read it. A change to
+// one reaches no part; with only generated files that reach no part beside it, a request runs only those tests, on a
+// phone Mac (affected-phone's `packageTestsAlone`). Every other request's first job runs every package test.
+export const PACKAGE_TEST_FIXTURES: Readonly<Record<string, readonly string[]>> = {
+  [PHONE_WORDS_FIXTURE]: ["InfinitaryKitTests/PhoneWordsTests"],
+};
 export function phoneFileOwners(path: string): string[] {
+  if (Object.hasOwn(PACKAGE_TEST_FIXTURES, path)) return [];
   return ALL.filter((part) => PART_OWNERS[part]!.some((owned) => owned.endsWith("/") ? path.startsWith(owned) : path === owned));
 }
 /** Test files are owned by their declaration consumers in affected-phone, never a broad app exemption. */

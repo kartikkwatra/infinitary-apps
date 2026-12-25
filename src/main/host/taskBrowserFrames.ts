@@ -15,7 +15,8 @@ import type { HostBrowserBox } from "@core/host";
  * frame as well as its element and is never used in another frame.
  * Clicks and typing still go to the page's own session, which routes
  * them to the frame under the point or holding the focus; only a box is
- * moved by where its frames sit on the page.
+ * moved by where its frames sit on the page. A page drawn offscreen routes
+ * no click, so there the host finds the frame (`./offscreenInput.ts`).
  */
 
 /** The protocol, sent to the page's own session or to one of its frames'. */
@@ -75,6 +76,9 @@ type FrameTree = { frame: { id: string; url: string }; childFrames?: FrameTree[]
 
 /** Where an element is: the session that reaches it, its own number there, and its frames from the page down. */
 export type ElementPlace = { sessionId: string | undefined; node: number; chain: FrameTarget[] };
+
+/** A point of the page as the frame that holds it measures it, with that frame's chain from the page down. */
+export type FramePoint = { x: number; y: number; chain: readonly FrameTarget[] };
 
 /** Give one document's nodes their own ids, so two documents' nodes never share one. */
 function renamed(nodes: BrowserNode[], prefix: string): BrowserNode[] {
@@ -173,6 +177,44 @@ export class PageFrames {
   /** The sessions of the frames from other sites attached now. */
   sessions(): string[] {
     return [...this.bySession.keys()];
+  }
+
+  /**
+   * The session of the innermost frame from another site under a point of
+   * the page, or none when the page's own document is there. Each document
+   * names its element at the point, so a frame covered by something else, or
+   * one that lets the pointer through, is not under it.
+   */
+  async under(point: { x: number; y: number }): Promise<string | undefined> {
+    let session: string | undefined;
+    let { x, y } = point;
+    for (;;) {
+      const inside = [...this.bySession.values()].filter((frame) => frame.parent === session);
+      if (inside.length === 0) return session;
+      // The browser takes the point in the document, however far it is scrolled.
+      const { cssVisualViewport: view } = await this.send<{
+        cssVisualViewport: { pageX: number; pageY: number };
+      }>("Page.getLayoutMetrics", {}, session);
+      const { backendNodeId: hit } = await this.send<{ backendNodeId: number }>(
+        "DOM.getNodeForLocation",
+        { x: Math.round(x + view.pageX), y: Math.round(y + view.pageY) },
+        session,
+      );
+      let next: FrameTarget | undefined;
+      for (const frame of inside) {
+        const owner = await this.send<{ backendNodeId?: number }>(
+          "DOM.getFrameOwner",
+          { frameId: frame.frameId },
+          session,
+        ).catch(() => undefined);
+        if (owner?.backendNodeId === hit) next = frame;
+      }
+      const at = next && (await this.offset([next], false));
+      if (!next || !at) return session;
+      session = next.sessionId;
+      x -= at.x;
+      y -= at.y;
+    }
   }
 
   /** The number the core holds for an element of a session, from the browser's own. */
@@ -290,6 +332,90 @@ export class PageFrames {
   }
 
   /**
+   * The innermost frame from another site the page shows at a point, by the
+   * page's own hit test in each document on the way down, so an element
+   * over a frame, or a frame that takes no pointer, keeps the point.
+   */
+  async at(point: { x: number; y: number }): Promise<FramePoint> {
+    let found: FramePoint = { ...point, chain: [] };
+    for (;;) {
+      const from = found.chain.at(-1)?.sessionId;
+      const inside = [...this.bySession.values()].filter((frame) => frame.parent === from);
+      if (inside.length === 0) return found;
+      try {
+        const frameId = await this.frameIdAt(found, from);
+        const frame = inside.find((candidate) => candidate.frameId === frameId);
+        const next = frame && (await this.into(frame, found));
+        if (!frame || !next) return found;
+        found = { ...next, chain: [...found.chain, frame] };
+      } catch {
+        // A frame that went away while it was looked up leaves the point where it was found.
+        return found;
+      }
+    }
+  }
+
+  /** A point of the page as the last of these frames measures it, on or off the frame; nothing once one is gone. */
+  async within(
+    chain: readonly FrameTarget[],
+    point: { x: number; y: number },
+  ): Promise<FramePoint | undefined> {
+    let { x, y } = point;
+    for (const frame of chain) {
+      const next = this.bySession.has(frame.sessionId)
+        ? await this.into(frame, { x, y }).catch(() => undefined)
+        : undefined;
+      if (!next) return undefined;
+      ({ x, y } = next);
+    }
+    return { x, y, chain };
+  }
+
+  /** The frame whose element a session's document shows at a point of its view. */
+  private async frameIdAt(
+    { x, y }: { x: number; y: number },
+    sessionId: string | undefined,
+  ): Promise<string | undefined> {
+    // The browser's hit test takes whole document coordinates, not the view's.
+    const { cssLayoutViewport: view } = await this.send<{
+      cssLayoutViewport: { pageX: number; pageY: number };
+    }>("Page.getLayoutMetrics", {}, sessionId);
+    const { backendNodeId } = await this.send<{ backendNodeId: number }>(
+      "DOM.getNodeForLocation",
+      { x: Math.floor(x + view.pageX), y: Math.floor(y + view.pageY) },
+      sessionId,
+    );
+    const { node } = await this.send<{ node: { frameId?: string } }>(
+      "DOM.describeNode",
+      { backendNodeId },
+      sessionId,
+    );
+    return node.frameId;
+  }
+
+  /**
+   * A point of the document that holds a frame, as the frame measures it:
+   * along the edges of the frame's content as the page shows them, so a
+   * frame the page moved, turned or scaled keeps its own coordinates.
+   */
+  private async into(
+    frame: FrameTarget,
+    { x, y }: { x: number; y: number },
+  ): Promise<{ x: number; y: number } | undefined> {
+    const { backendNodeId } = await this.send<{ backendNodeId: number }>(
+      "DOM.getFrameOwner",
+      { frameId: frame.frameId },
+      frame.parent,
+    );
+    const { model } = await this.send<{ model: FrameBox }>(
+      "DOM.getBoxModel",
+      { backendNodeId },
+      frame.parent,
+    );
+    return insideBox(model, { x, y });
+  }
+
+  /**
    * Where a frame's own viewport sits on the page, and the part of the page
    * it shows: its owner element's content box, in each frame above it in
    * turn. With `scroll`, each owner is scrolled into view first.
@@ -333,6 +459,36 @@ export class PageFrames {
     }
     return clip ? { x, y, clip } : null;
   }
+}
+
+/** An element's box as the browser answers it: its corners as shown, from its own top left on, and its border box's own size. */
+type FrameBox = { content: number[]; border: number[]; width: number; height: number };
+
+/** A point of the page measured along a box's content edges, in the box's own pixels. */
+function insideBox(
+  { content, border, width, height }: FrameBox,
+  point: { x: number; y: number },
+): { x: number; y: number } | undefined {
+  // Its top edge as shown, then its left one.
+  const edges = ([x0 = 0, y0 = 0, x1 = 0, y1 = 0, , , x3 = 0, y3 = 0]: number[]) => ({
+    top: { x: x1 - x0, y: y1 - y0 },
+    left: { x: x3 - x0, y: y3 - y0 },
+  });
+  const { top, left } = edges(content);
+  const outer = edges(border);
+  const area = top.x * left.y - top.y * left.x;
+  if (!area) return undefined;
+  const dx = point.x - (content[0] ?? 0);
+  const dy = point.y - (content[1] ?? 0);
+  // Only the border box's own size is given; the content shows at the same scale.
+  const across = (width * Math.hypot(top.x, top.y)) / Math.hypot(outer.top.x, outer.top.y);
+  const down = (height * Math.hypot(left.x, left.y)) / Math.hypot(outer.left.x, outer.left.y);
+  // A page is told whole pixels, cut and not rounded: 413.99999 would land a pixel off.
+  const settled = (value: number) => Math.round(value * 1000) / 1000;
+  return {
+    x: settled(((dx * left.y - dy * left.x) / area) * across),
+    y: settled(((dy * top.x - dx * top.y) / area) * down),
+  };
 }
 
 function intersect(a: HostBrowserBox, b: HostBrowserBox): HostBrowserBox {

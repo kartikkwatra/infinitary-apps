@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import type { CardNote } from "@shared/cardNotes";
 import {
   ANYTHING_ELSE_ANSWER,
   type Card,
@@ -8,14 +9,22 @@ import {
   type CardQuestion,
   cardAnswersSchema,
 } from "@shared/cards";
+import { cardWords } from "@shared/cardWords";
 import * as m from "@shared/i18n/messages.generated";
-import { fenced, fencedAnswer, fencedListReminder, withoutFences } from "@shared/outsideData";
+import {
+  fenced,
+  fencedAnswer,
+  fencedListReminder,
+  fencedSpans,
+  withoutFences,
+} from "@shared/outsideData";
 import { cutText } from "@shared/textCut";
 import type { TimelineEntry } from "@shared/timeline";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TimelineRecord } from "../tasks/taskTimeline";
 import type { ReportDeclaration } from "../tasks/taskTurns";
-import { cardEmitter } from "./cardIds";
+import { threadLineSummary } from "../tasks/threadLineSummary";
+import { cardEmitter, RUN_CARD_PREFIX } from "./cardIds";
 
 /**
  * The label an unsafe data reader's own words carry when they reach the
@@ -97,6 +106,20 @@ export function readerWroteCard(
 }
 
 /**
+ * Whether a captain's reply typed under this card carries a reader's words:
+ * its notes' excerpts and places, and the labels and proposals in its
+ * answers. A reader's card does (`readerWroteCard`), and so does every
+ * automation run's card, since a reader's row leaves the run card's body
+ * once answered while a reply typed under it keeps that row's words.
+ */
+export function readerWroteReplyCard(
+  tasks: { get(id: string): Origin | undefined },
+  card: Pick<Card, "id" | "author" | "taskId"> & Partial<Pick<Card, "body">>,
+): boolean {
+  return card.id.startsWith(RUN_CARD_PREFIX) || readerWroteCard(tasks, card);
+}
+
+/**
  * A card's title or label inside a line, marked the same on every read
  * when a reader wrote the card; the line's text ends with the reminder
  * (`withReaderDataReminder`).
@@ -165,6 +188,61 @@ export function answersWithAuthorWordsMarked(
 }
 
 /**
+ * The captain's notes on a card with its author's words passed through
+ * `mark`: each excerpt, the line, question, heading and run card row it sits
+ * in, the page it marks, and the keys naming its parts, which hold the
+ * parts' markup and reach an agent wherever a read serves the notes as
+ * saved. What the captain wrote on each note and the part's kind, which the
+ * app names, stay as written. `mark` must give the same words the same
+ * marks, as `answersWithAuthorWordsMarked` asks.
+ */
+export function notesWithAuthorWordsMarked(
+  notes: readonly CardNote[],
+  mark: (words: string) => string,
+): CardNote[] {
+  const marked = (words: string) => (words ? mark(words) : words);
+  return notes.map((note) => {
+    const { where, page } = note;
+    return {
+      ...note,
+      key: marked(note.key),
+      ...(note.endKey !== undefined ? { endKey: marked(note.endKey) } : {}),
+      excerpt: marked(note.excerpt),
+      ...(page
+        ? {
+            page: {
+              url: marked(page.url),
+              title: marked(page.title),
+              ...(page.under
+                ? { under: { role: marked(page.under.role), name: marked(page.under.name) } }
+                : {}),
+            },
+          }
+        : {}),
+      ...(where?.found
+        ? {
+            where: {
+              found: true as const,
+              ...(where.line ? { line: marked(where.line) } : {}),
+              ...(where.question ? { question: marked(where.question) } : {}),
+              ...(where.heading ? { heading: marked(where.heading) } : {}),
+              ...(where.row
+                ? {
+                    row: {
+                      task: marked(where.row.task),
+                      title: marked(where.row.title),
+                      card: marked(where.row.card),
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+    };
+  });
+}
+
+/**
  * Text the first mate reads, with the one reminder after it that covers every
  * reader-data span written inline by `readerDataLine`, when it holds any.
  */
@@ -184,6 +262,18 @@ export function holdsReaderData(text: string): boolean {
  */
 export function withoutReaderMarks(text: string): string {
   return withoutFences(text, READER_DATA_LABEL);
+}
+
+/**
+ * A served card body's words (`cardWords`). A reader's body arrives marked:
+ * its words are taken from between the marks and marked again with the same
+ * fence, so markup that spells a mark is broken like any copy of one.
+ */
+export function servedBodyWords(body: string): string {
+  const span = holdsReaderData(body) ? fencedSpans(body)[0] : undefined;
+  return span && fencedAnswer(span.words.slice(1, -1), span) === body
+    ? fencedAnswer(cardWords(span.words), span)
+    : cardWords(body);
 }
 
 /**
@@ -331,7 +421,8 @@ export function readerReport(
  * A reader's task history as an agent reads it (the `tasks` read's
  * `decisions` and `timeline` field): its own cards' words - offers, its
  * thread lines, the labels, names and proposals in the captain's answers,
- * their resolution lines and the summaries naming them - between the same
+ * the excerpts and places in the captain's notes, their resolution lines and
+ * the summaries naming them - between the same
  * saved marks the card read uses, and the captain's own words as written.
  * A card on its task that it did not emit, such as the first mate's, keeps
  * its words.
@@ -355,18 +446,22 @@ export function readerTimeline<T extends { entry: TimelineEntry; record: Timelin
     if (record.source === "card-message") {
       const message = record.message;
       if (crewmateWriterOf({ taskId }, message) !== taskId) {
-        return message.answers
-          ? {
-              ...source,
-              record: {
-                ...record,
-                message: {
-                  ...message,
-                  answers: answersWithAuthorWordsMarked(message.answers, mark),
-                },
-              },
-            }
-          : source;
+        if (!message.answers && !message.notes?.length) return source;
+        const typedOnly = threadLineSummary({ ...message, notes: undefined });
+        return {
+          ...source,
+          entry: entry.summary === typedOnly ? entry : { ...entry, summary: mark(entry.summary) },
+          record: {
+            ...record,
+            message: {
+              ...message,
+              ...(message.notes && { notes: notesWithAuthorWordsMarked(message.notes, mark) }),
+              ...(message.answers && {
+                answers: answersWithAuthorWordsMarked(message.answers, mark),
+              }),
+            },
+          },
+        };
       }
       return {
         ...source,

@@ -218,10 +218,8 @@ describe("controlling another Mac", () => {
       expect(words).not.toMatch(NEVER);
   });
 
-  // INF-5355's review, the captain's answer share-checks-and-keep-card: a first mate's card for
-  // an act Settings shows only on its own computer - moving it, keeping a copy, keeping one of two,
-  // its Secrets - stays up on a computer that controls it and names where to choose it.
-  it("keeps a card for an act only the first mate's computer has, and names that computer", () => {
+  // Without move-from-a-view the handover must stay available on the first mate's computer.
+  it("names the first mate's computer for a Devices handover on an older pairing", () => {
     const fromHome = {
       effect: { kind: "open", target: "devices", item: "mini", fromHome: true } as const,
     };

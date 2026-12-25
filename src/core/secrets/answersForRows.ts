@@ -5,8 +5,14 @@ import {
   type SecretUseAnswer,
   secretRowReading,
 } from "@shared/secrets";
-import { allowedKept, saveDecision, withoutKept } from "./answersForUse";
-import { type SecretAllowsWhere, type SecretAsk, secretStillWaiting } from "./approvalCard";
+import { saveDecision } from "./answersForUse";
+import {
+  type CardAllowsWhere,
+  offersLasting,
+  type SecretAsk,
+  secretStillWaiting,
+} from "./approvalCard";
+import { allowingKeys } from "./keptDecisions";
 import type { ProtectedSecrets } from "./protected";
 import { SECRET_REQUEST_LIFETIME_MS, type SecretRequests } from "./requests";
 
@@ -30,7 +36,7 @@ export function answersForRows(context: {
   now: () => number;
   say: (message: string) => void;
   settle: (message?: string) => Promise<void>;
-  offers: { where: SecretAllowsWhere; forTask: boolean; always: boolean };
+  offers: { where: CardAllowsWhere; forTask: boolean; always: boolean };
 }): {
   label: string;
   run: (proof?: unknown, answers?: RowAnswers) => Promise<void>;
@@ -103,14 +109,7 @@ export function answersForRows(context: {
           ),
         );
         const metadata = await owner.protected.metadata();
-        proposal = owner.protected.proposeAuthority({
-          rules: withoutKept(
-            authority.rules.filter((rule) => !(rule.effect === "ask" && refs.has(rule.secret))),
-            metadata,
-          ),
-          devices: authority.devices,
-          alwaysAllowed: allowedKept([...(authority.alwaysAllowed ?? []), ...refs], metadata),
-        });
+        proposal = owner.protected.proposeAuthority(allowingKeys(authority, [...refs], metadata));
         if (!proposal) return;
       }
       const count = ticked.length;
@@ -154,7 +153,7 @@ export function answersForRows(context: {
     await context.settle();
   };
   const { where, forTask, always } = context.offers;
-  const lasting = where === "here";
+  const lasting = offersLasting(where);
   // The footer draws the default last, so this reads Not now, Always allow,
   // Allow for each task, then Only this time, as a one-use card does.
   return [

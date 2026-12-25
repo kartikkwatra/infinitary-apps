@@ -14,8 +14,15 @@ import type { DropEffects } from "./tasks";
  * ends the task.
  */
 
-/** The source language's words as the module loads, for the host and the phone's generated words; the window words them when shown. */
-export const DROP_TASK_LABEL = m.recordDropTask();
+export const DROP_WORDS = {
+  get task() {
+    return m.recordDropTask();
+  },
+  get stale() {
+    return m.recordDropReviewStale();
+  },
+};
+export const DROP_TASK_LABEL = englishOf(said("recordDropTask"));
 export const DROP_CANCEL_LABEL = m.recordDropCancel();
 export const HIDE_RECORD_LABEL = "Hide";
 
@@ -29,7 +36,7 @@ export const DROPPED_BEFORE_START_ACTIVITY = englishOf(DROPPED_BEFORE_START_SAID
 /** Typed fact on the close event. Activity reads this, never the sentence. */
 export const DROP_BEFORE_START = "beforeStart";
 
-export const DROP_REVIEW_STALE = m.recordDropReviewStale();
+export const DROP_REVIEW_STALE = englishOf(said("recordDropReviewStale"));
 
 /** Drop task's one question, saying whether unfinished work is kept (the captain's `end_verb`). */
 export function dropConfirmLead(key: string, started = false): string {

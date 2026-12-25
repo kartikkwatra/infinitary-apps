@@ -13,7 +13,7 @@ import {
   platformFromArgv,
 } from "@shared/platform";
 import { WINDOW_MATERIAL_ATTRIBUTE, windowMaterialFromArgv } from "@shared/windowMaterial";
-import { contextBridge, ipcRenderer, webUtils } from "electron";
+import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import { createApi } from "./api";
 
 /**
@@ -42,6 +42,19 @@ function deepFreeze<T extends object>(value: T): T {
   }
   return Object.freeze(value);
 }
+
+// The window's own page may start sound from its first script, as under
+// Electron's default autoplay policy: ambient music and a call's audio start
+// with no press in this window (docs/live-prototype-security.md, "Sound").
+// The window holds `document-user-activation-required`
+// (REQUIRED_WEB_PREFERENCES), so the page is given a press here, before its
+// first script runs; Chromium keeps it for the page's life and a reload
+// gives it again. The press is spent at once, the way the shell spends the
+// captain's own (frameActivation.ts), so `windowGesture` never takes it for
+// the captain's. Only a frame on FRAME_ALLOW_WITH_SOUND counts it, the file
+// viewer's and a panel's the captain has pressed in; FRAME_ALLOW refuses
+// every other frame its ancestors' presses.
+void webFrame.executeJavaScript("navigator.share({}).catch(() => {})", true).catch(() => {});
 
 // The one API under Infinitary's name, and under Firstmate 3000's beside it
 // (the Infinitary rename keeps the old names readable): the same frozen

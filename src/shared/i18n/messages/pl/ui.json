@@ -127,17 +127,17 @@
   "uiTaskFactsDifficulty": "Trudność",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
-    "one": "{count} ukończony",
-    "few": "{count} ukończone",
-    "many": "{count} ukończonych",
-    "other": "{count} ukończonego"
+    "one": "{count} ukończ.",
+    "few": "{count} ukończ.",
+    "many": "{count} ukończ.",
+    "other": "{count} ukończ."
   },
   "uiTaskFactsFoldedMore": {
     "plural": "count",
-    "one": "jeszcze {count}",
-    "few": "jeszcze {count}",
-    "many": "jeszcze {count}",
-    "other": "jeszcze {count}"
+    "one": "{count} więcej",
+    "few": "{count} więcej",
+    "many": "{count} więcej",
+    "other": "{count} więcej"
   },
   "uiTaskFactsModel": "Model",
   "uiTaskFactsNow": "Teraz",

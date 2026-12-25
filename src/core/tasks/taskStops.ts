@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
@@ -247,9 +255,16 @@ export function taskStopsCommand(
           refused: "invalid",
         };
       const file = readStops(taskFolder);
-      const id = `s${file.next}`;
-      // Beside the task folders, never in them: no close removes it.
-      const folder = join(keptRoot(dirname(taskFolder)), `${basename(taskFolder)}-${id}`);
+      // Beside the task folders, never in them: no close removes it. A task
+      // back on a computer it left counts its ids from 1 again there, while a
+      // job it kept on leaving still has its folder: a new job takes the
+      // next id whose folder is free, never another job's.
+      const keptAt = (n: number) =>
+        join(keptRoot(dirname(taskFolder)), `${basename(taskFolder)}-s${n}`);
+      let next = file.next;
+      while (existsSync(keptAt(next))) next += 1;
+      const id = `s${next}`;
+      const folder = keptAt(next);
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       const keep: TaskKeep = {
         id,
@@ -262,7 +277,7 @@ export function taskStopsCommand(
         at: now(),
       };
       const keeps = [...(file.keeps ?? []), keep];
-      writeStops(taskFolder, { next: file.next + 1, stops: file.stops, keeps });
+      writeStops(taskFolder, { next: next + 1, stops: file.stops, keeps });
       return { kept: keep, stops: file.stops, keeps };
     },
     drop: (id) => {

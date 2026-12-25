@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "review-draft-kept-after-failed-read",
+      "kind": "fix",
+      "area": "cards",
+      "title": "The crew's draft still goes for review in one click after the host fails to answer",
+      "body": "In a project whose merges need a review, the crew opens its pull request as a draft, and your click on Send for review marks it ready and merges it once approved. If the host failed to answer just after the draft opened, Infinitary lost track of it. The card then offered only Send for review only and needed a second click to merge, or an older version tried to merge the draft and the host refused. With autonomy on, the change never merged. Now the merge card offers Send for review as usual, and one click marks the draft ready and merges it.",
+      "noPicture": "No new view: the merge card is the one a draft that opened without trouble already shows.",
+      "noDocsSite": "The cards and projects pages already say one click sends the crew's draft for review and merges it; this fix makes that true after the host fails to answer.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

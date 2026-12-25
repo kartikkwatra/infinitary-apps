@@ -120,7 +120,7 @@
     },
     {
       "name": "the system",
-      "about": "The Keychain, notifications, the login item, the microphone and macOS services"
+      "about": "Native password stores, Linux TPM credentials, notifications, the login item, the microphone and macOS services"
     },
     {
       "name": "release feeds",
@@ -221,7 +221,7 @@
     {
       "from": "main",
       "to": "the system",
-      "why": "keeps secrets, notifies, starts at login and keeps a working computer from idle sleep"
+      "why": "keeps secrets, notifies, starts at login and keeps a working computer from idle sleep, opens Screen Sharing and chooses files for a held browser"
     },
     {
       "from": "main",
@@ -236,7 +236,7 @@
     {
       "from": "core",
       "to": "the system",
-      "why": "reads the Mac file change service, requests its authorized restart and installs its opt-in automatic restart"
+      "why": "reads the Mac file change service, requests its authorized restart and installs its opt-in automatic restart, watches for Mac privacy questions and stops a waiting command on request"
     },
     {
       "from": "core",
@@ -246,7 +246,7 @@
     {
       "from": "core",
       "to": "runbooks",
-      "why": "reads and serves their guidance"
+      "why": "serves their guidance and lets controlling windows read their files"
     },
     {
       "from": "core",
@@ -266,12 +266,12 @@
     {
       "from": "core",
       "to": "Claude client",
-      "why": "runs Claude sessions and sign-ins"
+      "why": "installs Claude Code on request and runs Claude sessions, sign-ins and plan reads"
     },
     {
       "from": "core",
       "to": "Codex client",
-      "why": "uses a saved reset and signs Codex in for it"
+      "why": "installs the Codex CLI on request and signs in for and uses saved resets"
     },
     {
       "from": "core",
@@ -286,7 +286,7 @@
     {
       "from": "core",
       "to": "other computers",
-      "why": "pairs, connects and places work"
+      "why": "pairs, connects, places work and runs reviewed administrator commands over SSH"
     },
     {
       "from": "core",

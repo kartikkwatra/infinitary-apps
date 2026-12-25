@@ -15,7 +15,12 @@ export type RepositoryMoveHost = Pick<
 > & {
   /** What a task's working copy on a computer that runs work holds unmerged; null while nobody can tell. */
   placedStatus?: (taskId: string) => Promise<{ dirty: boolean; unlandedCommits: number } | null>;
-  /** Closes the task's conversation on that computer and removes its working copy there. */
+  /**
+   * Closes the task's conversation on that computer and removes its working
+   * copy there. Each ask is its own close order: nothing saves this move
+   * between asks, and a conversation opened there since must close too,
+   * which an answer remembered from an earlier ask would skip.
+   */
   retireThere?: (deviceId: string, taskId: string) => Promise<void>;
   /** Whether a move to another model or computer holds the task now (`TaskMoves.isMoving`). */
   moving: (taskId: string) => boolean;

@@ -41,6 +41,7 @@ export function startHomeChangeDelivery({
   repos,
   forgeFor,
   accountForge,
+  accountOfSignIn,
   directions,
   placed,
   paths,
@@ -52,12 +53,14 @@ export function startHomeChangeDelivery({
   beforeAct,
   later,
   step,
+  holdUpdates,
   boardRows,
 }: {
   tasks: TaskService;
   repos: RepoRegistry;
   forgeFor: ConstructorParameters<typeof WorkflowEvidenceService>[0]["forgeFor"];
   accountForge: ConstructorParameters<typeof GithubGatewayService>[0]["accountForge"];
+  accountOfSignIn?: ConstructorParameters<typeof GithubGatewayService>[0]["accountOfSignIn"];
   /** The standing directions, whose heard captain-origin rows a kept write may name as its yes. */
   directions: Pick<StandingDirections, "standing">;
   placed: Pick<
@@ -71,6 +74,8 @@ export function startHomeChangeDelivery({
   inbox: InboxStore;
   /** The freeze recorder's step runner (docs/freeze-recorder.md, "Work outside the pass"). */
   step: StepRunner;
+  /** One board push and presentation refresh for writes spread over turns (`ChangeDeliveryOptions.holdUpdates`). */
+  holdUpdates: () => () => void;
   broadcastEvent: (event: FmEvent) => void;
   beforeAct: () => Promise<void>;
   /** The board's rows, which the stuck rule reads of a held batch's repair (`batchHoldFactsOf`). */
@@ -138,6 +143,7 @@ export function startHomeChangeDelivery({
   });
   const changeDelivery: ChangeDelivery = createChangeDelivery({
     step,
+    holdUpdates,
     tasks,
     repos,
     workspace,
@@ -193,6 +199,7 @@ export function startHomeChangeDelivery({
     repos,
     forgeFor,
     accountForge: accountForge,
+    ...(accountOfSignIn ? { accountOfSignIn } : {}),
     readChecks: (taskId) => changeDelivery.checkTool.checkForCrew(taskId),
     beforeValidationWrite: (taskId, request, write): Promise<void> =>
       later.supervisor().reportIntake.consumeValidationEffect(taskId, request, write),

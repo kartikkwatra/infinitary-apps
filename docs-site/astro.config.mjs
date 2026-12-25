@@ -235,6 +235,7 @@ export default defineConfig({
             { slug: "share-a-card" },
             { slug: "projects" },
             { slug: "project-files" },
+            { slug: "when-your-ci-takes-few-runs-at-once" },
             { slug: "integrations" },
             { slug: "subscriptions-and-quota" },
             { slug: "keyboard" },

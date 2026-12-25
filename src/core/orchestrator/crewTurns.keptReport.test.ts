@@ -79,7 +79,7 @@ describe("a report its turn's provider failure would have lost", () => {
     expect(crewmate.promptCalls.at(-1)).toBe("now the third");
   });
 
-  it("is named in the wake of a failed turn that carried no guidance to retry", async () => {
+  it("is named in the wake of a failed turn the client began by itself", async () => {
     const { crewmate, taskId, tasks, specs, ops } = await stopped();
     // A turn the provider began on its own: it reports, then fails.
     crewmate.emit({ type: "continuation_started" });
@@ -93,7 +93,7 @@ describe("a report its turn's provider failure would have lost", () => {
       "Pushed the fix and opened the pull request.",
     );
     const wake = ops.at(-1) ?? "";
-    expect(wake).toContain("failed: upstream 500");
+    expect(wake).toContain("failed at the provider: upstream 500");
     expect(wake).toContain(
       'Before it failed, the crewmate reported "Pushed the fix and opened the pull request."',
     );

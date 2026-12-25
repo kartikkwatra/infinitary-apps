@@ -462,10 +462,11 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const unitRed = Object.fromEntries(
       ids.map((id) => [id, id === "unit" ? "failure" : "success"]),
     );
-    // perf and an outside pull request's confirm-read run only for the call that asks for them.
+    // perf, an outside pull request's confirm-read and a merge batch's
+    // live-catalog run only for the call that asks for them.
     const later = ids
       .slice(ids.indexOf("unit") + 1)
-      .filter((id) => id !== "perf" && id !== "confirm-read");
+      .filter((id) => id !== "perf" && id !== "confirm-read" && id !== "live-catalog");
     expect(
       later.filter(
         (id) => !(needs[id]?.lanes ?? native).every((lane) => stepRuns(stage(id), unitRed, lane)),

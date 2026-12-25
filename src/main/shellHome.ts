@@ -154,10 +154,14 @@ export class ShellHome {
 
   /**
    * Back to this Mac's own Firstmate after controlling another: in place
-   * when this process never ran its core, otherwise in a new process.
+   * when this process never ran its core, otherwise in a new process. A
+   * window opened beside a command starts a new process too: its browser
+   * profile is not the data folder (`windowProfileDir`), so a core started
+   * here would be an empty first mate, and the next launch starts the
+   * command again (docs/run.md, "The window starts it").
    */
   async becomeHomeAgain(): Promise<void> {
-    if (this.coreStarted) {
+    if (this.coreStarted || this.options.beside) {
       this.host.mode = null;
       this.options.relaunch();
       return;

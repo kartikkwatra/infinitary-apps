@@ -184,8 +184,71 @@ describe("what a live check fails on", () => {
       { id: "claude-fable-5.1", newer: "claude-fable-5.2", heldBack: reason },
     ]);
     expect(checkCatalog({ providerId: "github-copilot", served }).failures).toEqual([]);
-    // The hold names only that starter: Opus and Sonnet are already current.
-    expect(Object.keys(HELD_BACK["github-copilot"] ?? {})).toEqual(["claude-fable-5.1"]);
+  });
+
+  // Merge batch #2436: pi.dev's overlay began serving claude-opus-5.6 and claude-sonnet-5.6 for Copilot, and the
+  // live probe failed the batch on the Opus 5.5 and Sonnet 5.5 starters. These are Copilot's ids as that overlay
+  // served them.
+  it("holds Copilot's Opus 5.5 and Sonnet 5.5 starters back from the overlay's 5.6 generation with their reasons", () => {
+    const served = [
+      "claude-fable-5.1",
+      "claude-fable-5.2",
+      "claude-haiku-4.5",
+      "claude-haiku-5.5",
+      "claude-opus-4.8",
+      "claude-opus-5.5",
+      "claude-opus-5.6",
+      "claude-sonnet-4.6",
+      "claude-sonnet-5",
+      "claude-sonnet-5.5",
+      "claude-sonnet-5.6",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "gemini-4-neon",
+      "gemini-helium",
+      "gpt-5.3-codex",
+      "gpt-5.4-nano",
+      "gpt-5.6-luna",
+      "gpt-5.6-sol",
+      "gpt-6-astra",
+      "gpt-6-luna",
+      "gpt-6-sol",
+      "gpt-6.1-sol",
+      "gpt-6.1-terra",
+      "gpt-6.2-astra",
+      "gpt-6.2-sol",
+      "gpt-6.3-astra",
+      "grok-4.5",
+      "grok-4.7",
+      "kimi-k3.1-pro",
+      "mai-code-2",
+      "mai-code-2-flash",
+    ];
+    const held = HELD_BACK["github-copilot"] ?? {};
+    expect(held["claude-opus-5.5"]).toBeTruthy();
+    expect(held["claude-sonnet-5.5"]).toBeTruthy();
+    expect(staleDefaults("github-copilot", served)).toEqual([
+      { id: "claude-fable-5.1", newer: "claude-fable-5.2", heldBack: held["claude-fable-5.1"] },
+      { id: "claude-opus-5.5", newer: "claude-opus-5.6", heldBack: held["claude-opus-5.5"] },
+      { id: "claude-sonnet-5.5", newer: "claude-sonnet-5.6", heldBack: held["claude-sonnet-5.5"] },
+    ]);
+    expect(checkCatalog({ providerId: "github-copilot", served }).failures).toEqual([]);
+    // Each newer generation gets its own row beside the starter it has not replaced.
+    const listed = listedIds("github-copilot", served);
+    for (const id of [
+      "claude-opus-5.6",
+      "claude-sonnet-5.6",
+      "claude-opus-5.5",
+      "claude-sonnet-5.5",
+    ]) {
+      expect(listed).toContain(id);
+    }
+    // The hold names only Copilot's three Claude starters, so no other stale default is hidden.
+    expect(Object.keys(held).sort()).toEqual([
+      "claude-fable-5.1",
+      "claude-opus-5.5",
+      "claude-sonnet-5.5",
+    ]);
   });
 
   // The models Infinitary serves from a Google AI plan's Antigravity offer

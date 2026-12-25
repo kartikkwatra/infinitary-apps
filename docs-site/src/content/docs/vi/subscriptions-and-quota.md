@@ -1,66 +1,18 @@
 ---
-source:
-  start:
-    "d12644a3b9a4eb38"
-  "#add-a-subscription":
-    "94df10e72b4de4bf"
-  "#name-your-accounts":
-    "3efac4dd913976b8"
-  "#more-than-one-claude-subscription":
-    "038426480d37ea99"
-  "#your-google-ai-plan-through-antigravity":
-    "a07c13bd659ada50"
-  "#read-your-plans-allowance":
-    "1ec09ec4907e7315"
-  "#claude-code-access-through-a-hub":
-    "d07234a332419e52"
-  "#amazon-bedrock-through-your-organization":
-    "8464fa1f5f52c2cd"
-  "#choose-which-account-does-what":
-    "1a1ef5874691e74d"
-  "#new-models":
-    "90a694ffbd954c35"
-  "#crew-speed":
-    "5ecb43eed8fed359"
-  "#when-an-allowance-runs-out":
-    "16dffff33b0481de"
-  "#saved-codex-resets":
-    "3df18a1eafaf612a"
-  "#sign-in-again":
-    "8db1c0aa66b73938"
-  "#custom-api":
-    "2e1518e1d11daa32"
-  "#your-organizations-certificates":
-    "59b035e615342af2"
-  "#reasoning-on-your-own-server":
-    "84555c2cd7666ab4"
-  "#a-custom-apis-allowance":
-    "cb66cde74bd78cbc"
-  "#a-spending-budget":
-    "1394d738e506ba7f"
-  "#connections-from-a-file":
-    "a9227c279d801e6a"
-  "#on-your-other-computers":
-    "f3ad5a719e688fde"
-  "#usage":
-    "b5ee4ecde9b11381"
-  "#web-search":
-    "10c7499e6c2c21a0"
-  "#image-generation":
-    "64ceed9b489525de"
-  "#long-conversations":
-    "f756a03c1df3f4c5"
 title: Gói đăng ký và hạn mức
 description: Cách thêm các gói đăng ký AI của bạn, xem hạn mức gói của bạn còn lại bao nhiêu, và thủy thủ đoàn làm gì khi hết hạn mức.
 ---
 
 Thuyền phó và thủy thủ đoàn của bạn làm việc thông qua các gói đăng ký AI bạn đã có.
 Bạn quản lý chúng trong Cài đặt, ở mục **Trí tuệ**, trong danh sách **Gói đăng ký AI**.
+Khi có một máy tính chạy công việc cho bạn, danh sách hiển thị từng máy tính một: chọn tên một máy tính ở đầu danh sách để xem các tài khoản của máy đó.
+Dấu chấm sau tên một máy tính nghĩa là một tài khoản ở đó cần bạn đăng nhập, hoặc máy tính đó ngoài tầm với.
 
 ## Thêm một gói đăng ký {#add-a-subscription}
 
 1. Mở Cài đặt và chọn **Trí tuệ**.
 2. Ở cuối **Gói đăng ký AI**, dưới **Thêm tài khoản**, chọn nhà cung cấp của bạn: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, OpenRouter hoặc Amazon Bedrock.
+   Nếu thiếu Claude Code hoặc Codex CLI, hãy chọn **Cài** cạnh nhà cung cấp để bắt đầu tác vụ chạy trình cài đặt của họ trên máy tính được chỉ định mà không cần quyền quản trị.
 3. Đăng nhập theo cách nhà cung cấp yêu cầu.
    Một số nhà cung cấp mở trình duyệt của bạn, một số hiển thị một mã để nhập trên trang của họ, và một số nhận một khóa bạn dán vào.
 4. Khi đăng nhập xong, tài khoản mới xuất hiện trong danh sách.
@@ -91,12 +43,15 @@ Khi bạn chuyển thuyền phó sang nhà cung cấp khác từ một thẻ t�
 Nếu không tài khoản nào mà dự án được phép dùng còn hạn mức, công việc sẽ chờ đến lúc đặt lại.
 Khi thuyền phó của bạn đề nghị trên một thẻ chuyển công việc Claude đang chờ sang tài khoản khác, thẻ đếm riêng các tác vụ dừng lại cho đến khi hạn mức đặt lại và các tác vụ đang rảnh, vốn cũng chuyển theo cùng một cú nhấp.
 
+Khi bạn ngắt kết nối một tài khoản Claude, mỗi tác vụ đã bắt đầu vẫn giữ cuộc trò chuyện nếu trên máy tính đó có tài khoản Claude khác còn hạn mức mà dự án được phép dùng.
+Nếu việc ngắt kết nối làm gián đoạn một lượt, Infinitary tự động thử lại trên tài khoản kia.
+
 ## Nhiều hơn một gói đăng ký Claude {#more-than-one-claude-subscription}
 
 Trên máy tính nơi thuyền phó của bạn sống, hãy thêm một tài khoản Claude cho mỗi gói đăng ký Claude bạn có: mỗi tài khoản đăng nhập vào một thư mục riêng, như ở trên, để thủy thủ đoàn có thể dùng chúng song song.
 
 Một máy tính chạy công việc cho bạn cũng giữ các tài khoản Claude của nó theo cách tương tự.
-Dưới máy tính đó trong **Cài đặt → Trí tuệ**, nhấn **Claude** dưới **Thêm tài khoản**, mở liên kết, đăng nhập Claude trong trình duyệt của bạn, rồi dán mã Claude hiển thị vào ô: mã được gửi đến máy tính đó một lần.
+Trong thẻ của máy tính đó ở **Cài đặt → Trí tuệ**, nhấn **Claude** dưới **Thêm tài khoản**, mở liên kết, đăng nhập Claude trong trình duyệt của bạn, rồi dán mã Claude hiển thị vào ô: mã được gửi đến máy tính đó một lần.
 Mỗi tài khoản giữ đăng nhập của nó trong một thư mục riêng ở đó, nên đăng nhập Claude mà terminal ở đó sử dụng vẫn giữ nguyên.
 Để thêm một gói đăng ký Claude khác ở đó, nhấn **Thêm một tài khoản Claude khác** và đăng nhập theo cách tương tự.
 Công việc chạy trên máy tính đó dùng các tài khoản Claude của chính máy tính đó, trước tiên là tài khoản được đặt **Ưu tiên cho công việc thủy thủ đoàn**, sau đó là tài khoản còn nhiều hạn mức nhất để dùng.
@@ -229,8 +184,11 @@ Một lần kiểm tra không gửi yêu cầu nào, nên không dùng chút h�
 Amazon Bedrock và các kết nối API tùy chỉnh không được kiểm tra theo cách này.
 Để kiểm tra một tài khoản ngay lập tức, mở menu **⋯** của tài khoản và chọn **Kiểm tra mô hình mới**.
 Việc này không dùng hạn mức, và sau đó hàng sẽ ghi **Vừa kiểm tra xong** hoặc lý do lần kiểm tra không chạy được.
+Việc kiểm tra vẫn chạy ngay cả khi thuyền phó hay thủy thủ đoàn của bạn đang làm việc trên tài khoản đó; nó chỉ chờ trong lúc thông tin đăng nhập của tài khoản đang được cập nhật, rồi tự kiểm tra lại.
 Với tài khoản Codex hoặc Grok, hàng còn cho biết ngày của danh sách mô hình Infinitary có thể chạy.
 Với tài khoản Codex, hàng cho biết phiên bản Codex mà Infinitary đã dùng để hỏi, mọi mô hình tài khoản của bạn cung cấp mà Infinitary chưa chạy được, và mọi mô hình không bao giờ chạy được với tài khoản ChatGPT, chẳng hạn GPT-5.5.
+Với tài khoản Claude, hàng cho biết phiên bản Claude Code đã trả lời.
+Với mọi tài khoản, hàng nêu từng mô hình mới trên bảng Mô hình và vị trí của nó, hoặc cho biết không có mô hình mới.
 
 ## Tốc độ thủy thủ đoàn {#crew-speed}
 
@@ -245,11 +203,38 @@ Công việc của thủy thủ đoàn và phần tóm tắt cuộc trò chuyệ
 Mỗi câu trả lời của Grok cho biết tốc độ đã phục vụ, và bảng của mô hình cho biết tốc độ Grok phục vụ gần nhất trong một ngày qua.
 Khi tốc độ đã chọn không có sẵn, nhiệm vụ dùng **Standard** trên cùng mô hình và tài khoản, và giải thích lý do trong Hoạt động của nó.
 
+## Suy luận Persistent {#persistent-reasoning}
+
+Một số mô hình GPT dùng đăng nhập ChatGPT có **Persistent**, mức suy luận của OpenAI cao hơn **Tối đa** dành cho công việc kéo dài, chẳng hạn GPT-6.3 Astra.
+Trong **Mô hình**, mở menu suy luận của mô hình đó ở một mức và chọn **Persistent**, ngay sau **Tối đa**, hoặc nhờ thuyền phó cho một nhiệm vụ dùng suy luận Persistent.
+Chỉ bạn chọn nó: thuyền phó không bao giờ tự chọn Persistent.
+
+Một nhiệm vụ ở Persistent làm việc tối đa 24 giờ kể từ lượt Persistent đầu tiên, và mỗi lượt cho thủy thủ biết hạn chót và giờ hiện tại.
+Sau hạn chót, nhiệm vụ tiếp tục ở **Tối đa**.
+Mức cẩn thận Nhanh chạy lựa chọn Persistent trong **Mô hình** ở **Tối đa**, còn nhiệm vụ mà bạn đã chỉ định Persistent thì vẫn giữ nó.
+Phần tóm tắt cuộc trò chuyện, thuyền phó và Quyết định vẫn ở mức chúng đang dùng.
+Khi OpenAI từ chối Persistent, hoặc danh sách của tài khoản bạn không còn cung cấp nó, nhiệm vụ dùng **Tối đa** trên cùng mô hình và tài khoản, và giải thích lý do trong Hoạt động của nó.
+Một phiên bản Infinitary cũ hơn, hoặc một máy tính khác chưa cập nhật, chạy lựa chọn này như **Tối đa**.
+
+## Mô hình quyết định {#decision-models}
+
+Trong Cài đặt → **Trí tuệ** → **Mô hình** → **Quyết định**, bạn chọn mô hình trả lời các câu hỏi quyết định của Infinitary, chẳng hạn một nhiệm vụ là loại công việc gì.
+Ở đó mọi lựa chọn đều hiện ra: **Tự động**, mô hình đã xếp rẻ nhất của bạn; **Một mô hình cụ thể** trong các mô hình đã xếp của bạn; **Jev** của TypeSafe và **Gemini Decision 1** của Google, mỗi cái dùng khóa riêng của bạn; và các mô hình quyết định của **OpenRouter** và **OpenCode Go**, kèm số lượng mỗi bên cung cấp.
+Một lựa chọn bạn chưa dùng được sẽ nói nó cần gì, chẳng hạn một khóa hay một lần đăng nhập, và nút của nó bắt đầu bước đó.
+Khi lựa chọn bạn đã lưu chưa thể trả lời, dòng ở đầu nhóm sẽ nói vậy và mô hình nào trả lời cho đến lúc đó.
+Xem [Những gì rời khỏi máy tính của bạn](/vi/what-leaves-your-computer/#decision-models-you-turn-on) để biết một mô hình bạn bật được gửi những gì.
+
 ## Khi một hạn mức hết {#when-an-allowance-runs-out}
 
 Thủy thủ đoàn của bạn tự tiếp tục.
 Công việc mới được giao cho một mô hình còn hạn mức.
 Nếu không còn mô hình nào ở mức đó, công việc của thủy thủ đoàn chuyển sang một mô hình yếu hơn hoặc chờ đến khi hạn mức được đặt lại.
+
+Công việc đã bắt đầu sẽ chờ đến khi hạn mức của nó được đặt lại, trừ khi thuyền phó cho nó tiếp tục.
+Thuyền phó cân nhắc thời gian còn lại đến lúc đặt lại với chính công việc đó: một tác vụ phải chờ nhiều ngày có thể tiếp tục bằng tài khoản khác hoặc mô hình khác cùng mức, không bao giờ ở mức thấp hơn, còn nếu chỉ vài phút nữa là đặt lại thì thường nên chờ.
+Việc rà soát vẫn tránh nhà cung cấp đã làm công việc đó.
+Tác vụ giữ nguyên nhánh, tệp và hồ sơ, và phần hoạt động của nó nêu hạn mức nào đã hết và khi nào được đặt lại.
+Để tự quyết định, hãy bảo thuyền phó chờ hạn mức được đặt lại, hoặc hỏi bạn trước.
 
 Khi tài khoản riêng của thuyền phó hết hạn mức, thuyền phó trước tiên chuyển sang một tài khoản khác của cùng nhà cung cấp còn hạn mức.
 Nếu không có, một thẻ sẽ báo **Thuyền phó của bạn đã dùng hết hạn mức**.

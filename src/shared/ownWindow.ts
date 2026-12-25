@@ -5,10 +5,9 @@ import { updateChannelSchema, updateStatusSchema } from "./update";
 /**
  * What a first mate a command started asks of this computer's window
  * (docs/run.md, "The window opened beside it"): that first mate keeps the
- * settings, the records and the crew and has no desktop, so what only a
- * program in the person's own session can do - read or change what the
- * system starts at login, show the file picker over a window - it asks of
- * the window opened beside it, which answers from its own program.
+ * settings, the records and the crew but has no desktop for a file picker.
+ * A command with a starter manages its own start entry; only one without
+ * a starter asks the window beside it about its native login item.
  */
 export const ownWindowAskSchema = z.discriminatedUnion("kind", [
   /** Reads Start at login, or changes it first when `set` is given. */
@@ -48,6 +47,19 @@ export const ownWindowAskSchema = z.discriminatedUnion("kind", [
    * files itself (docs/secrets.md, "Recovery boundary").
    */
   z.strictObject({ kind: z.literal("secrets-recovery"), step: z.enum(["save", "restore"]) }),
+  /**
+   * Copy value's write or clear on this computer's own clipboard
+   * (`window-secret-copy.md`; docs/secrets.md, "Copying a value"). The ask
+   * reaches every connection, so a write names only a single-use `token`;
+   * the window takes the value with `inf:own-window:secret-copy`, which the
+   * first mate answers to its own window's connection alone.
+   */
+  z.strictObject({
+    kind: z.literal("secret-copy"),
+    step: z.enum(["write", "clear"]),
+    /** The value's single-use token, sent with the `write` step alone. */
+    token: z.string().min(1).max(64).optional(),
+  }),
 ]);
 export type OwnWindowAsk = z.infer<typeof ownWindowAskSchema>;
 
@@ -83,6 +95,8 @@ export const ownWindowAnswerSchema = z.discriminatedUnion("kind", [
       z.enum(["cancelled", "no-window"]),
     ]),
   }),
+  /** Whether the window's own writer put the value on its clipboard; a clear answers false. */
+  z.strictObject({ kind: z.literal("secret-copy"), written: z.boolean() }),
   /** The window could not do it; `message` says why in plain words. */
   z.strictObject({ kind: z.literal("failed"), message: z.string().min(1).max(400) }),
 ]);

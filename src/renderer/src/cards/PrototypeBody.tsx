@@ -254,7 +254,7 @@ type BodyProps = {
    * card on screen, its frame holding the window's focus. Absent, a press
    * does nothing.
    */
-  onDraft?: (text: string) => void;
+  onDraft?: (text: string, starter?: import("@shared/welcome").WelcomeStarter) => void;
   /** Only a newly shown surface opts into its first body fade. */
   reveal?: boolean;
   /**
@@ -662,7 +662,7 @@ function cardFrameSpec(
       }),
     // Words for the message box move the captain's focus there: only his
     // own press, as a link opens only then.
-    onDraft: (text) => fromCaptain(() => props.onDraft?.(text)),
+    onDraft: (text, starter) => fromCaptain(() => props.onDraft?.(text, starter)),
     onImage: (index, pictures, _frame, asked) => {
       // A playable preview's drawings are its own controls' (INF-3107): a press opens
       // nothing from them, only the body's own script asking (`inf.picture`).

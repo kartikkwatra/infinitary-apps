@@ -3,15 +3,22 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PROBE_FILES } from "../scripts/affected-probes.ts";
 import {
+  cgroupMemoryLimitBytes,
   HEAVY_RUN_NEEDS,
+  oneRunMostMib,
   unitRepeatsNeeds,
   VITEST_RUN_MAX_PROCESSORS,
 } from "../scripts/heavy-run-place.ts";
 import { MAC_UNIT_FILES } from "../scripts/mac-unit-tests.ts";
+import { unitFiles } from "../scripts/unit-files.ts";
+import { directUnitReach } from "../scripts/unit-reach.ts";
 import {
+  LINUX_SKIPS,
   laterParts,
   localRunNeeds,
   needsPart,
+  owedRounds,
+  partMatrix,
   REACH_PART_FLOOR,
   REACH_PART_SECONDS,
   REACH_PARTS_AT_ONCE,
@@ -21,24 +28,27 @@ import {
   reachArgs,
   reachPart,
   reachParts,
+  reachSeconds,
   reachTimings,
   repetitionArgs,
+  runEditedRounds,
   runLinuxReach,
   runLocalUnits,
   runRepetitions,
-  SELECTOR_GATES,
   selectLinuxReach,
   selectLocalUnits,
   selectRepeats,
+  summaryLines,
 } from "../scripts/unit-repeats.ts";
+import { crewCeiling } from "../src/core/crewGroups";
+import { emptyCapacity } from "../src/core/placed/resourceCapacity";
 
-/** INF-2259 and the captain's subsequent INF-2273 override: ordinary local
- * coverage plus two more runs for every edited unit file, including portable
- * files, without a duplicate PR CI repeat job. */
+/** The three local rounds, which INF-17739's ruling leaves to the edited files
+ * hosted Linux cannot prove. */
 describe("a change's local unit-file rounds", () => {
   // A changed list shaped like a real pull request's: product code, docs, a
   // journey, a renamed-away test, a Mac-only test and two ordinary tests.
-  it("picks every surviving edited Vitest file locally and identifies native prerequisites", () => {
+  it("picks every surviving edited Vitest file and identifies native prerequisites", () => {
     const macOnly = MAC_UNIT_FILES[0];
     const gone = "tests/removed-in-this-change.test.ts";
     const changed = [
@@ -191,21 +201,11 @@ describe("the local rounds' place in the load line", () => {
   const files = (count: number, folder: string) =>
     Array.from({ length: count }, (_, at) => `tests/${folder}/file-${at}.test.ts`);
 
-  it("asks for the widest round: the direct readers', the selector's own checks' or the edited files'", () => {
-    const readers = {
-      repeat: files(3, "edited"),
-      once: [...SELECTOR_GATES, ...files(40, "readers")],
-      onMac: [],
-    };
+  it("asks for the widest round: the direct readers' or the edited files'", () => {
+    const readers = { repeat: files(3, "edited"), once: files(40, "readers"), onMac: [] };
     expect(localRunNeeds(readers)).toEqual(unitRepeatsNeeds(40));
-    const edited = {
-      repeat: files(12, "edited"),
-      once: [...SELECTOR_GATES, ...files(5, "readers")],
-      onMac: [],
-    };
+    const edited = { repeat: files(12, "edited"), once: files(5, "readers"), onMac: [] };
     expect(localRunNeeds(edited)).toEqual(unitRepeatsNeeds(12));
-    const gates = { repeat: [], once: [...SELECTOR_GATES, ...files(1, "readers")], onMac: [] };
-    expect(localRunNeeds(gates)).toEqual(unitRepeatsNeeds(SELECTOR_GATES.length));
     expect(localRunNeeds(readers, 1)).toEqual(unitRepeatsNeeds(40, 1));
   });
 
@@ -254,6 +254,83 @@ describe("the local rounds' place in the load line", () => {
     }
     expect(unitRepeatsNeeds(2000).needs).toEqual(most);
   });
+
+  // INF-16199: the line refuses at once a run that declares more memory than its computer can ever give one run, so
+  // the widest round's 15 GiB could never start on a 16 GiB computer.
+  describe("on a computer whose line gives one run less than the widest round asks", () => {
+    const GIB = 1024 ** 3;
+    const MIB = 1024 ** 2;
+    // INF-15350's run of 323 direct readers, the widest round measured.
+    const wide = { repeat: files(3, "edited"), once: files(323, "readers"), onMac: [] };
+    // A task program's own group on Linux where the person's systemd holds task programs, laid out as
+    // src/core/crewGroups.ts makes it, with the crew slice's limit and "max" in every other group's memory.max.
+    const crewSlice =
+      "/user.slice/user-1000.slice/user@1000.service/infinitary.slice/infinitary-crew.slice";
+    const linux =
+      (crewMaxBytes: number) =>
+      (path: string): string | undefined =>
+        path === "/proc/self/cgroup"
+          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-task-INF_16199-3.scope\n`
+          : path === `/sys/fs/cgroup${crewSlice}/memory.max`
+            ? `${crewMaxBytes}\n`
+            : path.endsWith("/memory.max") && path !== "/sys/fs/cgroup/memory.max"
+              ? "max\n"
+              : undefined;
+    // A Mac has no control groups to read.
+    const mac = () => undefined;
+    // The line's own most: installed memory less its margin, never past the crew's ceiling (docs/heavy-runs.md).
+    const lineMostBytes = (totalBytes: number, ceilingBytes?: number) =>
+      Math.min(emptyCapacity(8, totalBytes).memoryBytes, ceilingBytes ?? Number.POSITIVE_INFINITY);
+
+    it("asks no more than a 16 GiB Mac or Linux computer's line gives one run, as much of it as fits", () => {
+      const total = 16 * GIB;
+      // An app that peaked at 3 GiB raises the crew's reserve past a fifth of memory.
+      const ceiling = crewCeiling(total, 3 * GIB).ceilingBytes;
+      for (const [read, most] of [
+        [mac, lineMostBytes(total)],
+        [linux(ceiling), lineMostBytes(total, ceiling)],
+      ] as const) {
+        const sized = localRunNeeds(
+          wide,
+          undefined,
+          oneRunMostMib(total, cgroupMemoryLimitBytes(read)),
+        );
+        expect(sized.needs.memoryMib * MIB).toBeLessThanOrEqual(most);
+        expect(sized.needs.memoryMib * MIB).toBeGreaterThan(most - 256 * MIB);
+        expect(sized.measuredMib).toBe(localRunNeeds(wide).needs.memoryMib);
+      }
+    });
+
+    // Formal verification, bounded check: every file count up to 2000 on one and two workers, on computers of 8 to
+    // 64 GiB, each with no crew ceiling, the crew's ceiling for a small app and for an app at its largest share.
+    it("never asks past what the line gives one run, and asks a round's whole measure wherever it fits", () => {
+      for (const gib of [8, 12, 16, 18, 20, 24, 32, 64]) {
+        const total = gib * GIB;
+        for (const ceiling of [
+          undefined,
+          crewCeiling(total).ceilingBytes,
+          crewCeiling(total, total).ceilingBytes,
+        ]) {
+          const mostMib = oneRunMostMib(
+            total,
+            cgroupMemoryLimitBytes(ceiling === undefined ? mac : linux(ceiling)),
+          );
+          const most = lineMostBytes(total, ceiling);
+          // The line's words name whole 256 MiB steps.
+          const stepsBelow = Math.floor(most / MIB / 256) * 256;
+          for (const workers of [1, 2]) {
+            for (let count = 1; count <= 2000; count++) {
+              const whole = unitRepeatsNeeds(count, workers).needs.memoryMib;
+              const { needs } = unitRepeatsNeeds(count, workers, mostMib);
+              const at = `${count} files on ${workers} workers, ${gib} GiB, ceiling ${ceiling}`;
+              expect(needs.memoryMib * MIB, at).toBeLessThanOrEqual(most);
+              expect(needs.memoryMib, at).toBe(whole * MIB <= most ? whole : stepsBelow);
+            }
+          }
+        }
+      }
+    });
+  });
 });
 
 // INF-2394: native prerequisites still apply to unedited direct importers.
@@ -263,6 +340,76 @@ it("identifies native direct readers in the once-only local selection", () => {
   expect(selection.once).toContain(native);
   expect(selection.onMac).toContain(native);
   expect(selection.repeat).toEqual([]);
+});
+
+// INF-17739, the captain's pick "Repeat on GitHub, start now": edited tests repeat in the branch check on hosted Linux,
+// so finished changes stop waiting in the Mac mini's line; only a file that check cannot prove or leaves out runs here.
+// It widens INF-16598's pick, which left wide rounds of unedited readers to the branch check, to every round.
+describe("what stays local beside the branch check", () => {
+  const root = resolve(import.meta.dirname, "..");
+  const portable = "tests/unit-repeats.test.ts";
+  const [macListed = ""] = MAC_UNIT_FILES;
+  const [linuxSkipped = ""] = Object.keys(LINUX_SKIPS);
+  const windowsOnly = "src/main/awakeHold.windows.integration.test.ts";
+  const localFiles = new Set<string>(MAC_UNIT_FILES);
+
+  it("keeps local rounds for an edited file Linux cannot prove, and for no other, a probe included", () => {
+    const probe = ["tests", "release-notes.test.ts"].join("/");
+    const selection = selectLocalUnits([portable, probe, macListed, windowsOnly, linuxSkipped]);
+    expect(selection.repeat).toEqual([linuxSkipped, macListed, windowsOnly].toSorted());
+    expect(selection.hostedRounds).toEqual([probe, portable].toSorted());
+  });
+
+  // The constraint "a file no hosted Linux run can prove must keep local rounds and be named in the output".
+  it("names every edited file once, with where it repeats", () => {
+    const text = summaryLines("origin/main", selectLocalUnits([portable, macListed, linuxSkipped]));
+    const at = (line: string) => text.findIndex((found) => found.startsWith(line));
+    const hosted = at("The branch check runs these edited files 3 rounds on hosted Linux");
+    expect(text.indexOf(`- \`${portable}\``)).toBe(hosted + 1);
+    expect(at("Hosted Linux cannot prove these edited files")).toBe(0);
+    expect(at(`- \`${macListed}\` (needs a Mac`)).toBeGreaterThan(0);
+    expect(text).toContain(`- \`${linuxSkipped}\` (${LINUX_SKIPS[linuxSkipped]})`);
+  });
+
+  it("leaves every edited file to a round on Linux, so no local selection drops one", () => {
+    const edited = [portable, macListed, windowsOnly, linuxSkipped, PROBE_FILES[0] as string];
+    expect(selectLinuxReach(edited).repeat).toEqual(edited.toSorted());
+  });
+
+  // One wide change, a shared module every card surface imports, and one narrow one. Read here, outside any test's
+  // limit, since each selection parses every test file.
+  const changes = [
+    { kind: "wide", changed: ["src/shared/cards.ts", portable] },
+    { kind: "narrow", changed: ["scripts/heavy-run-place.ts"] },
+  ].map(({ kind, changed }) => ({
+    kind,
+    readers: directUnitReach(changed, unitFiles(root), root),
+    selection: selectLocalUnits(changed),
+    reach: selectLinuxReach(changed),
+  }));
+
+  it.each(changes)(
+    "leaves the unedited readers the branch check runs to it for a $kind change",
+    ({ readers, selection, reach }) => {
+      expect(selection.once).toEqual(readers.filter((file) => localFiles.has(file)));
+      expect(selection.toBranchCheck).toEqual(readers.filter((file) => !localFiles.has(file)));
+      expect(selection.toBranchCheck.length).toBeGreaterThan(0);
+      const covered = new Set([...reach.run, ...reach.elsewhere.map(({ file }) => file)]);
+      const text = summaryLines("origin/main", selection);
+      for (const file of selection.toBranchCheck) {
+        expect(covered).toContain(file);
+        expect(text).toContain(`- \`${file}\``);
+      }
+      expect(localRunNeeds(selection).needs.memoryMib).toBeLessThan(
+        localRunNeeds({ ...selection, once: readers }).needs.memoryMib,
+      );
+    },
+  );
+
+  it("names only test files that exist among the ones Linux skips", () => {
+    for (const file of Object.keys(LINUX_SKIPS))
+      expect(existsSync(join(root, file)), file).toBe(true);
+  });
 });
 
 // INF-2441, the captain's choice: the pull request's build check runs the
@@ -295,16 +442,28 @@ describe("the pull request's direct-reader round", () => {
     expect(run).toContain("tests/release-workflows-pr-checks.test.ts");
   });
 
-  // A probe can fail with no code change, so main's full check runs every one
-  // (docs/test-cohorts.md, "Probes"). The paths are joined so this file does
-  // not read them itself.
-  it("lists a probe reader apart, with where it runs", () => {
-    const { run, elsewhere } = selectLinuxReach([["scripts", "release-notes.ts"].join("/")]);
-    expect(elsewhere).toContainEqual({
-      file: "tests/release-notes.test.ts",
-      where: "a probe: main's full check runs every probe",
-    });
-    expect(run).not.toContain("tests/release-notes.test.ts");
+  // INF-17739: every change adds a release note, which this probe reads, so a
+  // probe left to a local round kept every change in the Mac's line. The paths
+  // are joined so this file does not read them itself.
+  it("runs an unedited probe that reads a changed file, once", () => {
+    const { run, repeat, elsewhere } = selectLinuxReach([
+      ["scripts", "release-notes.ts"].join("/"),
+    ]);
+    const probe = ["tests", "release-notes.test.ts"].join("/");
+    expect(run).toContain(probe);
+    expect(repeat).toEqual([]);
+    expect(elsewhere.map(({ file }) => file)).not.toContain(probe);
+  });
+
+  // INF-17739: a version pushed before owes only what its own branch check left out.
+  it("asks of an earlier version its edited files' rounds and the probes it reaches", () => {
+    const edited = "src/shared/actions.test.ts";
+    const whole = selectLinuxReach([edited, ["scripts", "release-notes.ts"].join("/")]);
+    const owed = owedRounds(whole);
+    expect(owed.repeat).toEqual([edited]);
+    expect(owed.run).toContain(["tests", "release-notes.test.ts"].join("/"));
+    for (const file of owed.run) expect(PROBE_FILES).toContain(file);
+    expect(whole.run.length).toBeGreaterThan(owed.run.length);
   });
 
   // INF-2999: two changes on main edited src/shared/cards.ts and no renderer
@@ -334,14 +493,14 @@ describe("the pull request's direct-reader round", () => {
 
   // INF-3690's gap 3 (the captain's "Yes: start it now"): PRs #1398, #1455 and
   // #1420 edited tests that passed their local Mac rounds and first failed on
-  // Linux in the merge batch, so the pull request runs each edited file once.
-  it("runs an edited test file once on Linux, beside its unedited readers", () => {
+  // Linux in the merge batch. INF-17739: that check now holds their three rounds.
+  it("repeats an edited test file on Linux, beside its unedited readers' one round", () => {
     // #1420's edited test; the path is joined so this file does not read it.
     const edited = ["tests", "run-temp-root.test.ts"].join("/");
-    const { run } = selectLinuxReach([edited, "src/shared/actions.ts"]);
-    expect(run).toContain(edited);
+    const { run, repeat } = selectLinuxReach([edited, "src/shared/actions.ts"]);
+    expect(repeat).toEqual([edited]);
+    expect(run).not.toContain(edited);
     expect(run).toContain("src/shared/actions.test.ts");
-    expect(new Set(run).size).toBe(run.length);
   });
 
   // Linux runs a Mac-listed file's portable cases too (scripts/mac-unit-tests.ts),
@@ -351,42 +510,57 @@ describe("the pull request's direct-reader round", () => {
     expect(MAC_UNIT_FILES).toContain(mac);
     // INF-9437: any edited test file also selects tests/mac-unit-gates.test.ts.
     expect(selectLinuxReach([mac])).toEqual({
-      run: [mac, "tests/mac-unit-gates.test.ts"],
+      run: ["tests/mac-unit-gates.test.ts"],
+      repeat: [mac],
       elsewhere: [],
+      windows: [],
     });
   });
 
-  it("lists an edited probe or browser test apart, as it does a reader", () => {
+  // INF-17739's constraint: the branch check once left an edited probe, such as
+  // tests/release-notes.test.ts, to main, and an edited browser test to one run.
+  it("repeats an edited probe or browser test too, whatever else runs it", () => {
     const [probe = ""] = PROBE_FILES;
     const browser = ["tests", "browser", "after-merge-strip.test.tsx"].join("/");
     expect(existsSync(join(root, browser))).toBe(true);
-    const { run, elsewhere } = selectLinuxReach([probe, browser]);
-    expect(run).not.toContain(probe);
-    expect(run).not.toContain(browser);
-    expect(elsewhere).toEqual(
-      expect.arrayContaining([
-        { file: probe, where: "a probe: main's full check runs every probe" },
-        {
-          file: browser,
-          where: "a browser test: the browser step runs every browser test for this change",
-        },
-      ]),
-    );
+    const { repeat, elsewhere } = selectLinuxReach([probe, browser]);
+    expect(repeat).toEqual([probe, browser].toSorted());
+    expect(elsewhere.map(({ file }) => file)).not.toContain(probe);
+    expect(elsewhere.map(({ file }) => file)).not.toContain(browser);
   });
 
   it("selects no test file the change deletes", () => {
     const gone = ["src", "shared", "removedByThisChange.test.ts"].join("/");
-    expect(selectLinuxReach([gone]).run).not.toContain(gone);
+    const { run, repeat } = selectLinuxReach([gone]);
+    expect([...run, ...repeat]).not.toContain(gone);
   });
 
   it("selects nothing for a change no test reads", () => {
-    expect(selectLinuxReach([["docs", "unread-page.md"].join("/")])).toEqual({
+    expect(selectLinuxReach([["unread-notes", "unread-page.md"].join("/")])).toEqual({
       run: [],
+      repeat: [],
       elsewhere: [],
+      windows: [],
     });
   });
 
-  it("runs once in the in-memory, integration and browser cohorts, with no retry and a report of what ran", () => {
+  // INF-16142's fix 3: bf9c0f3b05 changed the policy reader and broke
+  // readPolicy.registry.integration.test.ts, which only windows.yml's tests job runs, and
+  // its branch check passed with that file's Windows cases skipped on Linux.
+  it("names a reached Windows-only test for the branch check's Windows job, and still runs it here", () => {
+    const registry = "src/core/policy/readPolicy.registry.integration.test.ts";
+    const { run, windows } = selectLinuxReach(["src/core/policy/readPolicy.ts"]);
+    expect(windows).toContain(registry);
+    expect(run).toContain(registry);
+    expect(windows).not.toContain("src/core/policy/readPolicy.test.ts");
+  });
+
+  it("names a Windows-only test the change edits for the Windows job", () => {
+    const edited = "src/main/awakeHold.windows.integration.test.ts";
+    expect(selectLinuxReach([edited]).windows).toEqual([edited]);
+  });
+
+  it("runs in every cohort, with no retry and a report of what ran", () => {
     const args = reachArgs(["src/shared/actions.test.ts"], "report.json");
     expect(args).not.toContain("--passWithNoTests");
     expect(args.slice(args.indexOf("--retry"), args.indexOf("--retry") + 2)).toEqual([
@@ -398,6 +572,7 @@ describe("the pull request's direct-reader round", () => {
       "unit",
       "unit-isolated",
       "integration",
+      "probe",
       "browser",
     ]);
     expect(args).toContain("--reporter=json");
@@ -445,7 +620,7 @@ describe("the pull request's direct-reader round", () => {
     const report = vi.fn();
     expect(runLinuxReach(files, run, report, root)).toBe(1);
     expect(report).toHaveBeenCalledExactlyOnceWith([
-      "These selected test files did not run in pure, unit, unit-isolated, integration, browser:",
+      "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
       "- `tests/release-workflows-pr-checks.test.ts`",
     ]);
   });
@@ -454,7 +629,7 @@ describe("the pull request's direct-reader round", () => {
     const report = vi.fn();
     expect(runLinuxReach(["src/shared/actions.test.ts"], () => 0, report, root)).toBe(1);
     expect(report).toHaveBeenCalledExactlyOnceWith([
-      "These selected test files did not run in pure, unit, unit-isolated, integration, browser:",
+      "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
       "- `src/shared/actions.test.ts`",
     ]);
   });
@@ -513,7 +688,7 @@ describe("the pull request's direct-reader round", () => {
       const report = vi.fn();
       expect(runLinuxReach(files, run, report, root)).toBe(1);
       expect(report).toHaveBeenLastCalledWith([
-        "These selected test files did not run in pure, unit, unit-isolated, integration, browser:",
+        "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
         `- \`${missed}\``,
       ]);
     });
@@ -534,8 +709,68 @@ describe("the pull request's direct-reader round", () => {
     });
   });
 
+  // INF-17739: the edited files' three rounds, "with no retries and stopping at the first failed round".
+  describe("the edited files' rounds on Linux", () => {
+    const portable = "src/shared/actions.test.ts";
+    // Vitest's report of a round: each file with one case of the given status.
+    const round =
+      (files: Record<string, string>, exit: number | null = 0) =>
+      (_: string[], file: string) => {
+        const testResults = Object.entries(files).map(([path, status]) => ({
+          name: join(root, path),
+          assertionResults: [{ status }],
+        }));
+        writeFileSync(file, JSON.stringify({ testResults }));
+        return exit;
+      };
+
+    it("runs three fresh rounds, each without retries", () => {
+      const run = vi.fn(round({ [portable]: "passed" }));
+      expect(runEditedRounds([portable], run, () => {}, root)).toBe(0);
+      expect(run).toHaveBeenCalledTimes(3);
+      for (const [args, file] of run.mock.calls) expect(args).toEqual(reachArgs([portable], file));
+    });
+
+    // Bounded check: every way three rounds can each pass, fail or be interrupted, 27 in all.
+    it("passes only when all three rounds passed, and runs no round after the first that did not", () => {
+      const ends = [0, 1, null] as const;
+      const sequences = ends.flatMap((a) => ends.flatMap((b) => ends.map((c) => [a, b, c])));
+      expect(sequences).toHaveLength(27);
+      for (const sequence of sequences) {
+        let ran = 0;
+        const status = runEditedRounds(
+          [portable],
+          (args, file) => round({ [portable]: "passed" }, sequence[ran++] ?? null)(args, file),
+          () => {},
+          root,
+        );
+        const firstBad = sequence.findIndex((end) => end !== 0);
+        expect(status === 0, JSON.stringify(sequence)).toBe(firstBad === -1);
+        expect(ran, JSON.stringify(sequence)).toBe(firstBad === -1 ? 3 : firstBad + 1);
+      }
+    });
+
+    it("fails, naming it, an edited file whose every case skips on Linux for no listed reason", () => {
+      const run = vi.fn(round({ [portable]: "skipped" }));
+      const lines: string[] = [];
+      expect(runEditedRounds([portable], run, (said) => lines.push(...said), root)).toBe(1);
+      expect(run).toHaveBeenCalledOnce();
+      expect(lines).toContain(`- \`${portable}\` (no list says why)`);
+    });
+
+    it("passes a listed file whose every case skips, and says these rounds do not prove it", () => {
+      const [listed = ""] = Object.keys(LINUX_SKIPS);
+      const lines: string[] = [];
+      const run = round({ [listed]: "skipped", [portable]: "passed" });
+      expect(runEditedRounds([listed, portable], run, (said) => lines.push(...said), root)).toBe(0);
+      expect(lines).toContain(`- \`${listed}\` (${LINUX_SKIPS[listed]})`);
+      expect(lines.filter((line) => line.includes(portable))).toEqual([]);
+    });
+  });
+
   it("runs nothing for an empty selection", () => {
     const run = vi.fn((_args: string[], _file: string) => 0);
+    expect(runEditedRounds([], run, () => {}, root)).toBe(0);
     expect(runLinuxReach([], run, () => {}, root)).toBe(0);
     expect(run).not.toHaveBeenCalled();
   });
@@ -646,6 +881,24 @@ describe("the pull request's direct-reader round", () => {
         expect(seconds(selection)).toBeLessThanOrEqual(REACH_PART_SECONDS);
         expect(reachParts(selection, timings)).toEqual([selection.toSorted()]);
       });
+    });
+
+    // INF-17739: three waiting changes held up to 56 recorded minutes of
+    // repeats, so an edited file weighs its three rounds and a long set splits.
+    it("weighs an edited file three times, so a long edited set spreads over more machines", () => {
+      const edited = files.filter((file) => (timings[file] ?? 0) >= 60).slice(0, 12);
+      const [reader = ""] = files.filter((file) => !edited.includes(file));
+      const weighed = reachSeconds({ run: [reader], repeat: edited }, timings);
+      expect(weighed[reader]).toBe(timings[reader]);
+      for (const file of edited) expect(weighed[file]).toBe((timings[file] ?? 0) * 3);
+      expect(reachParts(edited, weighed).length).toBeGreaterThan(
+        reachParts(edited, timings).length,
+      );
+      // A request's matrix (ci.yml's edited_rounds) starts every one of them.
+      const parts = reachParts(edited, weighed);
+      expect(JSON.parse(partMatrix(parts))).toEqual(
+        parts.map((_, at) => ({ part: at + 1, parts: parts.length })),
+      );
     });
 
     it("runs the part a machine names, and fails a machine that counts the parts otherwise", () => {

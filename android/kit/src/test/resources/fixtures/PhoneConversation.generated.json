@@ -252,6 +252,9 @@
         {
           "id": "app-decline",
           "label": "Decline",
+          "labelSaid": {
+            "m": "cardDecline"
+          },
           "variant": "ghost",
           "declines": true
         }
@@ -296,6 +299,9 @@
         {
           "id": "app-decline",
           "label": "Decline",
+          "labelSaid": {
+            "m": "cardDecline"
+          },
           "variant": "ghost",
           "declines": true
         }
@@ -590,6 +596,9 @@
             {
               "id": "app-decline",
               "label": "Decline",
+              "labelSaid": {
+                "m": "cardDecline"
+              },
               "variant": "ghost",
               "declines": true
             }
@@ -821,6 +830,9 @@
             {
               "id": "app-decline",
               "label": "Decline",
+              "labelSaid": {
+                "m": "cardDecline"
+              },
               "variant": "ghost",
               "declines": true
             }

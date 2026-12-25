@@ -1091,7 +1091,9 @@ function usageForVerb(verb: string, fields: readonly FieldDescriptor[], files: b
  * small object its flag per field; a shown switch its bare flag; and a shown
  * list its flag twice, since a session that copies the template has no help
  * read to learn any of these forms from. A seat without `files` is offered no
- * file form in its template, as in its help.
+ * file form in its template, as in its help. A name `field.key` shows a JSON object's own field: an
+ * object whose whole shape is past the cap shows those of its fields, then `...` for the rest, since
+ * a first mate shown only `--shape <json>` gave shape's review_of and runs_on_ask at the call's top.
  */
 export function verbCallTemplate(
   commandName: string,
@@ -1100,32 +1102,52 @@ export function verbCallTemplate(
   shows: readonly string[] = [],
   showsWhenNeeded: readonly string[] = [],
   files = true,
+  dropped?: TemplateDrop[],
 ): string {
   const parts = [commandName, verb];
+  const collect =
+    dropped &&
+    ((drop: Omit<TemplateDrop, "command" | "verb">) =>
+      dropped.push({ command: commandName, verb, ...drop }));
   const bracketed: string[] = [];
   // A shown field the schema lacks is left out: the next-call fork reads a recorded session's own
   // version of each tool, which may predate the field.
   for (const field of buildFieldDescriptors(parameters, files)) {
-    const needed = !field.required && showsWhenNeeded.includes(field.name);
-    const shown = !field.required && (needed || shows.includes(field.name));
+    const inside = (names: readonly string[]) =>
+      names
+        .filter((name) => name.startsWith(`${field.name}.`))
+        .map((name) => name.slice(field.name.length + 1));
+    const keys = [...inside(shows), ...inside(showsWhenNeeded)];
+    const always = shows.includes(field.name) || inside(shows).length > 0;
+    const needed =
+      !field.required &&
+      !always &&
+      (showsWhenNeeded.includes(field.name) || inside(showsWhenNeeded).length > 0);
+    const shown = !field.required && (needed || always);
     if (!field.required && !shown) continue;
     const flags: string[] = [];
     if (shown && field.flat) {
       // A small object shows its flag per field, which needs no JSON quoting in the shell.
-      for (const entry of field.flat) flags.push(`${entry.flag} ${templatePlaceholder(entry)}`);
+      for (const entry of field.flat)
+        flags.push(`${entry.flag} ${templatePlaceholder(entry, true, collect)}`);
     } else if (shown && field.kind === "json") {
       const shape = shapeText(field.schema);
       // A shape past the cap, such as a story's or a card action's, is help's to give whole.
-      // Past the cap the field's own flag with the JSON placeholder, as usage writes a JSON field.
+      // Past the cap the field's own flag with the JSON placeholder, as usage writes a JSON field,
+      // unless the entry names some of the object's fields: then its JSON flag with those and `...`.
+      const some =
+        shape.length > TEMPLATE_SHAPE_MAX ? someFieldsShape(field.schema, keys) : undefined;
       flags.push(
         shape.length <= TEMPLATE_SHAPE_MAX
           ? `${field.jsonFlag ?? field.flag} <${shape}>`
-          : `${field.flag} ${templatePlaceholder(field, files)}`,
+          : some
+            ? `${field.jsonFlag ?? field.flag} <${some}>`
+            : `${field.flag} ${templatePlaceholder(field, files, collect)}`,
       );
     } else if (shown && field.kind === "boolean") {
       flags.push(field.flag);
     } else {
-      const placeholder = templatePlaceholder(field, files);
+      const placeholder = templatePlaceholder(field, files, collect);
       flags.push(`${field.flag} ${placeholder}`);
       // A shown list gives its flag twice, as help's flag forms say to repeat it once per item, so a
       // session copying the template sends two items as two flags, not as one joined value.
@@ -1138,6 +1160,26 @@ export function verbCallTemplate(
   }
   // Flags passed only when they apply follow the ones every call sends.
   return [...parts, ...bracketed].join(" ");
+}
+
+/**
+ * An object's shape with only its fields named in `keys`, in the schema's order, and `...` for the
+ * fields it leaves out; nothing when it names none of the object's fields.
+ */
+function someFieldsShape(schema: JsonSchema, keys: readonly string[]): string | undefined {
+  if (!isRecord(schema.properties)) return undefined;
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties).filter(([name]) => keys.includes(name)),
+  );
+  if (Object.keys(properties).length === 0) return undefined;
+  const required = requiredNames(schema);
+  const some = shapeText({
+    type: "object",
+    properties,
+    required: Object.keys(properties).filter((name) => required.has(name)),
+  });
+  // i18n-exempt: TypeScript-style notation served to the crew
+  return `${some.slice(0, -1)}; ...}`;
 }
 
 /**
@@ -1163,6 +1205,9 @@ export function ruleFlag(parameters: JsonSchema, name: string, files = true): st
  */
 export const TEMPLATE_PLACEHOLDER_MAX = 64;
 
+/** A shown field whose description a template left out for its bare name, and that description's length. */
+export type TemplateDrop = { command: string; verb: string; field: string; length: number };
+
 /**
  * The longest JSON shape a template shows; a longer one is `<json|@file>`, so one rarely passed
  * field, such as merge-card's story, does not lengthen every turn's prompt by its whole schema.
@@ -1180,18 +1225,19 @@ export const TEMPLATE_SHAPE_MAX = 200;
 function templatePlaceholder(
   field: Pick<FieldDescriptor, "kind" | "name" | "description" | "values">,
   files = true,
+  dropped?: (drop: Omit<TemplateDrop, "command" | "verb">) => void,
 ): string {
   if (field.kind === "boolean") return "<true|false>";
   const values = field.kind !== "json" ? field.values?.join("|") : undefined;
   if (values && values.length <= TEMPLATE_PLACEHOLDER_MAX) return `<${values}>`;
   if (field.kind === "json") return files ? "<json|@file>" : "<json>";
   const description = field.description?.trim();
-  const words =
+  const fits =
     description &&
     description.length <= TEMPLATE_PLACEHOLDER_MAX &&
-    !/["<>$`\\\n\r]/.test(description)
-      ? description
-      : field.name;
+    !/["<>$`\\\n\r]/.test(description);
+  if (description && !fits) dropped?.({ field: field.name, length: description.length });
+  const words = description && fits ? description : field.name;
   return field.kind === "string" || field.kind === "scalar-array" ? `"<${words}>"` : `<${words}>`;
 }
 

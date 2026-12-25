@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { inLanguage } from "./i18n/current.ts";
 import { formatList, formatNumber } from "./i18n/format.ts";
-import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { GOOGLE_DATA_FENCE } from "./outsideData.ts";
+import { X_DATA_FENCE } from "./x.ts";
 
 /**
  * What the app keeps of the words from outside its integrations hand an
@@ -49,21 +49,21 @@ export function outsideDataDeletedNote(what: string): string {
   return `[${what} deleted]`;
 }
 
-type KeptWords = Omit<KeptOutsideData, "label">;
-
-/** The names of what the app keeps, in the app's words; a kind's own `what` names one it does not hold. */
-const KEPT_WHAT_WORDS: readonly (() => string)[] = [
-  m.settingsOutsideDataGoogleContent,
-  m.settingsOutsideDataXContent,
-];
-
-function wordedWhat(what: string): string {
-  const words = KEPT_WHAT_WORDS.find((word) => inLanguage(SOURCE_LANGUAGE, word) === what);
-  return words ? words() : what;
-}
+type KeptWords = Omit<KeptOutsideData, "label"> & { label?: string };
 
 function whatOf(kept: readonly KeptWords[]): string {
-  return formatList(kept.map((entry) => wordedWhat(entry.what)));
+  return formatList(
+    kept.map(({ label, what }) => {
+      switch (label) {
+        case GOOGLE_DATA_FENCE:
+          return m.settingsOutsideDataGoogleContent();
+        case X_DATA_FENCE:
+          return m.settingsOutsideDataXContent();
+        default:
+          return what;
+      }
+    }),
+  );
 }
 
 function conversationCount(count: number): string {

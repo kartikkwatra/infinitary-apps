@@ -101,7 +101,30 @@ function missingDirection(bare: string): string {
 }
 
 export class StandingDirections {
+  /** Each project's applying directions while one synchronous read shares them (`readProjection`). */
+  private projection: Map<string, KnowledgeDirectionRow[]> | undefined;
+
   constructor(private readonly handle: KnowledgeHandle) {}
+
+  /**
+   * One synchronous read shares each project's applying directions, as the
+   * merge question reads them once for every approved change in a pass
+   * (`TaskService.readProjection`).
+   */
+  readProjection<T>(read: () => T): T {
+    if (this.projection) return read();
+    this.projection = new Map();
+    try {
+      return read();
+    } finally {
+      this.projection = undefined;
+    }
+  }
+
+  /** A committed write or purge: a projection's held directions no longer read as stored. */
+  forget(): void {
+    this.projection?.clear();
+  }
 
   /**
    * Carry only the remaining active directions before any agent starts.
@@ -171,12 +194,16 @@ export class StandingDirections {
    * First mate only ones otherwise reach only the first mate.
    */
   applying(repoId: string): KnowledgeDirectionRow[] {
+    const held = this.projection?.get(repoId);
+    if (held) return [...held];
     const crew: KnowledgeActor = { kind: "crewmate", taskId: "", repoId };
-    return this.handle
+    const rows = this.handle
       .open()
       .directions()
       .filter((row) => !row.retired && (row.scope === PRIVATE_SCOPE || this.visible(crew, row)))
       .map((row) => this.row(row));
+    this.projection?.set(repoId, rows);
+    return [...rows];
   }
 
   /** A paged browser view of the authoritative directions. */

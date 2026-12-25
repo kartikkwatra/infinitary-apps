@@ -25,6 +25,7 @@ import { deviceAbilitySchema } from "./deviceAbilities.ts";
 import { deviceMakeSchema } from "./deviceArrival.ts";
 import { cardEndedSchema } from "./endedCard.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { englishOf, said, saidMark, saidPartSchema, saidSchema, wordSaid } from "./i18n/said.ts";
 import { pastCarriedSchema } from "./pastCarried.ts";
 import { putOffUntilSchema } from "./putOff.ts";
 import { reasoningSchema, reasoningWord } from "./reasoning.ts";
@@ -75,7 +76,7 @@ export const cardAuthorSchema = z.enum(["crewmate", "firstmate", "host"]);
 export type CardAuthor = z.infer<typeof cardAuthorSchema>;
 
 /**
- * The tags `isPreviewBody` reads, in document order: a comment, a script or
+ * The tags `bodyShape` reads, in document order: a comment, a script or
  * style element with its raw text (so a `</figure>` inside a script string
  * closes nothing, as in the browser), or a figure or canvas tag.
  */
@@ -84,8 +85,9 @@ const PREVIEW_TAGS =
 
 /**
  * What a body brings of its own: a style sheet, and controls of its own (a
- * `<canvas>`, or a `<script>` outside every `<figure>`). A script inside a
- * figure only makes that figure move (FI3-796, the captain's yes).
+ * `<canvas>` or a `<script>` outside every `<figure>`). A script inside a
+ * figure only makes that figure move (FI3-796, the captain's yes), and a
+ * canvas there only draws it (INF-16969).
  */
 function bodyShape(body: string): { styled: boolean; playable: boolean } {
   let figures = 0;
@@ -93,7 +95,7 @@ function bodyShape(body: string): { styled: boolean; playable: boolean } {
   for (const [, raw, close, tag] of body.matchAll(PREVIEW_TAGS)) {
     const name = (raw ?? tag ?? "").toLowerCase();
     if (name === "style") styled = true;
-    if ((name === "canvas" && !close) || (name === "script" && figures === 0)) {
+    if (figures === 0 && ((name === "canvas" && !close) || name === "script")) {
       return { styled, playable: true };
     }
     if (name === "figure") figures = close ? Math.max(0, figures - 1) : figures + 1;
@@ -102,10 +104,11 @@ function bodyShape(body: string): { styled: boolean; playable: boolean } {
 }
 
 /**
- * Whether a body is a preview rather than prose: a style sheet or controls
- * of its own. It is markup first, so the Firstmate's context line quotes no
- * excerpt from it (core/orchestrator/firstmateContext.ts) and no change bar
- * marks it (core/orchestrator/cardChanges.ts). A shape test, never a kind.
+ * Whether a body lays out as a preview: a style sheet or controls of its
+ * own. Only layout reads it - the card asks to be wide (core/pi/cardWidth.ts)
+ * and, maximized, keeps the layout its author wrote (`data-inf-maximized`).
+ * Everything that reads the body as copy asks `isPlayableBody`. A shape
+ * test, never a kind.
  */
 export function isPreviewBody(body: string): boolean {
   const shape = bodyShape(body);
@@ -113,12 +116,16 @@ export function isPreviewBody(body: string): boolean {
 }
 
 /**
- * Whether a body is a playable preview, running controls of its own: a press
- * on one of its drawings opens nothing, and a drawing opens as a picture only
- * when the body's own script asks with `inf.picture`. It decides nothing
- * about questions: a named control is a question
- * on every card (INF-8777). A style sheet alone does not make a body
- * playable (INF-5452).
+ * Whether a body is a playable preview, running controls of its own: it is
+ * markup first, so no change bar marks it (core/orchestrator/cardChanges.ts),
+ * a revision compares it whole rather than by its questions
+ * (`askedChange`, ./quietRevision), the first mate's context lines quote no
+ * excerpt from it (core/orchestrator/firstmateContext.ts), a run card draws
+ * it as no row (core/orchestrator/runCards.ts), and a press on one of its
+ * drawings opens nothing unless the body's own script asks with
+ * `inf.picture`. It decides nothing about questions: a named control is a
+ * question on every card (INF-8777). A style sheet alone does not make a
+ * body playable (INF-5452, INF-16969).
  */
 export function isPlayableBody(body: string): boolean {
   return bodyShape(body).playable;
@@ -130,6 +137,7 @@ export const MERGE_ANYWAY_ACTION = "merge-anyway";
 export const cardActionSchema = z.object({
   id: z.string(),
   label: z.string(),
+  labelSaid: saidPartSchema.optional(),
   variant: z.enum(["primary", "secondary", "ghost", "danger"]).optional(),
   /**
    * The step the emitter would take (interaction P1, WI-10): a decision
@@ -153,6 +161,8 @@ export const cardActionSchema = z.object({
    * card it words; no agent declares it, and a body's script cannot press it.
    */
   care: rigorSchema.optional(),
+  /** Only the host marks its merge card’s Discard for inline confirmation. */
+  confirmDiscard: z.literal(true).optional(),
   /**
    * The soft hold the captain's click passes at the card's version before
    * its merge runs (INF-1137 friction 6, docs/delivery-rigor.md "Its
@@ -426,10 +436,17 @@ export function keepsTaskOpen(card: Pick<Card, "author" | "actions">): boolean {
  * card's own merge and the task's open cards and pull requests, never from
  * its words.
  */
-export const MERGE_CLOSES_WORDS = {
-  closes: "Merging closes this task",
-  continues: "The task continues after this merge",
+const MERGE_CLOSES_SAID = {
+  closes: said("mergeLineCloses"),
+  continues: said("mergeLineContinues"),
 } as const;
+type MergeCloses = keyof typeof MERGE_CLOSES_SAID;
+const MERGE_CLOSES_KINDS: readonly MergeCloses[] = ["closes", "continues"];
+
+export const MERGE_CLOSES_WORDS: Readonly<Record<MergeCloses, string>> = {
+  closes: englishOf(MERGE_CLOSES_SAID.closes),
+  continues: englishOf(MERGE_CLOSES_SAID.continues),
+};
 
 /** The merge line's mark, which readers find it by. */
 export const MERGE_CLOSES_MARK = "data-merge-closes";
@@ -445,16 +462,25 @@ export function mergeClosesLine(
   othersOpen = false,
 ): string | undefined {
   const merge = actions.map((action) => mergeEffectOf(action)).find(Boolean);
-  const words = merge
-    ? merge.after === "close" && !othersOpen
-      ? MERGE_CLOSES_WORDS.closes
-      : MERGE_CLOSES_WORDS.continues
-    : undefined;
-  return words ? mergeClosesMarkup(words) : undefined;
+  if (!merge) return undefined;
+  return mergeClosesMarkup(merge.after === "close" && !othersOpen ? "closes" : "continues");
 }
 
-function mergeClosesMarkup(words: string): string {
-  return `<p class="inf-merge-closes" ${MERGE_CLOSES_MARK}>${words}</p>`;
+/**
+ * The line carries its fact, so a phone or a past card that draws the strip
+ * as the host wrote it words the line in its reader's language
+ * (`wordSaidMarks`).
+ */
+function mergeClosesMarkup(kind: MergeCloses): string {
+  return saidMark(MERGE_CLOSES_SAID[kind], "p", `class="inf-merge-closes" ${MERGE_CLOSES_MARK}`);
+}
+
+/** Both ways a saved card may hold the line: with its fact, and the English alone that cards saved before it carried one still hold. */
+function mergeClosesMarkups(kind: MergeCloses): string[] {
+  return [
+    mergeClosesMarkup(kind),
+    `<p class="inf-merge-closes" ${MERGE_CLOSES_MARK}>${MERGE_CLOSES_WORDS[kind]}</p>`,
+  ];
 }
 
 /**
@@ -464,8 +490,7 @@ function mergeClosesMarkup(words: string): string {
  */
 export function withoutMergeClosesLine(body: string): string {
   let next = body;
-  for (const words of Object.values(MERGE_CLOSES_WORDS)) {
-    const line = mergeClosesMarkup(words);
+  for (const line of MERGE_CLOSES_KINDS.flatMap(mergeClosesMarkups)) {
     next = next.replace(`${SETTLE_FACTS_OPEN}${line}</div>`, "").replace(line, "");
   }
   return next;
@@ -488,22 +513,25 @@ export function withMergeClosesLine(
 }
 
 /**
- * A strip without its merge line, and the line's words: the stage draws the
- * line at the start of the card's buttons row, beside the buttons it
- * describes, and the strip's frame draws the rest. `strip` is undefined when
- * the line was all the strip held. A strip with no merge line comes back as
- * it is; the phone and a past card keep the line where the host wrote it, as
- * the strip's last part.
+ * A strip without its merge line, and the line's words in the process's
+ * language: the stage draws the line at the start of the card's buttons
+ * row, beside the buttons it describes, and the strip's frame draws the
+ * rest. `strip` is undefined when the line was all the strip held. A strip
+ * with no merge line comes back as it is; the phone and a past card keep the
+ * line where the host wrote it, as the strip's last part.
  */
 export function splitMergeClosesLine(strip: string): {
   strip: string | undefined;
   words: string | undefined;
 } {
-  for (const words of Object.values(MERGE_CLOSES_WORDS)) {
-    const line = mergeClosesMarkup(words);
-    if (!strip.includes(line)) continue;
+  for (const kind of MERGE_CLOSES_KINDS) {
+    const line = mergeClosesMarkups(kind).find((markup) => strip.includes(markup));
+    if (!line) continue;
     const rest = strip.replace(line, "");
-    return { strip: rest === `${SETTLE_FACTS_OPEN}</div>` ? undefined : rest, words };
+    return {
+      strip: rest === `${SETTLE_FACTS_OPEN}</div>` ? undefined : rest,
+      words: wordSaid(MERGE_CLOSES_SAID[kind]) ?? MERGE_CLOSES_WORDS[kind],
+    };
   }
   return { strip, words: undefined };
 }
@@ -886,9 +914,18 @@ export const revisionTargetSchema = z.strictObject({
     .int()
     .nonnegative()
     .max(REVISION_TARGETS_MAX + 1),
+  /** The link's words in English, for a reader that words nothing itself. */
   label: z.string().max(160),
   region: z.enum(["body", "title", "buttons", "whole", "preview"]),
   start: z.number().int().nonnegative().optional(),
+  /**
+   * The fact a body link's English was worded from when the app named the
+   * place itself - an unheaded change's number, a repeated heading's number,
+   * a heading with no words - so the window words it in its own language
+   * (`revisionTargetWords`, `revision-link-said.md`). A heading's own words
+   * carry none: they stay as their author wrote them.
+   */
+  said: saidSchema.optional(),
 });
 export type RevisionTarget = z.infer<typeof revisionTargetSchema>;
 export const cardRevisionSchema = z.strictObject({
@@ -979,6 +1016,12 @@ export const cardMessageSchema = z.strictObject({
   who: cardMessageWhoSchema,
   /** Prose only - no actions, no script, no figure (captain's Q4 B). */
   text: z.string(),
+  /**
+   * The fact the host's line was worded from, its `text` the fact's English
+   * (docs/i18n.md, "Saved facts"), such as a revision's line: a view that reads
+   * it words the line in its own language (`thread-line-said.md`).
+   */
+  said: saidSchema.optional(),
   at: z.number(),
   /**
    * On a captain's reply: the settings and answers the card sent with his
@@ -1055,6 +1098,7 @@ export const pastCardSchema = z.strictObject({
     /** The action the captain (or a script) chose; set when `how` is `chose`. */
     actionId: z.string().optional(),
     label: z.string().optional(),
+    labelSaid: saidPartSchema.optional(),
     by: z.enum(["captain", "firstmate", "crewmate", "host", "frame"]).optional(),
   }),
   answers: cardAnswersSchema,
@@ -1423,6 +1467,7 @@ export const cardActionPayloadSchema = z.strictObject({
   precedingMessageId: z.number().int().nonnegative().optional(),
   recognized: z.boolean(),
   label: z.string().nullable(),
+  labelSaid: saidPartSchema.optional(),
   closes: z.boolean(),
   keepsOpen: z.boolean(),
   effect: cardEffectSchema.nullable(),

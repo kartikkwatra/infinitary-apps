@@ -1,17 +1,24 @@
 import { repairTrialOf } from "@shared/batches";
 import type { CheckChangeInput, MergeRepairDeclaration } from "@shared/checkRepair";
 import { checksThatRan } from "@shared/checkSnapshot";
+import { said } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest } from "@shared/repos";
 import { branchWorkGoesInto } from "@shared/workingBranch";
 import { appTool } from "../axi/appToolWords";
 import { type BatchPassedRefusal, NO_DECLARED_FIX_REFUSAL } from "../batches/batches";
+import { keepsHeldVersion } from "../batches/line";
 import { type Forge, type ForgeChange, isSignInForgeFailure } from "../forge";
 import type { TaskRecord } from "../storage/taskRecords";
 import { readChangeReading } from "../workspace/changeReading";
 import { git } from "../workspace/git";
 import { landingBranch } from "../workspace/localLand";
 import { fileManages } from "../workspace/repoFileSettings";
-import { approvedBaseCandidates, approvedChangeBase, followBase } from "./baseFollow";
+import {
+  approvedBaseCandidates,
+  approvedChangeBase,
+  followBase,
+  stackedOnVersions,
+} from "./baseFollow";
 import {
   carefulRepairFrom,
   currentCarefulApproval,
@@ -69,6 +76,7 @@ export const BATCH_DECLARATION_WORDS = {
       "Batch declaration refused: the batch waits for a fix after changes were sent back, and its held version still carries them, so it cannot merge as it is.",
     "no-failed-checks":
       "Batch declaration refused: no failed checks are recorded at that version yet, so passed answers nothing. Wait for the check reading before declaring passed.",
+    "no-fix": `Batch declaration refused: ${NO_DECLARED_FIX_REFUSAL}`,
   } satisfies Record<BatchPassedRefusal, string>,
   // i18n-exempt: a tool answer served to the agent, not shown to a person
   passedTrialWithWithdraw:
@@ -92,6 +100,9 @@ export const BATCH_DECLARATION_WORDS = {
   },
   fixApproved:
     "Recorded: this task's change is the held batch's fix, and its approved version already waits in line, so it joins the held batch now behind the changes already there, and changes approved meanwhile wait for the next batch. The batch is combined again and its checks run again; show no new merge card for this version.",
+  // i18n-exempt: a tool answer served to the agent, not shown to a person
+  fixNext: (approved: boolean) =>
+    `Recorded: this task's change is the held batch's fix. The held version passed its checks and waits only for a rule of the default branch or for the merges its project allows, so it merges as it is once they let it, and this task's change goes to the next batch. ${approved ? "Its approved version already waits in line: show no new merge card for this version." : `Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual.`} If a check fails at the held version first, the approved fix joins the held batch instead. If the rule itself needs this change, such as a required review that asks for it, ask the first mate with ${appTool("report")} needs_firstmate to try the held batch again once this change is approved: that combines the batch again with its approved fix.`,
   fixAndSentBack: (count: number) =>
     `Sent back ${count === 1 ? "one change" : `${count} changes`}: each lost its approval and its crewmate was told the reason. Recorded: this task's change is the held batch's fix, and the batch stays held at its version, combining nothing, until it is approved. Push it, confirm its story with ${appTool("open_change")} and show its merge card as usual, unless its approved version already waits in line: then it joins at once. Once its story is confirmed, the batch runs its checks at its held version plus the fix, without the changes sent back; approved at that version once they passed, the batch merges as it is. Otherwise the batch is combined again with the fix and the remaining changes alone, and its checks run again; changes waiting in line go up in the next batch.`,
   sentBack: (count: number) =>
@@ -341,6 +352,13 @@ export class CheckChangeTool {
           approvedHead: approval.head,
           ...conflictRepair,
           builtOn,
+          stackedOn: await stackedOnVersions(
+            this.options.tasks,
+            record,
+            repo.path,
+            approval.head,
+            conflictRepair.newBase,
+          ),
         }).catch(() => undefined);
         if (
           (!builtOn.includes(conflictRepair.newBase.trim()) &&
@@ -358,6 +376,19 @@ export class CheckChangeTool {
       }
       // The heads are read where the lineage is, once the branch is home.
       await this.context.branchHome(located.record);
+      const unfetched = await this.context.reviewHeadHome(
+        located.record,
+        located.dir,
+        declaredRepair.toHead,
+      );
+      if (unfetched)
+        return [
+          declared,
+          // i18n-exempt: tool refusal served only to the crewmate
+          `Repair declaration refused: ${declaredRepair.toHead.trim()} is not a commit in this project's folder here, and fetching ${unfetched} from where the project lives failed. Declare it again once that pull request shows ${declaredRepair.toHead.trim()}; report it if the fetch keeps failing.`,
+        ]
+          .filter(Boolean)
+          .join("\n");
       const whole = await wholeRepairHeads(located.dir, declaredRepair);
       if ("refused" in whole) return [declared, whole.refused].filter(Boolean).join("\n");
       const conflictRepair = whole.repair;
@@ -374,6 +405,16 @@ export class CheckChangeTool {
       const careful = currentCarefulApproval(record);
       const approvedHead = keptBefore?.approvedHead ?? careful?.head;
       const builtOn = approvedBaseCandidates(this.options.tasks, record, this.options.repos);
+      const stackedOn =
+        approvedHead && dir
+          ? await stackedOnVersions(
+              this.options.tasks,
+              record,
+              dir,
+              approvedHead,
+              conflictRepair.newBase,
+            )
+          : [];
       const facts: LineageFacts =
         !approvedHead || !dir
           ? { known: false, why: "no approved head or project folder" }
@@ -383,6 +424,7 @@ export class CheckChangeTool {
               toHead: conflictRepair.toHead,
               newBase: conflictRepair.newBase,
               ...(builtOn.length ? { builtOn } : {}),
+              ...(stackedOn.length ? { stackedOn } : {}),
               read: taskChangeReader(this.options, record),
             }).catch(
               (caught: unknown): LineageFacts => ({
@@ -639,8 +681,7 @@ export class CheckChangeTool {
       if (refused) return `Batch declaration refused: ${refused}`;
       this.options.tasks.note(
         record.id,
-        // i18n-exempt: internal task timeline note for crewmate tool action
-        `Withdrew this task's fix declaration from the held batch: ${batch.evidence.trim()}`,
+        said("recordNoteMergeBatchFixWithdrawn", { evidence: batch.evidence.trim() }),
         { news: true },
       );
       return BATCH_DECLARATION_WORDS.fixWithdrawn;
@@ -650,15 +691,13 @@ export class CheckChangeTool {
     const at = batch.fix === true ? await this.context.ownCommit(record) : undefined;
     if (passed) {
       if (back.length) return BATCH_DECLARATION_WORDS.passedSentBack;
-      // When withdrawing beside `passed`, check the withdrawal precondition before mutating
-      // and withdraw only once `declarePassed` is accepted, reusing `withdrawFix`'s refusal words.
+      // When withdrawing beside `passed`, check the withdrawal precondition before mutating;
+      // `declarePassed` withdraws in its own turn once the declaration is accepted.
       if (
         batch.fix === false &&
         !batches.record(repoId).repairSet?.fixes.some((fix) => fix.taskId === record.id)
-      ) {
-        // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
-        return `Batch declaration refused: ${NO_DECLARED_FIX_REFUSAL}`;
-      }
+      )
+        return BATCH_DECLARATION_WORDS.passed["no-fix"];
       const beforeRecord = batches.record(repoId);
       const trialBefore = repairTrialOf(beforeRecord);
       // Withdrawing the fix that owns the early run drops that run, so refuse fix false beside
@@ -671,10 +710,12 @@ export class CheckChangeTool {
           );
         if (ownsTrial) return BATCH_DECLARATION_WORDS.passedTrialWithWithdraw;
       }
+      // One turn for the declaration and the withdrawal: the pass the declaration asks for would
+      // start before a second turn, so a slow pass would drop a withdrawal asked after it.
       const refused = await batches.declarePassed(
         repoId,
         passed,
-        batch.fix === true ? record.id : undefined,
+        batch.fix === true ? record.id : batch.fix === false ? { withdraw: record.id } : undefined,
         record.id,
         at,
       );
@@ -687,11 +728,6 @@ export class CheckChangeTool {
           : BATCH_DECLARATION_WORDS.passed["other-version"];
       }
       if (refused) return BATCH_DECLARATION_WORDS.passed[refused];
-      if (batch.fix === false) {
-        const withdrawRefused = await batches.withdrawFix(repoId, record.id);
-        // i18n-exempt: served to a crewmate, never shown to a person (docs/i18n.md, "What stays English")
-        if (withdrawRefused) return `Batch declaration refused: ${withdrawRefused}`;
-      }
       const onTrial = Boolean(trialBefore && trialBefore.head === passed);
       return BATCH_DECLARATION_WORDS.passedRecorded(batch.fix === true, onTrial);
     }
@@ -700,14 +736,14 @@ export class CheckChangeTool {
       if (refused) return `Batch declaration refused: ${refused}`;
       this.options.tasks.note(
         record.id,
-        `Declared this task's change the fix of the held batch: ${batch.evidence.trim()}`,
+        said("recordNoteMergeBatchFixDeclared", { evidence: batch.evidence.trim() }),
         { news: true },
       );
       const waits = batches.record(repoId);
-      const approved =
-        waits.line.some((entry) => entry.taskId === record.id) ||
-        Boolean(waits.open?.members.some((member) => member.taskId === record.id));
-      return approved ? BATCH_DECLARATION_WORDS.fixApproved : BATCH_DECLARATION_WORDS.fix;
+      const inLine = waits.line.some((entry) => entry.taskId === record.id);
+      const carried = Boolean(waits.open?.members.some((member) => member.taskId === record.id));
+      if (!carried && keepsHeldVersion(waits)) return BATCH_DECLARATION_WORDS.fixNext(inLine);
+      return inLine || carried ? BATCH_DECLARATION_WORDS.fixApproved : BATCH_DECLARATION_WORDS.fix;
     }
     const changes: { taskId: string; reason: string }[] = [];
     for (const item of back) {
@@ -729,12 +765,12 @@ export class CheckChangeTool {
       at,
     );
     if (refused) return `Batch declaration refused: ${refused}`;
-    const sent = changes.length === 1 ? "one change" : `${changes.length} changes`;
+    const evidence = batch.evidence.trim();
     this.options.tasks.note(
       record.id,
       batch.fix === true
-        ? `Sent ${sent} back from the held batch and declared this task's change its fix: ${batch.evidence.trim()}`
-        : `Sent ${sent} back from the held batch: ${batch.evidence.trim()}`,
+        ? said("recordNoteMergeBatchSentBackFix", { count: changes.length, evidence })
+        : said("recordNoteMergeBatchSentBack", { count: changes.length, evidence }),
       { news: true },
     );
     return batch.fix === true
@@ -930,8 +966,14 @@ export async function lineageFacts(dir: string, question: LineageQuestion): Prom
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
-  // Read from the version the approved head was built on, so a batch or a part under it is never counted.
-  const approvedBase = await approvedChangeBase(dir, approvedHead, newBase, question.builtOn);
+  // Read from the version the approved head was built on, so no other change's work under it is counted.
+  const approvedBase = await approvedChangeBase(
+    dir,
+    approvedHead,
+    newBase,
+    question.builtOn,
+    question.stackedOn,
+  );
   // The branch is already home. Store both versions' readings with the
   // repair so a kept merge compares stored facts and does not read again.
   const read = question.read ?? readChangeReading;

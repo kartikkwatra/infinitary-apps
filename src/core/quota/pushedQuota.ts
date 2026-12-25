@@ -199,6 +199,9 @@ export function pushedProviderViews(
       // eligible and the card says "no data" rather than inventing a meter.
       status: "ok",
       stale: readings.length > 0 ? stale : false,
+      ...(readings.length > 0
+        ? { measuredAt: Math.max(...readings.map((reading) => reading.at)) }
+        : {}),
       windows: readings
         .map((reading) =>
           buildWindow({

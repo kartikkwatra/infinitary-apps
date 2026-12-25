@@ -3,9 +3,10 @@ import type { ShellAuditBody } from "@shared/auditEvents";
 import type { CutOff } from "@shared/authFailure";
 import type { CrewSpeed, SpeedSelection } from "@shared/crewSpeed";
 import type { FmEvent } from "@shared/events";
-import type { Reasoning } from "@shared/reasoning";
+import type { PersistentSelection, persistentAskSchema, Reasoning } from "@shared/reasoning";
 import type { SourceIdentity } from "@shared/selfSource";
 import type { ToolObservation } from "@shared/toolCompletion";
+import type { z } from "zod";
 import type { RunbookSkillFiles, ServedRunbook } from "../../shared/runbooks";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import type { ModelRuntime } from "../pi/types";
@@ -243,6 +244,10 @@ export type TaskShell = { env: Readonly<Record<string, string>>; path: readonly 
  */
 export type SessionCompaction = { maxContextTokens?: number; belowPriceStep?: true };
 
+/** What the task asks of Persistent for one request (`persistentAskSchema`); undefined asks nothing. */
+export type PersistentAsk = NonNullable<z.infer<typeof persistentAskSchema>> | undefined;
+export type { PersistentSelection };
+
 export type SessionSpec = {
   homeSource?: SourceIdentity;
   /**
@@ -267,6 +272,20 @@ export type SessionSpec = {
   speed?: {
     requested: (model: { provider: string; id: string }) => CrewSpeed | Promise<CrewSpeed>;
     record: (model: { provider: string; id: string }, selection: SpeedSelection) => void;
+  };
+  /**
+   * OpenAI's Persistent reasoning level for a crew session (docs/model-lists.md,
+   * "Persistent"): asked before each request, so a change reaches the open
+   * conversation at its next request. Absent sends every request as Pi built it.
+   */
+  persistent?: {
+    ask: (model: { provider: string; id: string }) => PersistentAsk | Promise<PersistentAsk>;
+    record: (
+      model: { provider: string; id: string; name?: string },
+      selection: PersistentSelection,
+    ) => void;
+    /** The session opens with Persistent in force, so its reasoning names Persistent from the start. */
+    opens?: true;
   };
   thinking: { level: ThinkingLevel | "off"; perTurn?: boolean; quick?: boolean };
   /** The base prompt the role built, and the captain-owned text served after it. */
@@ -343,6 +362,11 @@ export type SessionSpec = {
    * channel"): its shell, if any, is granted none of them.
    */
   appCommandTool?: true;
+  /**
+   * Command-only app tools (`COMMAND_ONLY_TOOLS`) a session on tools holds in
+   * its shell alone: its shell is granted them beside the bridged ones among `tools`.
+   */
+  shellCommands?: readonly BoundTool[];
   shape: SessionShape;
   bounds?: SessionBounds;
   /**

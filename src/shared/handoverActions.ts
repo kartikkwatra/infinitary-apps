@@ -61,7 +61,7 @@ function workComputer(current: unknown, deviceId: unknown): { device: DeviceView
 
 /**
  * A card whose one button opens a computer's row in Settings → Devices;
- * `fromHome` for an act that row shows only on the first mate's own computer.
+ * `fromHome` keeps a window without the move and copy controls from consuming the offer.
  */
 function deviceCard(
   cardId: string,
@@ -153,7 +153,7 @@ export const handoverLines = {
         device,
         `Move your first mate to ${label}?`,
         [
-          `Your first mate and its record would then run on ${label}. ${HERE.This} would still control your first mate and keep a copy, so it could run it again.`,
+          `Your first mate and its record would then run on ${label}. ${HOME.The} would still control your first mate and keep a copy, so it could run it again.`,
           `Turning on Runs your first mate on its row shows what differs after the move first. Only your Move now starts it.`,
         ],
         true,
@@ -187,7 +187,7 @@ export const handoverLines = {
         device,
         `Keep a copy of your first mate on ${label}?`,
         [
-          `${label} would keep a live copy of your first mate's record, so it could run your first mate and take over if ${HERE.this} is lost. The copy is never opened there.`,
+          `${label} would keep a live copy of your first mate's record, so it could run your first mate and take over if ${HOME.the} is lost. The copy is never opened there.`,
           `Open ${label} in Settings → Devices and turn on Can run your first mate on its row.`,
         ],
         true,

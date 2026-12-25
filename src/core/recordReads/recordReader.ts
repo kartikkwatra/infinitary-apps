@@ -9,15 +9,18 @@ import type {
 import type { UsageWrapped, UsageWrappedQuery } from "@shared/usageWrapped";
 import type { HostChildProcess, HostChildSpawner } from "../host";
 import type { PlacedWorkAnswer, PlacedWorkRead } from "../routing/placedWork";
+import type { CardSearchSlice, CardSearchSliceAnswer } from "../storage/cardSearch";
 import type { RecentFamilies } from "../storage/costLimitStore";
 import type { WarmableTable } from "../storage/queryIndexes";
 import type { SavedWorkPage } from "../storage/savedWork";
+import type { SessionTurnsRead } from "../storage/sessionTurns";
 import type {
   ClosedTaskSearch,
   ClosedTaskSearchInput,
   TaskSelection,
   TaskSelectionInput,
 } from "../storage/taskSelection";
+import type { WindowUsage, WindowUsageInput } from "../storage/windowUsage";
 import type {
   CostLimitRecentInput,
   RecordAnswer,
@@ -79,6 +82,11 @@ export class RecordReader {
     return this.read({ kind: "closed", input }) as Promise<ClosedTaskSearch>;
   }
 
+  /** One slice of the first mate's card search (`searchCards`). */
+  cards(input: CardSearchSlice): Promise<CardSearchSliceAnswer> {
+    return this.read({ kind: "cards", input }) as Promise<CardSearchSliceAnswer>;
+  }
+
   /**
    * Settings → Usage's reads (docs/usage.md), over the daily totals as the
    * core last folded them: the caller folds first, since this process
@@ -109,9 +117,27 @@ export class RecordReader {
     return this.read({ kind: "costLimitRecent", input }) as Promise<RecentFamilies>;
   }
 
+  /** A review window's token use: a page's tasks by model, and the window's totals when asked (`windowUsage`). */
+  windowUsage(input: WindowUsageInput): Promise<WindowUsage> {
+    return this.read({ kind: "windowUsage", input }) as Promise<WindowUsage>;
+  }
+
   /** The commits the record says closed tasks' work was saved as, a page at a time (`savedWorkPage`). */
   savedWork(after: number, limit: number): Promise<SavedWorkPage> {
     return this.read({ kind: "savedWork", input: { after, limit } }) as Promise<SavedWorkPage>;
+  }
+
+  /**
+   * The next step of a session file's turns (`SessionTurnsReader`), read
+   * from the file itself, so a long session is parsed in this process.
+   */
+  sessionTurns(path: string): Promise<SessionTurnsRead> {
+    return this.read({ kind: "sessionTurns", input: { path } }) as Promise<SessionTurnsRead>;
+  }
+
+  /** Reads a task's own rows so a by-key read of it finds them in memory (`warmTaskRows`). */
+  async warmTask(taskId: string): Promise<void> {
+    await this.read({ kind: "warmTask", input: { taskId } });
   }
 
   /** Reads one rowid-bounded slice of a table so deferred index creation hits warm pages. */

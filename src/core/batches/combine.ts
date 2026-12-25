@@ -17,6 +17,7 @@ import {
   nearestAncestor,
   REMOTE_TIMEOUT_MS,
 } from "../workspace/git";
+import { matchRewritten } from "../workspace/landedRange";
 import {
   mergedTree,
   rebased,
@@ -227,10 +228,10 @@ export const LEFT_OUT_WORDS = {
     "the open batch changed and the earlier rebuild instruction no longer applies; read the current batch and verify the published branch and its base before requesting a new version",
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   aheadInLine: (title: string) =>
-    `it clashes with "${title}", an approved change ahead of it in line for the next batch`,
+    `it clashes with "${title}", an approved change that goes ahead of it in the next batch`,
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   batchMerged: (head: string) =>
-    `it clashed with a batch that has since merged, and waits for its version rebuilt on that batch's version ${head}, which goes first in the next batch`,
+    `it clashed with a batch that has since merged, and waits for its version rebuilt on that batch's version ${head}, which goes in the next batch`,
   // i18n-exempt: a left-out reason is English the crewmate reads, carried in the batch check's English words beside its siblings
   rebuildOverdue: (head: string) =>
     `it clashed with a batch that has since merged, before a version of it rebuilt on that batch's version ${head} arrived`,
@@ -860,7 +861,7 @@ function behindWords(based: "behind" | "unread", builtOn: string): string {
     : LEFT_OUT_WORDS.behindBase(builtOn);
 }
 
-async function contains(
+export async function contains(
   repoDir: string,
   head: string,
   ancestor: string,
@@ -1446,39 +1447,6 @@ async function allGenerated(
 ): Promise<boolean> {
   const generated = await generatedPaths(repoDir, at, files);
   return files.every((file) => generated.has(file));
-}
-
-/**
- * The rewritten commits ending at `end`, one per member in order, matched
- * by subject: each member whose commit's words name it. A batch that
- * carried a generated commit on top (`generated`, its subject) is read one
- * commit deeper, and that commit is passed over where it was kept as it
- * was, never where a squash folded it into a member's.
- */
-async function matchRewritten(
-  repoDir: string,
-  end: string,
-  members: readonly BatchMember[],
-  generated?: string,
-): Promise<Map<string, string>> {
-  const found = new Map<string, string>();
-  const read = members.length + (generated === undefined ? 0 : 1);
-  const listed = (await git(repoDir, ["rev-list", "--first-parent", "-n", String(read), end]))
-    .split("\n")
-    .filter(Boolean);
-  if (listed.length !== read) return found;
-  if (generated !== undefined) {
-    const newest = await git(repoDir, ["log", "-1", "--format=%s", listed[0] as string]);
-    if (newest === generated) listed.shift();
-    else listed.pop();
-  }
-  const rewritten = listed.reverse();
-  for (const [index, member] of members.entries()) {
-    const sha = rewritten[index] as string;
-    const subject = await git(repoDir, ["log", "-1", "--format=%s", sha]);
-    if (subject === (member.squashSubject ?? member.title)) found.set(member.taskId, sha);
-  }
-  return found;
 }
 
 /**

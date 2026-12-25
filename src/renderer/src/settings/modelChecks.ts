@@ -4,6 +4,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { checksModelsFree, type ModelCheckList, type ModelCheckOutcome } from "@shared/modelCheck";
 import { catalogEntry } from "@shared/providers";
 import { create } from "zustand";
+import { levelList } from "./levelDrops";
 
 /**
  * Check for new models (docs/model-lists.md, "Checking one account now"):
@@ -63,19 +64,35 @@ export function checkLineText(outcome: ModelCheckOutcome, providerName: string):
 }
 
 /**
- * What a checked read found about why a model may be missing, one line
- * each: the Codex version the list was asked as rides the main line, and
- * the catalog's date, any model the account offers that Infinitary cannot
- * run yet, and any it offers that never runs with a ChatGPT account follow it.
+ * What a checked read found, one line each: the main line names the Codex or
+ * Claude Code version the list was asked as; then each model the Models
+ * board marks new and where it sits, or that none is; then the catalog's
+ * date, any model the account offers that Infinitary cannot run yet, and
+ * any it offers that never runs with a ChatGPT account.
  */
 export function checkedLines(list: ModelCheckList | undefined): {
   text: string;
   details?: string[];
 } {
-  const text = list?.clientVersion
-    ? m.settingsSubscriptionsModelCheckDoneAsked({ version: list.clientVersion })
-    : m.settingsSubscriptionsModelCheckDone();
+  // An answer naming a version and no program is an older home's, which named Codex alone.
+  const text = !list?.clientVersion
+    ? m.settingsSubscriptionsModelCheckDone()
+    : list.client === "claude-code"
+      ? m.settingsSubscriptionsModelCheckDoneClaude({ version: list.clientVersion })
+      : m.settingsSubscriptionsModelCheckDoneAsked({ version: list.clientVersion });
   const details = [
+    ...(list?.newModels === undefined
+      ? []
+      : list.newModels.length === 0
+        ? [m.settingsSubscriptionsModelCheckNoNew()]
+        : list.newModels.map((model) =>
+            model.slots.length > 0
+              ? m.settingsSubscriptionsModelCheckNewUsedAt({
+                  model: model.name ?? model.id,
+                  levels: levelList(model.slots),
+                })
+              : m.settingsSubscriptionsModelCheckNewNotInUse({ model: model.name ?? model.id }),
+          )),
     ...(list?.catalogAt !== undefined
       ? [
           m.settingsSubscriptionsModelCheckCatalog({

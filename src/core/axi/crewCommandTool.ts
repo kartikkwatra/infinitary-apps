@@ -383,6 +383,26 @@ export type HeldCommands = {
   shell: boolean;
   /** This task's state a bare command shows, as the channel's grant keeps it (`AppToolGrant`). */
   home?: AppToolGrant["appHome"];
+  /**
+   * Verbs the seat is refused, by tool, each with words saying why and what
+   * passes instead: an unsafe data reader's record reads (`READER_RECORD_REFUSALS`).
+   */
+  refused?: Readonly<Record<string, string>>;
+};
+
+/**
+ * An unsafe data reader's refusal of the record's reads (docs/agents-reach.md,
+ * "An unsafe data reader"): what it read could carry the task record or the
+ * captain's own words out, so it asks the first mate for the facts instead.
+ */
+// i18n-exempt: served to a crewmate's model in English
+export const READER_RECORD_REFUSAL =
+  "An unsafe data reader cannot read the task record or the captain's conversation with the first mate, since words anyone can write reach it. Ask the first mate with infinitary-task-axi report --needs-firstmate for each fact you need; your own report, progress and followup still pass.";
+
+/** The reads an unsafe data reader's command tool refuses, by tool. */
+export const READER_RECORD_REFUSALS: Readonly<Record<string, string>> = {
+  tasks: READER_RECORD_REFUSAL,
+  conversation: READER_RECORD_REFUSAL,
 };
 
 /** The command tables a held seat reads, with and without file flags. */
@@ -409,6 +429,11 @@ function heldAnswer(held: HeldCommands, cwd: string): Answerer {
     withAppToolWords("commands", async () => {
       const [typed = "", ...argv] = words;
       const def = appToolCommandSpec(typed, table);
+      const verb = def?.verbs.find((entry) => entry.verb === argv[0]);
+      const refusal = verb ? held.refused?.[verb.tool] : undefined;
+      if (refusal)
+        // i18n-exempt: served to a crewmate's model in English
+        return { exitCode: 1, stdout: `error: ${refusal}\ncode: REFUSED\n` };
       if (!def || !commands.includes(def))
         return {
           exitCode: 1,

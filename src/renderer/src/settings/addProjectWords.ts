@@ -25,9 +25,12 @@ export function newProjectWords(folder: string, place: { this: string } = HERE):
 }
 
 /**
- * On a computer that controls another, a folder is added from that computer
- * by its path there, since a folder picker here shows only this computer's
- * folders (docs/view.md, "Settings on a view").
+ * A folder on another computer is added by its path there, since a folder
+ * picker here shows only this computer's folders: on a computer that
+ * controls another, a folder on that computer (docs/view.md, "Settings on a
+ * view"), and anywhere, a folder on a computer that runs work, which the
+ * home copies into its projects folder (docs/fleet.md, "A folder on another
+ * computer").
  */
 export const FOLDER_THERE_WORDS = {
   button: (mac: string) => m.settingsAddProjectFolderOn({ computer: mac }),
@@ -35,6 +38,8 @@ export const FOLDER_THERE_WORDS = {
   get add() {
     return m.settingsAddProjectAddFolder();
   },
+  /** Under a computer that runs work's path field: what adding its folder does there and here. */
+  copied: (computer: string) => m.settingsAddProjectFolderCopied({ computer }),
 } as const;
 
 /** The task key field: the key the next added project's tasks are numbered with. */

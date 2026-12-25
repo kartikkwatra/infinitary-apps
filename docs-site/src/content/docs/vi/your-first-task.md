@@ -1,21 +1,4 @@
 ---
-source:
-  start:
-    "63f61c5cb7a186c3"
-  "#1-say-what-you-want":
-    "b50c11d9c34edf40"
-  "#2-your-first-mate-takes-it":
-    "d40fcd89239331ef"
-  "#3-a-crewmate-does-the-work":
-    "974293cbde085de0"
-  "#4-the-merge-card":
-    "e2cebaa298c2fa5b"
-  "#5-merge-it":
-    "4535876858be7b50"
-  "#6-after-the-merge":
-    "77229c584df7e6f0"
-  "#merging-without-asking":
-    "9370703c65490bd4"
 title: Tác vụ đầu tiên của bạn
 description: Đi qua một tác vụ, từ lúc gõ điều bạn muốn đến lúc gộp thay đổi.
 ---
@@ -49,6 +32,7 @@ Mỗi yêu cầu đều có một hồ sơ trong Tác vụ, ở bên phải cử
 Thủy thủ làm việc trong bản sao làm việc riêng của dự án, nên các tệp của bạn vẫn giữ nguyên.
 Trong khi làm việc, thủy thủ xoay quanh thuyền phó ở giữa cửa sổ.
 Khi có hơn 48 thủy thủ, hai quỹ đạo của họ mở ra thành một thiên hà xoay chậm.
+Khi có hơn 96, thiên hà trở thành một mạng điểm sáng xoay chậm, mỗi thủy thủ nối với những người gần nhất trong cùng dự án.
 Những dòng ngắn về việc nó đang làm xuất hiện trong Hoạt động, ở bên trái.
 
 Bạn không cần theo dõi.
@@ -82,7 +66,8 @@ Xem [Thẻ và quyết định](/vi/cards-and-decisions/) để biết thêm v�
   Với dự án chỉ được giữ trên máy tính nơi thuyền phó của bạn sống, nút ghi **Gộp nhánh**.
 - **Rà soát kỹ**, trên một pull request, yêu cầu một lần rà soát độc lập trước.
   Một thẻ gộp mới sẽ quay lại khi lần rà soát đạt.
-- **Hủy bỏ** bỏ đi công việc.
+- **Hủy bỏ** yêu cầu bạn xác nhận trước khi kết thúc tác vụ mà không gộp.
+  Công việc của bạn vẫn được lưu.
 
 Nếu các kiểm tra vẫn đang chạy, nút ghi **Gộp khi các kiểm tra đạt**.
 Nhấn vào đó, và Infinitary gộp ngay khi các kiểm tra đạt.

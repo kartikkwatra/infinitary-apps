@@ -160,6 +160,7 @@ export class FakeForge implements Forge {
       }));
     return { items };
   }
+  mergeAnswer?: MergeAnswer;
   async putIn(
     change: ForgeChange,
     headSha: string,
@@ -167,7 +168,7 @@ export class FakeForge implements Forge {
   ): Promise<MergeAnswer | undefined> {
     this.calls.push(`putIn ${change.branch} ${headSha}`);
     if (this.fail.putIn) throw this.fail.putIn;
-    return undefined;
+    return this.mergeAnswer;
   }
   async close(change: ForgeChange) {
     this.calls.push(`close ${change.branch}`);

@@ -1,3 +1,5 @@
+import { joinHeard } from "@shared/liveVoice";
+
 /**
  * The words of a call as the lines above the message box show them
  * (docs/live-voice.md, "The words"): what the captain was heard to say and
@@ -40,15 +42,6 @@ export type CaptionEvent =
   /** No request is left working. */
   | { kind: "answered" };
 
-/**
- * Grok sends the captain's words a whole utterance at a time, Gemini in
- * pieces that carry their own spaces, some ending part way through a word:
- * only after a finished sentence is a space ours to add.
- */
-function joined(before: string, next: string): string {
-  return /[.!?…]$/.test(before) && !/^\s/.test(next) ? `${before} ${next}` : before + next;
-}
-
 export function captioned(now: Captions, event: CaptionEvent): Captions {
   switch (event.kind) {
     case "round":
@@ -58,7 +51,7 @@ export function captioned(now: Captions, event: CaptionEvent): Captions {
     case "heard": {
       if (now.roundUnanswered) return now;
       if (now.shown && !now.shown.mate)
-        return { ...now, shown: { ...now.shown, you: joined(now.shown.you, event.text) } };
+        return { ...now, shown: { ...now.shown, you: joinHeard(now.shown.you, event.text) } };
       const key = now.key + 1;
       return {
         shown: { key, you: event.text.trimStart(), mate: "" },

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { BatchesOptions } from "../../src/core/batches/batches";
 import { type Combined, type CombineInput, LEFT_OUT_WORDS } from "../../src/core/batches/combine";
 import {
+  ForgeBranchMissing,
   type ForgeChange,
   type ForgeCheck,
   ForgeError,
@@ -78,11 +79,7 @@ export class BatchHostForge extends FakeForge {
 
   async branchHead(branch: string): Promise<string> {
     this.calls.push(`branchHead ${branch}`);
-    if (!this.pushed)
-      throw new ForgeError(
-        "refused",
-        "The story's branch has not been confirmed on GitHub. Push the reviewed version first.",
-      );
+    if (!this.pushed) throw new ForgeBranchMissing("GitHub");
     return this.pushed;
   }
   private batchChange(): ForgeChange | null {

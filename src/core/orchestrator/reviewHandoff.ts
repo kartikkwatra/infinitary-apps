@@ -75,6 +75,7 @@ export function validationChanges(
 // i18n-exempt: served to the reviewer crewmate in its handoff, stays English
 const LEFT_OUT_WORDS: Partial<Record<ReviewBriefPartKey, string>> = {
   words: "the user's words",
+  constraints: "the constraints and delivery note this review was started with",
   instruction: "the review instructions",
   coverage: "the checklist rules",
   honor: "how to honor the captain's decisions",
@@ -116,6 +117,7 @@ export function renderReviewHandoff(input: {
     part("goal")[0] ?? "",
     `${built.target}.`,
   ];
+  if (changed("constraints")) lines.push("", ...part("constraints"));
   for (const key of ["scope", "outgrown", "coverage"] as const)
     if (changed(key)) lines.push(...part(key));
   if (moved || changed("checklist")) lines.push("", ...checklistLines(input));

@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.getinfinitary.kit.PhoneCall
 import com.getinfinitary.kit.PhoneCallAudio
+import com.getinfinitary.kit.PhoneCallOutput
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneRequest
@@ -176,8 +177,17 @@ class CallScreensTest : PhoneScreenFixture() {
         says(computer, "kind" to "state", "state" to "ended", "ended" to "provider-closed")
         until { computer.answer(); !session.call.on }
         compose.onNodeWithTag("call-problem").assertTextEquals(PhoneMessages.`phoneCallDropped`())
-        whole("call-problem-action"); whole("call-start")
+        whole("call-problem-action"); whole("call-problem-dismiss"); whole("call-start")
         picture("call-dropped-$look")
+
+        // The captain's ask of the dropped call's line: "this banner should have a dismiss button, right?"
+        val starts = { computer.invokes.count { it["channel"].text == PhoneRequest.`callStart`.raw } }
+        val started = starts()
+        compose.onNodeWithTag("call-problem-dismiss").performClick()
+        computer.answer()
+        compose.onNodeWithTag("call-problem").assertDoesNotExist()
+        whole("call-start")
+        assertEquals("Dismiss calls nobody", started, starts())
     }
 
     /** On the screen with no part of it cut off. */
@@ -192,7 +202,7 @@ class CallScreensTest : PhoneScreenFixture() {
 
     private object Silence : PhoneCallAudio {
         override suspend fun allowed() = true
-        override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit) {}
+        override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit, played: (PhoneCallOutput) -> Unit) {}
         override fun play(pcm: ByteArray) {}
         override fun cut() {}
         override fun stop() {}

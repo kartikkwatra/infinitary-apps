@@ -172,7 +172,7 @@ export const panelChannels = {
   "inf:plugins:off-panels": {
     effect: "read",
     surface: "core",
-    reach: "home",
+    reach: "views",
     request: z.tuple([]),
     response: z.array(offPanelSchema),
   },
@@ -194,6 +194,17 @@ export const panelChannels = {
   // looks into each failing read not asked about before. False when nothing
   // was told: nothing is failing, or every failing read was asked already.
   "inf:plugins:ask-firstmate": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([personalIdSchema]),
+    response: z.boolean(),
+  },
+  // The captain's first press in a panel's page, as the window that drew it
+  // counts the captain's gestures in a frame (docs/live-prototype-security.md,
+  // "Sound"): kept, so its pages may start sound from their next load on.
+  // False for a panel not served now or one pressed in before.
+  "inf:plugins:pressed": {
     effect: "change",
     surface: "core",
     reach: "views",

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -55,6 +56,8 @@ export function capWithOverflow(
     keep?: "head" | "tail";
     force?: boolean;
     onFile?: (path: string) => void;
+    /** Name the file by its text, so capping the same text again writes that one file again. */
+    byContent?: boolean;
     /** Return the text as long as the capped one would be, writing no file. */
     measure?: boolean;
   } = {},
@@ -62,7 +65,12 @@ export function capWithOverflow(
   const { limit = MESSAGE_EXCERPT_LIMIT, keep = "head" } = opts;
   if (text.length <= limit && !opts.force) return text;
   const dir = dirFor();
-  const file = join(dir, `${tag}-${opts.measure ? "00000000" : randomUUID().slice(0, 8)}.txt`);
+  const id = opts.byContent
+    ? createHash("sha256").update(text).digest("hex").slice(0, 32)
+    : opts.measure
+      ? "00000000"
+      : randomUUID().slice(0, 8);
+  const file = join(dir, `${tag}-${id}.txt`);
   if (!opts.measure) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(file, text, { encoding: "utf8", mode: 0o600 });
@@ -86,6 +94,29 @@ export function overflowFilePath(tag: string, id: string): string {
 export function appendOverflow(file: string, chunk: string): void {
   mkdirSync(dirFor(), { recursive: true });
   appendFileSync(file, chunk, "utf8");
+}
+
+/**
+ * The Settings purge's removal of every file here: each holds words of a
+ * task, a message or a command's output, and the purge takes every record
+ * that names one (docs/task-retention.md, "Long texts in the overflow
+ * folder"). Only the files listed as it starts go, so one written for a
+ * message sent while they go stays. Each is tried; the answer is the refusals.
+ */
+export async function removeOverflowFiles(): Promise<unknown[]> {
+  const dir = dirFor();
+  const refusals: unknown[] = [];
+  let names: string[] = [];
+  try {
+    names = await readdir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") refusals.push(error);
+  }
+  for (const name of names)
+    await rm(join(dir, name), { recursive: true, force: true }).catch((error: unknown) =>
+      refusals.push(error),
+    );
+  return refusals;
 }
 
 /**

@@ -221,7 +221,7 @@ class World {
     call.answer(told);
   }
 
-  /** A request's deadline withdraws it unanswered (`SessionHost.withDeadline`). */
+  /** A request's deadline withdraws it unanswered (`SessionHostAsks.withDeadline`). */
   expire(): void {
     const call = this.pick(this.wire);
     if (!this.workUp || !call) return;

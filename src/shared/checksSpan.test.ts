@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { checkQueuedWords, checkSnapshotState } from "./checkSnapshot";
 import {
   checksDuration,
   checksFinishedAgo,
@@ -25,6 +26,37 @@ describe("the checks cell's time", () => {
     expect(passed && checksSpanWords("passed", passed, read)).toBe("passed in 3m");
     const failed = checksSpanOf({ ci: "red", ciStartedAt: started, ciFinishedAt: finished });
     expect(failed && checksSpanWords("failed", failed, read)).toBe("failed after 3m");
+  });
+
+  // The approved plan for a CI that takes few runs at once: checks their CI holds back say they
+  // wait in its queue, timed from when the host created them, never that they run.
+  it("says checks waiting in their CI's queue wait there, for as long as they have waited", () => {
+    const checks = {
+      headSha: "0b91d32",
+      items: [
+        { name: "test (a)", state: "pending" as const, queued: true as const, queuedAt: started },
+        {
+          name: "test (b)",
+          state: "pending" as const,
+          queued: true as const,
+          queuedAt: started + 60_000,
+        },
+      ],
+      complete: true,
+      absenceDeclared: false,
+    };
+    const word = checkSnapshotState(checks);
+    expect(word).toBe(checkQueuedWords());
+    const span = checksSpanOf({ ci: "pending", headSha: "0b91d32", checks });
+    expect(span && checksSpanWords(word, span, started + 40 * 60_000)).toBe(
+      `${checkQueuedWords()} for 40m`,
+    );
+    // Once one of them runs, the checks run, counted from that one's start.
+    const running = {
+      ...checks,
+      items: [{ name: "test (a)", state: "pending" as const, startedAt: started + 5 * 60_000 }],
+    };
+    expect(checkSnapshotState(running)).not.toBe(checkQueuedWords());
   });
 
   it("shows no time where none stands", () => {

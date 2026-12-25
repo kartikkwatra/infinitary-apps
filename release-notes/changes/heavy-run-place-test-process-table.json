@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "heavy-run-place-test-process-table",
+      "reason": "Test-only repair: the load-line tests read the whole process table without the default 1 MiB output limit, so they pass on a computer with many processes. No app behavior changes."
+    }
+  ]
+}

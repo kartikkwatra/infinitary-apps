@@ -4,6 +4,13 @@
 # the app may send to GitHub; the admitted group execs the caller's argv here.
 # Bash's job-control group works without a terminal on macOS and Linux.
 
+# Requests in a row whose connection was lost, and how many end the asking, a
+# waiting run's claims and a started run's receipt alike: about five minutes at
+# the app's two-second cadence. Counted in requests rather than by the clock, so
+# a computer's sleep never passes for the app staying away.
+lost=0
+lostLimit=150
+
 # The receipt worker never creates the payload. Its supervisor cancels it when
 # that payload finishes, including a pending request or cadence wait.
 if [ "${1:-}" = _receipt ]; then
@@ -53,7 +60,16 @@ if [ "${1:-}" = _receipt ]; then
     while IFS=' ' read -r key value; do
       case $key in code:) failure=$value ;; retrySeconds:) delay=$value ;; esac
     done < "$answerFile"
-    [ "$failure" = RECEIPT_UNAVAILABLE ] || exit 0
+    case $failure in
+      RECEIPT_UNAVAILABLE) lost=0 ;;
+      RECEIPT_UNREACHED)
+        lost=$((lost + 1))
+        [ "$lost" -lt "$lostLimit" ] || exit 0
+        # A lost connection fails at once and brings no cadence; two seconds is the app's own.
+        delay=2
+        ;;
+      *) exit 0 ;;
+    esac
     if [ -n "$delay" ]; then
       case $delay in *[!0-9]*|0) exit 0 ;; esac
       request=starting
@@ -400,7 +416,8 @@ ran_on_github() {
 last=
 toldAway=
 retryDelay=
-# Set once the crewmate was told the run waits, so its start is told too.
+# Set once the app answered that the run waits, or a claim timed out: the
+# crewmate was told, so its start is told too, and a lost connection may ask again.
 queued=
 # The five-minute step of the wait last shown, so a long quiet wait still says how long it has waited.
 toldStep=
@@ -447,7 +464,29 @@ while :; do
   if [ "$code" -ne 0 ]; then
     # Only the claim's typed interruption is recoverable. Keep this group and
     # its declaration; a late host reply cannot launch the payload from here.
+    # A lost connection is recoverable once an earlier claim was answered or
+    # timed out, since the app may finish a timed-out claim: this run can hold a
+    # place, which the line keeps while this group lives. An app that quit took
+    # the task's key with it, so only one that stays away without quitting
+    # reaches the limit.
+    if [ "$failure" = CLAIM_UNREACHED ] && [ -n "$queued" ]; then
+      lost=$((lost + 1))
+      if [ "$lost" -ge "$lostLimit" ]; then
+        printf '%s\n' "$answer" >&2
+        printf 'ended: Infinitary could not be reached %s times in a row, so this run stopped waiting in line; its program never started\n' "$lost" >&2
+        exit "$code"
+      fi
+      # Said once for each loss: curl's words name a changing number of milliseconds.
+      if [ "$lost" -eq 1 ]; then
+        printf '%s\nstate: waiting; this run lost its connection to Infinitary and asks again every %s seconds\n' "$answer" "${retryDelay:-2}" >&2
+        last=
+      fi
+      # A transport timeout brings no cadence; two seconds is the app's own.
+      sleep "${retryDelay:-2}"
+      continue
+    fi
     if [ "$failure" != CLAIM_UNAVAILABLE ]; then printf '%s\n' "$answer" >&2; exit "$code"; fi
+    lost=0
     if [ "$shown" != "$last" ]; then printf '%s\n' "$answer" >&2; last=$shown; queued=1; fi
     if [ -n "$delay" ]; then retryDelay=$delay; fi
     # A first transport timeout has already waited out curl's bound and may
@@ -458,6 +497,7 @@ while :; do
     fi
     continue
   fi
+  lost=0
   case $state in
     running)
       [ -n "$hold" ] || invalid 'The app answered without the run’s hold.'

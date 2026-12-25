@@ -18,7 +18,11 @@ export type CopyAt = { cwd: string; repoDir: string; branch: string };
 export type UnmergedWork = {
   /** Edits in the folder, tracked or untracked (ignored files are not work), that the kept commit does not hold. */
   dirty: boolean;
-  /** Commits of its checkout and of its task branch on neither the main line nor in the kept commit. */
+  /**
+   * Commits of its task branch, and commits its checkout made, on neither
+   * the main line nor in the kept commit; never one its checkout only took
+   * in (`takenIn`).
+   */
   unlandedCommits: number;
 };
 
@@ -61,10 +65,7 @@ export async function unmergedWork(
       return branchTip ? [branchTip] : [];
     });
     if (tips.length > 0) {
-      unlandedCommits = await countCommits(copy.repoDir, tips, [
-        ...(kept ? [kept] : []),
-        ...mainLine,
-      ]);
+      unlandedCommits = await ownCommits(copy, tips, [...(kept ? [kept] : []), ...mainLine]);
       // Edits the kept commit already holds are kept: its tree is the
       // folder's whole state when it was saved.
       if (dirty && kept && tips[0])
@@ -108,6 +109,60 @@ export async function worktreeTree(cwd: string, tip: string): Promise<string> {
   } finally {
     await rm(index, { force: true });
   }
+}
+
+/**
+ * The commits of `tips` on none of `not` that the copy holds as its own
+ * (#1600): all of its task branch's, and of a checkout that left the branch
+ * only those past what it took in (`takenIn`), so a pull request's head or
+ * another branch it only read never counts as its work. The save before a
+ * removal still keeps every commit of both (`keepUnlandedWork`).
+ */
+async function ownCommits(
+  copy: CopyAt,
+  tips: readonly string[],
+  not: readonly string[],
+): Promise<number> {
+  const [checkout] = tips;
+  // A lone tip is the branch's own head, with or without a folder, or a
+  // folder's checkout whose branch is gone; only the last can have taken in.
+  const branchTip = tips.length > 1 ? (tips[1] ?? null) : await commitAt(copy.repoDir, copy.branch);
+  const taken = checkout && copy.cwd && checkout !== branchTip ? await takenIn(copy.cwd) : [];
+  if (!checkout || taken.length === 0) return countCommits(copy.repoDir, tips, not);
+  const ofBranch = branchTip ? await countCommits(copy.repoDir, [branchTip], not) : 0;
+  return (
+    ofBranch +
+    (await countCommits(
+      copy.repoDir,
+      [checkout],
+      [...not, ...(branchTip ? [branchTip] : []), ...taken],
+    ))
+  );
+}
+
+/**
+ * The commits a checkout or a reset moved the copy's HEAD to that its HEAD
+ * log never shows it making there: someone else's work it only read. Every
+ * other entry - a commit, an amend, a merge or fast-forward, a cherry-pick,
+ * a rebase's steps, a pull, the copy's own creation - counts as made, so a
+ * commit it took in that way still counts, the safe side. The pool clears
+ * the log before it hands a copy on (`WorktreePool`), so an earlier task's
+ * entries never make a commit look made here. A log git cannot read takes
+ * nothing in.
+ */
+async function takenIn(cwd: string): Promise<string[]> {
+  const log = await git(cwd, ["reflog", "--format=%H%x09%gs", "HEAD"]).catch(() => "");
+  const made = new Set<string>();
+  const moved = new Set<string>();
+  for (const line of log.split("\n")) {
+    const [sha, subject = ""] = line.split("\t");
+    if (!sha) continue;
+    // i18n-exempt: git's own words for a checkout and a reset in the HEAD log, never shown to a person
+    if (subject.startsWith("checkout: moving from ") || subject.startsWith("reset: moving to "))
+      moved.add(sha);
+    else made.add(sha);
+  }
+  return [...moved].filter((sha) => !made.has(sha));
 }
 
 /** Commits reachable from `from` and from none of `not`. */

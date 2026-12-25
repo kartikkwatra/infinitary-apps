@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { chipWords, HERE, SYSTEM_WORDS } from "./deviceNames";
+import { chipWords, HERE, PLACE_SAID, SYSTEM_WORDS } from "./deviceNames";
 import {
   type ComputerReach,
   computerReachSchema,
@@ -280,33 +280,49 @@ export const committedPlacementSchema = z.object({
 });
 export type CommittedPlacement = z.infer<typeof committedPlacementSchema>;
 
+type PlacementReasonOf = Pick<
+  PlacementSnapshot,
+  "computerId" | "computerName" | "basis" | "picked"
+>;
+
 /**
- * The commitment's reason as a saved fact (docs/i18n.md, "Saved facts"),
- * where it has one: a pick that names the standing direction that decided.
+ * The commitment's reason as a saved fact (docs/i18n.md, "Saved facts").
+ * The first mate's own computer (`computerId` null) fills its blank as a
+ * place (`PLACE_SAID.this`), never by its row's English name, so the line
+ * says this computer in the reader's language and another computer's window
+ * names it (`placesAs`).
  */
-export function placementReasonSaid(
-  snapshot: Pick<PlacementSnapshot, "computerName" | "picked">,
-): Said | undefined {
-  return snapshot.picked?.direction
-    ? said("placeDirectedChose", {
-        computer: snapshot.computerName,
-        direction: snapshot.picked.direction,
-      })
-    : undefined;
+export function placementReasonSaid(snapshot: PlacementReasonOf): Said {
+  const computer = snapshot.computerId === null ? PLACE_SAID.this : snapshot.computerName;
+  if (snapshot.picked?.direction)
+    return said("placeDirectedChose", { computer, direction: snapshot.picked.direction });
+  if (snapshot.picked)
+    return snapshot.picked.source
+      ? said("placePickedChoseBy", { computer, model: snapshot.picked.source })
+      : said("placePickedChose", { computer });
+  return snapshot.basis
+    ? said("placeChoseBeside", { computer, task: snapshot.basis.taskKey })
+    : said("placeChose", { computer });
 }
 
-export function placementReason(
-  snapshot: Pick<PlacementSnapshot, "computerName" | "basis" | "picked">,
-): string {
-  const fact = placementReasonSaid(snapshot);
-  if (fact) return englishOf(fact);
-  if (snapshot.picked)
-    return `Automatic chose ${snapshot.computerName}: the decision model picked it, reading your standing directions${snapshot.picked.source ? ` (answered by ${snapshot.picked.source})` : ""}.`;
-  const beside = snapshot.basis
-    ? ` This kept the task beside its basis, ${snapshot.basis.taskKey}, without changing model preference.`
-    : "";
-  return `Automatic chose ${snapshot.computerName}: it can run this project and had room to start.${beside}`;
+export function placementReason(snapshot: PlacementReasonOf): string {
+  return englishOf(placementReasonSaid(snapshot));
 }
+
+/**
+ * The task note that says which computer Automatic chose: its English
+ * beside its fact, which Activity says as that fact (`feedLine`), since
+ * "Noted: {text}" would hold the fact two levels deep, past what a fact
+ * fills (docs/i18n.md, "Saved facts").
+ */
+export function placementReasonNote(snapshot: PlacementReasonOf): {
+  text: string;
+  data: { said: Said; feedLine: true };
+} {
+  const fact = placementReasonSaid(snapshot);
+  return { text: englishOf(fact), data: { said: fact, feedLine: true } };
+}
+
 /**
  * A wait saved as a fact beside its English (docs/i18n.md, "Saved facts").
  * The annotation lets a bundle that never reads a wait made at load leave
@@ -358,22 +374,38 @@ export function placementSourceHomeWait(task: string, computer: string): Placeme
 }
 /** Room on the computers that could take a task, all of it set aside for other tasks that are starting. */
 export const HELD_ROOM_WAIT = waitSaid("room", saidPart("placeHeldRoomWait"));
+/*
+ * A wait names the computer it waits for by its name, or by null for this
+ * computer. A wait's fact fills another fact's blank (`placeTaskWait`), so
+ * its own blanks take words alone and cannot take this computer's catalog
+ * part (`PLACE_SAID.this`); a wait for this computer is a message of its
+ * own instead, which says this computer in each language, in the case its
+ * sentence needs (docs/i18n.md, "Saved facts").
+ */
+
 /**
  * The wait for the computer the decision model picked from the captain's
  * standing directions: for it to come back in reach, or for room on it,
- * quoting the direction that decided when the answer named one.
+ * quoting the direction that decided when the answer named one. This
+ * computer is never out of its own reach, so it waits only for room.
  */
 export function placementPickedWait(
-  computer: string,
+  computer: string | null,
   away: boolean,
   direction?: string,
 ): PlacementWait {
-  if (direction) {
-    const quoted = directionQuote(direction);
+  const quoted = direction ? directionQuote(direction) : undefined;
+  if (computer === null)
+    return waitSaid(
+      "room",
+      quoted
+        ? saidPart("placeDirectedRoomWaitHere", { direction: quoted })
+        : saidPart("placePickedRoomWaitHere"),
+    );
+  if (quoted)
     return away
       ? waitSaid("other", saidPart("placeDirectedAwayWait", { computer, direction: quoted }))
       : waitSaid("room", saidPart("placeDirectedRoomWait", { computer, direction: quoted }));
-  }
   return away
     ? waitSaid("other", saidPart("placePickedAwayWait", { computer }))
     : waitSaid("room", saidPart("placePickedRoomWait", { computer }));
@@ -384,12 +416,20 @@ export function placementPickedWait(
  * such as outside the hours they give: it waits for `computer` whatever its
  * room, quoting the direction that decided when the answer named one.
  */
-export function placementDirectedHoldWait(computer: string, direction?: string): PlacementWait {
-  return direction
-    ? waitSaid(
-        "other",
-        saidPart("placeDirectedHoldWait", { computer, direction: directionQuote(direction) }),
-      )
+export function placementDirectedHoldWait(
+  computer: string | null,
+  direction?: string,
+): PlacementWait {
+  const quoted = direction ? directionQuote(direction) : undefined;
+  if (computer === null)
+    return waitSaid(
+      "other",
+      quoted
+        ? saidPart("placeDirectedHoldWaitHere", { direction: quoted })
+        : saidPart("placeHoldWaitHere"),
+    );
+  return quoted
+    ? waitSaid("other", saidPart("placeDirectedHoldWait", { computer, direction: quoted }))
     : waitSaid("other", saidPart("placeHoldWait", { computer }));
 }
 

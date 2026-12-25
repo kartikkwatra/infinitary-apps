@@ -22,8 +22,6 @@ import {
   changeLinesShortWords,
   changeLinesWords,
   DEFAULT_WORKSPACE_WORD,
-  RIGOR_REFERENCE_WORD,
-  RIGOR_WORDS,
 } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -56,6 +54,9 @@ import { FOLLOWUP_PROVENANCE_OPENING } from "./intentBrief";
 import { discardedText } from "./settleWords";
 
 fakeCrewTimersEachTest();
+
+/** A fact or a list of them as a card's markup carries it in an attribute. */
+const attribute = (value: unknown) => JSON.stringify(value).replaceAll('"', "&quot;");
 
 describe("CrewSupervisor", () => {
   it("rejects an unknown repo id loudly instead of defaulting", async () => {
@@ -563,13 +564,20 @@ describe("the task graph (task-system P2)", () => {
         "<p>The prompt no longer fires on every rebuild.</p><ul><li>Verified on a packaged build.</li></ul>",
       ) +
         SETTLE_FACTS_OPEN +
+        // The facts the host's own buttons are worded from, in each
+        // window's language (INF-16965).
+        `<template data-inf-card-words="${attribute([
+          { text: "Not now", said: { m: "mergeButtonNotNow" } },
+          { text: "Review carefully", said: { m: "mergeButtonReviewCarefully" } },
+          { text: "Merge anyway", said: { m: "mergeButtonAnyway" } },
+        ])}"></template>` +
         // The status line (INF-3709's plan): a task with no checks has no
         // state, so the line holds only the reference - the project, and
         // the rigor level because it is not Default.
         `<p class="inf-foot-line"><span class="inf-foot-ref"><span data-fact="project"><span class="${SETTLE_FACT_VALUE_CLASS}">${DEFAULT_WORKSPACE_WORD}</span></span>` +
-        `<span data-fact="care"><span class="${SETTLE_FACT_VALUE_CLASS}">${RIGOR_WORDS.quick}</span> ${RIGOR_REFERENCE_WORD}</span></span></p>` +
+        `<span data-fact="care"><span class="${SETTLE_FACT_VALUE_CLASS}"><span data-inf-said="${attribute({ m: "settleCare", a: { care: { m: "feedCareQuick" } } })}">Quick rigor</span></span></span></span></p>` +
         // The app's line says the merge closes the task (INF-2490).
-        `<p class="inf-merge-closes" ${MERGE_CLOSES_MARK}>${MERGE_CLOSES_WORDS.closes}</p>` +
+        `<p class="inf-merge-closes" ${MERGE_CLOSES_MARK} data-inf-said="${attribute({ m: "mergeLineCloses" })}">${MERGE_CLOSES_WORDS.closes}</p>` +
         "</div>",
     );
     (specs[0] as CrewmateSpec).onCard?.({

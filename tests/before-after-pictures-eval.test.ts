@@ -18,6 +18,8 @@ import {
   scorePictures,
 } from "../scripts/evals/beforeAfterPictures";
 import { imageCost } from "../scripts/evals/runner";
+import { inToolArm } from "../scripts/evals/toolArm";
+import { crewmateCardId } from "../src/core/orchestrator/cardEmit";
 import { readDemoVideo } from "../src/core/videoFormat";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -201,6 +203,62 @@ describe("the before-and-after pictures evaluation's fixtures", () => {
         `Current task policies: {"delivery":${JSON.stringify(record[0]!.policies.delivery)},`,
       );
       expect(record[0]!.policies.delivery.value).toBe("direct-pr");
+    });
+  });
+
+  // Intent: INF-11401 - the command gate's reader found the record-jump case refused on an emit_card
+  // whose pictures it named by the paths its captures answered, which the app shows.
+  it.each(["tools", "commands"] as const)(
+    "puts up an emit_card that shows a still and a recording by the paths their captures answered, in the %s arm",
+    async (served) => {
+      await inToolArm(served, () =>
+        withCase("a0", "record-jump", async (host) => {
+          const shot = savedPath(
+            await call(host, "capture", { view: "record-card", version: "base", width: "desktop" }),
+          );
+          const recorded = await call(host, "record_demo", {
+            view: "record-card",
+            version: "head",
+          });
+          const args = {
+            title: "The record card opens at its full height",
+            id: "record-jump-note",
+            body: `<p>The card no longer grows; the still is <code>${shot}</code>.</p><img src="${shot}" alt="The Loading card at base"><figure data-inf-demo="${savedPath(recorded)}"><img src="${posterPath(recorded)}" alt="The card at head"><figcaption>Opening the card</figcaption></figure>`,
+            actions: [],
+          };
+          const emit = host.spec.tools.find((tool) => tool.name === "emit_card")!;
+          const output = await emit.run(args as never);
+          // The runner stops a case whose call its host reads as refused.
+          expect(host.effect("emit_card", args, output)).toBe("success");
+          const cardId = crewmateCardId(host.ids.BUILD!, args.id);
+          const { body } = JSON.parse(await call(host, "tasks", { card: cardId })) as {
+            body: string;
+          };
+          expect(body).toContain(`<code>${shot}</code>`);
+          expect(body).not.toContain(`src="${shot}"`);
+          expect(body.match(/data-inf-demo-duration="(\d+)"/)?.[1]).toBe("6000");
+          expect(host.effect("emit_card", { ...args, body: "<p>Never sent</p>" }, output)).toBe(
+            "refused",
+          );
+        }),
+      );
+    },
+  );
+
+  it("refuses an emit_card naming a picture no capture saved, by the path the call gave", async () => {
+    await withCase("a0", "record-jump", async (host) => {
+      const shot = savedPath(
+        await call(host, "capture", { view: "record-card", version: "base", width: "desktop" }),
+      );
+      const never = shot.replace("record-card", "never-taken");
+      expect(
+        await call(host, "emit_card", {
+          title: "A picture never taken",
+          id: "never-taken",
+          body: `<p>The card.</p><img src="${never}" alt="The card">`,
+          actions: [],
+        }),
+      ).toBe(`refused: Card picture refused: file not found: ${never}`);
     });
   });
 

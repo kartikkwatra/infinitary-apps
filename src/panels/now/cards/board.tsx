@@ -10,7 +10,7 @@ import type {
 } from "@infinitary/contracts";
 import {
   Button,
-  DROP_TASK_LABEL,
+  DROP_WORDS,
   focusWithRing,
   KeyCap,
   nowGroupOf,
@@ -1616,7 +1616,7 @@ export default function TaskBoardCard({
         </button>
         {dragging && (
           <div className="fm-board-tray" data-board-drop-tray="" {...dropProps("drop")}>
-            {DROP_TASK_LABEL}
+            {DROP_WORDS.task}
           </div>
         )}
         {/* The tiles' keys; By tag draws no tiles, and its rows open with Enter alone. */}
@@ -1705,7 +1705,8 @@ function KanbanWait({ task, word }: { task: PanelTaskRow; word: string }) {
           {task.program &&
             ` · ${m.nowPanelBoardPartsFinished({ closed: String(task.children.closed), count: task.children.total })}`}
         </span>
-        <span className="fm-board-wait-names">{` · ${wait.names}`}</span>
+        {/* A flex item drops a leading plain space, so the dot's space before it is a no-break one. */}
+        <span className="fm-board-wait-names">{`\u00a0· ${wait.names}`}</span>
       </span>
       {(chain ?? wait.event) && (
         <span

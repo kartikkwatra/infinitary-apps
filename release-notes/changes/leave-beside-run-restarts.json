@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "leave-beside-run-restarts",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Leaving another computer's first mate brings yours back",
+      "body": "Infinitary's window starts your first mate in the background, so it keeps working while the window is closed. If you joined another computer's first mate from that window and later left it, the window showed the first-launch welcome as if your first mate were gone, until you quit and opened Infinitary again. Leaving it now opens Infinitary again by itself, which starts your first mate in the background again and shows your cards.",
+      "noPicture": "The fixed window is the usual one with your cards, which looks the same as any window in a still picture; the welcome it replaces is gone.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

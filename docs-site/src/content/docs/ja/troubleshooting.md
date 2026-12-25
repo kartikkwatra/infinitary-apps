@@ -1,38 +1,17 @@
 ---
-source:
-  start:
-    "d3d868fc33767f98"
-  "#a-subscription-needs-you-to-sign-in-again":
-    "f42f9260cfecf48f"
-  "#your-plans-allowance-ran-out":
-    "80737f491e714212"
-  "#your-first-mate-is-not-answering":
-    "5387c94a2c8542df"
-  "#a-crewmate-is-waiting":
-    "cc82fce1890bbc60"
-  "#the-checks-failed-on-a-pull-request":
-    "573940ba47c96c3d"
-  "#another-computer-is-out-of-reach":
-    "d9438a4e80f53599"
-  "#a-computer-is-listed-twice":
-    "289823aac24ea8ee"
-  "#the-window-stops-answering":
-    "a961dd55a956a04f"
-  "#infinitary-could-not-start":
-    "82b30c6b83923d17"
-  "#reset-from-a-terminal":
-    "196f96bf9df428dd"
-  "#macos-asks-about-other-apps-data":
-    "200e1559573a7d1b"
-  "#claude-code-is-missing":
-    "c6c5482eb9430d5e"
-  "#still-stuck":
-    "0226f3408ff7aff0"
 title: トラブルシューティング
 description: Infinitary でよくある問題と、それぞれでアプリに表示される言葉、そしてその対処法です。
 ---
 
 以下の各問題は、Infinitary に表示される言葉から始まります。
+
+## Infinitary が応答しません {#infinitary-is-not-answering}
+
+ステップが進んでいる間はお待ちください。同じステップで 30 秒、または合計 3 分経ったら再起動を試せます。改善しなければ、このウインドウで起動してみてください。
+起動後にローカル接続が拒否されたと表示された場合は、セキュリティソフトで Infinitary のローカル接続が許可されているか確認してください。
+
+「詳細をコピー」には run.log の最大 50 行が含まれます。「この問題を報告」で下書きが開き、内容を確認して GitHub アカウントで送信できます。
+共有する前にコピーしたログに個人情報がないか確認してください。GitHub の公開用の下書きにはログが含まれません。
 
 ## サブスクリプションにもう一度サインインする必要がある {#a-subscription-needs-you-to-sign-in-again}
 
@@ -50,6 +29,8 @@ description: Infinitary でよくある問題と、それぞれでアプリに�
 一等航海士が「一等航海士が利用枠を使い切りました」という題のカードを表示します。
 そのサブスクリプションで動いている乗組員への返信には「保存済み、まだ送信されていません」と、利用枠がリセットされる時刻が表示されます。
 リセットされると、作業は自動的に再開します。
+リセットがまだ先のときは、一等航海士が別のアカウントか同じレベルの別のモデルで、始まっている作業を先に続けることがあります。
+待ってほしいとき、または先に確認してほしいときは、そう伝えてください。
 
 もっと早く続けるには、次の方法があります。
 

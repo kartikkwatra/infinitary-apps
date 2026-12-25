@@ -252,11 +252,12 @@ export function sudoRejected(stderr: string): boolean {
  */
 export function writeSecret(password: Buffer, sink: Writable): Promise<void> {
   const once = Buffer.concat([password, Buffer.from("\n")]);
-  return new Promise((resolve, reject) => {
+  return new Promise<void>((resolve, reject) => {
     sink.write(once, (error) => {
-      once.fill(0);
       if (error) reject(error);
       else resolve();
     });
+  }).finally(() => {
+    once.fill(0);
   });
 }

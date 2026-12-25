@@ -16,6 +16,7 @@ import { dirname, isAbsolute, join, normalize, relative, sep } from "node:path";
 import { z } from "zod";
 import { sha256Of } from "./bundles";
 import { git } from "./git";
+import { OPERATION_UNDER_WAY } from "./operationUnderWay";
 
 /**
  * A started task's work, packed to move to another computer (docs/helper.md,
@@ -106,14 +107,7 @@ export async function packWork(
         ? `its working copy is on ${current}, not its own branch ${branch}`
         : `its working copy is not on its own branch ${branch}`,
     );
-  for (const marker of [
-    "MERGE_HEAD",
-    "CHERRY_PICK_HEAD",
-    "REVERT_HEAD",
-    "BISECT_LOG",
-    "rebase-merge",
-    "rebase-apply",
-  ]) {
+  for (const marker of OPERATION_UNDER_WAY) {
     const path = await git(cwd, ["rev-parse", "--git-path", marker]);
     if (existsSync(isAbsolute(path) ? path : join(cwd, path)))
       throw new UnsupportedWork("its working copy is in the middle of a merge, rebase or similar");

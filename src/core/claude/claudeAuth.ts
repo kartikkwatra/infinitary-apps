@@ -53,7 +53,11 @@ import {
   cleanRenewalText,
   refreshLineCollector,
 } from "./claudeRenewalRecord";
-import { runExclusiveStoreTask, tryExclusiveStoreTask } from "./claudeStoreLease";
+import {
+  mirrorBeforeLogout,
+  runExclusiveStoreTask,
+  tryExclusiveStoreTask,
+} from "./claudeStoreLease";
 import { OWN_FOLDER_PREFIX } from "./claudeTranscript";
 import { askClaudeUsage, renewalStepEnd } from "./claudeUsageRead";
 
@@ -803,6 +807,7 @@ export class ClaudeAuthBackend implements AccountBackend {
    */
   async logout(account: AccountRef): Promise<LogoutOutcome> {
     const own = readOwnFolder(account.dir);
+    if (own) await mirrorBeforeLogout(own);
     const made = await this.signOutMadeLogin(join(account.dir, MADE_LOGIN_FILE));
     clearKeychainLock(this.configDir());
     clearClaudeCredentialCache(this.configDir());
@@ -845,7 +850,8 @@ export class ClaudeAuthBackend implements AccountBackend {
 
   /**
    * Sessions own renewal. After a vendor rejection only, and only while no
-   * session is live on the account and its store slot is free, ask the idle
+   * client, a session or a model list read, is live on the account and its
+   * store slot is free, ask the idle
    * client its own usage read once (`askClaudeUsage`): the client refreshes
    * its saved sign-in before sending it. No proactive refresh, command ladder
    * or wait. The outcome is judged only by whether the saved sign-in changed,

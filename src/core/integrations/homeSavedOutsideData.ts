@@ -32,7 +32,7 @@ export function startHomeSavedOutsideData({
   tasks: Pick<TaskService, "get" | "list">;
   integrations: Pick<IntegrationsService, "kept" | "legacyCalls">;
   claudeLoginFolders: SavedOutsideDataOptions["claudeConfigDirs"];
-  settings: Pick<SettingsStore, "getFirstmateClaudeSession">;
+  settings: Pick<SettingsStore, "getFirstmateClaudeSession" | "getFirstmateSessionFile">;
   firstmate: Pick<FirstmateAgent, "conversationBusy" | "releaseConversation" | "conversationHeld">;
   supervisor: Pick<CrewSupervisor, "sessions">;
   placed: Pick<PlacedSessions, "deleteOutside">;
@@ -55,6 +55,7 @@ export function startHomeSavedOutsideData({
       const current = settings.getFirstmateClaudeSession();
       return current ? [current] : [];
     },
+    firstmateSessionFile: () => settings.getFirstmateSessionFile() ?? undefined,
     conversations: {
       busy: (reader) =>
         reader === FIRSTMATE_READER

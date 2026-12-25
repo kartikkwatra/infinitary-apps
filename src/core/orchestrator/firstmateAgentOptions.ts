@@ -11,6 +11,7 @@ import type { IntegrationsService } from "../integrations";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import type { AppPaths } from "../paths";
 import type { AppToolsDelegate } from "../pi/appTools";
+import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import type { PersonalizeDelegate } from "../pi/personalizeTool";
 import type { SecretAskReach } from "../pi/secretTools";
 import type { ModelRuntime } from "../pi/types";
@@ -37,6 +38,11 @@ export type FirstmateAgentOptions = {
    * (docs/freeze-recorder.md, "Work outside the pass"); absent, it only runs.
    */
   step?: StepRunner;
+  /**
+   * Run the answer check on an event-loop turn of its own (`runOnOwnTurn`) once
+   * its wait ends; absent, it runs from the wait's own timer.
+   */
+  ownTurn?: (run: () => void) => () => void;
   /** Live running app versions; null means not known, never the available update. */
   computerVersions?: () => RunningComputerVersion[];
   /**
@@ -142,6 +148,12 @@ export type FirstmateAgentOptions = {
   modelName?: (ref: { provider: string; id: string }) => string;
   quotaModels: () => ModelsCatalogView | undefined;
   quotaLine: () => string;
+  /**
+   * The quota line's typed state - which accounts it names, which have run out, are held or
+   * on credits, and each reader offer and limit refusal - so the line goes again only when
+   * that moves and never for a percentage alone (INF-16819); omitted, the line decides.
+   */
+  quotaState?: () => unknown;
   repos: RepoRegistry;
   supervisor: CrewSupervisor;
   /** The one task writer: asks, the filed kinds, the index (task-system P1). */
@@ -151,6 +163,8 @@ export type FirstmateAgentOptions = {
    * says how much is saved, never a saved word; absent, its tools and context are exactly as before.
    */
   knowledge?: KnowledgeService;
+  /** The agents' read-only query over the record's views, served as `infinitary-task-axi sql` where the seat serves commands. */
+  agentSql?: import("../sql/agentSql").AgentSql;
   /** The cron-prompt scheduler (R3); absent = no scheduling tools. */
   scheduler?: import("./scheduler").Scheduler;
   /** Injectable project lookup (G-2); defaults to the real disk locator. */
@@ -169,6 +183,8 @@ export type FirstmateAgentOptions = {
      */
     signInOn: (
       host: string,
+      /** The host's number for the account the project records; absent while its host held one. */
+      account?: string,
     ) => { name: string; login: string | null; state: ForgeSignInState } | null | undefined;
   };
   /**
@@ -192,6 +208,14 @@ export type FirstmateAgentOptions = {
    * calls are built after the first mate.
    */
   sayOnCall?: (askId: string, words: string) => boolean;
+  /**
+   * The host's decoder and font loader a first mate card's demo, sound clip
+   * or font from a task's evidence folder is checked through, as a
+   * crewmate's (docs/card-authoring.md "Demo recordings"); absent, a card
+   * naming one is refused.
+   */
+  mediaProbe?: MediaProbe;
+  typefaceProbe?: TypefaceProbe;
   /** The Firstmate agent's packaged source tree, named for delegated source tasks. */
   selfSourceDir: string;
   selfSourceFacts?: () => import("../selfSource/resolve").SelfSourceFacts;
@@ -204,6 +228,13 @@ export type FirstmateAgentOptions = {
    * captain's turn waits for a fresh check.
    */
   selfSourceStamp?: () => string;
+  /**
+   * Settles on a main-thread turn of its own (`afterDueTimers`): a turn's
+   * crew rows are then read on such turns before the one that serves its
+   * context (`./contextReadAhead`). Without it the context reads everything
+   * in the turn that serves it, and no wait joins turn order.
+   */
+  mainThreadTurn?: () => Promise<void>;
   /**
    * A typed cut-off the seat's turn observed, recorded on its bound account
    * (`AccountVault.noteCutOff`), the same fact crew turns record.
@@ -300,6 +331,7 @@ type PersonalizeOptions = Pick<
   | "personal"
   | "removePersonal"
   | "uninstallPlugin"
+  | "forgetPress"
   | "personalWorkspaceDir"
   | "runbookOwnsLayout"
   | "gates"

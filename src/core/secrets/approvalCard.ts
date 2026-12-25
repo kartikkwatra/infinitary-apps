@@ -6,7 +6,6 @@ import {
   SECRET_ROWS_WORDS,
   SECRETS_WORDS,
   type SecretsView,
-  secretProgramName,
   secretRowField,
 } from "@shared/secrets";
 import { escapeCardText } from "../orchestrator/cardText";
@@ -36,28 +35,22 @@ type ProgramRun = {
   computer?: string;
 };
 
-/**
- * Who asks and what runs, beside the use: the task's own title when a task
- * asked. `runner` is the program a task allowance would name: a script's
- * interpreter, or the program itself.
- */
-export type SecretAsk = { task: string | null; run: SecretRun; runner?: string };
+/** Who asks and what runs, beside the use: the task's own title when a task asked. */
+export type SecretAsk = { task: string | null; run: SecretRun };
 
 /** The use's own secrets as prepared, then every other saved one, so the card names each as Settings does (`secretNames.secretName`). */
 /**
  * Where a use card's allows can be carried out: `here` with this computer's
- * own confirmation; `elsewhere` only as Only this time or Allow for this
- * task, signed by an enrolled phone, Mac or Windows PC, because this computer
+ * own confirmation; `elsewhere` under an enrolled device’s signature because this computer
  * cannot confirm the person; `nowhere` when neither can.
  */
 export type SecretAllowsWhere = "here" | "elsewhere" | "nowhere";
+export type CardAllowsWhere = SecretAllowsWhere | "computer";
+export function offersLasting(where: CardAllowsWhere) {
+  return where === "here" || where === "computer";
+}
 
-/**
- * Only this computer's own confirmation saves a decision or a short read
- * allowance; an enrolled phone, Mac or Windows PC signs Only this time and
- * Allow for this task from the card's own actions, so those stay while any
- * device could sign them.
- */
+/** The card separately checks for an approving computer before offering a signed setting. */
 export async function secretAllowsWhere(
   owner: Pick<ProtectedSecrets, "canConfirm" | "approvers">,
 ): Promise<SecretAllowsWhere> {
@@ -272,7 +265,7 @@ export function secretApprovalBody(
   identities: SecretIdentities,
   notice?: string,
   forTask = false,
-  confirms: SecretAllowsWhere = "here",
+  confirms: CardAllowsWhere = "here",
   approvers: readonly string[] = [],
   noPassword = false,
   always = true,
@@ -286,7 +279,7 @@ export function secretApprovalBody(
   // Each button line says which kind of allow it explains, so a window that
   // offers fewer (a phone, another Mac) can leave the lasting ones out.
   // Allow for this task's line is lasting, which an older window leaves out
-  // with the rest, and marked as the one lasting allow a device signs.
+  // with the rest, and marked separately so a phone can keep just that one.
   const choice = (label: string, line: string, allow: "once" | "lasting" | "task") =>
     `<div data-secret-allow="${allow === "once" ? "once" : "lasting"}"${allow === "task" ? " data-secret-task" : ""}><dt>${text(label)}</dt><dd>${text(line)}</dd></div>`;
   const variables = (ref: string) =>
@@ -317,15 +310,14 @@ export function secretApprovalBody(
     // Each check reads as words; a path inside one wraps anywhere.
     ...use.facts.map((fact) => row(fact.name, text(fact.value))),
   ].join("");
-  const runner = run.kind === "program" ? secretProgramName(ask.runner ?? run.program) : "";
-  const lasting = confirms === "here";
+  const lasting = offersLasting(confirms);
   const offersAlways = lasting && !use.shortReadEligible && always;
   const choices = [
     choice(SECRETS_WORDS.once, words.once, "once"),
     forTask && run.kind === "program"
       ? choice(
           SECRETS_WORDS.task,
-          run.computer ? words.taskOn(runner, many, run.computer) : words.task(runner, many),
+          run.computer ? words.taskOn(many, run.computer) : words.task(many),
           "task",
         )
       : "",
@@ -402,7 +394,6 @@ export function secretAskOf(
       task,
       operation: script.operation,
       operations: script.operations,
-      runner: (script.facts.interpreter ?? script.facts.executable).path,
       run: {
         kind: "program",
         program: script.facts.executable.path,
@@ -444,7 +435,7 @@ export function secretRowsBody(
   rows: readonly SecretRow[],
   identities: SecretIdentities,
   notice: string | undefined,
-  confirms: SecretAllowsWhere,
+  confirms: CardAllowsWhere,
   approvers: readonly string[],
   buttons: { task: boolean; always: boolean },
   noPassword: boolean,
@@ -492,7 +483,7 @@ export function secretRowsBody(
   const many = rows.some(({ use }) => use.secrets.length > 1) || rows.length > 1;
   const line = (label: string, value: string, allow: "once" | "lasting" | "task" | "deny") =>
     `<div${allow === "deny" ? "" : ` data-secret-allow="${allow === "once" ? "once" : "lasting"}"`}${allow === "task" ? " data-secret-task" : ""}><dt>${text(label)}</dt><dd>${text(value)}</dd></div>`;
-  const lasting = confirms === "here";
+  const lasting = offersLasting(confirms);
   const legend = [
     line(SECRETS_WORDS.once, words.once, "once"),
     buttons.task ? line(SECRETS_WORDS.eachTask, words.task, "task") : "",

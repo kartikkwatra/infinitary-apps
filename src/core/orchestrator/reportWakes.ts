@@ -392,7 +392,7 @@ export function carefulUnreviewedText(
   const head = owed.head.slice(0, 7);
   // i18n-exempt: served to the first mate in a report wake, stays English
   const work = owed.effects?.length
-    ? `whose ${effectList(owed.effects)} asked at ${head} ${owed.effects.length === 1 ? "waits for a review at that version to clear it" : "wait for a review at that version to clear them"}, which a pass carried from another version never does,`
+    ? `whose ${effectList(owed.effects)} ${owed.effects.length === 1 ? `waits at ${head} for a review at that version to clear it` : `wait at ${head} for a review at that version to clear them`}, which a pass carried from another version never does,`
     : `committed at ${head}, and no passed review covers that version`;
   // i18n-exempt: served to the first mate in a report wake, stays English
   if (owed.held)

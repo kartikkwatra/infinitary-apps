@@ -14,6 +14,7 @@ import {
 } from "@shared/checkRepair";
 import { Type } from "typebox";
 import { type AppToolWordsMode, appTool, appToolWordsMode } from "../axi/appToolWords";
+import { APPROVAL_REASON_WORDS } from "../prompts/approvalReason";
 import { githubRead } from "../session/githubRead";
 import {
   callWithSignal,
@@ -466,8 +467,8 @@ export const CHECK_CHANGE_TOOL = crewmateTool({
           newBase: Type.String(),
           impact: stringEnum([...MERGE_REPAIR_IMPACTS]),
           changedPaths: Type.Array(Type.String()),
-          evidence: Type.String({ description: "How you compared the approved behavior" }),
-          validation: Type.String({ description: "The validation you ran at toHead" }),
+          evidence: Type.String(),
+          validation: Type.String(),
         },
         { description: CONFLICT_REPAIR_DESCRIPTION },
       ),
@@ -477,9 +478,7 @@ export const CHECK_CHANGE_TOOL = crewmateTool({
         {
           mark: Type.Integer({ minimum: 1 }),
           impact: stringEnum([...MERGE_GUIDANCE_IMPACTS]),
-          evidence: Type.String({
-            description: "Why the captain's words do or do not change the work",
-          }),
+          evidence: Type.String(),
         },
         { description: CAPTAIN_GUIDANCE_DESCRIPTION },
       ),
@@ -677,8 +676,7 @@ export function githubWriteToolFor(mode?: AppToolWordsMode) {
       ),
       reason: Type.Optional(
         Type.String({
-          description:
-            "Why this write is needed, which the captain reads on the app's approval card. Required for a write that asks; one without it is refused unsent.",
+          description: `What this write does and why, ${APPROVAL_REASON_WORDS}. Required for a write that asks; one without it is refused unsent.`,
         }),
       ),
       standing: Type.Optional(

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "android-cache-fill-builds-release-bundle",
+      "reason": "The workflow on main that fills the Android check's Gradle cache now also builds the release bundle, so the cache holds what only a release build downloads, such as the Compose group mapping, and the release bundle's build no longer fails when Maven Central answers 429 Too Many Requests for it; CI only, nothing in the app changes."
+    }
+  ]
+}

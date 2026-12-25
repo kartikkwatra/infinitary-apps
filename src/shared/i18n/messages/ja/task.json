@@ -17,8 +17,89 @@
   "taskBrowserStoppedIdle": "30分間使われず停止しました",
   "taskBrowserStoppedQuit": "Infinitary の終了時に停止しました",
   "taskBrowserStoppedTaskClosed": "タスクの終了とともに停止しました",
+  "taskCaptainPartActivity": "一等航海士がこのタスクの質問をカードであなたに尋ねました。答えられるのはあなただけです。",
+  "taskChecksAllowedToFail": "失敗を許容",
+  "taskChecksAllowedToFailCount": {
+    "plural": "count",
+    "other": "失敗を許容 {count}件"
+  },
+  "taskChecksCancelled": "キャンセル",
+  "taskChecksCancelledCount": {
+    "plural": "count",
+    "other": "キャンセル {count}件"
+  },
+  "taskChecksCannotReadAll": "一部のチェックを取得できません",
+  "taskChecksConflict": "新しい作業と食い違いあり",
+  "taskChecksDidNotStart": "開始されず",
+  "taskChecksDidNotStartCount": {
+    "plural": "count",
+    "other": "開始されず {count}件"
+  },
+  "taskChecksError": "エラー",
+  "taskChecksErrorCount": {
+    "plural": "count",
+    "other": "エラー {count}件"
+  },
+  "taskChecksFailed": "失敗",
+  "taskChecksFailedCount": {
+    "plural": "count",
+    "other": "失敗 {count}件"
+  },
+  "taskChecksIncomplete": "取得が不完全",
+  "taskChecksNeedsDecision": "判断が必要",
+  "taskChecksNeedsDecisionCount": {
+    "plural": "count",
+    "other": "判断が必要 {count}件"
+  },
+  "taskChecksNeutral": "中立",
+  "taskChecksNeutralCount": {
+    "plural": "count",
+    "other": "中立 {count}件"
+  },
+  "taskChecksNone": "チェックなし",
+  "taskChecksNoneReported": "報告なし",
+  "taskChecksOutOfDate": "最新ではない",
+  "taskChecksOutOfDateCount": {
+    "plural": "count",
+    "other": "最新ではない {count}件"
+  },
+  "taskChecksPassed": "合格",
+  "taskChecksPassedCount": {
+    "plural": "count",
+    "other": "合格 {count}件"
+  },
   "taskChecksRequiredNotReported": "必須、未報告",
+  "taskChecksRequiredNotReportedCount": {
+    "plural": "count",
+    "other": "必須、未報告 {count}件"
+  },
+  "taskChecksRunning": "実行中",
+  "taskChecksRunningCount": {
+    "plural": "count",
+    "other": "実行中 {count}件"
+  },
+  "taskChecksSkipped": "スキップ",
+  "taskChecksSkippedCount": {
+    "plural": "count",
+    "other": "スキップ {count}件"
+  },
+  "taskChecksTimedOut": "タイムアウト",
+  "taskChecksTimedOutCount": {
+    "plural": "count",
+    "other": "タイムアウト {count}件"
+  },
+  "taskChecksUnreadable": "一部のチェックを取得できません：{problem}",
   "taskChecksWaitingForBatch": "一括プルリクエスト待ち",
+  "taskChecksWaitingInQueue": "CI のキューで待機中",
+  "taskChecksWaitingInQueueCount": {
+    "plural": "count",
+    "other": "CI のキューで待機中 {count}件"
+  },
+  "taskChecksWaitingToStart": "開始待ち",
+  "taskChecksWaitingToStartCount": {
+    "plural": "count",
+    "other": "開始待ち {count}件"
+  },
   "taskFilesListen": "聴く",
   "taskFilesNone": "このタスクのカードには、まだファイル、画像、録画、サウンドクリップがありません。",
   "taskFilesOpenPicture": "画像を開く: {alt}",
@@ -63,6 +144,7 @@
   "taskMoveCrashHeld": "このタスクのターン中にアプリが予期せず2回停止したため、続け方は一等航海士が選びます。",
   "taskMoveWithFirstmate": "一等航海士が担当しています。",
   "taskNextMoveCrewStopped": "担当の乗組員が {ago} 前に停止し、バックログに移動しました: {why}。待っているもの: {until}。開始されるまで、何もレビューに戻りません。",
+  "taskNextMoveFirstmateSilent": "一等航海士に 2 回伝えましたが、応答がありませんでした。",
   "taskNextMoveReviewStopped": "レビュー {review} が {ago} 前に停止し、バックログに移動しました: {why}。待っているもの: {until}。開始されるまで、何もレビューに戻りません。",
   "taskNoteReworkHeld": "新しいバージョンのチェックが終わるまで、マージカード「{title}」をあなたに戻さずにおきました。",
   "taskNoteSameFiles": "{head} は {reviewed} と同じファイルなので、そこでのレビューと証明がこのバージョンにも適用されます。",
@@ -77,6 +159,8 @@
   "taskPostureChangesRequested": "{who} が変更を要求",
   "taskPostureChangesRequestedUnnamed": "変更が要求されています",
   "taskPostureCrashHeld": "このタスクのターン中にアプリが予期せず2回停止しました",
+  "taskPostureCritique": "{model}で批評を実行中",
+  "taskPostureCritiqueStarting": "批評を開始中",
   "taskPostureMaintainers": "メンテナー待ち",
   "taskPosturePutOffDate": "指定の時刻まで後回し",
   "taskPosturePutOffEvent": "{source} からのイベントまで後回し",

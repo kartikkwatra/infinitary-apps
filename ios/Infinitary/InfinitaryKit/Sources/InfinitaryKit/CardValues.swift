@@ -138,7 +138,8 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     /// A button's label in the phone's language when the body carries the fact it was saved from, as the Mac's
     /// `wordedCardText`; nil for a button that has none.
     public func label(of action: PhoneJSON) -> String? {
-        action["label"].text.map { PhoneWords.cardText($0, body: value["body"].text) }
+        if action["confirmDiscard"].flag { return PhoneMessages.cardMergeDiscard() }
+        return action["label"].text.map { Self.worded(PhoneWords.cardText($0, body: value["body"].text), action["labelSaid"]) }
     }
     /// A live note's one button, Done or Got it, and its rest words, in the phone's language from the facts the computer
     /// sent beside them, as the Mac's `wordedNoteDone`; the words as sent by a computer from before those facts. Nil on a
@@ -175,6 +176,13 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     public var taskID: String? { value["taskId"].text }
     public var awaiting: String? { value["awaiting"].text }
     public var sentBackAt: Double? { value["sentBackAt"].numeric }
+    /// A plan card away for its critique, which its task names as `awayCardId`: off the stack, yet the computer's bring
+    /// forward (`ReadOnlySession.bringForward`) puts it on the stack now. Only that card, as on the Mac: another card held
+    /// for its close-out stays held.
+    public func comesForward(on board: PhoneBoard?) -> Bool {
+        guard !isPast, value["ended"] == .null, let task = taskID else { return false }
+        return board?.tasks.contains { $0.id == task && $0.awayCardId == id } == true
+    }
     public var body: String { value["body"].text! }
     public var offerID: String? { value["offerId"].text }
     public var lifecycleID: String? { value["lifecycleId"].text }
@@ -226,7 +234,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         guard case .object(var ending) = value["ending"] else { return value["ending"] }
         if ending["by"] == .string("frame") { ending["by"] = .string(author == "crewmate" ? "crewmate" : "firstmate") }
         if let label = value["ending"]["label"].text {
-            ending["label"] = .string(PhoneWords.cardText(label, body: value["body"].text))
+            ending["label"] = .string(Self.worded(PhoneWords.cardText(label, body: value["body"].text), value["ending"]["labelSaid"]))
         }
         return .object(ending)
     }

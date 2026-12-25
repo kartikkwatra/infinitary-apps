@@ -232,6 +232,20 @@ export function App() {
     }
   }, [view]);
 
+  // The last request to focus the main message that was answered. HomePrompt
+  // unmounts while Settings is open, so a count of its own would start over
+  // and answer an old request again on the way back. A request made while
+  // Settings stays open is spent at once; one that also goes home, as Go to
+  // the main message does, is left for the HomePrompt it mounts.
+  const focusHandled = useRef(0);
+  useEffect(
+    () =>
+      useShellStore.subscribe((s) => {
+        if (s.view !== "home") focusHandled.current = s.focusRequest;
+      }),
+    [],
+  );
+
   const home = view === "home";
   // A window whose Can control is off shows none of the first mate's
   // board, cached cards included, only the note saying why
@@ -314,7 +328,7 @@ export function App() {
       </div>
       {/* The panels crewmates are building, out of sight (docs/personal-panels.md, "Built apart"). */}
       {!controlOff && <PanelDrafts />}
-      {board && <HomePrompt />}
+      {board && <HomePrompt focusHandled={focusHandled} />}
       {board && <PanelRemoveBar />}
       {/* Above the rails, the cards and the input: a Tasks row's summary, or a
           task key's - in Settings too, where its keys rest the same way. */}

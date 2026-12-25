@@ -1,45 +1,4 @@
 ---
-source:
-  start:
-    "335b5731a5818aed"
-  "#getting-it":
-    "bdcf9aaa5370aeb3"
-  "#join-your-computer":
-    "980a5ef60c911993"
-  "#look-around-a-sample":
-    "1b8a8ac29e9d0ee5"
-  "#more-than-one-computer":
-    "3a759e701433a8cc"
-  "#what-it-shows":
-    "d1dac04ffb8c65a6"
-  "#swipe-to-decide":
-    "e09f1059c2e57852"
-  "#open-a-cards-files":
-    "97fd70c6ffe7b5f2"
-  "#a-tasks-files-in-one-place":
-    "d9a763349f0e0c7a"
-  "#where-a-tasks-time-went":
-    "f7785ecd38503d70"
-  "#your-phones-own-theme":
-    "30937530742d2a87"
-  "#group-the-crew-animation":
-    "7716df78f3cf8f4c"
-  "#read-a-card-on-an-open-foldable-iphone":
-    "9259d8f54a0ee6a1"
-  "#talk-to-your-first-mate":
-    "de2a4bfff31ed2f5"
-  "#infinitary-on-your-home-screen":
-    "b204efba7410bbd9"
-  "#shortcuts-and-siri":
-    "87b7285fd69ba52f"
-  "#settings-on-the-phone":
-    "554e13f8183ecd46"
-  "#when-your-computer-is-out-of-reach":
-    "1d0d31fff0d1c4de"
-  "#tailscale-in-this-app":
-    "12d0371968b9a16a"
-  "#leave-or-remove":
-    "3c0511c00174cc33"
 title: iPhone وiPad
 description: احصل على Infinitary لـ iPhone وiPad من App Store، ثم انضم إلى حاسوبك لقراءة البطاقات وإرسال الرسائل.
 ---
@@ -73,7 +32,8 @@ description: احصل على Infinitary لـ iPhone وiPad من App Store، ثم
 
 يعمل الرمز مرة واحدة، لمدة عشر دقائق.
 إذا لم يُسمح بالوصول إلى الكاميرا، فالصق الرابط بدلًا من ذلك.
-يأخذ **الانضمام بعنوانه** العنوان الذي تستخدمه مع SSH لحاسوبك، مثل `you@studio.local`، حين يكون تسجيل الدخول عن بُعد مفعّلًا هناك.
+يصل **الانضمام بعنوانه** إلى حاسوب Mac أو Linux.
+ويأخذ العنوان الذي تستخدمه مع SSH له، مثل `you@desktop.local`، حين يكون تسجيل الدخول عن بُعد مفعّلًا على Mac أو خادم SSH مفعّلًا على Linux.
 
 يجب أن يكون هاتفك وحاسوبك على شبكة مشتركة: شبكة Wi-Fi نفسها، أو الشبكة الخاصة نفسها حين تكون بعيدًا.
 لا تنضم إلا إلى حاسوبك أنت.
@@ -242,6 +202,7 @@ description: احصل على Infinitary لـ iPhone وiPad من App Store، ثم
 قبل أن ينتقل نائب القبطان إلى حاسوب آخر، يتحقق هاتفك أيضًا من أنه يستطيع الوصول إلى ذلك الحاسوب، كما تفعل أجهزتك الأخرى.
 
 حين تكون الإشعارات مفعّلة، يعرض هاتفك إشعارًا لكل بطاقة جديدة، حتى حين يكون Infinitary مغلقًا عليه.
+الإشعارات مشفّرة تمامًا بين الطرفين، فلا يقرؤها إلا هاتفك: تعرف Infinitary Labs و Apple أن إشعارًا وصل، لكنهما لا تعرفان محتواه أبدًا.
 يتبع هاتفك إعداد الإشعارات الخاص به فقط: خيار **إشعاري عندما يحتاج إليّ نائب القبطان** في إعدادات حاسوبك يشمل حواسيبك وحدها.
 حين تكون أمام حاسوب يعرض نائب القبطان، يبقى هاتفك صامتًا؛ وتصله البطاقات التي وصلت في الأثناء بمجرد أن تغادر، بعد خمس دقائق دون لوحة المفاتيح أو الفأرة أو فور قفل الشاشة، ولا تصله أبدًا بطاقة رأيتها هناك.
 حين تحتفظ بأكثر من حاسوب، يرسل كل واحد إشعاراته، ويحمل الإشعار اسم الحاسوب الذي جاء منه؛ والضغط عليه يعرض ذلك الحاسوب ويفتح البطاقة.

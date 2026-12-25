@@ -6,8 +6,9 @@ import {
 } from "./authFailure";
 import { CLAUDE_ACCESS_REFUSED_LINE, type ClaudeAccessSource } from "./claudeAccess";
 import { HERE } from "./deviceNames";
+import { type HoldKind, holdNamedIn } from "./holds";
 import { formatTime } from "./i18n/format";
-import { englishOf, type SaidPart, saidPart } from "./i18n/said.ts";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
 
 /**
  * What a failure means for the person, in the vocabulary's words (roadmap
@@ -214,6 +215,101 @@ const REVIEW_COPY_RULES: readonly Rule[] = [
   },
 ];
 
+/**
+ * The merge boundary's refusals of a merge the captain did not click
+ * (`SettleService`'s last look), in the words each opens with. A local merge
+ * throws the refusal from inside the land (`landTaskWork`), so it reaches the
+ * feed as a problem; a merge where the project lives answers it as its text.
+ * These rules name the hold for both, where the fallback would ask the person
+ * to try a merge that would be held again (#1408). The settle owners build
+ * each refusal from these, so the rule and the refusal cannot drift apart.
+ */
+// i18n-exempt: the refusal is served to the first mate and stays English; Activity reads the rules' catalog lines
+export const MERGE_HOLD_REFUSAL = {
+  captainWait: (reason: string) => `the crewmate is waiting on the captain: ${reason}`,
+  openQuestion: (title: string) => `the open question "${title}" needs an answer`,
+  storyNotReady: "the newest story is not ready at this version.",
+  commitAfterCard: "another commit came after the merge card.",
+  parked: "the task is parked on the captain",
+  allowance: "the task is waiting for your plan's allowance",
+  scheduled: "the task is waiting for its scheduled continuation",
+  reviewQuestions: "the review's open ",
+  closed: "the task closed",
+  settingsChanged: "its policies changed; recheck the current requirements before trying again",
+  destinationChanged: "the requested destination does not match its current delivery policy",
+  crewmateWorking: "its crewmate is still working",
+  crewmateWorkingWait: "the crewmate is still working; wait for its report or interrupt it first.",
+  offerChecking: "The current merge offer is being checked.",
+} as const;
+
+const opensWith =
+  (...openings: readonly string[]) =>
+  (error: string) =>
+    openings.some((opening) => error.startsWith(opening));
+
+const namesHold =
+  (...kinds: readonly HoldKind[]) =>
+  (error: string) => {
+    const kind = holdNamedIn(error);
+    return kind !== undefined && kinds.includes(kind);
+  };
+
+/** A refusal the boundary already words from the catalog, read back as its message. */
+const wordedBy = (line: SaidPart): Rule => ({
+  test: (error) => error.startsWith(englishOf(line)),
+  line,
+});
+
+/** The specific reasons come first; a refusal none of them opens is named by the hold its sentence ends with. */
+const MERGE_HOLD_RULES: readonly Rule[] = [
+  {
+    test: opensWith(MERGE_HOLD_REFUSAL.captainWait("")),
+    line: saidPart("settleHoldCrewmateWaiting"),
+  },
+  {
+    test: (error) => /^the open question "[\s\S]*" needs an answer\./.test(error),
+    line: saidPart("settleHoldOpenQuestion"),
+  },
+  {
+    test: opensWith(MERGE_HOLD_REFUSAL.commitAfterCard),
+    line: saidPart("settleHoldCommitAfterCard"),
+  },
+  { test: opensWith(MERGE_HOLD_REFUSAL.allowance), line: saidPart("settleHoldAllowance") },
+  { test: opensWith(MERGE_HOLD_REFUSAL.scheduled), line: saidPart("settleHoldScheduled") },
+  {
+    test: opensWith(MERGE_HOLD_REFUSAL.reviewQuestions),
+    line: saidPart("settleHoldReviewQuestions"),
+  },
+  {
+    test: (error) => error.replace(/\.$/, "") === MERGE_HOLD_REFUSAL.closed,
+    line: saidPart("settleHoldClosed"),
+  },
+  {
+    test: opensWith(MERGE_HOLD_REFUSAL.settingsChanged, MERGE_HOLD_REFUSAL.destinationChanged),
+    line: saidPart("settleHoldSettingsChanged"),
+  },
+  {
+    test: opensWith(MERGE_HOLD_REFUSAL.crewmateWorking, MERGE_HOLD_REFUSAL.crewmateWorkingWait),
+    line: saidPart("settleHoldCrewmateWorking"),
+  },
+  { test: opensWith(MERGE_HOLD_REFUSAL.offerChecking), line: saidPart("settleHoldOfferChecking") },
+  wordedBy(saidPart("mergeDirectionStale")),
+  wordedBy(saidPart("settleProjectAddressChanged")),
+  { test: namesHold("decisions"), line: saidPart("settleHoldDecision") },
+  { test: namesHold("story"), line: saidPart("settleHoldStoryNotReady") },
+  { test: namesHold("asks-first"), line: saidPart("settleHoldAsksFirst") },
+  { test: namesHold("waits", "parts"), line: saidPart("keptOpenWorkUnnamed") },
+  { test: namesHold("checks"), line: saidPart("settleHoldChecksUnfinished") },
+  { test: namesHold("draft-review-only"), line: saidPart("draftOnlyMergeHold") },
+  { test: namesHold("nothing-to-merge"), line: saidPart("settleHoldNothingToMerge") },
+];
+
+/** The hold a refused merge's own text names (`SettleOutcome.text`), as a catalog line, or undefined when it names none. */
+export function mergeHoldSaid(text: string): string | SaidPart | undefined {
+  const refusal = text.replace(/^Cannot merge(?: yet)?: /, "");
+  return MERGE_HOLD_RULES.find((rule) => rule.test(refusal))?.line;
+}
+
 /** The model's context limit, as the first mate's own failure reads it. */
 const CONVERSATION_FULL_LINE = "the conversation grew too long for the model - try again";
 
@@ -226,6 +322,7 @@ const CREW_CONVERSATION_FULL_LINE =
   "the conversation grew too long for the model - it goes on in a new conversation";
 
 const RULES: readonly Rule[] = [
+  ...MERGE_HOLD_RULES,
   ...GIT_RULES,
   ...REVIEW_COPY_RULES,
   {
@@ -259,13 +356,7 @@ const RULES: readonly Rule[] = [
       ) || isMessageTooBig(error),
     line: CONVERSATION_FULL_LINE,
   },
-  {
-    test: (error) =>
-      /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
-        error,
-      ),
-    line: "could not reach the provider - try again",
-  },
+  { test: isConnectionFailure, line: "could not reach the provider - try again" },
   {
     test: (error) =>
       /^\s*5\d\d\b|\(5\d\d\)|\b(?:status(?:\s+code)?|code|upstream)["']?\s*[:=]?\s*["']?5\d\d\b|\boverloaded\b|\binternal server error\b|\bservice unavailable\b|\bbad gateway\b/i.test(
@@ -282,6 +373,20 @@ const RULES: readonly Rule[] = [
     line: "it was stopped before it finished",
   },
 ];
+
+/**
+ * A failure to reach the provider at all - no name lookup, no connection,
+ * a connection dropped - rather than an answer it gave: what a computer
+ * that lost its network meets on every turn (docs/inbox.md, "A computer
+ * that cannot reach the provider"). Read from the words both clients
+ * write, such as "API Error: Can't reach the API server — check your
+ * internet or DNS (ENOTFOUND)" and "fetch failed: Connect Timeout Error".
+ */
+export function isConnectionFailure(error: string): boolean {
+  return /\b(?:ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH)\b|\bconnection error\b|\bfetch failed\b|\bsocket hang up\b|\bnetwork error\b/i.test(
+    error,
+  );
+}
 
 /**
  * The fold a provider outage's feed lines share (`data.feedOnce`): one
@@ -320,9 +425,9 @@ export function retriedProblemLine(
     : `Problem: ${what} - the app tries again on its own (${tries} failed since ${feedClock(retry.since)})`;
 }
 
-/** The feed line when the crewmate answers again after an outage. */
-export function answeringAgainLine(failures: number): string {
-  return `Answering again after ${failures} failed ${failures === 1 ? "try" : "tries"} at its provider`;
+/** The feed line when the crewmate answers again after an outage, as a fact. */
+export function answeringAgainSaid(failures: number): Said {
+  return said("recordNoteCrewAnsweringAgain", { count: failures });
 }
 
 /** The fallback when no known shape matches: plain, and still true. */
@@ -499,6 +604,16 @@ export function failureProblem(
  */
 export function isProviderRefusal(error: string | undefined): boolean {
   return crewProblem(error) === PROVIDER_REFUSED_LINE;
+}
+
+/**
+ * Whether a crewmate's provider failure is its plan's allowance running out,
+ * by the feed line's own reading: it waits for the reset, so the honest
+ * retry's still-down wake would tell the first mate nothing its first wake
+ * did not (outside issue #2037).
+ */
+export function isSpentAllowance(error: string | undefined, typed?: TypedFailure): boolean {
+  return crewProblem(error, typed) === ALLOWANCE_LINE;
 }
 
 /**

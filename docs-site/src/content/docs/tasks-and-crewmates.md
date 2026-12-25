@@ -253,6 +253,19 @@ Each step gets a line in the task's **Activity**.
 Switching is not the same as asking for a better result.
 A retry on a stronger model starts a new task that carries the work on, with its own key; a switch keeps the same task.
 
+## Change a task's reasoning
+
+A task that has started can work at another reasoning level, such as **Low** or **Extra high**, and keep going in the same conversation on the same model.
+Ask your first mate, such as "Give WEB-12 high reasoning".
+
+A crewmate in the middle of a turn finishes it first: the task's record reads "Changing reasoning to" the new level "when this turn ends", and the crewmate works at the current level until then.
+While it waits:
+
+- **Change now** stops the turn, and the crewmate carries the work on at the new level.
+- **Keep**, followed by the current level, stays at it.
+
+The change is kept if you quit, and each step gets a line in the task's **Activity**.
+
 ## Asking before merging
 
 Each project either asks before merging or merges on its own.
@@ -278,7 +291,9 @@ Infinitary adds no closing words to a merged change, so an issue closes through 
 Most tasks close by themselves:
 
 - Merging its change closes the task.
-- **Discard** on its merge card drops the work.
+- **Discard** on its merge card asks for confirmation before ending the task without merging.
+  Your work stays saved.
+  To restore saved work, open the task’s record and choose **Start again**. A new task continues from the saved version.
 - **Done** on a note that answers your question closes it as answered.
 
 You can also close one from its card:

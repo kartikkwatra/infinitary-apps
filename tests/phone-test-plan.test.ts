@@ -31,6 +31,8 @@ import {
   type PhonePassTimes,
   type PhonePassWork,
   type PhoneWork,
+  packageTestFilter,
+  packageTestsStarted,
   partDevices,
   partIdentifier,
   partOnMac,
@@ -1645,4 +1647,37 @@ it("repeats exact tests on iPhone and requires each selected test to have starte
   ).toBe(false);
   expect(phoneSelectionRunsJourney("rest", tests)).toBe(false);
   expect(phoneSelectionRunsJourney("rest")).toBe(true);
+});
+
+// INF-16773's fix 2 (the captain's "a change to the words fixture runs the Swift word test alone, with no app build or
+// simulator part"): the package test job's filter runs exactly the word tests, and the gate fails a filter that started
+// none. The output is a real `swift test` run of that filter on a Mac (Swift 6.4, Swift Testing), cut to its test lines;
+// a misnamed filter's run printed no test line and still exited 0.
+it("runs only the named package suites and refuses a filter that started none", () => {
+  const output = [
+    "Build complete! (105.22 sec)",
+    "◇ Test run started.",
+    "◇ Suite PhoneWordsTests started.",
+    "✔ Test wordsEverySavedFactAsTheDesktopDoes() passed after 0.097 seconds.",
+    "✔ Suite PhoneWordsTests passed after 0.097 seconds.",
+    "✔ Test run with 7 tests in 1 suite passed after 0.097 seconds.",
+  ].join("\n");
+  const suites = ["InfinitaryKitTests/PhoneWordsTests"];
+  const [flag, filter] = packageTestFilter(suites);
+  expect(flag).toBe("--filter");
+  const pattern = new RegExp(filter!);
+  expect(
+    pattern.test("InfinitaryKitTests.PhoneWordsTests/wordsEverySavedFactAsTheDesktopDoes()"),
+  ).toBe(true);
+  expect(pattern.test("InfinitaryKitTests.PhoneTaskListTests/readsTheList()")).toBe(false);
+  expect(
+    pattern.test(
+      "PhoneWeakLinkTests.PhoneWeakLinkTests/testADropOnAWeakLinkComesBackFromTheReplay",
+    ),
+  ).toBe(false);
+  expect(packageTestsStarted(suites, output)).toBe(true);
+  expect(packageTestsStarted(suites, "Build complete! (1.83 sec)")).toBe(false);
+  expect(packageTestsStarted(["InfinitaryKitTests/PhoneTaskListTests"], output)).toBe(false);
+  expect(() => packageTestFilter([])).toThrow(/target\/suite/);
+  expect(() => packageTestFilter(["PhoneWordsTests"])).toThrow(/target\/suite/);
 });

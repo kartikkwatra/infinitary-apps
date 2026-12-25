@@ -1,5 +1,6 @@
 import { formatList, formatNumber } from "./i18n/format";
 import * as m from "./i18n/messages.generated";
+import { recordBarOf } from "./recordBar";
 import { PRESSING_STATUS, type TaskStatus, taskStatusOf } from "./taskPresentation";
 import type { TaskDetail, TaskView } from "./tasks";
 import { recordAttentionWaits, taskWaitText, waitStopsOf } from "./taskWaits";
@@ -291,7 +292,9 @@ const CLOSE_WORDS: Record<string, string> = {
   settled: "Closed",
   finished: "Finished",
   cancelled: "Dropped",
-  discarded: "Discarded",
+  get discarded() {
+    return m.feedDiscarded();
+  },
   failed: "Failed",
   superseded: "Superseded",
 };
@@ -309,12 +312,7 @@ export type RecordClosedLine = {
   tail: string;
 };
 
-type ClosedDetail = Pick<
-  TaskDetail,
-  "status" | "closedReason" | "closing" | "closedAt" | "delivery"
->;
-
-export function recordClosedLineOf(task: ClosedDetail): RecordClosedLine | null {
+export function recordClosedLineOf(task: TaskDetail): RecordClosedLine | null {
   if (task.status !== "done" && task.status !== "dropped") return null;
   const at = task.closing?.at ?? task.closedAt;
   if (task.closedReason === "landed" || task.closedReason === "merged") {
@@ -345,6 +343,10 @@ export function recordClosedLineOf(task: ClosedDetail): RecordClosedLine | null 
   const words = onWord
     ? task.closing?.note?.replace(/ on the captain's word$/, "")
     : task.closing?.note;
-  const note = words && words !== reason ? words : null;
+  const saved =
+    reason === "discarded" && recordBarOf(task)?.next === "start-again"
+      ? m.recordRestoreDiscarded()
+      : null;
+  const note = [words && words !== reason ? words : null, saved].filter(Boolean).join(" ");
   return { lead: `${said} `, at, change: null, tail: note ? `: ${note}` : "." };
 }

@@ -22,7 +22,12 @@ import {
   withinViewLimit,
 } from "@shared/viewableFiles";
 import { z } from "zod";
-import { isProtectedFile, setAsideThrough } from "../files/fileReach";
+import {
+  isProtectedFile,
+  type ProtectedPlaces,
+  protectedFileMessage,
+  setAsideThrough,
+} from "../files/fileReach";
 import { FileRefusal, sameFile } from "../files/setAside";
 import type { HostChildSpawner } from "../host";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
@@ -66,8 +71,8 @@ const indexSchema = z.array(entrySchema);
 export type PanelKeptFilesOptions = {
   /** `userData/panel-files`. */
   root: string;
-  /** The app's own sign-ins and keys on this computer (`protectedPlaces`), never kept. */
-  protectedPlaces: readonly string[];
+  /** Closed places on this computer (`protectedPlaces`), never kept. */
+  protectedPlaces: ProtectedPlaces;
   /**
    * Starts the process each file is copied in (`FileReachOptions.setAsideProcess`);
    * absent only in a test whose process holds no lock on the files it keeps.
@@ -126,9 +131,7 @@ export class PanelKeptFiles {
       throw new Error(`Not kept: ${path} is a folder; keep one file at a time.`);
     if (!looked.isFile()) throw new Error(`Not kept: ${path} is not a file.`);
     if (await isProtectedFile(path, this.options.protectedPlaces))
-      throw new Error(
-        `Not kept: ${path} holds the app's own sign-ins or keys, which a panel never keeps.`,
-      );
+      throw new Error(`Not kept: ${protectedFileMessage(path)}`);
     if (looked.size === 0)
       throw new Error(`Not kept: ${path} is empty, so there is nothing to show.`);
     if (looked.size > this.maxFileBytes)

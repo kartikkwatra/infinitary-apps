@@ -1,6 +1,7 @@
 import type { DiskObservation } from "@shared/diskResources";
 import type { FmEvent } from "@shared/events";
 import { said, saidLine } from "@shared/i18n/said";
+import type { LoadStopCause } from "@shared/load";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { type ComputerResourcesView, FSEVENTSD_NOTICE_BYTES } from "@shared/resources";
 import type { WorkPosture } from "@shared/workPosture";
@@ -17,6 +18,7 @@ import type { ComputerResources } from "./computerResources";
 import { type CrewMemoryFacts, CrewMemoryNotices } from "./crewMemoryNotices";
 import { type DiskComputerSample, DiskWarning } from "./diskWarning";
 import { finishedTask, LineBlocked, leftBehindReader } from "./leftBehindNotices";
+import { LineStoppedNotice } from "./lineStoppedNotice";
 import { LineWait } from "./lineWait";
 import { recordedPressureLeftovers, resolveClearedLeftovers } from "./pressureLeftovers";
 import { QuietRun } from "./quietRun";
@@ -109,6 +111,15 @@ export function attachComputerNotices(
       options.broadcast({
         type: "firstmate_note",
         ...saidLine(said(filling ? "feedDiskFilling" : "feedDiskLow", { computer: label })),
+        tone: "warn",
+      }),
+  });
+  const lineStopped = new LineStoppedNotice({
+    remember: (name) => inbox.recordOnce("", name),
+    activity: ({ label, cause }) =>
+      options.broadcast({
+        type: "firstmate_note",
+        ...saidLine(said(LINE_STOPPED_WORDS[cause], { computer: label })),
         tone: "warn",
       }),
   });
@@ -247,6 +258,7 @@ export function attachComputerNotices(
     quietRun.observe(view);
     crewMemory?.observe(view);
     diskWarning.observe(view);
+    lineStopped.observe(view);
     for (const { computerId, label, reading } of view.computers)
       if (reading.status === "fresh" && reading.observation.disk)
         observePauses(computerId, label, {
@@ -260,6 +272,13 @@ export function attachComputerNotices(
   });
   observe(now);
 }
+
+const LINE_STOPPED_WORDS = {
+  "disk-full": "feedLoadLineStoppedDiskFull",
+  "not-writable": "feedLoadLineStoppedNotWritable",
+  unreadable: "feedLoadLineStoppedUnreadable",
+  other: "feedLoadLineStoppedOther",
+} as const satisfies Record<LoadStopCause, string>;
 
 /** Writes a crew memory event's one Activity line on its task. */
 export function crewMemoryActivity(

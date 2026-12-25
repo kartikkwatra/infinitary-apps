@@ -241,7 +241,7 @@ The action bar follows in a separate piece.
 The crew summary and the task record read one set of task facts: status, task, Now, Progress, then the fact strip - model, intelligence, reasoning, the change, its checks, its priority, a review - with the model's reason under it, and the browser.
 The summary draws them in that order, leaves the browser out, and adds a Project row under Task from the Tasks row's own project name, followed by where another computer runs it (`website · on Mac mini`).
 Its fact strip is one row (INF-2528, the captain's direction B: "the preview should remain concise and only the most critical information"): MODEL, the name alone, DIFFICULTY, the task's own level as its `SlotBadge`, then PULL REQUEST, the change's label with its checks as one state and its time (`#813 ○ running for 11m`, `passed in 14m`, `failed after 9m`); with no change the second cell is CHECKS.
-The row never wraps: a long model name gives way first, down to its label's width, then a long branch name, each ending in an ellipsis with the whole name on hover; a second row holds PRIORITY, the record's word for a priority other than normal (`Urgent`, `High`, `Low`), then a review's verdict.
+The row never wraps, and a pull request's number and the checks' time are never cut; what gives way, and in which order, is `components/mate/Crewmate`'s; a second row holds PRIORITY, the record's word for a priority other than normal (`Urgent`, `High`, `Low`), then a review's verdict.
 Reasoning, the footnote, the check counts, a refusal's reason, how long ago the checks finished and each watch's next read are the record's alone; a check the app cannot read keeps the warning dot and says `cannot read all checks`.
 The status, the task title, the project and the tags wrap in full; other summary facts stay one line.
 The task record's Info tab is shaped like the summary (INF-2261): its relations as rows of keys and the goal with the captain's words folded under it lead, then Project, Now, Progress and the browser line, then the same one row of facts the summary ends with, grown by what the record adds - REASONING and REVIEW cells, DELIVERY, RUNS ON, a dim mono USE and a RUN cell - with the footnote under it, then a closed More row (`../cards/TaskRecord.prompt.md`, "The Info tab").
@@ -253,7 +253,9 @@ A smaller surface shows fewer of them, never different ones; the Tasks row stays
   Where its words name the task's pull request, the record links them (`../cards/TaskRecord.prompt.md`, "Pull request links"); the summary keeps them plain.
   Absent when the record has no row; a crewmate that did nothing since a message reads its last doing at its true age.
 - **Progress** (FI3-734, the captain's Build it on the steps-view preview) is the plan the crewmate reported last with a progress note: a short, high-level list of what the task takes, each item done, current, next or skipped, as declared.
-  Its label is `Progress`, so the side label column is 66px on both surfaces.
+  Its label is `Progress`, so the side label column is at least 66px on both surfaces.
+  A panel has one label column, as wide as the longest word of its labels in the language on screen (German `Fortschritt`): a label breaks between words and never inside one, so it shows whole, and every value starts at one edge.
+  The width of `Progress` is held before the plan arrives, so no value moves sideways when it does.
   A note that carries a list replaces it whole; one that omits it leaves the last list standing.
   The words are the crewmate's, of any length and count: the surfaces cut what they cannot hold, and the record lists every item whole.
   The line’s right edge shows the newest list note’s short age, in Now’s mono `--text-xs` / `--fg-3` style, with its absolute time on hover.

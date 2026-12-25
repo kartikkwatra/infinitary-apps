@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "carried-proof-review-text-limit",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A careful change's review starts when its live checks keep over 1 MB of text together",
+      "body": "When a careful change's newest live check reuses results from an earlier one, its review and merge card now go ahead even when the two checks together keep more than 1 MB of text. Before, the review could not start, so the change could not reach its merge card. Each check still keeps at most 1 MB of text.",
+      "noPicture": "No view changes: a review that was refused now starts.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

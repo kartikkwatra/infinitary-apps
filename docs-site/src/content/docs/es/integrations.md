@@ -1,41 +1,4 @@
 ---
-source:
-  start:
-    "3d136546609fb933"
-  "#where-integrations-live":
-    "911a6a012d9f42d2"
-  "#github-gitlab-github-enterprise-and-bitbucket":
-    "236e8b2d97cc0ee8"
-  "#google-gmail-calendar-drive-docs-and-sheets":
-    "aa0abbcc99135b0a"
-  "#mcp-servers":
-    "85b4183bd4e027f3"
-  "#several-accounts-of-one-service":
-    "250c340851467e32"
-  "#use-on":
-    "36eb2dec03f1f83f"
-  "#on-a-computer-your-organization-manages":
-    "42b4d37d4e547cc9"
-  "#a-server-that-asks-you-to-sign-in":
-    "d9e9e48f6b18ccb1"
-  "#slack":
-    "ac4e0d07820e5b76"
-  "#x":
-    "54d206328fd43375"
-  "#a-server-that-needs-an-app-of-your-own":
-    "91b5c7e04d4e1cba"
-  "#what-each-action-may-do-without-asking-you":
-    "a2c47461469ea377"
-  "#a-crewmate-that-reads-words-anyone-can-write":
-    "0e9db82c221cf93e"
-  "#what-an-integration-can-tell":
-    "bd61cabcca4cb06f"
-  "#the-infinitary-command":
-    "74fcf724a8802167"
-  "#private-sites":
-    "2b9ff9c62d57a5ba"
-  "#next":
-    "505f7c24335e55d4"
 title: Integraciones
 description: Conecta GitHub, GitLab, Bitbucket, Google y servidores MCP para que tu primer oficial y tu tripulación puedan alcanzarlos, y elige lo que cada uno puede hacer sin preguntarte.
 ---
@@ -94,6 +57,11 @@ Si otra computadora hace trabajo para ti, tiene aquí su propio grupo, con su pr
 Consulta [Tus otras computadoras](/es/your-other-computers/).
 
 Cerrar sesión en GitHub detiene los clones privados y las solicitudes de incorporación de cambios hasta que vuelvas a iniciar sesión.
+
+Para agregar otra cuenta en el mismo sitio que aloja el código, pulsa **GitHub** otra vez, o el botón de ese sitio, e inicia sesión en su página con la otra cuenta.
+Cada cuenta es una fila propia, con el nombre de su usuario, con su propio **Confirma como** y sus propias reglas y aprobaciones.
+Cada proyecto usa una de ellas; consulta [Proyectos](/es/projects/#several-accounts-on-one-host).
+Al quitar una cuenta que usan algunos proyectos, primero se enumeran: muévelos a otra cuenta o deja sus tareas esperando hasta que esa cuenta vuelva a iniciar sesión.
 
 ## Google: Gmail, Calendar, Drive, Documentos y Hojas de cálculo {#google-gmail-calendar-drive-docs-and-sheets}
 
@@ -216,7 +184,7 @@ Cada cuenta que conectas es una fila propia, con su nombre, sus reglas y sus apr
 Cuando dos filas llegan al mismo servicio, tu primer oficial y tu tripulación nombran la fila a la que se refieren y dicen qué cuenta usaron.
 Una solicitud que solo nombra el servicio, como Notion, se rechaza en lugar de adivinarse, y cuando tus palabras dejan la cuenta abierta, te preguntan antes de enviar o cambiar nada.
 La tarjeta de aprobación dice qué cuenta actuaría cuando el servicio dice quién inició sesión.
-Por ahora, GitHub y Google aceptan una cuenta cada uno.
+Google, GitHub, GitLab, GitHub Enterprise y Bitbucket admiten varias cuentas cada uno; para los servicios de código, consulta abajo.
 
 ### Usar en {#use-on}
 
@@ -306,6 +274,37 @@ Para conectar otra cuenta de X, pulsa **X** otra vez, deja elegida **La app que 
 Quitar una fila de X olvida su inicio de sesión; X mantiene el acceso de tu app hasta que lo quites en las apps conectadas de X, que la pestaña te ofrece abrir.
 Tu primer oficial también puede ofrecerte X en una tarjeta: su **Abrir Integraciones** abre esta configuración, y nada empieza hasta que pulses **Conectar**.
 
+#### Discord {#discord}
+
+**Discord**, junto a **X**, conecta Discord a través de un bot que creas en el Developer Portal de Discord, porque Discord no deja entrar a una app como Infinitary de otra forma.
+Una fila de Discord cubre todos los servidores en los que está el bot.
+
+1. Pulsa **Discord**, que abre **Conectar Discord con un bot propio**.
+2. Pulsa **Abrir el Developer Portal**, inicia sesión en Discord, pulsa **New Application** y ponle un nombre.
+3. En la página **Bot** de la aplicación, activa **Message Content Intent**, desactiva **Public Bot** y guarda los cambios.
+4. En la misma página, pulsa **Reset Token** y luego copia el token en la configuración.
+5. Pulsa **Conectar**. Infinitary comprueba el token con Discord.
+6. Pulsa **Añadir a un servidor**, elige un servidor y pulsa **Authorize**. Para añadir un bot necesitas el permiso **Manage Server** en ese servidor.
+7. Pulsa **Comprobar ahora** para ver los servidores del bot y luego **Hecho**.
+
+Infinitary guarda el token en [Secretos](/es/secrets/) y solo lo envía a Discord; tu primer oficial y tu tripulación nunca lo ven.
+Mientras **Message Content Intent** está desactivado, el bot lee los mensajes sin su texto, y la configuración y la fila lo dicen con **Abrir la página del bot**.
+El bot publica con su propio nombre, nunca con el tuyo, y solo lee los canales a los que un servidor lo deja entrar.
+Su invitación no pide ajustes de moderación, roles, canales ni del servidor, así que tu primer oficial y tu tripulación no pueden hacer nada de eso.
+
+Tu primer oficial y tu tripulación llegan a estas acciones de Discord: ver los servidores y los canales que el bot puede ver, leer mensajes, un mensaje por su enlace, hilos, mensajes fijados y un miembro, buscar en los mensajes de un servidor y guardar un archivo adjunto como archivo, que leen; publicar un mensaje, una respuesta o un mensaje en tus propios mensajes directos, y empezar un hilo, que envían; y añadir una reacción, editar el propio mensaje del bot y eliminarlo, que cambian.
+**Permitir para esta tarea** y **Permitir siempre aquí** en una publicación cubren ese canal, así que publicar en otro canal te vuelve a preguntar.
+Eliminar un mensaje te pregunta cada vez.
+Una publicación solo menciona a los miembros que nombra, y nunca a @everyone, @here ni a un rol.
+Tus mensajes directos son los del dueño de la aplicación; cuando un equipo de Discord es dueño de la aplicación, la fila pregunta qué miembro eres tú.
+El bot solo puede escribirte por mensaje directo mientras compartas un servidor con él y permitas mensajes directos de los miembros de ese servidor, en la **Configuración de privacidad** del servidor en Discord.
+Discord prohíbe usar el texto de los mensajes para entrenar un modelo de IA sin su permiso; con qué entrena tu proveedor de IA lo deciden las condiciones de ese proveedor.
+Cuando Discord pide a Infinitary que vaya más despacio, esa acción espera lo que Discord diga antes de volver a ejecutarse.
+Cuando Discord deja de aceptar el token, la fila dice **necesita volver a iniciar sesión**; pega en la fila un token nuevo de **Reset Token**.
+Para conectar otro bot, pulsa **Discord** otra vez.
+Quitar una fila de Discord olvida su token; el token sigue funcionando hasta que lo restablezcas o elimines la aplicación en el Developer Portal, que la pestaña te ofrece abrir.
+Tu primer oficial también puede ofrecerte Discord en una tarjeta: su **Abrir Integraciones** abre esta configuración, y nada empieza hasta que pulses **Conectar**.
+
 #### Un servidor que necesita una app propia {#a-server-that-needs-an-app-of-your-own}
 
 Algunos servicios, como Slack, Asana, HubSpot y GitHub, no dejan que Infinitary se registre por sí mismo para iniciar sesión.
@@ -358,6 +357,7 @@ Un cambio de un tripulante en GitHub, GitLab o Bitbucket que te espera llega en 
 - **Ahora no** no ejecuta nada.
 
 Tu ajuste **Acciones de la tripulación** va primero. Con **Preguntar antes**, cada añadido, cambio o envío que pide un tripulante te espera, aunque antes hayas elegido **Permitir siempre**, y su tarjeta solo ofrece **Solo esta vez** y **Ahora no**; sus lecturas se ejecutan como antes. Con **Revisión automática**, el revisor comprueba primero cada añadido, cambio o envío, y el que detiene te espera en la tarjeta.
+Una lectura o un cambio de un tripulante en GitHub, GitLab o Bitbucket solo pregunta cuando también lo haría su propio comando allí: lo que ese comando hace sin preguntar, como iniciar las comprobaciones de su propio proyecto, no muestra ninguna tarjeta en ningún modo.
 
 Cuando un tripulante pregunta varias veces en una misma conexión, las peticiones comparten una tarjeta, con una fila para cada una y una casilla **Permitir** marcada.
 Desmarca una fila, y nunca se ejecuta.
@@ -410,12 +410,18 @@ Una fila abierta los enumera marcados como **avisa**.
 - Gmail: **Llega un mensaje**.
 - Calendar: **Cambia un evento del calendario**.
 - Un servidor MCP que lo ofrezca: **Cambió un recurso**.
+- GitHub, GitLab, Bitbucket, Google y las herramientas de solo lectura de un servidor MCP: **Su respuesta cambia**, para una lectura que nombres, como una ruta de GitHub.
 - X: **Alguien te menciona**, de cualquiera o de un usuario de X que nombres.
 - Slack: **Alguien responde en un hilo**, en un hilo que nombras por su enlace; **Se publica un mensaje en una conversación**, en una que nombras por su ID o enlace; y **Alguien te menciona**, en cualquier lugar o en una conversación, y un mensaje directo para ti cuenta como mención.
+- Discord: **Se publica un mensaje en un canal o un hilo**, en uno que nombras por su ID o enlace; **Se abre un hilo o una publicación del foro**, en un canal de texto, de anuncios o de foro que nombras; **Alguien te menciona a ti o al bot**, en cualquier lugar que lea el bot o en un servidor, y una respuesta a un mensaje del bot cuenta como mención; y **Le envías un mensaje directo al bot**.
 
 Una automatización de Slack mira cada dos minutos en un hilo o una conversación y cada cinco en las menciones, y tus propios mensajes nunca la activan, tampoco los que publican tu primer oficial y tu tripulación.
 Para un hilo o una conversación también puedes nombrar a una persona, de modo que solo sus mensajes la activen.
 Se entera de dónde, quién, cuándo y el enlace del mensaje, nunca de sus palabras; leer el mensaje es un paso aparte, que te pregunta antes como cualquier otro.
+
+Una automatización de Discord mira cada dos minutos los mensajes de un canal y tus mensajes directos al bot, y cada cinco los hilos y las menciones.
+Los mensajes del propio bot nunca la activan, pero los tuyos sí, y en un canal también puedes nombrar a un miembro, para que solo sus mensajes la activen.
+Conoce el servidor, el canal, el hilo, quién, cuándo y el enlace del mensaje, nunca las palabras.
 
 Una automatización de X mira cada cinco minutos, y tus propias publicaciones nunca la activan, tampoco las de tu primer oficial y tu tripulación.
 Se entera de quién publicó, el ID de la publicación, cuándo y su enlace, nunca las palabras, y cada publicación que lee gasta tus créditos de X.

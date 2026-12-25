@@ -47,10 +47,10 @@ import {
 } from "./devicesWords";
 import { tailnetStanding } from "./deviceTailnet";
 import { LocalTailscaleRow } from "./LocalTailscaleRow";
-import { awakeWords } from "./ownComputerNames";
 import { PhoneApprovals } from "./PhoneApprovals";
 import { PhoneTailscaleRow } from "./PhoneTailscaleRow";
 import { StandbyLine } from "./Standby";
+import { WhileItWorks } from "./WhileItWorks";
 
 /** One thing on a row that needs the captain: its sentence, and the one button that answers it. */
 type Notice = {
@@ -116,7 +116,7 @@ export function DeviceRow({
   onAskRename?: (deviceId: string) => void;
   /** Where its copy of the first mate stands; undefined while it keeps none. */
   standby?: StandbyView | undefined;
-  /** Can run and Runs your first mate; absent in a window of another computer. */
+  /** Can run and Runs your first mate; an older pairing lacks these controls. */
   firstMate?: FirstMateSwitches | undefined;
 }) {
   const here = useHereAs();
@@ -330,11 +330,6 @@ export function DeviceRow({
             {here(workLine)}
           </span>
         )}
-        {device.awake && (
-          <span className="fm-devices-summary" data-device-awake="" title={device.awake.direction}>
-            {awakeWords(device.awake)}
-          </span>
-        )}
         {versions && !behind && !updatingHere && (
           <span className="fm-devices-version" data-device-copy-versions="">
             {here(versions)}
@@ -359,6 +354,12 @@ export function DeviceRow({
           onAskRemove={onAskRemove}
         />
       )}
+      <WhileItWorks
+        computerId={device.id}
+        label={label}
+        awake={device.awake}
+        scheduler={device.scheduler}
+      />
       {works && onRestart && offersRestart(device, settling) && (
         <div className="fm-devices-row-acts">
           <Button

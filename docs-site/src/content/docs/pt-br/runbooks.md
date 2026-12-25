@@ -1,27 +1,4 @@
 ---
-source:
-  start:
-    "363a59988a0fbe60"
-  "#where-runbooks-live":
-    "7581826fda5a4a25"
-  "#turn-a-runbook-on-or-off":
-    "4a743c64bda75e82"
-  "#the-built-in-runbooks":
-    "c2a98d4013104fb3"
-  "#read-a-runbook":
-    "24bd42779c54ae45"
-  "#make-your-own":
-    "e8f69a71c316a9d6"
-  "#make-a-built-in-runbook-yours":
-    "33383ed4e56637b8"
-  "#add-a-runbook-someone-shared":
-    "6959af2be494a9d1"
-  "#a-runbook-from-a-project":
-    "ce40ee6e52aa7420"
-  "#from-another-computer":
-    "3dcf50c7e7a414fe"
-  "#use-the-keyboard":
-    "5a468dbc69944e02"
 title: Manuais
 description: As orientações escritas que seu imediato e sua tripulação seguem em cada tipo de trabalho, e como ativá-las ou desativá-las, lê-las e criar ou adicionar as suas.
 ---
@@ -60,7 +37,7 @@ Um manual desativado não orienta ninguém, mas continua na lista, então você 
 ## Os manuais incluídos {#the-built-in-runbooks}
 
 A maioria dos manuais incluídos começa ativada.
-Seis começam desativados até você ativá-los: **Batched pull requests**, **Pull request comments**, **Heartbeat**, **Computer cleanup**, **Advanced architecture** e **Formal verification**.
+Sete começam desativados até você ativá-los: **Batched pull requests**, **Pull request comments**, **Heartbeat**, **Self-improvement**, **Computer cleanup**, **Advanced architecture** e **Formal verification**.
 **Computer cleanup** começa desativado só em uma instalação nova: se você já usava o Infinitary, ele mantém a configuração que você tinha.
 
 - **Common workflows**: como seu imediato encara o planejamento, a construção, as correções e a pesquisa.
@@ -87,6 +64,9 @@ Seis começam desativados até você ativá-los: **Batched pull requests**, **Pu
   Veja [Um passo que espera o trabalho](/pt-br/tasks-and-crewmates/#a-step-that-waits-on-work).
 - **Heartbeat**: quando um trabalho começa a esperar sem nada que o mencione, ou depois de um longo período de calma, seu imediato revisa o trabalho em espera, faz ele avançar ou pergunta a você uma vez.
   Ele traz uma automação que você pode pausar em Ajustes → **Automação**, e desativar o manual a remove.
+- **Self-improvement**: revisões de como foi o seu trabalho que propõem mudanças na sua configuração, cada uma em um cartão em que você escolhe o que acontece com cada achado.
+  Ele traz uma revisão semanal da tripulação nas manhãs de segunda-feira, e um cartão de planejamento em que o seu imediato oferece a cada projeto de código seu uma revisão de desenvolvimento, uma revisão de arquitetura e uma manutenção do backlog, cada uma em um dia útil próprio.
+  Uma revisão só lê e não muda nada até você escolher; desativar o manual remove as automações dele.
 - **Computer cleanup**: uma análise que só lê, depois que você concorda, e um cartão para escolher quais sobras parar.
   Veja [O que você pode pedir](/pt-br/what-you-can-ask-for/#a-look-at-a-computer-under-strain).
   Enquanto ele está ativado, o Infinitary também acompanha o serviço de alterações de arquivos do macOS em cada Mac e mostra um cartão quando ele usa memória demais, que oferece **Reiniciar e manter sob controle**; enquanto está desativado, o Infinitary não verifica esse serviço.
@@ -127,6 +107,10 @@ Ele aparece em **Seus** e já fica ativado, a não ser que você tenha pedido pa
 **Abrir pasta** abre **Sua pasta de manuais** no seu computador.
 Uma mudança em um manual ali chega ao seu imediato e à sua tripulação do mesmo jeito que um interruptor.
 
+Um manual seu pode trazer automações, como “Crie um manual que revise a minha semana toda segunda de manhã.”
+Enquanto ele está ativado, cada uma aparece em Ajustes → **Automação** como vinda com o manual, e você pode pausá-la ali.
+Desativar o manual as remove, e ativá-lo de novo as traz de volta com o histórico delas.
+
 Um manual também pode adicionar sua própria seção aos cartões de merge.
 Ele guarda na própria pasta um esquema do que o tripulante informa e um modelo para o cartão e outro para o pull request.
 Peça um ao seu imediato, como "Crie um manual que adicione uma seção Leitor de tela aos cartões de merge, listando cada página lida em voz alta."
@@ -165,6 +149,8 @@ Uma atualização de um manual adicionado pergunta de novo a você no mesmo tipo
 Para remover um manual adicionado, peça ao seu imediato para removê-lo pelo nome.
 Um manual incluído que ele desativou continua desativado até você ativá-lo de novo.
 
+Só um manual incluído ou um dos seus traz automações, então um manual adicionado ou um manual de um projeto que as tenha mostra o motivo, sem interruptor, e não orienta ninguém.
+
 Um manual em **Seus** que o Infinitary não consegue ler mostra o motivo, sem interruptor, e não orienta ninguém até ser corrigido.
 
 ## Um manual de um projeto {#a-runbook-from-a-project}
@@ -182,7 +168,7 @@ Qualquer outra mudança aparece sob o manual com cada arquivo alterado, **Antes*
 ## De outro computador {#from-another-computer}
 
 Em um computador que controla seu imediato de outro lugar, os interruptores mudam os manuais onde seu imediato vive.
-**Ver** e **Abrir pasta** só funcionam naquele computador, e a linha da pasta diz qual é ele.
+**Ver** e **Abrir pasta** listam os arquivos nesse computador para você ler nesta janela sem alterá-los.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
 
 ## Usar o teclado {#use-the-keyboard}

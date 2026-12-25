@@ -852,6 +852,143 @@ describe("GitLabForge", () => {
     ).toBe(true);
   });
 
+  // The approved plan for a CI that takes few runs at once: GitLab's documented statuses for a
+  // job that has not started - created, pending, and waiting_for_resource behind a
+  // resource_group - read as waiting in its CI's queue, since GitLab created it; running does not.
+  it("reads a job GitLab has not started as waiting in its queue, and one running as running", async () => {
+    const head = request().sha;
+    const { forge } = forgeAnswering((_method, path) => {
+      if (path.endsWith("/merge_requests/4/pipelines"))
+        return Response.json([
+          {
+            id: 45,
+            project_id: 7,
+            sha: head,
+            ref: "fm/task-1",
+            status: "running",
+            source: "merge_request_event",
+            created_at: "2026-12-22T07:09:26Z",
+          },
+        ]);
+      if (path.endsWith("/pipelines/45/jobs"))
+        return Response.json([
+          { id: 81, name: "lint", status: "running", started_at: "2026-12-22T07:09:37Z" },
+          {
+            id: 82,
+            name: "test",
+            status: "waiting_for_resource",
+            created_at: "2026-12-22T07:09:28Z",
+          },
+          { id: 83, name: "build", status: "pending", created_at: "2026-12-22T07:09:29Z" },
+          { id: 84, name: "deploy", status: "created", created_at: "2026-12-22T07:09:30Z" },
+        ]);
+      return Response.json([]);
+    });
+    const items = (await forge.checks({ number: 4, branch: "fm/task-1", headSha: head, url: null }))
+      .items;
+    expect(items.find((item) => item.name === "lint")?.queued).toBeUndefined();
+    for (const [name, at] of [
+      ["test", "2026-12-22T07:09:28Z"],
+      ["build", "2026-12-22T07:09:29Z"],
+      ["deploy", "2026-12-22T07:09:30Z"],
+    ] as const)
+      expect(items.find((item) => item.name === name)).toMatchObject({
+        state: "pending",
+        queued: true,
+        queuedAt: Date.parse(at),
+      });
+  });
+
+  // The review of the CI queue reading: a retried pipeline keeps its first created_at, while the
+  // retried job is a new job created at the retry, so the pipeline waits since that job.
+  it("times a retried pipeline's wait from its retried job, not its first attempt", async () => {
+    const head = request().sha;
+    const { forge } = forgeAnswering((_method, path) => {
+      if (path.endsWith("/merge_requests/4/pipelines"))
+        return Response.json([
+          {
+            id: 45,
+            project_id: 7,
+            sha: head,
+            ref: "fm/task-1",
+            status: "pending",
+            source: "merge_request_event",
+            created_at: "2026-12-22T03:02:11Z",
+          },
+        ]);
+      if (path.endsWith("/pipelines/45/jobs"))
+        return Response.json([
+          { id: 81, name: "lint", status: "success", started_at: "2026-12-22T03:02:20Z" },
+          { id: 92, name: "test", status: "pending", created_at: "2026-12-22T07:09:28Z" },
+        ]);
+      return Response.json([]);
+    });
+    const [pipeline] = (
+      await forge.checks({ number: 4, branch: "fm/task-1", headSha: head, url: null })
+    ).items;
+    expect(pipeline).toMatchObject({
+      summary: true,
+      queued: true,
+      queuedAt: Date.parse("2026-12-22T07:09:28Z"),
+    });
+  });
+
+  // The captain's choice on the review of the CI queue reading: a run waits in its CI's queue
+  // when every unfinished job does. GitLab reads a pipeline whose first job finished while the
+  // rest wait as running, so the pipeline's row follows its jobs.
+  it("reads a pipeline whose unfinished jobs all wait as waiting, though GitLab says running", async () => {
+    const head = request().sha;
+    let jobs = [
+      { id: 81, name: "lint", status: "success", started_at: "2026-12-22T07:09:30Z" },
+      {
+        id: 82,
+        name: "test",
+        status: "waiting_for_resource",
+        created_at: "2026-12-22T07:09:28Z",
+      },
+    ];
+    const { forge } = forgeAnswering((_method, path) => {
+      if (path.endsWith("/merge_requests/4/pipelines"))
+        return Response.json([
+          {
+            id: 45,
+            project_id: 7,
+            sha: head,
+            ref: "fm/task-1",
+            status: "running",
+            source: "merge_request_event",
+            created_at: "2026-12-22T07:09:26Z",
+          },
+        ]);
+      if (path.endsWith("/pipelines/45/jobs")) return Response.json(jobs);
+      return Response.json([]);
+    });
+    const read = async () =>
+      (await forge.checks({ number: 4, branch: "fm/task-1", headSha: head, url: null })).items;
+    expect((await read())[0]).toMatchObject({
+      summary: true,
+      state: "pending",
+      queued: true,
+      queuedAt: Date.parse("2026-12-22T07:09:28Z"),
+    });
+    jobs = [
+      ...jobs,
+      { id: 83, name: "build", status: "running", started_at: "2026-12-22T07:09:40Z" },
+    ];
+    expect((await read())[0]?.queued).toBeUndefined();
+  });
+
+  it("lists the project's running pipelines in one read", async () => {
+    const { forge, fetcher } = forgeAnswering((_method, path) =>
+      path.endsWith("/pipelines")
+        ? Response.json([{ id: 45, sha: "b".repeat(40), status: "running" }])
+        : Response.json([]),
+    );
+    expect(await forge.runsRunning()).toEqual([{ id: 45, head: "b".repeat(40) }]);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(new URL(String(fetcher.mock.calls[0]?.[0])).searchParams.get("status")).toBe("running");
+  });
+
   // The team queue the app once shipped left its files in a project; the
   // app reads only whether they are still there, for its one offer to remove
   // them (docs/forge.md, "A project that still carries the team queue's files").

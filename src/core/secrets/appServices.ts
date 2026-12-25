@@ -21,7 +21,7 @@ export type AppServicesHost = {
   track: (owner: Owner, receipt: UseReceipt, task: string) => void;
   /** Raises a waiting use's approval card. */
   offerUse: (owner: Owner, request: string) => Promise<void>;
-  /** Each card choice still running, by its card's group (`SecretsSettings.decide`). */
+  /** Each card choice still running, by its card's group (`SecretOffers.deciding`). */
   deciding: ReadonlyMap<string, Promise<void>>;
 };
 
@@ -100,7 +100,16 @@ export class SecretAppServices {
     if (!validBrokeredUse(copied)) throw new Error("Invalid brokered request.");
     const owner = await this.host.ready();
     if (!owner) return { request: copied.id, state: "unavailable" };
-    const receipt = await owner.requests.broker(copied);
+    return this.brokerOn(owner, copied, task);
+  }
+
+  /**
+   * `broker` on an owner its caller already opened: a store unlocked
+   * elsewhere between two openings gives the second a new owner, and a use
+   * must read its receipt and result from the owner that holds it.
+   */
+  private async brokerOn(owner: Owner, input: BrokeredUse, task?: string): Promise<UseReceipt> {
+    const receipt = await owner.requests.broker(input);
     if (task) this.host.track(owner, receipt, task);
     if (receipt.state === "waiting") await this.host.offerUse(owner, receipt.request);
     return receipt;
@@ -122,7 +131,9 @@ export class SecretAppServices {
     });
     const owner = await this.host.ready();
     if (!owner) return { state: "unavailable" };
-    const receipt = await this.broker(input);
+    const copied = structuredClone(input);
+    if (!validBrokeredUse(copied)) throw new Error("Invalid brokered request.");
+    const receipt = await this.brokerOn(owner, copied);
     let final: UseReceipt = receipt;
     if (receipt.state === "waiting" || receipt.state === "executing") {
       this.ending.set(receipt.request, resolve);

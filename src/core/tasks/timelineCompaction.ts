@@ -1,3 +1,4 @@
+import { said, saidLine } from "@shared/i18n/said";
 import { PERSONAL_READ_FIELD } from "@shared/personalSet";
 import type { InsertTaskEvent, TaskEvent, TaskEventStore } from "../storage/taskEventStore";
 
@@ -146,15 +147,17 @@ export function compactTimeline(events: TaskEventStore, taskId: string): TaskEve
   }
   if (delivered.size > 0) data.delivered = [...delivered].sort((a, b) => a - b);
   events.deleteIds(folded.map((event) => event.id));
+  const line = saidLine(said("recordCompacted", { count: data.folded }));
+  const saved = { ...data, said: line.said };
   const compacted: InsertTaskEvent = {
     taskId,
     at: boundary,
     actor: "host",
     kind: "compacted",
-    text: `${data.folded} earlier events folded`,
-    data,
+    text: line.text,
+    data: saved,
     feed: false,
   };
   const id = events.insert(compacted);
-  return { ...compacted, id, data, ref: null, feed: false };
+  return { ...compacted, id, data: saved, ref: null, feed: false };
 }

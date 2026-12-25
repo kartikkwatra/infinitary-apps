@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { invokeContract, parseInvokeRequest } from "@shared/ipc";
 import {
-  WINDOW_ANSWER_WAIT_MS,
   WINDOW_ASK_LIVE,
   WINDOW_ASK_WORDS,
   WINDOW_VALUE_OF,
@@ -9,14 +8,31 @@ import {
   type WindowAsk,
   type WindowChannel,
   windowAnswerSchema,
+  windowAnswerWait,
   windowAskSchema,
 } from "@shared/windowAsks";
+import type { FilePicker } from "./browser/captainFiles";
 import { LOCAL_CLIENT } from "./connection/connection";
 import { contractChange } from "./connection/contractChanges";
 import type { CoreActor } from "./dispatcher";
 
 /** A window answers asks (`window-asks.md`). */
 export const WINDOW_ASKS = contractChange("window-asks");
+
+const BROWSER_FILES = contractChange("prompts-reach-you");
+
+export function pickerAt(windows: Pick<ViewWindows, "ask">): FilePicker {
+  return async (deviceId, request) =>
+    (
+      await windows.ask(
+        { deviceId, name: deviceId },
+        "inf:devices:browser-files",
+        [request],
+        undefined,
+        { change: BROWSER_FILES },
+      )
+    ).result;
+}
 
 type Waiting = {
   deviceId: string;
@@ -28,7 +44,8 @@ type Waiting = {
  * window"): one ask goes to one computer's window as a live frame, and that
  * window's own answer, by the ask's id, resolves it. The first mate asks look,
  * layout, update and key reminder channels; the home's Devices also asks the
- * local built-in Tailscale channels (`inf:devices:local-tailscale:*`). The id
+ * local built-in Tailscale channels (`inf:devices:local-tailscale:*`), and
+ * a held browser asks its controller for a file selection. The id
  * goes to one connection alone, so only that connection can answer it. A
  * window that is not connected, or is from before, is never asked; one that
  * does not answer in time may or may not have made the change, and the caller
@@ -58,9 +75,9 @@ export class ViewWindows {
     changes?: readonly { field: string; was?: unknown }[],
     /**
      * `change`, a contract change the window must list beyond `window-asks`;
-     * `waitMs`, a shorter wait for its answer than `WINDOW_ANSWER_WAIT_MS`.
+     * `waitMs`, a shorter wait than the channel’s normal limit.
      */
-    options: { change?: string; waitMs?: number } = {},
+    options: { change?: string; waitMs?: number; unavailable?: string } = {},
   ): Promise<{ result: unknown; before?: unknown }> {
     // The window is asked only what the contract admits, and its answer is
     // used only once the contract admits it too.
@@ -74,7 +91,7 @@ export class ViewWindows {
     const answered = new Promise<WindowAnswer | null>((resolve) => {
       this.waiting.set(asked.id, { deviceId: window.deviceId, resolve });
       (this.options.wait ?? ((ms, then) => setTimeout(then, ms).unref?.()))(
-        options.waitMs ?? WINDOW_ANSWER_WAIT_MS,
+        options.waitMs ?? windowAnswerWait(asked),
         () => {
           if (!this.waiting.delete(asked.id)) return;
           resolve(null);
@@ -90,7 +107,7 @@ export class ViewWindows {
       )
     ) {
       this.waiting.delete(asked.id);
-      throw new Error(WINDOW_ASK_WORDS.noWindow(window.name));
+      throw new Error(options.unavailable ?? WINDOW_ASK_WORDS.noWindow(window.name));
     }
     const answer = await answered;
     if (!answer) throw new Error(WINDOW_ASK_WORDS.noAnswer(window.name));

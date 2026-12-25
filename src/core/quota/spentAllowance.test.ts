@@ -241,11 +241,13 @@ describe("recordCutOff", () => {
     expect(calls).toEqual([["hold", "acct_claude", refusal, { creditsLeft: 0 }]]);
   });
 
-  it("passes another provider's cut-off through as it was", () => {
+  // #1552: before any reading of the account a Claude refusal is held
+  // against 0% left, so the first reading with room ends it.
+  it("passes another provider's cut-off through as it was, held against 0% before any reading", () => {
     const { seam, calls } = seams("anthropic-claude", snapshot([credits]));
     recordCutOff(seam, "acct_grok", { class: "no_headroom", resetsAt: RESET }, NOW);
     expect(calls).toEqual([
-      ["hold", "acct_grok", { class: "no_headroom", resetsAt: RESET }, undefined],
+      ["hold", "acct_grok", { class: "no_headroom", resetsAt: RESET }, { leftPercent: 0 }],
     ]);
   });
 });

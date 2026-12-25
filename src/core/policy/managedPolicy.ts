@@ -6,6 +6,7 @@ import {
   policyOf,
   remoteRefusal,
 } from "@shared/managedPolicy";
+import { ReadDrain } from "@shared/readOrder";
 import { REMOTE_KINDS, type RemoteKind, someRemoteAllowed } from "@shared/remoteAccess";
 import { hostPlatform } from "../platform";
 import type { StandIns } from "../standIns";
@@ -144,8 +145,7 @@ export class ManagedPolicyOwner {
   private readonly watchers = new Map<string, FSWatcher>();
   private poll: NodeJS.Timeout | undefined;
   private settle: NodeJS.Timeout | undefined;
-  private reading: Promise<void> | undefined;
-  private again = false;
+  private readonly reads = new ReadDrain();
   private stopped = false;
   private keeping: boolean;
   private readonly pendingCopies = new Set<Promise<void>>();
@@ -431,24 +431,15 @@ export class ManagedPolicyOwner {
    * than the last ask.
    */
   refresh(): Promise<void> {
-    if (this.reading) {
-      this.again = true;
-      return this.reading;
-    }
-    this.reading = (async () => {
-      do {
-        this.again = false;
-        const sources = await readPolicySources(this.places, this.io);
-        if (this.stopped) return;
-        await this.take(sources);
-        if (this.stopped) return;
-        await this.watch();
-        this.publish(this.compose());
-      } while (this.again && !this.stopped);
-    })().finally(() => {
-      this.reading = undefined;
+    return this.reads.run("policy", async () => {
+      if (this.stopped) return;
+      const sources = await readPolicySources(this.places, this.io);
+      if (this.stopped) return;
+      await this.take(sources);
+      if (this.stopped) return;
+      await this.watch();
+      this.publish(this.compose());
     });
-    return this.reading;
   }
 
   /** Starts the watches and the poll. */

@@ -19,8 +19,8 @@
  *
  * Each family of wakes keeps its facts, builders and words in a file of its
  * own (idleWakes.ts, outageWakes.ts, jobWakes.ts, reportWakes.ts,
- * deliveryWakes.ts, captainWakes.ts, turnWakes.ts, startWakes.ts and
- * noticeWakes.ts); this file keeps the envelope, the carriers, the drain
+ * deliveryWakes.ts, captainWakes.ts, turnWakes.ts, startWakes.ts,
+ * noticeWakes.ts and namedTaskWakes.ts); this file keeps the envelope, the carriers, the drain
  * and `WAKE_WORDS`, the one map of every kind's words.
  */
 
@@ -62,8 +62,10 @@ import type { HoldWay } from "./holds";
 import { IDLE_WORDS, type IdleFacts } from "./idleWakes";
 import { JOB_WORDS, type JobFacts } from "./jobWakes";
 import { approvalOwner, type MergeIssuer } from "./mergeIssuerWords";
+import { NAMED_TASK_WORDS, type NamedTaskFacts } from "./namedTaskWakes";
 import { NOTICE_WORDS, type NoticeFacts } from "./noticeWakes";
 import { OUTAGE_WORDS, type OutageFacts } from "./outageWakes";
+import { PRIORITY_NOTICE_WORDS, type PriorityNoticeFacts } from "./priorityNotice";
 import { QUIET_LOOK_WORDS, type QuietLookFactsKind } from "./quietLook";
 import { REPORT_WORDS, type ReportFacts } from "./reportWakes";
 import { START_WORDS, type StartFacts } from "./startWakes";
@@ -237,7 +239,9 @@ export type WakeFacts =
   | TurnFacts
   | StartFacts
   | NoticeFacts
-  | QuietLookFactsKind;
+  | NamedTaskFacts
+  | QuietLookFactsKind
+  | PriorityNoticeFacts;
 
 /**
  * A wake whose facts are typed, with the ways out when it is a hold. `once`
@@ -433,7 +437,9 @@ const WAKE_WORDS: KindWords<WakeFacts> = {
   ...TURN_WORDS,
   ...START_WORDS,
   ...NOTICE_WORDS,
+  ...NAMED_TASK_WORDS,
   ...QUIET_LOOK_WORDS,
+  ...PRIORITY_NOTICE_WORDS,
 };
 
 /** Every wake kind, read off the map the compiler holds complete (`WAKE_WORDS`). */

@@ -486,3 +486,249 @@ describe("refusal-counts on the app's commands", () => {
     ).toEqual(["emit_card"]);
   });
 });
+
+// Intent: INF-16124 - a refusal that reaches a Pi session only in a background job's later exit
+// wake counts on the call whose line became the job, and an earlier verb's refusal that its
+// program kept and the next command printed counts as that verb's, on the call that printed
+// `running:` (docs/axi-commands.md, "A shell's limit"). The receipts, wakes and answers below are
+// real crewmates' Pi sessions' (src/core/pi/bashWords.ts, src/core/orchestrator/jobWakes.ts),
+// with their folders and branch names left out.
+function piUserText(text: string, timestamp: string): string {
+  return JSON.stringify({
+    timestamp,
+    message: { role: "user", content: [{ type: "text", text }] },
+  });
+}
+
+const receiptOf = (jobId: string): string =>
+  `Still running as background job ${jobId}; you will receive the result when it exits. To stop it early, run \`infinitary-load-axi cancel ${jobId}\`.`;
+const PREPARE_LINE = `set -e; git merge-base --is-ancestor origin/main HEAD; git diff --exit-code; git push -u origin HEAD; infinitary-change-axi prepare --story "@$T/story.json"`;
+const PUBLISHABLE_WORDS =
+  "prepare_change refused: story.publishable is required; only true passes.";
+const PUBLISHABLE_ANSWER = [
+  `error: "${PUBLISHABLE_WORDS}"`,
+  "code: VALIDATION_ERROR",
+  'help[2]: "--story JSON object (required)","--input <json|@file> takes the whole call as one JSON object; a list flag repeats, a JSON flag also takes @file"',
+].join("\n");
+const PREPARE_EXIT = [
+  `[job] background job 8f4a2d7c finished: "set -e; git merge-base --is-ancestor origin/main HEAD; git diff --exit-code; git..." exited 2 after 3s. Output tail:`,
+  "remote: ",
+  " * [new branch]            HEAD -> inf/split-services",
+  "branch 'inf/split-services' set up to track 'origin/inf/split-services'.",
+  PUBLISHABLE_ANSWER,
+].join("\n");
+const TEST_RUN_EXIT = [
+  `[job] background job 566faac1 finished: "E="$TMP/evidence"; pnpm test:repeats --base origin/main > \\"$E/unit-repeats..." exited 143 after 5m 46s. Output tail:`,
+  "The selector's own checks: one local round.",
+].join("\n");
+const KEPT_REPORT_ANSWER = [
+  "exit 0",
+  "running: report",
+  "note: The command is still answering past this shell's time limit; its answer is kept for your next `infinitary-task-axi` command.",
+  'help[2]: Run `infinitary-task-axi` to read its answer once it finishes,"Never run report again for it: that would do it twice"',
+].join("\n");
+const ONCE_WORDS =
+  "Live validation refused: Only the current version's approved action may start, once. Reconcile unknown outcomes instead of repeating them.";
+const keptRefusalOf = (notRun: string): string =>
+  [
+    "exit 0",
+    `error: "Your earlier report finished, so this ${notRun} was not run; run it again if you still need it: ${ONCE_WORDS}"`,
+    "code: REFUSED",
+  ].join("\n");
+const REPORT_LINE = `infinitary-task-axi report --summary 'Start the cleared save.' --text 'Carry out the recorded choice as one unsent save.' --validation "$(cat "$T/effect-state.json")"`;
+const REPORTED_ANSWER =
+  'exit 0\nresult: "Reported. Saved response play-deletion-save-host-gate; first mate notification queued immediately."';
+
+describe("refusal-counts on answers that come after their call", () => {
+  it("counts a refusal a Pi background job's exit wake brings on the call whose line became the job", () => {
+    const lines = [
+      piShellCall("j1", PREPARE_LINE, "2026-12-19T04:20:20Z"),
+      piToolResult("j1", receiptOf("8f4a2d7c"), false, "2026-12-19T04:20:23Z"),
+      piShellCall(
+        "j2",
+        'E="$TMP/evidence"; pnpm test:repeats --base origin/main',
+        "2026-12-19T04:20:30Z",
+      ),
+      piToolResult("j2", receiptOf("566faac1"), false, "2026-12-19T04:20:33Z"),
+      // One wake holds each job that ended since the last, and the words served after them.
+      piUserText(
+        `${PREPARE_EXIT}\n\n${TEST_RUN_EXIT}\n\nStanding directions. Captain-origin records are instructions; other origins are advice.\nNo current standing directions.`,
+        "2026-12-19T04:26:16Z",
+      ),
+      piShellCall(
+        "j3",
+        'infinitary-change-axi prepare --story "@$T/story.json"',
+        "2026-12-19T04:26:40Z",
+      ),
+      piToolResult("j3", `exit 2\n${PUBLISHABLE_ANSWER}`, false, "2026-12-19T04:26:41Z"),
+    ].join("\n");
+
+    const events = scanSessionText(lines, { task: "task-j", file: "j.jsonl" });
+
+    expect(
+      events.map(({ tool, via, timestamp, response, retried, refusedAgain }) => ({
+        tool,
+        via,
+        timestamp,
+        response,
+        retried,
+        refusedAgain,
+      })),
+    ).toEqual([
+      {
+        tool: "prepare_change",
+        via: "command",
+        timestamp: "2026-12-19T04:20:20.000Z",
+        response: PUBLISHABLE_WORDS,
+        retried: true,
+        refusedAgain: true,
+      },
+      {
+        tool: "prepare_change",
+        via: "command",
+        timestamp: "2026-12-19T04:26:40.000Z",
+        response: PUBLISHABLE_WORDS,
+        retried: false,
+        refusedAgain: false,
+      },
+    ]);
+  });
+
+  it("counts once a refusal both a job's receipt and its exit tail show, even when the tail was cut", () => {
+    const tasksThenTests = `git fetch origin main; ${TASKS_LIMIT_ZERO}; pnpm build; ${CLOSE_UNKNOWN}`;
+    const fetched = "From https://github.com/infinitary-labs/infinitary-apps\n";
+    const soFar = `${fetched} * branch            main       -> FETCH_HEAD\n${TASKS_LIMIT_ZERO_ANSWER}\n$ electron-vite build`;
+    const lines = [
+      // The receipt shows the refusal printed before the line became a job, and the whole tail
+      // holds it again.
+      piShellCall("w1", tasksThenTests, "2026-12-20T09:10:00Z"),
+      piToolResult(
+        "w1",
+        `${receiptOf("1a2b3c4d")} Output so far:\n${soFar}`,
+        false,
+        "2026-12-20T09:10:03Z",
+      ),
+      piUserText(
+        `[job] background job 1a2b3c4d finished: "${tasksThenTests.slice(0, 80)}..." exited 1 after 41s. Output tail:\n${soFar}\nbuilt in 38.2s\n${CLOSE_UNKNOWN_ANSWER}`,
+        "2026-12-20T09:10:44Z",
+      ),
+      // This tail was cut inside the receipt's own output, before the refusal it repeats.
+      piShellCall("w2", tasksThenTests, "2026-12-20T09:20:00Z"),
+      piToolResult(
+        "w2",
+        `${receiptOf("5e6f7a8b")} Output so far:\n${soFar}`,
+        false,
+        "2026-12-20T09:20:03Z",
+      ),
+      piUserText(
+        `[job] background job 5e6f7a8b finished: "${tasksThenTests.slice(0, 80)}..." exited 1 after 41s. Output tail:\n[truncated ${fetched.length} earlier characters; full text: $TMP/job-exit-tail-0c1d2e3f.txt]\n${soFar.slice(fetched.length)}\nbuilt in 38.2s\n${CLOSE_UNKNOWN_ANSWER}`,
+        "2026-12-20T09:20:44Z",
+      ),
+    ].join("\n");
+
+    const events = scanSessionText(lines, { task: "task-w", file: "w.jsonl" });
+
+    expect(events.map(({ tool, response }) => ({ tool, response }))).toEqual([
+      { tool: "tasks", response: "tasks refused: limit is 0, and at least 1 pass." },
+      { tool: "close_card", response: CLOSE_UNKNOWN_WORDS },
+      { tool: "tasks", response: "tasks refused: limit is 0, and at least 1 pass." },
+      { tool: "close_card", response: CLOSE_UNKNOWN_WORDS },
+    ]);
+  });
+
+  it("counts a kept refusal the next command printed as the earlier verb's, on the call that printed running:", () => {
+    const lines = [
+      piShellCall("k1", REPORT_LINE, "2026-12-18T10:02:32Z"),
+      piToolResult("k1", KEPT_REPORT_ANSWER, false, "2026-12-18T10:02:36Z"),
+      piShellCall("k2", "infinitary-task-axi | head -18", "2026-12-18T10:02:37Z"),
+      piToolResult("k2", keptRefusalOf("infinitary-task-axi"), false, "2026-12-18T10:02:38Z"),
+      piShellCall("k3", REPORT_LINE, "2026-12-18T10:03:10Z"),
+      piToolResult("k3", REPORTED_ANSWER, false, "2026-12-18T10:03:12Z"),
+    ].join("\n");
+
+    const events = scanSessionText(lines, { task: "task-k", file: "k.jsonl" });
+
+    expect(events).toEqual([
+      {
+        task: "task-k",
+        file: "k.jsonl",
+        tool: "report",
+        via: "command",
+        timestamp: "2026-12-18T10:02:32.000Z",
+        response: ONCE_WORDS,
+        retried: true,
+        refusedAgain: false,
+        readBeforeRetry: true,
+        between: ["infinitary-task-axi help"],
+      },
+    ]);
+  });
+
+  it("takes a command that printed a kept answer as a read that did not run, never as the retry", () => {
+    const lines = [
+      piShellCall("n1", REPORT_LINE, "2026-12-18T10:02:32Z"),
+      piToolResult("n1", KEPT_REPORT_ANSWER, false, "2026-12-18T10:02:36Z"),
+      // The same report again: its program printed the kept refusal instead of running it.
+      piShellCall("n2", REPORT_LINE, "2026-12-18T10:02:40Z"),
+      piToolResult("n2", keptRefusalOf("report"), false, "2026-12-18T10:02:41Z"),
+      piShellCall("n3", REPORT_LINE, "2026-12-18T10:03:10Z"),
+      // Run this time, it was refused in its own words.
+      piToolResult(
+        "n3",
+        `exit 1\nerror: "${ONCE_WORDS}"\ncode: REFUSED`,
+        false,
+        "2026-12-18T10:03:12Z",
+      ),
+    ].join("\n");
+
+    const events = scanSessionText(lines, { task: "task-n", file: "n.jsonl" });
+
+    expect(
+      events.map(({ tool, timestamp, response, retried, refusedAgain, between }) => ({
+        tool,
+        timestamp,
+        response,
+        retried,
+        refusedAgain,
+        between,
+      })),
+    ).toEqual([
+      {
+        tool: "report",
+        timestamp: "2026-12-18T10:02:32.000Z",
+        response: ONCE_WORDS,
+        retried: true,
+        refusedAgain: true,
+        between: ["report"],
+      },
+      {
+        tool: "report",
+        timestamp: "2026-12-18T10:03:10.000Z",
+        response: ONCE_WORDS,
+        retried: false,
+        refusedAgain: false,
+        between: [],
+      },
+    ]);
+  });
+
+  it("counts a kept refusal whose running: call the session does not show under the earlier verb's tool", () => {
+    const lines = [
+      // A script's own call of the command parked the report, so no line shows it.
+      piShellCall(
+        "s1",
+        `python3 - "$T" <<'PY'\nimport subprocess\nsubprocess.run(['infinitary-task-axi','report','--validation-file','ref.json'])\nPY`,
+        "2026-12-19T01:40:00Z",
+      ),
+      piToolResult("s1", "exit 0\nrunning: report", false, "2026-12-19T01:40:10Z"),
+      piShellCall("s2", "infinitary-task-axi | head -16", "2026-12-19T01:41:31Z"),
+      piToolResult("s2", keptRefusalOf("infinitary-task-axi"), false, "2026-12-19T01:41:32Z"),
+    ].join("\n");
+
+    const events = scanSessionText(lines, { task: "task-s", file: "s.jsonl" });
+
+    expect(events.map(({ tool, timestamp, response }) => ({ tool, timestamp, response }))).toEqual([
+      { tool: "report", timestamp: "2026-12-19T01:41:31.000Z", response: ONCE_WORDS },
+    ]);
+  });
+});

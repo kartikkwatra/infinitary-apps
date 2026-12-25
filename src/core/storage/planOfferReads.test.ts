@@ -2,6 +2,7 @@ import type { PlanChain } from "@shared/planParts";
 import type Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { TaskService } from "../tasks/taskService";
 
 /**
@@ -50,21 +51,8 @@ function record() {
 
 /** The plan SQLite made for each statement `read` ran that reads a required-action offer. */
 function offerPlans(db: Database.Database, read: () => void): string[][] {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as {
-    all: (this: { source: string }, ...args: unknown[]) => unknown[];
-  };
-  const { all } = statement;
-  const ran: { source: string; args: unknown[] }[] = [];
-  statement.all = function (this: { source: string }, ...args: unknown[]) {
-    ran.push({ source: this.source, args });
-    return all.apply(this, args);
-  };
-  try {
-    read();
-  } finally {
-    statement.all = all;
-  }
-  return ran
+  return statementsDuring(db, read)
+    .runs.filter((run) => run.method === "all")
     .filter(({ source }) => source.includes("required_action_offer_json"))
     .map(({ source, args }) =>
       (db.prepare(`EXPLAIN QUERY PLAN ${source}`).all(...args) as { detail: string }[]).map(

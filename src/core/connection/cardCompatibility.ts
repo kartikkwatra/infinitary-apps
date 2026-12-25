@@ -6,6 +6,7 @@ import { CHOICE_ATTACHMENTS } from "@shared/choiceCarried";
 import type { Spelling } from "@shared/codeNames";
 import {
   type DecisionsView,
+  decisionsViewBeforeCatalog,
   decisionsViewBeforeChecks,
   decisionsViewBeforeGemini,
   decisionsViewBeforeLastUse,
@@ -17,6 +18,7 @@ import {
   FSEVENTSD_AUTO_RESTART_OP,
   FSEVENTSD_RESTART_OP,
 } from "@shared/hostOps";
+import { saidSchema, wordedLine } from "@shared/i18n/said";
 import { withoutPlanStepsPanel } from "@shared/planStepsInBody";
 import { secretKeepFields } from "@shared/secrets";
 import { PHONE_TAILSCALE_CHANGE } from "@shared/tailscale";
@@ -26,6 +28,10 @@ import { type JournalEntry, pushFrameIn } from "./journal";
 import { type ActionReads, frameWithoutUnreadActions } from "./taskAllow";
 
 export const FORGE_COMMIT_IDENTITY = contractChange("forge-commit-identity");
+/** Several sign-ins on one code host, each by its key (`forge-accounts.md`). */
+export const FORGE_ACCOUNTS = contractChange("forge-accounts");
+/** A sign-in's private commit address (`forge-account-address.md`). */
+export const FORGE_ACCOUNT_ADDRESS = contractChange("forge-account-address");
 /** The ambient music's switch and volume in the look (`ambient-music.md`). */
 export const AMBIENT_MUSIC = contractChange("ambient-music");
 export const AMBIENT_PAUSE = contractChange("ambient-pause");
@@ -46,6 +52,8 @@ export const CREW_LABELS = contractChange("crew-labels");
 export const CARD_VIEW = contractChange("card-view");
 /** Side-by-side views on wide windows in the look (`side-by-side-views.md`). */
 export const SIDE_BY_SIDE_VIEWS = contractChange("side-by-side-views");
+/** Personal details drawn in the open, in the look (`private-details-shown.md`). */
+export const PRIVATE_DETAILS_SHOWN = contractChange("private-details-shown");
 /** Sizes below 100 in the look (`smaller-sizes.md`). */
 export const SMALLER_SIZES = contractChange("smaller-sizes");
 /**
@@ -84,6 +92,9 @@ export const COMPUTER_RESTARTING = contractChange("computer-restarting");
 
 /** A computer's line about staying awake while it works, on its row and the home's own names (`computer-awake.md`). */
 export const COMPUTER_AWAKE = contractChange("computer-awake");
+
+/** A computer's System resource scheduler switch (`load-scheduler.md`). */
+export const LOAD_SCHEDULER = contractChange("load-scheduler");
 /** Only views listing this change can read `joinFailed` on the strict device list (`work-joins-home.md`). */
 export const WORK_JOINS_HOME = contractChange("work-joins-home");
 /** A device's own name beside the name the person chose for it (`device-saved-names.md`). */
@@ -128,6 +139,10 @@ export const MCP_OWN_APPS = contractChange("mcp-own-app");
 export const MCP_OWN_APP_TOKEN_HOST = contractChange("mcp-own-app-token-host");
 /** X's row: its credits line and a second row's kept app (`x-integration.md`). */
 export const X_INTEGRATION = contractChange("x-integration");
+/** Discord's kind, its rows and its setup's request (`discord-integration.md`). */
+export const DISCORD_INTEGRATION = contractChange("discord-integration");
+/** What `unreadLook` names for a view without `discord-integration`. */
+export const DISCORD_UNREAD = "discord";
 
 /** A computer that runs work saves its own crew's work before its update (`work-update-saving.md`). */
 export const WORK_UPDATE_SAVING = contractChange("work-update-saving");
@@ -137,6 +152,12 @@ export const WORK_UPDATE_SAVE_PAST_LET_GO = contractChange("work-update-save-pas
 export const SYSTEM_PACKAGE_HELLO = contractChange("system-package-hello");
 /** A computer's package install order, and its line by hand, on the device list (`package-install-order.md`). */
 export const PACKAGE_INSTALL_ORDER = contractChange("package-install-order");
+/** The device list fields an older view without `package-install-order` cannot read. */
+export const PACKAGE_INSTALL_ORDER_FIELDS = [
+  "packageOrder",
+  "packageLine",
+  "packageLineUbuntu",
+] as const;
 /** A computer's update its save's limit let go, from an older home (`update-save-limit.md`). */
 export const UPDATE_LET_GO_CHANGE = contractChange("update-save-limit");
 /** A device's fields an older view's strict device list cannot read, by their names in its unread list. */
@@ -161,14 +182,13 @@ const POLICY_FIXED_UNREAD = "abilityFixedPolicy";
 
 const DEVICE_FIELDS = [
   "awake",
+  "scheduler",
   "keepsOwnCopy",
   "updateWork",
   "updating",
   "restarting",
   "systemPackage",
-  "packageOrder",
-  "packageLine",
-  "packageLineUbuntu",
+  ...PACKAGE_INSTALL_ORDER_FIELDS,
   "updateLetGo",
   "ownName",
   "joinFailed",
@@ -212,6 +232,9 @@ export const SENT_PICTURES = contractChange("sent-pictures");
 /** A captain's line's text files and their words apart from them (`sent-files.md`). */
 export const SENT_FILES = contractChange("sent-files");
 
+/** A change link's fact beside its English label (`revision-link-said.md`). */
+export const REVISION_LINK_SAID = contractChange("revision-link-said");
+
 /** A plan card's steps for the captain drawn in its body, beside when each part starts (`plan-steps-in-body.md`). */
 export const PLAN_STEPS_IN_BODY = contractChange("plan-steps-in-body");
 
@@ -221,6 +244,7 @@ const PAST_CARD_CHANNELS = new Set(["inf:cards:show", "inf:cards:past", "inf:car
 /** A past card's task key for its PAST strip (`past-card-task-key.md`). */
 export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 
+export const CARD_LABEL_FACTS = contractChange("card-label-facts");
 /** A past card's files for the captain (`past-card-files.md`). */
 export const PAST_CARD_FILES = contractChange("past-card-files");
 export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
@@ -249,7 +273,16 @@ export function pastCardFor(
     ...(listsChange(changes, PAST_CARD_FILES) ? [] : ["files"]),
     ...(readsModelEffort ? [] : ["modelEffort"]),
   ];
-  const asSent = value as Record<string, unknown>;
+  let asSent = value as Record<string, unknown>;
+  if (
+    !listsChange(changes, CARD_LABEL_FACTS) &&
+    asSent.ending &&
+    typeof asSent.ending === "object" &&
+    "labelSaid" in asSent.ending
+  ) {
+    const { labelSaid: _fact, ...ending } = asSent.ending;
+    asSent = { ...asSent, ending };
+  }
   const record =
     typeof asSent.body === "string" && !listsChange(changes, PLAN_STEPS_IN_BODY)
       ? { ...asSent, body: withoutPlanStepsPanel(asSent.body) }
@@ -278,6 +311,9 @@ export function pastCardFor(
 /** A merge card's files from its saved story and their rows' origins (`merge-card-files.md`). */
 export const MERGE_CARD_FILES = contractChange("merge-card-files");
 
+/** A card thread line's fact beside its English (`thread-line-said.md`). */
+export const THREAD_LINE_SAID = contractChange("thread-line-said");
+
 /** A crewmate card's declared live reads and views (`card-live-reads.md`). */
 export const CARD_LIVE_READS = contractChange("card-live-reads");
 
@@ -303,6 +339,10 @@ export function threadLinesFor(
     places?: boolean;
     sent?: boolean;
     sentFiles?: boolean;
+    /** Whether the view words a line's fact itself (`THREAD_LINE_SAID`). */
+    said?: boolean;
+    /** Whether the view reads a change link's fact (`REVISION_LINK_SAID`). */
+    revisionSaid?: boolean;
   },
 ): unknown {
   if (Array.isArray(value)) return value.map((entry) => threadLinesFor(entry, reads));
@@ -328,8 +368,14 @@ export function threadLinesFor(
         sent,
         files,
         words,
+        said,
         ...line
       } = message as Record<string, unknown>;
+      // A reader that words no fact reads the line in the home's language, as it was saved before.
+      if (!reads.said && said !== undefined && typeof line.text === "string") {
+        const fact = saidSchema.safeParse(said);
+        if (fact.success) line.text = wordedLine({ text: line.text, said: fact.data });
+      }
       // A reader without the file rows reads the captain's words and the files' names, never the preview.
       if (
         !reads.sentFiles &&
@@ -343,6 +389,10 @@ export function threadLinesFor(
           files: files as SentFile[],
           sent: sent as SentPictures | undefined,
         });
+      if (!reads.revisionSaid) {
+        if ("revision" in line) line.revision = withoutLinkSaid(line.revision);
+        if ("revisionShown" in line) line.revisionShown = withoutLinkSaid(line.revisionShown);
+      }
       return {
         ...line,
         ...("answers" in line ? { answers: answers(line.answers) } : {}),
@@ -352,6 +402,7 @@ export function threadLinesFor(
         ...(reads.sent && sent ? { sent } : {}),
         ...(reads.sentFiles && files ? { files } : {}),
         ...(reads.sentFiles && words !== undefined ? { words } : {}),
+        ...(reads.said && said !== undefined ? { said } : {}),
         ...(reads.sharing ? { contributor, answersMessage, clarification } : {}),
         ...(reads.annotations
           ? notes
@@ -365,6 +416,21 @@ export function threadLinesFor(
               }
             : {}),
       };
+    }),
+  };
+}
+
+/** A line's change links without the facts their labels were worded from, for a view that reads them strictly. */
+function withoutLinkSaid(links: unknown): unknown {
+  if (!links || typeof links !== "object") return links;
+  const record = links as Record<string, unknown>;
+  if (!Array.isArray(record.targets)) return links;
+  return {
+    ...record,
+    targets: record.targets.map((target) => {
+      if (!target || typeof target !== "object") return target;
+      const { said: _said, ...plain } = target as Record<string, unknown>;
+      return plain;
     }),
   };
 }
@@ -387,18 +453,30 @@ export function threadLinesFor(
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;
-  if (
-    unread.includes("commitIdentity") &&
-    ["inf:forges", "inf:forges:list", "inf:forges:cancel", "inf:forges:sign-out"].includes(
-      channel,
-    ) &&
+  const signInFields = [
+    ...(unread.includes("commitIdentity") ? ["commitIdentity", "identityRevision"] : []),
+    ...(unread.includes("accountAddress") ? ["accountAddress"] : []),
+  ];
+  const forgeRows =
+    [
+      "inf:forges",
+      "inf:forges:list",
+      "inf:forges:cancel",
+      "inf:forges:commit-identity",
+      "inf:forges:sign-out",
+    ].includes(channel) &&
     "signIns" in value &&
-    Array.isArray(value.signIns)
-  )
+    Array.isArray(value.signIns);
+  if (forgeRows && (signInFields.length > 0 || unread.includes(FORGE_ACCOUNTS_UNREAD))) {
+    // A view from before several accounts reads one row per host: each host's first account.
+    const rows = unread.includes(FORGE_ACCOUNTS_UNREAD)
+      ? firstAccountRows(value.signIns as unknown[]).map((row) => without(row, ["key", "user"]))
+      : (value.signIns as unknown[]);
     return {
       ...value,
-      signIns: value.signIns.map((row) => without(row, ["commitIdentity", "identityRevision"])),
+      signIns: signInFields.length > 0 ? rows.map((row) => without(row, signInFields)) : rows,
     };
+  }
   if (channel === "inf:settings:appearance:get") return appearanceFor(value, unread);
   if (
     unread.includes(CREW_GROUPING_NONE_UNREAD) &&
@@ -440,7 +518,8 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     };
     const view = value as Partial<Listed> & { view?: Listed };
     const strip = (whole: Listed): object => {
-      const listed = unread.includes(GOOGLE_ACCOUNTS_UNREAD) ? firstGoogleOnly(whole) : whole;
+      const read = unread.includes(DISCORD_UNREAD) ? withoutDiscord(whole) : whole;
+      const listed = unread.includes(GOOGLE_ACCOUNTS_UNREAD) ? firstGoogleOnly(read) : read;
       const rowFields = [
         "runsRevision",
         "runsAt",
@@ -556,10 +635,25 @@ function firstGoogleOnly<
   } as T;
 }
 
+/**
+ * The integrations view as a view without `discord-integration` reads it:
+ * no Discord row and no Discord chip, since its strict view knows no such
+ * kind and could not set one up.
+ */
+function withoutDiscord<T extends { integrations: object[]; addable?: object[] }>(listed: T): T {
+  const other = (entry: object) => (entry as { kind?: unknown }).kind !== "discord";
+  return {
+    ...listed,
+    integrations: listed.integrations.filter(other),
+    ...(listed.addable ? { addable: listed.addable.filter(other) } : {}),
+  };
+}
+
 function integrationRowsRead(channel: string, unread: readonly string[]): boolean {
   return (
     (channel === "inf:integrations" || channel.startsWith("inf:integrations:")) &&
     (unread.includes(GOOGLE_ACCOUNTS_UNREAD) ||
+      unread.includes(DISCORD_UNREAD) ||
       unread.includes("runsRevision") ||
       unread.includes("runsAt") ||
       unread.includes("outOfCredits") ||
@@ -632,6 +726,10 @@ export type CardReads = {
   sent: boolean;
   /** A captain's line's text files and their own words (`SENT_FILES`). */
   sentFiles?: boolean;
+  /** A thread line's fact beside its English (`THREAD_LINE_SAID`). */
+  lineSaid?: boolean;
+  /** A change link's fact beside its English label (`REVISION_LINK_SAID`). */
+  revisionSaid?: boolean;
   /** Whether the view leaves out its own steps lead for a body holding the host's (`PLAN_STEPS_IN_BODY`). */
   planSteps?: boolean;
   fseventsd?: boolean;
@@ -742,7 +840,9 @@ function readsEveryLineField(reads: CardReads, sharedCards: boolean): boolean {
     reads.skipped &&
     reads.places &&
     reads.sent &&
-    reads.sentFiles === true
+    reads.sentFiles === true &&
+    reads.lineSaid === true &&
+    reads.revisionSaid === true
   );
 }
 
@@ -763,6 +863,8 @@ export function threadAnswerFor(
     places: reads.places,
     sent: reads.sent,
     sentFiles: reads.sentFiles === true,
+    said: reads.lineSaid === true,
+    revisionSaid: reads.revisionSaid === true,
   });
 }
 
@@ -838,6 +940,27 @@ export function withoutFileKinds(value: unknown): unknown {
   return changed ? Object.fromEntries(entries) : value;
 }
 
+/** What `unreadLook` names for a view that reads one code-host sign-in per host. */
+export const FORGE_ACCOUNTS_UNREAD = "forgeAccounts";
+
+/**
+ * Each host's first account's row alone, the one a view from before several
+ * accounts would have read: the row whose key is its host, else the oldest.
+ */
+function firstAccountRows(rows: readonly unknown[]): unknown[] {
+  const first = new Map<string, { row: unknown; first: boolean; since: number }>();
+  for (const row of rows) {
+    const read = row as { host?: unknown; key?: unknown; since?: unknown };
+    if (typeof read.host !== "string") continue;
+    const isFirst = read.key === undefined || read.key === read.host;
+    const since = typeof read.since === "number" ? read.since : 0;
+    const held = first.get(read.host);
+    if (!held || (isFirst && !held.first) || (isFirst === held.first && since < held.since))
+      first.set(read.host, { row, first: isFirst, since });
+  }
+  return rows.filter((row) => [...first.values()].some((held) => held.row === row));
+}
+
 /** A look pushed to a view, without the choices it cannot read (`lookFor`). */
 function lookPushFor(entry: JournalEntry, spelling: Spelling, unread: readonly string[]): string {
   const spelled = pushFrameIn(entry, spelling);
@@ -861,6 +984,8 @@ export const DECISION_CHECKS = contractChange("decision-checks");
 export const DECISION_GEMINI = contractChange("gemini-decision-model");
 /** A last answer that names its use and every answer of its call (`decision-last-use.md`). */
 export const DECISION_LAST_USE = contractChange("decision-last-use");
+/** Every decision provider, ready or locked, with its model count (`decision-catalog.md`). */
+export const DECISION_CATALOG = contractChange("decision-catalog");
 /** The answers that carry the Decisions view, which an older view reads strictly. */
 const DECISIONS_CHANNELS = new Set([
   "inf:settings:decisions",
@@ -870,16 +995,17 @@ const DECISIONS_CHANNELS = new Set([
   "inf:decisions:use:set",
 ]);
 
-/** The Decisions view as a view from before `decision-checks`, `decision-providers` or `decision-last-use` reads it. */
+/** The Decisions view as a view from before `decision-catalog`, `decision-checks`, `decision-providers` or `decision-last-use` reads it. */
 export function decisionsFor(
   channel: string,
   value: unknown,
   changes: readonly string[] | null | undefined,
 ): unknown {
   if (!DECISIONS_CHANNELS.has(channel)) return value;
-  const gemini = listsChange(changes, DECISION_GEMINI)
+  const listed = listsChange(changes, DECISION_CATALOG)
     ? (value as DecisionsView)
-    : decisionsViewBeforeGemini(value as DecisionsView);
+    : decisionsViewBeforeCatalog(value as DecisionsView);
+  const gemini = listsChange(changes, DECISION_GEMINI) ? listed : decisionsViewBeforeGemini(listed);
   const known = listsChange(changes, DECISION_LAST_USE)
     ? gemini
     : decisionsViewBeforeLastUse(gemini);

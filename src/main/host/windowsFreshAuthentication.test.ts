@@ -46,6 +46,17 @@ describe("Windows fresh authentication", () => {
     expect(asked).toEqual(["hello:Allow Deploy key:window"]);
   });
 
+  // Intent: INF-16010's plan, part words-outside: the dialog's reason carries no email, network address or key while
+  // the window hides them (docs/private-details.md, "Words the system draws").
+  it("asks with stand-ins for the details the window hides", async () => {
+    const { api, asked } = windows({ availability: HELLO_AVAILABILITY.available, hello: VERIFIED });
+    const confirm = createWindowsFreshAuthentication({ window }, api);
+    expect(await confirm?.confirm("Copy the GitHub token for sam.lee@northwind.example?")).toBe(
+      true,
+    );
+    expect(asked).toEqual(["hello:Copy the GitHub token for [hidden email address]?:window"]);
+  });
+
   it("never falls back to the password after a dismissed Hello", async () => {
     const { api, asked } = windows({
       availability: HELLO_AVAILABILITY.available,

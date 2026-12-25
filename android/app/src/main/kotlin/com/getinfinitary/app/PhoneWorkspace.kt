@@ -107,7 +107,6 @@ import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneSettingsPlace
 import com.getinfinitary.kit.PhoneNotice
 import com.getinfinitary.kit.PhoneOwnThemes
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
 import androidx.compose.runtime.DisposableEffect
@@ -272,10 +271,12 @@ fun PhoneWorkspace(
     val mac by session.mac.collectAsState()
     val worksOwnThemes by session.homeWorksOwnThemes.collectAsState()
     // The person's own themes, worked out on the computer, are read each time it comes into reach, as the iPhone does.
-    LaunchedEffect(reach, worksOwnThemes, mac.pin) {
-        if (appearance == null || !worksOwnThemes || reach != PhoneReach.InReach) return@LaunchedEffect
-        attempt { session.read(PhoneRequest.`ownThemes`.raw) }
-            .onSuccess { appearance.heard(PhoneOwnThemes.answer(it), mac.pin) }
+    LaunchedEffect(session, worksOwnThemes, mac.pin) {
+        session.follow {
+            if (appearance == null || !worksOwnThemes) return@follow
+            attempt { session.read(PhoneRequest.`ownThemes`.raw) }
+                .onSuccess { appearance.heard(PhoneOwnThemes.answer(it), mac.pin) }
+        }
     }
     // INF-14053: a phone that has not chosen its own crew grouping starts from the computer's, once.
     val heardGrouping by session.crewGrouping.collectAsState()
@@ -704,7 +705,7 @@ fun PhoneWorkspace(
                     .floating(haze, RoundedCornerShape(22.dp), palette, frosted, over("notice", 22.dp)).padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space3)
                     .testTag("change-notice"),
             ) {
-                Text(change.words, style = PhoneFonts.callout, color = palette.text)
+                Text(change.words, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text)
             }
         }
         // As on the iPhone, the change notice comes first, since it is about what the captain just did. Home counts a new
@@ -782,7 +783,7 @@ internal fun NewCardNotice(notice: PhoneNotice, haze: HazeState, frosted: Boolea
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text((if (notice.reply) PhoneMessages.`phoneNoticeReply`() else PhoneMessages.`phoneNoticeNewCard`()).uppercase(), style = PhoneFonts.micro, color = palette.accent, maxLines = 1, softWrap = false)
-        Text(notice.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(notice.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

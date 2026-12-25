@@ -11,6 +11,100 @@ import { git } from "./git";
  */
 export type LocalLanding = { sha: string; from: string };
 
+export type LocalConflict = { into: string; target: string; head: string; files: string[] };
+
+export class LocalMergeConflict extends Error {
+  constructor(readonly clash: LocalConflict) {
+    super(
+      // i18n-exempt: instructions for the agent preparing the story, never the Activity line.
+      `Local merge conflict with ${clash.into} in ${JSON.stringify(clash.files)}. Bring the task branch up to date, resolve the conflict and commit before showing the merge card.`,
+    );
+  }
+}
+
+/** Git before 2.38 cannot read a merge tree without a common base argument.
+ * Only the advisory read can be skipped: landing beside the folder needs a real tree. */
+export async function checkLocalMergeTree(
+  repoDir: string,
+  into: string,
+  target: string,
+  head: string,
+): Promise<void> {
+  if (await isAncestor(repoDir, target, head)) return;
+  try {
+    await localMergeTree(repoDir, into, target, head);
+  } catch (caught) {
+    if ((caught as { code?: unknown }).code !== 129) throw caught;
+  }
+}
+
+/** NUL separators keep a newline in a filename from naming two files. */
+async function localMergeTree(
+  repoDir: string,
+  into: string,
+  target: string,
+  head: string,
+): Promise<string> {
+  try {
+    const tree = await git(repoDir, [
+      "merge-tree",
+      "--write-tree",
+      "--name-only",
+      "--no-messages",
+      "-z",
+      target,
+      head,
+    ]);
+    return tree.split("\0")[0] ?? "";
+  } catch (caught) {
+    const failure = caught as { code?: unknown; stdout?: unknown };
+    if (failure.code !== 1) throw caught;
+    const files = String(failure.stdout ?? "")
+      .split("\0")
+      .slice(1)
+      .filter(Boolean);
+    if (!files.length) throw caught;
+    throw new LocalMergeConflict({ into, target, head, files });
+  }
+}
+
+type MergeInput = {
+  repoDir: string;
+  branch: string;
+  into: string;
+  target: string;
+  head: string;
+  message: string;
+};
+
+export async function mergeInFolder(input: MergeInput): Promise<void> {
+  const { repoDir, branch, into, target, head, message } = input;
+  try {
+    await git(repoDir, ["merge", "--no-ff", "-m", message, head]);
+  } catch (caught) {
+    // Older Git cannot preflight, and the branch can move after a read.
+    // Aborting removes the unmerged entries that distinguish a conflict from a hook refusal.
+    const files = await paths(repoDir, ["diff", "--name-only", "--diff-filter=U", "-z"]).catch(
+      () => [],
+    );
+    await git(repoDir, ["merge", "--abort"]).catch(() => {});
+    if (files.length) throw new LocalMergeConflict({ into, target, head, files });
+    const said = caught instanceof Error ? caught.message : String(caught);
+    throw new Error(
+      `Merging ${branch} into ${into} hit a conflict; resolve it manually. ${firstGitError(said)}`,
+    );
+  }
+}
+
+// Keep the refusal short even when Git lists every conflicting hunk.
+function firstGitError(message: string): string {
+  const line = message
+    .split("\n")
+    .map((entry) => entry.trim())
+    .find((entry) => entry.startsWith("CONFLICT") || entry.startsWith("error:"));
+  return line ?? "";
+}
+
 /**
  * Lands `head` on the branch `into` of `repoDir` while the folder has
  * another branch checked out (INF-7250's finding 4), never touching the
@@ -20,15 +114,11 @@ export type LocalLanding = { sha: string; from: string };
  * runs before each write, as the in-folder merge runs it. A conflict throws
  * the same words the in-folder merge does and moves nothing.
  */
-export async function landBesideFolder(input: {
-  repoDir: string;
-  branch: string;
-  into: string;
-  target: string;
-  head: string;
-  message: string;
-  check: () => void;
-}): Promise<{ mode: "fast-forward" | "merge"; landed: LocalLanding }> {
+export async function landBesideFolder(
+  input: MergeInput & {
+    check: () => void;
+  },
+): Promise<{ mode: "fast-forward" | "merge"; landed: LocalLanding }> {
   const { repoDir, branch, into, target, head } = input;
   // Moving a branch a working copy has checked out would leave that copy's
   // files behind its branch.
@@ -46,32 +136,10 @@ export async function landBesideFolder(input: {
     return { mode: "fast-forward", landed: { sha: head, from: target } };
   }
   input.check();
-  let tree: string;
-  try {
-    tree = await git(repoDir, [
-      "merge-tree",
-      "--write-tree",
-      "--name-only",
-      "--no-messages",
-      target,
-      head,
-    ]);
-  } catch (caught) {
-    const failure = caught as { code?: unknown; stdout?: unknown };
-    if (failure.code !== 1) throw caught;
-    // On a conflict merge-tree prints the tree, then each conflicted path once.
-    const paths = String(failure.stdout ?? "")
-      .split("\n")
-      .slice(1)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    throw new Error(
-      `Merging ${branch} into ${into} hit a conflict; resolve it manually.${paths.length ? ` CONFLICT in ${paths.join(", ")}` : ""}`,
-    );
-  }
+  const tree = await localMergeTree(repoDir, into, target, head);
   const commit = await git(repoDir, [
     "commit-tree",
-    tree.split("\n")[0] ?? "",
+    tree,
     "-p",
     target,
     "-p",

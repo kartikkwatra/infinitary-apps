@@ -25,7 +25,9 @@ import {
 // later main's check, a batch's Android job and a request each failed on a 429 for a HEAD on the Kotlin plugin
 // marker's jar, which every plugin marker lacks, with main's cache whole but 34 hours old: Gradle asks again for a
 // file it recorded missing once a day has passed, so every job that sets Gradle up now gives a refused download
-// minutes too.
+// minutes too. A request's release bundle build (run 50686190274) then restored main's cache, waited out those
+// minutes and failed on a 429 for compose-group-mapping, which only a release build resolves, so the fill builds the
+// release bundle too.
 
 const FILE = "android-cache.yml";
 const SHA = "a".repeat(40);
@@ -134,6 +136,28 @@ function fetchesJourneyInputs(run: RunJob, outcome: "success" | "failure"): bool
     .map((step) => Boolean(workflowValue(String(step.if), ran)));
 }
 
+/** The Gradle tasks a step runs, read from each `./gradlew` command line in it. */
+const gradleTasks = (step: Step) =>
+  (step.run?.match(/\.\/gradlew[^\n]*/g) ?? []).flatMap((line) =>
+    line.split(/\s+/).filter((word) => /^:[\w:]+$/.test(word)),
+  );
+
+/** The Gradle tasks the build job runs after its build step, once that build ended with that outcome. */
+function tasksAfterBuild(run: RunJob, outcome: "success" | "failure"): string[] {
+  const all = steps(run);
+  const ran = { ...run.contexts, steps: { build: { outcome } } };
+  const status = {
+    success: outcome === "success",
+    failure: outcome === "failure",
+    always: true,
+    cancelled: false,
+  };
+  return all
+    .slice(all.findIndex((step) => step.id === "build") + 1)
+    .filter((step) => jobStarts(step.if ?? "true", ran, status))
+    .flatMap(gradleTasks);
+}
+
 describe("the Android check's caches", () => {
   const workflow = loadYamlFile(`.github/workflows/${FILE}`) as Workflow;
 
@@ -154,6 +178,24 @@ describe("the Android check's caches", () => {
     // reads beyond the build. A failed build keeps no Gradle cache, so nothing more is fetched after it.
     expect(jobs.flatMap((job) => fetchesJourneyInputs(job, "success"))).toEqual([true]);
     expect(jobs.flatMap((job) => fetchesJourneyInputs(job, "failure"))).toEqual([false]);
+  });
+
+  it("hold what the release bundle's build reads, which restores main's and writes none", () => {
+    // Run 50686190274's release bundle build restored main's cache and still asked Maven Central for the Compose group
+    // mapping that :app:produceReleaseComposeMapping resolves, and failed on its 429.
+    const [build] = runJobs("android.yml", {
+      github: { event_name: "workflow_dispatch", ref: "refs/heads/inf/a-change" },
+      inputs: { affected: true },
+    }).filter((job) => job.name.endsWith("· Build the release bundle (Linux)"));
+    if (!build) throw new Error("No Android request builds the release bundle.");
+    expect(writes(build)).not.toContain(true);
+    const released = steps(build).flatMap(gradleTasks);
+    expect(released).not.toEqual([]);
+    const [fill] = runJobs(FILE, { github: PUSH });
+    if (!fill) throw new Error("No fill job on a push to main.");
+    expect(tasksAfterBuild(fill, "success")).toEqual(expect.arrayContaining(released));
+    // A failed build keeps no Gradle cache, so the fill builds no release bundle after it.
+    expect(tasksAfterBuild(fill, "failure").filter((task) => released.includes(task))).toEqual([]);
   });
 
   it("keep nothing a fill whose build failed fetched", () => {

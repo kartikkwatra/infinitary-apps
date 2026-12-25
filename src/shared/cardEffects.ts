@@ -115,9 +115,8 @@ export const forgeSignInOnSchema = z.object({
  * `point.openSettings` names it (a project's id in Projects, a computer's in
  * Devices, a page in Secrets, `kept:<id>` in Automation, `inbox` in
  * Integrations), and `phone` asks Devices to make a phone's link on
- * arrival. `fromHome` says the act there is only on the first mate's own
- * computer, as Settings shows it: a computer that controls the first mate
- * keeps the card up and says where to choose it. Each is optional, so a
+ * arrival. `fromHome` keeps an act on the first mate's own
+ * computer until both ends support its Settings controls in a view. Each is optional, so a
  * view from before opens the target's section as it did. An agent's card
  * carries only `section` and `item`, and only a place the shared list names
  * (`src/shared/settingsPlaces.ts`): one row Settings lands on, its control

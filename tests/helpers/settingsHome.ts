@@ -38,6 +38,8 @@ export function fixture() {
   const ended: { task: string; receipt: EndedUseReceipt }[] = [];
   let confirmation: () => boolean | Promise<boolean> = () => true;
   let confirms = 0;
+  let changes = 0;
+  let toldOfCards = 0;
   let canConfirm = true;
   /** The administrator's `disableSecretsWithoutAsking`, as the home's policy reads it. */
   let alwaysOff = false;
@@ -102,7 +104,10 @@ export function fixture() {
       settled: (task, receipt) => {
         ended.push({ task, receipt });
       },
-      changed: () => {},
+      changed: () => {
+        changes += 1;
+        toldOfCards = cards.length;
+      },
       taskTitle: (task) => TASK_TITLES[task],
       now: () => now,
       alwaysOff: () => alwaysOff,
@@ -165,6 +170,10 @@ export function fixture() {
       return protectedOwner;
     },
     confirms: () => confirms,
+    /** How often the windows were told to read Secrets again. */
+    changes: () => changes,
+    /** How many cards had been drawn when the windows were last told. */
+    toldOfCards: () => toldOfCards,
     /** Whether the system can confirm the person at all, as `FreshAuthentication.available` answers. */
     canConfirm: (value: boolean) => {
       canConfirm = value;

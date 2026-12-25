@@ -1,5 +1,6 @@
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
 import type { RepoDelivery } from "./repos";
 import type { Rigor } from "./rigor";
 import type { RunChecks, TaskDeliveryView } from "./tasks";
@@ -98,24 +99,29 @@ export function mergeWordsFor(
 }
 
 /** The button the app puts beside a merge that keeps the task, in place of Discard (INF-2744). */
-export const MERGE_NOT_NOW_WORDS = "Not now";
+export const MERGE_NOT_NOW_SAID: Said = said("mergeButtonNotNow");
+export const MERGE_NOT_NOW_WORDS = englishOf(MERGE_NOT_NOW_SAID);
 
 /**
  * The button beside Merge on a Quick or Default pull request's merge card
  * (INF-562, the captain's own words for it): the click makes the task
  * Careful, so its built work is reviewed before a new merge card comes back.
  */
-export const REVIEW_CAREFULLY_WORDS = "Review carefully";
+export const REVIEW_CAREFULLY_SAID: Said = said("mergeButtonReviewCarefully");
+export const REVIEW_CAREFULLY_WORDS = englishOf(REVIEW_CAREFULLY_SAID);
 
 /**
  * The button beside it on failed checks (INF-1137 friction 6): the click is
  * the captain's own word that the failed checks do not hold this version,
  * so the app merges it now.
  */
-export const MERGE_ANYWAY_WORDS = "Merge anyway";
+export const MERGE_ANYWAY_SAID: Said = said("mergeButtonAnyway");
+export const MERGE_ANYWAY_WORDS = englishOf(MERGE_ANYWAY_SAID);
 
 /** The host's button on a card that merges past the branch rules (FI3-1571 piece 2). */
-export const SKIP_RULES_MERGE_WORDS = "Merge, skipping the rules";
+export function skipRulesMergeWords(): string {
+  return m.mergeButtonSkippingRules();
+}
 
 /**
  * The host's button in its place when that merge skips no rule, only failed
@@ -271,12 +277,21 @@ export function roundLinesWords(lines: {
     : written;
 }
 
+const RIGOR_SAID: Readonly<Record<Rigor, SaidPart>> = {
+  quick: saidPart("feedCareQuick"),
+  standard: saidPart("feedCareStandard"),
+  reviewed: saidPart("feedCareReviewed"),
+};
+
 /**
- * The word after the rigor level's name in a merge card's reference, shown
- * only when the level is not Default (INF-3709's plan, the captain's answer
- * 3; renamed from care in INF-3959): `Careful rigor`.
+ * The rigor level in a merge card's reference, shown only when the level is
+ * not Default (INF-3709's plan, the captain's answer 3; renamed from care in
+ * INF-3959): `Careful rigor`, one message, since a language may put the
+ * level's name after the word for rigor.
  */
-export const RIGOR_REFERENCE_WORD = "rigor";
+export function rigorReferenceSaid(rigor: Rigor): Said {
+  return said("settleCare", { care: RIGOR_SAID[rigor] });
+}
 
 /** An independent review's verdict, as a fact strip says it. */
 export const REVIEW_WORDS: Words<"pass" | "findings" | "blocked"> = {
@@ -353,6 +368,20 @@ export const VIEW_WORDS: Record<string, string> = {
   v_routing: "which model each task ran on",
   v_projects: "your projects",
   v_repos: "how each of your projects is set up",
+  // The captain's own words and choices, worded in the language the app
+  // speaks when the card is written, as `READ_WORDS`' own getters are.
+  get v_cards() {
+    return m.panelViewCards();
+  },
+  get v_card_answers() {
+    return m.panelViewCardAnswers();
+  },
+  get v_card_threads() {
+    return m.panelViewCardThreads();
+  },
+  get v_captain_messages() {
+    return m.panelViewCaptainMessages();
+  },
 };
 
 export function viewWords(view: string): string {

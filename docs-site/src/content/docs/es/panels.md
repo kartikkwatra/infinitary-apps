@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: Paneles
 description: Los paneles están a los lados izquierdo y derecho de la ventana y muestran tus tareas, la actividad de tu tripulación y cualquier otra cosa que pidas a tu primer oficial que construya.
 ---
@@ -143,6 +122,13 @@ Pasa las páginas y haz zoom en un PDF con las flechas y + o -, reproduce un vid
 El panel guarda su propia copia de cada archivo, hasta 2 GB, y suelta primero las más antiguas.
 Sus copias se van cuando quitas el panel.
 En tu iPhone o iPad, el archivo se abre en el visor de tu teléfono, como [los archivos de una tarjeta](/es/iphone-and-ipad/#open-a-cards-files).
+
+## Lo que un panel puede leer {#what-a-panel-can-read}
+
+Un panel lee solo lo que su tarjeta nombró cuando lo agregaste, como tus tareas o los tokens que usó cada tarea.
+Un panel también puede leer tus tarjetas y lo que elegiste en ellas, tus respuestas en las tarjetas, los hilos de tus tarjetas y tus mensajes a tu primer oficial.
+Su tarjeta nombra cada uno de estos antes de que elijas **Agregar**, y una versión más nueva que quiera uno vuelve a preguntar.
+Un panel nunca lee el texto completo de una tarjeta ni tus ajustes.
 
 ## Paneles de tus proyectos {#panels-from-your-projects}
 

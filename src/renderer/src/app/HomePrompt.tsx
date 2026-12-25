@@ -2,7 +2,7 @@ import { type DictationSettings, dictationKeyCap } from "@shared/dictation";
 import { type FirstRunView, isFirstRunHint } from "@shared/firstRun";
 import * as m from "@shared/i18n/messages.generated";
 import { hasNotTypingKeys } from "@shared/keyboard";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mainDestination } from "../attachments/destinations";
 import { useFileIntake } from "../attachments/useFileIntake";
 import { callOn, useCallStore } from "../call/callController";
@@ -137,9 +137,14 @@ const PromptRoom = memo(function PromptRoom() {
 
 /**
  * Prompt, window-centred (under the card's column side by side), painted
- * above the stage so it stays clickable.
+ * above the stage so it stays clickable. `focusHandled` is the last focus
+ * request answered, kept by the shell because Settings unmounts the prompt.
  */
-export const HomePrompt = memo(function HomePrompt() {
+export const HomePrompt = memo(function HomePrompt({
+  focusHandled,
+}: {
+  focusHandled: RefObject<number>;
+}) {
   const [focused, setFocused] = useState(false);
   const cardShift = useShellStore((s) => s.cardColumnShift);
   const inputText = useShellStore((s) => s.inputText);
@@ -220,7 +225,6 @@ export const HomePrompt = memo(function HomePrompt() {
     if (active && active !== document.body) return;
     inputRef.current?.focus({ preventScroll: true });
   }, []);
-  const focusHandled = useRef(0);
   useEffect(() => {
     // Each request is consumed exactly once, at the moment it fires: a
     // later view or recording change must not replay a stale focus steal
@@ -244,7 +248,7 @@ export const HomePrompt = memo(function HomePrompt() {
         input.setSelectionRange(focusCaret.at, focusCaret.at);
       }
     }
-  }, [focusRequest, focusCaret, focusYields, view, recording]);
+  }, [focusRequest, focusCaret, focusYields, focusHandled, view, recording]);
 
   // The input grows upward, never over the Firstmate's frame.
   const [windowHeight, setWindowHeight] = useState(() => window.innerHeight);
@@ -394,7 +398,7 @@ export const HomePrompt = memo(function HomePrompt() {
         }}
       >
         <ComposerNotice width={PROMPT_WIDTH} />
-        <CallNotice width={PROMPT_WIDTH} />
+        <CallNotice width={PROMPT_WIDTH} leavesFocusTo={() => inputRef.current} />
         <VoiceNotice width={PROMPT_WIDTH} />
         <DiagnosticsNotice width={PROMPT_WIDTH} />
         <WorkSetupNotice width={PROMPT_WIDTH} />

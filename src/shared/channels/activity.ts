@@ -8,6 +8,8 @@ import {
   automationRunSchema,
   automationSaveSchema,
   automationSpecSchema,
+  automationWatchPreviewOptionsSchema,
+  automationWatchPreviewSchema,
 } from "../automation";
 import { keptJobsViewSchema, keptJobViewSchema, keptRemoveResultSchema } from "../keptJobs";
 import {
@@ -81,6 +83,14 @@ export const activityChannels = {
     reach: "views",
     request: z.tuple([automationSpecSchema, automationPreviewOptionsSchema.optional()]),
     response: automationPreviewSchema,
+  },
+  // A watch's read made once from Setup's Preview, its first lines; it changes nothing.
+  "inf:automation:watch-preview": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([automationSpecSchema, automationWatchPreviewOptionsSchema.optional()]),
+    response: automationWatchPreviewSchema,
   },
   "inf:automation:save": {
     effect: "change",

@@ -242,6 +242,23 @@ describe("Subscriptions rowView: which login a Claude row uses", () => {
       "Max · alex@example.com · the Claude sign-in your terminal uses",
     );
   });
+
+  // INF-16373's approved plan, part email-once: a row says an account's email
+  // once. A Claude account is named by the email that signed in, so its second
+  // line leaves the email out; a renamed account still shows it there.
+  it("says the email once when the row's name is that email", () => {
+    const claude: AccountView = {
+      ...account,
+      label: "alex@example.com",
+      identity: "alex@example.com",
+      plan: "Max",
+      claudeLogin: "own-folder",
+    };
+    expect(rowView(claude, undefined, 0).sub).toBe("Max · signed in for Infinitary only");
+    expect(rowView({ ...claude, label: "Work" }, undefined, 0).sub).toBe(
+      "Max · alex@example.com · signed in for Infinitary only",
+    );
+  });
 });
 
 describe("Subscriptions rowView: Claude first-run", () => {

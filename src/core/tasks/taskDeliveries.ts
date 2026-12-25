@@ -7,14 +7,9 @@ import type {
   FirstmateAfterMergeStep,
   RaisedRequiredAction,
 } from "@shared/afterMerge";
-import {
-  type AllowanceOffer,
-  allowanceRowWords,
-  type CaptainAllowance,
-} from "@shared/captainAllowances";
+import type { AllowanceOffer, CaptainAllowance } from "@shared/captainAllowances";
 import type { ChangePresentationRecord, PresentationReceipt } from "@shared/changePresentation";
-import * as m from "@shared/i18n/messages.generated";
-import { englishOf, type Said } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import {
   checkYesCovers,
   type KeptValidationInput,
@@ -25,14 +20,15 @@ import { isForkReview } from "@shared/mergeReview";
 import { samePresentationDestination } from "@shared/presentationDestination";
 import {
   type CaptainAction,
-  captainActionResult,
+  captainActionDoneSaid,
   REQUIRED_ACTION_TEXT_FIELDS,
   type RequiredAction,
   type RequiredActionCorrection,
   type RequiredActionOffer,
   type RequiredActionText,
   requiredActionSchema,
-  stepWayBackWords,
+  type StepReceipt,
+  stepWayBackSaid,
 } from "@shared/requiredActions";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
@@ -50,7 +46,6 @@ import { zodRefusal } from "@shared/zodRefusal";
 import {
   branchStories,
   currentChange,
-  MERGE_RESET,
   type StoryRequest,
   storyKeptFor,
   storyLedgerOf,
@@ -82,6 +77,16 @@ import { TaskService } from "./taskService";
 import { type DeliveryObservation, keyOrId, type TaskWriter, withShapeKey } from "./taskWriter";
 
 export { captainMergeCard, clickedShownRevision };
+
+/** What a live-validation note records, by the word its English line has always used. */
+const VALIDATION_KIND: Record<KeptValidationInput["kind"], SaidPart> = {
+  plan: saidPart("recordNoteTaskValidationPlan"),
+  run: saidPart("recordNoteTaskValidationRun"),
+  review: saidPart("recordNoteTaskValidationReview"),
+  request: saidPart("recordNoteTaskValidationRequest"),
+  decision: saidPart("recordNoteTaskValidationDecision"),
+  "effect-state": saidPart("recordNoteTaskValidationEffectState"),
+};
 
 /** What a required-action correction did (`TaskService.delivery.reviseRequiredAction`). */
 export type RequiredActionRevision =
@@ -192,14 +197,21 @@ export class TaskDeliveries {
         ...new Set(permissions.flatMap((permission) => (permission.yes ? [permission.yes] : []))),
       ];
       const words = [...new Set(permissions.map(validationConsentWords).filter(Boolean))];
+      const kind = VALIDATION_KIND[input.kind];
+      const line = saidLine(
+        words.length
+          ? said("recordNoteTaskValidationConsent", { kind, consent: words.join("; ") })
+          : said("recordNoteTaskValidation", { kind }),
+      );
       this.writer.writeDeliveryRecords(
         id,
         { liveValidation },
         {
           kind: "note",
-          text: `Live validation: ${input.kind}${words.length ? ` · ${words.join("; ")}` : ""}`,
+          text: line.text,
           feed: false,
           data: {
+            said: line.said,
             validation: {
               kind: input.kind,
               scenarioRevision: liveValidation.scenarioRevision,
@@ -291,14 +303,15 @@ export class TaskDeliveries {
             },
           ]
         : kept;
+      const line = saidLine(said("recordNoteTaskValidationAnswered"));
       this.writer.writeDeliveryRecords(
         id,
         { liveValidation, ...(approved ? { captainAllowances } : {}) },
         {
           kind: "note",
-          text: "The captain answered a live-validation request",
+          text: line.text,
           feed: false,
-          data: { validationDecision: decision },
+          data: { validationDecision: decision, said: line.said },
         },
       );
       return approved !== undefined;
@@ -404,7 +417,7 @@ export class TaskDeliveries {
       ciStartedAt: undefined,
       ciFinishedAt: undefined,
       mainChecks: undefined,
-      ...MERGE_RESET,
+      handedToQueue: undefined,
     });
   }
 
@@ -784,6 +797,10 @@ export class TaskDeliveries {
         ...(record.delivery?.captainAllowances ?? []).filter((kept) => kept.card !== entry.card),
         entry,
       ];
+      // The English `allowanceRowWords` gives the row.
+      const line = saidLine(
+        said("recordNoteTaskYesGiven", { words: entry.words, covers: entry.covers }),
+      );
       this.writer.writeDeliveryRecords(
         id,
         { captainAllowances },
@@ -791,8 +808,8 @@ export class TaskDeliveries {
           kind: "note",
           actor: "captain",
           feed: true,
-          text: allowanceRowWords(entry),
-          data: { news: true },
+          text: line.text,
+          data: { news: true, said: line.said },
         },
       );
     })();
@@ -807,6 +824,7 @@ export class TaskDeliveries {
       taken = kept.find((entry) => entry.card === card);
       if (!taken) return;
       const rest = kept.filter((entry) => entry.card !== card);
+      const line = saidLine(said("recordNoteTaskYesTakenBack", { words: taken.words }));
       this.writer.writeDeliveryRecords(
         id,
         { captainAllowances: rest.length > 0 ? rest : undefined },
@@ -814,8 +832,8 @@ export class TaskDeliveries {
           kind: "note",
           actor: "firstmate",
           feed: true,
-          text: `You took back your yes: "${taken.words}"`,
-          data: { news: true, allowanceWithdrawn: taken },
+          text: line.text,
+          data: { news: true, allowanceWithdrawn: taken, said: line.said },
         },
       );
     })();
@@ -872,13 +890,16 @@ export class TaskDeliveries {
         delivery: this.writer.mergeDelivery(record, { cardRefusal }),
         updatedAt: at,
       });
+      const line = saidLine(
+        said("recordNoteTaskMergeCardRefused", { title: refusal.title, why: refusal.why }),
+      );
       this.writer.addEvent({
         taskId: id,
         at,
         actor: "host",
         kind: "note",
-        text: `merge card "${refusal.title}" refused: ${refusal.why}`,
-        data: { cardRefusal, news: false },
+        text: line.text,
+        data: { cardRefusal, news: false, said: line.said },
         feed: false,
       });
     });
@@ -1071,7 +1092,7 @@ export class TaskDeliveries {
         cardId: `card-fm-required-action-${id}`,
         presentedGeneration: prior?.presentedGeneration ?? 0,
         activatedAt: prior?.activatedAt ?? this.writer.now(),
-        // A re-filing leaves a Run in Terminal still out on the step (`dropTerminalRun`).
+        // A re-filing leaves an outstanding local or SSH run on the step (`dropTerminalRun`).
         ...(prior?.opened ? { opened: prior.opened } : {}),
       };
       this.writer.writeDeliveryRecords(id, { captainAction: state });
@@ -1093,13 +1114,16 @@ export class TaskDeliveries {
         this.tasks.graph.insertLink(prerequisite, id, "blocks", "host", this.writer.now(), true);
       }
       if (changed) this.fileStepWait(id, sourceId, action, atMerge);
+      const line = saidLine(
+        said("recordNoteTaskRequiredActionFrom", { key: source.key, title: action.title }),
+      );
       this.writer.addEvent({
         taskId: id,
         at: this.writer.now(),
         actor: "host",
         kind: "note",
-        text: `Required action from ${source.key}: ${action.title}`,
-        data: { source: sourceId, offer: offer.offerId },
+        text: line.text,
+        data: { source: sourceId, offer: offer.offerId, said: line.said },
         feed: false,
       });
     }
@@ -1355,12 +1379,19 @@ export class TaskDeliveries {
           goal: first.criterion,
           updatedAt: this.writer.now(),
         });
+      const line = saidLine(
+        said("recordNoteTaskRequiredActionCorrected", {
+          who: correction.label,
+          fields: changed.join(", "),
+          reason: correction.reason,
+        }),
+      );
       this.writer.addEvent({
         taskId: row.id,
         at: correction.at,
         actor: input.by.actor === "firstmate" ? "firstmate" : "crewmate",
         kind: "note",
-        text: `${correction.label} corrected the required action's ${changed.join(", ")}: ${correction.reason}`,
+        text: line.text,
         data: {
           source: sourceId,
           action: input.actionId,
@@ -1368,6 +1399,7 @@ export class TaskDeliveries {
           operationId: input.operationId,
           previous: correction.previous,
           ...(input.by.taskId ? { contributor: input.by.taskId } : {}),
+          said: line.said,
         },
         feed: false,
       });
@@ -1403,7 +1435,7 @@ export class TaskDeliveries {
   }
 
   /**
-   * "blocked" waits for work it needs; `opened` marks a Run in Terminal still out, and a
+   * "blocked" waits for work it needs; `opened` marks a local or SSH run still out, and a
    * deferral keeps it, since only the run's own result or loss ends it (`dropTerminalRun`).
    */
   deferCaptainAction(id: string, to?: Pick<CaptainAction, "state" | "opened">): void {
@@ -1416,17 +1448,21 @@ export class TaskDeliveries {
     // that nothing is set to (docs/required-actions.md, "A step's way back").
     // Every path a Not now takes reaches here, so only the first one notes it.
     if (!to && action.state !== "deferred") {
-      const back = stepWayBackWords(stepWayBack(this.tasks.graph, this.tasks.get(id)));
-      this.tasks.note(id, back ? m.taskNoteStepPutOff({ back }) : m.taskNoteStepPutOffNothing(), {
-        news: false,
-        feed: false,
-        actor: "host",
-      });
+      const back = stepWayBackSaid(stepWayBack(this.tasks.graph, this.tasks.get(id)));
+      this.tasks.note(
+        id,
+        back ? said("taskNoteStepPutOff", { back }) : said("taskNoteStepPutOffNothing"),
+        {
+          news: false,
+          feed: false,
+          actor: "host",
+        },
+      );
     }
   }
 
   /**
-   * A Run in Terminal was heard or lost: `opened` goes. Its start put the card away as
+   * A terminal or SSH run was heard or lost: `opened` goes. Its start put the card away as
    * deferred; an open step a wait holds now waits as blocked instead, so the sweep shows it
    * once its waits clear, whichever wait came during the run: work linked meanwhile marks
    * nothing blocked while the card is away (`holdRequiredAction`), unlike a tag or event wait.
@@ -1440,12 +1476,12 @@ export class TaskDeliveries {
     this.writer.writeDeliveryRecords(id, { captainAction: kept });
   }
 
-  /** Only the captain's button, a fresh typed observation or their terminal's exit 0 finish this. */
+  /** Only the captain's button, a fresh typed observation or their command's exit 0 finish this. */
   completeCaptainAction(
     id: string,
     generation: number,
     mode: "confirmed" | "checked" | "ran",
-    ran?: { runId: string; computer: string },
+    ran?: StepReceipt,
   ): boolean {
     return this.writer.write(() => {
       const action = this.tasks.get(id)?.delivery?.captainAction;
@@ -1462,7 +1498,7 @@ export class TaskDeliveries {
         status: "done",
         reason: "answered",
         actor: mode === "checked" ? "host" : "captain",
-        text: captainActionResult(next),
+        said: captainActionDoneSaid(state, next.ran),
         data: { generation, requirements: action.requirements, ...kept },
       });
       return true;

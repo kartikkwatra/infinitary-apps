@@ -506,7 +506,8 @@ describe("DecisionModels", () => {
   it("keeps the use and every answer of the call with the last native answer", async () => {
     const readings: Record<string, string> = {
       "clear-sentences": "fails",
-      "effect-stated": "passes",
+      oriented: "passes",
+      "next-step": "passes",
     };
     const service = new DecisionModels({
       settings: settingsPort(NATIVE_SETTINGS, { "card-reader": { on: true, agreed: 1 } }),
@@ -542,7 +543,8 @@ describe("DecisionModels", () => {
       use: "card-reader",
       answers: [
         { question: "clear-sentences", value: "fails" },
-        { question: "effect-stated", value: "passes" },
+        { question: "oriented", value: "passes" },
+        { question: "next-step", value: "passes" },
       ],
     });
   });

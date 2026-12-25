@@ -127,10 +127,10 @@
   "uiTaskFactsDifficulty": "Сложность",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
-    "one": "готово: {count}",
-    "few": "готово: {count}",
-    "many": "готово: {count}",
-    "other": "готово: {count}"
+    "one": "{count} готово",
+    "few": "{count} готово",
+    "many": "{count} готово",
+    "other": "{count} готово"
   },
   "uiTaskFactsFoldedMore": {
     "plural": "count",

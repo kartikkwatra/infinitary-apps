@@ -13,6 +13,7 @@ import type { MoveKey } from "../keyboard";
 import { offeredKeySchema } from "../keyboardOffer";
 import { KNOWLEDGE_ID_EXACT } from "../knowledge";
 import { FRAME_LINK_HREF_MAX } from "../linkify";
+import type { OnScreenKind } from "../privateDetails";
 import { TASK_KEY_EXACT } from "../taskKeys";
 import { mediatedFetchRequestSchema } from "./fetch";
 import type { ReadTransfer } from "./readTransfer";
@@ -166,6 +167,22 @@ export const FRAME_DRAFT_MAX = 500;
  * far past any card body, which the host caps well below it.
  */
 export const FRAME_COPY_TEXT_MAX = 1_048_576;
+/**
+ * The window's choice on personal details as a page hears it (`FRAME_PRIVATE_SCRIPT`, docs/private-details.md):
+ * whether to hide them, and what pointing at a bar or focusing a control holding one says, by kind.
+ */
+export type FramePrivacy = {
+  hide: boolean;
+  /** Moves each time the window's Esc hid every shown detail; the page hides its own shown details as it moves. */
+  hidden: number;
+  /** Whether a shown detail is drawn in the window or any page, so the page's Esc hides them while one is. */
+  shown: boolean;
+  words: { point: Record<OnScreenKind, string>; focus: Record<OnScreenKind, string> };
+};
+
+/** The attribute a document born hiding personal details carries (`FrameDocumentParts.private`, `FRAME_PRIVATE_SCRIPT`). */
+export const FRAME_PRIVATE_ATTRIBUTE = "data-inf-private";
+
 /**
  * Where a frame's document carries the words of the Copy button the bridge
  * draws on a block of text to take out (./frameCopyScript.ts), in its own
@@ -489,6 +506,7 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   z.object({
     fm: fmMarker,
     type: z.literal("draft"),
+    starter: z.enum(["folder", "firstmate"]).optional(),
     document: z.string(),
     text: z
       .string()
@@ -574,6 +592,15 @@ export const frameMessageSchema = z.discriminatedUnion("type", [
   }),
   /** A press began in the frame's own window. */
   z.object({ fm: fmMarker, type: z.literal("pressed"), document: z.string() }),
+  /** Whether the page draws a personal detail a press showed (`FRAME_PRIVATE_SCRIPT`). */
+  z.object({
+    fm: fmMarker,
+    type: z.literal("private-shown"),
+    document: z.string(),
+    shown: z.boolean(),
+  }),
+  /** The page's Esc hid the details a press showed there; the window hides every other shown one too. */
+  z.object({ fm: fmMarker, type: z.literal("private-hide"), document: z.string() }),
   z.object({ fm: fmMarker, type: z.literal("key"), document: z.string(), press: offeredKeySchema }),
   z.object({ fm: fmMarker, type: z.literal("typing"), document: z.string(), typing: z.boolean() }),
   /**
@@ -780,12 +807,19 @@ export type HostMessage =
    * Dark or Light, and with it the rule that lays the window's color theme over the document's color sheet
    * (docs/themes.md): the theme's tokens, or the base's own. A host that sends no rule leaves the sheet as it is.
    */
-  | { fm: typeof FRAME_BRIDGE_VERSION; type: "theme"; theme: "dark" | "light"; colors?: string }
+  | {
+      fm: typeof FRAME_BRIDGE_VERSION;
+      type: "theme";
+      theme: "dark" | "light";
+      colors?: string;
+      /** Whether the page hides personal details, and the words its bars say (`FRAME_PRIVATE_SCRIPT`). */
+      private?: FramePrivacy;
+    }
   /** The card is shown: a held page releases its scripts and animations. */
   | { fm: typeof FRAME_BRIDGE_VERSION; type: "activate" }
   /**
    * The card's shown size; `maximized` while the card is maximized, saying
-   * whether the host reads its body as prose or as a preview (`isPreviewBody`),
+   * whether the body lays out as prose or as a preview (`isPreviewBody`),
    * where the card stylesheet centers the body in the window (docs/renderer.md,
    * "Maximized cards").
    */

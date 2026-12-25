@@ -56,7 +56,7 @@ export const ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME = "antigravity-oauth-token-unif
 export const ANTIGRAVITY_UNIFIED_SESSION_FILE = "antigravity-unified-session";
 
 /** Every name agy may keep its own sign-in under, as a file, in `antigravity-cli`. */
-const AGY_OWN_TOKEN_FILE_NAMES = [
+export const AGY_OWN_TOKEN_FILE_NAMES = [
   ANTIGRAVITY_TOKEN_FILE_NAME,
   ANTIGRAVITY_UNIFIED_TOKEN_FILE_NAME,
 ] as const;

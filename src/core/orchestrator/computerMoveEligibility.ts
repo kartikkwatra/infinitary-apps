@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { dirname } from "node:path";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import { englishOf, said } from "@shared/i18n/said";
 import { offeringKey, parseOfferingKey } from "@shared/modelSlots";
@@ -13,8 +15,21 @@ import { spentWhereServed } from "../routing/spentAllowance";
 import type { TaskRecord } from "../storage/taskRecords";
 import { reviewOpen } from "../tasks/movingOffLine";
 import { TaskService } from "../tasks/taskService";
+import {
+  arrivingBranchTaken,
+  diskFreeBytes,
+  type LandingCheck,
+  type LandingRefusal,
+  type LandingRefusalKind,
+  spaceWords,
+  unreadTipCheck,
+  workNeedBytes,
+} from "../workspace/landingRehearsal";
+import { defaultTaskBranch } from "../workspace/taskBranches";
+import { checkedOutHead } from "./checkedOutHead";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { type MovePath, waitsFor } from "./moveCrossing";
 import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
 
@@ -27,8 +42,8 @@ export const ANSWER_BOUND = 15 * 60 * 1000;
 
 /**
  * A move to another computer holds its task's lane from the moment its work
- * starts crossing (`crossing`, set once the move's look decides it goes,
- * before the crossing's first wait) until it has moved, its new
+ * starts its rehearsal at the safe pause (`crossing`, set once the move's
+ * look finds nothing it waits for, before the rehearsal's read) until it has moved, its new
  * conversation opened there and its dependencies installed (`restartFrom`,
  * `preparing`, `reopenMovedTask`). A move still waiting for a safe pause
  * holds nothing: what it waits for, such as the task's own review, may
@@ -60,11 +75,19 @@ type EligibilityHost = {
   switchingModel(taskId: string): boolean;
 };
 
+/** `destinationRefusal`'s answer: a move refusal and its rehearsal kind. */
+export type DestinationRefusal = MoveRefusal & { kind: LandingRefusalKind };
+
 export class ComputerMoveEligibility {
   constructor(
     private readonly options: CrewSupervisorOptions,
     private readonly host: EligibilityHost,
   ) {}
+
+  /** The free disk space where this Mac's working copies go (`CrewSupervisorOptions.freeBytes`). */
+  private freeBytes(dir: string): number {
+    return (this.options.freeBytes ?? diskFreeBytes)(dir);
+  }
 
   /**
    * The computer a task runs on answers nothing for a move - out of reach,
@@ -161,6 +184,17 @@ export class ComputerMoveEligibility {
   /** The bulk view needs eligibility, not a refusal sentence for each row. */
   moveBlocker(record: TaskRecord, replacing = false): (() => string) | undefined {
     const handle = () => `${record.key || record.id} "${record.title}"`;
+    // Never started, its place is its Runs on, which the first mate can still change.
+    if (
+      record.kind === "work" &&
+      record.status === "open" &&
+      !record.placement &&
+      !record.branch &&
+      !record.sessionFile
+    )
+      // i18n-exempt: a refusal served to the first mate; the window offers no Move for a task that has not started
+      return () =>
+        `${handle()} has not started, so it starts where its Runs on says; change that with ${seatTool("update_task")} runs_on.`;
     if (record.kind !== "work" || record.status !== "active" || TaskService.isClosed(record))
       return () =>
         `${handle()} is ${describeStatus(record)}; only started work moves to another computer.`;
@@ -189,34 +223,57 @@ export class ComputerMoveEligibility {
     return undefined;
   }
 
-  async destinationRefusal(record: TaskRecord, to: string): Promise<MoveRefusal | undefined> {
+  /**
+   * Why a started task cannot move to `to`, read from what this Mac holds of
+   * that computer: whether it is in reach and on a build that takes moves,
+   * whether an account there serves the task's model with allowance left,
+   * and the facts a start reads of it. `fresh` asks that computer again for
+   * what it serves, as a move's rehearsal at the safe pause does.
+   */
+  async destinationRefusal(
+    record: TaskRecord,
+    to: string,
+    fresh = false,
+  ): Promise<DestinationRefusal | undefined> {
     const name = this.computerName(to);
     const repo = record.repoId ? this.options.repos.get(record.repoId) : undefined;
     // What a start reads of a computer: its system, chip and programs, and
     // its own sign-in where the project lives; a project kept here only
     // crosses in a bundle (docs/helper.md, "Moving a started task").
-    const eligible = () =>
-      this.options.automaticPlacement?.moveRefusal(
+    const eligible = async (): Promise<DestinationRefusal | undefined> => {
+      const refused = await this.options.automaticPlacement?.moveRefusal(
         record,
         repo,
         to === RUNS_ON_THIS_MAC ? null : to,
         name,
       );
+      return refused && { ...refused, kind: refused.unanswered ? "reach" : "placement" };
+    };
     if (to === RUNS_ON_THIS_MAC) return eligible();
     const machines = this.options.machines;
     if (!machines?.computers().includes(to))
       return {
+        kind: "reach",
         text: `No computer that runs work has that deviceId. Look with ${seatTool("app_state")}.`,
       };
-    if (machines.takesNewWork?.(to) === false) return { text: takesNoNewWorkWords(name) };
+    if (machines.takesNewWork?.(to) === false)
+      return { kind: "placement", text: takesNoNewWorkWords(name) };
     // Reach first: a computer out of reach has no version to read until it is back.
     if (machines.ready(to, record.id) !== true)
-      return { text: moveOutOfReach(name), unanswered: true };
+      return { kind: "reach", text: moveOutOfReach(name), unanswered: true };
     if (machines.takesMoves?.(to) !== true || !machines.moveIn)
-      return { text: `Infinitary on ${name} cannot take a started task yet. Update it first.` };
+      return {
+        kind: "build",
+        text: `Infinitary on ${name} cannot take a started task yet. Update it first.`,
+      };
     const model = this.modelOfTask(record);
     if (model) {
-      const pool = await machines.served(to, false, record.id).catch(() => undefined);
+      // A fresh read that gets no answer is no answer, never no account:
+      // the move it is for waits for one (docs/helper.md, "A move's rehearsal").
+      const pool = await machines.served(to, fresh, record.id).catch((caught: unknown) => {
+        if (fresh) throw caught;
+        return undefined;
+      });
       // An account a spent allowance holds binds no model there
       // (`AccountSelector.crewAccount`), so a model an account there lists
       // is read for a spent allowance, as routing reads it there, before
@@ -228,6 +285,7 @@ export class ComputerMoveEligibility {
       const spent = pool && listed ? spentWhereServed(pool, model, this.host.now()) : undefined;
       if (spent)
         return {
+          kind: "allowance",
           text: englishOf(
             spent.resetsAt !== undefined
               ? said("crewmateMoveSpentThere", {
@@ -246,10 +304,123 @@ export class ComputerMoveEligibility {
         : false;
       if (!serves)
         return {
+          kind: "account",
           text: `${name} has no signed-in account that serves ${this.host.modelName(model)}.`,
         };
     }
     return eligible();
+  }
+
+  /**
+   * A move's rehearsal (docs/helper.md, "A move's rehearsal"): the checks
+   * the landing runs on `to`, run before the computer the task leaves lets
+   * anything go and changing nothing on either computer. What this Mac
+   * holds of `to` is read again unless `fresh` is false (`destinationRefusal`); then `to`
+   * answers what making the task's working copy there would refuse - one
+   * order to a computer that runs work, or the same reading of this Mac's
+   * own disk and repository (`WorkspaceService.rehearseMovingWorktree`).
+   * A computer on a build that cannot answer refuses nothing more, as
+   * before. Throws when `to` did not answer the order.
+   */
+  async landingRefusal(
+    record: TaskRecord,
+    to: string,
+    from: string,
+    away?: { head: string },
+    fresh = true,
+  ): Promise<LandingRefusal | undefined> {
+    const known = await this.destinationRefusal(record, to, fresh);
+    if (known) return { kind: known.kind, text: known.text };
+    const branch = record.branch || defaultTaskBranch(record.id);
+    const repoDir = record.repoDir || undefined;
+    // A move to this Mac from a computer in reach reads no head: its landing replaces this
+    // Mac's branch with the arriving one (`arrivingBranchTaken`), so that branch is never
+    // read against the head. A move off a computer out of reach brings no branch, so its
+    // `away.head` is read against this Mac's branch.
+    const head =
+      away?.head ??
+      (to === RUNS_ON_THIS_MAC
+        ? undefined
+        : await checkedOutHead(this.options, record).catch(() => undefined));
+    const needBytes = await workNeedBytes(repoDir);
+    if (to !== RUNS_ON_THIS_MAC) {
+      // The move removes this copy before it lands (`ComputerMoves.runComputerMoveOperation`).
+      const left = record.shape?.away_copies?.findLast((entry) => entry.from === to);
+      const asked = this.options.machines?.rehearseMoveIn?.(to, record.id, {
+        repoId: record.repoId,
+        ...(head ? { head } : {}),
+        branch,
+        needBytes,
+        ...(left && left.kept?.removed === undefined ? { leftGoes: true } : {}),
+      });
+      return (await asked)?.refused;
+    }
+    return (await this.landingHereRefusal(record, { from, away, repoDir, branch, head, needBytes }))
+      .refused;
+  }
+
+  /** `landingRefusal` on this Mac: what the landing here would refuse, read without changing it. */
+  private async landingHereRefusal(
+    record: TaskRecord,
+    at: {
+      from: string;
+      away: { head: string } | undefined;
+      repoDir: string | undefined;
+      branch: string;
+      head: string | undefined;
+      needBytes: number;
+    },
+  ): Promise<LandingCheck> {
+    const model = this.modelOfTask(record);
+    const pick = model
+      ? await this.options.accounts?.pickForSpawn?.(record.id, model.provider, { model: model.id })
+      : undefined;
+    if (model && pick && !pick.accountId)
+      return {
+        refused: {
+          kind: "account",
+          text: englishOf(
+            said("crewmateMoveRefusedNoAccount", {
+              computer: HERE.This,
+              model: this.host.modelName(model),
+            }),
+          ),
+        },
+      };
+    if (!at.repoDir || !existsSync(at.repoDir))
+      return {
+        refused: {
+          kind: "repository",
+          text: englishOf(said("crewmateMoveRefusedNoRepository", { computer: HERE.This })),
+        },
+      };
+    const free = this.freeBytes(existingParent(this.options.paths.worktreesDir));
+    if (free < at.needBytes)
+      return { refused: { kind: "space", text: spaceWords(free, at.needBytes) } };
+    // Its branch arrives from the computer it leaves before its working copy is made here.
+    if (
+      at.from !== RUNS_ON_THIS_MAC &&
+      !at.away &&
+      (await arrivingBranchTaken(at.repoDir, record, at.branch))
+    )
+      return {
+        refused: {
+          kind: "branch",
+          text: englishOf(
+            said("crewmateMoveRefusedBranchTaken", { branch: at.branch, computer: HERE.this }),
+          ),
+        },
+      };
+    const read = await this.options.workspace.rehearseMovingWorktree(
+      record.id,
+      at.repoDir,
+      at.head,
+      at.branch,
+    );
+    if (read.refused) return { refused: read.refused };
+    if (read.unread)
+      return unreadTipCheck(at.repoDir, read.unread.branch, read.unread.tip, at.head);
+    return {};
   }
 
   modelOfTask(record: TaskRecord): { provider: string; id: string } | undefined {
@@ -270,18 +441,36 @@ export class ComputerMoveEligibility {
     return record ? this.lastingBlockers(record) : [];
   }
 
-  /** The safe pause's blockers that outlast the crewmate's turn: its merge, its page and its review. */
-  private lastingBlockers(record: TaskRecord): string[] {
+  /**
+   * The safe pause's blockers that outlast the crewmate's turn: its merge,
+   * its page and its review. Off a computer out of reach, the page and the
+   * review stay behind with it, as the crossing map says of the page.
+   */
+  private lastingBlockers(record: TaskRecord, path: MovePath = this.pathOf(record)): string[] {
     const blockers: string[] = [];
     if (record.pendingSettle) blockers.push(MERGE_SETTLES);
     // A live page, or one in the captain's hands, never moves or closes under the captain.
+    const page = waitsFor("browserPage", path);
     if (
-      this.options.browsers?.fact(record.id)?.state === "open" ||
-      this.options.browsers?.withCaptain(record.id) === true
+      page &&
+      (this.options.browsers?.fact(record.id)?.state === "open" ||
+        this.options.browsers?.withCaptain(record.id) === true)
     )
-      blockers.push("its browser is closed");
-    if (reviewOpen(this.options.tasks, record.id)) blockers.push(...this.reviewWaits(record.id));
+      blockers.push(page);
+    if (path !== "away" && reviewOpen(this.options.tasks, record.id))
+      blockers.push(...this.reviewWaits(record.id));
     return blockers;
+  }
+
+  /**
+   * How the task leaves the computer it runs on, for the crossing map: off
+   * one out of reach only while a move asked that way still finds it so.
+   */
+  pathOf(record: TaskRecord): MovePath {
+    const move = record.shape?.computer_move;
+    const from = move?.from ?? this.computerOf(record);
+    if (move?.away && this.isAway(from, record.id)) return "away";
+    return from === RUNS_ON_THIS_MAC ? "home" : "computer";
   }
 
   /**
@@ -314,38 +503,37 @@ export class ComputerMoveEligibility {
     const record = this.options.tasks.get(taskId);
     if (!record) return [];
     const move = record.shape?.computer_move;
-    // Off a computer out of reach, nothing there can be waited for: its
-    // turn, its commands, its page and its review stay behind with it.
-    if (move?.away && this.isAway(move.from, taskId)) {
-      const blockers = record.pendingSettle ? [MERGE_SETTLES] : [];
-      if (
-        move.to !== RUNS_ON_THIS_MAC &&
-        (this.host.beingUpdated(move.to) || this.options.machines?.ready(move.to, taskId) !== true)
-      )
-        blockers.push(`${this.computerName(move.to)} is in reach`);
-      return blockers;
-    }
+    // What the move waits for of the task's own stores is the crossing map's;
+    // off a computer out of reach nothing there can be waited for, so its
+    // turn, its commands and its page stay behind with it.
+    const path = this.pathOf(record);
+    const away = path === "away";
     const runtime = this.host.runtime(taskId);
     const blockers: string[] = [];
     // Its heavy runs there leave that computer's line only once it answered (`SourceConfirmations`).
-    if (move?.unconfirmed)
+    if (!away && move?.unconfirmed)
       blockers.push(
         englishOf(said("crewmateMoveSourceConfirms", { computer: this.computerName(move.from) })),
       );
-    if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
-      blockers.push("its crewmate's current turn ends");
+    const turn = waitsFor("crewTurn", path);
+    if (turn && runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
+      blockers.push(turn);
     // A switch to another model goes first at a turn's end, in place; the
     // move to another computer waits for the pause after it.
-    if (record.shape?.model_switch || this.host.switchingModel(taskId))
-      blockers.push("its switch to another model ends");
+    const modelSwitch = waitsFor("modelSwitch", path);
+    if (modelSwitch && (record.shape?.model_switch || this.host.switchingModel(taskId)))
+      blockers.push(modelSwitch);
+    const commands = waitsFor("runningCommands", path);
     if (
-      this.options.hasRunningJobs?.(taskId) === true ||
-      this.host.clientJobStart(taskId) !== undefined ||
-      this.host.clientTaskCount(taskId) > 0
+      commands &&
+      (this.options.hasRunningJobs?.(taskId) === true ||
+        this.host.clientJobStart(taskId) !== undefined ||
+        this.host.clientTaskCount(taskId) > 0)
     )
-      blockers.push("the commands it started finish");
-    blockers.push(...this.lastingBlockers(record));
-    for (const id of move ? [move.from, move.to] : []) {
+      blockers.push(commands);
+    blockers.push(...this.lastingBlockers(record, path));
+    // Off a computer out of reach only the destination is waited for.
+    for (const id of move ? (away ? [move.to] : [move.from, move.to]) : []) {
       if (id === RUNS_ON_THIS_MAC) continue;
       if (this.host.beingUpdated(id) || this.options.machines?.ready(id, taskId) !== true)
         blockers.push(`${this.computerName(id)} is in reach`);
@@ -359,3 +547,10 @@ const MERGE_SETTLES = "its merge is settled";
 
 /** The pause blocker an open review names while it still reads the change. */
 const REVIEW_FINISHES = "its independent review finishes";
+
+/** `dir`, or its nearest folder that exists, whose disk a working copy there goes on. */
+function existingParent(dir: string): string {
+  let at = dir;
+  while (!existsSync(at) && dirname(at) !== at) at = dirname(at);
+  return at;
+}

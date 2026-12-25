@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { HEARTBEAT_RULE_ID, HEARTBEAT_WAKE } from "@shared/heartbeat";
 import * as m from "@shared/i18n/messages.generated";
 import {
   type EffectivePolicy,
@@ -22,6 +23,7 @@ import {
   PolicyLocked,
   type PolicyLocks,
 } from "@shared/managedPolicy";
+import { type RunbookRule, runbookRuleId } from "@shared/runbookRules";
 import { runbookName } from "@shared/runbookWords";
 import {
   crewSectionsOf,
@@ -42,9 +44,10 @@ import { renderAppToolMentions } from "../axi/appToolWords";
 import type { ProjectRunbooks } from "../projectFiles/projectRunbooks";
 import { skillFolders } from "../session/projectResources";
 import type { SettingsStore } from "../storage/settingsStore";
+import { readRunbookPiece, runbookFiles } from "./browse";
 import { type CardSectionDefinition, readCardSections } from "./cardSections";
 import { type ReaderOfferDefinition, readReaderOffers } from "./readerOffers";
-import { checkRunbookFiles } from "./runbookFiles";
+import { checkRunbookFiles, runbookRulesOf } from "./runbookFiles";
 
 /**
  * How the runbook guide index opens. It names the read the first mate's
@@ -91,6 +94,8 @@ type Entry = {
   manifest: RunbookManifest;
   dir: string;
   source: "builtin" | "installed" | "personal";
+  /** The rules its `rules` folder brings: a built-in's or a personal runbook's alone. */
+  rules?: RunbookRule[];
 };
 
 /**
@@ -111,7 +116,7 @@ export type ProjectRunbookSource = Pick<
   "serving" | "views" | "set" | "folderOf" | "subscribe" | "projectOf"
 >;
 const entryName = ({ manifest, source }: Entry): string =>
-  runbookName({ id: manifest.id, name: manifest.name, description: manifest.description, source });
+  runbookName({ id: manifest.id, name: manifest.name, source });
 /** The list field naming the runbook a policy lock keeps in this built-in's place, if any. */
 const replacedBy = (replaced: Map<string, Entry>, id: string): { policyReplacedBy?: string } => {
   const entry = replaced.get(id);
@@ -136,6 +141,7 @@ export const BUILTIN_RUNBOOK_ORDER = [
   "pull-comments",
   "outside-work-items",
   "heartbeat",
+  "self-improvement",
   "computer-cleanup",
   "bring-secrets",
   "from-firstmate",
@@ -243,7 +249,7 @@ export class Runbooks {
         // A built-in's sections are checked once here: a bad one fails every test that starts the app.
         readCardSections(dir, manifest);
         readReaderOffers(dir, manifest);
-        return { manifest, dir, source: "builtin" as const };
+        return { manifest, dir, source: "builtin" as const, rules: runbookRulesOf(dir, zone()) };
       });
     const order = new Map<string, number>(BUILTIN_RUNBOOK_ORDER.map((id, index) => [id, index]));
     for (const { manifest } of this.bundled) {
@@ -337,6 +343,12 @@ export class Runbooks {
     if (!architecture) return undefined;
     return readFile(join(architecture.dir, MAP_PART_FILE), "utf8").catch(() => undefined);
   }
+  /** Stops watching the personal folder, so a reader that is done holds no watch open. */
+  close(): void {
+    this.personalWatch?.watcher.close();
+    this.personalWatch = undefined;
+    this.scanned = undefined;
+  }
   /** Reads the added and personal folders again at the next read, as after an added runbook's files are replaced. */
   reread(): void {
     this.scanned = undefined;
@@ -403,13 +415,22 @@ export class Runbooks {
     ];
     for (const { dir, source } of folders) {
       try {
-        const manifest = checkRunbookFiles(dir);
+        const { rules, ...manifest } = checkRunbookFiles(
+          dir,
+          undefined,
+          source === "personal" ? { rulesZone: zone() } : {},
+        );
         // An added runbook is its record's, whose folder bears its id: files
         // changed to name another never borrow that one's grants or data.
         if (source === "installed" && manifest.id !== basename(dir))
           throw new Error("This runbook's files now name another runbook. Add it again.");
         if (entries.some((entry) => entry.manifest.id === manifest.id)) continue;
-        entries.push({ manifest, dir, source });
+        entries.push({
+          manifest,
+          dir,
+          source,
+          ...(rules ? { rules } : {}),
+        });
       } catch (error) {
         unreadable.push({
           id: `unreadable:${dir}`,
@@ -435,6 +456,23 @@ export class Runbooks {
   private get keptEntries(): Entry[] {
     return this.scan(true).entries;
   }
+  private folderToRead(id?: string): string {
+    const root =
+      id === undefined
+        ? this.personalRoot
+        : this.bundled.find((entry) => entry.manifest.id === id)?.dir;
+    if (!root) throw new Error("Choose a built-in runbook or your runbooks folder.");
+    return root;
+  }
+  async files(id?: string): Promise<string[]> {
+    const root = this.folderToRead(id);
+    // Unlike Open folder here, a read from another computer creates nothing.
+    if (id === undefined && !existsSync(root)) return [];
+    return runbookFiles(root);
+  }
+  readFile(id: string | undefined, file: string, offset: number) {
+    return readRunbookPiece(this.folderToRead(id), file, offset);
+  }
   /** Only the local host opens folders; a paired view cannot turn a home path into a local one. */
   personalFolder(): string {
     if (!this.personalRoot) throw new Error("The personal workspace is not available.");
@@ -445,11 +483,10 @@ export class Runbooks {
   }
   /** View immutable built-ins without exposing the signed bundle to an editor. */
   view(id: string, temporaryRoot: string): string {
-    const source = this.bundled.find((entry) => entry.manifest.id === id);
-    if (!source) throw new Error("Choose a built-in runbook to view.");
+    const source = this.folderToRead(id);
     const parent = mkdtempSync(join(temporaryRoot, "infinitary-runbook-"));
     chmodSync(parent, 0o700);
-    const dir = join(parent, source.manifest.id);
+    const dir = join(parent, id);
     const copy = (from: string, to: string) => {
       const stat = lstatSync(from);
       if (stat.isSymbolicLink()) throw new Error("A built-in runbook must contain plain files.");
@@ -462,7 +499,7 @@ export class Runbooks {
       } else throw new Error("A built-in runbook must contain plain files.");
     };
     try {
-      copy(source.dir, dir);
+      copy(source, dir);
       return dir;
     } catch (error) {
       const writable = (path: string) => {
@@ -523,7 +560,7 @@ export class Runbooks {
     try {
       cpSync(source.dir, dir, { recursive: true });
       writeFileSync(join(dir, "runbook.json"), `${JSON.stringify(manifest, null, 2)}\n`);
-      checkRunbookFiles(dir);
+      checkRunbookFiles(dir, undefined, { rulesZone: zone() });
       this.settings.setRunbookStates({ ...this.settings.getRunbookStates(), [copyId]: false });
     } catch (error) {
       rmSync(dir, { recursive: true, force: true });
@@ -960,6 +997,43 @@ export class Runbooks {
     };
   }
   /**
+   * The runbooks that may keep automations and the rules they bring
+   * (docs/automation.md, "Rules a runbook brings"): each built-in or
+   * personal runbook that serves, by the id it serves under - the built-in
+   * a copy replaces, or its own - and each rule its folder brings. A copy of
+   * Heartbeat made before runbooks brought rules names the `heartbeat` wake
+   * and holds no rule file for it, so it brings the built-in's rule. When
+   * two that serve under one id both bring a key, the first in list order
+   * gives it. Answered from the last walk, since every tick asks.
+   */
+  rules(): {
+    serving: Map<string, { name: string; builtin: boolean }>;
+    rules: { id: string; runbook: string; rule: RunbookRule }[];
+  } {
+    const serving = new Map<string, { name: string; builtin: boolean }>();
+    const rules = new Map<string, { id: string; runbook: string; rule: RunbookRule }>();
+    const heartbeat = this.bundled.find(({ manifest }) => manifest.id === HEARTBEAT_RULE_ID);
+    for (const entry of this.enabled(true)) {
+      if (entry.source !== "builtin" && entry.source !== "personal") continue;
+      const lineage = entry.manifest.replaces ?? entry.manifest.id;
+      if (!serving.has(lineage))
+        serving.set(lineage, { name: entry.manifest.name, builtin: entry.source === "builtin" });
+      const own = entry.rules ?? [];
+      const older =
+        entry.source === "personal" &&
+        lineage === HEARTBEAT_RULE_ID &&
+        entry.manifest.wakes?.includes(HEARTBEAT_WAKE) &&
+        !own.some((rule) => rule.key === HEARTBEAT_RULE_ID)
+          ? (heartbeat?.rules ?? []).filter((rule) => rule.key === HEARTBEAT_RULE_ID)
+          : [];
+      for (const rule of [...own, ...older]) {
+        const id = runbookRuleId(lineage, rule.key);
+        if (!rules.has(id)) rules.set(id, { id, runbook: lineage, rule });
+      }
+    }
+    return { serving, rules: [...rules.values()] };
+  }
+  /**
    * Every host wake an enabled runbook asks for (docs/runbooks.md,
    * "Built-ins"): the host reads only what one asks, and never which one.
    * Answered from the last walk, since it is asked on every pull request read.
@@ -1082,6 +1156,11 @@ export function offerInUse(offer: RunbookOffer, projects: string[]): string {
       ? projects[0]
       : `${projects.slice(0, -1).join(", ")} and ${projects[projects.length - 1]}`;
   return `${names} still ${projects.length === 1 ? "uses" : "use"} ${OFFER_NAMES[offer]}. Choose another way for changes to go in Settings, under Projects, then turn this runbook off.`;
+}
+
+/** The zone of the computer that reads a rule file, which a daily or weekly rule naming none takes. */
+function zone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 /** A runbook panel's title as its manifest names it, or its folder's name. */

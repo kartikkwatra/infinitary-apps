@@ -1,7 +1,12 @@
 import { settingFrom } from "@shared/envSettings";
 import { isAlphaVersion } from "@shared/semver";
 import { estimateTokens } from "../routing/capability";
-import { firstSentence, type JsonSchema, verbCallTemplate } from "./appToolCommands";
+import {
+  firstSentence,
+  type JsonSchema,
+  type TemplateDrop,
+  verbCallTemplate,
+} from "./appToolCommands";
 import {
   APP_TOOL_COMMANDS,
   type AppToolVerbDef,
@@ -27,8 +32,15 @@ import type { AppToolWordsMode } from "./appToolWords";
  * tool budget (INF-15568); Pi crewmates passed four of the six bars on a day
  * of alpha work and missed refused reports and cards and input per build
  * call, neither from the commands themselves, and the captain chose release
- * (INF-15109, `release`). The first mate stays off in release builds by the
- * captain's seat answer (INF-9709, `first-mate-stays`).
+ * (INF-15109, `release`). Release builds serve commands to a Claude first
+ * mate: it passed the first mate evaluation, which runs the same cases on
+ * tools and on commands, and the captain chose to switch it although 3.0% of
+ * its command lines on a day of alpha work were refused and retried
+ * (INF-15553, `switch-now`). A Pi first mate stays on tools in release
+ * builds: on commands it failed two sign-off cases of that evaluation, each
+ * opening with a card reply that named no title (INF-16278). Antigravity
+ * seats no first mate (docs/antigravity-client.md), so its first mate row is
+ * never read.
  */
 
 /** The runtimes a crewmate or the first mate runs on, each with its own switch. */
@@ -48,7 +60,7 @@ export const APP_TOOL_COMMANDS_SWITCH: Readonly<Record<AppToolSeat, AppToolSwitc
     antigravity: { alpha: true, release: true },
   },
   firstmate: {
-    claude: { alpha: true, release: false },
+    claude: { alpha: true, release: true },
     pi: { alpha: true, release: false },
     antigravity: { alpha: true, release: false },
   },
@@ -105,6 +117,36 @@ export function splitAppCommands<T extends { name: string }>(
   return { commands, kept };
 }
 
+/**
+ * Bridged tools served only as commands: a session on tools holds them in its
+ * shell alone, never as typed tools (`sql`, docs/ui-plugins.md, "Agents'
+ * queries"), following the standing aim of one set of app commands rather than
+ * a second typed path.
+ */
+export const COMMAND_ONLY_TOOLS: ReadonlySet<string> = new Set(["sql"]);
+
+/** The tools a session served its tools as tools holds: all but the command-only ones. */
+export function servedAsTools<T extends { name: string }>(tools: readonly T[]): T[] {
+  return tools.filter((tool) => !COMMAND_ONLY_TOOLS.has(tool.name));
+}
+
+/** The command-only tools among `tools`, which a session on tools holds in its shell. */
+export function commandOnlyTools<T extends { name: string }>(tools: readonly T[]): T[] {
+  return tools.filter((tool) => COMMAND_ONLY_TOOLS.has(tool.name));
+}
+
+/** What a session on tools is told of the command-only tools its shell holds. */
+export function commandOnlyNote(held: readonly HeldAppTool[]): string | undefined {
+  const lines = appCommandLines(held, true);
+  if (lines.length === 0) return undefined;
+  // i18n-exempt: served to the crew in English
+  return [
+    "Beside your tools, these app commands for this task are in your shell alone:",
+    ...lines,
+    APP_COMMANDS_HELP_LINE,
+  ].join("\n");
+}
+
 /** A bridged tool the session holds, with the schema its call template is read from. */
 export type HeldAppTool = {
   readonly name: string;
@@ -144,7 +186,11 @@ export const CLAUDE_TASK_COMMAND_DESCRIPTION_LINE =
  * template, as a tools session reads it; every other verb's help carries the
  * rest, so the prompt carries none of it.
  */
-export function appCommandLines(held: readonly HeldAppTool[], files = true): string[] {
+export function appCommandLines(
+  held: readonly HeldAppTool[],
+  files = true,
+  dropped?: TemplateDrop[],
+): string[] {
   const byName = new Map(held.map((tool) => [tool.name, tool]));
   return APP_TOOL_COMMANDS.flatMap((def) => {
     const entries: readonly AppToolVerbDef[] = def.verbs;
@@ -158,7 +204,7 @@ export function appCommandLines(held: readonly HeldAppTool[], files = true): str
       verbs.map(({ entry }) => entry.verb),
     );
     const templates = verbs.map(({ entry, tool }) => {
-      const template = `  - \`${verbCallTemplate(def.command, entry.verb, tool.parameters as JsonSchema, entry.shows, entry.showsWhenNeeded, files)}\``;
+      const template = `  - \`${verbCallTemplate(def.command, entry.verb, tool.parameters as JsonSchema, entry.shows, entry.showsWhenNeeded, files, dropped)}\``;
       const under = [
         ...(entry.describedWhole ? [tool.description] : []),
         ...(entry.rulesUnder ?? []).flatMap((rule) => ruleSentence(tool, rule) ?? []),

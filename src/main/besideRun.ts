@@ -109,7 +109,8 @@ function sameRun(a: JoinedRun, b: JoinedRun): boolean {
  * end. The Linux unit restarts on a failure and never after a code it keeps
  * stopped (`BOOT_UNIT_KEEPS_STOPPED`): a settings file to fix, or a folder
  * this version refuses; a Mac's entry and agent restart every failed exit,
- * those included. None restarts a clean stop, and Windows' task restarts
+ * those included, though a run the agent started ends those with 0
+ * (`agentRunExit`). None restarts a clean stop, and Windows' task restarts
  * nothing: Task Scheduler starts it only at sign-in and when asked.
  */
 export function entryRestarts(entry: StartEntry, end: CommandEnd): boolean {

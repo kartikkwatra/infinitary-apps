@@ -7,6 +7,10 @@
     "many": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios.",
     "other": "{count} tareas de {project} ahora se hacen en local, sin solicitud de incorporación de cambios."
   },
+  "projectsFolderHoldsSignIns": "{path} contiene inicios de sesión o claves propios de la app, que nunca se copian: indica una carpeta que no los contenga.",
+  "projectsFolderIsFile": "{path} es un archivo, no una carpeta: indica la carpeta del proyecto.",
+  "projectsFolderNotBundled": "No se pudo empaquetar {path}: {reason}.",
+  "projectsForgeAccountUpdate": "{name} debe actualizarse antes de poder trabajar en un proyecto que usa una de varias cuentas en el sitio que aloja su código.",
   "projectsHost": "el sitio que aloja el proyecto",
   "projectsMoveAfterNew": "Un proyecto propio ({key})",
   "projectsMoveAfterRevive": "De nuevo su propio proyecto ({key})",
@@ -106,6 +110,9 @@
   "projectsSetupDeliveryDirectPr": "Solicitudes de incorporación de cambios",
   "projectsSetupDeliveryLocalOnly": "Fusión local",
   "projectsSetupDeliveryQueuePr": "Solicitudes de incorporación de cambios por lotes",
+  "projectsSetupFolderElsewhere": "Al agregarlo se copia la carpeta de {computer} a tu carpeta de proyectos: cada rama y cada tag, y los archivos cambiados desde la última confirmación. Los archivos que git ignora, como .env, se quedan allí. La carpeta en {computer} se queda como está y no recibe nada del trabajo de la tripulación.",
+  "projectsSetupFolderElsewherePlain": "Al agregarlo se copia la carpeta de {computer} a tu carpeta de proyectos, con sus archivos como primer commit de la copia. Solo los archivos que nombra su .gitignore se quedan allí. La carpeta en {computer} queda como está y no recibe nada del trabajo de la tripulación.",
+  "projectsSetupFolderOrigin": "Su origin, {address}, es una carpeta en {computer}, así que la copia lo conserva como el remoto {remote} y empieza con Fusión local.",
   "projectsSetupLeftFolder": "Su carpeta sigue en tu carpeta de proyectos, así que al agregarlo se vincula esa carpeta en lugar de clonar el proyecto otra vez.",
   "projectsSetupPanels": {
     "plural": "count",

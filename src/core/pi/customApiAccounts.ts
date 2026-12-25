@@ -757,6 +757,21 @@ export class CustomApiAccountOwner {
     return baseUrl === OPENAI_API_URL && Boolean(key) && !tokenCommand;
   }
 
+  /**
+   * Why a connection to OpenAI's own host reaches no live voice, or nothing
+   * when it reaches them or points at another host.
+   */
+  openAiVoiceMiss(accountId: string): OpenAiVoiceMiss | undefined {
+    const live = this.live.get(accountId);
+    if (!live || live.closed || this.openAiVoices(accountId)) return undefined;
+    const { baseUrl, key, tokenCommand } = live.stored.input;
+    if (!onOpenAiHost(baseUrl)) return undefined;
+    if (baseUrl !== OPENAI_API_URL) return "custom-address";
+    if (tokenCommand) return "key-command";
+    if (!key) return "no-key";
+    return live.enabled ? undefined : "paused";
+  }
+
   /** Opens a live voice connection with this connection's own key, which never leaves this owner. */
   async openAiVoiceSocket(accountId: string, voice: OpenAiVoice): Promise<WebSocket> {
     const live = this.requireLive(accountId);
@@ -1304,6 +1319,22 @@ function capabilitiesOf(
     throw new CustomApiError("incompatible");
   return snapshot;
 }
+/**
+ * Why a connection to OpenAI's host reaches no live voice (`LiveVoiceLock`),
+ * nearest first: one only turned off is one switch from the voices.
+ */
+export const OPENAI_VOICE_MISSES = ["paused", "no-key", "key-command", "custom-address"] as const;
+export type OpenAiVoiceMiss = (typeof OPENAI_VOICE_MISSES)[number];
+
+/** Whether an address is on OpenAI's own API host, whatever its path. */
+function onOpenAiHost(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).host === new URL(OPENAI_API_URL).host;
+  } catch {
+    return false;
+  }
+}
+
 function held(live: Live): boolean {
   return live.followed === "changed" || live.followed === "missing";
 }

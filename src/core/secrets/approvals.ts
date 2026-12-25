@@ -194,8 +194,15 @@ export const ROWS_DECISION_USE = [
  */
 export const ROWS_DECISION_TASK = `${ROWS_DECISION_FORMAT}:allow-task`;
 
-/** What one rows decision allows: each use once, or each use and its task's allowance. */
-export type RowsDecisionKind = "once" | "task";
+export const ROWS_DECISION_ALWAYS = `${ROWS_DECISION_FORMAT}:allow-always`;
+export const ROWS_DECISION_SHORT = `${ROWS_DECISION_FORMAT}:allow-short`;
+export type RowsDecisionKind = "once" | "task" | "always" | "short";
+const decisionLines: Record<RowsDecisionKind, string> = {
+  once: DECISION_ALLOW,
+  task: DECISION_ALLOW_TASK,
+  always: "decision:allow-always",
+  short: "decision:allow-short",
+};
 
 export type RowsDecisionFields = Pick<DecisionFields, (typeof ROWS_DECISION_HEAD)[number]> & {
   uses: readonly Pick<DecisionFields, (typeof ROWS_DECISION_USE)[number]>[];
@@ -206,8 +213,7 @@ export type RowsDecisionFields = Pick<DecisionFields, (typeof ROWS_DECISION_HEAD
 /**
  * The exact bytes a device signs for several uses at once: the format line,
  * the head's lines, a `uses:` line with their count, each use's four lines in
- * the signed order, then `decision:allow`, or `decision:allow-task` for a
- * task's allowance. The count and the fixed group of lines keep one list
+ * the signed order, then the signed decision line for that scope. The count and the fixed group of lines keep one list
  * from reading as another.
  */
 export function rowsDecisionMessage(fields: RowsDecisionFields): string {
@@ -218,7 +224,7 @@ export function rowsDecisionMessage(fields: RowsDecisionFields): string {
     ...fields.uses.flatMap((use) =>
       ROWS_DECISION_USE.map((binding) => `${binding}:${use[binding]}`),
     ),
-    fields.kind === "task" ? DECISION_ALLOW_TASK : DECISION_ALLOW,
+    decisionLines[fields.kind ?? "once"],
   ].join("\n");
 }
 
@@ -418,8 +424,7 @@ export class RemoteApprovals {
    * `fields.uses` in their order, each with its kept, unspent, unexpired
    * nonce and its expiry, under the last line of the decision's kind. Then
    * every nonce is spent at once and each use gets its own proof, which
-   * `spend` (Only this time) or `spendTask` (Allow for this task), as the
-   * kind signed, passes once for that use and digest before its challenge's
+   * `spendKind` passes only as the signed kind, once for that use and digest before its challenge's
    * expiry; otherwise no nonce is spent and no proof
    * is made. Nothing here awaits, so no other decision runs between the
    * check and the spend.
@@ -503,7 +508,18 @@ export class RemoteApprovals {
     return this.spendKind(proof, request, digest, "task");
   }
 
-  private spendKind(
+  /** The authority writer may save only after every use spent its own proof. */
+  launchedAlways(proofs: readonly object[]): boolean {
+    return (
+      proofs.length > 0 &&
+      proofs.every((proof) => {
+        const row = this.rowProofs.get(proof);
+        return row?.kind === "always" && row.used && this.now() < row.expires;
+      })
+    );
+  }
+
+  spendKind(
     proof: unknown,
     request: string,
     digest: string,

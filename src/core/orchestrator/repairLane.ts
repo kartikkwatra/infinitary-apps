@@ -9,7 +9,8 @@ import type { WakeFacts } from "./wakes";
  * conversation while its approval waits (`restBuilder`); from then a host
  * row that asks for work opens a fresh conversation on the same task, routed
  * as a grounded fix, instead of the builder's own. Each conversation keeps
- * the level it opened at, so a reopen asks for it again, and the captain's
+ * the level it opened at, so a reopen asks for it again unless the task's
+ * own effort was named after it started (`reopenedOn`), and the captain's
  * words bring the builder back at its own.
  *
  * Kept on the task's running-work row (`TaskExecution.conversations`); a task
@@ -102,7 +103,8 @@ export function laneOnSend(lane: ConversationLane, sender: Sender): Conversation
 /**
  * The rows that answer what a conversation started itself - a background job
  * or heavy run it ran, a workflow run it started, reran or watched, a check-back or timed
- * wait it set, a write, secret use, program or browser handoff it asked for.
+ * wait it set, a change of priority it may ask for that work again at, a
+ * write, secret use, program or browser handoff it asked for, or a change to a task a card it put up names.
  * With none open they reopen the conversation the record names, as a row
  * with one open goes to the open one, never a fresh repair, which would read
  * a result without the work that asked for it.
@@ -116,6 +118,7 @@ export const OWN_WORK_ROWS: ReadonlySet<WakeFacts["kind"]> = new Set<WakeFacts["
   "check-back-bound",
   "timed-wait-over",
   "quiet-look",
+  "task-priority-changed",
   "run-watch",
   "write-answered",
   "secrets-use-started",
@@ -126,6 +129,7 @@ export const OWN_WORK_ROWS: ReadonlySet<WakeFacts["kind"]> = new Set<WakeFacts["
   "program-ended",
   "browser-returned",
   "browser-slot-free",
+  "named-task-changed",
 ]);
 
 /** What opens when the task has no conversation open and a delivery needs one. */
@@ -144,8 +148,9 @@ export type OpenChoice =
  * task with none open. The captain's words bring the builder back; the
  * first mate's reopen the one that worked last; host rows on a conversation
  * a rest let go open a repair at the highest level any of them asks, unless
- * one answers that conversation's own work (`OWN_WORK_ROWS`); any other open
- * reopens the conversation the record names.
+ * one answers that conversation's own work or tells of a new priority
+ * (`OWN_WORK_ROWS`); any other open reopens the conversation the record
+ * names.
  */
 export function openChoice(
   lane: ConversationLane | undefined,

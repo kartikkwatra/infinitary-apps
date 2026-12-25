@@ -21,6 +21,7 @@ import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { projectLine, projectRowWords, projectSettings } from "./projects";
 import { noteLines, statusLine, taskKey } from "./rails";
 import { shownCard } from "./stack";
+import { pressWindowKey, untilWindowCommands } from "./windowKeys";
 
 /**
  * Git integration PR 0.2, the captain's side of the Sep 24 evening
@@ -84,7 +85,14 @@ function seedCompletionCard(db: ReturnType<typeof openDatabase>, taskId: string,
         default: true,
         effect: SETTLE_MERGE,
       },
-      { id: "discard", label: "Discard", variant: "danger", danger: true, effect: SETTLE_DISCARD },
+      {
+        id: "discard",
+        label: "Discard",
+        variant: "danger",
+        danger: true,
+        confirmDiscard: true,
+        effect: SETTLE_DISCARD,
+      },
     ],
   });
 }
@@ -125,7 +133,27 @@ test("discarding a task that never opened a pull request asks GitHub nothing and
   const launched = await launchApp({ userDataDir, env: github.env });
   try {
     const { page } = launched;
-    await page.getByRole("button", { name: "Discard", exact: true }).click();
+    // #1316: either first press must ask, even when repeated, and Enter must never approve.
+    const card = shownCard(page, "The meter reads late");
+    const discard = card.getByRole("button", { name: "Discard", exact: true });
+    const cancel = card.getByRole("button", { name: "Cancel", exact: true });
+    await untilWindowCommands(page);
+    await expect(discard).toBeVisible();
+    for (const open of [() => discard.click(), () => pressWindowKey(launched.app, "2", ["meta"])]) {
+      for (const focusDanger of [false, true]) {
+        await open();
+        await expect(cancel).toBeFocused();
+        if (focusDanger) await page.keyboard.press("Tab");
+        await pressWindowKey(launched.app, "2", ["meta"]);
+        await expect(focusDanger ? discard : cancel).toBeFocused();
+        await page.keyboard.press("Enter");
+        if (focusDanger) await cancel.click();
+        await expect(card.getByRole("button", { name: "Merge the pull request" })).toBeVisible();
+      }
+    }
+    await discard.click();
+    await expect(cancel).toBeFocused();
+    await discard.click();
     // The feed says it is gone on the task's own close line (INF-1845), and nothing about a pull request.
     const key = await taskKey(page, DISCARDED_TITLE);
     await expect(statusLine(page, key).filter({ hasText: DISCARDED_LINE })).toBeVisible({

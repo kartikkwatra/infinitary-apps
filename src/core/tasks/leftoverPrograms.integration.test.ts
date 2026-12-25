@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { englishOf, type Said } from "@shared/i18n/said";
 import { LEFTOVERS_DATA_KEY, leftoversOf } from "@shared/leftoverPrograms";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
@@ -24,6 +25,9 @@ import { LeftoverPrograms, leftBehindHere, placedLeftovers } from "./leftoverPro
 import { legacyStateOf } from "./seedTask";
 import { readStops, taskStopsCommand } from "./taskStops";
 import { TEMP_DIR_NAME } from "./taskTemp";
+
+/** A note as an agent reads it: its words, or its fact's English. */
+const words = (line: string | Said): string => (typeof line === "string" ? line : englishOf(line));
 
 const exec = promisify(execFile);
 
@@ -206,7 +210,7 @@ describe("a closed task's leftover programs", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -295,7 +299,7 @@ describe("a closed task's leftover programs", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: {
             carrierOf: (id) => records.get(id === "task-first" ? "task-next" : id),
             escalatedTo: () => [],
@@ -380,7 +384,7 @@ describe("a closed task's leftover programs", () => {
       tasks: {
         get: (id) => records.get(id),
         note: (id, text, options) =>
-          notes.push({ id, text, ...(options.data ? { data: options.data } : {}) }),
+          notes.push({ id, text: words(text), ...(options.data ? { data: options.data } : {}) }),
         graph: {
           carrierOf: (id) => records.get(id === "task-first" ? "task-next" : id),
           escalatedTo: () => [],
@@ -639,7 +643,7 @@ describe("a job the captain asked to keep", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -728,7 +732,7 @@ describe("a job the captain asked to keep", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -828,7 +832,7 @@ describe("a job the captain asked to keep", () => {
       crewmatesDir,
       tasks: {
         get: (id) => records.get(id),
-        note: (_id, text) => notes.push(text),
+        note: (_id, text) => notes.push(words(text)),
         graph: { carrierOf: () => undefined, escalatedTo: () => [] },
       },
     });

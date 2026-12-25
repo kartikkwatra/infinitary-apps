@@ -135,6 +135,22 @@ describe("pushedProviderViews", () => {
     expect(row?.windows[0]?.percentRemaining).toBe(50);
   });
 
+  // Intent: the Plan usage panel's "as of" age for a pushed row is the
+  // reading's own age, not the age of the snapshot that carries it.
+  it("dates a row by its newest reading, and leaves a row with no reading undated", () => {
+    const readings = [
+      { windowId: "five_hour", utilization: 0.5, at: NOW - 47 * 60_000 },
+      { windowId: "seven_day", utilization: 0.2, at: NOW - 90 * 60_000 },
+    ];
+    const [read, unread] = pushedProviderViews(
+      accounts,
+      (id) => (id === "acct_a" ? readings : []),
+      NOW,
+    );
+    expect(read?.measuredAt).toBe(NOW - 47 * 60_000);
+    expect(unread?.measuredAt).toBeUndefined();
+  });
+
   it("clamps a window the plan has already blown through", () => {
     const [row] = pushedProviderViews(
       accounts,

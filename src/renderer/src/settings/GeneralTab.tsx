@@ -44,6 +44,27 @@ export { SectionLabel, SettingRow } from "./settingRows";
  */
 
 /**
+ * Whether emails, network addresses and keys show on screen
+ * (docs/private-details.md). Off from the start; kept in this window's look.
+ */
+function PrivateDetailsRow() {
+  const shown = useShellStore((s) => s.privateDetailsShown);
+  const setShown = useShellStore((s) => s.setPrivateDetailsShown);
+  const error = useShellStore((s) =>
+    s.appearanceError?.choice === "privateDetailsShown" ? s.appearanceError.message : null,
+  );
+  return (
+    <SettingRow
+      id="private-details"
+      error={error}
+      title={m.settingsGeneralPrivateDetails()}
+      description={m.settingsGeneralPrivateDetailsDescription()}
+      control={<Switch checked={shown} onChange={setShown} />}
+    />
+  );
+}
+
+/**
  * The host-owned switch over the captain's panels (talk-to-personalize
  * Step 5): his own and, since one plugin vehicle (Phase A, A3a), the ones
  * he added. It is the ONE control that takes back the trust a panel runs
@@ -529,9 +550,43 @@ function StopCommandRow() {
   );
 }
 
+function HomeLoginRow({ computer }: { computer: string }) {
+  const login = useSettingSave(() => window.infinitary.presence.homeLogin());
+  useEffect(() => {
+    void login.refresh();
+  }, [login.refresh]);
+  const platform = login.value?.platform;
+  const change = (enabled: boolean) =>
+    login.save(async () => {
+      const actual = await window.infinitary.presence.setHomeLogin(enabled).catch(() => null);
+      if (actual?.startAtLogin !== enabled) throw new Error(m.settingsSaveFailed());
+      return actual;
+    });
+  return (
+    <SettingRow
+      id="start-at-login"
+      title={m.settingsGeneralStartAtLogin()}
+      description={
+        <>
+          {m.settingsHomeLogin({ computer })}
+          {platform === "darwin" && <div>{m.settingsHomeLoginMac()}</div>}
+          {platform === "linux" && <div>{m.settingsHomeLoginLinux()}</div>}
+        </>
+      }
+      error={login.error}
+      control={
+        <Switch
+          aria-label={m.settingsGeneralStartAtLogin()}
+          checked={login.value?.startAtLogin ?? false}
+          disabled={!login.value || login.saving}
+          onChange={(enabled) => void change(enabled)}
+        />
+      }
+    />
+  );
+}
+
 export function GeneralTab() {
-  // On a computer that controls another, its login, Dock, dictation and panels
-  // are that computer's own: their rows stay off this tab (docs/view.md).
   const thisMac = useShellStore((s) => s.thisMac);
   const remote = isView(thisMac);
   // Beside a command that runs (`ThisMac.byCommand`), quitting closes only
@@ -578,7 +633,12 @@ export function GeneralTab() {
 
   const savePresence = (next: PresenceSettings, field: keyof PresenceSettings) => {
     setPresenceField(field);
-    void presenceSave.save(() => window.infinitary.presence.set(next));
+    void presenceSave.save(async () => {
+      // Another window can change startup while General stays open here. A Dock press
+      // must not put back the login setting this window first read.
+      const current = await window.infinitary.presence.get();
+      return window.infinitary.presence.set({ ...current, [field]: next[field] });
+    });
   };
 
   const purge = () => {
@@ -612,6 +672,7 @@ export function GeneralTab() {
       <SectionLabel>{m.settingsGeneralHeading()}</SectionLabel>
       <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
         {byCommand && <StopCommandRow />}
+        {remote && thisMac.homeSettings && <HomeLoginRow computer={thisMac.name} />}
         {!remote && (
           <SettingRow
             id="start-at-login"
@@ -664,10 +725,11 @@ export function GeneralTab() {
             />
           }
         />
+        <PrivateDetailsRow />
         <CrewActionsRow />
         <HooksRow />
         {!remote && <DictationRow />}
-        {!remote && <YourPanelsRow />}
+        {(!remote || thisMac.homeSettings) && <YourPanelsRow />}
         <KeptFilesRow remote={remote} purges={purges} />
         <SettingRow
           id="purge-task-data"

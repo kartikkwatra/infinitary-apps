@@ -14,6 +14,12 @@
   "refuseFirstMateShownNow": "Ya se muestra",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary no pudo confirmar cómo se instaló esta copia",
   "refuseNoCallIsOn": "No hay ninguna llamada en curso",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "one": "No hay ninguna tarjeta apartada en este proyecto; {count} está apartada en otro proyecto",
+    "many": "No hay ninguna tarjeta apartada en este proyecto; {count} de tarjetas están apartadas en otros proyectos",
+    "other": "No hay ninguna tarjeta apartada en este proyecto; {count} están apartadas en otros proyectos"
+  },
   "refuseNoCardIsShown": "No se muestra ninguna tarjeta",
   "refuseNoCardIsShownOrPutAside": "No se muestra ni está apartada ninguna tarjeta",
   "refuseNoCardThreadIsReadAboveIts": "Ningún hilo de tarjeta está leído por encima de su último mensaje",

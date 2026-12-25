@@ -83,8 +83,10 @@ import {
   FSEVENTSD_RESOURCE_READING,
   MERGE_CARD_FILES,
   PLAN_STEPS_IN_BODY,
+  REVISION_LINK_SAID,
   SENT_FILES,
   SENT_PICTURES,
+  THREAD_LINE_SAID,
 } from "./cardCompatibility";
 import { describeCatchUp, watchCatchUp } from "./catchUpLog";
 import type { Client, Listening, Run } from "./connectionState";
@@ -135,6 +137,7 @@ const REMOVAL_NOTICE_CHANGE = contractChange(REMOVAL_NOTICE);
 // Older views cannot read Secrets; phones approve uses without opening its Settings page.
 const SECRETS_FROM_A_VIEW = contractChange("secrets-from-a-view");
 const PAIRED_SECRET_COPY = contractChange("paired-secret-copy");
+const ADMIN_STEPS = contractChange("admin-steps");
 const SIGNED_SECRET_REMOVALS = contractChange("signed-secret-removals");
 const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>([
   "inf:secrets:shown",
@@ -147,7 +150,7 @@ const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>(
 /** The name on the local door's own certificate. */
 const LOCAL_DOOR_NAME = "Infinitary local door";
 
-import { type FrameAbout, Outbox, PHONE_PART_BYTES } from "./outbox";
+import { encodedOnce, type FrameAbout, Outbox, PHONE_PART_BYTES } from "./outbox";
 import { holdStaged } from "./stagedText";
 import { actionReadsFor } from "./taskAllow";
 import {
@@ -227,11 +230,11 @@ function askerOf(
   phone: boolean,
 ): CoreActor | null {
   if (
-    channel === "inf:secrets:paired-copy" &&
+    (channel === "inf:secrets:paired-copy" || channel === "inf:admin-step:home") &&
     (role !== "view" ||
       device === LOCAL_DEVICE ||
       phone ||
-      !listsChange(changes, PAIRED_SECRET_COPY))
+      !listsChange(changes, channel === "inf:admin-step:home" ? ADMIN_STEPS : PAIRED_SECRET_COPY))
   )
     return null;
   // A client of the local door asks as the window on this computer always
@@ -567,13 +570,18 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       perMessageDeflate: false,
       maxPayload: CONNECTION_MAX_FRAME_BYTES,
     });
-    const send = (client: Client, frame: string, about?: FrameAbout) => {
+    const send = (
+      client: Client,
+      frame: string,
+      about?: FrameAbout,
+      encoded?: (text: string) => Buffer,
+    ) => {
       if (client.closing || client.ws.readyState !== WebSocket.OPEN) return;
       if (behind(client)) {
         cut(client, CONNECTION_CLOSE.behind, "behind");
         return;
       }
-      client.out.send(frame, undefined, about);
+      client.out.send(encoded ? encoded(frame) : frame, undefined, about);
     };
     /** A frame of a phone's catch-up, counted toward it; then, once all is written, its answer. */
     const sendCatchUp = (client: Client, frame: string, about?: FrameAbout) => {
@@ -638,8 +646,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
-        if (read) reloadWeights.set(read, Buffer.byteLength(entry.frame));
+        if (read) reloadWeights.set(read, entry.bytes);
         const terminalSteps = terminalStepFrames(entry, { payload });
+        const encoded = encodedOnce();
         for (const client of clients)
           if (client.welcomed && client.role === "view")
             send(
@@ -662,6 +671,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
                 homeName(),
               ),
               { seq: entry.seq, channel, spelling: client.spelling },
+              encoded,
             );
       } catch (error) {
         onProblem(`could not send ${channel}: ${(error as Error).message}`);
@@ -827,6 +837,10 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         // An older desktop reads a thread line strictly; a phone gets the pictures once it lists them.
         sent: listsChange(hello.changes, SENT_PICTURES),
         sentFiles: listsChange(hello.changes, SENT_FILES),
+        // A view that words no thread line's fact, the phone included, reads it in this home's language.
+        lineSaid: listsChange(hello.changes, THREAD_LINE_SAID),
+        // An older desktop reads a change link strictly, so it reads its English label alone.
+        revisionSaid: listsChange(hello.changes, REVISION_LINK_SAID),
         planSteps: listsChange(hello.changes, PLAN_STEPS_IN_BODY),
         fseventsd: listsChange(hello.changes, FSEVENTSD_RESOURCE_READING),
         fseventsdAutomatic: listsChange(hello.changes, FSEVENTSD_AUTO_RESTART),
@@ -1108,8 +1122,9 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
             other.role === "view",
         );
         if (client.welcomed && client.role === "view" && !client.local) {
-          if (!stillViewing) tellView({ deviceId: client.device.id, contact: "gone" });
-          else if (listsChange(client.changes, SIGNED_SECRET_REMOVALS))
+          // One app fewer may move what its apps say together, such as the older of two versions.
+          tellView({ deviceId: client.device.id, contact: stillViewing ? "in-reach" : "gone" });
+          if (stillViewing && listsChange(client.changes, SIGNED_SECRET_REMOVALS))
             events.emit("inf:secrets:changed", {});
         }
         // What it said of its version holds while any connection of it does.
@@ -1310,6 +1325,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           options.localDoorRun,
         );
         localPart = { server, door: held.open };
+        options.localDoorOpened?.();
       } catch (error) {
         server?.close();
         onProblem(`could not open the local door: ${(error as Error).message}`);

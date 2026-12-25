@@ -112,6 +112,8 @@ export type AskRecord = {
   through?: Through;
   /** Spoken on a call with the first mate (docs/live-voice.md); absent is typed. */
   spoken?: true;
+  /** The call's turn it was spoken in (docs/live-voice.md, "Turns"); absent before turns were kept. */
+  callTurn?: string;
   /**
    * The card the message was typed under and its line there (INF-6115
    * piece 3); absent for a message typed in the main input or saved before.
@@ -169,6 +171,7 @@ type Row = {
   crewmate_asked_at: number | null;
   through?: string | null;
   spoken?: number | null;
+  call_turn?: string | null;
   typed_card_id?: string | null;
   typed_line?: number | null;
   taken_back_at?: number | null;
@@ -262,6 +265,7 @@ function fromRow(row: Row): AskRecord {
     crewmateAskedAt: row.crewmate_asked_at ?? null,
     ...(row.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
     ...(row.spoken === 1 ? { spoken: true as const } : {}),
+    ...(row.call_turn ? { callTurn: row.call_turn } : {}),
     ...(row.typed_card_id && typeof row.typed_line === "number"
       ? { typedUnder: { cardId: row.typed_card_id, line: row.typed_line } }
       : {}),
@@ -305,8 +309,8 @@ export class AskStore {
     const original = captainText !== undefined;
     this.db
       .prepare(
-        `INSERT INTO captain_asks (id, at, text, images_json, hint_task_id, task_id, attached_via, attached_at, turn_state, delivery, delivery_facts, notice_card_id, followed, continues, answer_card_id, accepted_at, answered_at, crewmate_asked_at, through, spoken, typed_card_id, typed_line, correction_of${original ? ", captain_text" : ""})
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${original ? ", ?" : ""})`,
+        `INSERT INTO captain_asks (id, at, text, images_json, hint_task_id, task_id, attached_via, attached_at, turn_state, delivery, delivery_facts, notice_card_id, followed, continues, answer_card_id, accepted_at, answered_at, crewmate_asked_at, through, spoken, call_turn, typed_card_id, typed_line, correction_of${original ? ", captain_text" : ""})
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${original ? ", ?" : ""})`,
       )
       .run(
         ask.id,
@@ -333,6 +337,7 @@ export class AskStore {
         ask.crewmateAskedAt,
         ask.through ?? null,
         ask.spoken ? 1 : null,
+        ask.callTurn ?? null,
         ask.typedUnder?.cardId ?? null,
         ask.typedUnder?.line ?? null,
         ask.correctionOf ?? null,
@@ -376,6 +381,30 @@ export class AskStore {
       )
       .run(taskId, via, at, id);
     return result.changes > 0;
+  }
+
+  /**
+   * An erased task leaves no message naming it as its first task: each such
+   * message takes the earliest other task its `ask` events still attach it
+   * to, or none, so a later attachment or its turn's end can file it and the
+   * record's export imports. Returns the tasks that became a message's first.
+   */
+  releaseTask(taskId: string): string[] {
+    const rows = this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        `UPDATE captain_asks SET (task_id, attached_via, attached_at) = (
+           SELECT events.task_id,
+             CASE WHEN json_valid(events.data_json) THEN json_extract(events.data_json, '$.via') END,
+             events.at
+           FROM task_events AS events
+           WHERE events.kind = 'ask' AND events.ref = captain_asks.id AND events.task_id <> ?
+           ORDER BY events.id LIMIT 1)
+         WHERE task_id = ?
+         RETURNING task_id`,
+      )
+      .all(taskId, taskId) as { task_id: string | null }[];
+    return [...new Set(rows.flatMap((row) => (row.task_id === null ? [] : [row.task_id])))];
   }
 
   setTurnState(id: string, turnState: AskTurnState): void {
@@ -559,6 +588,7 @@ export class AskStore {
       | "delivery_facts"
       | "through"
       | "spoken"
+      | "call_turn"
       | "taken_back_at"
       | "images_json"
     > & { typed: string | null };
@@ -566,7 +596,7 @@ export class AskStore {
       .prepare(
         // A card reply's typed words live on the card line it wrote (`typed`).
         // i18n-exempt: SQL, never shown to a person
-        `SELECT a.id, a.at, a.text, a.reply, a.delivery_facts, a.through, a.spoken, a.taken_back_at, a.images_json,
+        `SELECT a.id, a.at, a.text, a.reply, a.delivery_facts, a.through, a.spoken, a.call_turn, a.taken_back_at, a.images_json,
            COALESCE(a.captain_text, (SELECT m.captain_text FROM card_messages AS m
              WHERE m.id = a.typed_line AND m.card_id = a.typed_card_id AND m.who = 'captain')) AS typed
          FROM captain_asks AS a WHERE a.at <= (SELECT MAX(at) FROM captain_asks) AND ${shownAsk("a")} ORDER BY a.at DESC, a.rowid DESC LIMIT 2`,
@@ -592,6 +622,7 @@ export class AskStore {
         reply: replyOf(saved.reply),
         ...(saved.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
         ...(saved.spoken === 1 ? { spoken: true as const } : {}),
+        ...(saved.call_turn ? { callTurn: saved.call_turn } : {}),
       };
     };
     return { ...round(row), previous: before ? round(before) : null };

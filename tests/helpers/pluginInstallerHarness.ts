@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { CrewSupervisor } from "@core/orchestrator/crewSupervisor";
 import { type AppPaths, appPathsFor } from "@core/paths";
 import { agreedGrant } from "@core/personal/framedPanels";
+import { PanelPresses } from "@core/personal/panelPresses";
 import { PersonalExtensions } from "@core/personal/personalExtensions";
 import { PersonalStore } from "@core/personal/personalStore";
 import { PluginInstaller } from "@core/plugins/pluginInstaller";
@@ -95,6 +96,7 @@ export async function harness(
     tasks: { get: (id) => tasks.get(id), onChange: (listener) => tasks.onChange(listener) },
     emit: () => {},
     watch: false,
+    presses: new PanelPresses(new SettingsStore(db)),
     installed: {
       dir: paths.pluginsDir,
       cacheRoot: paths.installedCacheDir,
@@ -128,6 +130,7 @@ export async function harness(
     broadcast: (event) => events.push(event),
     refresh: () => personal.refresh(),
     offPanel: (id) => personal.offPanel(id, "installed"),
+    forgetPresses: (which) => personal.forgetSlicePresses(which),
     hasOwnPanel: (id) => personal.hasOwnFolder(id),
     reservedIds: async () => [
       ...BUILTIN_SURFACES.map((surface) => surface.id),

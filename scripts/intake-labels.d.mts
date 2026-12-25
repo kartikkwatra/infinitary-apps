@@ -22,6 +22,16 @@ export function requiredStates(target: {
   repo: string;
   sha: string;
 }): Promise<(string | undefined)[]>;
+/** Every update a comment's crew-update marks name. */
+export function readUpdates(body: string | null | undefined): { from: string; to: string }[];
+/** The versions the maintainer's crew brought up to date to `head`, nearest first, read only from comments by accounts that can write. */
+export function crewUpdatedFrom(read: {
+  github: unknown;
+  owner: string;
+  repo: string;
+  comments: readonly { user?: { login?: string } | null; body?: string | null }[];
+  head: string;
+}): Promise<string[]>;
 /** Sets "waiting on author" on an outside pull request from its required statuses and says what it decided. */
 export function syncWaiting(script: {
   github: unknown;

@@ -2,17 +2,19 @@ name: failed-checks
 
 # The failed-check note (scripts/failed-checks.mjs; docs/public-ci.md,
 # "Outside contributors"): when ci, contributors or docs-site finishes a run
-# for an outside pull request, it comments once per version naming each
-# failed job with a link to its log, leaving out checks that also fail in
-# main's newest run that checked something (a cancelled run with no failed
-# job, such as a paused one, checked nothing) and saying when main is failing
-# too, and labels the pull
-# request "waiting on author", so it goes back to its author before any
-# review starts. A version whose every failed check also fails on main gets a
-# comment saying so and no label. A passing rerun of the same version edits
-# the comment and takes off the label the note put on. Started by hand with a
-# pull request number, it is a dry run: it writes what it would say to the
-# job summary and nothing on the pull request.
+# for an outside pull request, failed or cancelled after a job failed (as
+# contributor-stop.yml cancels the rest of a failed contributors attempt; a
+# cancelled run with no failed job writes nothing), it comments once per
+# version naming each failed job with a link to its log, leaving out checks
+# that also fail in main's newest run that checked something (a cancelled run
+# with no failed job, such as a paused one, checked nothing) and saying when
+# main is failing too, and labels the pull request "waiting on author", so it
+# goes back to its author before any review starts. A version whose every
+# failed check also fails on main gets a comment saying so and no label. A
+# passing rerun of the same version edits the comment and takes off the label
+# the note put on. Started by hand with a pull request number, it is a dry
+# run: it writes what it would say to the job summary and nothing on the pull
+# request.
 #
 # It writes on an outside pull request, so it starts on workflow_run, which
 # runs from this project's default branch rather than from the pull

@@ -10,6 +10,7 @@ import { promptInput } from "./prompt";
 import { expandDock, expectRecordBody, pressRow, recordCard, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
 import {
+  homeSchedulerOn,
   LOAD_RUN_DEMAND,
   LOAD_RUN_MARKER,
   LOAD_RUN_READY,
@@ -31,6 +32,7 @@ test("a declared run waits visibly, starts after readings recover, and releases 
   let work: string | undefined;
   try {
     const { page } = app;
+    await homeSchedulerOn(page);
     await app.app.evaluate(() => {
       (
         globalThis as typeof globalThis & { loadFixtureMemory?: typeof process.getSystemMemoryInfo }
@@ -131,6 +133,7 @@ test("a second declared run waits for disk space while its disk reads under 10 G
   const works: string[] = [];
   try {
     const { page } = app;
+    await homeSchedulerOn(page);
     // The line holds nothing before its first disk reading, so tasks start once the
     // home has read its disk.
     await expect

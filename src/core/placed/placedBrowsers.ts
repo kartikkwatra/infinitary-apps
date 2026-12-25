@@ -1299,6 +1299,17 @@ function captainShowsDialogs(): boolean {
 }
 
 export class HomeBrowsers {
+  filePicker?: import("../browser/captainFiles").FilePicker;
+
+  private captainAt(taskId: string): void {
+    const deviceId = askingView();
+    this.local.captainAt(
+      taskId,
+      captainHere(),
+      captainShowsDialogs(),
+      deviceId && this.filePicker ? { deviceId, ask: this.filePicker } : undefined,
+    );
+  }
   constructor(
     private readonly local: TaskBrowsers,
     /** The browsers of tasks on other computers, which hear what those computers say. */
@@ -1387,10 +1398,10 @@ export class HomeBrowsers {
         text: `This task runs on another computer, so its project's page does not open on ${HERE.this}.`,
       };
     }
-    this.local.captainAt(taskId, captainHere(), captainShowsDialogs());
+    this.captainAt(taskId);
     const opened = await this.local.openPage(taskId, page);
     // A browser the click started is new: it learns where the captain sits now.
-    this.local.captainAt(taskId, captainHere(), captainShowsDialogs());
+    this.captainAt(taskId);
     return opened;
   }
 
@@ -1409,7 +1420,7 @@ export class HomeBrowsers {
 
   takeControl(taskId: string, handle?: TaskBrowserHandle): Promise<TaskBrowserCommandResult> {
     if (this.there.holds(taskId)) return this.there.takeControl(taskId, handle);
-    this.local.captainAt(taskId, captainHere(), captainShowsDialogs());
+    this.captainAt(taskId);
     return this.local.takeControl(taskId, handle);
   }
 
@@ -1425,7 +1436,7 @@ export class HomeBrowsers {
 
   captainInput(taskId: string, input: TaskBrowserInput): Promise<TaskBrowserInputResult> {
     if (this.there.holds(taskId)) return this.there.captainInput(taskId, input);
-    this.local.captainAt(taskId, captainHere(), captainShowsDialogs());
+    this.captainAt(taskId);
     return this.local.captainInput(taskId, input);
   }
 
@@ -1442,7 +1453,7 @@ export class HomeBrowsers {
     answer: TaskBrowserAskAnswer,
   ): Promise<TaskBrowserCommandResult> {
     if (this.there.holds(taskId)) return this.there.answerAsk(taskId, handle, id, answer);
-    this.local.captainAt(taskId, captainHere(), captainShowsDialogs());
+    this.captainAt(taskId);
     return this.local.answerAsk(taskId, handle, id, answer);
   }
 

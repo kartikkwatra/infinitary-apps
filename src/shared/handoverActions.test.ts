@@ -46,8 +46,7 @@ describe("cards for a computer's own acts", () => {
         arrival: { item: MINI.id },
       });
     }
-    // INF-5355's review, share-checks-and-keep-card: moving the first mate and keeping a copy are
-    // in the row only on the first mate's own computer, so their cards say so.
+    // Older windows cannot open the move controls. They still need the original marker to leave the card up.
     expect(offer("home-move", { deviceId: MINI.id }, [MINI]).arrival).toEqual({
       item: MINI.id,
       fromHome: true,
@@ -57,7 +56,7 @@ describe("cards for a computer's own acts", () => {
     });
   });
 
-  // The same review: a card opens a row only where the row shows that act.
+  // A card opens a row only where the row shows that act.
   it("offers none where the computer's row shows no such control", () => {
     const left: DeviceView = { ...MINI, ssh: { state: "stopped", reason: "other-home" } };
     for (const action of ["device-change-address", "home-move", "standby-keep"] as const)

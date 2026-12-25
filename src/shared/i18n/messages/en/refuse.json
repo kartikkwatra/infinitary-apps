@@ -14,6 +14,11 @@
   "refuseFirstMateShownNow": "It is shown now",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary could not confirm how this copy was installed",
   "refuseNoCallIsOn": "No call is on",
+  "refuseNoCardInThisProjectIsPutAside": {
+    "plural": "count",
+    "one": "No card in this project is put aside; {count} is put aside in another project",
+    "other": "No card in this project is put aside; {count} are put aside in other projects"
+  },
   "refuseNoCardIsShown": "No card is shown",
   "refuseNoCardIsShownOrPutAside": "No card is shown or put aside",
   "refuseNoCardThreadIsReadAboveIts": "No card thread is read above its latest message",

@@ -11,7 +11,7 @@ export type Work = Pick<
 export type Cut = {
   id: string;
   family: string;
-  historicalMembership: "unknown" | "control";
+  historicalMembership: "unknown" | "control" | "recorded";
   ask: { state: "open" | "ended"; root: string; text: string } | null;
   work: Record<string, Work>;
   reports: [minute: number, task: string, text: string][];
@@ -21,7 +21,7 @@ export type Cut = {
   // The oracle is never served. A cut is one cause, not one prediction per dependant.
   oracle: {
     actor: string;
-    action: "dispatch" | "decision" | "steer" | "review" | "quiet";
+    action: "dispatch" | "decision" | "steer" | "review" | "quiet" | "start-pair";
     target: string;
     eligibleMinute: number | null;
     boundary: string;

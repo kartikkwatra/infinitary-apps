@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: Panneaux
 description: Les panneaux se trouvent sur les côtés gauche et droit de la fenêtre et affichent vos tâches, l’activité de votre équipage et tout ce que vous demandez à votre second de construire.
 ---
@@ -143,6 +122,13 @@ Tournez les pages et zoomez dans un PDF avec les flèches et + ou -, lisez une v
 Le panneau garde sa propre copie de chaque fichier, jusqu’à 2 Go, et laisse partir les plus anciennes en premier.
 Ses copies partent quand vous retirez le panneau.
 Sur votre iPhone ou iPad, le fichier s’ouvre plutôt dans le visualiseur de votre téléphone, comme [les fichiers d’une carte](/fr/iphone-and-ipad/#open-a-cards-files).
+
+## Ce qu’un panneau peut lire {#what-a-panel-can-read}
+
+Un panneau ne lit que ce que sa carte a nommé quand vous l’avez ajouté, comme vos tâches ou les tokens utilisés par chaque tâche.
+Un panneau peut aussi lire vos cartes et ce que vous y avez choisi, vos réponses sur les cartes, les fils de vos cartes et vos messages à votre second.
+Sa carte nomme chacun d’eux avant que vous choisissiez **L’ajouter**, et une version plus récente qui en veut un vous le redemande.
+Un panneau ne lit jamais le texte complet d’une carte ni vos réglages.
 
 ## Les panneaux de vos projets {#panels-from-your-projects}
 

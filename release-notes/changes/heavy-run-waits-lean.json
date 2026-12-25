@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "heavy-run-waits-lean",
+      "reason": "Repository's own test and check commands: a run waiting in this computer's load line holds only a small waiting process, not the memory its test selection or Vitest config took; nothing in the app changes."
+    }
+  ]
+}

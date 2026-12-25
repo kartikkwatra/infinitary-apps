@@ -27,7 +27,8 @@ class PhoneCard private constructor(val value: JsonObject) {
      * A button's label in the app's language when the body carries the fact it was saved from, as the Mac's
      * `wordedCardText` and the iPhone's `label(of:)`; null for a button that has none.
      */
-    fun label(action: JsonElement): String? = action["label"].text?.let { PhoneWords.cardText(it, body) }
+    fun label(action: JsonElement): String? = if (action["confirmDiscard"].flag) PhoneMessages.`cardMergeDiscard`()
+        else action["label"].text?.let { worded(PhoneWords.cardText(it, body), action["labelSaid"]) }
 
     /**
      * A live note's one button, Done or Got it, in the app's language from the fact the computer sent beside its label, as
@@ -77,6 +78,16 @@ class PhoneCard private constructor(val value: JsonObject) {
     val aboutTaskId: String? get() = if (isFirstmateOwn) null else taskId ?: reviewTaskId
     val awaiting: String? get() = value["awaiting"].text
     val sentBackAt: Double? get() = value["sentBackAt"].numeric
+    /**
+     * A plan card away for its critique, which its task names as `awayCardId`: off the stack, yet the computer's bring
+     * forward (`PhoneSession.bringForward`) puts it on the stack now. Only that card, as on the Mac: another card held for
+     * its close-out stays held.
+     */
+    fun comesForward(board: PhoneBoard?): Boolean {
+        val task = taskId ?: return false
+        if (isPast || !value["ended"].isNull) return false
+        return board?.tasks?.any { it.id == task && it.awayCardId == id } == true
+    }
     val offerId: String? get() = value["offerId"].text
     val lifecycleId: String? get() = value["lifecycleId"].text
     val currentUpdateId: String? get() = value["currentUpdateId"].text
@@ -94,7 +105,7 @@ class PhoneCard private constructor(val value: JsonObject) {
             val ending = value["ending"] as? JsonObject ?: return value["ending"]
             val words = ending.toMutableMap()
             if (ending["by"].text == "frame") words["by"] = JsonPrimitive(if (author == "crewmate") "crewmate" else "firstmate")
-            ending["label"].text?.let { words["label"] = JsonPrimitive(PhoneWords.cardText(it, body)) }
+            ending["label"].text?.let { words["label"] = JsonPrimitive(worded(PhoneWords.cardText(it, body), ending["labelSaid"])) }
             return JsonObject(words)
         }
 
@@ -271,8 +282,8 @@ class PhoneCard private constructor(val value: JsonObject) {
             text.length <= PhoneLimits.reply && (text.isNotBlank() || carriesMore)
 
         /**
-         * A plan card's Critique (#426): its press starts a critique and leaves the card up for its choice, so it is
-         * never the card's answer and the card stays on the stage (`PhoneSession.pressInPlace`), as the Mac keeps it.
+         * A plan card's Critique (#426): its press starts a critique and sends the card off the stage until the
+         * critique is in, as the Mac does, so it is never a throw's answer and Decide automatically never presses it.
          */
         fun isCritique(action: JsonElement): Boolean = action["critique"].flag
     }

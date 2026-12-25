@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "git-project-servers",
+      "reason": "Git starts reuse distinct project server facts without changing which sign-ins apply."
+    }
+  ]
+}

@@ -1146,7 +1146,7 @@ describe("the task graph (R1)", () => {
     );
   });
 
-  it("starts a filed task at the reasoning the captain named, which only open work can change (FI3-1812)", async () => {
+  it("starts a filed task at the reasoning the captain named, which started work can change too (FI3-1812)", async () => {
     const crewmate = fakeCrewmate();
     const { supervisor, tasks, sessionSpecs } = setup(crewmate, {
       reasoningChoice: () => "low",
@@ -1175,10 +1175,10 @@ describe("the task graph (R1)", () => {
     expect(tasks.get(filed.id)?.status).toBe("active");
     expect(sessionSpecs[0]?.thinking).toEqual({ level: "xhigh" });
     expect(tasks.get(filed.id)?.shape).toMatchObject({ override_reasoning: "xhigh" });
-    // A running conversation keeps the level it opened at.
-    expect(() => tasks.updateFields(filed.id, { reasoning: "low" }, "firstmate")).toThrow(
-      "only be named on open work",
-    );
+    // Started work takes a new effort too (outside request #1964, part 2).
+    expect(tasks.updateFields(filed.id, { reasoning: "low" }, "firstmate")).toEqual([
+      "reasoning low",
+    ]);
   });
 
   it("waits and asks, never starting on another model, when no computer serves the model the captain named", async () => {
@@ -1430,8 +1430,8 @@ describe("the task graph (R1)", () => {
     expect(tasks.graph.blockers(closed.id).map((row) => row.id)).toEqual([old.id]);
     expect(crewmate.promptCalls[0]).toContain(`starts dropped work ${old.key}`);
     expect(crewmate.promptCalls[0]).toContain("refs/infinitary/kept/dropped-chart");
-    expect(crewmate.promptCalls[0]).toContain("start from it");
-    expect(crewmate.promptCalls[0]).toContain("not preloaded");
+    expect(crewmate.promptCalls[0]).toContain("already on your branch");
+    expect(crewmate.promptCalls[0]).not.toContain("not preloaded");
     expect(sessions.open).toHaveBeenCalledTimes(1);
     expect(ops).toEqual([]);
     expect(tasks.taskCardClicksSince(0)).toEqual([

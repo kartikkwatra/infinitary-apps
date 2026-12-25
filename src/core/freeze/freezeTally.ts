@@ -1,7 +1,12 @@
 import { Worker } from "node:worker_threads";
 import { sourceIdentitySchema } from "@shared/selfSource";
 import { z } from "zod";
-import { type FreezeIncident, freezeIncidentSchema } from "./freezeRecorder";
+import {
+  type FreezeIncident,
+  type FreezeLine,
+  freezeIncidentSchema,
+  nativeStackSchema,
+} from "./freezeRecorder";
 
 /**
  * The freeze recorder's per-version tally (docs/freeze-recorder.md, "The
@@ -39,6 +44,22 @@ const locationSchema = z.object({
 });
 export type FreezeLocation = z.infer<typeof locationSchema>;
 
+/**
+ * A stall whose native stack was sampled (docs/freeze-recorder.md, "The
+ * native sample"). It is kept by stall, never by location: a location's
+ * JavaScript names are read after such a wait, so one location can hold many
+ * different waits. `wallMs` is absent for a stall that never finished.
+ */
+const sampledStallSchema = nativeStackSchema.extend({
+  incidentId: z.string(),
+  at: z.string(),
+  wallMs: z.number().int().nonnegative().optional(),
+});
+export type SampledStall = z.infer<typeof sampledStallSchema>;
+
+/** The sampled stalls each version keeps: the unfinished ones first, then the longest. */
+export const SAMPLED_STALLS_MAX = 20;
+
 const versionSchema = z.object({
   version: z.string(),
   build: sourceIdentitySchema.optional(),
@@ -56,6 +77,8 @@ const versionSchema = z.object({
   lastAt: z.string().optional(),
   /** Every captured location, most time first when summarized. */
   locations: z.array(locationSchema),
+  /** Absent on a tally kept before stalls were sampled, and when none was. */
+  sampled: z.array(sampledStallSchema).optional(),
   /** The longest completed stall, or the newest unfinished one when none completed. */
   example: freezeIncidentSchema.optional(),
 });
@@ -86,7 +109,7 @@ const STOP_WAIT_MS = 2_000;
 const TALLY_SOURCE = String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
 const fs = require("node:fs");
-const { path, current, build, stopped } = workerData;
+const { path, current, build, stopped, sampledMax } = workerData;
 const versions = new Map();
 // Each version's locations by call path.
 const index = new Map();
@@ -156,6 +179,18 @@ function addLocation(tally, line) {
   if (line.uncertain === "late") location.late += 1;
 }
 
+// A stall's native sample, in the line that counts it or in one that follows.
+function keepSample(tally, line) {
+  if (!line.native || !line.incidentId) return;
+  const one = { incidentId: line.incidentId, at: line.at, ...line.native };
+  if ("wallMs" in line) one.wallMs = line.wallMs;
+  const length = (stall) => stall.wallMs ?? Number.POSITIVE_INFINITY;
+  tally.sampled = [...(tally.sampled ?? []).filter((kept) => kept.incidentId !== one.incidentId), one]
+    .sort((a, b) => (length(a) === length(b) ? 0 : length(b) - length(a)))
+    .slice(0, sampledMax);
+  if (tally.example?.incidentId === line.incidentId) tally.example = line;
+}
+
 // A completed stall, or a recovered unfinished one, counts toward its own build's version.
 function add(line) {
   const tally = of(line.build?.version ?? current);
@@ -173,6 +208,7 @@ function add(line) {
     seen(tally, line.at);
     if (!tally.example || !("wallMs" in tally.example)) tally.example = line;
   }
+  keepSample(tally, line);
 }
 
 // Once taken, a version is never summarized again.
@@ -207,6 +243,7 @@ parentPort.on("message", (message) => {
   } else if (typeof message.ran === "number") {
     if (message.ran > 0) of(current).runningMs += message.ran;
   } else if (message.add) add(message.add);
+  else if (message.sampled) keepSample(of(message.sampled.build?.version ?? current), message.sampled);
   else if (message.flush) flush();
   else if (typeof message.earlier === "number")
     parentPort.postMessage({ earlier: message.earlier, summaries: takeEarlier() });
@@ -241,16 +278,22 @@ export class FreezeTally {
     try {
       this.worker = new Worker(TALLY_SOURCE, {
         eval: true,
-        workerData: { path, current, build, stopped: this.stopped },
+        workerData: {
+          path,
+          current,
+          build,
+          stopped: this.stopped,
+          sampledMax: SAMPLED_STALLS_MAX,
+        },
       });
     } catch {
       return;
     }
-    this.worker.unref();
     this.worker.on("message", (message: { earlier?: unknown; summaries?: unknown }) => {
       if (typeof message.earlier !== "number") return;
       const answer = this.answers.get(message.earlier);
       this.answers.delete(message.earlier);
+      if (this.answers.size === 0) this.worker?.unref();
       const summaries = z.array(summarySchema).safeParse(message.summaries);
       answer?.(summaries.success ? summaries.data : []);
     });
@@ -261,6 +304,10 @@ export class FreezeTally {
     };
     this.worker.on("error", end);
     this.worker.on("exit", end);
+    // An ask waiting keeps the process alive until it is answered, and an
+    // idle tally keeps none alive. After the listeners: adding a worker's
+    // first "message" listener refs it again in Node.
+    this.worker.unref();
   }
 
   private send(message: object): void {
@@ -280,6 +327,11 @@ export class FreezeTally {
     this.send({ add: line });
   }
 
+  /** Keeps the native sample that reached a stall already added; it counts nothing again. */
+  sampled(line: FreezeLine): void {
+    this.send({ sampled: line });
+  }
+
   /**
    * Takes every version but the current one out of the tally and answers
    * the ones that had a stall, each with its locations most time first.
@@ -290,6 +342,7 @@ export class FreezeTally {
     const asked = ++this.asked;
     return new Promise((resolve) => {
       this.answers.set(asked, resolve);
+      if (this.answers.size === 1) this.worker?.ref();
       this.send({ earlier: asked });
     });
   }
@@ -299,13 +352,25 @@ export class FreezeTally {
     this.send({ flush: true });
   }
 
-  /** Writes what is left and ends the thread, waiting at most `STOP_WAIT_MS` for it. */
-  stop(): void {
-    if (this.ended || !this.worker) return;
-    this.send({ stop: true });
-    this.ended = true;
-    Atomics.wait(this.stopped, 0, 0, STOP_WAIT_MS);
-    for (const answer of this.answers.values()) answer([]);
-    this.answers.clear();
+  /**
+   * Writes what is left, waiting at most `STOP_WAIT_MS` for that write, and
+   * ends the thread: it resolves once the thread has ended, so nothing it
+   * writes lands after that. A thread still writing when the wait runs out
+   * is cut there, and the tally keeps its last whole write.
+   */
+  stop(): Promise<void> {
+    const worker = this.worker;
+    if (!worker) return Promise.resolve();
+    if (!this.ended) {
+      this.send({ stop: true });
+      this.ended = true;
+      Atomics.wait(this.stopped, 0, 0, STOP_WAIT_MS);
+      for (const answer of this.answers.values()) answer([]);
+      this.answers.clear();
+    }
+    return worker.terminate().then(
+      () => undefined,
+      () => undefined,
+    );
   }
 }

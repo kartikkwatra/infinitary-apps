@@ -16,6 +16,14 @@
  * its verb calls, and an answer of code REFUSED (exit 1) or VALIDATION_ERROR
  * (exit 2) as that tool's refusal, in the words of its `error` line.
  *
+ * Two answers reach a session later than their call. A Pi shell line that runs
+ * past its limit answers with a background job's receipt, and its output comes
+ * in the job's exit wake, a later user message. And a verb still answering at
+ * the limit prints `running: <verb>`, its program keeps the answer, and the
+ * next command of that program prints it instead of running
+ * (`docs/axi-commands.md`, "A shell's limit"). Each counts on the call that
+ * made it.
+ *
  * Read-only: writes nothing to user data. Plain Node 24 type stripping.
  *
  *   node scripts/refusal-counts.ts --since 2026-12-01
@@ -137,16 +145,22 @@ type ParsedCall = {
   via: "tool" | "command";
   /** A call of one of the app's tools, whose refusal counts. */
   app: boolean;
-  /** A help read or bare look at one of the app's commands: never a retry, always a read. */
+  /**
+   * A help read or bare look at one of the app's commands, or a command that printed an earlier
+   * verb's kept answer instead of running: never a retry, always a read.
+   */
   read: boolean;
   /** Reads the task record, a file or the app's commands, so counts as a read before a retry. */
   lookup: boolean;
   timestamp: string | null;
   isError: boolean;
   response: string;
+  /** The app command a line ran, for a call made through one. */
+  on?: AppCommandOnLine;
   /**
-   * Refusals a line of several app commands printed that no one command of it can own, kept on
-   * the line's first command: the output of a shell line does not say which command printed what.
+   * Refusals that no one command of a line can own, kept on the line's first command: the output
+   * of a shell line does not say which command printed what, and a kept refusal whose call the
+   * session does not show counts under its verb's tool.
    */
   unplaced?: { tool: string; response: string }[];
 };
@@ -155,17 +169,28 @@ type ParsedCall = {
 type AnsweredBy = {
   calls: ParsedCall[];
   line?: { commands: AppCommandOnLine[]; lastDecidesExit: boolean };
+  /**
+   * What a Pi shell's background job printed before its receipt: its exit wake's tail goes on
+   * from here, or holds it again.
+   */
+  soFar?: string;
+  /** Puts back what placing the line's last output changed, so a fuller output replaces it. */
+  undo?: (() => void)[];
 };
 
 /** One of the app's bridged commands on a line, as `appCommandsOfLine` reads it. */
 export type AppCommandOnLine = {
   /** The command's own name, such as `infinitary-card-axi`. */
   command: string;
+  /** The verb it names, when its command has that verb. */
+  verb?: string;
   /** The tool its verb calls; the command's name for a verb it does not have. */
   tool: string;
   /** Shown like the command tool's header for it, such as `infinitary-card-axi close`. */
   shown: string;
   read: boolean;
+  /** A help read (`--help`, `-h` or `-v`), which answers without reaching the app. */
+  help: boolean;
 };
 
 /** A refusal one of the app's commands printed (`docs/axi-commands.md`, "The runtime"). */
@@ -177,7 +202,22 @@ export type CommandRefusal = {
   under?: string;
   /** Whether its `code` line is the output's last, so the last command to fail printed it. */
   last: boolean;
+  /**
+   * An earlier verb's refusal that its program kept and this command printed instead of running:
+   * that verb, and the verb or bare command its lead names as not run. `words` then leave out
+   * the lead.
+   */
+  earlier?: { verb: string; notRun: string };
 };
+
+/**
+ * What else a command printed about a kept answer, in output order beside its refusals: that its
+ * verb is still answering and its program keeps the answer (`running`), or that it printed the
+ * earlier verb's kept answer instead of running (`earlier`).
+ */
+type KeptAnswerMark =
+  | { kind: "running"; command: string; verb: string; under?: string }
+  | { kind: "earlier"; verb: string; notRun: string; under?: string };
 
 function shortToolName(rawName: string): string {
   return rawName.startsWith(APP_TOOL_PREFIX) ? rawName.slice(APP_TOOL_PREFIX.length) : rawName;
@@ -336,16 +376,15 @@ export function appCommandsOfLine(line: string): {
     const verbWord = rest[1];
     const flags = rest.slice(1, rest.includes("--") ? rest.indexOf("--") : undefined);
     const verb = spec.verbs.find((entry) => entry.verb === verbWord);
-    const helpRead =
-      verbWord === undefined ||
-      verbWord === "-v" ||
-      flags.includes("--help") ||
-      flags.includes("-h");
+    const help = verbWord === "-v" || flags.includes("--help") || flags.includes("-h");
+    const helpRead = verbWord === undefined || help;
     found.push({
       command: spec.command,
+      ...(verb ? { verb: verb.verb } : {}),
       tool: verb?.tool ?? spec.command,
       shown: verb ? `${spec.command} ${verb.verb}` : spec.command,
       read: helpRead,
+      help,
     });
     lastIsCall = !helpRead;
   }
@@ -363,14 +402,23 @@ function toonText(value: string): string {
   }
 }
 
+/** The lead of an answer a program kept for its next command (`renderAppToolReply`'s `earlier`). */
+const EARLIER_LEAD =
+  /^Your earlier (\S+) finished, so this (\S+) was not run; run it again if you still need it(?:: ([\s\S]*))?$/;
+/** The note under `running: <verb>`, naming the program that keeps the answer. */
+const KEPT_FOR = /its answer is kept for your next `([^`]+)` command/;
+
+type AnswerMark = { kind: "refusal"; refusal: CommandRefusal } | KeptAnswerMark;
+
 /**
- * Each refusal the app's commands printed in a call's output, in order: an `error` line followed
- * by its `code` line. The command tool heads each answer of a line of several with
- * `[<command> <verb>, exit <n>]`, which names the command; a shell prints no such head.
+ * What the app's commands printed in a call's output, in order: each refusal, an `error` line
+ * followed by its `code` line, and each word about a kept answer. The command tool heads each
+ * answer of a line of several with `[<command> <verb>, exit <n>]`, which names the command; a
+ * shell prints no such head.
  */
-export function commandRefusalsOf(output: string): CommandRefusal[] {
+function answerMarksOf(output: string): AnswerMark[] {
   const lines = output.split(/\r?\n/);
-  const refusals: CommandRefusal[] = [];
+  const marks: AnswerMark[] = [];
   const lastCode = lines.findLastIndex((line) => /^code: \S+\s*$/.test(line));
   let under: string | undefined;
   for (let i = 0; i < lines.length; i += 1) {
@@ -380,17 +428,49 @@ export function commandRefusalsOf(output: string): CommandRefusal[] {
       under = head[1];
       continue;
     }
+    const placed = under !== undefined ? { under } : {};
+    const running = /^running: (\S+)\s*$/.exec(line);
+    const keptFor = running ? KEPT_FOR.exec(lines[i + 1] ?? "") : null;
+    if (running && keptFor) {
+      marks.push({ kind: "running", command: keptFor[1] ?? "", verb: running[1] ?? "", ...placed });
+      continue;
+    }
+    const earlier = /^earlier: (.*)$/.exec(line);
+    const answered = earlier ? EARLIER_LEAD.exec(toonText(earlier[1] ?? "")) : null;
+    if (answered) {
+      marks.push({
+        kind: "earlier",
+        verb: answered[1] ?? "",
+        notRun: answered[2] ?? "",
+        ...placed,
+      });
+      continue;
+    }
     const code = /^code: (REFUSED|VALIDATION_ERROR)\s*$/.exec(line);
     const error = /^error: (.*)$/.exec(lines[i - 1] ?? "");
     if (!code || !error) continue;
-    refusals.push({
-      code: code[1] as CommandRefusal["code"],
-      words: toonText(error[1] ?? ""),
-      ...(under !== undefined ? { under } : {}),
-      last: i === lastCode,
+    const words = toonText(error[1] ?? "");
+    const kept = EARLIER_LEAD.exec(words);
+    const keptWords = kept?.[3];
+    marks.push({
+      kind: "refusal",
+      refusal: {
+        code: code[1] as CommandRefusal["code"],
+        words: keptWords ?? words,
+        ...placed,
+        last: i === lastCode,
+        ...(kept && keptWords !== undefined
+          ? { earlier: { verb: kept[1] ?? "", notRun: kept[2] ?? "" } }
+          : {}),
+      },
     });
   }
-  return refusals;
+  return marks;
+}
+
+/** Each refusal the app's commands printed in a call's output, in order. */
+export function commandRefusalsOf(output: string): CommandRefusal[] {
+  return answerMarksOf(output).flatMap((mark) => (mark.kind === "refusal" ? [mark.refusal] : []));
 }
 
 /** The exit code each refusal's command exits with (`docs/axi-commands.md`, "The runtime"). */
@@ -402,36 +482,194 @@ function exitStatusOf(output: string): number | undefined {
   return head ? Number(head[1]) : undefined;
 }
 
+/** A Pi shell's answer to a line past its limit (`backgroundJobReceipt`, src/core/pi/bashWords.ts). */
+const JOB_RECEIPT =
+  /^Still running as background job ([0-9a-f]{8}); you will receive the result when it exits\.(?: To stop it early, run `[^`\n]*`\.)?(?: Output so far:\n([\s\S]*))?$/;
+
+/** A job's exit wake as its owner hears it (`renderJobExit`, src/core/orchestrator/jobWakes.ts). */
+const JOB_EXIT_HEAD = /^\[(?:job|fm-op)\] background job ([0-9a-f]{8}) (?:finished|stopped): /gm;
+const JOB_EXIT_STATUS =
+  /(?:" exited|, and it exited) (\d+|by signal)(?: after (?:\d+h \d+m|\d+m \d+s|\d+s))?(\. Output tail:\n| with no output)/;
+/** The line a capped tail opens with (`capWithOverflow`, src/core/overflow.ts, or the job's own). */
+const CUT_TAIL =
+  /^\[(?:truncated \d+ earlier characters; full text: |earlier output truncated; full output: )[^\n]*\]\n/;
+
+const OVERLAP_PROBE = 64;
+
+/** Each job exit a user message holds: a wake may carry several, one after another. */
+function jobExitsOf(text: string): { jobId: string; exit?: number; tail: string }[] {
+  const heads = [...text.matchAll(JOB_EXIT_HEAD)];
+  return heads.flatMap((head, index) => {
+    const segment = text.slice(head.index, heads[index + 1]?.index ?? text.length);
+    const status = JOB_EXIT_STATUS.exec(segment);
+    if (!status || !head[1]) return [];
+    return [
+      {
+        jobId: head[1],
+        ...(status[1] !== "by signal" ? { exit: Number(status[1]) } : {}),
+        tail:
+          status[2] === " with no output" ? "" : segment.slice(status.index + status[0].length),
+      },
+    ];
+  });
+}
+
+/**
+ * A job's output from what it printed before its receipt and its exit's tail: the tail alone
+ * when it is whole, which holds the start again; otherwise the start, then the tail from where
+ * the two stop overlapping, so a refusal both show counts once.
+ */
+function jobOutput(soFar: string, tail: string): string {
+  const cut = CUT_TAIL.exec(tail);
+  if (!cut || !soFar) return tail;
+  const end = tail.slice(cut[0].length);
+  if (!end) return soFar;
+  const joined = (at: number): string | undefined =>
+    end.startsWith(soFar.slice(at)) ? soFar + end.slice(soFar.length - at) : undefined;
+  // A receipt and a tail each run to tens of thousands of characters, so a long overlap is
+  // found by the tail's opening words, and only a short one is tried place by place.
+  const probe = end.slice(0, OVERLAP_PROBE);
+  const from = Math.max(0, soFar.length - end.length);
+  for (let at = soFar.indexOf(probe, from); at >= 0; at = soFar.indexOf(probe, at + 1)) {
+    const whole = joined(at);
+    if (whole !== undefined) return whole;
+  }
+  for (let at = Math.max(from, soFar.length - probe.length + 1); at < soFar.length; at += 1) {
+    const whole = joined(at);
+    if (whole !== undefined) return whole;
+  }
+  return `${soFar}\n${end}`;
+}
+
+/** A line of app commands once answered, numbered in the order its session answered lines. */
+type LineAnswer = AnsweredBy & { answered: number };
+
+/** Where a session's kept answers stand: the call each program keeps one for, and its last line. */
+type KeptAnswers = {
+  parked: Map<string, ParsedCall>;
+  /** Each program's latest answered line, by `AnsweredBy.answered`. */
+  lastAnswered: Map<string, number>;
+};
+
 /**
  * Gives each refusal on a line of app commands to the command that printed it: by the command
  * tool's head, or to the line's one call; on a line whose last call decides its exit status, the
  * last refusal to that call when the status is its code's and nothing failed after it; and the
  * rest one each when calls and refusals match in number. Any other refusal stays unplaced on the
  * line's first call, since a shell's output does not say which command printed what.
+ *
+ * A verb that printed `running:` is the one its program keeps an answer for, unless a later line
+ * of that program was already answered, which took the answer. A command that printed an earlier
+ * verb's kept answer did not run, so it is a read, never a retry, and a kept refusal goes to the
+ * call that printed `running:`, or under the earlier verb's tool when the session has no such call.
  */
 function placeCommandRefusals(
-  calls: readonly ParsedCall[],
-  line: { commands: readonly AppCommandOnLine[]; lastDecidesExit: boolean },
+  made: LineAnswer,
   output: string,
+  exitStatus: number | undefined,
+  kept: KeptAnswers,
 ): void {
-  const refusals = commandRefusalsOf(output);
-  if (refusals.length === 0) return;
-  const own = (owner: ParsedCall, refusal: CommandRefusal): void => {
-    owner.isError = true;
-    owner.response = refusal.words;
+  const { calls, line } = made;
+  if (!line) return;
+  const undo: (() => void)[] = [];
+  made.undo = undo;
+  // A later line may change the same call, such as a kept refusal for a verb this line parked,
+  // so undoing puts back only what still holds this line's value.
+  const change = (call: ParsedCall, next: Partial<ParsedCall>): void => {
+    const target = call as Record<string, unknown>;
+    const set = Object.entries(next);
+    const before = set.map(([key]) => [key, target[key]] as const);
+    Object.assign(call, next);
+    undo.push(() => {
+      for (const [index, [key, value]] of before.entries()) {
+        if (target[key] === set[index]?.[1]) target[key] = value;
+      }
+    });
   };
+  const keep = (command: string, call: ParsedCall | undefined): void => {
+    const before = kept.parked.get(command);
+    if (call) kept.parked.set(command, call);
+    else kept.parked.delete(command);
+    undo.push(() => {
+      if (kept.parked.get(command) !== call) return;
+      if (before) kept.parked.set(command, before);
+      else kept.parked.delete(command);
+    });
+  };
+  const own = (owner: ParsedCall, refusal: CommandRefusal): void =>
+    change(owner, { isError: true, response: refusal.words });
+  const hasVerb = (command: string, verb: string): boolean =>
+    appToolCommandSpec(command)?.verbs.some((entry) => entry.verb === verb) === true;
+
+  const refusals: CommandRefusal[] = [];
+  const unplacedTools: { tool: string; response: string }[] = [];
+  const marked = new Set<ParsedCall>();
+  for (const mark of answerMarksOf(output)) {
+    if (mark.kind === "refusal" && !mark.refusal.earlier) {
+      refusals.push(mark.refusal);
+      continue;
+    }
+    if (mark.kind === "running") {
+      const call = calls.find(
+        (item) =>
+          !item.read &&
+          !marked.has(item) &&
+          item.on?.command === mark.command &&
+          item.on.verb === mark.verb &&
+          (mark.under === undefined || item.on.shown === mark.under),
+      );
+      if (!call) continue;
+      marked.add(call);
+      if ((kept.lastAnswered.get(mark.command) ?? 0) <= made.answered) keep(mark.command, call);
+      continue;
+    }
+    const earlier =
+      mark.kind === "earlier"
+        ? mark
+        : { ...(mark.refusal.earlier ?? { verb: "", notRun: "" }), under: mark.refusal.under };
+    const printer = calls.find(
+      (item) =>
+        !marked.has(item) &&
+        item.on !== undefined &&
+        !item.on.help &&
+        hasVerb(item.on.command, earlier.verb) &&
+        (earlier.under !== undefined
+          ? item.on.shown === earlier.under
+          : (item.on.verb ?? item.on.command) === earlier.notRun),
+    );
+    // The browser's commands keep answers in the same words, and one of its verbs may share a
+    // name with an app verb, so only an app command of the line that names both verbs printed one.
+    const command = printer?.on?.command;
+    if (!printer || command === undefined) {
+      if (mark.kind === "refusal") refusals.push(mark.refusal);
+      continue;
+    }
+    marked.add(printer);
+    change(printer, { read: true, lookup: true });
+    const parked = kept.parked.get(command);
+    keep(command, undefined);
+    if (mark.kind !== "refusal") continue;
+    if (parked?.on?.verb === earlier.verb) own(parked, mark.refusal);
+    else
+      unplacedTools.push({
+        tool:
+          appToolCommandSpec(command)?.verbs.find((entry) => entry.verb === earlier.verb)?.tool ??
+          earlier.verb,
+        response: mark.refusal.words,
+      });
+  }
+
   const callable = calls.filter((call) => !call.read);
   const unplaced: CommandRefusal[] = [];
   if (refusals.some((refusal) => refusal.under !== undefined)) {
-    const shownOf = new Map(calls.map((call, index) => [call, line.commands[index]?.shown ?? ""]));
     const open = [...callable];
     for (const refusal of refusals) {
-      const at = open.findIndex((call) => shownOf.get(call) === refusal.under);
+      const at = open.findIndex((call) => call.on?.shown === refusal.under);
       const owner = at >= 0 ? open.splice(at, 1)[0] : undefined;
       if (owner) own(owner, refusal);
       else unplaced.push(refusal);
     }
-  } else {
+  } else if (refusals.length > 0) {
     const open = [...callable];
     const left = [...refusals];
     const lastRefusal = left.at(-1);
@@ -443,8 +681,9 @@ function placeCommandRefusals(
     } else if (
       line.lastDecidesExit &&
       lastCall &&
+      lastCall === calls.at(-1) &&
       lastRefusal?.last &&
-      exitStatusOf(output) === EXIT_OF_CODE[lastRefusal.code]
+      exitStatus === EXIT_OF_CODE[lastRefusal.code]
     ) {
       own(lastCall, lastRefusal);
       open.pop();
@@ -460,12 +699,17 @@ function placeCommandRefusals(
     }
   }
   const first = calls[0];
-  if (unplaced.length === 0 || !first) return;
+  if ((unplaced.length === 0 && unplacedTools.length === 0) || !first) return;
   const tools = [...new Set(callable.map((call) => call.tool))];
-  first.unplaced = unplaced.map((refusal) => ({
-    tool: tools.length > 0 ? tools.join(" or ") : (line.commands[0]?.command ?? "app command"),
-    response: refusal.words,
-  }));
+  change(first, {
+    unplaced: [
+      ...unplacedTools,
+      ...unplaced.map((refusal) => ({
+        tool: tools.length > 0 ? tools.join(" or ") : (line.commands[0]?.command ?? "app command"),
+        response: refusal.words,
+      })),
+    ],
+  });
 }
 
 export function isAppTool(rawName: string): boolean {
@@ -530,6 +774,42 @@ export function scanSessionText(
   const calls: ParsedCall[] = [];
   // A typed call is one entry; a line is one entry per app command it runs, or one for the line.
   const byId = new Map<string, AnsweredBy>();
+  const byJob = new Map<string, LineAnswer>();
+  const kept: KeptAnswers = { parked: new Map(), lastAnswered: new Map() };
+  let answered = 0;
+
+  /**
+   * Records a call's answer: a typed call takes its error flag, and a line of app commands takes
+   * the refusals its output holds, since a shell's exit status speaks for the whole line and Pi's
+   * shell marks no failed command as an error. A Pi shell's receipt holds what the line printed
+   * before it became a job, and the job's exit wake places the line again from its whole output.
+   */
+  const answerCall = (made: AnsweredBy | undefined, isError: boolean, response: string): void => {
+    if (!made) return;
+    if (!made.line) {
+      for (const call of made.calls) {
+        call.isError = isError;
+        call.response = response;
+      }
+      return;
+    }
+    answered += 1;
+    const line = Object.assign(made, { answered });
+    const receipt = JOB_RECEIPT.exec(response);
+    if (receipt?.[1]) {
+      line.soFar = receipt[2] ?? "";
+      byJob.set(receipt[1], line);
+    }
+    placeCommandRefusals(
+      line,
+      receipt ? (line.soFar ?? "") : response,
+      receipt ? undefined : exitStatusOf(response),
+      kept,
+    );
+    for (const command of made.line.commands) {
+      if (!command.help) kept.lastAnswered.set(command.command, answered);
+    }
+  };
 
   for (const line of text.split("\n")) {
     if (!line.trim()) continue;
@@ -584,6 +864,7 @@ export function scanSessionText(
                 timestamp: ts,
                 isError: false,
                 response: "",
+                on: command,
               }))
             : [
                 {
@@ -620,6 +901,15 @@ export function scanSessionText(
       }
     } else if (role === "toolResult" && typeof msg.toolCallId === "string") {
       answerCall(byId.get(msg.toolCallId), Boolean(msg.isError), textOfContent(msg.content));
+    }
+    if (role === "user") {
+      for (const exit of jobExitsOf(textOfContent(msg.content))) {
+        const job = byJob.get(exit.jobId);
+        if (!job) continue;
+        byJob.delete(exit.jobId);
+        for (const step of [...(job.undo ?? [])].reverse()) step();
+        placeCommandRefusals(job, jobOutput(job.soFar ?? "", exit.tail), exit.exit, kept);
+      }
     }
   }
 
@@ -678,23 +968,6 @@ export function scanSessionText(
   }
 
   return events;
-}
-
-/**
- * Records a call's answer: a typed call takes its error flag, and a line of app commands takes
- * the refusals its output holds, since a shell's exit status speaks for the whole line and Pi's
- * shell marks no failed command as an error.
- */
-function answerCall(made: AnsweredBy | undefined, isError: boolean, response: string): void {
-  if (!made) return;
-  if (made.line) {
-    placeCommandRefusals(made.calls, made.line, response);
-    return;
-  }
-  for (const call of made.calls) {
-    call.isError = isError;
-    call.response = response;
-  }
 }
 
 /**

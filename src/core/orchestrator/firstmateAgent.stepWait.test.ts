@@ -5,6 +5,7 @@ import {
   drained,
   fakeClockEachTest,
   setup,
+  toolsOf,
 } from "../../../tests/helpers/firstmateHarness";
 import { seedTask } from "../tasks/seedTask";
 
@@ -93,4 +94,67 @@ describe("a wait a step's thread reveals", () => {
     );
     await closeFixture(f);
   });
+});
+
+// INF-16311: the captain asked under a step's card for new words, and the
+// first mate sent the step's card a new body beside its reply. The host wrote
+// the reply, kept the old body and answered "Card shown", so the reply told
+// the captain the card said what it did not.
+const REPLIES = [
+  { name: "no reply" },
+  { name: "a reply", reply: "The card now names the 2.4.1 draft." },
+  { name: "a reply naming the message", reply: "The card now names the 2.4.1 draft.", names: true },
+];
+const CASES = REPLIES.flatMap((answer) =>
+  [true, false].flatMap((withTask) =>
+    [true, false].map((withActions) => ({ answer, withTask, withActions })),
+  ),
+);
+
+describe("a new body a first mate sends a step's card", () => {
+  it.each(CASES)(
+    "is refused whole, changing neither card nor thread, with $answer.name, task_id $withTask, actions $withActions",
+    async ({ answer, withTask, withActions }) => {
+      const f = setup();
+      const { step, card } = stepCard(f);
+      f.supervisor.cardActions.replyToCard(
+        card.id,
+        "The draft is 2.4.1 now, put that on the card.",
+      );
+      await drained(f.session, 1);
+      const asked = f.supervisor.cards.thread(card.id).messages.at(-1)?.id;
+      const refused = toolsOf(f.specs)
+        .get("emit_card")
+        ?.execute("c1", {
+          id: card.id,
+          ...(withTask ? { task_id: step.id } : {}),
+          title: "Publish the 2.4.1 release on GitHub",
+          body: "<p>Open the 2.4.1 draft release and press Publish release.</p>",
+          ...(withActions
+            ? {
+                actions: [
+                  { id: "published", label: "I published it", default: true },
+                  { id: "later", label: "Not now" },
+                ],
+              }
+            : {}),
+          ...(answer.reply ? { reply: answer.reply } : {}),
+          ...(answer.names ? { answers_message: asked } : {}),
+        });
+      await expect(refused).rejects.toThrow(
+        answer.reply
+          ? /so a body sent to it is refused\. Nothing was written, your reply included\. To answer here, emit_card with this same id and reply, leaving body out; the host writes only the thread line\. To change the step's words, .*use update_task revise_required_action/
+          : /so a body sent to it is refused\. To answer here, emit_card with this same id and reply, leaving body out; the host writes only the thread line\. To change the step's words, .*use update_task revise_required_action/,
+      );
+      expect(f.supervisor.cards.thread(card.id).messages.map((line) => line.who)).toEqual([
+        "captain",
+      ]);
+      const shown = f.supervisor.cards.snapshot().find((entry) => entry.id === card.id);
+      expect(shown?.title).toBe(card.title);
+      expect(shown?.body).toBe(card.body);
+      expect(shown?.body).toContain("2.4.0");
+      expect(shown?.actions).toEqual(card.actions);
+      await closeFixture(f);
+    },
+  );
 });

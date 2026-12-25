@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "started-allowance-wait-merges",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Changes that merge on their own no longer wait on a started task's allowance wait",
+      "body": "A change allowed to merge without asking you now goes in once its checks pass, even when its started task still shows a wait for a model's allowance. Before, nothing ended that wait on started work, so the merge stayed held until you told your first mate to go ahead.",
+      "noPicture": "This changes when an existing merge goes ahead, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

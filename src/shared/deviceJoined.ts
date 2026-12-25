@@ -1,6 +1,5 @@
 import type { DeviceAbility } from "./deviceAbilities";
 import { HERE, PLACE_SAID } from "./deviceNames";
-// devices.ts re-exports deviceJoinedLine, so these are read only at call time.
 import { type DeviceKind, deviceLabel, type FoundTools, userDisplayName } from "./devices";
 import { englishOf, type Said, said, wordSaid } from "./i18n/said.ts";
 

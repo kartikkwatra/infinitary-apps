@@ -127,6 +127,22 @@ type Mark = {
   filled: boolean;
 };
 
+/**
+ * Encodes each text once for every outbox it goes to: a whole list runs to
+ * megabytes, and most windows read the same text. Made for one push and
+ * dropped with it, so it holds no text longer than the sends do.
+ */
+export function encodedOnce(): (text: string) => Buffer {
+  const encoded: { text: string; data: Buffer }[] = [];
+  return (text) => {
+    const held = encoded.find((one) => one.text === text);
+    if (held) return held.data;
+    const data = Buffer.from(text, "utf8");
+    encoded.push({ text, data });
+    return data;
+  };
+}
+
 export class Outbox {
   private readonly queue: Frame[] = [];
   /** What waits to join the queue until everything ahead of it has been written (`whenClear`). */
@@ -219,9 +235,10 @@ export class Outbox {
    * Sends one text frame, in pieces if it is longer than one: the pieces of
    * one message, or, to a device that reads parts, a header and then each
    * piece as a whole message. `done` hears the last piece written, or why it
-   * never will be.
+   * never will be. Bytes given instead of a text are its UTF-8, which other
+   * outboxes may be sending too, so nothing writes to them.
    */
-  send(text: string, done?: (error?: Error) => void, about?: FrameAbout): void {
+  send(text: string | Buffer, done?: (error?: Error) => void, about?: FrameAbout): void {
     this.write(text, false, done, about);
   }
 
@@ -268,7 +285,7 @@ export class Outbox {
   }
 
   private write(
-    text: string,
+    text: string | Buffer,
     order: boolean,
     done?: (error?: Error) => void,
     about?: FrameAbout,
@@ -280,7 +297,7 @@ export class Outbox {
       if (done) queueMicrotask(() => done(error));
       return;
     }
-    const data = Buffer.from(text, "utf8");
+    const data = typeof text === "string" ? Buffer.from(text, "utf8") : text;
     const pieces = this.piecesOf(data, order, done);
     if (about === "result") for (const piece of pieces) piece.answer = true;
     const frame: Frame = {

@@ -21,10 +21,35 @@ const fixture = JSON.parse(
   readFileSync(join(__dirname, "fixtures", "geminiLiveList.json"), "utf8"),
 ) as { list: unknown; testCalls: Record<string, Reading> };
 
-it("lists exactly the Gemini live models whose test call spoke and called work", () => {
-  const held = Object.entries(fixture.testCalls)
-    .filter(([, reading]) => reading.spoke && reading.calledWork)
-    .map(([model]) => model);
-  expect(held).toHaveLength(6);
-  expect(geminiLiveModels(fixture.list).map((row) => row.model)).toEqual(held);
+const HELD = Object.entries(fixture.testCalls)
+  .filter(([, reading]) => reading.spoke && reading.calledWork)
+  .map(([model]) => model);
+
+/**
+ * Left out for how poorly they did what was asked on the call replay. All
+ * four still pass the test call, so only their version leaves them out.
+ */
+const REMOVED = [
+  "gemini-2.5-flash-native-audio-latest",
+  "gemini-2.5-flash-native-audio-preview-09-2025",
+  "gemini-2.5-flash-native-audio-preview-12-2025",
+  "gemini-3.1-flash-live-preview",
+];
+
+const offered = (list: unknown) => geminiLiveModels(list).map((row) => row.model);
+
+it("lists the Gemini live models whose test call spoke and called work, less versions 2.5 and 3.1", () => {
+  expect(offered(fixture.list)).toEqual(["gemini-3.8-live", "gemini-4-live"]);
+  expect(HELD.filter((model) => !offered(fixture.list).includes(model))).toEqual(REMOVED);
+});
+
+it("lists a model Google adds later with no change to the app", () => {
+  const added = ["gemini-5-live", "gemini-4.1-flash-live", "gemini-12.5-live"];
+  const list = {
+    models: added.map((model) => ({
+      name: `models/${model}`,
+      supportedGenerationMethods: ["bidiGenerateContent"],
+    })),
+  };
+  expect(offered(list)).toEqual(added);
 });

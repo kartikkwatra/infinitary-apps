@@ -14,7 +14,7 @@ import type { WorkspaceService } from "../../src/core/workspace/workspaceService
 import { REPO_ROOT } from "../moduleRunner.ts";
 
 /** The app bundle's runbooks folder, the root services.ts reads from the self-source location. */
-const BUNDLED_RUNBOOKS = join(REPO_ROOT, "resources", "runbooks");
+export const BUNDLED_RUNBOOKS = join(REPO_ROOT, "resources", "runbooks");
 
 export function isolatedWorkspace(paths: AppPaths, allowReplayMerge = false): WorkspaceService {
   return {
@@ -46,6 +46,7 @@ export function isolatedWorkspace(paths: AppPaths, allowReplayMerge = false): Wo
     reviewChangedFiles: async () => null,
     reviewChangeReading: async () => null,
     filesTree: async () => null,
+    commitsUnder: async () => [],
     changeLines: async () => null,
     sinceRead: async () => null,
     workingReviewBase: async () => "main",

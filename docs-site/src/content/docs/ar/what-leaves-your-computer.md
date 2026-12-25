@@ -1,43 +1,4 @@
 ---
-source:
-  start:
-    "9562339faafa13f8"
-  "#your-work-goes-to-the-provider-you-chose":
-    "d55dc74bf411fb34"
-  "#web-searches-your-crew-makes":
-    "656d04118487165f"
-  "#pictures-your-crew-makes":
-    "1927d8d00f5b0645"
-  "#your-projects-go-where-they-live":
-    "0b427edae1f8b233"
-  "#your-other-computers-and-your-phone":
-    "e58b76ef31690fec"
-  "#a-card-you-share-as-a-link":
-    "de098abec6976c7a"
-  "#integrations-you-connect":
-    "dd7b886dec3befd4"
-  "#decision-models-you-turn-on":
-    "5207ca13856898d0"
-  "#your-companys-usage-reporting":
-    "d7ded540f0390558"
-  "#your-own-usage-reporting":
-    "20c54be22b1f0804"
-  "#your-organizations-policy-address":
-    "7ce905f7ff0efbf8"
-  "#update-checks":
-    "dc02838934dd39d1"
-  "#dictation":
-    "50cb335e9e7c664b"
-  "#calls-with-your-first-mate":
-    "7148202abd3cf1c4"
-  "#diagnostics-the-one-switch-that-sends-to-us":
-    "d43c69e1be589710"
-  "#feedback-you-send":
-    "76ea584a5bb6d80a"
-  "#a-report-you-send-from-your-phone":
-    "8b92bca7ddb2db0f"
-  "#secrets":
-    "26a4b6c8e6cbe564"
 title: ما الذي يخرج من حاسوبك
 description: ما يرسله Infinitary، وإلى أين يذهب، والمفتاح الوحيد الذي يرسل إلينا أي شيء.
 ---
@@ -200,6 +161,7 @@ description: ما يرسله Infinitary، وإلى أين يذهب، والمف�
 - فتح التطبيق،
 - إنهاء نائب القبطان دورًا أو إخفاقه فيه، مع نوع الإخفاق فقط،
 - مدى تقدّم الإعداد الأول،
+- بطاقة تشاركها عبر **إنشاء الرابط**، دون أي شيء من البطاقة أو الرابط،
 - ومن iPhone أو iPad أو هاتف Android أضفته، فتح التطبيق، وإعداده، وإرسال رسالة، والإجابة على بطاقة.
 
 ويرسل هاتف Android أيضًا مستوى الجودة الذي استقر عليه مشهد الطاقم: كامل أو خفيف أو مقتصد.

@@ -3,7 +3,7 @@ import type { Card } from "@shared/cards";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { VOICE_MOVE_REFUSALS } from "@shared/voiceMoves";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { shownEntry } from "../app/stack";
+import { centerView, shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { card, DECIDE, resetShell, settle } from "../app/storeTestKit";
 import { runVoiceMove } from "./voiceMove";
@@ -244,12 +244,77 @@ describe("moves the window's own keys run", () => {
   // The command's refusals read the window: one with no dialog, viewer or card page drawn.
   beforeEach(() => {
     vi.stubGlobal("document", {
+      documentElement: { hasAttribute: () => false, style: { setProperty: vi.fn() } },
       activeElement: null,
       querySelector: () => null,
       querySelectorAll: () => [],
     });
     vi.stubGlobal("HTMLElement", class {});
     vi.stubGlobal("CSS", { escape: (text: string) => text });
+  });
+
+  // The approved voice switch uses the same three segments as the main screen.
+  describe("switching the main view by voice", () => {
+    const write = vi.fn(async (look: object) => look);
+    beforeEach(() => {
+      write.mockClear();
+      vi.stubGlobal("window", { infinitary: { settings: { setAppearance: write } } });
+      useShellStore.setState({ cards: [WELCOME, FIX, RELEASE], readyCardId: WELCOME.id });
+    });
+
+    it("shows the list from the stack, returns to it from the conversation and saves the stack again", async () => {
+      for (const view of ["list", "conversation", "list", "stack"]) {
+        expect(await runVoiceMove("cards.view", undefined, view)).toEqual({ ran: true, view });
+        await settle();
+        expect(centerView(state())).toBe(view);
+      }
+      expect(write.mock.calls.map(([look]) => look)).toEqual([
+        expect.objectContaining({ cardView: "list" }),
+        expect.objectContaining({ cardView: "stack" }),
+      ]);
+    });
+
+    it("reports the stack when a single card stays open over the list", async () => {
+      useShellStore.setState({ cards: [WELCOME] });
+      expect(await runVoiceMove("cards.view", undefined, "list")).toEqual({
+        ran: true,
+        view: "stack",
+      });
+      await settle();
+      expect(state().cardView).toBe("list");
+    });
+
+    it("focuses each column without saving a view", async () => {
+      useShellStore.setState({ viewBand: 2 });
+      for (const column of ["conversation", "list", "stack"]) {
+        expect(await runVoiceMove("cards.view", undefined, column)).toEqual({
+          ran: true,
+          view: "stack",
+          column,
+        });
+        expect(state().columnFocus.view).toBe(column);
+      }
+      await settle();
+      expect(write).not.toHaveBeenCalled();
+    });
+
+    it("refuses missing and unknown views and never switches the floating window", async () => {
+      for (const value of [undefined, "inbox"]) {
+        expect(await runVoiceMove("cards.view", undefined, value)).toEqual({
+          ran: false,
+          refusal: "Name the view: list, stack or conversation",
+        });
+      }
+      vi.stubGlobal("document", {
+        documentElement: { hasAttribute: (name: string) => name === "data-card-overlay" },
+      });
+      expect(await runVoiceMove("cards.view", undefined, "list")).toEqual({
+        ran: false,
+        refusal: "This screen has no view switch",
+      });
+      expect(centerView(state())).toBe("stack");
+      expect(write).not.toHaveBeenCalled();
+    });
   });
 
   it("brings back the cards put aside through the minus's request", async () => {

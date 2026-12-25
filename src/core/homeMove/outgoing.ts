@@ -181,7 +181,7 @@ export type OutgoingHost = {
   projects: () => { id: string; path: string }[];
   /** This home's subscriptions, by provider, and the hosts where projects live it is signed in to. */
   providers: () => { id: string; name: string }[];
-  forges: () => { host: string; name: string }[];
+  forges: () => { host: string; name: string; user?: string }[];
   signInsThere?: (deviceId: string) => Promise<Record<"providers" | "forges", string[]> | null>;
   /** The provider of the model the first mate runs on, or null while it has not chosen one. */
   firstMateProvider?: () => string | null;
@@ -197,8 +197,8 @@ export type OutgoingHost = {
   /**
    * Secrets crossing in a move (docs/devices.md, "Secrets in a move"):
    * whether that computer's version takes them (`home-move-secrets`),
-   * whether Secrets here are open to seal now and this computer can confirm
-   * the captain, the captain's fresh confirmation here that gives the
+   * whether Secrets here are open and the initiating computer can confirm
+   * the captain, the captain's fresh confirmation there that gives the
    * protected owner its one pass, the seal that spends it, and a move that
    * did not happen ending its pass and taking its key out. `approvers` says
    * what goes along of who may approve a use (docs/devices.md, "Approving
@@ -211,7 +211,7 @@ export type OutgoingHost = {
     /** Whether the destination lists `standby-secrets-hybrid`, so its lock answers its ML-KEM half. */
     hybrid?: (deviceId: string) => boolean;
     approvers: MoveApproversRoute;
-    ready: () => Promise<"ready" | "closed" | "no-confirm">;
+    ready: () => Promise<"ready" | "sign" | "closed" | "no-confirm" | "no-approver">;
     confirm: (
       move: string,
       lock: { device: string; key: string; pq?: string },
@@ -268,9 +268,9 @@ export type HomeHandOver = {
 /** What goes along of who may approve a use, with Secrets sealed for the move. */
 export type MoveApproversRoute = "devices" | "here";
 /** How the Secrets go to a computer: not at all, sealed already for its copy, or sealed for the move. */
-type SecretsRoute = "stay" | "copy" | "move";
+type SecretsRoute = "stay" | "copy" | "move" | "sign";
 /** Why the Secrets stay, said on the Ready list's Secrets line. */
-type StayReason = "older" | "no-lock" | "closed" | "no-confirm";
+type StayReason = "older" | "no-lock" | "closed" | "no-confirm" | "no-approver";
 
 /** The old home's list of the record for a move, in the move's own folder (`MoveList`). */
 const LIST_FILE = "list.db";
@@ -492,9 +492,10 @@ export class OutgoingHomeMove {
         if (!moving.speaks(deviceId) || !facts.secrets) stay = "older";
         else if (!facts.secrets.lock) stay = "no-lock";
         else {
-          const here = await moving.ready();
-          if (here === "ready") secrets = "move";
-          else stay = here;
+          const route = await moving.ready();
+          if (route === "ready") secrets = "move";
+          else if (route === "sign") secrets = "sign";
+          else stay = route;
         }
       }
       gaps.push({
@@ -503,11 +504,12 @@ export class OutgoingHomeMove {
         text:
           secrets === "copy"
             ? words.secretsGo(name)
-            : secrets === "move"
+            : secrets === "move" || secrets === "sign"
               ? words.secretsMove(
                   shown,
                   facts.secrets?.own === true,
                   leave.control ? (this.host.moveSecrets?.approvers ?? "devices") : "devices",
+                  secrets === "sign",
                 )
               : stay
                 ? words.secretsStay(shown, stay)
@@ -677,13 +679,16 @@ export class OutgoingHomeMove {
       // Kept here and not going: the move's first and last steps say so, as
       // the Ready list the captain read may have said they go.
       if (checked.stay) secrets = "stay";
-      if (checked.secrets === "move") {
+      if (checked.secrets === "move" || checked.secrets === "sign") {
         signal?.throwIfAborted();
         const answer = await this.confirmSecrets(
           move,
           deviceId,
           this.shownOf(deviceId, ready.name),
         );
+        // A window that was asked to sign must not silently move without Secrets on a lost reply.
+        if (checked.secrets === "sign" && answer !== "confirmed")
+          return { ok: false, text: HOME_MOVE_WORDS.secretsNotSigned };
         if (answer === "refused") return { ok: false, text: HOME_MOVE_WORDS.secretsRefused };
         secrets = answer === "confirmed" ? { sealed: false } : "stay";
       }
@@ -733,7 +738,7 @@ export class OutgoingHomeMove {
   /**
    * Move now's one question before a move that carries the Secrets
    * (docs/devices.md, "Secrets in a move"): the destination's lock first,
-   * then the captain's fresh confirmation on this computer, which gives the
+   * then fresh confirmation where the captain pressed Move now, which gives the
    * protected owner its pass for this move and that lock. A refusal starts
    * no move; any answer but a yes drops a lock the destination made for it.
    */
@@ -1231,7 +1236,7 @@ export class OutgoingHomeMove {
     projects: { id: string; path: string; remotes: MovedProject["remotes"] }[];
     signIns: {
       providers: { id: string; name: string }[];
-      forges: { host: string; name: string }[];
+      forges: { host: string; name: string; user?: string }[];
     };
     homeNumber: number;
   }> {
@@ -1276,10 +1281,14 @@ export class OutgoingHomeMove {
       if (bundled)
         await git(project.path, ["bundle", "create", file, "--all"], { timeoutMs: 30 * 60_000 });
       if (bundled) await this.record.sendOrTake(running, path, file);
+      const format = bundled
+        ? undefined
+        : await git(project.path, ["rev-parse", "--show-object-format"]);
       projects.push({
         id: project.id,
         path: project.path,
         ...(bundled ? { bundle: path } : {}),
+        ...(format === "sha1" || format === "sha256" ? { objectFormat: format } : {}),
         remotes,
       });
     }

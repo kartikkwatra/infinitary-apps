@@ -61,12 +61,15 @@ it("keeps the accepted plan off the index and serves the entire native read with
     // INF-439 live failure: the small plan must expose its non-default answer in one read,
     // rather than hiding it in an omitted resolution full of repeated card bodies.
     // INF-8684 fix 3: the overview names the long report and card, never the resolution;
-    // INF-8711 keeps the closing offer's words, here the newest card's, beside it.
-    expect(first.omitted.map(({ field }) => field)).toEqual(["card", "outcome", "reports"]);
+    // INF-17284: a newer note is the task's newest card here, so the offer holds its own body,
+    // which the overview gives as its words and names one read away as its markup.
+    expect(first.omitted.map(({ field }) => field)).toEqual(["outcome", "reports", "resolution"]);
     expect(first.rows[0]?.resolution?.answers).toEqual(
       acceptedPlanCase.tasks.PLAN!.resolution!.answers,
     );
-    expect(first.rows[0]?.resolution?.offer).not.toHaveProperty("body");
+    const offerWords = first.rows[0]?.resolution?.offer?.body ?? "";
+    expect(offerWords).toContain("Your Mac lets a phone join as a phone.");
+    expect(offerWords).not.toMatch(/<(p|div|section|figure|svg)\b/);
     expect(first.rows[0]?.resolution?.card).not.toHaveProperty("body");
     const reads = [result.text];
     for (const omitted of first.omitted) {
@@ -104,7 +107,7 @@ it("keeps the accepted plan off the index and serves the entire native read with
       expect(boundedToolText(text, acceptedPlanEvaluation.toolResultBytes)).toBe(text);
     }
     expect(JSON.stringify(row).length).toBeGreaterThan(LIMITS.toolResultBytes);
-    // INF-8684 fix 3: the overview is short, and its card page is what needs the reservation.
+    // INF-8684 fix 3: the overview is short, and its offer's markup page is what needs the reservation.
     expect(Math.max(...reads.map((text) => text.length))).toBeGreaterThan(LIMITS.toolResultBytes);
     expect(boundedToolText(result.text, acceptedPlanEvaluation.toolResultBytes)).toBe(result.text);
     // An oversized response remains bounded, including multibyte characters.

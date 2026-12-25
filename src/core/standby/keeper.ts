@@ -54,20 +54,6 @@ const BLOBS = "blobs";
 const INCOMING = "incoming";
 const OLD_COPY = "copy-old";
 
-/**
- * The folders in `STANDBY_DIR` that hold the record laid out as the home's
- * data folder: the copy, a full copy being built, and the copy it replaces
- * while it is swapped in.
- */
-export const STANDBY_LAID_OUT = [STANDBY_COPY, INCOMING, OLD_COPY] as const;
-
-/**
- * What in `STANDBY_DIR` holds the record's files away from their places:
- * each file of a full copy or a change kept whole or in pieces by its hash,
- * and an apply's changes, their content among them, until it finished.
- */
-export const STANDBY_UNPLACED = [BLOBS, REDO_FILE] as const;
-
 const stateSchema = z.object({
   version: z.literal(1),
   stream: z.string().uuid().nullable(),

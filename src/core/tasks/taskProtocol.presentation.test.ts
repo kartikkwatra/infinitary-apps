@@ -487,6 +487,8 @@ describe("the task protocol (task-system P3)", () => {
   // came in before it. A bounded check: every sequence of up to four such events, after the first
   // board and refresh a running app has already made. "b" waits on "a", so a push that rebuilds
   // "a" rebuilds "b" too, as a blocker's write moves its waiter with no write of the waiter's own.
+  // A push's board goes out on a timer after its build (`sendTurn`, INF-16804), so a push event
+  // also sends the board the push before it built.
   it("leaves each live row's board row and newest change carrying what the refresh read, across every order of four events", () => {
     type Kind = "write" | "write-both" | "silent-a" | "silent-b" | "read" | "push" | "refresh";
     const kinds: readonly Kind[] = [
@@ -528,6 +530,10 @@ describe("the task protocol (task-system P3)", () => {
             run();
             return () => {};
           },
+          sendTurn: (run) => {
+            const timer = setTimeout(run, 0);
+            return () => clearTimeout(timer);
+          },
         });
         try {
           for (const id of ["a", "b"])
@@ -541,7 +547,7 @@ describe("the task protocol (task-system P3)", () => {
           f.tasks.graph.link("a", "b", "blocks", "firstmate");
           vi.runOnlyPendingTimers();
           f.protocol.refreshPresentation();
-          vi.runOnlyPendingTimers();
+          vi.runAllTimers();
           const writeA = () =>
             f.tasks.turns.setActivity(
               "a",
@@ -563,7 +569,7 @@ describe("the task protocol (task-system P3)", () => {
             else f.protocol.refreshPresentation();
           }
           f.protocol.refreshPresentation();
-          vi.runOnlyPendingTimers();
+          vi.runAllTimers();
           const where = sequence.join(", ") || "no events";
           let board: TaskBoard | null | undefined;
           for (const push of f.carried())

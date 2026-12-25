@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-android-home-screen",
+      "reason": "Internal: the Android Home screen's Your computer sheet and panel moved into their own file; nothing a person sees or does changes."
+    }
+  ]
+}

@@ -5,11 +5,13 @@ import { DECLINE_ACTION_ID, DECLINE_LABEL } from "@shared/cardLeave";
 import type { LoadRun } from "@shared/load";
 import type { ModelsCatalogView, Slot } from "@shared/quota";
 import { describe, expect, it, vi } from "vitest";
+import { CONTEXT_TURN_ONLY } from "../../../tests/helpers/contextReader";
 import {
   crewCard,
   decodeContext,
   type FakeSession,
   fakeClockEachTest,
+  heldContext,
   setup,
   tick,
   toolsOf,
@@ -96,9 +98,7 @@ describe("the roster places started children under their parent", () => {
       `under ${parentKey}`,
     );
     expect(context.crew.find((entry) => entry.task_id === "sibling")?.graph).toBeUndefined();
-    expect(context.backlog?.projects).toEqual([
-      expect.objectContaining({ project: "SCR", unstarted: 2 }),
-    ]);
+    expect(context.backlog).toEqual([expect.objectContaining({ project: "SCR", unstarted: 2 })]);
     expect(JSON.stringify(context)).not.toContain("An earlier part");
     session.emitTurnEnd("Listed.");
     session.resolveNextPrompt();
@@ -139,7 +139,8 @@ describe("an active task's crew row names the waits that hold its merge", () => 
     };
     const row = second.crew.changed.find((entry) => entry.task_id === "pump");
     expect(row).toBeDefined();
-    expect(row?.graph).toBeUndefined();
+    // A cleared field is given empty, so the reader drops what it held (INF-16819).
+    expect(row?.graph).toBe("");
   });
 });
 
@@ -200,7 +201,67 @@ describe("a crew row's heavy-run line wait", () => {
     run = undefined;
     const ended = await turn("and the phone tests?");
     expect(changedRow(ended)).toBeDefined();
-    expect(changedRow(ended)?.line_wait).toBeUndefined();
+    // A cleared field is given empty, so the reader drops what it held (INF-16819).
+    expect(changedRow(ended)?.line_wait).toBe("");
+  });
+});
+
+describe("a crew row's job while its heavy run waits in its line", () => {
+  it("says the job waits in line rather than runs, and says running once its line admits the run", async () => {
+    // Outside issue #516 (INF-11765): the row said "running" beside its own
+    // line_wait. The job is the shell job running the waiting wrapper, as the
+    // home's job registry names it; the line job is ComputerLoads.oldestLineJob's.
+    const INSTALL = "infinitary-load-axi run --processors 4 --memory-mib 12288 -- pnpm install";
+    const started = Date.now();
+    let state: "waiting" | "running" = "waiting";
+    const fixture = setup({
+      seedTasks: [{ id: "deps", title: "Install the dependencies", status: "running" }],
+      hasRunningJobs: (taskId) => taskId === "deps",
+      oldestRunningJob: (taskId) =>
+        taskId === "deps" ? { jobId: "5d1e9c07", command: INSTALL, startedAt: started } : undefined,
+      oldestLineJob: (taskId) =>
+        taskId !== "deps"
+          ? undefined
+          : state === "waiting"
+            ? {
+                jobId: "load:home:9b2f4c1e-6a3d-4e8b-9f17-2c5d8a0e4b61",
+                command: "heavy run on this computer",
+                startedAt: started + 300,
+                lineState: "waiting",
+                waits: { computer: "this computer", ahead: 0, reason: "capacity" },
+              }
+            : {
+                jobId: "load:home:9b2f4c1e-6a3d-4e8b-9f17-2c5d8a0e4b61",
+                command: "heavy run on this computer",
+                startedAt: started + 300,
+                lineState: "running",
+              },
+    });
+    const { agent, session } = fixture;
+    const turn = async (words: string) => {
+      await agent.converse(words);
+      const context = decodeContext(session.prompts.at(-1) as string);
+      session.emitTurnEnd("Noted.");
+      session.resolveNextPrompt();
+      await tick();
+      return context as unknown as {
+        crew:
+          | { task_id: string; job?: string }[]
+          | { changed?: { task_id: string; job?: string }[] };
+      };
+    };
+    const row = (context: Awaited<ReturnType<typeof turn>>) =>
+      (Array.isArray(context.crew) ? context.crew : (context.crew?.changed ?? [])).find(
+        (entry) => entry.task_id === "deps",
+      );
+
+    const waiting = await turn("how is the install?");
+    expect(row(waiting)?.job).toBe(
+      `waiting in line since ${new Date(started).toISOString()}: ${INSTALL}`,
+    );
+    state = "running";
+    const admitted = await turn("and now?");
+    expect(row(admitted)?.job).toBe(`running since ${new Date(started).toISOString()}: ${INSTALL}`);
   });
 });
 
@@ -255,6 +316,8 @@ describe("INF-1117: scope snapshots follow changes and context lifetime", () => 
       false,
     );
     expect((await next()).project_scopes).toBeUndefined();
+    // Reattached on a new conversation, which has read no scope yet.
+    session.sessionId = "fm-session-reattached";
     await agent.rebind("scope-test-account");
     expect((await next()).project_scopes).toEqual(snapshot("not set"));
     const other = await repos.setup({ kind: "init", name: "website" });
@@ -552,6 +615,32 @@ describe("INF-1712: a context carries what changed, and a fold reads open work b
     expect(JSON.stringify(asksOf(third))).not.toMatch(/ask-[02]/);
   });
 
+  // INF-16819: on the measured day the note's words went again each time the
+  // count of older messages moved; the count now goes alone.
+  it("sends the count of unlisted older messages without the note when only the count moves", async () => {
+    const fixture = setup({
+      seedTasks: [{ id: "t1", title: "Steady the meter", status: "running" }],
+    });
+    const { tasks } = fixture;
+    const open = (count: number, from: number) => {
+      for (let n = from; n < from + count; n += 1) {
+        tasks.capture.openAsk({ id: `ask-${n}`, text: `Keep the meter steady (${n})` });
+        tasks.capture.attachAsk(`ask-${n}`, "t1", "tool:steer_crewmate");
+        tasks.capture.closeAsk(`ask-${n}`, "closed");
+      }
+    };
+    open(OPEN_ASKS_LISTED + 2, 0);
+    const first = await turn(fixture, "what is open?");
+    // The message this turn handles is open too (INF-1746 R2).
+    expect(first.open_asks_unlisted).toBe("3 more, older, are not listed.");
+    expect(String(first.open_asks_note)).not.toContain("more, older");
+
+    open(1, OPEN_ASKS_LISTED + 2);
+    const second = await turn(fixture, "and now?");
+    expect(second.open_asks_unlisted).toBe("4 more, older, are not listed.");
+    expect(second).not.toHaveProperty("open_asks_note");
+  });
+
   it("re-serves everything after a fold, with the recovery, until an input carrying it is read", async () => {
     const fixture = setup({
       seedTasks: [{ id: "t1", title: "Steady the meter", status: "running" }],
@@ -570,6 +659,82 @@ describe("INF-1712: a context carries what changed, and a fold reads open work b
     const next = await turn(fixture, "and then?");
     expect(next).not.toHaveProperty("recovery");
     expect(next).not.toHaveProperty("repos");
+  });
+
+  // INF-16819, the captain's "need to make sure after compact the first mate still has at
+  // least the same instructions as a fresh new session": after changes went field by field,
+  // the first context after a fold is the one a new session starts on.
+  it("serves after a fold the same delivery words and saved sections a new session starts on", async () => {
+    const seats = {
+      seedTasks: [
+        { id: "t1", title: "Steady the meter", status: "running" },
+        { id: "t2", title: "Fix the gauge", status: "idle" },
+        { id: "later", title: "Polish the dial", status: "queued" },
+      ] satisfies TaskSeed[],
+      appToolCommands: () => true,
+      now: () => Date.parse("2026-12-22T08:43:41.544Z"),
+    };
+    const history = setup(seats);
+    await history.repos.setup({ kind: "adopt", path: process.cwd() });
+    await turn(history, "what is going on?");
+    history.tasks.close("t2", { status: "done", reason: "merged", actor: "captain" });
+    expect((await turn(history, "anything new?")).delivery).toBe(DELIVERY_CHANGES);
+    history.session.emit({ type: "context_compacted" });
+    const folded = await turn(history, "after the fold");
+
+    const fresh = setup(seats);
+    await fresh.repos.setup({ kind: "adopt", path: process.cwd() });
+    fresh.tasks.close("t2", { status: "done", reason: "merged", actor: "captain" });
+    const first = await turn(fresh, "after the fold");
+
+    // Open asks list the conversation's own messages, which only the longer one has; each
+    // setup has its own home folder and repository id.
+    const saved = (context: Record<string, unknown>) => {
+      let text = JSON.stringify(
+        Object.fromEntries(
+          Object.entries(context).filter(
+            ([name]) => !CONTEXT_TURN_ONLY.includes(name) && !name.startsWith("open_asks"),
+          ),
+        ),
+      );
+      const repos = context.repos as { repo_id: string }[];
+      for (const { repo_id } of repos) text = text.replaceAll(repo_id, "the-repo");
+      text = text.replaceAll(dirname(String(context.self_source)), "the-home");
+      return JSON.parse(text) as Record<string, unknown>;
+    };
+    expect(folded.delivery).toBe(first.delivery);
+    expect(folded.delivery).not.toBe(DELIVERY_COMPLETE);
+    expect(saved(folded)).toEqual(saved(first));
+    for (const name of ["project_scopes", "repos", "crew", "backlog", "quota", "self_source"])
+      expect(saved(first)).toHaveProperty(name);
+  });
+
+  // INF-16813's approved plan, part 2: "Keep the delivery view when the
+  // session resumes the same conversation id and its client transcript is
+  // intact. Still reset for a new id (a renewal, a move, a context
+  // recovery), a fresh start and an app restart."
+  it("keeps what the conversation read across a reopen of the same id, and serves it whole on a new id or a rewritten transcript", async () => {
+    const fixture = setup({
+      seedTasks: [{ id: "t1", title: "Steady the meter", status: "running" }],
+    });
+    await fixture.repos.setup({ kind: "adopt", path: process.cwd() });
+    expect((await turn(fixture, "hello")).delivery).toBe(DELIVERY_COMPLETE);
+
+    await fixture.agent.rebind("second-account");
+    const reopened = await turn(fixture, "after the reopen");
+    expect(reopened.delivery).toBe(DELIVERY_CHANGES);
+    for (const name of SAVED) expect(reopened).not.toHaveProperty(name);
+
+    fixture.session.sessionId = "fm-session-renewed";
+    await fixture.agent.rebind("third-account");
+    const renewed = await turn(fixture, "in the new conversation");
+    expect(renewed.delivery).toBe(DELIVERY_COMPLETE);
+    expect(renewed).toHaveProperty("repos");
+
+    expect(await fixture.agent.releaseConversation()).toBe(true);
+    const rewritten = await turn(fixture, "after the sweep");
+    expect(rewritten.delivery).toBe(DELIVERY_COMPLETE);
+    expect(rewritten).toHaveProperty("repos");
   });
 
   it("steers the recovery into a turn a fold interrupts, and never redelivers it as the captain's words", async () => {
@@ -783,7 +948,7 @@ describe("INF-1712: a context carries what changed, and a fold reads open work b
     expect(indexRows).toHaveLength(count + 1 + 2);
     expect(indexText.length * 3).toBeLessThan(textOf(await read?.execute("o1b", {})).length);
     expect(textOf(await read?.execute("i2", { index: true, card: "card-t1-1" }))).toBe(
-      "Read one: ask, card or index.",
+      "Read one: ask, card, index or search.",
     );
 
     const whole = jsonOf(textOf(await read?.execute("o2", { ask: "ask-3" })));
@@ -841,5 +1006,158 @@ describe("INF-1712: a context carries what changed, and a fold reads open work b
       await read?.execute("r", { next: first.match(/with next "([^"]+)"/)?.[1] ?? "" }),
     );
     expect(stale).toContain("changed since the earlier part was read");
+  });
+});
+
+describe("a wake's changes carry what moved, never what only the clock moved (INF-16819)", () => {
+  // Part 3 of INF-16813's approved plan (the captain's "needs to be a drastic
+  // improvement, not just a little"): clock fields, quota percentages and
+  // recent outcomes stop riding on every wake.
+  type Changes = {
+    crew?: { changed?: Record<string, unknown>[] } | Record<string, unknown>[];
+    quota?: string;
+    recent_fleet_outcomes?: { changed?: Record<string, unknown>[] };
+  };
+  const rowOf = (context: Changes, id: string) =>
+    (Array.isArray(context.crew) ? context.crew : (context.crew?.changed ?? [])).find(
+      (row) => row.task_id === id,
+    );
+
+  it("keeps a crew row whose report, check-back or line wait moved only in time, and sends new check-back words with the row's id", async () => {
+    let run: LoadRun | undefined;
+    const fixture = setup({
+      seedTasks: [{ id: "suite", title: "Run the suite", status: "running" }],
+      lineRun: (taskId) => (taskId === "suite" ? run : undefined),
+    });
+    const { agent, session, tasks } = fixture;
+    const turn = async (words: string) => {
+      await agent.converse(words);
+      const context = decodeContext(session.prompts.at(-1) as string) as unknown as Changes;
+      session.emitTurnEnd("Noted.");
+      session.resolveNextPrompt();
+      await tick();
+      return context;
+    };
+    const report = (waitingFor: string) =>
+      tasks.turns.recordReport("suite", {
+        text: "The suite runs in the background.",
+        declared: { checkBack: { minutes: 20, waitingFor } },
+      });
+    report("the unit tests");
+    run = {
+      id: "9b2f4c1e-6a3d-4e8b-9f17-2c5d8a0e4b61",
+      taskId: "suite",
+      demand: { cpu: 6, memoryBytes: 8 * 1024 ** 3 },
+      state: "waiting",
+      ahead: 2,
+      reason: "line",
+      ageMs: 60_000,
+    };
+    const first = await turn("what is going on?");
+    expect(rowOf(first, "suite")).toMatchObject({ title: "Run the suite" });
+
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    report("the unit tests");
+    run = { ...run, ageMs: 30_000 };
+    const timesOnly = await turn("anything new?");
+    expect(rowOf(timesOnly, "suite")).toBeUndefined();
+
+    vi.setSystemTime(Date.now() + 5 * 60_000);
+    const reportedAt = Date.now();
+    report("the replay gate");
+    const words = await turn("and now?");
+    const row = rowOf(words, "suite");
+    // The new words go with the row's id alone; the report time and the line
+    // wait's since-time stay as the reader holds them.
+    expect(row).toEqual({
+      task_id: "suite",
+      check_back: `${new Date(reportedAt + 20 * 60_000).toISOString()}: the replay gate`,
+    });
+    // Read back in order, the row keeps its title and holds the new words.
+    expect(
+      heldContext(session.prompts).crew.find((entry) => entry.task_id === "suite"),
+    ).toMatchObject({ title: "Run the suite", check_back: row?.check_back });
+  });
+
+  it("sends quota only when an account's state moves, and a recent outcome once", async () => {
+    let line = "codex 62% (spend priority 0.40)";
+    let out = false;
+    const outcome = (id: number, summary: string) => ({
+      id,
+      taskId: "suite",
+      wake: "report",
+      verdict: "routine" as const,
+      summary,
+      at: Date.now(),
+      cardId: null,
+      model: null,
+      promptSha: null,
+      toolsSha: null,
+      steered: null,
+      wakeKind: "report",
+      missedEscalation: null,
+      missedNote: null,
+      missedAt: null,
+      facts: null,
+    });
+    let outcomes = [outcome(41, "The suite passed its unit tests.")];
+    const { agent, session } = setup({
+      quotaLine: () => line,
+      quotaState: () => [{ subject: "codex", out, credits: false, held: false }],
+      supervisionLog: () => outcomes,
+    });
+    const turn = async (words: string) => {
+      await agent.converse(words);
+      const context = decodeContext(session.prompts.at(-1) as string) as unknown as Changes;
+      session.emitTurnEnd("Noted.");
+      session.resolveNextPrompt();
+      await tick();
+      return context;
+    };
+    const first = await turn("how much is left?");
+    expect(first.quota).toBe("codex 62% (spend priority 0.40)");
+
+    line = "codex 23% (spend priority 0.10)";
+    outcomes = [outcome(42, "The replay gate passed."), ...outcomes];
+    const moved = await turn("and now?");
+    expect(moved.quota).toBeUndefined();
+    expect(moved.recent_fleet_outcomes).toEqual({
+      changed: [{ verdict: "routine", task_id: "suite", summary: "The replay gate passed." }],
+    });
+
+    line = "codex 0% (resets Sat, Dec 26, 1:00 PM PST)";
+    out = true;
+    const spent = await turn("can it go on?");
+    expect(spent.quota).toBe("codex 0% (resets Sat, Dec 26, 1:00 PM PST)");
+    expect(spent.recent_fleet_outcomes).toBeUndefined();
+  });
+
+  // On the measured day a started task back in the backlog was sent again each
+  // minute, as its gate said how long it had waited there.
+  it("keeps a started task in the backlog by when it went there, never by its age", async () => {
+    const fixture = setup({
+      seedTasks: [{ id: "parked", title: "Wait for the batch", status: "running" }],
+    });
+    const { agent, session, tasks } = fixture;
+    const turn = async (words: string) => {
+      await agent.converse(words);
+      const context = decodeContext(session.prompts.at(-1) as string) as unknown as Changes;
+      session.emitTurnEnd("Noted.");
+      session.resolveNextPrompt();
+      await tick();
+      return context;
+    };
+    const movedAt = Date.now();
+    expect(tasks.starts.setQueued("parked", "unqueue-task", { actor: "captain" })).toMatchObject({
+      ok: true,
+    });
+    const first = await turn("what is parked?");
+    expect(rowOf(first, "parked")?.gate).toBe(
+      `started, in the backlog since ${new Date(movedAt).toISOString()}`,
+    );
+
+    vi.setSystemTime(Date.now() + 7 * 60_000);
+    const later = await turn("still parked?");
+    expect(rowOf(later, "parked")).toBeUndefined();
   });
 });

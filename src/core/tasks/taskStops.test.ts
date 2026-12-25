@@ -6,7 +6,7 @@
  * once; and a carried-on task hands them to its successor.
  */
 
-import { existsSync, statSync } from "node:fs";
+import { existsSync, rmSync, statSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -156,6 +156,22 @@ describe("task keeps", () => {
     expect(
       taskStopsCommand(folder, () => 0, undefined, keepsThere(true)).keep(BACKUP).kept?.label,
     ).toBe(BACKUP.label);
+  });
+
+  // INF-15290: a task that moved off a computer leaves the job it kept running there, and
+  // the folder of its stops goes; back on that computer it counts its ids from 1 again.
+  it("gives a task back on a computer it left a new kept folder, never the one its earlier job keeps", () => {
+    const tasksDir = join(scratchDir("infinitary-keeps-"), "crewmates");
+    const folder = join(tasksDir, "task-7");
+    const earlier = taskStopsCommand(folder, () => 0).keep(BACKUP).kept;
+    expect(earlier?.folder).toBe(join(keptRoot(tasksDir), "task-7-s1"));
+    rmSync(folder, { recursive: true });
+
+    const again = taskStopsCommand(folder, () => 0);
+    const later = again.keep({ ...BACKUP, label: "weekly photo backup" }).kept;
+    expect(later).toMatchObject({ id: "s2", folder: join(keptRoot(tasksDir), "task-7-s2") });
+    expect(again.add(TART_STOP).added?.id).toBe("s3");
+    expect(existsSync(earlier?.folder ?? "")).toBe(true);
   });
 
   it("hands its keeps to the task that carries the work on, its kept folder unmoved", () => {

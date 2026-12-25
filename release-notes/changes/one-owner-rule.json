@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "one-owner-rule",
+      "reason": "Only the repository instructions and architecture guide change how contributors fix disagreement between readers of a rule."
+    }
+  ]
+}

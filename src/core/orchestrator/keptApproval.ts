@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { removalAnswer } from "@shared/checkRepair";
 import { failedBatch } from "@shared/checkSnapshot";
 import { hasChangeRequests } from "@shared/forge";
-import { englishOf, said, saidLine } from "@shared/i18n/said";
+import { englishOf, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { deliveryForRecord, opensPullRequest, ownsBatches } from "@shared/repos";
 import { forgeLocationOf } from "../forge";
 import { currentChange } from "../storage/changeProjection";
@@ -27,6 +27,7 @@ import {
   type GuidanceHold,
   guidanceHold,
   type HostKindAt,
+  keptApprovalEndedSaid,
   outstandingGuidance,
   putInFront,
   retryAfter,
@@ -108,6 +109,16 @@ function endsWith(ended: MergeAuthorization): ((item: MergeAuthorization) => boo
 /** A generation past every approval the task holds, in front or not (INF-2746). */
 function nextGeneration(top: MergeAuthorization | undefined): number {
   return Math.max(0, ...[top, ...(top?.queued ?? [])].map((item) => item?.generation ?? 0)) + 1;
+}
+
+/**
+ * An approval's pull request in a line its record saves: its label
+ * (`changeName`), or its pushed branch as a fact the reader's language words.
+ */
+function changePart(record: TaskRecord | undefined, number: number | undefined): string | SaidPart {
+  return number === undefined
+    ? saidPart("recordNoteMergeItsPushedBranch")
+    : changeName(record, number);
 }
 
 function samePull(a: MergeAuthorization, b: MergeAuthorization): boolean {
@@ -227,8 +238,11 @@ export class KeptApproval {
     };
     void operation.then(ended, (error) => {
       ended();
-      const text = `Could not remove the queued merge approval: ${error instanceof Error ? error.message : String(error)}`;
-      this.host.tasks.note(taskId, text, { news: true, feed: true });
+      const line = said("recordNoteMergeQueuedRemovalFailed", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      const text = englishOf(line);
+      this.host.tasks.note(taskId, line, { news: true, feed: true });
       this.host.mergeContinued?.(taskId, trying?.review, { ok: false, text });
     });
     return operation;
@@ -298,12 +312,27 @@ export class KeptApproval {
       );
       if (offer) recordCarefulApproval(this.host.tasks, record, offer, now);
     }
-    const approvedBy = (authorization: MergeAuthorization) =>
-      authorization.issuer === "direction" && authorization.direction
-        ? `${englishOf(said("mergeDirectionSource", { id: `d:${authorization.direction.id}`, words: authorization.direction.words }))} (${authorization.approvedHead})`
-        : authorization.issuer === "autonomy"
-          ? `The app approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}, because this task merges on its own.`
-          : `The captain approved merging ${changeName(record, authorization.target.prNumber)} at ${authorization.approvedHead}.`;
+    // Who approved the merge, and with `beside` the approval it goes ahead beside (INF-2746).
+    const approvedBy = (authorization: MergeAuthorization, beside?: MergeAuthorization) => {
+      const head = authorization.approvedHead;
+      const change = changePart(record, authorization.target.prNumber);
+      const other = beside && changePart(record, beside.target.prNumber);
+      if (authorization.issuer === "direction" && authorization.direction) {
+        const id = `d:${authorization.direction.id}`;
+        const { words } = authorization.direction;
+        const source = saidPart("mergeDirectionSource", { id, words });
+        return other !== undefined
+          ? said("recordNoteMergeApprovedDirectionBeside", { source, head, other })
+          : said("recordNoteMergeApprovedDirection", { source, head });
+      }
+      if (authorization.issuer === "autonomy")
+        return other !== undefined
+          ? said("recordNoteMergeApprovedAppBeside", { change, head, other })
+          : said("recordNoteMergeApprovedApp", { change, head });
+      return other !== undefined
+        ? said("recordNoteMergeApprovedCaptainBeside", { change, head, other })
+        : said("recordNoteMergeApprovedCaptain", { change, head });
+    };
     if (minted && standing && !samePull(standing, minted)) {
       for (const item of standing.queued ?? [])
         if (samePull(item, minted)) this.removeQueueMark(taskId, item);
@@ -317,15 +346,11 @@ export class KeptApproval {
           queued: [...(standing.queued ?? []).filter((item) => !samePull(item, minted)), minted],
         },
       });
-      this.host.tasks.note(
-        taskId,
-        `${approvedBy(minted)} It goes ahead on its own beside the approval of ${changeName(record, standing.target.prNumber)}.`,
-        {
-          news: true,
-          feed: minted.issuer === "captain",
-          data: { mergeAuthorization: minted.id, queued: true },
-        },
-      );
+      this.host.tasks.note(taskId, approvedBy(minted, standing), {
+        news: true,
+        feed: minted.issuer === "captain",
+        data: { mergeAuthorization: minted.id, queued: true },
+      });
       this.locks.retryWhenFree(taskId);
       return "queued";
     }
@@ -454,7 +479,10 @@ export class KeptApproval {
     );
     this.host.tasks.note(
       taskId,
-      `The kept approval to merge ${changeName(record, next.target.prNumber)} goes on now that the approval of ${changeName(record, ended.target.prNumber)} ended.`,
+      said("recordNoteMergeQueuedGoesOn", {
+        change: changePart(record, next.target.prNumber),
+        ended: changePart(record, ended.target.prNumber),
+      }),
       { news: true, data: { mergeAuthorization: next.id } },
     );
     return true;
@@ -501,7 +529,7 @@ export class KeptApproval {
     });
     if (TaskService.isClosed(record)) return;
     const names = dropped.map((item) => changeName(record, item.target.prNumber)).join(", ");
-    this.host.tasks.note(taskId, `The kept merge approvals of ${names} ended too: ${why}.`, {
+    this.host.tasks.note(taskId, said("recordNoteMergeQueuedEndedToo", { names, why }), {
       news: true,
       feed: true,
     });
@@ -742,8 +770,7 @@ export class KeptApproval {
     if (this.host.tasks.get(taskId)?.delivery?.mergeAuthorization?.queued?.length)
       this.locks.retryWhenFree(taskId);
     if (!TaskService.isClosed(record)) {
-      const whose = approvalOwner(authorization.issuer, true);
-      this.host.tasks.note(taskId, `${whose} kept merge approval ended: ${why}.`, {
+      this.host.tasks.note(taskId, keptApprovalEndedSaid(authorization.issuer, why), {
         news: true,
         feed: options.feed ?? false,
       });
@@ -798,11 +825,10 @@ export class KeptApproval {
         guidance: { ...before, latest: mark, at: now, ...(vacated ? { vacated } : {}) },
       },
     });
-    this.host.tasks.note(
-      taskId,
-      `The captain's guidance (mark ${mark}) holds the kept merge until its crewmate declares its impact.`,
-      { news: true, data: { mergeGuidance: { mark } } },
-    );
+    this.host.tasks.note(taskId, said("recordNoteMergeGuidanceHolds", { mark: String(mark) }), {
+      news: true,
+      data: { mergeGuidance: { mark } },
+    });
     if (began) {
       this.host.broadcastEvent({
         type: "firstmate_note",
@@ -859,8 +885,7 @@ export class KeptApproval {
     const newest = Math.max(...unread.map((entry) => entry.mark));
     this.host.tasks.note(
       taskId,
-      // i18n-exempt: a timeline note, English-only like the approval's other notes
-      `The captain's guidance (mark ${newest}) never reached its crewmate: the kept merge waits until the first mate puts it back on the task's lane.`,
+      said("recordNoteMergeGuidanceStranded", { mark: String(newest) }),
       { news: true, feed: true, data: { mergeGuidance: { stranded: newest } } },
     );
     return newest;
@@ -908,8 +933,10 @@ export class KeptApproval {
     if (latest > guidance.latest)
       this.host.tasks.note(
         taskId,
-        // i18n-exempt: a timeline note, English-only like the approval's other notes
-        `The captain's set-aside guidance went back on the task's lane (marks ${guidance.latest + 1}-${latest}): the kept merge waits until its crewmate declares them.`,
+        said("recordNoteMergeGuidanceResent", {
+          from: String(guidance.latest + 1),
+          to: String(latest),
+        }),
         { news: true, data: { mergeGuidance: { resent: latest - guidance.latest } } },
       );
   }

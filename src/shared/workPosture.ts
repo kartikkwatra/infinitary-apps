@@ -55,6 +55,12 @@ export const workPostureSchema = z.object({
    * Older views ignore it and read no continuing work.
    */
   crashHeld: z.literal(true).optional(),
+  /**
+   * A plan's critique runs while its card waits off the stack for it
+   * (docs/delivery-rigor.md, "Critiquing a plan"), with the model it runs
+   * on once known. Beside the job posture, so older views read background work.
+   */
+  critique: z.object({ model: z.string().min(1).optional() }).optional(),
   /** Pending batch status on the offered version; older views keep their checks look. */
   batch: z.enum(["waiting", "in-batch", "paused"]).optional(),
   /**
@@ -92,6 +98,10 @@ export const AT_PROVIDER_WORDS = {
 } as const;
 
 export function workPostureLabel(posture: WorkPosture): string {
+  if (posture.critique)
+    return posture.critique.model
+      ? m.taskPostureCritique({ model: posture.critique.model })
+      : m.taskPostureCritiqueStarting();
   if (posture.maintainers) return m.taskPostureMaintainers();
   if (posture.putOff === "event" && posture.outside)
     return m.taskPosturePutOffEvent({ source: posture.outside });

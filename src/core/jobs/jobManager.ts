@@ -132,7 +132,7 @@ type RunningJob = {
   led?: string;
   output: { text: string; truncated: boolean; overflowFile?: string };
   /**
-   * Who killed it. Its task's end (`owner`) or the app's quit: the exit is
+   * Who ended it. Its task's end (`owner`) or the app's quit: the exit is
    * not news. Its owner's stop by id (`asked`): the exit is told, as stopped.
    */
   stoppedBy?: "owner" | "quit" | "asked";
@@ -227,7 +227,7 @@ export class JobManager {
    * Shells still inside their limit, by the id each tells its commands
    * (`SHELL_ID_ENV`), and whether a task command in it reached the app.
    */
-  private readonly limited = new Map<string, { answering: boolean }>();
+  private readonly limited = new Map<string, { answering: boolean; job: RunningJob }>();
   private readonly now: () => number;
   /** The rows that outlive the process; absent with neither (tests). */
   private readonly rows: JobRowStore | undefined;
@@ -360,6 +360,9 @@ export class JobManager {
       output: { text: "", truncated: false },
     };
     const append = (chunk: Buffer) => {
+      // Nobody hears an ended owner's command, and a purge has removed the
+      // overflow files: its last output would write one again.
+      if (job.stoppedBy === "owner") return;
       job.output.text += chunk.toString("utf8");
       if (job.output.text.length > OUTPUT_CAP) {
         // The live buffer only ever holds the tail (memory, not information,
@@ -387,7 +390,8 @@ export class JobManager {
         becameJob = true;
         this.jobs.set(id, job);
         this.options.onChange?.();
-        this.rows?.keep({ id, ownerId: input.ownerId, command: input.command, startedAt });
+        if (job.stoppedBy !== "owner")
+          this.rows?.keep({ id, ownerId: input.ownerId, command: input.command, startedAt });
         resolve({ kind: "job", jobId: id, tail: renderOutput(job.output) });
       };
 
@@ -430,7 +434,7 @@ export class JobManager {
         becomeJob();
       } else {
         const cap = input.capMs ?? SYNC_CAP_MS;
-        const limited = { answering: false };
+        const limited = { answering: false, job };
         this.limited.set(shellId, limited);
         // A task command that reached the app has its answer on the way
         // back: the shell waits for it, for at most one limit more, so a
@@ -633,9 +637,12 @@ export class JobManager {
 
   /**
    * The owner ended (cancel, discard): its jobs die and stay quiet, and no
-   * later boot has anything to say about them.
+   * later boot has anything to say about them. A command still inside its
+   * limit is not killed here, but is as quiet from now on.
    */
   killForOwner(ownerId: string): void {
+    for (const { job } of this.limited.values())
+      if (job.ownerId === ownerId) job.stoppedBy = "owner";
     for (const job of this.jobs.values()) {
       if (job.ownerId !== ownerId) continue;
       job.stoppedBy = "owner";

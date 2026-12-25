@@ -298,6 +298,12 @@
   },
   "cardConsentUsesLine": "Usa {integration}: {names}",
   "cardConsentUsesWhy": "Por qué, en sus palabras: “{why}”",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "one": "{count} confirmación no acredita a nadie: su dirección de autor o de confirmación no pertenece a ninguna persona",
+    "many": "{count} confirmaciones no acreditan a nadie: su dirección de autor o de confirmación no pertenece a ninguna persona",
+    "other": "{count} confirmaciones no acreditan a nadie: su dirección de autor o de confirmación no pertenece a ninguna persona"
+  },
   "cardCreditsKeepWaiting": "Seguir esperando",
   "cardCrewRefusedHeld": "No empieza trabajo nuevo de la tripulación en esta cuenta, y el que ya está en ella espera, hasta que la reanudes. Pausar o quitar la cuenta sigue en Ajustes.",
   "cardCrewRefusedKeep": "Mantenerla retenida",
@@ -317,6 +323,10 @@
   "cardEndedLineCrewmateReason": "Su tripulante terminó esta tarjeta: {reason}. Nada en ella te espera.",
   "cardEndedLineFirstmate": "Tu primer oficial terminó esta tarjeta. Nada en ella te espera.",
   "cardEndedLineFirstmateReason": "Tu primer oficial terminó esta tarjeta: {reason}. Nada en ella te espera.",
+  "cardEndedPutOffCloseLine": "Pospuesta por tu respuesta hasta que se cierre {task}. Volverá entonces.",
+  "cardEndedPutOffEventLine": "Pospuesta por tu respuesta hasta un evento de {source}. Volverá entonces.",
+  "cardEndedPutOffTimeLine": "Pospuesta por tu respuesta hasta las {time}. Volverá entonces.",
+  "cardEndedPutOffWordLine": "Pospuesta por tu respuesta hasta que tú lo digas. Tu primer oficial la trae de vuelta cuando lo pidas.",
   "cardEndedSettledLine": "Resuelta por tu respuesta: {reason}. Nada en ella te espera.",
   "cardFileInChange": "en el cambio",
   "cardFileInFolder": "guardado en la carpeta {folder}",
@@ -433,6 +443,8 @@
     "many": "{count} de votos desde el enlace",
     "other": "{count} votos desde el enlace"
   },
+  "cardMergeDiscard": "Descartar",
+  "cardMergeDiscardConfirm": "La tarea termina sin fusionar los cambios, pero tu trabajo queda guardado.",
   "cardModelAndEffort": "{model} · Razonamiento: {level}",
   "cardModelCreditsMove": "¿Pasar a tu primer oficial a {model} hasta entonces?",
   "cardModelCreditsOthers": "Sus otros modelos aún tienen asignación, y tus mensajes se guardan.",
@@ -515,6 +527,8 @@
   "cardPlanCritiqueFailed": "Crítica: no se hizo, porque la app no pudo iniciarla.",
   "cardPlanCritiqueNoModel": "Crítica: no se hizo, porque ningún modelo puede encargarse ahora.",
   "cardPlanCritiqueRunning": "Crítica: en curso con {model}.",
+  "cardPlanCritiqueStarted": "Crítica iniciada. Esta tarjeta vuelve cuando llegue la crítica.",
+  "cardPlanCritiqueStartedWords": "Crítica iniciada, con tus palabras: {words}. Esta tarjeta vuelve cuando llegue la crítica.",
   "cardPlanCritiqueStarting": "Crítica: empezando.",
   "cardPlanCritiqueStopped": "Crítica: no se hizo, porque se detuvo antes de informar.",
   "cardQuickAnswer": "Respuesta rápida",
@@ -579,6 +593,9 @@
   "cardRequiredActionCrewBrowser": "Hacerlo en el navegador de la tripulación",
   "cardRequiredActionMergedApart": "{task} se fusionó en {project} y el resto del trabajo en {rest}, así que ningún tag contendrá todo.",
   "cardRequiredActionNothingMerged": "{task} se cerró sin fusionarse, así que ningún tag contendrá su trabajo.",
+  "cardRequiredActionSshOpen": "Este paso ya se está ejecutando por SSH en {computer}.",
+  "cardRequiredActionSshRan": "El comando se ejecutó por SSH en {computer} y terminó con el código {exit}.",
+  "cardRequiredActionSshResult": "Ejecutado por SSH",
   "cardRequiredActionTagFound": "El tag {tag} contiene el trabajo que esperaba este paso.",
   "cardRequiredActionTerminalClosed": "No se ejecutó nada: la terminal se cerró antes de que pulsaras Return.",
   "cardRequiredActionTerminalCompletes": "El paso se completa cuando el comando termina con estado 0, o cuando eliges Lo ejecuté por mi cuenta.",
@@ -626,11 +643,35 @@
     "other": "{count} secciones más"
   },
   "cardRevisionLineNamed": "«{name}»",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "one": "«{name} {number}»",
+    "many": "«{name} {number}»",
+    "other": "«{name} {number}»"
+  },
   "cardRevisionLinePreview": "la vista previa",
   "cardRevisionLineQuestion": "la pregunta",
   "cardRevisionLineQuiet": "Cambios en {parts}; la pregunta y sus opciones no cambiaron",
+  "cardRevisionLineSaved": "revisada: {title}",
   "cardRevisionLineText": "el texto",
   "cardRevisionLineTitle": "el título",
+  "cardRevisionLinkBlankHeading": "Cambio",
+  "cardRevisionLinkButtons": "Botones",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "one": "Cambio {number}",
+    "many": "Cambio {number}",
+    "other": "Cambio {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "one": "{name} {number}",
+    "many": "{name} {number}",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "Vista previa actualizada",
+  "cardRevisionLinkTitle": "Título",
+  "cardRevisionLinkWhole": "Toda la tarjeta",
   "cardRevisionLinksUnavailable": "Enlaces de cambios no disponibles",
   "cardRevisionMore": "{count} más",
   "cardRevisionShowFewer": "Mostrar menos",
@@ -674,6 +715,12 @@
   },
   "cardSavedResetsOpenPage": "Abrir la página de uso en {site}",
   "cardShareAllowance": "{inUse} de {links} enlaces gratuitos en uso.",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "one": "{count} enlace gratuito en uso, sin límite.",
+    "many": "{count} de enlaces gratuitos en uso, sin límite.",
+    "other": "{count} enlaces gratuitos en uso, sin límite."
+  },
   "cardShareChanged": "La tarjeta cambió desde que la compartiste, y «Actualizar enlace» envía esta versión.",
   "cardShareClose": "Cerrar",
   "cardShareClosed": "Compartir enlaces está cerrado por ahora",
@@ -759,6 +806,7 @@
   "cardSinceSeenApproved": "Aprobaste una versión anterior · {when}",
   "cardSinceSeenChose": "Elegiste «{button}» · {when}",
   "cardSinceSeenSaw": "Desde la tarjeta que viste · {when}",
+  "cardSkipStripCallLine": "{change} en {version} · squash · omitiendo",
   "cardSkipStripExempt": {
     "plural": "count",
     "one": "{place} indica que tu inicio de sesión está exento del conjunto de reglas {names}, así que no aplica ninguna de sus reglas a esta fusión.",

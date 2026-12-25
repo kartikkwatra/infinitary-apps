@@ -1,0 +1,14 @@
+{
+  "privateDetailsFocusAddress": "Skrytá síťová adresa. Stisknutím {key} ji zobrazíte.",
+  "privateDetailsFocusEmail": "Skrytá e-mailová adresa. Stisknutím {key} ji zobrazíte.",
+  "privateDetailsFocusKey": "Skrytý klíč. Stisknutím {key} ho zobrazíte.",
+  "privateDetailsOutsideAddress": "[skrytá síťová adresa]",
+  "privateDetailsOutsideEmail": "[skrytá e-mailová adresa]",
+  "privateDetailsOutsideKey": "[skrytý klíč]",
+  "privateDetailsPointAddress": "Skrytá síťová adresa. Kliknutím ji zobrazíte.",
+  "privateDetailsPointEmail": "Skrytá e-mailová adresa. Kliknutím ji zobrazíte.",
+  "privateDetailsPointKey": "Skrytý klíč. Kliknutím ho zobrazíte.",
+  "privateDetailsStandInAddress": "Adresa {number}",
+  "privateDetailsStandInEmail": "E-mail {number}",
+  "privateDetailsStandInKey": "Klíč {number}"
+}

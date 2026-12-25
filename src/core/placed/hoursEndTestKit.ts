@@ -71,6 +71,8 @@ export function hoursHost(input: {
   /** A move asked lands at once, or waits behind the move path's own safe pause for the rest of the run. */
   moves?: "land" | "wait";
   readsHours?: boolean;
+  /** Whether a computer's rehearsal of the move takes the task now; absent, every one does. */
+  takes?: HoursEndHost["takes"];
 }): { sweep: HoursEnd; seen: Seen[] } {
   const seen: Seen[] = [];
   const records = new Map(input.tasks.map((task) => [task.id, task]));
@@ -130,7 +132,7 @@ export function hoursHost(input: {
     movable: (record) => input.facts(record.id).movable,
     kept: (record) => input.facts(record.id).kept,
     safePause: (taskId) => input.facts(taskId).safePause,
-    takes: async () => true,
+    takes: input.takes ?? (async () => true),
     move: async (record, to) => {
       seen.push({
         kind: "move",

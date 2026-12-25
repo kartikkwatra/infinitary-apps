@@ -1,7 +1,7 @@
 # The freeze recorder
 
 The freeze recorder notices when the app's main thread, which handles the captain's clicks and keys and runs the core, stops answering, and records where it was (INF-2061's plan, built as INF-2066).
-Its code is `src/core/freeze/freezeRecorder.ts`, and its watchdog's is `src/core/freeze/watchdog.ts`.
+Its code is `src/core/freeze/freezeRecorder.ts`, its watchdog's is `src/core/freeze/watchdog.ts`, and the native sample's is `src/core/freeze/nativeSample.ts`.
 
 ## When it runs
 
@@ -20,7 +20,12 @@ When no heartbeat has come for 50 ms (`FREEZE_THRESHOLD_MS`, INF-2078's plan: th
 The watchdog asks first and persists an incident start right after, before it handles the answer or another heartbeat: rewriting a record of 500 lines takes milliseconds, and a stall just past the line can end within them (INF-9755, which found a third of call paths read after their stall had ended while two rewrites went ahead of the request).
 When the next heartbeat arrives, it completes the same incident with the processor time the main thread spent during it.
 A stall's length is the gap between the stamps of the heartbeat before it and the one that ended it, so the watchdog's own work after it notices the stall, such as rewriting the record or reading the system's memory, never counts in it (INF-7493, which found stalls just past the line recorded 8 to 16 ms too long with a record an alpha user's size and, whatever its size, many never recorded).
-A gap the watchdog did not see while it lasted, such as one just past the line or one that fell while the watchdog was busy with its own work, is recorded complete when its ending heartbeat arrives, with no start, no call path and no capture times.
+A gap the watchdog did not see while it lasted,
+such as one just past the line or one that fell while the watchdog was busy with its own work,
+is recorded complete when its ending heartbeat arrives,
+with no start,
+no call path and no capture times;
+a long one can still hold a native sample ("The native sample").
 Elapsed times use the monotonic clock; wall time labels the record only.
 A gap through which the watchdog itself did not run for 50 ms past its next look's due time, less the time its own work took, is the whole process or computer pausing, such as for sleep, and is not recorded; the watchdog's own work, such as rewriting a large record, and its sleep until its next look never count as such a pause.
 
@@ -46,6 +51,20 @@ So the app's start waits for a timer turn between the core's start and the windo
 An immediate would not do it: it runs in the same turn as the input that finished the start, with no timer between.
 Inside the core's start, boot recovery's idle sweep waits for such a turn too, and the quota's first reading, with the gate sweep and cards it moves, waits for the turn after it, so the services started before them, that sweep and that reading are separate stalls (`afterDueTimers`, INF-15995).
 A timer alone would not do it there: a timer set less than a beat after the last heartbeat comes due before the next beat and runs first in the same turn, so each waits for that turn's immediates, which run once every due timer has, the beat included.
+The conversations a start opens again,
+for finished jobs' ends and for lanes with words waiting,
+each begin their open and are taken,
+with their next turn begun,
+on a turn of the main thread of their own (`onConversationTurn` in `src/core/session/conversationTurns.ts`),
+so many of them are many short stretches rather than one stall;
+one that opens alone goes through in the turn it was asked in.
+A computer coming back spreads its conversations the same way (`docs/helper/computer-back-turns.md`).
+
+## When the core stops
+
+The core's stop, as the app quits, stops the recorder and resolves only once each of its writers has ended: the memory reading being written, the tally's thread after its last write ("The per-version tally") and the watchdog's thread.
+So nothing the recorder started writes in the app's data folder after the core has stopped (INF-16197, which found a core's stop resolving while both threads still ran, and a check that removed the folder right after it meeting a late file).
+A memory reading still being taken is dropped, and a thread the system still holds in a file call 2 seconds after it was told to end (`WRITERS_END_WAIT_MS`) holds the quit no longer.
 
 ## The record
 
@@ -55,12 +74,13 @@ Legacy lines remain readable and unchanged.
 New lines have an `incidentId` and a `status`: `started`, `completed` or `interrupted`.
 The watchdog atomically replaces a start with its completion under the same identity, retaining one snapshot per incident within the existing line bound.
 It keeps each kept line's identity beside it, so a rewrite finds an incident's line without parsing the others.
+A rewrite hands the new file each line's own bytes, never the whole record as one text.
 At the next recorder start it marks unfinished starts interrupted, recording when it observed the interruption, never inventing an end, duration, processor time or names.
 An interrupted line remains interrupted on later starts.
 A completed line holds when the stall began, the time between the heartbeat before it and the one that ended it as the main thread stamped them (`wallMs`), the main thread's own processor time in it (`cpuMs`) and one captured JavaScript location, innermost first, each frame with its function name, file name, line and column.
 `captureRequestedAt` records when the watchdog asked for the call path and `capturedAt` when it received it, independently of the ending heartbeat.
 The same started snapshot is updated as capture facts arrive, so interruption retains observed timing without inventing missing measurements.
-Unfinished snapshots retain no frames, as in the incident lifecycle's original contract.
+Unfinished snapshots retain no JavaScript frames, as in the incident lifecycle's original contract; a native sample stays on them ("The native sample").
 An old record, a stall seen only at its end, or a capture never requested or received leaves the corresponding time absent, never inferred.
 Each line also notes what the main thread's last heartbeat before the stall said about the windows and its speed (INF-3896, which found the app running the same work 2 to 12 times slower than a timing run and could not tell why).
 `window` is `focused` when one of the app's windows had focus, `visible` when one was shown and not minimized, `hidden` when all were hidden or minimized, and `none` with no window; the main thread reads it every tenth heartbeat (`WINDOW_READ_BEATS`), and a process with no windows, such as a computer that runs work, leaves it absent.
@@ -99,17 +119,81 @@ A stall spent inside one long built-in call, such as one JSON parse, is named at
 Every stack is a captured location, not a cause or a duration for any named function, even when processor use is high and capture precedes the ending heartbeat.
 The absence of a `waited` or `late` mark establishes no cause.
 
+## The native sample
+
+A stall that waits outside JavaScript answers for its call path only once the wait is over,
+so its names are what the main thread did next (INF-16226,
+which could not name a 48-second wait from the record).
+So on a Mac,
+when a stall has gone a second (`NATIVE_SAMPLE_AFTER_MS`) with no JavaScript frame read,
+the main thread's native stack is sampled with macOS's own `/usr/bin/sample`,
+a stack every 10 ms for a second (`src/core/freeze/nativeSample.ts`,
+INF-16244).
+Apple signs that program with the right to read another process's stacks, so it reads the signed, hardened app with no entitlement of the app's own and no question to the captain.
+It is a program of its own, started with `hostEnv()` from a thread that does nothing else, the sampler's, so it needs nothing from the stuck thread or from the watchdog.
+The watchdog cannot start it:
+in the two longest waits with no call path that INF-17252 counted,
+its thread was stuck beside the main one for more than 3 seconds,
+at least once in its own write of the record.
+The sampler's thread reads the main thread's newest heartbeat from the memory the threads share, and the watchdog puts what it read on the stall that heartbeat began, once it can.
+It runs one sample at a time,
+so a run of long stalls on a struggling computer never piles samplers on it;
+a stall that reaches its second while another's sample is still being named waits its turn,
+and has none if it ends first.
+
+Each line,
+started or completed,
+then carries `nativeRequestedAt`,
+when the sample was asked for,
+and `native` once it is read:
+`samples`,
+how many stacks were taken,
+and `frames`,
+the most sampled call path,
+innermost first,
+each with its function's `name`,
+its `library`,
+how many of the stacks it was in and `offset`,
+the bytes past the name's start.
+The path ends where fewer than half the stacks agree, so a wait is named to its innermost call and busy native work to the last function most of its stacks share.
+`nativeRequestedAt` with no `native` is a sample that failed,
+was cut off by the app's end,
+or whose stall ended before its last stack,
+which stops the sampler there:
+the stacks are done 1.5 to 3 seconds after the request,
+so a stall of about 3 seconds or more is named,
+and on a very busy computer one of about 4.
+Finding the stacks' names comes after the last stack, so a sample can land after the stall's line was written: it then joins that line, and the tally keeps it without counting the stall again.
+A sample that lands during the stall joins its start, so an app force-quit while stuck leaves its native stack behind, unless the watchdog's own write was stuck until then too.
+
+A library that ships without its functions' names,
+as Electron's own does,
+gives the nearest name it does have,
+so an `offset` of thousands of bytes or more means that name is not the function,
+only its neighbor;
+a function with no name at all reads `???`,
+its `offset` counted from its library's start.
+The library and offset still place the frame for whoever has that version's symbols.
+The frames in the system's libraries, which name what a wait is on, keep their real names.
+Taking the stacks pauses the whole app for a moment each, during a stall that already held it.
+
+Linux and Windows have no such program on every computer:
+Linux ships none,
+and the `ptrace_scope` setting many distributions turn on keeps a child from reading its parent's stacks;
+Windows ships none.
+There a long stall keeps the JavaScript names, the `waited` and `late` marks and the counts of `waits` alone.
+
 ## The minute pass's steps
 
 Most recorded stalls began in the seconds right after the once-a-minute pass over open tasks, and their call paths were spread over hundreds of places, so the record could not say which step of the pass crossed the line (INF-4076).
 The recorder now times each step and tags each stall with the step that was running (`src/core/freeze/passSteps.ts`, `PassSteps`).
-A step is one pass the ticker runs (`src/core/orchestrator/ticker.ts`), named as it registered, such as `idle-ladder`, `gate-sweep` or `check-watch`, and three pieces of work the passes set off that run in turns of their own: `sweep-release`, which lets the held board and presentation updates go, `board-push`, the task board's push, and `presentation-refresh`, each row's posture and place.
+A step is one pass the ticker runs (`src/core/orchestrator/ticker.ts`), named as it registered, such as `idle-ladder`, `gate-sweep` or `check-watch`, and four pieces of work the passes set off that run in turns of their own: `sweep-release`, which lets the held board and presentation updates go, `board-push`, which builds the task board's push, `board-send`, which writes and sends that board on a later turn, and `presentation-refresh`, each row's posture and place.
 A pass that starts async work returns its promise to the ticker, which awaits nothing; only the steps follow it, to see when it settles.
 With no recorder, which is every build but an alpha, a step only runs; with one, the step's result, its thrown error and a rejection left unhandled are the same as before.
 
 Each stall's line, started or completed, carries `step` when the main thread was inside a step or a step's promised work was outstanding:
 
-- `running`: the step whose synchronous work the main thread was in when the stall began, with `triggers` naming what set off a `presentation-refresh` or `board-push` run (such as the task event kind, `inbox`, `tick`, `crew-counts`, `presentation-republish`, or `presentation-invalidate:<source>` with who invalidated the presentation: `computer-loads`, `load-line`, `cards` or `projects`), annotated with `@<step>` when scheduled inside another timed step.
+- `running`: the step whose synchronous work the main thread was in when the stall began, with `triggers` naming what set off a `presentation-refresh` or `board-push` run (such as the task event kind, `inbox`, `tick`, `crew-counts`, `presentation-republish`, or `presentation-invalidate:<source>` with who invalidated the presentation: `computer-loads`, `load-line`, `cards`, `projects` or `language`), annotated with `@<step>` when scheduled inside another timed step.
 - `unsettled`: the steps whose promises had not settled yet.
 
 The main thread tells the watchdog each time the running step or the unsettled set changes, as a message apart from the heartbeat, so the tag is what the main thread said just before it stopped.
@@ -122,7 +206,9 @@ The main thread keeps each run's own time until its next heartbeat and sends the
 Its sum against the stall's `wallMs` is the share of the stall the steps account for; the rest ran in no step (INF-7202 found two thirds of the stall time there, and stalls that looked like several short pieces run back to back).
 
 The pass record is `minute-passes.jsonl` in the app's data folder (`AppPaths.passRecordPath`), written only by the watchdog, off its watching timer so a large file never looks like the computer slept.
-It keeps the newest day of passes (`PASS_RECORD_MAX_LINES`) and drops older ones.
+It keeps at least the newest day of passes (`PASS_RECORD_MAX_LINES`): the watchdog appends each pass and, once the file is a tenth over, copies the newest day into a new file and puts it in the old one's place.
+It holds none of the record in memory and copies in pieces, because a day of passes measured 38 MB on one alpha user's computer and joining it into one text every minute ended the whole app while memory was short (INF-17458, `src/core/freeze/recordFile.ts`).
+A crash in a trim leaves the record as it was; a crash in an append can leave part of that one line at the end with no newline after it, which the next run's first pass removes, so a reader takes only lines a newline ends.
 Each line is one pass: when it began, the build identity, and every step run from its start to the next pass's start, board pushes and refreshes the crew set off included, each with when it started after the pass began (`startMs`), its synchronous time (`syncMs`), the main thread's own processor time in that (`cpuMs`), any `triggers` that set it off, and, for a step that returned a promise, when it settled after the step started (`workMs`), or `unsettled` when it had not by the next pass.
 A pass's line is written when the next pass starts, so a run's last pass is never written.
 A step that runs many times a minute is tallied: its runs within the pass are added up per name in the line's `tallied`, each with its runs, synchronous time, processor time and longest run (`maxSyncMs`), instead of listed one by one, and its promise is not followed.
@@ -137,13 +223,23 @@ A task's close (`TaskClosing.closeTask`) runs each of its synchronous parts as a
 - `close-approvals`: removing the task's place in the merge line.
 - `close-record`: closing the record and purging its lane and queued wakes in one transaction.
 - `close-cards`: retiring its cards, placing the outcome and releasing its kept notes.
-- `close-asks`: letting the first mate's answer check read how each of the captain's messages now stands.
+- `close-asks`: asking for the first mate's answer check, which runs apart (`answer-check`, "Work outside the pass").
 - `close-broadcast`: scheduling the cards' broadcast and asking the presentation pass for the crew counts.
 - `close-children`: starting the delivery tasks' closes, such as its review's, which run beside the folder cleanup after it.
 - `close-worktree`: starting the working copy's retirement, once the programs holding its folders have ended.
-- `close-gates`: the sweep of the rows that waited on the task.
+- `close-gates`: the sweep of the rows that waited on the task, on a turn of its own (`takeOwnTurn`), since the board update the close set off is often due by then.
 
 A part the close awaits is timed only to its synchronous start, so the waits between parts, such as for the crewmate's stop, are in no step.
+Before its first part a close reads the crewmate's sessions ahead,
+a slice at a time (`TaskClosing.readAhead`; `docs/task-record.md`, "A finished task's time, kept"),
+so `close-record` parses only what was written since.
+A slice is a few milliseconds of parsing and runs in no step.
+Then `close-ahead` runs the whole time read once, on a turn of its own, so `close-record` finds the task's events and cards already read.
+
+The parts of a close that take a turn of their own (`close-ahead`, `close-gates`, `answer-check` and `presentation-refresh`) share one line (`src/core/ownTurns.ts`).
+A timer and then an immediate each would not keep them apart: timers a busy computer made late fire in one turn, and so do the immediates they set.
+Between two of the line's parts the loop runs the timers due by then, the heartbeat among them,
+and a part whose turn has already run other work, such as a board push that came due, takes the next one.
 
 ## Work outside the pass
 
@@ -151,10 +247,33 @@ INF-7202 found that timed steps covered a third of the stall time outside a memo
 The same runner times it (`StepRunner`, `CoreServices.step`), so its stalls are tagged and its time lands in the pass record:
 
 - `turn-end`: a crewmate turn's end (`CrewTurns.turnComplete`), and `firstmate-turn-end`, the first mate's (`FirstmateAgent.closeTurn` and the intake's turn end).
+  A crewmate turn's end saves its report, its handled guidance, its idle state and its session in one commit, since each commit runs every listener to a task change.
+- `answer-check`: the first mate's look at how each of the captain's messages stands after a task's close or a card's answer (`FirstmateAgent.checkAnswersSoon`), once for every change within 120 ms.
+  It waits past the board push the same change sets off and runs before the presentation pass,
+  so the three hold the main thread apart;
+  it and that pass each run on an event-loop turn of its own,
+  for when a busy computer makes all three late;
+  while the first mate's turn runs,
+  that turn's end reads them instead.
+  Then it delivers what it queued, such as the one retry for a message left without an answer, so that does not wait for the minute's tick.
 - `message:<channel>`, tallied: every message on the app's connections, a window's, a phone's or another computer's, as the core's dispatcher starts answering it; a request queued behind others runs its handler later as `handler:<channel>`, tallied too.
-- `settle-facts` and `held-recheck`: the check watch's work once its reads came back, and `evidence-record`, a check reading's record writes (`ChangeChecks.readWatched`).
+- `settle-facts` and `held-recheck`: the check watch's work once its reads came back, and `evidence-record`, a check reading's record writes (`ChangeChecks.readWatched`), each reading's in an event-loop turn of its own.
 - `card-broadcast`, `card-presentation` and `card-order`: the card stack's broadcast timer, its presentation check, and its order check after a task change (`StackOrder`).
-- `crew-task-read`, tallied: a crewmate's `tasks` read (`CrewToolHooks.queryTasks`), each of its synchronous parts a run: its start, which builds a key read whole, and a list's rows, built once the record's thread answers its page (INF-14038, which found crew reads holding 44.7 s of an alpha's stalls against 7.9 s in a lab replay of the same reads).
+- `devices-list`, tallied: the check whether a turn's task writes moved the Settings -> Devices list, with the list's build when they did (`Computers`).
+- `crew-task-read`,
+  tallied:
+  a crewmate's `tasks` read (`CrewToolHooks.queryTasks`),
+  each of its synchronous parts a run:
+  its start,
+  a key read's row,
+  built once the task was read ahead (`docs/task-record.md`,
+  "What a by-key read reads ahead"),
+  a list's rows,
+  built once the record's thread answers its page,
+  and a review window page's rows,
+  one row a run (INF-14038,
+  which found crew reads holding 44.7 s of an alpha's stalls against 7.9 s in a lab replay of the same reads).
+- `crew-conversation-read`, tallied: a crewmate's `conversation` read of a review window (`CrewToolHooks.readConversation`), one run that reads the page of the captain's rounds and marks a reader's card words.
 - `load-reading`, `load-line` and `resource-feed`, tallied: keeping each reading of a work computer's declared runs (`ComputerLoads`), this computer's heavy-run line's watch, and the resource feed's rounds and pushes.
 - `standby-rescan` and `standby-look-over`: the standby stream's rescan, and, tallied, what the main thread does with each part of what a look over the record found; the walk itself runs on the record's own thread (`docs/devices.md`, "Keeping a copy on another computer").
 - `quota-reading` and `quota-snapshot`: keeping an allowance reading as it lands, and each snapshot's push to the rest of the app.
@@ -182,12 +301,14 @@ Beside the stalls, the recorder reads the main process's own memory at its start
 The record is `memory.jsonl` in the app's data folder (`AppPaths.memoryRecordPath`), written by the main thread, one JSON line per reading.
 It keeps the newest week of readings (`MEMORY_RECORD_MAX_LINES`) and drops older ones.
 The reading needs no watchdog, so it runs even when the watchdog cannot start.
+The footprint read has ten seconds to answer (`FOOTPRINT_WAIT_MS`); past that the line is written without a footprint and the next reading runs as usual, so one unanswered read never ends the record (INF-17458).
 
 Each line holds, in bytes:
 
 - `footprintBytes`: the process's physical footprint as the system counts it, compressed and swapped memory included (Electron's private footprint, macOS's `phys_footprint`, what Activity Monitor shows); absent where the host cannot read it, never zero.
 - `rssBytes`: resident memory only, which leaves out what the system compressed or swapped.
 - `heapTotalBytes` and `heapUsedBytes`: the JavaScript heap, and the live part of it.
+- `heapPeakBytes`: the highest heap total since the reading before, from the size of the heap as each collection began, so a swing between two readings still shows; absent where the watchdog, which follows collections, does not run.
 - `externalBytes` and `arrayBuffersBytes`: native memory JavaScript objects still hold, such as buffers, and the part of it in array buffers.
 - `mallocedBytes`: memory V8 itself allocated outside its heap.
 
@@ -205,6 +326,14 @@ For each version it holds the runs the recorder started, the time those runs wer
 A location's `gcMs` sums its stalls' `gc` readings and is part of its `stallMs` and `cpuMs`, never added to them; a location kept before it was counted leaves it absent, since its earlier stalls' collections are unknown (INF-14038, which could not tell whether 25.5 s of an alpha's stalls with no captured frames were collections).
 A location is the exact captured call path; a stall with no frames captured has a location of its own.
 It also keeps the longest completed stall whole, or the newest unfinished one when none completed, as the summary's example.
+Beside the locations it keeps the native stacks of the version's sampled stalls ("The native sample"),
+each by its incident with when it began and how long it lasted:
+at most 20 (`SAMPLED_STALLS_MAX`),
+the unfinished ones first,
+then the longest.
+They are kept by stall and never by location,
+since a location's JavaScript names were read after such a wait and one location can hold many different waits,
+and the record's 500 lines can be gone in under two hours.
 Each stall counts toward the version in its own build identity, so an unfinished stall recovered at the next start counts for the version that had it.
 The tally's thread writes it every minute (`TALLY_WRITE_MS`) and when the recorder stops, which waits up to 2 seconds for that last write (`STOP_WAIT_MS`); a run that is force-quit loses the completed stalls of its last minute from the tally, while its unfinished stall is recovered from the record.
 
@@ -214,7 +343,8 @@ Each completed or recovered interrupted incident is handed to the core and count
 When the app first starts on a new version, the watchdog first recovers the previous runs' unfinished stalls and says so (`{ recovered: true }`); the recorder then takes every earlier version out of the tally and hands each that had a stall to the core as that version's summary (`onVersionsEnded`).
 When one of the captain's projects lives at Infinitary's own source on GitHub (`INFINITARY_SOURCE`, matched by where the project lives, not its name), the first mate hears each summary as a `freeze-recorded` wake, at most once per installed app version through the durable inbox's once-identity.
 The wake says how many runs and minutes awake the version had, how many times the main thread stopped and about how many a minute, their time and processor time in all and any that never finished, then every location, most time first, each with its count, time, processor time, longest, first and last seen and uncertain marks, and the longest stall's identity and capture timing.
-A list of locations too long for one message spills whole to a file (`capWithOverflow`), and the wake names it.
+When the version had sampled stalls, their native stacks follow the locations, one line each with the stall's length, start and incident; a version with none says nothing of them.
+A list of locations or of native stacks too long for one message spills whole to a file (`capWithOverflow`), and the wake names it.
 Different call paths, restart, acknowledgement or dismissal do not reset that identity; another installed version has its own allowance.
 A version that ends while no such project is on the list is taken out of the tally and never summarized, and one kept for days sends nothing until the next version starts.
 A wake saved before the tally (one stall, or one run's stalls with its longest) still renders with its old words.
@@ -246,7 +376,9 @@ Only counts and sizes come from the captain's record; every word is made in the 
 The seed prints how long each of its parts took.
 
 Before the app opens the record, the journey times the places the app repeats at rest on a copy of it, so the app opens the record as the seed left it, each the app's own code wired as `services.ts` wires it (`tests/e2e/recordPlaces.ts`): machine ties against one machine's 3,471 open files, a board build and push after one write, the first mate's context, the ready sweep, the closed-task pass a close sets off, and a minute pass.
-It runs each place five times and prints the middle and longest run's processor time with what the place did, so a place that grows shows on every run before it reaches the line, and it fails when a place's middle run reaches the line.
+Its task service keeps settings and project reads for one pass, as the app's does, since without them each task reads its project from the database again.
+It runs each place five times and prints the middle and longest run's processor time with what the place did, so a place that grows shows on every run before it reaches its limit.
+It fails when a place's middle run reaches that place's own limit (`PLACE_LIMIT_CPU_MS`), set from readings on several Linux check runners and never over the 250 ms line.
 
 With the app open, the journey drives the work that repeats: first mate turns, which read the open messages before and after each, the task board, typing, and five minute passes with the answer-delivery sweep.
 It also starts a crewmate and waits for its first report, which comes after its first turn opened: every start-path stall the captain's record held ran in that stretch (INF-2297).
@@ -262,14 +394,22 @@ That time counts the wait until the main thread next ran JavaScript as well as t
 The journey chooser selects it for every change that edits the recorder or the main process's own start and clock, and for other main-process changes only through its ordinary rules (`docs/testing.md`, "Journeys on the pull request", rule 11; INF-2486).
 A pull request no longer starts journeys, so a crewmate whose change it selects runs it on request before the merge card (`docs/testing.md`, "Journeys on request"), and it runs on Linux in every alpha's check, or in the swept batch it reuses.
 
-A wait on another program spends almost no processor time, so the journey records it without failing it.
-The wait check (`scripts/main-thread-waits.ts`, in `pnpm check`) covers it instead: it refuses `execSync`, `execFileSync` and `spawnSync` in `src/main`, `src/core` and `src/shared`, except a file listed in `LISTED_WAITS` with its reason.
-A listed file that no longer calls one leaves the list.
+A blocked main thread can spend almost no processor time, so `pnpm check` enforces one wait rule in `scripts/main-thread-waits.ts`:
+
+- In `src/main`, `src/core` and `src/shared`, `execSync`, `execFileSync` and `spawnSync` need a reason in `LISTED_WAITS` until the file stops waiting, and every `utilityProcess.fork` goes directly inside `stopsWithoutWaiting`.
+- In `src/main` and `src/core`, a change may not raise the total of synchronous `node:fs` references, including callbacks, against its base.
+  Use asynchronous I/O or a worker instead.
+  The check counts the base's references in its code, so a split that moves references between files adds none, and a change may add a reference in one file while it removes one elsewhere.
+  It keeps no per-file list: one written before main or another change in the same batch split a file read out of step once the two were combined (INF-16913).
+  `node scripts/main-thread-waits.ts --list` prints each file's count.
+  The TypeScript parser skips worker source in strings, not expressions inside templates.
 
 The journey sees only the work it drives, and only stalls of 50 ms or more, the recorder's threshold.
 
 ## Not covered
 
 It watches only the app's main thread, not a window's own drawing thread.
+It says nothing of a crash; the crash file does (`docs/crash-file.md`).
+A wait outside JavaScript names its native frames only on a Mac ("The native sample").
 The memory reading reads only the main process, not a window's process, and only where the core runs with its task record; the app running work for another Mac with no window (`docs/helper.md`) takes none.
 The packaged build's fuses turn off the inspector's command-line arguments, not an in-process session; the recorder has not yet been run under them.

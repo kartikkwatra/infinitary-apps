@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "7c8ffc068dacebfc"
 title: Tarefas e tripulantes
 description: O que é uma tarefa, como ela vai do backlog até concluída, onde acompanhá-la e como orientar o tripulante que a faz.
 ---
@@ -286,6 +253,19 @@ Cada passo ganha uma linha na **Atividade** da tarefa.
 Trocar não é o mesmo que pedir um resultado melhor.
 Uma nova tentativa em um modelo mais forte começa uma tarefa nova que continua o trabalho, com a própria chave; uma troca mantém a mesma tarefa.
 
+## Mudar o raciocínio de uma tarefa {#change-a-tasks-reasoning}
+
+Uma tarefa que já começou pode trabalhar em outro nível de raciocínio, como **Baixo** ou **Muito alto**, e continuar na mesma conversa, no mesmo modelo.
+Peça ao seu imediato, por exemplo "Dê raciocínio alto para WEB-12".
+
+Um tripulante no meio de um turno termina o turno primeiro: o registro da tarefa diz "O raciocínio vai mudar para" o novo nível "quando este turno terminar", e o tripulante trabalha no nível atual até lá.
+Enquanto ela espera:
+
+- **Mudar agora** interrompe o turno, e o tripulante continua o trabalho no novo nível.
+- **Manter**, seguido do nível atual, continua nele.
+
+A mudança é mantida se você sair do app, e cada passo ganha uma linha na **Atividade** da tarefa.
+
 ## Perguntar antes de mesclar {#asking-before-merging}
 
 Cada projeto pergunta antes de mesclar ou mescla por conta própria.
@@ -311,7 +291,9 @@ O Infinitary não adiciona a uma mudança mesclada palavras que fechem uma issue
 A maioria das tarefas se fecha sozinha:
 
 - Mesclar a mudança dela fecha a tarefa.
-- **Descartar** no cartão de mesclagem dela abandona o trabalho.
+- **Descartar** no cartão de mesclagem dela pede confirmação antes de encerrar a tarefa sem mesclar as alterações.
+  Seu trabalho fica salvo.
+  Para recuperar o trabalho salvo, abra o registro da tarefa e escolha **Iniciar de novo**. Uma nova tarefa continua a partir da versão salva.
 - **Concluído** em uma nota que responde à sua pergunta fecha a tarefa como respondida.
 
 Você também pode fechar uma pelo cartão dela:

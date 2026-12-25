@@ -316,6 +316,7 @@ export class CardEvidence {
         precedingMessageId: this.host.cardStore.latestMessageId(shown.id),
         recognized: action !== undefined,
         label: action?.label ?? null,
+        ...(action?.labelSaid ? { labelSaid: action.labelSaid } : {}),
         closes: input.closes,
         keepsOpen: false,
         effect: action?.effect ?? null,

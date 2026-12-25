@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { MemoryRecorder, memorySplit, readMemoryRecord } from "./memoryRecorder";
+import { FOOTPRINT_WAIT_MS, MemoryRecorder, memorySplit, readMemoryRecord } from "./memoryRecorder";
 
 // INF-2392: the main process held 9 GB, 6.6 GB of it native and cold, and an
 // outside reading could not tell retained native objects from buffers
@@ -79,5 +79,97 @@ describe("the freeze recorder's memory reading", () => {
     expect(lines.at(-1)?.at).toBe(new Date(Date.UTC(2026, 10, 3, 12, 39)).toISOString());
     // Oldest first, with no torn lines.
     expect(readFileSync(recordPath, "utf8").trim().split("\n")).toHaveLength(lines.length);
+  });
+
+  // INF-16197: a merge batch's Linux run failed the alpha boot test's removal
+  // of the app's folder with ENOTEMPTY after the core's dispose resolved;
+  // nothing the recorder started may write there once its stop resolves.
+  it("writes nothing once stopped, dropping a reading still being taken", async () => {
+    const recordPath = join(scratchDir("infinitary-memory-stop-taking-"), "memory.jsonl");
+    let answer: (bytes: number) => void = () => {};
+    const footprint = new Promise<number>((resolve) => {
+      answer = resolve;
+    });
+    const recorder = new MemoryRecorder({ recordPath, footprint: () => footprint });
+    recorder.start();
+    await recorder.stop();
+    answer(process.memoryUsage().rss);
+    // A reading asked for now waits behind the one being taken.
+    await recorder.read();
+    expect(existsSync(recordPath)).toBe(false);
+  });
+
+  // INF-17473: "keep memory readings coming when one footprint read never
+  // answers". A crashed run had no reading for its last 26 minutes (INF-17458).
+  describe("with a footprint read that may not answer", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const OUTCOMES = ["answers", "fails", "never answers", "answers late"] as const;
+    const orders = (length: number): (typeof OUTCOMES)[number][][] =>
+      length === 0
+        ? [[]]
+        : orders(length - 1).flatMap((order) => OUTCOMES.map((outcome) => [...order, outcome]));
+
+    it("records every reading in order, whatever each of up to four footprint reads does", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const dir = scratchDir("infinitary-memory-unanswered-");
+      const FOOTPRINT = 3_000_000_000;
+      const LATE = 9_000_000_000;
+      for (const [index, order] of [1, 2, 3, 4].flatMap(orders).entries()) {
+        const recordPath = join(dir, `${index}.jsonl`);
+        const late: (() => void)[] = [];
+        let asked = 0;
+        let minute = 0;
+        const recorder = new MemoryRecorder({
+          recordPath,
+          now: () => new Date(Date.UTC(2026, 11, 24, 3, minute++)),
+          footprint: () => {
+            const outcome = order[asked++];
+            if (outcome === "answers") return Promise.resolve(FOOTPRINT);
+            if (outcome === "fails") return Promise.reject(new Error("unreadable"));
+            return new Promise((resolve) => {
+              if (outcome === "answers late") late.push(() => resolve(LATE));
+            });
+          },
+        });
+        const readings = order.map(() => recorder.read());
+        for (const [at, reading] of readings.entries()) {
+          if (order[at] === "never answers" || order[at] === "answers late") {
+            while (vi.getTimerCount() === 0) await new Promise((next) => setImmediate(next));
+            vi.advanceTimersByTime(FOOTPRINT_WAIT_MS);
+            for (const answer of late.splice(0)) answer();
+          }
+          await reading;
+        }
+        const lines = readMemoryRecord(recordPath);
+        expect(
+          lines.map((line) => [line.at, line.footprintBytes]),
+          order.join(", "),
+        ).toEqual(
+          order.map((outcome, at) => [
+            new Date(Date.UTC(2026, 11, 24, 3, at)).toISOString(),
+            outcome === "answers" ? FOOTPRINT : undefined,
+          ]),
+        );
+      }
+    });
+  });
+
+  // INF-17473: "with the highest heap total between readings".
+  it("carries the highest heap total since the reading before, and starts over after it", async () => {
+    const recordPath = join(scratchDir("infinitary-memory-peak-"), "memory.jsonl");
+    const recorder = new MemoryRecorder({ recordPath });
+    await recorder.read();
+    // The crashed run's own swing, 809 to 1,807 MB, far over this process's heap.
+    for (const megabytes of [809, 1_807, 889]) recorder.heapReached(megabytes * 1024 * 1024 * 8);
+    await recorder.read();
+    recorder.heapReached(0);
+    await recorder.read();
+    const [first, second, third] = readMemoryRecord(recordPath);
+    expect(first?.heapPeakBytes).toBeUndefined();
+    expect(second?.heapPeakBytes).toBe(1_807 * 1024 * 1024 * 8);
+    expect(third?.heapPeakBytes).toBe(third?.heapTotalBytes);
   });
 });

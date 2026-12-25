@@ -43,14 +43,19 @@ function render(
   slots: ModelSlotsView,
   decisions: DecisionsView | null = DECISIONS,
   routing: RoutingSettings = ROUTING,
+  saving = false,
+  { open = true, decisionsError }: { open?: boolean; decisionsError?: string } = {},
 ) {
   return renderToStaticMarkup(
     <ModelsSection
+      saving={saving}
       slots={slots}
       routing={routing}
       decisions={decisions}
-      open={true}
+      decisionsError={decisionsError}
+      open={open}
       onToggle={() => {}}
+      accountsKey=""
       focusAccountId={null}
       onFocused={() => {}}
       onSaveRouting={() => {}}
@@ -310,7 +315,7 @@ describe("ModelsSection - the decision row names only the model answering", () =
     ...(pin ? { pinned: pin } : {}),
   });
   const row = (html: string) =>
-    html.match(/data-decision-row="answerer"[\s\S]*?Decision model actions/)?.[0] ?? "";
+    html.match(/data-decision-row="answerer"[\s\S]*?data-decisions-list/)?.[0] ?? "";
   const header = (html: string) => html.match(/fm-subs-disclose-head[\s\S]*?<\/button>/)?.[0] ?? "";
 
   it("names a pick that is not in use while it is the model answering", () => {
@@ -619,5 +624,74 @@ describe("ModelsSection - muted provider display", () => {
     });
     expect(pinned).toContain('aria-label="Claude ✱"');
     expect(pinned).toContain('<span class="fm-models-chip-label"> ✱</span>');
+  });
+});
+
+// INF-10279's recommendation, carried by INF-16365: while a write is out the board says so, not only greys out.
+describe("ModelsSection - a write still out", () => {
+  const slots: ModelSlotsView = {
+    models: [
+      {
+        provider: "openai-codex",
+        providerLabel: "Codex",
+        id: "gpt-5.6-sol",
+        label: "GPT 5.6 Sol",
+        slots: ["high"],
+      },
+    ],
+    byName: [],
+    usingDefaults: false,
+  };
+  const status = (html: string) => html.match(/data-models-saving[^>]*>([^<]*)</)?.[1] ?? "";
+
+  it("says Saving while a write is out, and nothing once it answered", () => {
+    expect(status(render(slots, DECISIONS, ROUTING, true))).toBe("Saving…");
+    expect(status(render(slots, DECISIONS, ROUTING, false))).toBe("");
+  });
+});
+
+// INF-16365's review: the Decisions group draws its own save error, but it mounts only with the
+// panel open and both views read, so the error must still show when the group is not there.
+describe("ModelsSection - a decisions error with the group not drawn", () => {
+  const slots: ModelSlotsView = {
+    models: [
+      {
+        provider: "openai-codex",
+        providerLabel: "Codex",
+        id: "gpt-5.6-sol",
+        label: "GPT 5.6 Sol",
+        slots: ["high"],
+      },
+    ],
+    byName: [],
+    usingDefaults: false,
+  };
+  const REFUSAL = "Could not read the decision model settings.";
+  const errors = (html: string) =>
+    [...html.matchAll(/data-settings-error="decisions"[^>]*>([^<]*)</g)].map((match) => match[1]);
+
+  it("shows a failed read of the Decisions view in the board, once", () => {
+    expect(errors(render(slots, null, ROUTING, false, { decisionsError: REFUSAL }))).toEqual([
+      REFUSAL,
+    ]);
+  });
+
+  it("shows a refusal that lands with the panel closed in the board, once", () => {
+    expect(
+      errors(render(slots, DECISIONS, ROUTING, false, { open: false, decisionsError: REFUSAL })),
+    ).toEqual([REFUSAL]);
+  });
+
+  it("shows it beside Live voice when no model is placed and the board is not drawn, once", () => {
+    const empty: ModelSlotsView = { models: [], byName: [], usingDefaults: false };
+    expect(errors(render(empty, DECISIONS, ROUTING, false, { decisionsError: REFUSAL }))).toEqual([
+      REFUSAL,
+    ]);
+  });
+
+  it("leaves it to the group when the group is drawn, once", () => {
+    expect(errors(render(slots, DECISIONS, ROUTING, false, { decisionsError: REFUSAL }))).toEqual([
+      REFUSAL,
+    ]);
   });
 });

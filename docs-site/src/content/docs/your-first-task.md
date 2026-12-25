@@ -32,6 +32,7 @@ Every ask gets a record in Tasks, on the right of the window.
 The crewmate works in its own working copy of your project, so your own files stay as they are.
 While it works, it orbits your first mate in the middle of the window.
 With more than 48 crewmates, their two orbits unwind into a slowly turning galaxy.
+With more than 96, the galaxy becomes a slowly turning web of points of light, each crewmate linked to its nearest neighbours from the same project.
 Short lines about what it is doing appear in Activity, on the left.
 
 You do not need to watch.
@@ -65,7 +66,8 @@ Read the card, then choose:
   For a project kept only on the computer where your first mate lives, the button reads **Merge the branch**.
 - **Review carefully**, on a pull request, asks for an independent review first.
   A new merge card comes back once the review passes.
-- **Discard** drops the work.
+- **Discard** asks for confirmation before ending the task without merging.
+  Your work stays saved.
 
 If the checks are still running, the button reads **Merge when checks pass**.
 Click it, and Infinitary merges as soon as they pass.

@@ -161,6 +161,7 @@ Diagnostics sends anonymous usage events:
 - the app opening,
 - your first mate finishing or failing a turn, with only the kind of failure,
 - how far first-time setup has come,
+- a card you share with **Create link**, with nothing of the card or the link,
 - and, from an iPhone, iPad or Android phone you added, the app opening, being set up, a message sent and a card answered.
 
 An Android phone also sends the quality level its crew scene settled at: full, light or lean.

@@ -83,4 +83,15 @@ if [ -n "$windows" ]; then
   "$shell" -c "$command"
   exit $?
 fi
+# The shell runs the person's start-up files before the command, and they may
+# set another search path (nix-darwin's /etc/zshenv does). The client's
+# command sets its own again from its shell snapshot, but the client stops
+# writing that snapshot after 10 s, before its search path line, when start-up
+# files run slowly, as when many sessions start at once after the app
+# restarts. So the command first takes the search path the app handed the
+# client, and a whole snapshot then sets its own after it. On one line, so the
+# shell numbers the command's lines as the client wrote them.
+if [ -n "${INFINITARY_CREW_SHELL_PATH:-}" ]; then
+  command='export PATH="$INFINITARY_CREW_SHELL_PATH"; '"$command"
+fi
 exec "$shell" -c "$command"

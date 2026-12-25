@@ -127,15 +127,16 @@ it("leaves a task the captain kept on the line's card off the next card for that
       snapshot: view,
       notify,
       heard: () => [],
+      now: () => now,
     });
     now += WAIT;
     watch.observe(view());
-    await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(3));
-    const offers = notify.mock.calls.map(([wake]) => wake.facts as LineWaitFacts);
-    for (const facts of offers) {
-      expect(facts.movable?.map((offer) => offer.key)).toEqual([key("0b12185a"), key("0b12178a")]);
-      expect(facts.kept).toEqual([key("0b11061a")]);
-    }
+    // INF-16813 part quiet-line-wakes: three long waits in one line make one wake, which
+    // names only what can move; the kept task stays out of it.
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
+    const [offer] = notify.mock.calls.map(([wake]) => wake.facts as LineWaitFacts);
+    expect(offer?.movable?.map((each) => each.key)).toEqual([key("0b12185a"), key("0b12178a")]);
+    expect(offer).not.toHaveProperty("kept");
 
     // The captain then keeps the other two, as on Dec 12 at 6:21 PM: a later wait shows no card.
     await run("move_task", { task_id: "0b12185a", stay_from: "line-move-mac-mini" });
@@ -143,17 +144,12 @@ it("leaves a task the captain kept on the line's card off the next card for that
     await line.forTask("0b12185a").claim({ pid: 122, demand: big });
     now += WAIT;
     watch.observe(view());
-    await vi.waitFor(() =>
-      expect(notify.mock.calls.map(([wake]) => wake.facts.run.id)).toContain(
-        line.snapshot().runs.at(-1)?.id,
-      ),
-    );
-    const later = notify.mock.calls.slice(3).map(([wake]) => wake.facts as LineWaitFacts);
-    for (const facts of later) {
-      expect(facts.movable).toBeUndefined();
-      expect(facts.card).toBeUndefined();
-      expect(facts.kept).toEqual([key("0b11061a"), key("0b12185a"), key("0b12178a")]);
-    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(line.snapshot().runs.filter(({ taskId }) => taskId === "0b12185a")).toMatchObject([
+      { state: "waiting" },
+      { state: "waiting" },
+    ]);
+    expect(notify).toHaveBeenCalledTimes(1);
   } finally {
     line.dispose();
   }

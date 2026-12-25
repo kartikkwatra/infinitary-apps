@@ -61,7 +61,7 @@ export async function deleteOutside(
   if (!deviceId || !reach.computers().includes(deviceId)) return "gone";
   const rule = dueRule(due.kinds);
   const placed = reach.load(record.id, deviceId);
-  const answers = rewriteOutsideData(placed.ledger.callsFile, rule, due.legacy);
+  const answers = await rewriteOutsideData(placed.ledger.callsFile, rule, due.legacy);
   if (answers > 0) placed.ledger.reread();
   const computer = reach.nameOf(deviceId);
   if (!reach.devices.inReach(deviceId)) return { computer, until: "reach" };

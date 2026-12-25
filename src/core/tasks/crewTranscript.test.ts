@@ -4,7 +4,7 @@ import type { CrewLine } from "@shared/crewTranscript";
 import type { KnowledgeDirectionRow } from "@shared/knowledge";
 import { fenced } from "@shared/outsideData";
 import { servedTextBlocks } from "@shared/servedFrame";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { encodeClaudeProjectDir } from "../claude/claudeTranscript";
@@ -1445,6 +1445,50 @@ describe("the Crewmate tab's transcript", () => {
     expect("lines" in moved && kinds(moved.lines)).toEqual(["brief", "said"]);
     expect(moved.revision).not.toBe(whole.revision);
     protocol.dispose();
+  });
+
+  // INF-16414: each batch pass read the captain's words for every approved change's merge
+  // question, rebuilding its transcript whenever other crewmates' reads had pushed it out.
+  it("keeps a task's captain's lines while other transcripts push its session out, and reads them again once it moves", () => {
+    const { dir, transcripts } = setup();
+    const root = dirname(dirname(dir));
+    const file = join(dir, `${SESSION}.jsonl`);
+    const typed = steer(1, 20, typedLine(TYPED), "crewmate-tab");
+    writeFileSync(file, jsonl([claude.prompt(1, BRIEF), claude.prompt(21, typed.text)]));
+    expect(transcripts.captainSent(task(), [typed], false)).toEqual([TYPED]);
+
+    // Other crewmates' transcripts, read as the action gate reads each running one's.
+    for (let n = 0; n < 40; n += 1) {
+      const other = join(root, `o${n}`, "sessions", `${SESSION}.jsonl`);
+      mkdirSync(dirname(other), { recursive: true });
+      writeFileSync(other, jsonl([claude.prompt(1, `${BRIEF} (${n})`)]));
+      transcripts.of(task(`o${n}`), [], false);
+    }
+    const read = vi.spyOn(transcripts, "of");
+    expect(transcripts.captainSent(task(), [typed], false)).toEqual([TYPED]);
+    expect(read).not.toHaveBeenCalled();
+
+    // The transcript the one read since the last look built: its captain's lines and whether each is queued.
+    const reread = () => {
+      expect(read).toHaveBeenCalledTimes(1);
+      const built = read.mock.results[0]?.value.lines ?? [];
+      read.mockClear();
+      return ofKind(built, "sent").map(({ text, queued }) => ({ text, queued }));
+    };
+    // A new line the captain sent reads queued from the record alone, then sent once the session holds it.
+    const menu = "Put the toggle in the menu bar as well";
+    const later = steer(2, 30, typedLine(menu), "crewmate-tab");
+    expect(transcripts.captainSent(task(), [typed, later], false)).toEqual([TYPED, menu]);
+    expect(reread()).toEqual([
+      { text: TYPED, queued: false },
+      { text: menu, queued: true },
+    ]);
+    appendFileSync(file, jsonl([claude.prompt(31, later.text)]));
+    expect(transcripts.captainSent(task(), [typed, later], false)).toEqual([TYPED, menu]);
+    expect(reread()).toEqual([
+      { text: TYPED, queued: false },
+      { text: menu, queued: false },
+    ]);
   });
 
   it("names the app's own tools it draws as blocks by the names the tools give themselves", () => {

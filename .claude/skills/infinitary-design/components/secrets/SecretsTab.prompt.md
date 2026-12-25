@@ -57,7 +57,7 @@ The footer opens a page with Saved decisions and Approving devices under Access,
 Each opens in place.
 Back restores focus to the footer or Recovery options.
 Saved decisions are the existing Never, Ask and Allow rules, each in one plain sentence that names its secret and the run it covers, such as Always give Website deployment (Staging) to /bin/sh deploy.sh --staging. or Never give Planning calendar to anyone., with Remove.
-A task's allowance shows on its secret's row while it lasts, one muted line, sh may use it for “Upload the release build”, with a small End access button that ends it at once; a run it covered reads Allowed for its task in Use history.
+A task's allowance shows on its secret's row while it lasts, one muted line naming the task and its secrets, Any program in “Upload the release build” may use Release upload (with on Mac mini after the task for one on a computer that runs work), with a small End access button that ends it at once; a run it covered reads Allowed for its task in Use history.
 Remove asks on that decision's row, quoting that sentence, with Keep it and Remove decision, and Remove decision needs fresh system confirmation; a click alone grants nothing.
 The page has no rule editor, dropdowns or program rehearsal form: a decision is made only on a request's approval card, and the crew checks a run before asking.
 Approving devices lists each enrolled phone or Mac with the code compared when it enrolled, beside Stop approvals; with none, it says "No phone or Mac approves uses." and to turn on Approves secret uses beside it in Settings → Devices, where approvals are set up (`components/devices/DevicesTab`, "Approving secret uses").
@@ -87,15 +87,15 @@ The body is labelled rows, one fact per row, label on the left in muted small ty
 Secret names each secret and the variable it goes in as; Runs shows the command in a dark code well as a shell reads it (the checked program's own path, so a look-alike script shows where it is, then its arguments, in single quotes and never with backslashes), the working folder staying in the fold; a service shows Sends to and Request instead.
 Crewmate's reason quotes the crewmate's reason in secondary color, so it reads apart from the checked facts; when no task asked, the row reads Its reason, with a muted line under it saying Infinitary itself asked.
 Every checked fact (each secret's environment, reference and saved version, then each check in words: the program, interpreter and files by path with how each is bound and a short fingerprint, the arguments, the folder, which variable gets which secret, that output stays private, and what is not checked) folds under one quiet Everything that was checked disclosure, whose rows stack on a narrow card and which ends with the sentence that allowing approves no separate action.
-Just above the footer, the choice line (`ResponseCard.prompt.md`) gives one row per allow button, its name and how far it reaches: Only this time, This run; Allow for this task, python3 with this secret, running any script; Always allow, This exact run, from any task, until removed in Settings; or Allow for 10 minutes, the exact read it repeats on this computer.
+Just above the footer, the choice line (`ResponseCard.prompt.md`) gives one row per allow button, its name and how far it reaches: Only this time, This run; Allow for this task, Any program in this task with this secret, until the task closes (naming the computer, on Mac mini, for a run on a computer that runs work); Always allow, Any program, any task, any of your computers, until you switch it off in Settings; or Allow for 10 minutes, the exact read it repeats on this computer.
 A muted line ends the body: What receives it can keep it.
 Each yes asks for your fingerprint or password.
 On a card 480 pixels wide or less, each label sits above its value and nothing scrolls sideways.
 The person fills in nothing: the crew checked the run before asking.
 The shared approval body describes confirmation without naming a device, and clearly labels temporary access as computer-only; an enrolled phone keeps its own pinned identities and confirmation instructions.
 Its answers are Only this time, Allow for this task (on this computer, for a task's ask with no saved rule), Always allow (Allow for 10 minutes and twenty uses for an eligible read instead) and Not now, drawn left to right as Not now, Always allow, Allow for this task, then Only this time as the default; every allow needs fresh system confirmation.
-Always allow runs the shown use and saves that exact run as a decision under the same confirmation.
-Allow for this task runs the shown use and lets the same program use the same secrets again for that task with any arguments or script, until the task closes, the app restarts, the secret changes or End access on the secret's row ends it.
+Always allow runs the shown use and sets every secret it names to Always allowed under the same confirmation; it saves no exact-run decision.
+Allow for this task runs the shown use and lets any program in that task use the same secrets on that computer, until the task closes, the secret changes or End access on the secret's row ends it; a run of that task on another computer asks once more there.
 Not now sends nothing and saves nothing, raises no other card, and the next run asks again.
 No card asks for a secret value.
 

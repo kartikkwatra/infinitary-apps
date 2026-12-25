@@ -108,7 +108,14 @@ const notices = (home: Home) =>
     .filter((event) => event.text === NOTICE)
     .map((event) => (event.data as { said?: { m?: string } } | undefined)?.said?.m);
 
+/**
+ * One sweep, `by` later. The time between two of the app's sweeps lets the
+ * moves the last one started end, so a sweep here waits for them first: a
+ * move whose pack failed says so before its cleanup ends, and a sweep before
+ * that end passes over it (INF-15020).
+ */
 async function tick(home: Home, by: number) {
+  await Promise.allSettled(home.supervisor.moves.operations());
   ahead += by;
   await home.supervisor.moves.driveComputerMoves();
   await home.supervisor.watch.sweepGates(now());

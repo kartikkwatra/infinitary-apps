@@ -264,6 +264,10 @@
   },
   "cardConsentUsesLine": "使用 {integration}：{names}",
   "cardConsentUsesWhy": "原因，用它自己的話說：「{why}」",
+  "cardContributionUncredited": {
+    "plural": "count",
+    "other": "{count} 個提交未計入任何人名下：其作者或提交者地址不屬於任何人"
+  },
   "cardCreditsKeepWaiting": "繼續等待",
   "cardCrewRefusedHeld": "在你恢復之前，這個帳戶不會開始新的乘組工作，已在其上的乘組工作也會等待。暫停或移除帳戶仍在設定中進行。",
   "cardCrewRefusedKeep": "繼續保留",
@@ -283,6 +287,10 @@
   "cardEndedLineCrewmateReason": "它的船員結束了這張卡片：{reason}。這張卡片上沒有等你處理的事。",
   "cardEndedLineFirstmate": "你的大副結束了這張卡片。這張卡片上沒有等你處理的事。",
   "cardEndedLineFirstmateReason": "你的大副結束了這張卡片：{reason}。這張卡片上沒有等你處理的事。",
+  "cardEndedPutOffCloseLine": "已按你的回覆延後到 {task} 關閉。屆時會回來。",
+  "cardEndedPutOffEventLine": "已按你的回覆延後到 {source} 傳來事件。屆時會回來。",
+  "cardEndedPutOffTimeLine": "已按你的回覆延後到 {time}。屆時會回來。",
+  "cardEndedPutOffWordLine": "已按你的回覆延後，等你發話。你開口後，大副會把它放回來。",
   "cardEndedSettledLine": "已按你的回覆定下：{reason}。這張卡片上沒有等你處理的事。",
   "cardFileInChange": "在這次變更中",
   "cardFileInFolder": "已儲存到檔案夾 {folder}",
@@ -383,6 +391,8 @@
     "plural": "count",
     "other": "來自連結的 {count} 票"
   },
+  "cardMergeDiscard": "捨棄",
+  "cardMergeDiscardConfirm": "任務將結束，不會合併，但工作成果會保留。",
   "cardModelAndEffort": "{model} · 推理：{level}",
   "cardModelCreditsMove": "在那之前把你的大副改用 {model} 嗎？",
   "cardModelCreditsOthers": "它的其他模型仍有額度，你的訊息也已儲存。",
@@ -459,6 +469,8 @@
   "cardPlanCritiqueFailed": "評審：未進行，因為應用程式無法啟動它。",
   "cardPlanCritiqueNoModel": "評審：未進行，因為現在沒有模型能接手。",
   "cardPlanCritiqueRunning": "評審：正在 {model} 上進行。",
+  "cardPlanCritiqueStarted": "評審已開始。評審結果出來後，這張卡片會回來。",
+  "cardPlanCritiqueStartedWords": "評審已開始，附上你的話：{words}。評審結果出來後，這張卡片會回來。",
   "cardPlanCritiqueStarting": "評審：正在開始。",
   "cardPlanCritiqueStopped": "評審：未進行，因為它在報告前停止了。",
   "cardQuickAnswer": "快速回答",
@@ -521,6 +533,9 @@
   "cardRequiredActionCrewBrowser": "在船員的瀏覽器中完成",
   "cardRequiredActionMergedApart": "{task} 合併到了 {project}，其餘工作合併到了 {rest}，因此不會有一個標籤包含全部工作。",
   "cardRequiredActionNothingMerged": "{task} 未合併就已關閉，因此不會有標籤包含它的工作。",
+  "cardRequiredActionSshOpen": "此步驟正在 {computer} 上透過 SSH 執行。",
+  "cardRequiredActionSshRan": "指令已在 {computer} 上透過 SSH 執行，結束狀態為 {exit}。",
+  "cardRequiredActionSshResult": "已透過 SSH 執行",
   "cardRequiredActionTagFound": "標籤 {tag} 已包含此步驟等待的工作。",
   "cardRequiredActionTerminalClosed": "什麼都沒有執行：在你按下 Return 鍵之前終端機已關閉。",
   "cardRequiredActionTerminalCompletes": "指令以狀態 0 結束，或你選擇「我已自行執行」時，此步驟即完成。",
@@ -562,11 +577,29 @@
     "other": "另外 {count} 個小節"
   },
   "cardRevisionLineNamed": "「{name}」",
+  "cardRevisionLineNamedNumbered": {
+    "plural": "number",
+    "other": "「{name} {number}」"
+  },
   "cardRevisionLinePreview": "預覽",
   "cardRevisionLineQuestion": "問題",
   "cardRevisionLineQuiet": "修改了{parts}；問題和選項沒有變化",
+  "cardRevisionLineSaved": "已修改：{title}",
   "cardRevisionLineText": "內文",
   "cardRevisionLineTitle": "標題",
+  "cardRevisionLinkBlankHeading": "變更",
+  "cardRevisionLinkButtons": "按鈕",
+  "cardRevisionLinkChange": {
+    "plural": "number",
+    "other": "變更 {number}"
+  },
+  "cardRevisionLinkNumbered": {
+    "plural": "number",
+    "other": "{name} {number}"
+  },
+  "cardRevisionLinkPreview": "預覽已更新",
+  "cardRevisionLinkTitle": "標題",
+  "cardRevisionLinkWhole": "整張卡片",
   "cardRevisionLinksUnavailable": "無法使用變更連結",
   "cardRevisionMore": "還有 {count} 個",
   "cardRevisionShowFewer": "顯示較少",
@@ -602,6 +635,10 @@
   },
   "cardSavedResetsOpenPage": "在 {site} 開啟用量頁面",
   "cardShareAllowance": "已使用 {inUse} 個免費連結，共 {links} 個。",
+  "cardShareAllowanceUnlimited": {
+    "plural": "count",
+    "other": "已使用 {count} 個免費連結，數量不限。"
+  },
   "cardShareChanged": "你分享之後卡片有了變化，按下「更新連結」會送出這個版本。",
   "cardShareClose": "關閉",
   "cardShareClosed": "連結分享暫時關閉",
@@ -679,6 +716,7 @@
   "cardSinceSeenApproved": "你核准了較早的版本 · {when}",
   "cardSinceSeenChose": "你選擇了「{button}」 · {when}",
   "cardSinceSeenSaw": "自你看過的卡片以來 · {when}",
+  "cardSkipStripCallLine": "{change}（{version}）· 壓縮合併 · 略過",
   "cardSkipStripExempt": {
     "plural": "count",
     "other": "{place} 表示你的登入不受規則集 {names} 約束，因此其中的規則都不會套用到這次合併。"

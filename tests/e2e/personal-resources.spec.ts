@@ -15,7 +15,17 @@ import { focusOn, pressKey, pressWindowKey } from "./windowKeys";
 
 const PERSONAL_MARKER = "Personal local tone marker: use short sentences.";
 const SKILL_NAME = "personal-local-rivets";
+/**
+ * A wait that spans a whole crew start: the first mate's turn, the kind
+ * classifier, the working copy, the crewmate's session and its first model
+ * request. On a hosted 4-core Linux runner that took 1.9 s alone and 7.2 s
+ * while three other journeys' apps started their crews in the same seconds,
+ * past Playwright's 5 s default. The load clock barely lengthened that
+ * default, since the one-minute load it reads lags such a burst at a run's start.
+ */
+const CREW_START_WAIT = { timeout: 30_000 };
 
+/** The journey `docs/personal-resources.md` names under "Checks". */
 test("a person opts in by keyboard, new crew receives local resources and the choice survives restart", async () => {
   let launched = await launchApp({
     withMockProvider: true,
@@ -33,7 +43,7 @@ test("a person opts in by keyboard, new crew receives local resources and the ch
       await pressKey(field, "Enter");
     };
     await send("Isolated crew example");
-    await expect.poll(() => crewRequests().length).toBeGreaterThan(0);
+    await expect.poll(() => crewRequests().length, CREW_START_WAIT).toBeGreaterThan(0);
     expect(
       crewRequests().every((body) => !body.includes(PERSONAL_MARKER) && !body.includes(SKILL_NAME)),
     ).toBe(true);
@@ -56,8 +66,12 @@ test("a person opts in by keyboard, new crew receives local resources and the ch
     await pressWindowKey(launched.app, "Escape");
     await send("Personal crew example");
     await expect
-      .poll(() =>
-        crewRequests().some((body) => body.includes(PERSONAL_MARKER) && body.includes(SKILL_NAME)),
+      .poll(
+        () =>
+          crewRequests().some(
+            (body) => body.includes(PERSONAL_MARKER) && body.includes(SKILL_NAME),
+          ),
+        CREW_START_WAIT,
       )
       .toBe(true);
     const requests = crewRequests();

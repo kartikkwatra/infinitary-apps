@@ -73,7 +73,7 @@ function archived(contents: unknown): RecoveryContents {
   });
 }
 
-/** Trusted owner only: give both buffers to its native file writer, never IPC, AXI or a card. */
+/** Only a private file writer or the signed program exchange may receive the pair, never a renderer or agent. */
 export function sealRecovery(contents: RecoveryContents): RecoveryFiles {
   const body = Buffer.from(canonical(checked(contents)));
   const key = randomBytes(KEY_BYTES);
