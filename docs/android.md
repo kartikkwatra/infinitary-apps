@@ -153,8 +153,15 @@ A sideways swipe anywhere on the card pages the row, except one that starts on t
 A drag that starts inside one of them and goes sideways stays the body's, so the control moves and the row stays; one that goes up or down still scrolls the card.
 Chromium sets a range input to wherever a touch lands on it as the touch starts, while the iPhone's WebKit moves a slider only for a touch that starts on its thumb, so a touch that lands on a slider reaches the body only once its drag goes sideways or the finger lifts, and a drag up or down from it scrolls the card and leaves the slider's value (`CardBodyTouches`, INF-13060).
 Android has no content world of its own for that script, so it runs beside the body's scripts, which can change only the rectangles and slider marks it reports.
-A table that does not fit the body is redrawn on Android only, by a second document-start script (`android/app/src/main/assets/card-tables.js`, held by `tests/android-card-tables.test.ts`); a table that fits and breaks no word stays as drawn.
-Otherwise each column takes its longest word, or up to 8.5 em: it stays a table where those fit, or scrolls sideways with its first column in place where that column takes at most 45% of the width, and either way only if no cell then runs past six lines.
+A table that does not fit the body is redrawn on Android only,
+by a second document-start script (`android/app/src/main/assets/card-tables.js`,
+held by `tests/android-card-tables.test.ts`);
+a table that fits and breaks no word stays as drawn.
+Otherwise each column takes its longest word,
+or up to 8.5 em:
+it stays a table where those fit,
+or scrolls sideways with its first column in place where that column takes at most 45% of the width,
+and either way only if no cell then runs past six lines.
 If not, each row is a block under its first cell, each value under its column's name.
 A table with merged cells, pictures or controls only keeps its words whole and scrolls; tradeoff tables and playable previews are left alone.
 The saved card and every other device's drawing are unchanged.
@@ -849,7 +856,14 @@ It takes no time from the phone Macs, and Android jobs never go to their queues.
 The swept batch runs the logic tests and pictures when a batch member changes `android/` or a phone generator; journeys stay on request.
 How a task requests it and how its journeys are chosen is `docs/testing.md`'s, "The Android check on request".
 
-A fork that carries its own patches publishes them from `.github/workflows/android-patched-release.yml`. A manual dispatch from the fork's `main` with a build number builds the release APK on the hosted runner, zip-aligns it for 16 KB pages, signs it with the committed `android/app/debug.keystore`, and creates a GitHub release marked Latest named `<stable version>.<build>`, with version code `STABLE_CODE` times 1000 plus the build number. A push never starts it. Moving to a new stable release means merging its tag into `main` and editing `STABLE_VERSION` and `STABLE_CODE` in that workflow.
+A fork that carries its own patches publishes them from `.github/workflows/android-patched-release.yml`.
+A manual dispatch from the fork's `main` with a build number builds the release APK on the hosted runner,
+zip-aligns it for 16 KB pages,
+signs it with the committed `android/app/debug.keystore`,
+and creates a GitHub release marked Latest named `<stable version>.<build>`,
+with version code `STABLE_CODE` times 1000 plus the build number.
+A push never starts it.
+Moving to a new stable release means merging its tag into `main` and editing `STABLE_VERSION` and `STABLE_CODE` in that workflow.
 
 ## Releases on Google Play
 

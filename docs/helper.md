@@ -742,7 +742,11 @@ The shared feed samples every two seconds while crew work goes on - a crewmate's
   A timer can wake before its millisecond, so the sampler waits again until the window is finished, never reading an early wake as an interrupted window.
   Process-time deltas use the corresponding process endpoints, so local declared-run accounting and task Use cover the same refresh interval.
   A missing CPU list, changed processor count, reset counter, empty delta or interrupted window is unknown, never idle.
-  A delta is empty when a processor's counters did not move; on Linux only when none of them did, since Node leaves out a core's disk-wait, soft-interrupt and stolen time, and a core that spent the whole window there weighs nothing in the idle fraction.
+  A delta is empty when a processor's counters did not move;
+  on Linux only when none of them did,
+  since Node leaves out a core's disk-wait,
+  soft-interrupt and stolen time,
+  and a core that spent the whole window there weighs nothing in the idle fraction.
 - The desktop host supplies memory facts in bytes through `HostCapabilities.resourceMemory`; work mode supplies the same adapter (`src/main/host/resourceMemory.ts`).
   Linux supplies `MemAvailable` separately from free memory.
   On Windows, Electron's free memory is Windows' available physical memory, the same estimate, so the adapter supplies it as both, with no swap (`docs/windows.md`, "Automatic on a Windows home").
@@ -925,7 +929,15 @@ infinitary.slice                          CPUWeight=20
   The reserve is the largest of 1.5 GiB, a fifth of memory, and the most anonymous memory the app's own group has held (`anon` in its `memory.stat`) with 1 GiB beside it, that last never past half of memory (`crewCeiling`).
   Page cache from git and file reads in the app's group is left out: the kernel reclaims it, so it would lower the ceiling for nothing, and the half keeps a growing app from bringing the ceiling down far enough to stop every task program.
   The app reads its memory again every minute and lowers the ceiling when the reserve grows by 64 MiB or more, and never raises it while it runs.
-  `MemoryHigh` is 90% of the ceiling, where the kernel slows the crew's programs by reclaiming their memory rather than stopping one; `MemoryMax` is the ceiling, where the kernel stops one inside the crew only once holding fails; `MemorySwapMax` is a third of the ceiling, about 8.5 GiB on a 32 GiB computer, and never more than half the computer's swap (`SwapTotal`), so a runaway leaves the desktop the rest; a larger limit lets it stall the computer longer before it is stopped.
+  `MemoryHigh` is 90% of the ceiling,
+  where the kernel slows the crew's programs by reclaiming their memory rather than stopping one;
+  `MemoryMax` is the ceiling,
+  where the kernel stops one inside the crew only once holding fails;
+  `MemorySwapMax` is a third of the ceiling,
+  about 8.5 GiB on a 32 GiB computer,
+  and never more than half the computer's swap (`SwapTotal`),
+  so a runaway leaves the desktop the rest;
+  a larger limit lets it stall the computer longer before it is stopped.
   The heavy-run line never admits past the ceiling ([heavy-runs.md](heavy-runs.md), "Asking and running").
 - **Telling the crewmate.**
   The computer reads every task's group every five seconds (`CrewMemory`, `src/core/placed/crewMemory.ts`) and the load reading carries what it saw to the home (`load.crew`).

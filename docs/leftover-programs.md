@@ -2,7 +2,14 @@
 
 A crewmate sometimes starts something that outlives the command that started it: a virtual machine started with `qemu -daemonize`, a `tart run` sent to the background, a booted simulator, a container or a server.
 The system or one of its services adopts such a program, so ending the crewmate's session and its shell commands at the close does not end it.
-When a task closes, the app handles disk-paused writers, runs the stops its crewmate registered, then ends the programs that still hold the task's working copy or temporary folder and, on Linux, every other program the task started that nothing says is still needed, and writes one line on the task's timeline (the captain's approved plan on INF-3447, direction A).
+When a task closes,
+the app handles disk-paused writers,
+runs the stops its crewmate registered,
+then ends the programs that still hold the task's working copy or temporary folder and,
+on Linux,
+every other program the task started that nothing says is still needed,
+and writes one line on the task's timeline (the captain's approved plan on INF-3447,
+direction A).
 
 
 On a Mac, close checks the birth of each recorded disk-paused writer, sends an end request, then checks its birth again and continues it so it can exit.
@@ -31,14 +38,20 @@ The working copy's retirement and the temporary folder's removal (`TaskTempFiles
 4. Each other holder gets an end request, then a kill after five seconds; its birth is read before each signal, so a number the system gave a new program is never signalled.
    While the process table cannot be read, its birth is unconfirmed, so it gets no signal and counts as surviving (`endHolder`).
 5. On Linux with crew groups on, the rest of the task's own group is sorted and what nothing says is needed ends the same way (see "A task's own group").
-6. One timeline line names each stop and program and how it went, and each program left running and why; its data carries the typed report (`leftoversReportSchema`, `src/shared/leftoverPrograms.ts`) under `leftoverPrograms`.
+6. One timeline line names each stop and program and how it went,
+   and each program left running and why;
+   its data carries the typed report (`leftoversReportSchema`,
+   `src/shared/leftoverPrograms.ts`) under `leftoverPrograms`.
    A stop that failed or did not finish, or a program that survived, makes the line news, and `leftoversKept` reads them back for later work.
    New reports also retain their computer (`leftoversComputerId`, null for this computer) and whether they left an unresolved outcome (`leftoversUnresolved`), so memory pressure can seek those reports without reading the closed history.
 
 ## A task's own group
 
 A program that detached and works outside the task's folders, such as a server in a shared folder or a build daemon in the home folder, holds neither folder.
-On Linux with crew groups on (`docs/heavy-runs.md`), everything a task starts stays in the task's systemd slice whatever it detaches from, so the slice names a program's task without a guess (`slicePrograms`, `src/core/crewGroups.ts`).
+On Linux with crew groups on (`docs/heavy-runs.md`),
+everything a task starts stays in the task's systemd slice whatever it detaches from,
+so the slice names a program's task without a guess (`slicePrograms`,
+`src/core/crewGroups.ts`).
 The close reads that slice and ends each program in it, unless one of these says it may still be needed (`src/core/tasks/taskGroupPrograms.ts`):
 
 - Another open task's program is connected to it, or it to one, as when two tasks share a build daemon.
@@ -65,7 +78,13 @@ A Mac, Windows and a Linux without crew groups keep to the folder holders.
 
 ## What a close leaves
 
-A close keeps what it could not finish in `leftovers.json` in the task's own folder on the computer that ran it, readable only by the user (`src/core/tasks/leftBehind.ts`): each stop that failed or did not finish, with its command and folder, and each program that survived or was left running, with its number, name and start time as the system listed it.
+A close keeps what it could not finish in `leftovers.json` in the task's own folder on the computer that ran it,
+readable only by the user (`src/core/tasks/leftBehind.ts`):
+each stop that failed or did not finish,
+with its command and folder,
+and each program that survived or was left running,
+with its number,
+name and start time as the system listed it.
 The report on the timeline carries each program's start time too (`started`), never a command.
 The file is one of the parts retention keeps (`docs/task-retention.md`), and goes only with the task's folder.
 Beside the task folders, `.left-behind/` holds one empty marker per task that keeps a file, so the list reads only those tasks, never every folder the computer holds; a marker whose file is gone is removed when the list next reads it.
@@ -169,6 +188,11 @@ A program the host started from a page's saved start (`docs/task-browser.md`, "S
 
 ## What it leaves alone
 
-The programs of open tasks and their heavy-run bookings (`docs/heavy-runs.md`), programs that hold no closed task's folder, are in no closed task's group and were never registered, programs already running before the task started, and the programs of tasks closed before this shipped, which it only names.
+The programs of open tasks and their heavy-run bookings (`docs/heavy-runs.md`),
+programs that hold no closed task's folder,
+are in no closed task's group and were never registered,
+programs already running before the task started,
+and the programs of tasks closed before this shipped,
+which it only names.
 It never sweeps by age and never reaches other programs on the computer.
 A program holding the task's working copy or temporary folder is ended at close whoever started it, including a terminal or editor a person opened there after the task started (the captain's answer on the review of INF-3447's piece 1).

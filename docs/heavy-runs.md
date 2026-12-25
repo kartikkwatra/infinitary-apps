@@ -30,14 +30,23 @@ The waiting wrapper prints line facts on standard error, leaving the admitted pr
 They include `waitedMinutes`, the whole minutes since the run joined the line; the wrapper prints the whole answer again only when the rest of it changes, and otherwise one `waitedMinutes` line at each fifth minute, so a long quiet wait still says how long it has waited.
 When a run that waited starts, the wrapper prints one `state: running` line naming the whole minutes it waited, counted to its admission, before the program starts, so a crewmate reading the last line never takes a started run for one still waiting; a run admitted at its first claim prints no start line.
 When a run's program has started and then ends, however it ends, the outer wrapper prints one last line on standard error after everything the program printed: the run's peak memory as the line measured it beside its declaration, such as `peak memory 3994 MiB measured of 2048 MiB declared (summed resident memory of the run's processes, highest of 41 readings, one every 2 seconds)`.
-The line keeps each running hold's highest resident memory of its programs together from every reading that lists its group, those outside the group included ("Programs outside the group"), and how many readings measured it; the figure is in memory only, so after a restart a run counts from its first reading, and its release entry and ended record say so (`countedSinceRestart`, "The journal").
+The line keeps each running hold's highest resident memory of its programs together from every reading that lists its group,
+those outside the group included ("Programs outside the group"),
+and how many readings measured it;
+the figure is in memory only,
+so after a restart a run counts from its first reading,
+and its release entry and ended record say so (`countedSinceRestart`,
+"The journal").
 A run that ended before any reading measured it says `peak memory not measured`, naming its declaration, and never prints a made-up figure.
 The wrapper asks with `peak --caller` and its own process number, the run's recorded caller (on Windows the number it named in its claims), the app answers it without a command process, as it answers claims ([AXI commands](axi-commands.md), "The command process"), and the line answers only the asking task's run.
 A cancelled run's release keeps the cancel as its reason whichever request or pass sees its group end first.
 When the cancel found the run's program still running, the answer's first line is `cancelled: true`, which the wrapper reads and does not print, whichever request or pass sees the group end first ("Cancelling a run").
 A run whose group the line finds ended leaves the line in that request rather than at the next pass, so the line prints the figure its release entry writes ("The journal"); a group whose program left processes running is waited for up to `PEAK_WAIT_MS` (5 seconds), then answered with its peak so far, saying the peak may still rise, that the run stays in the line until those processes end, and that `cancel` stops them.
 A run that left the line stays readable for `ENDED_KEPT_MS` (2 minutes); a failed request prints nothing, and a nested run prints none, since its outer run's end line covers it.
-The end line only reports: a peak never warns about or refuses a declaration, and the served load words say a later declaration of the same work may use it; the line learns nothing from it ("What a run reserves").
+The end line only reports:
+a peak never warns about or refuses a declaration,
+and the served load words say a later declaration of the same work may use it;
+the line learns nothing from it ("What a run reserves").
 Claim requests bypass the shell's kept-answer mechanism; the waiting wrapper is itself the shell job.
 Waiting is cheap, so a long line leaves the processors it waits for (INF-8835): the app answers a claim itself, with no command process ([AXI commands](axi-commands.md), "The command process").
 A run's first claim answers at once, so the wrapper shows where it waits.
@@ -89,7 +98,9 @@ An app restart refuses the old command keys, but restores the reservations of li
 A project lists the commands that take their own place in the line in its `.infinitary/settings.json`, as `ownPlaceCommands`: each the program and its leading arguments, such as `pnpm check:changed` ([Project files](project-files.md), "Settings").
 Before the wrapper starts its waiting child, it asks the app with the hidden `own` verb, which the app answers itself, with no command process, as it answers claims.
 The app reads the settings file at the top of the working copy around the wrapper's folder, the nearest folder holding `.git`, as checked out there, since the listed commands are that checkout's own scripts; no file, a faulty one, or no working copy lists none.
-Each listed command comes back as its words joined by single spaces, and the wrapper compares them with the leading words of its program and arguments in its own shell, so this comparison sends no words over the task channel.
+Each listed command comes back as its words joined by single spaces,
+and the wrapper compares them with the leading words of its program and arguments in its own shell,
+so this comparison sends no words over the task channel.
 A program whose leading words match one starts at once in the caller's shell, with no claim, hold or end line, after one `state: started at once with no hold` line on standard error naming the listed command.
 Waiting first would gain nothing: the command asks the line for its own needs once it starts, and a hold around it would only make it wait for the wrapper's declaration and then ride that one.
 A program that matches none, a shell chain such as `bash -c`, and every program under an app that answers no list wait in the line as before.
@@ -99,7 +110,11 @@ A listed command whose own place-taking breaks therefore runs unheld; listing it
 
 A run still waiting in line can run on a GitHub Codespace instead, when whoever starts it says it can leave this computer: `infinitary-load-axi run --can-leave --bring <path|none>`.
 Nothing leaves by default.
-`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it, on the home computer's line only: a computer that runs work has no GitHub sign-in or decision model of its own, so its runs wait as before, and Windows runs never leave.
+`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it,
+on the home computer's line only:
+a computer that runs work has no GitHub sign-in or decision model of its own,
+so its runs wait as before,
+and Windows runs never leave.
 
 ### Declaring
 
@@ -113,9 +128,14 @@ The wrapper sends each claim a digest of the program and its arguments, and the 
 
 ### Where it runs
 
-The person's own GitHub CLI sign-in needs the `codespace` permission (`gh auth refresh -h github.com -s codespace`), and their account a private repository named `infinitary-runs`, which holds only the machine setup.
+The person's own GitHub CLI sign-in needs the `codespace` permission (`gh auth refresh -h github.com -s codespace`),
+and their account a private repository named `infinitary-runs`,
+which holds only the machine setup.
 Every machine belongs to that repository, so the token GitHub puts on it can write nowhere else; public projects' runs go there too, and no project gets a branch or a workflow run.
-A light run takes a 2-core machine, and a 4-core one when it declares more than 2 processors or 6 GiB, when a 2-core machine ran out of memory on it, or when it has been more than twice as fast on 4 cores.
+A light run takes a 2-core machine,
+and a 4-core one when it declares more than 2 processors or 6 GiB,
+when a 2-core machine ran out of memory on it,
+or when it has been more than twice as fast on 4 cores.
 One run is out at a time, and a machine unused for 3 minutes is stopped; GitHub stops it after 30 idle minutes if the app cannot.
 A machine is counted and stopped from the moment it is named, even when its run is given up while it starts.
 On a machine with under 10 GB free, other working copies' files there are removed before the files are sent.
@@ -133,7 +153,14 @@ It stays when:
 - the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
 - it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
 
-Then, before any of the copy is read, the `github-runs` decision use reads the minutes waited, the runs ahead, the further wait the line's journal suggests, the command's usual minutes here and on GitHub, the machine's processors and the core-hours left, and no code or command.
+Then,
+before any of the copy is read,
+the `github-runs` decision use reads the minutes waited,
+the runs ahead,
+the further wait the line's journal suggests,
+the command's usual minutes here and on GitHub,
+the machine's processors and the core-hours left,
+and no code or command.
 Only `github` sends it; the copy's own facts and the secret scan are checked after that answer.
 
 ### What is sent and brought back
@@ -214,10 +241,18 @@ Missing or stale readings admit nothing.
 The shared `resourceCapacity` owner retains the existing placement margins: 80 percent of observed idle processor capacity, and available memory minus the greater of 512 MiB or 10 percent of installed memory.
 With no admitted run, the first waiting request starts when its memory declaration is at most installed memory less that same memory margin, regardless of processor load or today's available memory (INF-1685 and INF-2165, direction A).
 It still needs a fresh reading with a memory figure and normal pressure.
-Where task programs run under the crew's memory ceiling, in groups of their own on Linux or in the crew job on Windows, the most is the lower of that and the crew's memory ceiling, which every task's programs share, and the room for a run beside others is never more than the ceiling less what the running runs hold, each the larger of its reservation and its use (`crewCeiling`, `src/core/crewGroups.ts`); a recorded override still passes it.
+Where task programs run under the crew's memory ceiling,
+in groups of their own on Linux or in the crew job on Windows,
+the most is the lower of that and the crew's memory ceiling,
+which every task's programs share,
+and the room for a run beside others is never more than the ceiling less what the running runs hold,
+each the larger of its reservation and its use (`crewCeiling`,
+`src/core/crewGroups.ts`);
+a recorded override still passes it.
 A claim that declares more memory than that, read from a fresh reading, can never start, so the line refuses it at once with words naming the most it may declare in MiB, unless a recorded override passes its task (INF-6381).
 A waiting run that can never fit, such as one saved before this rule or claimed without a fresh reading, leaves the line at the next fresh reading, and its next claim is refused.
-Further requests need 80 percent of whole-computer observed idle processors, minus the full processor reservations ("What a run reserves") of admitted starts not yet covered by a qualifying aggregate interval.
+Further requests need 80 percent of whole-computer observed idle processors,
+minus the full processor reservations ("What a run reserves") of admitted starts not yet covered by a qualifying aggregate interval.
 There is no admitted-group CPU add-back or persistent maximum-of-declared-and-measured charge after coverage.
 Each admission spends and durably saves its reservation before answering, including repeated claims, observation callbacks, timer passes and reconsideration.
 The sampler supplies the actual aggregate CPU interval endpoints and sampler lifetime locally, independently of its process window and the callback's request-start time.
@@ -229,12 +264,17 @@ Until coverage the full startup reservation remains, even when aggregate use alr
 A covered living group still counts as admitted for the no-admitted-run exception.
 Later processor bursts may slow running work; admission neither predicts them nor stops existing work.
 Memory counts each admitted run once (INF-2165).
-The available-memory reading already lacks a running group's resident memory, so the line adds that measured resident memory back to the headroom and then reserves the larger of the run's reserved and resident memory.
+The available-memory reading already lacks a running group's resident memory,
+so the line adds that measured resident memory back to the headroom and then reserves the larger of the run's reserved and resident memory.
 Both count the run's programs outside its group too ("Programs outside the group").
 Resident memory comes from the same process-table reading and needs no processor window.
 A run with no measured memory keeps its reservation with nothing added back.
 Memory a run uses outside its own processes' resident memory, such as a model server the person runs or GPU-only buffers, is in the reading but not in the run's measurement (INF-7518).
-So the line remembers, when it first sees each run running with a readable process table, the memory counted as used outside every run's programs, and credits growth in that figure back to running runs, each up to its reservation less its resident memory.
+So the line remembers,
+when it first sees each run running with a readable process table,
+the memory counted as used outside every run's programs,
+and credits growth in that figure back to running runs,
+each up to its reservation less its resident memory.
 Runs take that credit newest first, each only from growth since its own start that newer runs did not take, so no growth is credited twice; without a process table there is no credit.
 Growth from programs outside the line can be taken for a run's reserved memory, but never beyond the reservations of the runs running.
 This memory starts again at a restart: a restored run's credit counts from its first reading after it.
@@ -425,13 +465,29 @@ An older app kept what each command used in `load/records.json`; the line delete
 ## Programs outside the group
 
 A build daemon, a test browser or a detached test server leaves its run's process group, yet its memory is the run's: a real Kotlin build held 2.5 GiB while its group held 0.3 (INA-38).
-Each program's own memory counts in full, and the files and shared memory the programs map together count once, as the largest one program maps, on Linux, where the kernel tells them apart: a test browser's two dozen processes map the same files, and their plain sum reads about twice what they take (INA-42).
+Each program's own memory counts in full,
+and the files and shared memory the programs map together count once,
+as the largest one program maps,
+on Linux,
+where the kernel tells them apart:
+a test browser's two dozen processes map the same files,
+and their plain sum reads about twice what they take (INA-42).
 Each process-table reading gives a run its group's programs and every program one of them started, at any depth, whatever group it moved to (`RunPrograms`, `src/core/placed/runPrograms.ts`).
 A program stays its run's until it ends or the run leaves the line, by its number and birth stamp, since a daemon loses its parent when the build that started it exits.
-On Linux with crew groups on, a run also has what it works through but did not start (`usedServers`, `src/core/placed/runServers.ts`), read from established connections as a task's close reads them ([Leftover programs](leftover-programs.md)): a program in any task's group that one of the run's programs connected to, such as a warm Gradle daemon, and that program's own children and servers.
+On Linux with crew groups on,
+a run also has what it works through but did not start (`usedServers`,
+`src/core/placed/runServers.ts`),
+read from established connections as a task's close reads them ([Leftover programs](leftover-programs.md)):
+a program in any task's group that one of the run's programs connected to,
+such as a warm Gradle daemon,
+and that program's own children and servers.
 The person's own services and the app are in no task's group and never count, and neither does a program the run descends from, such as its crewmate's client.
 A container counts whole when one of the run's programs is connected into it and all of its programs began after the run was admitted, so an older container never does.
-Its programs are found by the connection when they run as the same user, and by the port `docker ps` lists as published when they do not; a container of another user's programs that shares the computer's network, or that nothing in the run connects to, is not found.
+Its programs are found by the connection when they run as the same user,
+and by the port `docker ps` lists as published when they do not;
+a container of another user's programs that shares the computer's network,
+or that nothing in the run connects to,
+is not found.
 Connections are read at each of a run's first four readings and then every 10 seconds.
 The line's reservation counts a program two runs share once, for the run that joined first and for the other once that one leaves; each run's own peak includes it, so either peak sizes that run alone.
 A Kotlin daemon two builds share calls back to both builds' Gradle daemons, so a run never follows a connection to a program nearer another run than the caller is to it.
@@ -512,7 +568,11 @@ A stopped line still answers its home with its runs and `stopped`, its cause and
 The home writes one Activity line for each stop, naming the computer and the cause, once across restarts of the home (`LineStoppedNotice`).
 A failed declaration store leaves independent measured Use available and marks last-known declarations unavailable, never ended.
 It stores no command, arguments, environment or credentials; only, on a running run, what the line reserves for it (`reserve`), which older code ignores and reserves the declaration.
-A hold without verified launch evidence, such as one older code saved, keeps its processor reservation until the group ends; on Windows a hold restored running takes its launch from the table as a new one does, from a program born after its saved admission ("On Windows").
+A hold without verified launch evidence,
+such as one older code saved,
+keeps its processor reservation until the group ends;
+on Windows a hold restored running takes its launch from the table as a new one does,
+from a program born after its saved admission ("On Windows").
 Restored verified launches retain their startup charge until a current-lifetime interval covers the restart boundary; saved monotonic times are never compared across restarts.
 Older code ignores the additive launch field and restores the full declaration conservatively.
 Disposal ends observation, not running work, and leaves the saved reservations for restart reconciliation.
@@ -559,13 +619,25 @@ The job's end still wakes its owner once, marked as its own stop (`stopped: owne
 
 The bare command prints the app's view of the task's runs and then, for each run, its command and folder.
 For a running run whose program ended while processes it left still run, its help first names how many and the `cancel` that stops them, since the run keeps its place until they end.
-Those two are read in the crewmate's own shell from the run's group leader (the waiting wrapper or the running supervisor), only for groups the app names as this task's, so this listing sends no words over the task channel.
+Those two are read in the crewmate's own shell from the run's group leader (the waiting wrapper or the running supervisor),
+only for groups the app names as this task's,
+so this listing sends no words over the task channel.
 They read as unknown where the leader cannot be read.
 
 A crewmate stopping a run by its command text (`pkill -f`) or by a process number read from a process list also stops other tasks' runs whose commands match, so the served load guidance names `cancel` as the only way to stop one.
-When a hangup, interrupt, quit, termination or kill signal ends a run, from `cancel` or any other program, the outer wrapper prints one `ended:` line on standard error naming the signal and whether the run's program had started, the run had been sent to GitHub or it was still waiting in line.
+When a hangup,
+interrupt,
+quit,
+termination or kill signal ends a run,
+from `cancel` or any other program,
+the outer wrapper prints one `ended:` line on standard error naming the signal and whether the run's program had started,
+the run had been sent to GitHub or it was still waiting in line.
 It prints none after a status GitHub's run returned, which is the program's own.
-The admitted group sends its outer wrapper a USR1 signal just before its program starts, a USR2 signal when GitHub takes the run and an ALRM signal with a status from GitHub, which is how the outer wrapper knows; it leaves nothing on disk, so a wrapper killed outright leaves nothing behind.
+The admitted group sends its outer wrapper a USR1 signal just before its program starts,
+a USR2 signal when GitHub takes the run and an ALRM signal with a status from GitHub,
+which is how the outer wrapper knows;
+it leaves nothing on disk,
+so a wrapper killed outright leaves nothing behind.
 The program starts only once the outer wrapper answers with a WINCH signal (INF-10840).
 Bash runs a trap in its `wait` builtin by jumping out of its bookkeeping of ended children, so a USR1 still pending as that wait reaps a quick run would lose the program's exit status, and the run would end 255 or 127 although its program passed; a busy computer that leaves the outer wrapper unscheduled between the signal and the program's end makes that happen.
 The group waits for the answer in short foreground pauses rather than in `wait`, since bash 3.2 can crash when a trap ends a `wait` just as it begins.
@@ -640,7 +712,24 @@ A failed or slow read, or a `MemTotal` not below installed memory (a WSL 1 distr
 
 Beside its saved holds the line appends one JSON line per event to `load/journal.jsonl`, with the wall-clock time, task id, hold and declaration.
 Each line about a run whose task priority is not normal names it (`priority`).
-It records a run joining the line and how many runs wait ahead of it, each admission with the capacity it compared against and its basis (measured capacity, installed memory for a lone run, or a recorded override) and, for a run that passed the first in line, that run's hold, a blocked front with that capacity and which passing rule applied (`window` while smaller runs may pass, `closed` after `PASSING_WINDOW_MS`) or a null capacity and the pressure level, an admission that lapsed uncollected, a running run that passed its reservation with the one it holds from then on (`raise`), a program that exited with its leftovers' resident memory and its peak so far, each release and why, a running run's release with its peak (`peakBytes` and `readings`, or `readings: 0` when no reading measured it, and `usedCpu`, the processors it averaged), each refused claim and its words, and the line stopping and resuming ("When the holds cannot be kept").
+It records a run joining the line and how many runs wait ahead of it,
+each admission with the capacity it compared against and its basis (measured capacity,
+installed memory for a lone run,
+or a recorded override) and,
+for a run that passed the first in line,
+that run's hold,
+a blocked front with that capacity and which passing rule applied (`window` while smaller runs may pass,
+`closed` after `PASSING_WINDOW_MS`) or a null capacity and the pressure level,
+an admission that lapsed uncollected,
+a running run that passed its reservation with the one it holds from then on (`raise`),
+a program that exited with its leftovers' resident memory and its peak so far,
+each release and why,
+a running run's release with its peak (`peakBytes` and `readings`,
+or `readings: 0` when no reading measured it,
+and `usedCpu`,
+the processors it averaged),
+each refused claim and its words,
+and the line stopping and resuming ("When the holds cannot be kept").
 A running run's exit and release entries add `countedSinceRestart: true` when the app restarted while it ran: its peak and readings then count only the readings since, so `readings: 0` there means the restart came after its last reading, not that nothing ever measured it.
 A blocked front is written when the front, its reason or its passing rule changes, not on every two-second pass.
 A run the disk holds is written once when its hold begins, with its disk's free bytes (`diskFreeBytes`).
@@ -672,7 +761,11 @@ Waiting says which computer, why it is waiting, and the declared processor and m
 A run behind others says how many runs wait ahead of it, including later runs that are more urgent or whose task holds less; running runs are not counted.
 A waiting run whose task is not normal says so first: urgent, high priority or low priority (`priority` on the run, present only when it is not 2); the waiting wrapper prints the same `priority` number to the crewmate, and the first mate's `line-wait` wake carries it on the task's offer.
 A waiting run says how long it has waited in whole minutes, or under a minute.
-A task with a run waiting and none running reads Waiting for that computer in place of Working, with the minutes its oldest run has waited, the memory it asks and the memory the line last had for its first waiting run, to a tenth of a GB (`TaskView.lineWait`, `taskStatusOf`).
+A task with a run waiting and none running reads Waiting for that computer in place of Working,
+with the minutes its oldest run has waited,
+the memory it asks and the memory the line last had for its first waiting run,
+to a tenth of a GB (`TaskView.lineWait`,
+`taskStatusOf`).
 The Tasks row says so on a line of its own, the board tile as its status, and the status mark takes the dashed wait ring.
 The minutes repaint each minute; the free memory follows the line's reading once it moves by about half a GB.
 A task whose oldest waiting run GitHub took reads Running on GitHub, with the minutes since GitHub's machine started, and no line wait notice counts that run.
