@@ -304,7 +304,12 @@ export class LineWait {
     if (load?.status !== "fresh") return undefined;
     const first = load.runs.find((run) => run.state === "waiting" && run.free);
     return first?.free
-      ? { id: first.id, key: this.keyed(first).key, ask: first.reserve ?? first.demand, free: first.free }
+      ? {
+          id: first.id,
+          key: this.keyed(first).key,
+          ask: first.reserve ?? first.demand,
+          free: first.free,
+        }
       : undefined;
   }
 

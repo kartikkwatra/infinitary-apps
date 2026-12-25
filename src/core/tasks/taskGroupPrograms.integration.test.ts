@@ -110,7 +110,11 @@ function world(owners: Record<string, number[]>) {
     tasks: {
       get: (id) => records.get(id),
       note: (id, text, options) =>
-        notes.push({ id, text: typeof text === "string" ? text : englishOf(text), ...(options.data ? { data: options.data } : {}) }),
+        notes.push({
+          id,
+          text: typeof text === "string" ? text : englishOf(text),
+          ...(options.data ? { data: options.data } : {}),
+        }),
       graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
     },
   });

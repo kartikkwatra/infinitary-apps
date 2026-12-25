@@ -3,7 +3,8 @@ import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { crewCeiling } from "../crewGroups";
-import { LoadLine, MEMORY_RESERVED_SHARE } from "./loadLine";
+import { LoadLine } from "./loadLine";
+import { MEMORY_RESERVED_SHARE } from "./loadReserve";
 import { type ProcessReading, processesFromPs } from "./processResources";
 
 // #480, INF-11789's plan, part 2 (the captain's "Hold them at a ceiling"): on

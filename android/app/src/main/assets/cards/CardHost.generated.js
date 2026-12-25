@@ -154052,6 +154052,265 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `its ${count} kept jobs went to ${key}`;
     }
   }
+  function recordNoteTaskLeftoverLeftCarriedOn(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل للمهمة التي تُكمل العمل`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný pro úkol, který pokračuje`;
+      case "de":
+        return `${name} (${pid}) läuft weiter für die Aufgabe, die die Arbeit fortsetzt`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución para la tarea que continúa`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner pour la tâche qui prend la suite`;
+      case "ja":
+        return `${name}（${pid}）は作業を引き継ぐタスクのために実行したままです`;
+      case "ko":
+        return `${name} (${pid}) 이어서 하는 작업을 위해 계속 실행 중`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony dla zadania, które kontynuuje pracę`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando para a tarefa que segue o trabalho`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать для задачи, которая продолжает работу`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp cho nhiệm vụ tiếp nối`;
+      case "zh-Hans":
+        return `${name}（${pid}）为接续的任务保持运行`;
+      case "zh-Hant":
+        return `${name}（${pid}）為接續的任務保持執行`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ ƒöŕ ţĥé ţášķ ţĥáţ çáŕŕîéš öñ ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running for the task that carries on‬`;
+    }
+    return `${name} (${pid}) was left running for the task that carries on`;
+  }
+  function recordNoteTaskLeftoverLeftClosed(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يزال ${name} (${pid}) يعمل بعد إغلاق مهمته`;
+      case "cs":
+        return `${name} (${pid}) stále běží po uzavření svého úkolu`;
+      case "de":
+        return `${name} (${pid}) läuft noch, nachdem seine Aufgabe geschlossen wurde`;
+      case "es":
+        return `${name} (${pid}) sigue en ejecución después de cerrarse su tarea`;
+      case "fr":
+        return `${name} (${pid}) tourne toujours après la fermeture de sa tâche`;
+      case "ja":
+        return `${name}（${pid}）はタスクが閉じた後もまだ実行中です`;
+      case "ko":
+        return `${name} (${pid}) 작업이 닫힌 뒤에도 아직 실행 중`;
+      case "pl":
+        return `program ${name} (${pid}) nadal działa po zamknięciu jego zadania`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando depois que a tarefa dele foi fechada`;
+      case "ru":
+        return `программа ${name} (${pid}) ещё работает после закрытия своей задачи`;
+      case "vi":
+        return `${name} (${pid}) vẫn đang chạy sau khi nhiệm vụ của nó đã đóng`;
+      case "zh-Hans":
+        return `${name}（${pid}）在任务关闭后仍在运行`;
+      case "zh-Hant":
+        return `${name}（${pid}）在任務關閉後仍在執行`;
+      case "en-XA":
+        return `[${name} (${pid}) îš šţîļļ ŕûññîñĝ áƒţéŕ îţš ţášķ çļöšéð ~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) is still running after its task closed‬`;
+    }
+    return `${name} (${pid}) is still running after its task closed`;
+  }
+  function recordNoteTaskLeftoverLeftConnected(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل: برنامج آخر متصل به`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný: je k němu připojen jiný program`;
+      case "de":
+        return `${name} (${pid}) läuft weiter: ein anderes Programm ist damit verbunden`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución: otro programa está conectado a él`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner : un autre programme y est connecté`;
+      case "ja":
+        return `${name}（${pid}）は実行したままです：別のプログラムが接続しています`;
+      case "ko":
+        return `${name} (${pid}) 계속 실행 중: 다른 프로그램이 연결되어 있음`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony: jest z nim połączony inny program`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando: outro programa está conectado a ele`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать: с ней связана другая программа`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp: một chương trình khác đang kết nối với nó`;
+      case "zh-Hans":
+        return `${name}（${pid}）保持运行：另一个程序正连接着它`;
+      case "zh-Hant":
+        return `${name}（${pid}）保持執行：另一個程式正連接著它`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ: áñöţĥéŕ þŕöĝŕáɱ îš çöññéçţéð ţö îţ ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running: another program is connected to it‬`;
+    }
+    return `${name} (${pid}) was left running: another program is connected to it`;
+  }
+  function recordNoteTaskLeftoverLeftKeptJob(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل: قد يتبع العملية المُبقاة`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný: může patřit k ponechané úloze`;
+      case "de":
+        return `${name} (${pid}) läuft weiter: es gehört vielleicht zum behaltenen Job`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución: puede ser parte del trabajo conservado`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner : il appartient peut-être au travail conservé`;
+      case "ja":
+        return `${name}（${pid}）は実行したままです：残したジョブのものかもしれません`;
+      case "ko":
+        return `${name} (${pid}) 계속 실행 중: 유지한 백그라운드 작업의 것일 수 있음`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony: może należeć do zachowanego procesu`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando: ele pode ser parte da rotina mantida`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать: возможно, она относится к оставленному заданию`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp: nó có thể thuộc công việc nền được giữ lại`;
+      case "zh-Hans":
+        return `${name}（${pid}）保持运行：它可能属于保留的作业`;
+      case "zh-Hant":
+        return `${name}（${pid}）保持執行：它可能屬於保留的背景工作`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ: îţ ɱáý ƀéļöñĝ ţö ţĥé ķéþţ ĵöƀ ~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running: it may belong to the kept job‬`;
+    }
+    return `${name} (${pid}) was left running: it may belong to the kept job`;
+  }
+  function recordNoteTaskLeftoverLeftOtherTask(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل: مهمة أخرى مفتوحة متصلة به`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný: je k němu připojen jiný otevřený úkol`;
+      case "de":
+        return `${name} (${pid}) läuft weiter: eine andere offene Aufgabe ist damit verbunden`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución: otra tarea abierta está conectada a él`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner : une autre tâche ouverte y est connectée`;
+      case "ja":
+        return `${name}（${pid}）は実行したままです：開いている別のタスクが接続しています`;
+      case "ko":
+        return `${name} (${pid}) 계속 실행 중: 열려 있는 다른 작업이 연결되어 있음`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony: jest z nim połączone inne otwarte zadanie`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando: outra tarefa aberta está conectada a ele`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать: с ней связана другая открытая задача`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp: một nhiệm vụ đang mở khác đang kết nối với nó`;
+      case "zh-Hans":
+        return `${name}（${pid}）保持运行：另一个未关闭的任务正连接着它`;
+      case "zh-Hant":
+        return `${name}（${pid}）保持執行：另一個未關閉的任務正連接著它`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ: áñöţĥéŕ öþéñ ţášķ îš çöññéçţéð ţö îţ ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running: another open task is connected to it‬`;
+    }
+    return `${name} (${pid}) was left running: another open task is connected to it`;
+  }
+  function recordNoteTaskLeftoverLeftUnchecked(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل: تعذّرت قراءة اتصالاته`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný: jeho připojení nebylo možné přečíst`;
+      case "de":
+        return `${name} (${pid}) läuft weiter: seine Verbindungen ließen sich nicht lesen`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución: no se pudieron leer sus conexiones`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner : ses connexions n’ont pas pu être lues`;
+      case "ja":
+        return `${name}（${pid}）は実行したままです：接続を確認できませんでした`;
+      case "ko":
+        return `${name} (${pid}) 계속 실행 중: 연결을 확인하지 못함`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony: nie udało się odczytać jego połączeń`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando: não foi possível ler as conexões dele`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать: не удалось прочитать её соединения`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp: không thể đọc các kết nối của nó`;
+      case "zh-Hans":
+        return `${name}（${pid}）保持运行：无法读取它的连接`;
+      case "zh-Hant":
+        return `${name}（${pid}）保持執行：無法讀取它的連線`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ: îţš çöññéçţîöñš çöûļð ñöţ ƀé ŕéáð ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running: its connections could not be read‬`;
+    }
+    return `${name} (${pid}) was left running: its connections could not be read`;
+  }
+  function recordNoteTaskLeftoverLeftWindow(input2) {
+    const name = input2.name;
+    const pid = input2.pid;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تُرك ${name} (${pid}) يعمل: له نافذة على سطح المكتب`;
+      case "cs":
+        return `${name} (${pid}) zůstal spuštěný: má okno na ploše`;
+      case "de":
+        return `${name} (${pid}) läuft weiter: es hat ein Fenster auf dem Desktop`;
+      case "es":
+        return `${name} (${pid}) se dejó en ejecución: tiene una ventana en el escritorio`;
+      case "fr":
+        return `${name} (${pid}) continue de tourner : il a une fenêtre sur le bureau`;
+      case "ja":
+        return `${name}（${pid}）は実行したままです：デスクトップにウインドウがあります`;
+      case "ko":
+        return `${name} (${pid}) 계속 실행 중: 데스크톱에 창이 있음`;
+      case "pl":
+        return `program ${name} (${pid}) pozostawiono włączony: ma okno na pulpicie`;
+      case "pt-BR":
+        return `${name} (${pid}) continua rodando: ele tem uma janela na área de trabalho`;
+      case "ru":
+        return `программа ${name} (${pid}) оставлена работать: у неё есть окно на рабочем столе`;
+      case "vi":
+        return `${name} (${pid}) được để chạy tiếp: nó có cửa sổ trên màn hình`;
+      case "zh-Hans":
+        return `${name}（${pid}）保持运行：它在桌面上有窗口`;
+      case "zh-Hant":
+        return `${name}（${pid}）保持執行：它在桌面上有視窗`;
+      case "en-XA":
+        return `[${name} (${pid}) ŵáš ļéƒţ ŕûññîñĝ: îţ ĥáš á ŵîñðöŵ öñ ţĥé ðéšķţöþ ~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${name}‮ (‬${pid}‮) was left running: it has a window on the desktop‬`;
+    }
+    return `${name} (${pid}) was left running: it has a window on the desktop`;
+  }
   function recordNoteTaskLeftoverProgramEnded(input2) {
     const name = input2.name;
     const pid = input2.pid;
@@ -188293,6 +188552,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تشغيل عمليات البناء والاختبار المنتظرة على GitHub`;
+      case "cs":
+        return `Spouštět čekající sestavení a testy na GitHubu`;
       case "de":
         return `Wartende Builds und Tests auf GitHub ausführen`;
       case "es":
@@ -188326,6 +188587,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر، تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع. يتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
+      case "cs":
+        return `Když sestavení nebo test, o kterém člen posádky uvede, že může běžet jinde, čeká 2 minuty ve frontě tohoto počítače, spustí se v GitHub Codespace, pokud by tam byl výsledek dřív. Potřebuje oprávnění Codespaces v GitHub CLI a váš soukromý repozitář infinitary-runs. Rozhodnutí čte dobu čekání, běhy před ním, obvyklé časy a zbývající hodiny jader, nikdy kód ani příkazy.`;
       case "de":
         return `Wenn ein Build oder Test, den ein Crewmitglied als anderswo ausführbar angibt, 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er in einem GitHub Codespace, falls das Ergebnis dort früher da wäre. Dafür braucht es die Codespaces-Berechtigung von GitHub CLI und dein privates Repository infinitary-runs. Für die Entscheidung werden Wartezeit, Läufe davor, übliche Zeiten und verbleibende Core-Stunden gelesen, nie Code oder Befehle.`;
       case "es":
@@ -189620,6 +189883,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `تشغيله على GitHub`;
+      case "cs":
+        return `spustit na GitHubu`;
       case "de":
         return `auf GitHub ausführen`;
       case "es":
@@ -189653,6 +189918,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `إبقاؤه هنا`;
+      case "cs":
+        return `nechat tady`;
       case "de":
         return `hier lassen`;
       case "es":
@@ -301878,6 +302145,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `${minutes} د على GitHub`;
+      case "cs":
+        return `${minutes} min na GitHubu`;
       case "de":
         return `${minutes} Min. auf GitHub`;
       case "es":
@@ -301914,6 +302183,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `${minutes} د · المطلوب ${asked} غيغابايت، المتاح ${free} غيغابايت`;
+      case "cs":
+        return `${minutes} min · žádá ${asked} GB, volných ${free} GB`;
       case "de":
         return `${minutes} Min. · ${asked} GB angefragt, ${free} GB frei`;
       case "es":
@@ -301949,6 +302220,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `${minutes} د · المطلوب ${asked} غيغابايت`;
+      case "cs":
+        return `${minutes} min · žádá ${asked} GB`;
       case "de":
         return `${minutes} Min. · ${asked} GB angefragt`;
       case "es":
@@ -301982,6 +302255,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `يعمل على GitHub`;
+      case "cs":
+        return `Běží na GitHubu`;
       case "de":
         return `Läuft auf GitHub`;
       case "es":
@@ -302302,6 +302577,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     switch (currentLanguage()) {
       case "ar":
         return `في انتظار ${computer}`;
+      case "cs":
+        return `Čeká na ${computer}`;
       case "de":
         return `Wartet auf ${computer}`;
       case "es":
@@ -322114,6 +322391,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     recordNoteTaskLeftoverJobRemoveTimedOut,
     recordNoteTaskLeftoverJobRemoved,
     recordNoteTaskLeftoverKeepsHanded,
+    recordNoteTaskLeftoverLeftCarriedOn,
+    recordNoteTaskLeftoverLeftClosed,
+    recordNoteTaskLeftoverLeftConnected,
+    recordNoteTaskLeftoverLeftKeptJob,
+    recordNoteTaskLeftoverLeftOtherTask,
+    recordNoteTaskLeftoverLeftUnchecked,
+    recordNoteTaskLeftoverLeftWindow,
     recordNoteTaskLeftoverProgramEnded,
     recordNoteTaskLeftoverProgramGone,
     recordNoteTaskLeftoverProgramKilled,
@@ -330218,6 +330502,13 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "recordNoteTaskLeftoverJobRemoveTimedOut": ["label"],
     "recordNoteTaskLeftoverJobRemoved": ["label"],
     "recordNoteTaskLeftoverKeepsHanded": ["count", "key"],
+    "recordNoteTaskLeftoverLeftCarriedOn": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftClosed": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftConnected": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftKeptJob": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftOtherTask": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftUnchecked": ["name", "pid"],
+    "recordNoteTaskLeftoverLeftWindow": ["name", "pid"],
     "recordNoteTaskLeftoverProgramEnded": ["name", "pid"],
     "recordNoteTaskLeftoverProgramGone": ["name", "pid"],
     "recordNoteTaskLeftoverProgramKilled": ["name", "pid"],
