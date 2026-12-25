@@ -742,11 +742,6 @@ The shared feed samples every two seconds while crew work goes on - a crewmate's
   A timer can wake before its millisecond, so the sampler waits again until the window is finished, never reading an early wake as an interrupted window.
   Process-time deltas use the corresponding process endpoints, so local declared-run accounting and task Use cover the same refresh interval.
   A missing CPU list, changed processor count, reset counter, empty delta or interrupted window is unknown, never idle.
-  A delta is empty when a processor's counters did not move;
-  on Linux only when none of them did,
-  since Node leaves out a core's disk-wait,
-  soft-interrupt and stolen time,
-  and a core that spent the whole window there weighs nothing in the idle fraction.
 - The desktop host supplies memory facts in bytes through `HostCapabilities.resourceMemory`; work mode supplies the same adapter (`src/main/host/resourceMemory.ts`).
   Linux supplies `MemAvailable` separately from free memory.
   On Windows, Electron's free memory is Windows' available physical memory, the same estimate, so the adapter supplies it as both, with no swap (`docs/windows.md`, "Automatic on a Windows home").

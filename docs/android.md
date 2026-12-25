@@ -153,18 +153,6 @@ A sideways swipe anywhere on the card pages the row, except one that starts on t
 A drag that starts inside one of them and goes sideways stays the body's, so the control moves and the row stays; one that goes up or down still scrolls the card.
 Chromium sets a range input to wherever a touch lands on it as the touch starts, while the iPhone's WebKit moves a slider only for a touch that starts on its thumb, so a touch that lands on a slider reaches the body only once its drag goes sideways or the finger lifts, and a drag up or down from it scrolls the card and leaves the slider's value (`CardBodyTouches`, INF-13060).
 Android has no content world of its own for that script, so it runs beside the body's scripts, which can change only the rectangles and slider marks it reports.
-A table that does not fit the body is redrawn on Android only,
-by a second document-start script (`android/app/src/main/assets/card-tables.js`,
-held by `tests/android-card-tables.test.ts`);
-a table that fits and breaks no word stays as drawn.
-Otherwise each column takes its longest word,
-or up to 8.5 em:
-it stays a table where those fit,
-or scrolls sideways with its first column in place where that column takes at most 45% of the width,
-and either way only if no cell then runs past six lines.
-If not, each row is a block under its first cell, each value under its column's name.
-A table with merged cells, pictures or controls only keeps its words whole and scrolls; tradeoff tables and playable previews are left alone.
-The saved card and every other device's drawing are unchanged.
 The WebView at times keeps a stale list of an element's children in the page's or the body's accessibility tree once they are built, so words on screen never reach TalkBack or a journey's reads.
 So the page passes `rebuildsAccessibility` with the mount, and as the body first reports drawn the page and the body's bridge (`rebuildAccessibility` on `initialize`) each set and restore `aria-hidden` on their root element, which makes Chromium rebuild that document's accessibility tree; nothing on screen changes.
 A native watchdog removes a body that stops answering, as the iPhone's does (`PhoneCardWatchdog`, `docs/ios.md`): every two seconds it pings the body, and three looks in a row that heard nothing since the one before stop it.
@@ -194,10 +182,6 @@ A replacement starts waiting even at the old height, and a stopped body permits 
 Until the card's body has drawn at its height, its choices, a note's button and a secret use's choices draw dimmed and take no press, as the iPhone's choices wait for the reveal (`docs/ios.md`, INF-1574).
 The body stands as its 48 dp placeholder until then, so the foot moves down as it draws, and a press before it would go without the body's first answers.
 A body that stopped answering keeps its choices live with its saved answers, as does a phone whose WebView cannot carry a body's messages.
-A card is filled with the theme's card surface (`cardFill`, `--bg-2`), as the desktop and the iPhone fill it, so grey body text reaches 4.5:1 in every light theme (`CardContrastTest`).
-Text at 12 sp and below that would use the faint grey (`palette.muted`) uses `palette.small` instead, the darker secondary grey in light themes.
-The body's view is 4 dp wider each side than the card's 16 dp margin, because the card page pads its own body by 4 dp, so the words start at the title's edge.
-These readability fixes are Android only, by the captain's choice that the iPhone app is a direction, not the final word.
 While a required question in the body has no answer, the default is drawn muted, a faint hairline with muted words, and a press on it says to answer each required question first.
 A decision whose body asks questions starts its choices' first line with the count of its answers, in the iPhone's words (`CardAnswersCount`): the questions still to answer, then the picks once every required one has one, with the changed answers and those left to their default after them.
 The count keeps its whole line beside the choices, which go on to the next line when it leaves them no room, as the iPhone's choice row places them.
@@ -855,15 +839,6 @@ It takes no time from the phone Macs, and Android jobs never go to their queues.
 `android/**` stays out of the desktop's branch check and `main`'s full check, as `ios/**` does.
 The swept batch runs the logic tests and pictures when a batch member changes `android/` or a phone generator; journeys stay on request.
 How a task requests it and how its journeys are chosen is `docs/testing.md`'s, "The Android check on request".
-
-A fork that carries its own patches publishes them from `.github/workflows/android-patched-release.yml`.
-A manual dispatch from the fork's `main` with a build number builds the release APK on the hosted runner,
-zip-aligns it for 16 KB pages,
-signs it with the committed `android/app/debug.keystore`,
-and creates a GitHub release marked Latest named `<stable version>.<build>`,
-with version code `STABLE_CODE` times 1000 plus the build number.
-A push never starts it.
-Moving to a new stable release means merging its tag into `main` and editing `STABLE_VERSION` and `STABLE_CODE` in that workflow.
 
 ## Releases on Google Play
 
