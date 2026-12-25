@@ -127,7 +127,8 @@ It stays when:
 
 - an argument names a path in the home folder outside the working copy,
 - an earlier run of the command used a container,
-- the working copy has submodules, a large-file pointer or a file over 50 MB,
+- a submodule is not checked out, or a repository inside the working copy is not a submodule,
+- the working copy or a submodule has a large-file pointer or a file over 50 MB,
 - Gitleaks finds a secret in the files or the command,
 - the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
 - it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
@@ -138,6 +139,7 @@ Only `github` sends it; the copy's own facts and the secret scan are checked aft
 ### What is sent and brought back
 
 The files are the working copy as it stands, tracked and new unignored ones, never ignored files, environment values or sign-ins.
+A checked-out submodule's files are sent the same way, its own submodules' too, as plain files with no repository of their own there.
 They go to the checkout's own absolute path, so tools that record paths agree with this computer.
 A project with a `mise.toml`, `.mise.toml` or `.tool-versions` gets its tools from [mise](https://mise.jdx.dev), then its `setup` task; others use what the machine has.
 Caches the project ignores stay on the machine between runs.
