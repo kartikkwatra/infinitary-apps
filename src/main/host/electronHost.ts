@@ -19,7 +19,7 @@ import { electronAwakePort } from "../awakeHold";
 import { noteNoticedCard, noteNotifiedCard } from "../notifiedCard";
 import { followProcessesGone } from "../processesGone";
 import { needsLinger } from "../startAtBootContext";
-import { packagedFlavor, readPackageJsonAt } from "../userDataDir";
+import { packagedFlavor, packagedPatchedBuild, readPackageJsonAt } from "../userDataDir";
 import { appWindows, frontWindows } from "../windows";
 import { askNotification } from "./askNotification";
 import { type AutostartEntry, readAutostart, writeAutostart } from "./autostartEntry";
@@ -199,6 +199,9 @@ function platformSecretClipboard(): SecretClipboard | undefined {
 const shownNotifications = new Map<string, PostedNotification>();
 
 export function createElectronHost(options: ElectronHostOptions = {}): HostCapabilities {
+  const patchedBuild = app.isPackaged
+    ? packagedPatchedBuild(readPackageJsonAt(app.getAppPath()))
+    : undefined;
   const {
     isolatedUserDataDir,
     keychainProcessPath,
@@ -234,6 +237,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
       : {}),
     app: {
       version: app.getVersion(),
+      ...(patchedBuild ? { patchedBuild } : {}),
       platform: hostPlatform(),
       packaged: app.isPackaged,
       userDataDir: app.getPath("userData"),

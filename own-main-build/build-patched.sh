@@ -4,19 +4,24 @@
 # Until main holds the desktop changes, PATCHED_REF must name the working branch
 # that does; the default, main, builds the makers' release without them.
 #
-#   PATCHED_REF=my-branch ./own-main-build/build-patched.sh v0.8.20
-#   ./own-main-build/build-patched.sh v0.8.20   # once main holds the changes
+#   PATCHED_REF=my-branch ./own-main-build/build-patched.sh v0.8.21 1
+#   ./own-main-build/build-patched.sh v0.8.21 1   # once main holds the changes
 #
-# The argument is the upstream stable tag the branch contains; it sets the
-# package version. The branch (PATCHED_REF, default main) must contain that tag.
+# The first argument is the upstream stable tag the branch contains, and the
+# second is which build of that release this is: 1 for the first, one more for
+# each later one, and 1 again on the next release. v0.8.21 and 1 make 0.8.21.1.
+# The branch (PATCHED_REF, default main) must contain that tag.
 # The package is written to $PATCHED_OUT (default: the cache folder's packages),
-# as infinitary-bin-<version>-<pkgrel>-x86_64.pkg.tar.zst.
-# pkgrel is 1.N, where N is the number of commits the branch holds beyond the tag,
-# so the package sorts above its release and above every earlier build of it.
+# as infinitary-bin-<version>.<build>-1-x86_64.pkg.tar.zst. pacman sorts it above
+# its release, above every earlier build and below the next release.
+# The app inside keeps the three-number version, which its update check compares,
+# and carries the build number as a stamp that Settings shows.
 # It installs nothing and runs no sudo.
 set -euo pipefail
 
-TAG=${1:?usage: build-patched.sh <upstream stable tag, e.g. v0.8.20>}
+USAGE="usage: build-patched.sh <upstream stable tag, e.g. v0.8.21> <build number, e.g. 1>"
+TAG=${1:?$USAGE}
+BUILD=${2:?$USAGE}
 REPO=${PATCHED_REPO:-$(git -C "$(dirname "$0")" rev-parse --show-toplevel)}
 OUT=${PATCHED_OUT:-$HOME/.cache/infinitary-patched/packages}
 CACHE=${PATCHED_CACHE:-$HOME/.cache/infinitary-patched}
@@ -31,6 +36,8 @@ VER=${TAG#v}
 case $VER in
   *-*) echo "Alpha tags are not supported here: $TAG" >&2; exit 1 ;;
 esac
+[[ $BUILD =~ ^[1-9][0-9]*$ ]] || { echo "Not a build number: $BUILD" >&2; exit 1; }
+PKGVER=$VER.$BUILD
 
 git -C "$REPO" fetch --quiet origin --tags
 git -C "$REPO" rev-parse --verify --quiet "$TAG^{commit}" >/dev/null \
@@ -42,9 +49,8 @@ git -C "$REPO" merge-base --is-ancestor "$TAG" "$REF" \
 
 SHA=$(git -C "$REPO" rev-parse "$REF^{commit}")
 N=$(git -C "$REPO" rev-list --count "$TAG..$SHA")
-PKGREL=1.$N
 echo "Building $REF at ${SHA:0:10} ($N commits past $TAG)"
-echo "Package version: $VER-$PKGREL"
+echo "Package version: $PKGVER-1"
 
 WT="$CACHE/src-$VER"
 mkdir -p "$CACHE"
@@ -96,14 +102,15 @@ fi
 DIST="$CACHE/dist-$VER"
 rm -rf "$DIST"
 pnpm exec electron-builder --linux deb --x64 --config electron-builder.linux.yml --publish never \
-  -c.extraMetadata.version="$VER" -c.directories.output="$DIST"
+  -c.extraMetadata.version="$VER" -c.extraMetadata.infinitaryPatchedBuild="$BUILD" \
+  -c.directories.output="$DIST"
 DEB=$(ls "$DIST"/*.deb)
 
 RECIPES="$CACHE/recipes-$VER"
 rm -rf "$RECIPES"
 node scripts/linux-recipes.ts render --version "$VER" --deb "$DEB" --out "$RECIPES"
-sed -i "s/^pkgrel=1\$/pkgrel=$PKGREL/" "$RECIPES/aur/PKGBUILD"
-grep -qx "pkgrel=$PKGREL" "$RECIPES/aur/PKGBUILD" || { echo "pkgrel was not set" >&2; exit 1; }
+sed -i "s/^pkgver=$VER\$/pkgver=$PKGVER/" "$RECIPES/aur/PKGBUILD"
+grep -qx "pkgver=$PKGVER" "$RECIPES/aur/PKGBUILD" || { echo "pkgver was not set" >&2; exit 1; }
 cp "$DEB" "$RECIPES/aur/"
 (cd "$RECIPES/aur" && makepkg -f --nodeps)
 

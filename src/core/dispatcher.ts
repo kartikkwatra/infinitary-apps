@@ -857,9 +857,9 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     // What's new (docs/release-notes.md "Reading a note again"): the notes the
     // app showed, and the one door that brings one forward as it was shown.
     "inf:release-notes:list": () =>
-      releaseNotesView(services.settings.getReleaseTracking(), host.app.version),
+      releaseNotesView(services.settings.getReleaseTracking(), host.app),
     "inf:release-notes:show": (version) => {
-      const { notes } = releaseNotesView(services.settings.getReleaseTracking(), host.app.version);
+      const { notes } = releaseNotesView(services.settings.getReleaseTracking(), host.app);
       const note = releaseNoteToShow(notes, version);
       if (!note)
         throw new Error(

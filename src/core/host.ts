@@ -34,6 +34,8 @@ import type { MacUpdateDriver } from "./update/macUpdates";
 export type HostAppInfo = {
   /** The shipped app version, reported over the protocol. */
   readonly version: string;
+  /** Which build of `version` this is, on a build of someone's own copy; absent on a release. */
+  readonly patchedBuild?: number;
   /** `process.platform` of the host process. */
   readonly platform: string;
   /** False for dev and e2e runs; gates dev-only affordances. */

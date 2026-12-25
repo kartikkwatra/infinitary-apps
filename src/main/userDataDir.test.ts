@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   chooseUserDataDir,
   folderSpellingFor,
+  packagedPatchedBuild,
   runFlavor,
   sourceRunIsolated,
   type UserDataInput,
@@ -153,6 +154,20 @@ describe("runFlavor", () => {
 // run label, its standby lock, the folder it looks for on another computer -
 // reads one isolation rule, so pnpm dev on the person's data never names the
 // development folders while a test's isolated run never names the installed app's.
+// A build of someone's own copy carries a fourth number (own-main-build/README.md).
+describe("packagedPatchedBuild", () => {
+  it("reads the stamp electron-builder writes, and none on a release", () => {
+    expect(packagedPatchedBuild(() => '{"version":"0.8.21","infinitaryPatchedBuild":1}')).toBe(1);
+    // electron-builder's command line gives extraMetadata values as text.
+    expect(packagedPatchedBuild(() => '{"version":"0.8.21","infinitaryPatchedBuild":"12"}')).toBe(
+      12,
+    );
+    expect(packagedPatchedBuild(() => '{"version":"0.8.21"}')).toBeUndefined();
+    expect(packagedPatchedBuild(() => '{"infinitaryPatchedBuild":"x"}')).toBeUndefined();
+    expect(packagedPatchedBuild(() => "not json")).toBeUndefined();
+  });
+});
+
 describe("sourceRunIsolated", () => {
   it("reads a plain pnpm dev as not isolated", () => {
     expect(sourceRunIsolated({ env: {}, hasUserDataDirSwitch: false })).toBe(false);

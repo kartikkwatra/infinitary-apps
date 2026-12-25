@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "patched-build-number",
+      "reason": "A build of the fork's own copy shows which build of its release it is after the version in Settings; a published release carries no such number, so nobody using a release sees it."
+    }
+  ]
+}

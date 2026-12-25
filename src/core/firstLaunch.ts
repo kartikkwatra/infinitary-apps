@@ -172,7 +172,7 @@ export function startFirstLaunch(options: {
             // What's new can open it now: the window and the Help menu look again.
             options.emit(
               "inf:release-notes",
-              releaseNotesView(settings.getReleaseTracking(), host.app.version),
+              releaseNotesView(settings.getReleaseTracking(), host.app),
             );
           },
           // Kept under a reserved owner where card pictures live, so the
