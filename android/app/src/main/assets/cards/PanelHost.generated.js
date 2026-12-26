@@ -329779,6 +329779,402 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `${count} new`;
     }
   }
+  function uiCardStackNewAttention(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} تنبيه`;
+          case "one":
+            return `${count} تنبيه`;
+          case "two":
+            return `${count} تنبيهان`;
+          case "few":
+            return `${count} تنبيهات`;
+          case "many":
+            return `${count} تنبيهًا`;
+          default:
+            return `${count} تنبيه`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} vyžaduje pozornost`;
+          case "few":
+            return `${count} vyžadují pozornost`;
+          case "many":
+            return `${count} vyžaduje pozornost`;
+          default:
+            return `${count} vyžaduje pozornost`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} braucht Aufmerksamkeit`;
+          default:
+            return `${count} brauchen Aufmerksamkeit`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} requiere atención`;
+          case "many":
+            return `${count} requieren atención`;
+          default:
+            return `${count} requieren atención`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} demande de l’attention`;
+          case "many":
+            return `${count} demandent de l’attention`;
+          default:
+            return `${count} demandent de l’attention`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `要確認${count}件`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `주의 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} wymaga uwagi`;
+          case "few":
+            return `${count} wymagają uwagi`;
+          case "many":
+            return `${count} wymaga uwagi`;
+          default:
+            return `${count} wymaga uwagi`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} exige atenção`;
+          case "many":
+            return `${count} exigem atenção`;
+          default:
+            return `${count} exigem atenção`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} требует внимания`;
+          case "few":
+            return `${count} требуют внимания`;
+          case "many":
+            return `${count} требуют внимания`;
+          default:
+            return `${count} требуют внимания`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} cần chú ý`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 项需注意`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 項需注意`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ñééðš áţţéñţîöñ ~~~~~~]`;
+          default:
+            return `[${count} ñééð áţţéñţîöñ ~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ needs attention‬`;
+          default:
+            return `${count}‮ need attention‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} needs attention`;
+      default:
+        return `${count} need attention`;
+    }
+  }
+  function uiCardStackNewDecisions(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} قرار`;
+          case "one":
+            return `${count} قرار`;
+          case "two":
+            return `${count} قراران`;
+          case "few":
+            return `${count} قرارات`;
+          case "many":
+            return `${count} قرارًا`;
+          default:
+            return `${count} قرار`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} rozhodnutí`;
+          case "few":
+            return `${count} rozhodnutí`;
+          case "many":
+            return `${count} rozhodnutí`;
+          default:
+            return `${count} rozhodnutí`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} Entscheidung`;
+          default:
+            return `${count} Entscheidungen`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} decisión`;
+          case "many":
+            return `${count} decisiones`;
+          default:
+            return `${count} decisiones`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} décision`;
+          case "many":
+            return `${count} décisions`;
+          default:
+            return `${count} décisions`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `判断${count}件`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `결정 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} decyzja`;
+          case "few":
+            return `${count} decyzje`;
+          case "many":
+            return `${count} decyzji`;
+          default:
+            return `${count} decyzji`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} decisão`;
+          case "many":
+            return `${count} decisões`;
+          default:
+            return `${count} decisões`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} решение`;
+          case "few":
+            return `${count} решения`;
+          case "many":
+            return `${count} решений`;
+          default:
+            return `${count} решения`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} quyết định`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 个决定`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 個決定`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ðéçîšîöñ ~~~]`;
+          default:
+            return `[${count} ðéçîšîöñš ~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ decision‬`;
+          default:
+            return `${count}‮ decisions‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} decision`;
+      default:
+        return `${count} decisions`;
+    }
+  }
+  function uiCardStackNewNotes(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} ملاحظة`;
+          case "one":
+            return `${count} ملاحظة`;
+          case "two":
+            return `${count} ملاحظتان`;
+          case "few":
+            return `${count} ملاحظات`;
+          case "many":
+            return `${count} ملاحظة`;
+          default:
+            return `${count} ملاحظة`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} oznámení`;
+          case "few":
+            return `${count} oznámení`;
+          case "many":
+            return `${count} oznámení`;
+          default:
+            return `${count} oznámení`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} Notiz`;
+          default:
+            return `${count} Notizen`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} nota`;
+          case "many":
+            return `${count} notas`;
+          default:
+            return `${count} notas`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} note`;
+          case "many":
+            return `${count} notes`;
+          default:
+            return `${count} notes`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `お知らせ${count}件`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `알림 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} notatka`;
+          case "few":
+            return `${count} notatki`;
+          case "many":
+            return `${count} notatek`;
+          default:
+            return `${count} notatki`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} nota`;
+          case "many":
+            return `${count} notas`;
+          default:
+            return `${count} notas`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} заметка`;
+          case "few":
+            return `${count} заметки`;
+          case "many":
+            return `${count} заметок`;
+          default:
+            return `${count} заметки`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} ghi chú`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 张便笺`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 則筆記`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ñöţé ~~]`;
+          default:
+            return `[${count} ñöţéš ~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ note‬`;
+          default:
+            return `${count}‮ notes‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} note`;
+      default:
+        return `${count} notes`;
+    }
+  }
   function uiCardStackNext() {
     switch (currentLanguage()) {
       case "ar":
@@ -350972,6 +351368,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     uiCardRestore,
     uiCardStackMarkShownRead,
     uiCardStackNew,
+    uiCardStackNewAttention,
+    uiCardStackNewDecisions,
+    uiCardStackNewNotes,
     uiCardStackNext,
     uiCardStackPrevious,
     uiCardStackShowNew,
@@ -359686,6 +360085,9 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "uiCardRestore": [],
     "uiCardStackMarkShownRead": [],
     "uiCardStackNew": ["count"],
+    "uiCardStackNewAttention": ["count"],
+    "uiCardStackNewDecisions": ["count"],
+    "uiCardStackNewNotes": ["count"],
     "uiCardStackNext": [],
     "uiCardStackPrevious": [],
     "uiCardStackShowNew": [],
