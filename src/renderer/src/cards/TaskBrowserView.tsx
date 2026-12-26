@@ -860,7 +860,6 @@ export function TaskBrowserView({
   useEffect(() => {
     if (!captain) setAddressRefusal(null);
   }, [captain]);
-  const currentSite = fact?.state === "open" ? fact.site : undefined;
   const kept = fact?.state === "open" && fact.kept === true;
   // Another page unticks hiding it, and each hold starts unticked; a move
   // within the page, which only changes the address after its #, does not.

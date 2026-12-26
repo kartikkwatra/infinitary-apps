@@ -24,6 +24,7 @@ import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { heroShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { isTaskRequest } from "./providerRequest";
+import { expandDock, expectRecordBody, pressRow, recordCard, taskFact } from "./rails";
 import {
   MOCK_SAVED_ACTION,
   MOCK_SAVED_ASKED_REPORT,
@@ -37,7 +38,6 @@ import {
   TASK_BROWSER_VISIT_MARKER,
   taskBrowserJourneys,
 } from "./scenarios/taskBrowserJourneys";
-import { expandDock, expectRecordBody, pressRow, recordCard, taskFact } from "./rails";
 import { SHOWN_ENTRY, showCard, shownCard } from "./stack";
 import {
   canvasReading,
@@ -807,16 +807,25 @@ test("a sign-in made through another account is kept as its own sign-in with its
       .getByRole("button", { name })
       .click();
   };
-  /** A task that opens both sites in turn, and what each said. */
-  const visit = async (order: "club-first" | "account-first", who: string) => {
+  /** A new task that opens both sites in turn, and what each said. */
+  const visit = async (order: "club-first" | "account-first"): Promise<TaskDetail> => {
     const [a, b] = order === "club-first" ? [clubUrl, accountUrl] : [accountUrl, clubUrl];
-    const title = `${TASK_BROWSER_VISIT_MARKER}${a} then ${b} as ${who}`;
-    await promptInput(page).fill(`${SPAWN_PROMPT_MARKER} ${title}`);
+    // Found by being new: two addresses run past a title's length, so visits share one title.
+    const ids = async (): Promise<string[]> =>
+      (await page.evaluate(() => window.infinitary.tasks.board())).tasks.map((task) => task.id);
+    const before = new Set(await ids());
+    await promptInput(page).fill(
+      `${SPAWN_PROMPT_MARKER} ${TASK_BROWSER_VISIT_MARKER}${a} then ${b}`,
+    );
     await promptInput(page).press("Enter");
+    const made = async (): Promise<TaskDetail | null> => {
+      const id = (await ids()).find((one) => !before.has(one));
+      return id ? page.evaluate((task) => window.infinitary.tasks.detail(task), id) : null;
+    };
     await expect
-      .poll(async () => (await detailTitled(title))?.outcome ?? "", { timeout: 60_000 })
+      .poll(async () => (await made())?.outcome ?? "", { timeout: 60_000 })
       .toContain(MOCK_VISIT_REPORT_PREFIX);
-    return (await detailTitled(title)) as TaskDetail;
+    return (await made()) as TaskDetail;
   };
   const said = (first: string, second: string) =>
     `${MOCK_VISIT_REPORT_PREFIX} "${first}" then "${second}".`;
@@ -834,6 +843,16 @@ test("a sign-in made through another account is kept as its own sign-in with its
       for (const kept of (await window.infinitary.browser.signIns()).signIns)
         await window.infinitary.browser.removeSignIn(kept.site);
     });
+    // An earlier journey's requests share this one's title: decline them, so the card shown is this task's.
+    const leftOver = async (): Promise<number> =>
+      (await page.evaluate(() => window.infinitary.cards.list())).filter(
+        (card) => card.title === MOCK_SAVED_CARD_TITLE,
+      ).length;
+    for (let open = await leftOver(); open > 0; open = await leftOver()) {
+      await showCard(page, MOCK_SAVED_CARD_TITLE);
+      await savedCardRegion().getByRole("button", { name: DECLINE_LABEL }).click();
+      await expect.poll(leftOver).toBeLessThan(open);
+    }
 
     const a =
       await test.step("the captain signs in to the club through the account, and each gets its own rule", async () => {
@@ -876,7 +895,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
     await page.evaluate((id) => window.infinitary.browser.stop(id), a.id);
 
     await test.step("an account kept as Ask me each time stays signed out until the captain takes control, which opens the lasting profile", async () => {
-      const task = await visit("club-first", "while the account asks");
+      const task = await visit("club-first");
       expect(task.outcome).toContain(said(signedIn, "Not signed in"));
       expect(task.browser).not.toHaveProperty("kept");
       await openView(task);
@@ -888,7 +907,10 @@ test("a sign-in made through another account is kept as its own sign-in with its
         timeout: 30_000,
       });
       await expect
-        .poll(async () => (await detailTitled(task.title))?.browser)
+        .poll(
+          async () =>
+            (await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id))?.browser,
+        )
         .toMatchObject({ kept: true });
       await expect.poll(() => pageSays(app, accountUrl, "state").catch(() => null)).toBe(signedIn);
       await control(task.id, RETURN_CONTROL_LABEL);
@@ -907,7 +929,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
           ] as Array<[string, boolean]>
         ).sort(),
       );
-      const task = await visit("club-first", "with both rules");
+      const task = await visit("club-first");
       expect(task.outcome).toContain(said(signedIn, signedIn));
       await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
     });
@@ -918,7 +940,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
       await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
       await closeSettings();
       await rows([accountSite, true]);
-      const task = await visit("account-first", "after Remove");
+      const task = await visit("account-first");
       expect(task.outcome).toContain(said(signedIn, "Not signed in"));
     });
   } finally {
