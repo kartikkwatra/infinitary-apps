@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 
 /**
  * Focus mode as this window reads it (docs/project-focus.md, "Focus mode").
@@ -14,7 +15,6 @@ export type FocusModeState = {
 
 let state: FocusModeState = { on: false, error: null };
 let started = false;
-let heard = false;
 const listeners = new Set<() => void>();
 
 function set(next: FocusModeState): void {
@@ -26,18 +26,30 @@ function set(next: FocusModeState): void {
 function start(): void {
   if (started) return;
   started = true;
-  window.infinitary.settings.onFocusMode((on) => {
-    heard = true;
+  // Numbered by push or ask, so a late answer never replaces anything newer.
+  let moments = 0;
+  let newest = 0;
+  const hear = (on: boolean, moment: number) => {
+    if (moment < newest) return;
+    newest = moment;
     set({ on, error: null });
-  });
-  void window.infinitary.settings.getFocusMode().then(
-    (on) => {
-      // A push is never older than this read.
-      if (!heard) set({ on, error: null });
-    },
-    // A first mate that cannot answer holds nothing; the switch says why when pressed.
-    () => {},
-  );
+  };
+  window.infinitary.settings.onFocusMode((on) => hear(on, ++moments));
+  // Asked again each time the link comes back: the first ask may have been
+  // lost, and a change missed while it was down is never pushed again
+  // (docs/view.md, "A drop").
+  const read = (round = new ReadRound()): Promise<void> => {
+    const asked = ++moments;
+    return round
+      .ask("inf:settings:focus-mode:get", [], () => window.infinitary.settings.getFocusMode())
+      .then(
+        (on) => hear(on, asked),
+        // A first mate that cannot answer holds nothing; the switch says why when pressed.
+        () => {},
+      );
+  };
+  windowReads.follow(read);
+  void read();
 }
 
 export const focusMode = {

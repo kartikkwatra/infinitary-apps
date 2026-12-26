@@ -1,6 +1,7 @@
+import { HomeOutOfReachError } from "@core/devices/homeLink";
 import type { HostNotifications } from "@core/host";
 import { CardNotifier } from "@core/notifications";
-import { cardsSnapshotSchema } from "@shared/cards";
+import { type Card, cardsSnapshotSchema } from "@shared/cards";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import { readKeepingUnknown } from "@shared/openLists";
 import { focusModeHolds } from "@shared/projectFocus";
@@ -31,25 +32,27 @@ export class ViewNotices {
       enabled: () => notifications.supported(),
       focused: () => notifications.focused(),
       show: (notification) => void this.post(notification),
-      focusMode: () => this.focusMode === true,
+      // Unknown here only after a read the connection lost, and then it holds.
+      focusMode: () => this.focusMode !== false,
     });
   }
 
   /**
    * One `inf:cards` push. The focus setting is asked for only when a card that
-   * asks nothing first arrives, the one kind it can hold, so joining a first
-   * mate reads none of its settings; pushes behind that ask wait their turn.
+   * asks nothing arrives and it is unknown, the one kind it can hold, so
+   * joining a first mate reads none of its settings; pushes behind that ask
+   * wait their turn.
    */
   observe(payload: unknown): void {
     const cards = readKeepingUnknown(cardsSnapshotSchema, payload);
     if (!cards.success) return;
-    const known = this.focusMode !== undefined || !cards.data.some(focusModeHolds);
-    if (this.queue === undefined && known) {
+    if (this.queue === undefined && !this.mustAsk(cards.data)) {
       this.notifier.observe(cards.data);
       return;
     }
     const read = this.reads;
-    this.queue = (this.queue ?? this.readFocusMode()).then(() => {
+    this.queue = (this.queue ?? Promise.resolve()).then(async () => {
+      if (read === this.reads && this.mustAsk(cards.data)) await this.readFocusMode();
       // A push from before everything was read again is old news.
       if (read === this.reads) this.notifier.observe(cards.data);
     });
@@ -60,15 +63,22 @@ export class ViewNotices {
     this.focusMode = payload === true;
   }
 
+  private mustAsk(cards: Card[]): boolean {
+    return this.focusMode === undefined && cards.some(focusModeHolds);
+  }
+
   private async readFocusMode(): Promise<void> {
+    const read = this.reads;
     let on = false;
     try {
       on = (await this.ask("inf:settings:focus-mode:get", [])) === true;
-    } catch {
-      // A first mate from before focus mode holds nothing.
+    } catch (error) {
+      // Unanswered, so asked again. Any other refusal is a first mate from
+      // before focus mode, which holds nothing.
+      if (error instanceof HomeOutOfReachError) return;
     }
     // A push heard meanwhile is newer than this answer.
-    this.focusMode ??= on;
+    if (read === this.reads) this.focusMode ??= on;
   }
 
   /** What the first mate shows now, so the next card it gains is news here. */
