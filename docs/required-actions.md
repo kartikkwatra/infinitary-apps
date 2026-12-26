@@ -236,7 +236,12 @@ The opener writes a fixed wrapper, the command embedded as data, into a fresh pr
 - A Mac opens the `.command` file through `/usr/bin/open`, which LaunchServices hands to the person's terminal for that kind of file.
 - A Linux computer with a display of the person's own starts `$TERMINAL`, then the first of `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `kitty`, `alacritty` and `xterm` it finds.
   A computer that runs work opens it on the display and key file it started with, never on the hidden display it draws its own windows on (`terminalEnv`).
-  A run that started with no display, such as one the computer started before the desktop, asks the user's systemd for the session's display at each press (`readSessionDisplay`); where that names none, or does not answer, no terminal opens.
+  A run that started with no display,
+  such as one the computer started before the desktop,
+  asks the user's systemd for the session's display at each press (`readSessionDisplay`);
+  where that names none,
+  or does not answer,
+  no terminal opens.
 - A Windows PC opens the PowerShell wrapper in Windows Terminal, or in a console window of its own when Windows Terminal is missing.
   A command that needs elevation carries it in its own text, such as `Start-Process -Verb RunAs`.
   The terminal gets no module path, so Windows PowerShell builds its own, the person's own module folders included, as when they open it themselves; one handed down from PowerShell 7 would name PowerShell 7's own copies of the modules both ship, and Windows PowerShell cannot load its Security module from there (`docs/windows.md`, "Windows PowerShell").
