@@ -11,7 +11,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
-import type { LoadRun, LoadSnapshot } from "@shared/load";
+import type { LoadDemand, LoadRun, LoadSnapshot } from "@shared/load";
 import { z } from "zod";
 import { git } from "../workspace/git";
 import { type Codespaces, MACHINE_IDLE_MINUTES, machineName, type RunMachine } from "./codespaces";
@@ -30,7 +30,8 @@ import {
 } from "./githubRunRemote";
 import { fingerprints, takeOutputs } from "./githubRunReturn";
 import { MemoryCeiling, missingOn } from "./ownComputerRemote";
-import type { OwnComputer, OwnComputers } from "./ownComputers";
+import { mostProcessors, type OwnComputer, type OwnComputers } from "./ownComputers";
+import { type MemoryUse, stillToTake } from "./sentRunRoom";
 
 /**
  * Sends a heavy run its starter declared able to leave, still waiting in this
@@ -72,6 +73,8 @@ const KILLED_EXIT = 137;
 const ENOUGH_READINGS = 5;
 /** Room above the highest measured peak: a run's memory differs from one to the next. */
 const PEAK_HEADROOM = 1.25;
+/** Looks at a run's memory kept: enough to reach back past the oldest reading still used. */
+const USES_KEPT = 6;
 /** What a run that met its memory ceiling needs there next time, as a share of that ceiling. */
 const NEED_GROWTH = 1.5;
 
@@ -124,8 +127,19 @@ const recordSchema = z.object({
   dispatchedAt: z.number(),
   holdId: z.string().optional(),
   machine: z.string().optional(),
-  /** The person's own computer it was sent to, and the memory it may use there. Absent for GitHub. */
-  computer: z.object({ id: z.string(), label: z.string(), memoryBytes: z.number() }).optional(),
+  /**
+   * The person's own computer it was sent to, the memory it may use there, and
+   * what it was sent for. Absent for GitHub; `reserve` is absent from a run an
+   * older app sent.
+   */
+  computer: z
+    .object({
+      id: z.string(),
+      label: z.string(),
+      memoryBytes: z.number(),
+      reserve: z.object({ cpu: z.number(), memoryBytes: z.number() }).optional(),
+    })
+    .optional(),
   pid: z.number().int().optional(),
   startedAt: z.number().optional(),
   exitCode: z.number().int().optional(),
@@ -265,6 +279,8 @@ export class GithubRuns {
   private readonly claimants = new Map<number, string>();
   /** The work going on for each record, by record id. */
   private readonly drives = new Map<string, AbortController>();
+  /** The memory each run on the person's own computers was seen using, by record id. */
+  private readonly uses = new Map<string, MemoryUse[]>();
   /** Machines being stopped, by name, so a run reopening one waits its turn. */
   private readonly stopping = new Map<string, Promise<unknown>>();
   private loadedAt = 0;
@@ -368,7 +384,7 @@ export class GithubRuns {
 
   /** Whether a sent run is on, or on its way to, this computer of the person's own. */
   sentTo(id: string): boolean {
-    return this.state.runs.some((record) => record.phase !== "done" && record.computer?.id === id);
+    return this.sentRuns(id).length > 0;
   }
 
   start(): void {
@@ -588,6 +604,7 @@ export class GithubRuns {
     this.state.runs = this.state.runs.filter((other) => other !== record);
     this.drives.get(record.id)?.abort();
     this.drives.delete(record.id);
+    this.uses.delete(record.id);
     // Its setup is stopped too: that computer has other work, and no one stops it for being idle.
     if (record.computer && record.phase !== "done") this.stopOwn(record);
     else if (record.phase === "running" && record.machine && record.pid) {
@@ -708,7 +725,8 @@ export class GithubRuns {
       this.now() - (candidate.askedAt ?? Number.NEGATIVE_INFINITY) < GITHUB_ASK_AFTER_MS
     )
       return;
-    // One sent run at a time on GitHub, and one on each of the person's own computers.
+    // One sent run at a time on GitHub, whose hours are few; the person's own
+    // computers hold as many as they have room for.
     const github = !this.state.runs.some((record) => record.phase !== "done" && !record.computer);
     await this.computers?.refresh();
     const own = this.free(candidate, run);
@@ -736,18 +754,46 @@ export class GithubRuns {
     return Math.max(measured, command?.own?.[computer]?.memoryBytes ?? 0);
   }
 
+  /** The runs on, or on their way to, this computer of the person's own. */
+  private sentRuns(id: string): GithubRunRecord[] {
+    return this.state.runs.filter(
+      (record) => record.phase !== "done" && record.computer?.id === id,
+    );
+  }
+
+  /** What the runs sent there, `except` aside, may still take beyond its reading. */
+  private taken(id: string, readAt: number, except?: GithubRunRecord): LoadDemand {
+    const runs = this.sentRuns(id).filter((record) => record !== except);
+    return stillToTake(
+      runs.flatMap(({ id: run, computer, cores, startedAt }) =>
+        computer
+          ? {
+              reserve: computer.reserve ?? { cpu: cores, memoryBytes: computer.memoryBytes },
+              ceilingBytes: computer.memoryBytes,
+              ...(startedAt === undefined ? {} : { startedAt }),
+              uses: this.uses.get(run) ?? [],
+            }
+          : [],
+      ),
+      readAt,
+    );
+  }
+
   /** The person's own computers that could take the run now. */
   private free(candidate: Candidate, run: LoadRun): OwnComputer[] {
     const known = this.state.commands[candidate.key]?.own;
     return (
       this.computers
-        ?.free((id) => ({
-          cpu: run.demand.cpu,
-          memoryBytes: this.needs(candidate.key, run, id),
-        }))
+        ?.free(
+          (id) => ({ cpu: run.demand.cpu, memoryBytes: this.needs(candidate.key, run, id) }),
+          (id, readAt) => this.taken(id, readAt),
+        )
         .filter(
           ({ id }) =>
-            !this.sentTo(id) && !candidate.passedOver?.has(id) && known?.[id]?.stays !== true,
+            // A working copy has one checkout there, which a second run's files would replace.
+            !this.sentRuns(id).some(({ top }) => nested(top, candidate.top)) &&
+            !candidate.passedOver?.has(id) &&
+            known?.[id]?.stays !== true,
         ) ?? []
     );
   }
@@ -889,6 +935,10 @@ export class GithubRuns {
           id,
           label,
           memoryBytes: Math.min(roomBytes, Math.max(needed, run.demand.memoryBytes)),
+          reserve: {
+            cpu: Math.min(run.demand.cpu, mostProcessors(computer.processors)),
+            memoryBytes: needed,
+          },
         },
       };
     }
@@ -999,7 +1049,11 @@ export class GithubRuns {
     if (!run) return;
     await this.computers?.refresh("now");
     const fits = this.computers
-      ?.free((id) => ({ cpu: 0, memoryBytes: this.needs(record.key, run, id) }))
+      ?.free(
+        (id) => ({ cpu: 0, memoryBytes: this.needs(record.key, run, id) }),
+        // Its files are already there, so only too little memory turns it away now.
+        (id, readAt) => ({ ...this.taken(id, readAt, record), cpu: 0 }),
+      )
       .some(({ id }) => id === computer.id);
     // i18n-exempt: served to the crewmate by the load command
     if (!fits) throw new Error(`${computer.label} no longer has room for it`);
@@ -1051,7 +1105,15 @@ export class GithubRuns {
       await pause(this.options.pollMs ?? GITHUB_POLL_MS, signal);
       let state: RemoteState;
       try {
-        state = await pollRemote(machine, remote, pid, signal);
+        const seen = await pollRemote(machine, remote, pid, signal);
+        state = seen.state;
+        if (seen.usedBytes !== undefined)
+          this.uses.set(
+            record.id,
+            [...(this.uses.get(record.id) ?? []), { at: this.now(), bytes: seen.usedBytes }].slice(
+              -USES_KEPT,
+            ),
+          );
         failingSince = undefined;
       } catch (error) {
         signal.throwIfAborted();
@@ -1104,6 +1166,7 @@ export class GithubRuns {
     record.exitCode = code;
     record.folder = folder;
     this.drives.delete(record.id);
+    this.uses.delete(record.id);
     if (record.holdId) this.options.line.githubDone(record.holdId);
     await this.save();
   }
@@ -1123,6 +1186,9 @@ export class GithubRuns {
     this.remember(record.key, record.cores < LARGE_CORES ? "github2" : "github4", ms);
   }
 }
+
+/** Whether one working copy is the other or lies inside it, as a submodule's does. */
+const nested = (a: string, b: string) => `${a}/`.startsWith(`${b}/`) || `${b}/`.startsWith(`${a}/`);
 
 const remoteOf = ({ id, top, cwd, outputs, computer }: GithubRunRecord): SentRun => ({
   id,

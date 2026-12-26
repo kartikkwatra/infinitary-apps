@@ -13,7 +13,7 @@ import { emptyCapacity } from "./resourceCapacity";
  * the device's own id.
  */
 
-/** One of them free for a run now. */
+/** One of them free for a run now, `roomBytes` the memory no other run sent there counts on. */
 export type OwnComputer = { id: string; label: string; processors: number; roomBytes: number };
 
 /** What the router (`GithubRuns`) asks of them. */
@@ -22,15 +22,23 @@ export type OwnComputers = {
   refresh: (now?: "now") => Promise<void>;
   /**
    * Those with an empty line, no move of a task on its way and room for what
-   * the run needs there, the most room first.
+   * the run needs there beside what the runs already sent there may still take
+   * (`taken`, by when the reading began), the most room first.
    */
-  free: (need: (id: string) => LoadDemand) => OwnComputer[];
+  free: (
+    need: (id: string) => LoadDemand,
+    taken: (id: string, readAt: number) => LoadDemand,
+  ) => OwnComputer[];
   /** Why the run's project does not run on it: its system, chip or listed programs. */
   refusal: (taskId: string, computer: OwnComputer) => Promise<string | undefined>;
   open: (computer: Pick<OwnComputer, "id" | "label">, signal: AbortSignal) => Promise<RunMachine>;
   /** Whether the decision model says the run's turn here is not soon; false for any other answer. */
   sooner: (taskId: string, facts: OwnRunFacts) => Promise<boolean>;
 };
+
+/** The most processors a run is counted for on a computer with this many. */
+export const mostProcessors = (logicalCpus: number): number =>
+  emptyCapacity(logicalCpus, 0).cpu / 2;
 
 /** A reading asked for this recently is not asked for again. */
 const REFRESH_MS = 30_000;
@@ -108,7 +116,7 @@ printf 'home:%s\\n' "$HOME"`,
         others.filter(host.takesWork).map((id) => host.readNext?.(id).catch(() => {})),
       );
     },
-    free: (need) => {
+    free: (need, taken) => {
       const view = host.snapshot();
       return lineDestinations(view, host)
         .flatMap(({ computerId, label, room }) => {
@@ -119,9 +127,11 @@ printf 'home:%s\\n' "$HOME"`,
           const { cpu, memoryBytes } = need(computerId);
           // A run declares its processors for this computer; one with fewer still
           // runs it, slower, so half of them idle is enough.
-          const processors = Math.min(cpu, emptyCapacity(logicalCpus, 0).cpu / 2);
-          if (room.cpu < processors || room.memoryBytes < memoryBytes) return [];
-          return [{ id: computerId, label, processors: logicalCpus, roomBytes: room.memoryBytes }];
+          const processors = Math.min(cpu, mostProcessors(logicalCpus));
+          const others = taken(computerId, now() - reading.ageMs);
+          const roomBytes = room.memoryBytes - others.memoryBytes;
+          if (room.cpu - others.cpu < processors || roomBytes < memoryBytes) return [];
+          return [{ id: computerId, label, processors: logicalCpus, roomBytes }];
         })
         .sort((a, b) => b.roomBytes - a.roomBytes);
     },

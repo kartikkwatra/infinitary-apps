@@ -130,13 +130,18 @@ ${part === "setup" ? `printf 'ended %s\\n' "$(cat "$d/${exit}")"; tail -n 3 "$d/
   );
 }
 
-/** What a poll prints: how it ended, `running`, or `gone`. */
+/**
+ * What a poll prints: how it ended, `running` with the bytes its programs hold,
+ * or `gone`. File cache is left out, since the computer counts it as free.
+ */
 export const cappedState = (run: Capped): string =>
   // i18n-exempt: a shell script for the person's own computer
   `${USER_SYSTEMD}
 d=${run.folder}
 if [ -f "$d/exit" ]; then cat "$d/exit"
-elif systemctl --user --quiet is-active ${unit(run, "run")}; then echo running
+elif systemctl --user --quiet is-active ${unit(run, "run")}; then
+  group=$(systemctl --user show -p ControlGroup --value ${unit(run, "run")})
+  echo "running $([ -z "$group" ] || awk '$1 == "anon" || $1 == "shmem" { sum += $2 } END { printf "%.0f", sum }' "/sys/fs/cgroup$group/memory.stat" 2>/dev/null)"
 elif [ -f "$d/exit" ]; then cat "$d/exit"
 else echo gone; fi`;
 
@@ -158,7 +163,7 @@ export async function missingOn(
 ): Promise<string | undefined> {
   // i18n-exempt: a shell script for the person's own computer
   const script = `export PATH="$HOME/.local/bin:$PATH"
-for tool in git rsync tar setsid systemd-run ${program ? quote(program) : ""}; do
+for tool in git rsync tar setsid flock systemd-run ${program ? quote(program) : ""}; do
   command -v "$tool" >/dev/null || { printf 'missing:%s\\n' "$tool"; exit 0; }
 done
 systemctl --user show-environment >/dev/null 2>&1 || printf 'missing:a systemd user session\\n'`;
