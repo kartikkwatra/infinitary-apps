@@ -26,9 +26,9 @@ const CONSOLE = "https://console.account.example/";
 const TAKEN = { session: "", generation: 1 };
 
 /** A task whose captain signed in to the club through the account, and passed a redirect on the way. */
-async function signedInThrough() {
+async function signedInThrough(options: { refuseOpen?: () => boolean } = {}) {
   const signIns = new WebSignIns(scratchDir("infinitary-web-sign-ins-"), () => 1_000);
-  const h = harness({ signIns, now: () => 1_000 });
+  const h = harness({ signIns, now: () => 1_000, ...options });
   const browser = h.browsers.forTask("t1");
   await browser.navigate({ url: CLUB });
   const handle = { ...TAKEN, session: h.browsers.session };
@@ -126,6 +126,49 @@ describe("a sign-in made through another account", () => {
     expect(listed(signIns)).toEqual([["account.example", true]]);
     expect(kept.cookies.cookies.map((one) => one.value)).toContain("account");
     expect(kept.cookies.cookies.map((one) => one.value)).not.toContain("club");
+  });
+});
+
+describe("an account beside what the list already holds", () => {
+  const asks = { automatic: false };
+
+  it("starts at Ask me each time when the wider name would fold in an entry that asks", async () => {
+    const h = await signedInThrough();
+    h.signIns.record("www.club.example", asks);
+    h.signIns.record("login.account.example", asks);
+    h.kept.cookies.cookies.push({ ...cookie("club.example", "wide", false), name: "wide" });
+    await h.page.load("https://www.club.example/");
+    expect(h.browsers.fact("t1")).toMatchObject({
+      keepAs: "club.example",
+      rule: "ask",
+      accounts: [{ site: "account.example", rule: "ask" }],
+    });
+  });
+
+  it("stays signed in when a removed sign-in passed through a name above it", async () => {
+    const h = await signedInThrough();
+    await h.browsers.returnControl("t1", h.handle, { site: "club.example", automatic: true });
+    h.signIns.record("club.example", { automatic: true, via: ["account.example"] });
+    h.signIns.record("login.account.example", { automatic: true });
+    h.kept.cookies.cookies.push(cookie("login.account.example", "narrow"));
+    await h.browsers.removeSavedSignIn("club.example");
+    const values = h.kept.cookies.cookies.map((one) => one.value);
+    expect(values).toContain("narrow");
+    expect(values).not.toContain("club");
+  });
+
+  it("is not loaded under Ask me each time when the empty context cannot open", async () => {
+    let refuse = false;
+    const h = await signedInThrough({ refuseOpen: () => refuse });
+    await h.browsers.returnControl("t1", h.handle, {
+      site: "club.example",
+      automatic: true,
+      accounts: [{ site: "account.example", automatic: false }],
+    });
+    refuse = true;
+    // The page the club's sign-in passed through, which the profile itself would let load.
+    await h.browser.navigate({ url: "https://login.account.example/authorize" });
+    expect(h.browsers.fact("t1")).toMatchObject({ url: CLUB });
   });
 });
 

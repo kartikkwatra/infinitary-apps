@@ -180,9 +180,12 @@ export class SavedSignInGrants {
       browser.keepAs && browser.keepAs !== site && namesPage(browser.keepAs, site)
         ? browser.keepAs
         : undefined;
+    // A name not yet listed starts at the rule of the entries keeping it would fold in, Ask winning.
     const ruled = (one: string): { rule?: SignInRule } => {
-      const record = this.own(one);
-      return record ? { rule: record.automatic ? "automatic" : "ask" } : {};
+      const own = this.own(one);
+      const records = own ? [own] : this.foldedInto(one);
+      if (records.length === 0) return {};
+      return { rule: records.every((record) => record.automatic) ? "automatic" : "ask" };
     };
     const accounts = (browser.accounts ?? [])
       .filter((account) => !sameSignInSite(account, keepAs ?? site))
@@ -275,6 +278,15 @@ export class SavedSignInGrants {
       return this.core.options.signIns?.own(site);
     } catch {
       return undefined;
+    }
+  }
+
+  private foldedInto(site: string): SignedInSite[] {
+    try {
+      const records = this.core.options.signIns?.records() ?? [];
+      return records.filter((record) => atOrUnder(record.site, site));
+    } catch {
+      return [];
     }
   }
 
@@ -413,7 +425,9 @@ export class SavedSignInGrants {
         return undefined;
       }
       const left = await this.move(taskId, browser, false, url);
-      if (left) browser.blockedKept = true;
+      // Still in the kept profile: a load there would sign the page in against its rule.
+      if (!left) return { ok: false, code: "ERR_FAILED" };
+      browser.blockedKept = true;
       return left;
     }
     if (!site || browser.captains) return undefined;
@@ -737,17 +751,22 @@ export class SavedSignInGrants {
     );
     // A page under a site still listed, such as an account's sign-in page, is that entry's to keep.
     const listed = (store?.records() ?? []).map((record) => record.site);
-    const sites = [
-      key,
-      ...[...(removed?.via ?? []), ...(removed?.opened ?? [])].filter(
-        (one) => !others.has(one) && !listed.some((site) => atOrUnder(one, site)),
-      ),
-    ];
+    const passed = [...(removed?.via ?? []), ...(removed?.opened ?? [])].filter(
+      (one) => !others.has(one) && !listed.some((site) => atOrUnder(one, site)),
+    );
+    // A passed-through name may lie above a listed site, whose cookies are still its own.
+    const ofListed = (cookie: HostCookie): boolean =>
+      listed.some((site) => atOrUnder(cookie.domain, site));
     let failed = false;
     try {
       await this.core.options.host.kept?.forget(
-        (cookies) => sites.flatMap((one) => cookiesOfSite(cookies, one)),
-        sites.flatMap(siteOrigins),
+        (cookies) => [
+          ...cookiesOfSite(cookies, key),
+          ...passed
+            .flatMap((one) => cookiesOfSite(cookies, one))
+            .filter((cookie) => !ofListed(cookie)),
+        ],
+        [key, ...passed].flatMap(siteOrigins),
       );
     } catch {
       failed = true;

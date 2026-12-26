@@ -34,6 +34,7 @@ import {
   MOCK_SAVED_REPORT_PREFIX,
   MOCK_SAVED_WAKE_SAID,
   MOCK_VISIT_REPORT_PREFIX,
+  MOCK_VISIT_SAY_FAILED,
   TASK_BROWSER_SAVED_MARKER,
   TASK_BROWSER_VISIT_MARKER,
   taskBrowserJourneys,
@@ -761,10 +762,25 @@ test("a sign-in made through another account is kept as its own sign-in with its
         "Account",
         "rgb(40, 70, 130)",
         url.pathname === "/authorize"
-          ? `<p><label>Email <input id="email" type="email"></label></p><p><button id="allow">Sign in</button></p><script>document.getElementById("allow").addEventListener("click", async (event) => { if (!event.isTrusted) return; const who = document.getElementById("email").value; await fetch("/sign-in", { method: "POST", body: who }); location.href = ${JSON.stringify(back)} + "callback?who=" + encodeURIComponent(who); });</script>`
+          ? `<p><label>Email <input id="email" type="email"></label></p><p><button id="allow">Sign in</button></p><script>document.getElementById("allow").addEventListener("click", async (event) => { if (!event.isTrusted) return; const who = document.getElementById("email").value; await fetch("/sign-in", { method: "POST", body: who }); location.href = ${JSON.stringify(hopUrl)} + "hop?to=" + encodeURIComponent(${JSON.stringify(back)} + "callback?who=" + encodeURIComponent(who)); });</script>`
           : `<p id="state">${who ? `Signed in as ${who}` : "Not signed in"}</p>`,
       ),
     );
+  });
+  let hopUrl = "";
+  // A third site the sign-in only redirects through: it stores a cookie, and the captain does nothing there.
+  const hop = createServer((request, response) => {
+    const to = new URL(request.url ?? "/", hopUrl).searchParams.get("to");
+    if (to) {
+      response.writeHead(302, {
+        location: to,
+        "set-cookie": "hop=passed; Path=/; HttpOnly; SameSite=Lax",
+      });
+      response.end();
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(page_("Hop", "rgb(90, 60, 30)", `<p id="state">Not signed in</p>`));
   });
   let clubUrl = "";
   const club = createServer((request, response) => {
@@ -789,7 +805,9 @@ test("a sign-in made through another account is kept as its own sign-in with its
   });
   await new Promise<void>((resolve) => account.listen(0, "127.0.0.1", resolve));
   await new Promise<void>((resolve) => club.listen(0, "127.0.0.1", resolve));
-  // Two host names, so two sites with cookies of their own.
+  await new Promise<void>((resolve) => hop.listen(0, "::1", resolve));
+  hopUrl = `http://[::1]:${(hop.address() as AddressInfo).port}/`;
+  // Three host names, so three sites with cookies of their own.
   accountUrl = `http://localhost:${(account.address() as AddressInfo).port}/`;
   clubUrl = `http://127.0.0.1:${(club.address() as AddressInfo).port}/`;
   const site = new URL(clubUrl).host;
@@ -808,14 +826,13 @@ test("a sign-in made through another account is kept as its own sign-in with its
       .click();
   };
   /** A new task that opens both sites in turn, and what each said. */
-  const visit = async (order: "club-first" | "account-first"): Promise<TaskDetail> => {
-    const [a, b] = order === "club-first" ? [clubUrl, accountUrl] : [accountUrl, clubUrl];
+  const visit = async (a: string, b: string, ending = ""): Promise<TaskDetail> => {
     // Found by being new: two addresses run past a title's length, so visits share one title.
     const ids = async (): Promise<string[]> =>
       (await page.evaluate(() => window.infinitary.tasks.board())).tasks.map((task) => task.id);
     const before = new Set(await ids());
     await promptInput(page).fill(
-      `${SPAWN_PROMPT_MARKER} ${TASK_BROWSER_VISIT_MARKER}${a} then ${b}`,
+      `${SPAWN_PROMPT_MARKER} ${TASK_BROWSER_VISIT_MARKER}${a} then ${b}${ending}`,
     );
     await promptInput(page).press("Enter");
     const made = async (): Promise<TaskDetail | null> => {
@@ -879,6 +896,8 @@ test("a sign-in made through another account is kept as its own sign-in with its
         }
         const other = question.getByRole("group", { name: signInRuleLegend(accountSite) });
         await expect(other.getByRole("radio", { name: USE_WITHOUT_ASKING_LABEL })).toBeChecked();
+        // The page only redirected through has no line of its own.
+        await expect(question.locator("[data-browser-rule]")).toHaveCount(2);
         await other.getByRole("radio", { name: ASK_EACH_TIME_LABEL }).check();
         await expect(own.getByRole("radio", { name: USE_WITHOUT_ASKING_LABEL })).toBeChecked();
         await shoot(view(page, task.id), "return-question-picked.png");
@@ -895,7 +914,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
     await page.evaluate((id) => window.infinitary.browser.stop(id), a.id);
 
     await test.step("an account kept as Ask me each time stays signed out until the captain takes control, which opens the lasting profile", async () => {
-      const task = await visit("club-first");
+      const task = await visit(clubUrl, accountUrl);
       expect(task.outcome).toContain(said(signedIn, "Not signed in"));
       expect(task.browser).not.toHaveProperty("kept");
       await openView(task);
@@ -917,6 +936,28 @@ test("a sign-in made through another account is kept as its own sign-in with its
       await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
     });
 
+    await test.step("a page Infinitary refused marks no sign-in failed, and a browser never refused stays temporary on Take control", async () => {
+      const refused = await visit(clubUrl, accountUrl, MOCK_VISIT_SAY_FAILED);
+      expect(refused.outcome).toContain("saved_failed marked nothing: Infinitary refused a page");
+      expect(savedSignInFiles().filter((record) => "failedAt" in record)).toEqual([]);
+      await page.evaluate((id) => window.infinitary.browser.stop(id), refused.id);
+
+      const task = await visit(hopUrl, hopUrl);
+      await openView(task);
+      await view(page, task.id)
+        .locator("[data-browser-chrome]")
+        .getByRole("button", { name: TAKE_CONTROL_LABEL })
+        .click();
+      await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "captain", {
+        timeout: 30_000,
+      });
+      const fact = (await page.evaluate((id) => window.infinitary.tasks.detail(id), task.id))
+        ?.browser;
+      expect(fact).not.toHaveProperty("kept");
+      await control(task.id, RETURN_CONTROL_LABEL);
+      await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
+    });
+
     await test.step("with the account's rule set to use it without asking, one browser opens both signed in", async () => {
       const section = await openSignedInSites();
       await (await openSite(section, accountSite)).getByRole("combobox").selectOption("automatic");
@@ -929,7 +970,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
           ] as Array<[string, boolean]>
         ).sort(),
       );
-      const task = await visit("club-first");
+      const task = await visit(clubUrl, accountUrl);
       expect(task.outcome).toContain(said(signedIn, signedIn));
       await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
     });
@@ -940,7 +981,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
       await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
       await closeSettings();
       await rows([accountSite, true]);
-      const task = await visit("account-first");
+      const task = await visit(accountUrl, clubUrl);
       expect(task.outcome).toContain(said(signedIn, "Not signed in"));
     });
   } finally {
@@ -949,6 +990,7 @@ test("a sign-in made through another account is kept as its own sign-in with its
         await window.infinitary.browser.removeSignIn(kept.site);
     });
     await closeSite(club);
+    await closeSite(hop);
     await closeSite(account);
   }
 });
