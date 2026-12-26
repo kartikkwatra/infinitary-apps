@@ -10,7 +10,7 @@ import { ViewNotices } from "./viewNotices";
 
 /** Each focus read takes the next of `answers`; an Error is a read that failed. */
 function view(...answers: (boolean | Error)[]) {
-  const posted: string[] = [];
+  const posted: (string | undefined)[] = [];
   const notices = new ViewNotices(
     {
       supported: () => true,
