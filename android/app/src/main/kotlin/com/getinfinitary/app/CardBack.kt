@@ -181,7 +181,7 @@ internal fun WorkingCue(onOpen: () -> Unit) {
             .padding(horizontal = PhoneTheme.space4),
         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(PhoneCardWords.threadWorking, style = PhoneFonts.mono, color = palette.muted)
+        Text(PhoneCardWords.threadWorking, style = PhoneFonts.mono, color = palette.small)
         CircularProgressIndicator(Modifier.size(12.dp), color = palette.muted, strokeWidth = 1.5.dp)
         Spacer(Modifier.weight(1f))
         RowChevron(14.dp)
