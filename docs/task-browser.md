@@ -1208,7 +1208,7 @@ A browser in the kept profile may open only the sites it was allowed and the sig
 While the captain holds it, every page the captain passes through joins them until Return control.
 The crewmate's own open of a passed-through page that has an entry of its own goes by that entry instead: the browser stays for one it was allowed, takes one whose rule is `Use it without asking`, and otherwise leaves (`openIn`).
 A link or a redirect still follows the pages the allowed entries passed through.
-The crewmate's own open of any other site, a link, a redirect or a second page that leaves for one, reopens in an empty context of its own, signed out, and the crewmate's next answer says so (`keptMayOpen`, `openIn`); a kept browser's own open of a site with an `Use it without asking` rule stays in the kept profile instead.
+The crewmate's own open of any other site, a link, a redirect or a second page that leaves for one, reopens in an empty context of its own, signed out, and the crewmate's next answer says so (`keptMayOpen`, `openIn`); a kept browser's own open of a site with a `Use it without asking` rule stays in the kept profile instead.
 Where Infinitary refuses a page this way, the answer says that the site did not refuse it, so the crewmate marks no sign-in failed, and `saved_failed` marks nothing while the browser is out of the kept profile (`blockedKept`).
 A browser that was allowed nothing never opens the kept profile.
 
