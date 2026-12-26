@@ -1072,7 +1072,7 @@ export type CrewSupervisorOptions = {
          * given did not sign the page in: that save keeps the mark. False when
          * the browser uses none for the site.
          */
-        markSavedSignInFailed?: (taskId: string, site: string) => boolean;
+        markSavedSignInFailed?: (taskId: string, site: string) => boolean | "blocked";
         /**
          * A turn of the task's crewmate began or ended (docs/task-browser.md,
          * "Starting a page again"): a build the host started lives through it.

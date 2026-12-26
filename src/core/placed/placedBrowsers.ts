@@ -898,6 +898,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
       options.site ?? (shown?.state === "open" && shown.kept ? signInSite(shown.site) : undefined);
     const rule =
       site && this.keeps(taskId) ? { rule: { site, automatic: options.automatic === true } } : {};
+    const accounts = options.accounts ? { accounts: options.accounts } : {};
     const hide = options.hidePage ? { hidePage: true as const } : {};
     // A computer that cannot hide it would drop the ask and hand the page over open.
     if (options.hidePage && !(shown?.state === "open" && shown.canHide)) {
@@ -907,7 +908,7 @@ export class PlacedBrowsers implements PlacedBrowserSink {
     const answer = await this.order(
       taskId,
       "inf:task-browser:return",
-      { handle, ...rule, ...hide },
+      { handle, ...rule, ...accounts, ...hide },
       true,
     );
     if (!answer.ok) return answer;
@@ -1509,7 +1510,7 @@ export class HomeBrowsers {
       : this.local.savedSignInFor(taskId, site);
   }
 
-  markSavedSignInFailed(taskId: string, site: string): boolean {
+  markSavedSignInFailed(taskId: string, site: string): boolean | "blocked" {
     return this.there.holds(taskId)
       ? this.there.markSavedSignInFailed(taskId, site)
       : this.local.markSavedSignInFailed(taskId, site);

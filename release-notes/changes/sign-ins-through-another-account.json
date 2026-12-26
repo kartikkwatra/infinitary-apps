@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "sign-ins-through-another-account",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A sign-in made through another account is kept too",
+      "body": "When you sign in to a site through another account and return control of the task browser, the account now gets its own question and its own line under Signed-in sites, so later tasks can use it on that account's pages.",
+      "picture": {
+        "dark": "sign-ins-through-another-account-dark.webp",
+        "light": "sign-ins-through-another-account-light.webp",
+        "alt": "Above a task browser's page, two questions: what later tasks may do with the sign-in for the site, and what they may do with the sign-in for the account it was made through."
+      },
+      "docsSite": ["the-crews-browser"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

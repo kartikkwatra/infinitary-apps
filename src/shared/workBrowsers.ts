@@ -126,6 +126,8 @@ export const browserOrders = {
     request: aboutBrowser({
       handle: taskBrowserHandleSchema,
       rule: z.object({ site: z.string(), automatic: z.boolean() }).optional(),
+      /** With `accounts` in the fact (`return-keeps-accounts`), the rule for each account shown. */
+      accounts: z.array(z.object({ site: z.string(), automatic: z.boolean() })).optional(),
       hidePage: z.literal(true).optional(),
       remember: z
         .object({

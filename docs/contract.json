@@ -113269,6 +113269,28 @@
                     "type": "string",
                     "minLength": 1
                   },
+                  "accounts": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "site": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "rule": {
+                          "type": "string",
+                          "enum": [
+                            "ask",
+                            "automatic"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "site"
+                      ]
+                    }
+                  },
                   "offer": {
                     "type": "object",
                     "properties": {
@@ -123812,6 +123834,24 @@
               },
               "automatic": {
                 "type": "boolean"
+              },
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "site": {
+                      "type": "string"
+                    },
+                    "automatic": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "site",
+                    "automatic"
+                  ]
+                }
               },
               "hidePage": {
                 "type": "boolean",
@@ -188629,6 +188669,28 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "rule": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ask",
+                                    "automatic"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site"
+                              ]
+                            }
+                          },
                           "offer": {
                             "type": "object",
                             "properties": {
@@ -229898,6 +229960,28 @@
                             "type": "string",
                             "minLength": 1
                           },
+                          "accounts": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "site": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "rule": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ask",
+                                    "automatic"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "site"
+                              ]
+                            }
+                          },
                           "offer": {
                             "type": "object",
                             "properties": {
@@ -230941,6 +231025,24 @@
                     "site",
                     "automatic"
                   ]
+                },
+                "accounts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "site": {
+                        "type": "string"
+                      },
+                      "automatic": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "site",
+                      "automatic"
+                    ]
+                  }
                 },
                 "hidePage": {
                   "type": "boolean",

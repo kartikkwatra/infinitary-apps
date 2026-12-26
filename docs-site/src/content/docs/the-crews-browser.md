@@ -145,6 +145,10 @@ When you press **Return control**, a question above the page asks what later tas
 - **Ask me each time** has a later task that needs the site ask on its card, which adds **Use my example.com sign-in** beside **Sign in myself**.
   One click lets that task's browser use the site, signed in, and you type nothing.
 
+If you sign in through another account, such as a company account that a site sends you to, the question asks about that account too, with a choice of its own.
+Settings then lists it on its own line, and later tasks can use it on that account's own pages.
+An account that signs you in without a click or a key press from you gets no line.
+
 A rule applies to tasks across all projects on that computer.
 A browser using a signed-in site opens only that site and the sign-in pages it passed through; any other site opens signed out.
 A task keeps the signed-in sites it may use when its browser stops on its own or the app restarts, until you press **Stop browser** or the task closes.

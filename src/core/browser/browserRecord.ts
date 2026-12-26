@@ -238,6 +238,22 @@ export type Browser = {
    * cookies at each page he opens; the Return control question names it.
    */
   keepAs?: string;
+  /**
+   * While the captain holds it in the kept profile, the sites of the pages
+   * the captain pressed or typed on: a page only passed through, such as a
+   * redirect's, is never offered as a sign-in of its own.
+   */
+  acted?: Set<string>;
+  /** Digests of the kept profile's HttpOnly cookies as the captain took it, so a sign-in stored since shows. */
+  heldCookies?: Set<string>;
+  /** Of `acted`, the sites a sign-in was stored for since the captain took it. */
+  accounts?: string[];
+  /**
+   * It left the kept profile because Infinitary refused a page there: the
+   * captain's own Take control goes back into it, and a signed-out page
+   * until then is not the kept sign-in failing.
+   */
+  blockedKept?: true;
   automaticTried?: Set<string>;
   cancelIdle?: () => void;
   /** Stops the pictures the captain watches. */

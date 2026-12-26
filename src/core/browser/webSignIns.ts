@@ -151,7 +151,7 @@ export function namesPage(shown: string, page: string): boolean {
 }
 
 /** Whether a page at `site` lies at an entry's site or under it (`idmsa.apple.com` under `apple.com`). */
-function atOrUnder(site: string, entry: string): boolean {
+export function atOrUnder(site: string, entry: string): boolean {
   const name = siteHostname(site);
   const above = siteHostname(entry);
   return name === above || name.endsWith(`.${above}`);
@@ -208,6 +208,17 @@ export class WebSignIns {
     return this.records()
       .filter((record) => coversSite(record, site))
       .sort((a, b) => rank(b) - rank(a) || b.savedAt - a.savedAt)[0];
+  }
+
+  /**
+   * The entry that is the page's own: one whose site is the page's or a name
+   * above it, the narrowest first. A sign-in page another entry merely passed
+   * through (`via`) is not its own.
+   */
+  own(site: string): SignedInSite | undefined {
+    return this.records()
+      .filter((record) => atOrUnder(site, record.site))
+      .sort((a, b) => b.site.length - a.site.length)[0];
   }
 
   /**

@@ -14,6 +14,7 @@ import {
   savedCaption,
   savedSignInLabel,
   signInRuleLegend,
+  TAKE_CONTROL_LABEL,
   USE_WITHOUT_ASKING_LABEL,
 } from "../../src/shared/taskBrowser";
 import { MOCK_LEAVE_WAITING } from "./browserScript";
@@ -31,9 +32,12 @@ import {
   MOCK_SAVED_FAILED_REPORT,
   MOCK_SAVED_REPORT_PREFIX,
   MOCK_SAVED_WAKE_SAID,
+  MOCK_VISIT_REPORT_PREFIX,
   TASK_BROWSER_SAVED_MARKER,
+  TASK_BROWSER_VISIT_MARKER,
   taskBrowserJourneys,
 } from "./scenarios/taskBrowserJourneys";
+import { expandDock, expectRecordBody, pressRow, recordCard, taskFact } from "./rails";
 import { SHOWN_ENTRY, showCard, shownCard } from "./stack";
 import {
   canvasReading,
@@ -711,5 +715,218 @@ test("a kept sign-in the site turned away is marked by the crewmate, and the nex
   } finally {
     await page.evaluate((named) => window.infinitary.browser.removeSignIn(named), site);
     await closeSite(club);
+  }
+});
+
+/** A request's signed-in name, from its `who` cookie, kept out of markup. */
+const cookieOf = (header: string | undefined, name: string): string | undefined => {
+  const found = header?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]+)`))?.[1];
+  return found ? decodeURIComponent(found).replace(/[<&"]/g, "") : undefined;
+};
+
+const page_ = (title: string, color: string, body: string): string =>
+  `<!doctype html><html><head><title>${title}</title><style>body { background: ${color}; color: white; font: 18px sans-serif; } input, button { font: inherit; margin: 8px; }</style></head><body><h1>${title}</h1>${body}</body></html>`;
+
+test("a sign-in made through another account is kept as its own sign-in with its own rule, and later tasks use it on the account's own pages", async () => {
+  // The captain's ask: fix it for anything that gets affected here, not just
+  // Google. A club on one host signs in through an account on another.
+  test.setTimeout(300_000);
+  const { page, app } = launched;
+  await stopTaskBrowsers(page);
+  const evidence = process.env.INFINITARY_TASK_EVIDENCE_DIR;
+  const shoot = async (target: Locator, name: string): Promise<void> => {
+    if (evidence) await target.screenshot({ path: join(evidence, name) });
+  };
+  let accountUrl = "";
+  const account = createServer((request, response) => {
+    const who = cookieOf(request.headers.cookie, "account");
+    const url = new URL(request.url ?? "/", accountUrl);
+    const back = url.searchParams.get("back") ?? "";
+    if (request.method === "POST") {
+      let body = "";
+      request.on("data", (chunk) => {
+        body += String(chunk);
+      });
+      request.on("end", () => {
+        response.writeHead(204, {
+          "set-cookie": `account=${encodeURIComponent(body)}; Path=/; HttpOnly; SameSite=Lax`,
+        });
+        response.end();
+      });
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(
+      page_(
+        "Account",
+        "rgb(40, 70, 130)",
+        url.pathname === "/authorize"
+          ? `<p><label>Email <input id="email" type="email"></label></p><p><button id="allow">Sign in</button></p><script>document.getElementById("allow").addEventListener("click", async (event) => { if (!event.isTrusted) return; const who = document.getElementById("email").value; await fetch("/sign-in", { method: "POST", body: who }); location.href = ${JSON.stringify(back)} + "callback?who=" + encodeURIComponent(who); });</script>`
+          : `<p id="state">${who ? `Signed in as ${who}` : "Not signed in"}</p>`,
+      ),
+    );
+  });
+  let clubUrl = "";
+  const club = createServer((request, response) => {
+    const url = new URL(request.url ?? "/", clubUrl);
+    if (url.pathname === "/callback") {
+      response.writeHead(302, {
+        location: "/",
+        "set-cookie": `who=${encodeURIComponent(url.searchParams.get("who") ?? "")}; Path=/; HttpOnly; SameSite=Lax`,
+      });
+      response.end();
+      return;
+    }
+    const who = cookieOf(request.headers.cookie, "who");
+    response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    response.end(
+      page_(
+        "Club",
+        "rgb(30, 110, 80)",
+        `<p id="state">${who ? `Signed in as ${who}` : "Not signed in"}</p><p><button id="with-account">Sign in with Account</button></p><script>document.getElementById("with-account").addEventListener("click", () => { location.href = ${JSON.stringify(`${accountUrl}authorize?back=${encodeURIComponent(clubUrl)}`)}; });</script>`,
+      ),
+    );
+  });
+  await new Promise<void>((resolve) => account.listen(0, "127.0.0.1", resolve));
+  await new Promise<void>((resolve) => club.listen(0, "127.0.0.1", resolve));
+  // Two host names, so two sites with cookies of their own.
+  accountUrl = `http://localhost:${(account.address() as AddressInfo).port}/`;
+  clubUrl = `http://127.0.0.1:${(club.address() as AddressInfo).port}/`;
+  const site = new URL(clubUrl).host;
+  const accountSite = new URL(accountUrl).host;
+  const listed = async (): Promise<Array<[string, boolean]>> =>
+    savedSignInFiles()
+      .map((record): [string, boolean] => [record.site, record.automatic === true])
+      .sort();
+  const rows = async (...pairs: Array<[string, boolean]>): Promise<void> => {
+    expect(await listed()).toEqual([...pairs].sort());
+  };
+  const control = async (taskId: string, name: string): Promise<void> => {
+    await view(page, taskId)
+      .locator("[data-browser-control-button]")
+      .getByRole("button", { name })
+      .click();
+  };
+  /** A task that opens both sites in turn, and what each said. */
+  const visit = async (order: "club-first" | "account-first", who: string) => {
+    const [a, b] = order === "club-first" ? [clubUrl, accountUrl] : [accountUrl, clubUrl];
+    const title = `${TASK_BROWSER_VISIT_MARKER}${a} then ${b} as ${who}`;
+    await promptInput(page).fill(`${SPAWN_PROMPT_MARKER} ${title}`);
+    await promptInput(page).press("Enter");
+    await expect
+      .poll(async () => (await detailTitled(title))?.outcome ?? "", { timeout: 60_000 })
+      .toContain(MOCK_VISIT_REPORT_PREFIX);
+    return (await detailTitled(title)) as TaskDetail;
+  };
+  const said = (first: string, second: string) =>
+    `${MOCK_VISIT_REPORT_PREFIX} "${first}" then "${second}".`;
+  const signedIn = "Signed in as sam@example.com";
+  const openView = async (task: TaskDetail): Promise<void> => {
+    await expandDock(page, "now");
+    await pressRow(page, task.key);
+    await expect(recordCard(page)).toHaveAttribute("data-task-record", task.id);
+    await expectRecordBody(page);
+    await taskFact(recordCard(page), "browser").locator("[data-browser-open]").click();
+  };
+  try {
+    await resizeWindow(app, page, { width: 1280, height: 900 });
+    await page.evaluate(async () => {
+      for (const kept of (await window.infinitary.browser.signIns()).signIns)
+        await window.infinitary.browser.removeSignIn(kept.site);
+    });
+
+    const a =
+      await test.step("the captain signs in to the club through the account, and each gets its own rule", async () => {
+        const task = await askToSignIn(`${TASK_BROWSER_SAVED_MARKER}${clubUrl} through an account`);
+        await showCard(page, MOCK_SAVED_CARD_TITLE);
+        await savedCardRegion().getByRole("button", { name: MOCK_SAVED_ACTION }).click();
+        await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "captain");
+        await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
+        await clickOnPage(app, page, task.id, clubUrl, "with-account");
+        await typeOnPage(app, page, task.id, accountUrl, "email", "sam@example.com");
+        await clickOnPage(app, page, task.id, accountUrl, "allow");
+        await expect.poll(() => pageSays(app, clubUrl, "state").catch(() => null)).toBe(signedIn);
+        const question = view(page, task.id).locator("[data-browser-sharing]");
+        const own = question.getByRole("group", { name: signInRuleLegend(site) });
+        await expect(own.getByRole("radio", { name: USE_WITHOUT_ASKING_LABEL })).toBeChecked();
+        await setThemeViaSettings(page, "dark");
+        await shoot(view(page, task.id), "return-question.png");
+        // The release note's hero pair: each account asked about on a line of its own.
+        if (evidence) {
+          await heroShot(app, page, {
+            region: view(page, task.id),
+            name: "sign-ins-through-another-account",
+          });
+        }
+        const other = question.getByRole("group", { name: signInRuleLegend(accountSite) });
+        await expect(other.getByRole("radio", { name: USE_WITHOUT_ASKING_LABEL })).toBeChecked();
+        await other.getByRole("radio", { name: ASK_EACH_TIME_LABEL }).check();
+        await expect(own.getByRole("radio", { name: USE_WITHOUT_ASKING_LABEL })).toBeChecked();
+        await shoot(view(page, task.id), "return-question-picked.png");
+        await control(task.id, RETURN_CONTROL_LABEL);
+        await expect
+          .poll(async () => (await detailTitled(task.title))?.outcome ?? "", { timeout: 60_000 })
+          .toContain(`${MOCK_SAVED_REPORT_PREFIX} "${signedIn}"`);
+        await rows([site, true], [accountSite, false]);
+        const section = await openSignedInSites();
+        await shoot(section, "settings-both-listed.png");
+        await closeSettings();
+        return task;
+      });
+    await page.evaluate((id) => window.infinitary.browser.stop(id), a.id);
+
+    await test.step("an account kept as Ask me each time stays signed out until the captain takes control, which opens the lasting profile", async () => {
+      const task = await visit("club-first", "while the account asks");
+      expect(task.outcome).toContain(said(signedIn, "Not signed in"));
+      expect(task.browser).not.toHaveProperty("kept");
+      await openView(task);
+      await view(page, task.id)
+        .locator("[data-browser-chrome]")
+        .getByRole("button", { name: TAKE_CONTROL_LABEL })
+        .click();
+      await expect(view(page, task.id)).toHaveAttribute("data-browser-state", "captain", {
+        timeout: 30_000,
+      });
+      await expect
+        .poll(async () => (await detailTitled(task.title))?.browser)
+        .toMatchObject({ kept: true });
+      await expect.poll(() => pageSays(app, accountUrl, "state").catch(() => null)).toBe(signedIn);
+      await control(task.id, RETURN_CONTROL_LABEL);
+      await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
+    });
+
+    await test.step("with the account's rule set to use it without asking, one browser opens both signed in", async () => {
+      const section = await openSignedInSites();
+      await (await openSite(section, accountSite)).getByRole("combobox").selectOption("automatic");
+      await closeSettings();
+      await expect.poll(listed).toEqual(
+        (
+          [
+            [site, true],
+            [accountSite, true],
+          ] as Array<[string, boolean]>
+        ).sort(),
+      );
+      const task = await visit("club-first", "with both rules");
+      expect(task.outcome).toContain(said(signedIn, signedIn));
+      await page.evaluate((id) => window.infinitary.browser.stop(id), task.id);
+    });
+
+    await test.step("Remove on the club leaves the account signed in", async () => {
+      const section = await openSignedInSites();
+      await (await openSite(section, site)).getByRole("button", { name: "Remove" }).click();
+      await expect(section.locator(`[data-website-sign-in="${site}"]`)).toHaveCount(0);
+      await closeSettings();
+      await rows([accountSite, true]);
+      const task = await visit("account-first", "after Remove");
+      expect(task.outcome).toContain(said(signedIn, "Not signed in"));
+    });
+  } finally {
+    await page.evaluate(async () => {
+      for (const kept of (await window.infinitary.browser.signIns()).signIns)
+        await window.infinitary.browser.removeSignIn(kept.site);
+    });
+    await closeSite(club);
+    await closeSite(account);
   }
 });
