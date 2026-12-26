@@ -86,9 +86,14 @@ setsid "$@" </dev/null >/dev/null 2>&1 &
 echo $! >"$HOME/$unit"
 `;
 const SYSTEMCTL = `#!/bin/bash
+# As systemd does, a stop that names a unit it does not hold stops none of those it names.
+if [ "$2" = stop ]; then
+  for unit in "\${@:3}"; do [ -f "$HOME/$unit" ] || exit 5; done
+fi
 for word; do [ ! -f "$HOME/$word" ] || pid=$(cat "$HOME/$word"); done
 case "$*" in
   *is-active*) kill -0 "$pid" 2>/dev/null ;;
+  *ControlGroup*) echo "/../../..$HOME/cgroup" ;;
   *stop*) [ -z "$pid" ] || { pkill -KILL -P "$pid"; kill -KILL "$pid"; } ;;
 esac
 `;
@@ -306,6 +311,7 @@ esac
       addresses: () => [],
       sshOptions: () => null,
       sockets: async () => dir,
+      now: () => clock.wall,
     }),
     open: async () => ({
       ...machine(8),
@@ -399,9 +405,9 @@ esac
     current.dispose();
   });
 
-  const command = (args: string[], env: Record<string, string> = {}) => {
+  const command = (args: string[], env: Record<string, string> = {}, cwd = top) => {
     const child: ChildProcess = spawn(launcher, args, {
-      cwd: top,
+      cwd,
       env: hostEnv({ ...shell.env, ...env }),
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -425,14 +431,26 @@ esac
       flags?: string[];
       argv?: string[];
       cpu?: number;
+      memoryMib?: number;
       env?: Record<string, string>;
       says?: string;
+      cwd?: string;
     } = {},
   ) => {
-    const run = (flags: string[], argv: string[], cpu: number, env?: Record<string, string>) =>
+    const before = new Set(held().map((one) => one.id));
+    const run = (
+      flags: string[],
+      argv: string[],
+      cpu: number,
+      env?: Record<string, string>,
+      { memoryMib = 4096, cwd }: { memoryMib?: number; cwd?: string } = {},
+    ) =>
       command(
-        ["run", "--processors", String(cpu), "--memory-mib", "4096", ...flags, "--", ...argv],
+        ["run", "--processors", String(cpu), "--memory-mib", `${memoryMib}`, ...flags, "--"].concat(
+          argv,
+        ),
         env,
+        cwd,
       );
     const blocker = run([], ["sleep", "50"], 4);
     await vi.waitFor(() => expect(held()[0]?.state).toBe("running"), { timeout: 10_000 });
@@ -446,11 +464,14 @@ esac
       given.argv ?? ["scripts/test.sh"],
       given.cpu ?? 2,
       given.env,
+      given,
     );
     await vi.waitFor(() => expect(listed.errors()).toContain(given.says ?? "state: waiting"), {
       timeout: 10_000,
     });
-    const hold = held().find((one) => one.id !== blockerId)?.id ?? "";
+    const hold =
+      held().find((one) => one.id !== blockerId && !before.has(one.id) && one.demand.cpu !== 4)
+        ?.id ?? "";
     clock.wall += 3 * 60_000;
     return { listed, hold, free };
   };
@@ -920,8 +941,10 @@ describe("the files of other working copies on GitHub's machine", () => {
 
 // INA-106: "After a build has waited 2 minutes, the captain's router keeps it on dabba if its
 // turn is likely soon. Otherwise it sends it to H Dabba if that has room and the tools, then to
-// a Codespace under today's rules, else it leaves it waiting", with "one run at a time" there
-// and room judged "by measured peaks, not the declaration alone".
+// a Codespace under today's rules, else it leaves it waiting", with room judged "by measured
+// peaks, not the declaration alone".
+// INA-121: "I think one run per computer is limiting" that computer; "it has memory, it has
+// compute. Why not make use of it?": it holds as many runs as it has room for.
 // The memory ceiling itself is the kernel's and systemd's; here a stand-in records what is asked.
 describe("a declared run waiting 2 minutes while another of the person's computers is free", () => {
   const inUnit = (f: Awaited<ReturnType<typeof setup>>) =>
@@ -1003,11 +1026,64 @@ describe("a declared run waiting 2 minutes while another of the person's compute
     expect(Number(/MemoryMax=(\d+)/.exec(asked)?.[1])).toBeLessThanOrEqual(2815 * MIB);
   });
 
-  it("holds one run there at a time; the next goes to GitHub", async () => {
+  /** Another task's working copy of the same project. */
+  const another = (f: Awaited<ReturnType<typeof setup>>, name: string) => {
+    const cwd = join(f.dir, name);
+    sh(f.top, "worktree", "add", "--quiet", "--detach", cwd);
+    return cwd;
+  };
+  const sentThere = (f: Awaited<ReturnType<typeof setup>>, hold: string) =>
+    f.line.snapshot().runs.find((one) => one.id === hold)?.onGithub?.computer;
+
+  it("holds runs of several working copies together, and sends GitHub the one that does not fit", async () => {
     const f = await setup({ own: roomy });
-    await f.waiting();
+    const first = await f.waiting({ memoryMib: 3072 });
+    await f.until(() => expect(sentThere(f, first.hold)).toBe("server"));
+    const second = await f.waiting({ memoryMib: 3072, cwd: another(f, "second") });
+    await f.until(() => expect(sentThere(f, second.hold)).toBe("server"));
+    expect(sentThere(f, first.hold)).toBe("server");
+    expect(f.github.opened).toEqual([]);
+    // 7,818 MiB of room less 3,072 for each leaves 1,674.
+    await f.waiting({ memoryMib: 3072, cwd: another(f, "third") });
+    await f.until(() => expect(f.github.opened).toEqual([2]));
+    // Not even set up there: the room was counted before its files were sent.
+    const setUp = readdirSync(f.remoteHome).filter((name) =>
+      name.endsWith("-setup.service.properties"),
+    );
+    expect(setUp).toHaveLength(2);
+    expect(inUnit(f)).toHaveLength(2);
+
+    writeFileSync(f.gate, "0");
+    expect(await first.listed.ended).toBe(0);
+    expect(await second.listed.ended).toBe(0);
+    expect(first.listed.output()).toBe(`there: ${join(f.dir, "remote")}${f.top}\n`);
+    expect(second.listed.output()).toBe(
+      `there: ${join(f.dir, "remote")}${join(f.dir, "second")}\n`,
+    );
+  });
+
+  it("counts the memory a run there already uses once", async () => {
+    const f = await setup({ own: roomy });
+    // What the kernel says of a unit whose programs hold 3 GiB, beside file cache it can drop.
+    write(f.remoteHome, {
+      "cgroup/memory.stat": `anon ${3000 * MIB}\nfile ${900 * MIB}\nkernel ${40 * MIB}\nshmem ${72 * MIB}\n`,
+    });
+    const first = await f.waiting({ memoryMib: 3072 });
+    await f.until(() => expect(sentThere(f, first.hold)).toBe("server"));
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("running"));
+    // The computer's own reading now lacks those 3 GiB: 4,746 MiB of room, all of it free.
+    f.own.usedMib = 6481 + 3072;
+    await new Promise((done) => setTimeout(done, 500));
+    const second = await f.waiting({ memoryMib: 4096, cwd: another(f, "second") });
+    await f.until(() => expect(sentThere(f, second.hold)).toBe("server"));
+    expect(f.github.opened).toEqual([]);
+  });
+
+  it("holds one run of a working copy there at a time; the next goes to GitHub", async () => {
+    const f = await setup({ own: roomy });
+    await f.waiting({ memoryMib: 2048 });
     await f.onGithub();
-    await f.waiting({ argv: ["scripts/test.sh", "another"] });
+    await f.waiting({ argv: ["scripts/test.sh", "another"], memoryMib: 2048 });
     await f.until(() => expect(f.github.opened).toEqual([2]));
     expect(inUnit(f)).toHaveLength(1);
   });

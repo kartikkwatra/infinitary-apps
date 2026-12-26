@@ -89,7 +89,15 @@ mkdir -p ${d}
 mkdir -p ${top}${capped ? "" : ` 2>/dev/null || { sudo mkdir -p ${top} && sudo chown "$(id -u):$(id -g)" ${top}; }`}
 cd ${top}
 runs=${runsFolder(run)}
-find "$runs" -mindepth 1 -maxdepth 1 -type d ! -name ${OWN_CHECKOUTS} -mtime +0 -exec rm -rf {} +
+${
+  capped
+    ? // Several runs are laid there at once: none removes a checkout another is taking up.
+      `exec 9>"$runs/lock"
+flock 9
+[ ! -d .git ] || touch .git
+`
+    : ""
+}find "$runs" -mindepth 1 -maxdepth 1 -type d ! -name ${OWN_CHECKOUTS} -mtime +0 -exec rm -rf {} +
 here=$(pwd -P)
 ${
   capped
@@ -103,7 +111,7 @@ ${
 fi`
 }
 grep -qxF -- "$here" "$runs/checkouts" 2>/dev/null || printf '%s\n' "$here" >>"$runs/checkouts"
-[ -d .git ] || git init -q
+${capped ? "exec 9>&-\n" : ""}[ -d .git ] || git init -q
 if git rev-parse -q --verify HEAD >/dev/null; then git reset -q --hard; fi
 git clean -fdq`,
     signal,
@@ -188,14 +196,15 @@ echo $!`,
 
 /**
  * The exit code, `running`, or `gone` when the process ended without one. On
- * one of the person's own computers also why the app stopped it there.
+ * one of the person's own computers also why the app stopped it there, and
+ * while it runs the memory it holds.
  */
 export async function pollRemote(
   machine: RunMachine,
   run: SentRun,
   pid: number | undefined,
   signal: AbortSignal,
-): Promise<RemoteState> {
+): Promise<{ state: RemoteState; usedBytes?: number }> {
   const capped = cappedOf(run);
   // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
   const stdout = await scriptOn(
@@ -211,8 +220,10 @@ else echo gone; fi`,
     `${machineName(machine)} could not be read`,
   );
   const said = stdout.trim();
-  if (said === "running" || said === "yielded" || said === "memory") return said;
-  return /^\d{1,3}$/.test(said) ? Number(said) : "gone";
+  const [, used] = /^running (\d+)$/.exec(said) ?? [];
+  if (used !== undefined) return { state: "running", usedBytes: Number(used) };
+  if (said === "running" || said === "yielded" || said === "memory") return { state: said };
+  return { state: /^\d{1,3}$/.test(said) ? Number(said) : "gone" };
 }
 
 /** Stops what a run started there: its unit with everything in it, or its process group. */

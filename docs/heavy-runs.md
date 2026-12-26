@@ -165,12 +165,14 @@ It acts on runs waiting in this computer's line, so it needs this computer's Sys
 After 2 minutes in line, and again every 2 minutes, the run may go to a computer that:
 
 - a move could go to (`lineDestinations`): in reach, taking work, inside its work hours, its own line empty and no memory pressure;
-- holds no other sent run, and no task on its way there for a wait;
-- has room for the memory the run needs, and half its idle share of processors or the run's own ask free;
+- has no task on its way there for a wait, and no sent run of the same working copy, whose one checkout there a second run's files would replace;
+- has room for the memory the run needs, and half its idle share of processors or the run's own ask free,
+  beside what the runs already sent there may still take ("Sharing that computer's memory");
 - has the system, chip and programs the project lists (`AutomaticPlacement.runRefusal`), and git, rsync, tar, systemd for its user,
   and mise when the project pins its tools with it, else the run's program;
 - answers over SSH at an address this computer already signs in to, and shows the device's own id there.
 
+So a computer holds as many sent runs as it has room for, and GitHub one ("Where it runs").
 What the run needs is the highest of its command's last ten measured peaks here and a quarter more, or its declaration while none was measured.
 A declaration is often far above what a run uses, so on its own it would keep most runs here.
 
@@ -186,6 +188,20 @@ At the ceiling the kernel stops the run's own programs, and they are the first i
 The unit also ends the run when under 1 GiB is left on the computer, so work that starts there later gets its memory.
 Room is read again after setup, just before the command starts.
 While a run is there, no waiting task is moved to it.
+
+Runs there together are counted by `stillToTake` (`src/core/placed/sentRunRoom.ts`), which comes off the room its reading shows:
+
+- **Memory.**
+  What each run needs less what its programs already held when the reading was taken, so its use is counted once.
+  Each look at a run, every 10 seconds, reads its unit's memory without file cache.
+  The least seen from the last look before the reading on counts, since a run may have grown or shrunk after it.
+  A run past what it needs is counted at its ceiling, and one still being set up at all it needs.
+- **Processors.**
+  What each run asks, never more than half of the most a lone run could have there, until a reading begins after its command started; from then on the reading's idle share counts it.
+
+Each ceiling is at most the room left when its run was sent, but the ceilings together can pass the computer's memory, since a run is counted by what it needs.
+Every run there ends itself when under 1 GiB is left, so several can end together, and each takes its old place here.
+Laying files there takes one lock in the runs' folder, so a run never removes an unused checkout that another is taking up.
 
 The files are laid under `~/.cache/infinitary-runs`, and a word of the command naming the working copy names that folder instead.
 Nothing is installed for the whole computer: mise must be there already, and installs what the project pins.

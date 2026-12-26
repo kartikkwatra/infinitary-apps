@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "several-runs-on-your-computer",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Another of your computers takes several waiting builds and tests at once",
+      "body": "A build or test sent to another of your Linux computers no longer has it to itself. That computer takes as many as its free memory and processors hold, one for each working copy. Each keeps its own memory limit, and they stop if the computer runs low.",
+      "noPicture": "The change is how many builds or tests run on the other computer; no screen changes.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noDocsSite": "No page covers heavy runs or the line they wait in."
+    }
+  ],
+  "exclusions": []
+}
