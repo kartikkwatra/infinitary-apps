@@ -380199,6 +380199,13 @@ ${FRAME_KEYBOARD_SCRIPT}
        */
       keepAs: string().min(1).optional(),
       /**
+       * While the captain holds it in the kept profile, the accounts signed in
+       * through since the captain took it, each with the rule this computer
+       * lists for it (docs/task-browser.md, "Accounts signed in through"): the
+       * Return control question asks about each.
+       */
+      accounts: array(object({ site: string().min(1), rule: _enum(["ask", "automatic"]).optional() })).optional(),
+      /**
        * While the captain does not hold it, the signed-in site the computer it
        * runs on keeps for the page's site, which a request card offers;
        * absent when it keeps none the browser does not already use.
@@ -380393,6 +380400,8 @@ ${FRAME_KEYBOARD_SCRIPT}
     savedId: string().optional(),
     words: string().max(CARD_REPLY_MAX_CHARS).optional(),
     automatic: boolean().optional(),
+    /** The rule picked for each account the question showed beside the site. */
+    accounts: array(object({ site: string(), automatic: boolean() })).optional(),
     hidePage: literal(true).optional()
   });
   const savedSignInSchema = object({
