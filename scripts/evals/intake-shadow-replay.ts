@@ -1,6 +1,6 @@
 /**
  * Replays the outside intake replay set's GitHub fixtures through GitHub's intake shadow
- * (docs/outside-intake.md, "On GitHub, in shadow"; "Before a method change merges"): the shadow's
+ * (docs/outside-intake.md, "On GitHub"; "Before a method change merges"): the shadow's
  * own scripts list, fetch, gate and read releases from a stand-in GitHub built from each case, and
  * its reader, drafter and checker run as `agent.mjs` runs them on GitHub, on the plan's token.
  *
@@ -109,7 +109,7 @@ async function replayCase(c: IntakeCase, spec: StandInGithubSpec, out: string, c
     const steps: Steps = {};
     steps.reader = agent("reader", { input: join(dir, "items.json"), cwd: readerCwd, home: join(scratch, "reader-home"), out: join(scratch, "reader.json"), usage: join(dir, "usage-reader.json"), batch, claude });
     if (steps.reader.code !== 0) return { case: c.id, expects: c.expects, batch, steps };
-    const digest = spawnSync(process.execPath, [DIGEST, "--answer", join(scratch, "reader.json"), "--batch", batch.join(","), "--out", join(dir, "digest.json")], { encoding: "utf8" });
+    const digest = spawnSync(process.execPath, [DIGEST, "--answer", join(scratch, "reader.json"), "--read", join(dir, "items.json"), "--batch", batch.join(","), "--out", join(dir, "digest.json")], { encoding: "utf8" });
     steps.digest = { code: digest.status, said: `${digest.stdout}${digest.stderr}`.trim() };
     if (digest.status !== 0) return { case: c.id, expects: c.expects, batch, steps };
 
@@ -135,7 +135,7 @@ async function replayCase(c: IntakeCase, spec: StandInGithubSpec, out: string, c
       digest: read("digest.json"),
       drafts: read("drafts.json"),
       verdicts: read("verdicts.json"),
-      metas: await readMetas(gh, batch),
+      metas: await readMetas(gh, batch, { pulls: true }),
       releases,
       strategyFile: join(ROOT, "STRATEGY.md"),
     });

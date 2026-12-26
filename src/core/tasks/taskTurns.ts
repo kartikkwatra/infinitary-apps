@@ -407,7 +407,9 @@ export class TaskTurns {
             })
           : undefined;
       // A check-back is the task's timed wait (INF-1244): the sweep turns its
-      // end into a steer. A captain gate already standing outranks it.
+      // end into a steer. The gate is one slot, so a captain gate already
+      // standing keeps it, and the sweep reads the check-back's time beside
+      // it from `delivery.checkBack` (`TimedWaits.endCheckBackUnderCard`).
       const timed =
         checkBack && (!liveGate(record) || liveGates(record).continuation !== null)
           ? {

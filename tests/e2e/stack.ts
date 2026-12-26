@@ -5,6 +5,7 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { escapeHtml } from "../../src/shared/cardBodyMarkup";
 import {
   CARD_CHAT_LABEL,
   MERGE_CLOSES_MARK,
@@ -89,6 +90,21 @@ export async function pushCards(
     },
     { channel, cards },
   );
+}
+
+/**
+ * A saved card's body as the host writes it once the strip's checks are read
+ * again. The host saves the strip's English and the fact it was worded from
+ * together, and the window words the fact, so a refresh that moved only the
+ * English would show the first reading's time.
+ */
+export function readAgain(
+  body: string,
+  was: { words: string; at: number },
+  now: { words: string; at: number },
+): string {
+  const time = (at: number) => escapeHtml(JSON.stringify({ time: at }));
+  return body.replaceAll(was.words, now.words).replaceAll(time(was.at), time(now.at));
 }
 
 /** The pager of a stack of `count`, whatever position is shown; its words are the stack's own. */

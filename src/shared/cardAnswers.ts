@@ -40,7 +40,8 @@ export const CARD_ANSWERS_TOO_LONG =
 export const CARD_ANSWERS_BOUND_REFUSAL = `The card's answers must be JSON no larger than ${servedNumber(CARD_ANSWERS_MAX_BYTES)} bytes.`;
 /**
  * The most the captain may write in a question's Something else field
- * (FI3-1002): the field's own `maxlength`, and the bound on `written`.
+ * (FI3-1002), and the bound on `written`. The field never cuts past it: it
+ * counts, and holds the default until the words fit (outside issue #1505).
  */
 export const CARD_WRITTEN_MAX = 500;
 

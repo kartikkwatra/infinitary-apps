@@ -60,6 +60,12 @@ export const ownWindowAskSchema = z.discriminatedUnion("kind", [
     /** The value's single-use token, sent with the `write` step alone. */
     token: z.string().min(1).max(64).optional(),
   }),
+  /**
+   * The window a system confirmation belongs to on a Windows PC
+   * (`window-confirmation-owner.md`; docs/secrets.md, "Trusted approvals"),
+   * asked as its prompt goes out, with the front let go for that prompt.
+   */
+  z.strictObject({ kind: z.literal("confirmation-window") }),
 ]);
 export type OwnWindowAsk = z.infer<typeof ownWindowAskSchema>;
 
@@ -97,6 +103,11 @@ export const ownWindowAnswerSchema = z.discriminatedUnion("kind", [
   }),
   /** Whether the window's own writer put the value on its clipboard; a clear answers false. */
   z.strictObject({ kind: z.literal("secret-copy"), written: z.boolean() }),
+  /** The native handle of the window the person is in, or null when none is open to show a prompt over. */
+  z.strictObject({
+    kind: z.literal("confirmation-window"),
+    window: z.number().int().positive().nullable(),
+  }),
   /** The window could not do it; `message` says why in plain words. */
   z.strictObject({ kind: z.literal("failed"), message: z.string().min(1).max(400) }),
 ]);

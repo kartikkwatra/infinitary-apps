@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "Projekt {project} nie wysyła swoich zmian w pakietach, więc nic nie zrobiono.",
+  "batchesControlStartCut": "Serwis, w którym znajduje się projekt, zbyt długo nie odpowiadał, więc nie uruchomiono żadnego pakietu. Zmiany zachowują miejsce w kolejce.",
   "batchesControlStartEmpty": "W projekcie {project} nie ma w kolejce zmiany, która mogłaby teraz wejść do pakietu, więc nie uruchomiono żadnego pakietu.",
+  "batchesControlStartNone": "Żadna z czekających zmian nie mogła wejść do pakietu, więc nie uruchomiono żadnego pakietu. Zadanie każdej zmiany podaje powód.",
   "batchesControlStartOpen": "W projekcie {project} jest już otwarty pakiet {label}, więc nie uruchomiono nowego. Następny ruszy, gdy ten się zakończy.",
   "batchesControlStartOpenPaused": "W projekcie {project} jest już otwarty pakiet {label}, więc nie uruchomiono nowego. Nowe pakiety są na pauzie, więc następny poczeka, aż go uruchomisz albo wznowisz nowe pakiety.",
   "batchesControlStopEnded": "Ten pakiet nie jest już otwarty w tej wersji, więc niczego nie przerwano. Panel Pakiety pokazuje jego obecny stan.",
@@ -220,7 +222,11 @@
   "batchesPanelRerunPassed": "ponowne uruchomienie zaliczone",
   "batchesPanelResume": "Wznów",
   "batchesPanelReviewFix": "Przejrzyj poprawkę",
+  "batchesPanelStartFailed": "„Uruchom teraz” o {time} nie zadziałało. {reason}",
   "batchesPanelStartNow": "Uruchom teraz",
+  "batchesPanelStarting": "uruchamianie",
+  "batchesPanelStartingHeading": "Uruchamia się nowy pakiet",
+  "batchesPanelStartingLine": "Uruchamia się następny pakiet, zlecony o {time}.",
   "batchesPanelStateChecking": "Kontrole trwają od {time}",
   "batchesPanelStateCombining": "Ponowne łączenie zmian na najnowszej gałęzi głównej",
   "batchesPanelStateMergeFailing": {

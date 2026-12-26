@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project}은(는) 변경을 일괄 끌어오기 요청으로 보내지 않아서 아무것도 하지 않았어요.",
+  "batchesControlStartCut": "프로젝트 호스트의 응답이 너무 오래 걸려서 일괄 끌어오기 요청이 시작되지 않았어요. 변경은 대기 순서를 그대로 유지해요.",
   "batchesControlStartEmpty": "{project}에는 지금 일괄 끌어오기 요청에 넣을 수 있는 대기 중인 변경이 없어서 시작하지 않았어요.",
+  "batchesControlStartNone": "대기 중인 변경 중 일괄 끌어오기 요청에 넣을 수 있는 것이 없어서 시작되지 않았어요. 이유는 각 변경의 작업에 있어요.",
   "batchesControlStartOpen": "{project}에 이미 {label}이(가) 열려 있어서 새 일괄 끌어오기 요청을 시작하지 않았어요. 다음 요청은 그것이 끝나면 시작돼요.",
   "batchesControlStartOpenPaused": "{project}에 이미 {label}이(가) 열려 있어서 새 일괄 끌어오기 요청을 시작하지 않았어요. 새 일괄 끌어오기 요청이 일시 정지되어 있어서 다음 요청은 직접 시작하거나 재개할 때까지 기다려요.",
   "batchesControlStopEnded": "그 일괄 끌어오기 요청은 그 버전에서 더 이상 열려 있지 않아서 아무것도 중지하지 않았어요. 일괄 끌어오기 요청 패널에 지금 상태가 보여요.",
@@ -178,7 +180,11 @@
   "batchesPanelRerunPassed": "다시 실행해서 통과",
   "batchesPanelResume": "재개",
   "batchesPanelReviewFix": "수정 검토",
+  "batchesPanelStartFailed": "{time}의 ‘지금 시작’이 되지 않았어요. {reason}",
   "batchesPanelStartNow": "지금 시작",
+  "batchesPanelStarting": "시작 중",
+  "batchesPanelStartingHeading": "새 일괄 끌어오기 요청 시작 중",
+  "batchesPanelStartingLine": "다음 일괄 끌어오기 요청을 시작하고 있어요. {time}에 요청했어요.",
   "batchesPanelStateChecking": "{time}부터 검사 중",
   "batchesPanelStateCombining": "최신 기본 분기에서 변경을 다시 묶고 있어요",
   "batchesPanelStateMergeFailing": {

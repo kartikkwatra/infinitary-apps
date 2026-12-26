@@ -218,7 +218,7 @@ An older version of Infinitary, or another computer that has not updated yet, ru
 
 ## Decision models
 
-Settings → **Intelligence** → **Models** → **Decisions** picks the model that answers Infinitary's decision questions, such as what kind of work a task is.
+Settings → **Intelligence** → **Decisions** picks the model that answers Infinitary's decision questions, such as what kind of work a task is.
 It lists every choice in the open: **Auto**, your cheapest placed model; **A specific model** from your placed models; **Jev** from TypeSafe and **Gemini Decision 1** from Google, each with your own key; and the decision models of **OpenRouter** and **OpenCode Go**, with how many each offers.
 A choice you can't use yet says what it needs, such as a key or a sign-in, and its button starts that step.
 When the choice you saved can't answer yet, the line at the top of the group says so and which model answers until then.
@@ -358,7 +358,7 @@ See [Your other computers](/your-other-computers/).
 ## Usage
 
 Settings → **Usage** shows how much your first mate and your crew have used, across every project.
-It opens in **Estimated $**; under **Show usage as** you can switch to **Tokens**.
+It opens in **Estimated $**; the buttons beside **Wrapped** switch it to **Tokens**.
 Choose a **Period** and the kind of **Work** to count.
 Estimated dollars are a guide to value, not a bill.
 
@@ -427,7 +427,7 @@ Tab reaches each switch, and Space turns it on or off.
 When a conversation grows long, your first mate and crew summarize it and carry on from the summary, so each message costs less and still fits the model.
 Under **Intelligence**, **Summarize long conversations at** sets where that happens.
 
-- **Automatic** summarizes at 300,000 tokens, or sooner where a model charges more past a lower point.
+- **Automatic** summarizes a crewmate's conversation at 300,000 tokens, and your first mate's later when its crew is large, up to 500,000. Both summarize sooner where a model charges more past a lower point.
 - **150,000 tokens**, **200,000 tokens**, **300,000 tokens** or **500,000 tokens** summarizes at that number, or at a model's own limit when it is smaller.
 - **Each model's limit** summarizes only near each model's own limit, which can be a million tokens.
 

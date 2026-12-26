@@ -147,6 +147,15 @@ Each change of an administrator policy source leaves one line in `logs/policy-ch
 Other providers' sign-ins live in the app's own folder, never in another tool's.
 The published privacy policy should say this in the person's words (a gap those words still owe); a change that reads another tool's files, or sends one of these values anywhere, moves this section, the policy and the notice together.
 
+### The shared list
+
+The public list of shared panels and runbooks is one static file GitHub serves from this project's `registry` branch (`docs/public-ci.md`, "The registry").
+The first mate's computer asks for it once a day, and when a person adds from it or opens it (`docs/personal-panels.md`, "Adding a listed one").
+The request is a plain GET, the same from every install: no account, no sign-in, no identifier, no count and nothing of the search, whose words are matched on this computer.
+Its one header of the app's own is `User-Agent: infinitary`.
+GitHub sees the address it comes from; nothing reaches a service of ours, and no switch covers it.
+`src/core/plugins/listingIndex.test.ts` holds the request to that.
+
 ### The body, exactly
 
 Each event is one POST to the endpoint's `/api/send`, Umami's event shape, with this body and nothing more (`buildDiagnosticBody`):

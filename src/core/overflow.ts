@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   fileSizeWords,
   PASTED_TEXT_NAME,
@@ -22,6 +22,8 @@ import { cutText, cutTextEnd } from "@shared/textCut";
  */
 export const MESSAGE_EXCERPT_LIMIT = 10_000;
 
+const FALLBACK_DIR_NAME = "infinitary-overflow";
+
 let overflowDir: string | undefined;
 
 /**
@@ -34,7 +36,7 @@ export function initOverflowDir(dir: string): void {
 }
 
 function dirFor(): string {
-  return overflowDir ?? join(tmpdir(), "infinitary-overflow");
+  return overflowDir ?? join(tmpdir(), FALLBACK_DIR_NAME);
 }
 
 /**
@@ -85,15 +87,38 @@ export function capWithOverflow(
 /**
  * A stable overflow path for a caller that spills incrementally (a job's
  * live stdout/stderr) instead of once at the end. `id` should be unique per
- * source (a job id) so repeated calls target the same file.
+ * source (a job id) so repeated calls target the same file. `dir` stands in
+ * for the app's own folder, for a text kept with its task.
  */
-export function overflowFilePath(tag: string, id: string): string {
-  return join(dirFor(), `${tag}-${id}.txt`);
+export function overflowFilePath(tag: string, id: string, dir = dirFor()): string {
+  return join(dir, `${tag}-${id}.txt`);
 }
 
 export function appendOverflow(file: string, chunk: string): void {
-  mkdirSync(dirFor(), { recursive: true });
-  appendFileSync(file, chunk, "utf8");
+  mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
+  appendFileSync(file, chunk, { encoding: "utf8", mode: 0o600 });
+}
+
+/** What a long command output's file is named by, before its job's id. */
+export const JOB_OUTPUT_TAG = "job-output";
+
+/**
+ * Removes the command output that earlier versions wrote to the system's
+ * temporary folder on a computer that runs work. No file there says whose
+ * task it was, so a purge cannot pick them out, and nothing writes there
+ * now (docs/task-retention.md, "Long texts in the overflow folder").
+ */
+export async function removeEarlierCommandOutput(): Promise<void> {
+  const dir = join(tmpdir(), FALLBACK_DIR_NAME);
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw error;
+  }
+  for (const name of names)
+    if (name.startsWith(`${JOB_OUTPUT_TAG}-`)) await rm(join(dir, name), { force: true });
 }
 
 /**

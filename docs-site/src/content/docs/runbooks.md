@@ -7,8 +7,8 @@ A runbook is written guidance your first mate and crew follow for a kind of work
 It holds words, examples and pictures, and runs nothing on your computer.
 Infinitary comes with runbooks of its own, and you can make or add more.
 
-<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Settings, Runbooks section: the Built in list with Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs and Casual projects, each with a short description, a View button and a switch that is on." width="1168" height="618" />
-<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Settings, Runbooks section: the Built in list with Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs and Casual projects, each with a short description, a View button and a switch that is on." width="1168" height="618" />
+<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Settings, Runbooks section: the Built in list with Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI and Programs, each with a short description, a View button and a switch that is on." width="1264" height="642" />
+<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Settings, Runbooks section: the Built in list with Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI and Programs, each with a short description, a View button and a switch that is on." width="1264" height="642" />
 
 ## Where runbooks live
 
@@ -47,6 +47,9 @@ Seven start off until you turn them on: **Batched pull requests**, **Pull reques
   See [Rigor](/tasks-and-crewmates/#rigor).
 - **Commit and PR naming**: how commits, pull requests and work branches are named.
   Agents use the project’s instructions and applicable standing directions first. The guide supplies defaults; older runbook patterns do not reject names.
+- **Clean UI**: what keeps a screen clean, such as saying each fact once and giving a view one main button.
+  A crewmate reads it when its work changes what people see, and a review of such a change looks for the same faults and sends small ones back to be fixed.
+  It reaches only projects that hold files a screen is made of, and new projects of ten files or fewer, so other projects pay nothing for it.
 - **Programs**: for work a script can split up, a crewmate writes a short script that files each part as a task of its own.
 - **Casual projects**: how your first mate sets up small projects for fun or personal use.
   See [What you can ask for](/what-you-can-ask-for/#a-small-project-for-fun).
@@ -111,6 +114,8 @@ A runbook of your own can bring automations, such as "Make a runbook that review
 While it is on, each one is listed in Settings → **Automation** as coming with the runbook, and you can pause it there.
 Turning the runbook off removes them, and turning it on again brings them back with their history.
 
+A runbook about one kind of file can keep to the projects that have it, such as "Make a runbook with our database rules, only for projects with SQL files, and have reviews check them when a change touches one."
+
 A runbook can also add its own section to merge cards.
 It keeps a schema for what the crewmate gives, and a template each for the card and the pull request, in its own folder.
 Ask your first mate for one, such as "Make a runbook that adds a Screen reader section to merge cards, listing each page read aloud."
@@ -136,6 +141,9 @@ To go back, turn your copy off and the built-in one on.
 ## Add a runbook someone shared
 
 Ask your first mate to add a runbook from a web address or a folder, such as "Add the runbook at a web address or folder someone shared."
+
+You can also ask for one from the public list of runbooks people share, such as "Find a runbook for standup notes."
+Your first mate offers what it finds, and the card then names the author's GitHub account and the version listed.
 
 Nothing is added until you answer its card, titled with the runbook's name, such as "Add Release notes?".
 The card names where the runbook comes from, who made it, what it reaches, and any built-in runbook it turns off.

@@ -38,7 +38,7 @@ export function indexedBy(db: AppDatabase, name: string): string {
 /**
  * `indexedBy` for a read the record process also runs: its connection hears
  * nothing of a build the main one deferred, so this looks for the index
- * itself, and a read after an update walks a task's events until it stands.
+ * itself, and a read after an update goes without it until it stands.
  */
 export function indexedByBuilt(db: AppDatabase, name: string): string {
   // i18n-exempt: SQL, never shown to a person

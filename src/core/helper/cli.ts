@@ -66,6 +66,7 @@ import {
   restartInstalled,
   updateFromHome,
 } from "./fromHome";
+import { homeCopyPlaced, homeSelfUpdate, placeHomeCopy } from "./homeCopy";
 import { linkWorkKinds, workKindsOf } from "./homePlace";
 import { fetchedLauncher, type HelperIO, joinHome } from "./join";
 import { moveWork } from "./moveWork";
@@ -740,14 +741,19 @@ async function runCommand(
       const { serviceManager } = context;
       // The first mate, when its home moves here (docs/devices.md, "Moving
       // the first mate"): the app's own run on the data folder beside this
-      // work folder, in the background, as the window starts it.
-      const homeAgent = (manager: RunManager): RunAgentContext => ({
+      // work folder, in the background, as the window starts it. A Mac starts
+      // it from a copy in this account's Applications, which can update
+      // itself, never the one kept here (`placeHomeCopy`, #1605).
+      const homeAgent = (
+        manager: RunManager,
+        copy = readInstalled(dataDir).app,
+      ): RunAgentContext => ({
         label: runLabelOf(place.flavor),
         dataDir: dirname(dataDir),
         homeDir: context.homeDir,
         uid,
         unitsDir: userUnitsDir(context.env, context.homeDir),
-        launcher: fetchedLauncher(readInstalled(dataDir).app) ?? context.launcher,
+        launcher: fetchedLauncher(copy) ?? context.launcher,
         env: context.backgroundEnv,
         ...manager,
       });
@@ -789,10 +795,28 @@ async function runCommand(
         cleanUp: removing,
         ...(serviceManager
           ? {
-              startHome: async () => (await startRunAgent(homeAgent(serviceManager))) === "running",
+              startHome: async () => {
+                const kept = readInstalled(dataDir).app;
+                const placed = await placeHomeCopy({
+                  kept,
+                  homeDir: context.homeDir,
+                  log: workLog(dataDir),
+                });
+                return (
+                  (await startRunAgent(homeAgent(serviceManager, placed ?? kept))) === "running"
+                );
+              },
+              homeSelfUpdate: () => homeSelfUpdate(readInstalled(dataDir).app, context.homeDir),
               homeAtLogin: {
                 get: () => runAgentAtLogin(homeAgent(serviceManager)),
-                set: (on: boolean) => setRunAgentAtLogin(homeAgent(serviceManager), on),
+                set: async (on: boolean) =>
+                  setRunAgentAtLogin(
+                    homeAgent(
+                      serviceManager,
+                      await homeCopyPlaced(readInstalled(dataDir).app, context.homeDir),
+                    ),
+                    on,
+                  ),
               },
             }
           : {}),

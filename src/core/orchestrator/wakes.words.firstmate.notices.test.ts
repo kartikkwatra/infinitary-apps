@@ -589,6 +589,54 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         "[fm-op] the app has started on a version after 0.8.20-alpha.235, so that version's freeze record is complete: over 1 runs of it on this computer and 832 minutes awake, the freeze recorder saw its main thread, which handles the captain's clicks and keys, stop answering 1 times (about 0.0 a minute awake), 48102 ms in all, 44 ms of that the main thread's own processor time, and found 1 that never finished, whose duration, processor time and location are unknown. Version build identity: not recorded. Every captured location, most time first; each is one captured JavaScript call path, innermost first, not a cause or per-function timing (\"waited\": the main thread spent under half that stall on its own processor, so it was likely waiting outside JavaScript and the names may come from code that ran after the wait; \"late\": the names were read only after that stall had ended):\n1. 1 stalls, 48102 ms in all, 44 ms processor time, longest 48102 ms, first 2026-12-20T08:10:46.089Z, last 2026-12-20T08:10:46.089Z, 1 marked waited: onStreamRead (stream_base_commons:171:22)\nNative stacks of the main thread, each sampled inside a stall that had gone seconds with no JavaScript frame read, unfinished and longest first; innermost first, each name with the bytes past its start and its library (a very large number of bytes means that library ships without the function's own name, so the name is only the nearest one before it). Carry them into the brief beside the locations:\n1. never finished, began 2026-12-20T09:02:11.000Z, incident fz-91, innermost frame in 51 of 88 stacks: ??? (<unknown binary>) <- start + 6652 (dyld)\n2. 48102 ms, began 2026-12-20T08:10:46.089Z, incident fz-90, innermost frame in 89 of 89 stacks: __psynch_cvwait + 8 (libsystem_kernel.dylib) <- _pthread_cond_wait + 1024 (libsystem_pthread.dylib)\nThe longest stopped it for 48102 ms at 2026-12-20T08:10:46.089Z, 44 ms of that its own processor time; capture requested: not recorded; captured: not recorded; incident: fz-90; status: completed. The app's own source is the captain's project \"infinitary\" (repo_id b3483155). Every stack is only a captured location, not a cause: even high processor use and a capture before recovery can name short JavaScript after long native work. Treat any cause as a hypothesis until measured. Judge whether investigation is worthwhile. If it is, first judge whether a standing direction already says what to do with this app's stalls: if one says to start diagnosis, start a fix task in that project now whose first work is diagnosis, not a targeted repair, cite that direction's d: id, and show no card. If an open task already investigates these stalls, hand it this notice instead. Otherwise tell the captain once and offer that fix task on a decision card. Carry the version and build identity, each location's counts and times, the longest stall's incident and capture timing and missing evidence into its brief, without inventing unavailable facts. Before choosing a targeted repair, measure the suspected work in the affected context; require causal before/after evidence with comparable workload and instrumentation, not just a faster unrelated snapshot or a changed stack. If the evidence does not establish a cause, report it as unknown rather than substituting another hypothesis. Unless a direction already answered, file or start nothing before their choice. You hear one automatic summary per installed app version, when the app first starts on the next one; individual incidents stay in the local record.",
     },
     {
+      // INF-17439: the 6,500-location alpha INF-17426 read, cut to one listed location.
+      name: "a version with more locations than its summary lists",
+      wake: {
+        facts: {
+          kind: "freeze-recorded",
+          project: { id: "b3483155", name: "infinitary" },
+          summary: {
+            version: "0.8.20-alpha.240",
+            runs: 1,
+            runningMs: 36_000_000,
+            stalls: 9_120,
+            stallMs: 2_654_877,
+            cpuMs: 2_100_400,
+            interrupted: 0,
+            locations: [
+              {
+                frames: [{ name: "listFeed", file: "index.js", line: 52_310, column: 11 }],
+                stalls: 179,
+                stallMs: 32_220,
+                cpuMs: 31_870,
+                longestMs: 1_204,
+                firstAt: "2026-12-22T08:18:22.000Z",
+                lastAt: "2026-12-22T10:47:51.000Z",
+                waited: 0,
+                late: 0,
+              },
+            ],
+            otherLocations: {
+              locations: 6_499,
+              stalls: 8_941,
+              stallMs: 2_622_657,
+              cpuMs: 2_068_530,
+            },
+            example: {
+              incidentId: "fz-77",
+              status: "completed",
+              at: "2026-12-22T08:41:13.000Z",
+              wallMs: 1_204,
+              cpuMs: 1_188,
+              frames: [],
+            },
+          },
+        },
+      },
+      words:
+        "[fm-op] the app has started on a version after 0.8.20-alpha.240, so that version's freeze record is complete: over 1 runs of it on this computer and 600 minutes awake, the freeze recorder saw its main thread, which handles the captain's clicks and keys, stop answering 9120 times (about 15.2 a minute awake), 2654877 ms in all, 2100400 ms of that the main thread's own processor time. Version build identity: not recorded. The 1 captured locations with the most time, of 6500, most time first (the other 6499 hold 8941 stalls, 2622657 ms in all, 2068530 ms processor time, and are not kept one by one); each is one captured JavaScript call path, innermost first, not a cause or per-function timing (\"waited\": the main thread spent under half that stall on its own processor, so it was likely waiting outside JavaScript and the names may come from code that ran after the wait; \"late\": the names were read only after that stall had ended):\n1. 179 stalls, 32220 ms in all, 31870 ms processor time, longest 1204 ms, first 2026-12-22T08:18:22.000Z, last 2026-12-22T10:47:51.000Z: listFeed (index.js:52310:11)\nThe longest stopped it for 1204 ms at 2026-12-22T08:41:13.000Z, 1188 ms of that its own processor time; capture requested: not recorded; captured: not recorded; incident: fz-77; status: completed. The app's own source is the captain's project \"infinitary\" (repo_id b3483155). Every stack is only a captured location, not a cause: even high processor use and a capture before recovery can name short JavaScript after long native work. Treat any cause as a hypothesis until measured. Judge whether investigation is worthwhile. If it is, first judge whether a standing direction already says what to do with this app's stalls: if one says to start diagnosis, start a fix task in that project now whose first work is diagnosis, not a targeted repair, cite that direction's d: id, and show no card. If an open task already investigates these stalls, hand it this notice instead. Otherwise tell the captain once and offer that fix task on a decision card. Carry the version and build identity, each location's counts and times, the longest stall's incident and capture timing and missing evidence into its brief, without inventing unavailable facts. Before choosing a targeted repair, measure the suspected work in the affected context; require causal before/after evidence with comparable workload and instrumentation, not just a faster unrelated snapshot or a changed stack. If the evidence does not establish a cause, report it as unknown rather than substituting another hypothesis. Unless a direction already answered, file or start nothing before their choice. You hear one automatic summary per installed app version, when the app first starts on the next one; individual incidents stay in the local record.",
+    },
+    {
       name: "a measured stall with frames, saved before the version summary",
       wake: {
         facts: {
@@ -774,6 +822,24 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words:
         "[fm-op] task INF-204 \"Restructure the wakes file\" did not move from Kun's Mac mini to this computer: this computer has no signed-in account that serves Claude Opus 5.5. It stays on Kun's Mac mini with its work and conversation, and nothing of it moved. The captain asked for it from the task's record: tell the captain in your conversation. Say that it did not move and why, in plain words. Ask again with move_task only on the captain's word and only once what stopped it has changed; until then it fails the same way, so tell them what still stops it.",
+    },
+    // INF-16603's plan, part 3: the app asks this move itself, so nobody asked and nobody is owed an answer.
+    {
+      name: "a move the app asked because the task's heavy run waited in line",
+      wake: {
+        facts: {
+          kind: "computer-move-unfinished",
+          task: { ...TASK, key: "INF-204" },
+          from: "Kun's Mac mini",
+          to: "Kun's MacBook Pro",
+          reason: "the MacBook Pro's disk is full",
+          by: "firstmate",
+          waited: true,
+          at: 1797224457494,
+        },
+      },
+      words:
+        "[fm-op] task INF-204 \"Restructure the wakes file\" did not move from Kun's Mac mini to Kun's MacBook Pro: the MacBook Pro's disk is full. It stays on Kun's Mac mini with its work and conversation, and nothing of it moved. The app asked for it itself, because its heavy run waits in the line on Kun's Mac mini; the run keeps its place there, and the app may ask again after a quarter hour while it still waits, so nothing is owed to the captain unless they ask about it.",
     },
   ],
   // A read of the captain's panel failing for an hour (INF-6767's plan: "a card only when there is something to decide").

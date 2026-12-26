@@ -17,6 +17,7 @@ import type {
   IntegrationLook,
 } from "./binding";
 import type { InsideJobModels } from "./insideJob";
+import type { KeysReady } from "./keysReady";
 import type { IntegrationSettingsStore } from "./store";
 
 /**
@@ -93,6 +94,11 @@ export type IntegrationsServiceOptions = {
    * Settings delete covers every kept kind.
    */
   deleteOutside?: (label: string) => Promise<unknown>;
+  /**
+   * Waited for before a call, a look or an approved ask reaches its
+   * connection, and ended as the service is disposed. Absent, nothing waits.
+   */
+  keysReady?: Pick<KeysReady, "wait" | "end">;
   now?: () => number;
   /**
    * A request inside a job the captain allowed (INF-7339 piece 6,

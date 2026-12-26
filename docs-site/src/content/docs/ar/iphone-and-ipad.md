@@ -14,7 +14,6 @@ description: احصل على Infinitary لـ iPhone وiPad من App Store، ثم
 ## الحصول عليه {#getting-it}
 
 احصل على Infinitary لـ iPhone وiPad من [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-لتجربة الإصدارات الجديدة مبكرًا، [راسل help@getinfinitary.com للانضمام إلى TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 
 ## الانضمام إلى حاسوبك {#join-your-computer}
 

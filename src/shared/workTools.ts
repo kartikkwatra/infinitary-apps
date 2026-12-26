@@ -101,6 +101,8 @@ export const WORK_TOOL_REQUESTS = {
         issue: z.number().int().optional(),
         offer: z.string().optional(),
         startAs: z.enum(["reproduce", "plan"]).optional(),
+        // Strings later work finds it by (`task-markers.md`).
+        markers: z.array(z.string()).optional(),
       }),
     }),
     response: toolTextSchema,
@@ -252,6 +254,9 @@ export const WORK_TOOL_REQUESTS = {
         // A review window, in milliseconds (`review-window-reads.md`).
         since: z.number().optional(),
         until: z.number().optional(),
+        // Only tasks a marker or a marker prefix finds (`task-markers.md`).
+        marker: z.string().optional(),
+        marker_prefix: z.string().optional(),
       }),
     }),
     response: z.object({

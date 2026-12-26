@@ -10,7 +10,7 @@ import { decisionModelIdSchema, decisionsSettingsSchema, decisionsViewSchema } f
 import { decisionUseRequestSchema } from "../decisionUses";
 import { homeUpdateSchema } from "../homeUpdate";
 import { keptFilesComputersSchema, keptFilesLengthSchema, keptFilesViewSchema } from "../keptFiles";
-import { releaseNotesViewSchema, shownReleaseNoteSchema } from "../releaseTracking";
+import { releaseNotesViewSchema, shownReleaseNoteSchema, starViewSchema } from "../releaseTracking";
 import { resetScopeSchema } from "../reset";
 import { keptOutsideDataSchema, outsideDataDeletedSchema } from "../savedOutsideData";
 import {
@@ -229,6 +229,23 @@ export const upkeepChannels = {
     reach: "home",
     request: z.tuple([z.string().min(1).max(64).nullable()]),
     response: shownReleaseNoteSchema.extend({ open: z.boolean() }),
+  },
+  // The star on the project, for Settings' Community tab (docs/release-notes.md
+  // "The star ask"): reads GitHub when no answer is a day old yet, then answers.
+  "inf:star:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: starViewSchema,
+  },
+  // The person opened the project's page, from any window: main asks it, no page does.
+  "inf:star:opened": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: okSchema,
   },
   "inf:home-login:get": {
     effect: "read",

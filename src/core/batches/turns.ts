@@ -105,6 +105,11 @@ export class BatchTurns {
 
   constructor(private readonly options: BatchTurnsOptions) {}
 
+  /** Whether a turn at the project's record runs or waits now. */
+  busy(repoId: string): boolean {
+    return this.lines.has(repoId);
+  }
+
   /**
    * A turn for `work` of `kind`; answers what it answered, or why a crew write left unrun.
    * `taskId` is the task a write may put in the record: a write that can add one always names

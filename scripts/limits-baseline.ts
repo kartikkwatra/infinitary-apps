@@ -1,5 +1,11 @@
 /** Each limit that rests on a number the app made up, by file, with its way out ("none yet" when it has none). */
 export const BASELINE: Record<string, Record<string, string>> = {
+  // 64 characters holds a short name with its number, such as item:2065, and 20 keeps a task's
+  // markers a short list.
+  "src/core/tasks/taskMarkers.ts": {
+    MARKER_MAX_CHARS: "the filer is refused naming what passes and files a shorter marker",
+    MARKERS_MAX: "the filer is refused naming the count and files fewer markers",
+  },
   "src/core/accounts/credentialHealth.ts": {
     CREDENTIAL_RENEW_MAX_ATTEMPTS: "proactive renewal stops; a vendor rejection or a remedy still renews",
   },
@@ -86,7 +92,7 @@ export const BASELINE: Record<string, Record<string, string>> = {
     SECTION_DATA_MAX: "story refused in words naming 20,000; give less data or split it",
   },
   "src/shared/cardAnswers.ts": {
-    CARD_WRITTEN_MAX: "the field stops typing at 500 (maxlength); a reading is clipped",
+    CARD_WRITTEN_MAX: "a count shows from 400; past 500 the default waits and the words stay whole",
     CARD_REPLY_MAX_CHARS: "refused naming the bound; say it shorter, or paste it as a file",
   },
   "src/shared/cards.ts": {

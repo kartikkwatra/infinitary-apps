@@ -151,7 +151,11 @@ A review routes as a task of its builder's project before its own row is filed (
 A computer's own account is saved from home only once that computer's rows read the new Use on back (`DeviceSignIns.setUseOn`).
 The first mate's own account stays the captain's pick, whatever its Use on; its seat never moves by itself onto an account on Selected projects (`Flagship.sibling`).
 
-A project's page shows an Accounts row in its Project box once any account here or on a computer is limited, listing read only the enabled accounts that may serve it (`settings/ProjectAccounts.tsx`); the setting itself changes only from the account.
+A project's page shows an Accounts row,
+in its Whole project tab when it holds several repositories,
+once any account here or on a computer is limited,
+listing read only the enabled accounts that may serve it (`settings/ProjectAccounts.tsx`);
+the setting itself changes only from the account.
 The first mate changes it with the asked `account-use-on` action (`docs/helper.md`).
 `accountPolicy.test.ts`, `accountRouter.test.ts`, `accountChoice.test.ts` and `placedAccounts.useOn.test.ts` own the rule; `useOn.bounded.test.ts` checks it across every combination of a few accounts.
 

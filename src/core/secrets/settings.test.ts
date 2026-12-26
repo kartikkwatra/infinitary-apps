@@ -917,7 +917,8 @@ describe("trusted Secrets settings", () => {
     try {
       expect(f.confirms()).toBe(1);
       const count = f.cards.length;
-      expect((await review()).offeredCard).toBeNull();
+      // While a press is answered its card stays up with only Not now, so Review brings it forward.
+      expect((await review()).offeredCard).toBe(first.id);
       expect(f.cards).toHaveLength(count);
     } finally {
       confirmation.resolve(false);
@@ -1701,7 +1702,8 @@ describe("trusted Secrets settings", () => {
       [
         "an app service's use",
         {
-          locked: async (s) => expect(await s.use(use("before"))).toEqual({ state: "unavailable" }),
+          locked: async (s) =>
+            expect(await s.use(use("before"))).toEqual({ state: "unavailable", why: "locked" }),
           unlocked: async (s, w) => {
             const raised = w.f.cards.length;
             const using = s.use(use("after"));
@@ -1745,6 +1747,23 @@ describe("trusted Secrets settings", () => {
       f.custody.state = "open";
       await reader.unlocked(restarted, w);
     });
+  });
+
+  // INF-17628: a connection told "locked, or a key is no longer there" when
+  // neither was so. An app service's use says which: a secret no longer kept
+  // reads as gone, never as a lock.
+  it("says an app service's use found its secret gone, apart from a lock", async () => {
+    const f = fixture();
+    await f.settings.put(INPUT);
+    await (await f.owner()).forgetSecret(INPUT.ref);
+    expect(
+      await f.settings.use({
+        id: "after-forget",
+        reason: "Read my next planning meeting",
+        broker: "calendar",
+        input: {},
+      }),
+    ).toEqual({ state: "unavailable", why: "gone" });
   });
 
   it("leaves history until an explicit delete and makes old approval cards inert after restart", async () => {

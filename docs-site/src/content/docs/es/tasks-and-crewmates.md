@@ -84,6 +84,8 @@ El tablero muestra Esperándote arriba, y luego tres columnas: Pendientes, En co
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 
 Sus vistas también enumeran todos los pendientes, Terminadas · 7 d y el trabajo abandonado esta semana.
+**Tus peticiones** enumera cada mensaje tuyo que inició trabajo en el tablero, el más reciente primero, con las tareas que inició.
+Una tarea fusionada dice si tu app ya la tiene, y las tareas terminadas se pliegan en una línea que puedes abrir.
 Escribe una clave o un título en **Buscar una tarea** para filtrar todas las columnas, incluido el trabajo terminado más antiguo.
 Cuando tu proyecto tiene etiquetas, el tablero muestra una fila con ellas, y presionar una limita el tablero a sus tareas; consulta [Etiquetas](#tags).
 

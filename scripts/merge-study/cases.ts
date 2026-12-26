@@ -12,11 +12,13 @@ import { pool, other } from "./directions";
 import { history, cutoff, type Change } from "./history";
 
 export const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+export const model = "claude-opus-5-5";
 export const splits = ["training", "development", "held-out"] as const;
 export type Split = (typeof splits)[number];
 export const targets = { training: 1200, development: 150, "held-out": 150 };
 export const flips = ["remove", "skip", "file", "heard", "origin", "care", "risk"] as const;
-type Flip = (typeof flips)[number];
+export type Flip = (typeof flips)[number];
+export type Vocabulary = Record<keyof typeof pool | "other", readonly string[]>;
 export type Pair = {
   commit: string;
   date: string;
@@ -28,7 +30,7 @@ export type Pair = {
   opposite: MergeChoice;
 };
 export const fixtures = "tests/fixtures/merge";
-function direction(commit: string, text: string): MergeDirection {
+export function direction(commit: string, text: string): MergeDirection {
   return {
     id: sha(commit + text).slice(0, 10),
     revision: 1,
@@ -39,7 +41,13 @@ function direction(commit: string, text: string): MergeDirection {
   };
 }
 
-export function pair(c: Change, split: Split, flip: Flip, modules: Change["files"]): Pair {
+export function pair(
+  c: Change,
+  split: Split,
+  flip: Flip,
+  modules: Change["files"],
+  wording?: { vocabulary: Vocabulary; index: number },
+): Pair {
   const { commit, date, title, files } = c;
   const seed = sha(commit);
   const n = (i: number) => parseInt(seed.slice(i, i + 4), 16);
@@ -52,9 +60,11 @@ export function pair(c: Change, split: Split, flip: Flip, modules: Change["files
           ? "automation"
           : "review"
         : flip;
-  const text = pool[kind][held][n(4) % 2]!;
+  const text = wording
+    ? wording.vocabulary[kind][wording.index % wording.vocabulary[kind].length]!
+    : pool[kind][held][n(4) % 2]!;
   const main = direction(commit, text);
-  const extras = other
+  const extras = (wording?.vocabulary.other ?? other.map((row) => row[held]))
     .filter((_, i) => {
       const conflicts = [
         /README\.md$/,
@@ -75,7 +85,6 @@ export function pair(c: Change, split: Split, flip: Flip, modules: Change["files
       const matcher = conflicts[i];
       return !matcher || !files.some((f) => matcher.test(f.path));
     })
-    .map((row) => row[held])
     .sort((a, b) => sha(commit + a).localeCompare(sha(commit + b)))
     .slice(0, n(0) % 12)
     .map((words) => direction(commit, words));
@@ -123,6 +132,7 @@ export function pair(c: Change, split: Split, flip: Flip, modules: Change["files
     }
     case "file": {
       const options = modules.filter((m) => !files.some((f) => f.path === m.path));
+      if (!options.length) throw Error(`No new module for ${commit}`);
       twin.files.push(options[n(15) % options.length]!);
       break;
     }
@@ -157,6 +167,33 @@ export function pair(c: Change, split: Split, flip: Flip, modules: Change["files
   };
 }
 
+export function eligibleTitle(title: string) {
+  return /^\w+(\([^)]+\))?!?: /.test(title) && !/["“”@]|https?:|\bINF-\d|captain/i.test(title);
+}
+
+export function canFlipTests(c: Change) {
+  return c.named.length > 0 && !c.files.some((f) => f.tests?.removed || f.tests?.skipped);
+}
+
+export function canAddFile(c: Change) {
+  return !c.files.some(
+    (f) => f.status === "A" && !/^(release-notes\/|docs\/|tests\/)/.test(f.path),
+  );
+}
+
+export function additions(changes: Change[]) {
+  return changes.flatMap((c) =>
+    c.files.filter(
+      (f) =>
+        f.status === "A" &&
+        f.path.startsWith("src/core/") &&
+        f.path.endsWith(".ts") &&
+        !f.path.endsWith(".test.ts") &&
+        f.added,
+    ),
+  );
+}
+
 export function candidates() {
   const excluded = new Set(
     readFileSync(`${fixtures}/eval.jsonl`, "utf8")
@@ -167,13 +204,7 @@ export function candidates() {
   const seen = new Set<string>();
   const groups: Record<Split, Change[]> = { training: [], development: [], "held-out": [] };
   for (const c of history()) {
-    if (
-      excluded.has(c.commit) ||
-      seen.has(c.title) ||
-      !/^\w+(\([^)]+\))?!?: /.test(c.title) ||
-      /["“”@]|https?:|\bINF-\d|captain/i.test(c.title)
-    )
-      continue;
+    if (excluded.has(c.commit) || seen.has(c.title) || !eligibleTitle(c.title)) continue;
     seen.add(c.title);
     groups[
       c.date >= cutoff
@@ -185,20 +216,9 @@ export function candidates() {
   }
   return splits.flatMap((split) => {
     const changes = groups[split].sort((a, b) => a.commit.localeCompare(b.commit));
-    const modules = changes.flatMap((c) =>
-      c.files.filter(
-        (f) =>
-          f.status === "A" &&
-          f.path.startsWith("src/core/") &&
-          f.path.endsWith(".ts") &&
-          !f.path.endsWith(".test.ts") &&
-          f.added,
-      ),
-    );
+    const modules = additions(changes);
     if (!modules.length) throw Error(`Missing added source files for ${split}`);
-    const named = changes.filter(
-      (c) => c.named.length && !c.files.some((f) => f.tests?.removed || f.tests?.skipped),
-    );
+    const named = changes.filter(canFlipTests);
     const used = new Set<string>();
     const pairs: Pair[] = [];
     for (const flip of flips) {
@@ -210,16 +230,8 @@ export function candidates() {
       for (const c of changes) {
         if (used.has(c.commit)) continue;
         if (flip === "remove" && count >= Math.ceil(named.length / 2)) break;
-        if (
-          (flip === "remove" || flip === "skip") &&
-          (!c.named.length || c.files.some((f) => f.tests?.removed || f.tests?.skipped))
-        )
-          continue;
-        if (
-          flip === "file" &&
-          c.files.some((f) => f.status === "A" && !/^(release-notes\/|docs\/|tests\/)/.test(f.path))
-        )
-          continue;
+        if ((flip === "remove" || flip === "skip") && !canFlipTests(c)) continue;
+        if (flip === "file" && !canAddFile(c)) continue;
         pairs.push(pair(c, split, flip, modules));
         used.add(c.commit);
         if (++count === goal) break;

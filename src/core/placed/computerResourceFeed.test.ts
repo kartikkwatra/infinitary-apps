@@ -1,4 +1,4 @@
-import type { LoadRun } from "@shared/load";
+import type { ComputerLoadReading, LoadRun } from "@shared/load";
 import {
   type ComputerResourcesView,
   RESOURCE_DEMAND_LEASE_MS,
@@ -121,6 +121,41 @@ describe("what a task change re-sends", () => {
       vi.useRealTimers();
     }
   });
+});
+
+// INF-17679, "the app names it": the proof run found that a program stopped on
+// another Mac with no crewmate mid-turn and no screen open was never named.
+it("reads what a computer at rest kept in its load line, and starts no round of its own", async () => {
+  vi.useFakeTimers();
+  const stop = { id: "mfz3k1-1", taskId: "795ec4ec", device: "microphone", program: "recorder" };
+  let kept: ComputerLoadReading = { status: "unknown", runs: [] };
+  const sent: ComputerResourcesView[] = [];
+  const feed = new ComputerResourceFeed({
+    resources: {
+      read: () => ({ status: "unknown", reason: "missing" }),
+      refresh: async () => ({ status: "unknown", reason: "missing" }),
+      sampledAt: () => undefined,
+    },
+    computers: () => [{ computerId: "studio-mac", label: "Studio Mac" }],
+    onComputers: () => () => {},
+    onContact: () => () => {},
+    working: () => false,
+    load: () => kept,
+    refreshLoad: async () => {
+      kept = { status: "fresh", runs: [], captureStops: [{ ...stop, agoMs: 20_000 }] };
+    },
+    emit: (view) => sent.push(view),
+    now: () => Date.now(),
+  });
+  try {
+    const view = await feed.readAtRest(["studio-mac"]);
+    expect(view.computers[0]?.load?.captureStops).toEqual([{ ...stop, agoMs: 20_000 }]);
+    await vi.advanceTimersByTimeAsync(RESOURCE_REFRESH_MS * 2);
+    expect(sent).toEqual([]);
+  } finally {
+    feed.dispose();
+    vi.useRealTimers();
+  }
 });
 
 it("polls disk only while idle and returns to full sampling when work starts", async () => {

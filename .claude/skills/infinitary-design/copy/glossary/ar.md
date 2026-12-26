@@ -57,6 +57,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | call (a voice call with the first mate) | مكالمة | Feminine, plural "مكالمات"; kept apart from "استدعاء", one request an integration sends. |
 | call (one request an integration action sends) | استدعاء | Plural "استدعاءات"; "أوقف {place} الاستدعاء". |
 | Can run your first mate, Runs your first mate (a computer's switches) | يمكنه تشغيل نائب القبطان؛ يشغّل نائب القبطان | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | إلغاء النقل | The record's button while the move waits. |
 | captain | القبطان | The word a ship's crew uses; masculine default, addressed as "أيها القبطان". |
 | card | بطاقة | Feminine. |
 | Careful | متأنٍّ | Chosen over "حذر", which reads as wary rather than thorough. |
@@ -71,6 +72,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | collector (an organization's OpenTelemetry collector) | مُجمِّع | "مُجمِّع OpenTelemetry"; the product's own name "OpenTelemetry Collector" stays as written. |
 | command search | البحث في الأوامر | |
 | commit | إيداع | The usual Arabic Git term; "مودَعة" for committed and "غير مودَعة" for changes not committed, never a form of "التزام". |
+| Community (the Settings section) | المجتمع | |
 | computer | حاسوب | Plural "حواسيب"; used for every computer, a Mac included ("حاسوب Mac"), never "كمبيوتر", "جهاز Mac" or "خادم". A quote of the system's own words keeps them, such as Windows' "حماية Windows لجهاز الكمبيوتر الخاص بك". |
 | concept / finding | مفهوم / نتيجة | As the card references already say; "نتيجة" is feminine. |
 | configuration profile (Mac) | ملف تعريف التهيئة | As Settings names its source; its settings payload is "حمولة الإعدادات". |
@@ -140,6 +142,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | hold (on a task) | تعليق | "بعد رفع تعليقها" for once its hold ends. |
 | holds an override passes (named on a task's Activity) | asking first: السؤال أولًا; the open decisions: القرارات المفتوحة; the waits: انتظار العمل الآخر; the open parts: الأجزاء المفتوحة; the checks: الفحوصات; the delivery proof: إثبات التسليم; the saved story: القصة المحفوظة; the heavy-run line: طابور التشغيلات الثقيلة; the cost limit: حد التكلفة; a retired hold: تعليق لم يعد موجودًا | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | خطاف | Plural "الخطافات", as Claude Code's Arabic docs name hooks; the setting is «الخطافات». |
+| hours (a computer's, for work the app sends it on its own) | ساعات | "الساعات التي يأخذ فيها الحاسوب العمل الذي يرسله التطبيق إليه من تلقاء نفسه"; never named by the routing's own name. |
 | How to get it (an ask for a secret) | كيف تحصل عليه | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | مركز وسيط | |
 | idle (a count under Working) | خامل | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -170,6 +173,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | managed settings (Claude Code's) | الإعدادات المُدارة | "ملف الإعدادات المُدارة" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | ملف التعريف | |
 | mark (a place marked on a picture or a page) | علامة | Numbered: "العلامة {mark}"; plural "علامات". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | علامة | An agent-chosen string a task carries so later work finds it; feminine, plural «علامات». Distinct from وسم, a project's tag. |
 | matcher (a Claude Code hook's) | مُطابِق | Claude Code's matcher field; masculine. |
 | maximize (a card) | تكبير | "تكبير البطاقة"; a maximized card is "بطاقة مكبّرة". |
 | MCP service (one turned on in a Google Cloud project) | خدمة MCP | Plural "خدمات MCP"; "خدمة MCP الخاصة بـ Gmail", off is "معطّلة", turn on is "فعّل". |
@@ -184,6 +188,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | model | نموذج | Plural "نماذج"; "نموذج أقوى" for a stronger model. |
 | Models board | جدول النماذج | Not "لوحة", which names a panel. |
 | mount (a FUSE file system's, on Linux) | نقطة ربط | Plural "نقاط الربط"; FUSE's limit is "حدّه من نقاط الربط". |
+| Move to a computer (the button on a task's record) | النقل إلى حاسوب | Opens the picker beside النقل إلى; its confirm button is نقل. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | النقل بدونه | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | ليس الآن | |
 | note (a comment pointed at part of a card) | ملاحظة | The queued comment, "إرسال ملاحظتين"; the same word as feedback in the singular, so the sentence names which. |
@@ -193,6 +198,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | عند الطلب / صعبة / عادية / بسيطة, الصعوبة | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | هذه المرة فقط | Gives the secret to one run. |
 | out of reach | خارج المتناول | Chosen over "غير متصل", which is the "offline" the vocabulary avoids. |
+| Override (a merge card's state where your words pass a hold) | استثناء | An exception your words make to a hold, not a reversal of it. |
 | Overruled (the Wrapped number) | خالفت التوصية | |
 | panel | لوحة | Plural "لوحات"; "لوحة المفاتيح" stays the keyboard. |
 | part (of a task) | جزء | Plural "أجزاء"; the task that holds them is "المهمة الحاوية". |
@@ -272,6 +278,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | standing direction | توجيه دائم | Plural "توجيهات دائمة". |
 | standing reply (your words kept on a task, which pass its holds) | الرد القائم | |
 | start | بدء | "بدأت" in the feed. |
+| Start now (a task's or a card's button) | ابدأ الآن | As the card and the batches panel say it; the Now panel's board says "البدء الآن". |
 | starter | عبارة بدء | The ready sentence the person presses to begin. |
 | Startup disk | قرص بدء التشغيل | The system volume, not a user-chosen disk name. |
 | Steer (button) | إرشاد | توجيه is a knowledge direction. |
@@ -296,6 +303,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | this computer | هذا الحاسوب | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | هذا الهاتف; جهاز iPad هذا | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's replies) | السلسلة | |
+| time zone | المنطقة الزمنية | As Settings → Automation names it; "بتوقيت {zone}" for times in a zone. |
 | token (a Discord bot's) | رمز الوصول | «رمز وصول البوت», matching the custom API's word; Discord's Reset Token button stays English. |
 | token (a sign-in token a command prints) | رمز الوصول | Only in the custom API form ("أمر رمز الوصول"), kept apart from "رموز" for counted model tokens. |
 | token, credential (never said) | تسجيل الدخول | "رموز" appears only for counted model tokens in Usage. |
@@ -319,5 +327,6 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | worktree (never said) | نسخة العمل | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | موافقة | Pairs with the سماح button; «بانتظار موافقة على» for Waiting for a yes on, «إنهاء كل موافقة» for End every yes. |
+| Your asks (the task board view of your messages that started work) | طلباتك | |
 | your plan's allowance | رصيد باقتك | "الرصيد" alone on short labels such as "إعادة التحقق من الرصيد". |
 | your project | مشروعك | |

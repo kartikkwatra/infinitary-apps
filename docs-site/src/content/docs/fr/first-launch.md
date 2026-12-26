@@ -43,11 +43,11 @@ Sur un ordinateur que gère votre organisation, le premier lancement peut propos
 Si votre organisation a désactivé l’accès à distance, **Cet ordinateur** est le seul choix.
 En dessous, à la place de la ligne sur le déplacement de votre second plus tard, la ligne de votre organisation indique :
 
-> Défini par votre organisation · Connexions depuis d’autres appareils: Désactivées.
+> Défini par votre organisation · Connexions depuis d’autres appareils : Désactivées.
 > Seules la fenêtre et la ligne de commande de cet ordinateur atteignent votre second.
 
-<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="Le premier lancement sur un ordinateur géré : le second, ses mots de bienvenue et la question de l’endroit où il doit vivre, au-dessus d’un seul choix, Cet ordinateur, avec en dessous la ligne Défini par votre organisation · Connexions depuis d’autres appareils: Désactivées." width="924" height="497" />
-<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="Le premier lancement sur un ordinateur géré : le second, ses mots de bienvenue et la question de l’endroit où il doit vivre, au-dessus d’un seul choix, Cet ordinateur, avec en dessous la ligne Défini par votre organisation · Connexions depuis d’autres appareils: Désactivées." width="924" height="497" />
+<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="Le premier lancement sur un ordinateur géré : le second, ses mots de bienvenue et la question de l’endroit où il doit vivre, au-dessus d’un seul choix, Cet ordinateur, avec en dessous la ligne Défini par votre organisation · Connexions depuis d’autres appareils : Désactivées." width="924" height="497" />
+<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="Le premier lancement sur un ordinateur géré : le second, ses mots de bienvenue et la question de l’endroit où il doit vivre, au-dessus d’un seul choix, Cet ordinateur, avec en dessous la ligne Défini par votre organisation · Connexions depuis d’autres appareils : Désactivées." width="924" height="497" />
 
 Si votre organisation n’autorise que certains types de connexion, le premier lancement propose les choix que ces types permettent.
 **Cet ordinateur** est toujours proposé.

@@ -1,5 +1,10 @@
 import { statSync } from "node:fs";
-import { speaksChangePresentations, speaksKnowledge, speaksSeed } from "@shared/contractFeatures";
+import {
+  speaksChangePresentations,
+  speaksKnowledge,
+  speaksSeed,
+  takesWork,
+} from "@shared/contractFeatures";
 import { COMPUTER, PLACE_SAID } from "@shared/deviceNames";
 import { type ComputerReach, type ListedDevice, ownPlaceWord } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
@@ -42,6 +47,7 @@ import type { TaskRecord, TaskRetentionFields } from "../storage/taskRecords";
 import { type KeptJobs, keptJobsAt } from "../tasks/keptJobs";
 import { TaskService } from "../tasks/taskService";
 import type { LandingCheck } from "../workspace/landingRehearsal";
+import type { ApprovedVersion } from "../workspace/stackedBase";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import {
   type AnsweredWait,
@@ -160,6 +166,8 @@ export type PlacedSessionsOptions = {
   deviceView?: (deviceId: string) => ListedDevice | undefined;
   /** The computers that run work on the list, by device id; absent, none. */
   computers?: () => readonly string[];
+  /** Whether `computers` leaves out only what is off the list (`DevicePairing.knowsComputers`); absent, it does. */
+  knowsComputers?: () => boolean;
   /** How the home's words place a paired computer (`devicePlace`); absent, by its name alone. */
   devicePlace?: (deviceId: string) => ReturnType<typeof signInPlace>;
   projectName: (repoId: string) => string | undefined;
@@ -332,6 +340,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       devices: options.devices,
       now: () => this.options.now(),
       computers: () => this.computers(),
+      knowsComputers: () => this.options.knowsComputers?.() ?? true,
       nameOf: (deviceId) => this.nameOf(deviceId),
       takesOutsideFiles: (deviceId) => this.takesOutsideFiles(deviceId),
       listsChange: (deviceId, change) => this.listsChange(deviceId, change),
@@ -465,8 +474,14 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     return listsChange(this.options.devices.version(machine)?.changes, change);
   }
 
+  /**
+   * True while the computer is out of reach: its version is unknown then, and the message waits
+   * on the lane until it is back, where a computer behind the home's major takes no turn before
+   * its update (`ComputerBehindError`). Refusing then named an update nothing needed (INF-17850).
+   */
   takesResponses(machine: string): boolean {
-    return this.options.devices.takesCurrentWork(machine);
+    const version = this.options.devices.version(machine);
+    return version ? takesWork(version.contract) : true;
   }
 
   takesSharedCards(machine: string): boolean {
@@ -654,7 +669,7 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     batchBases?: readonly string[],
     freshReading?: boolean,
     since?: string,
-    countFrom?: readonly string[],
+    countFrom?: readonly ApprovedVersion[],
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">> {
     return this.copies.revision(
       machine,
@@ -667,6 +682,10 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
       undefined,
       countFrom,
     );
+  }
+
+  findsReplays(machine: string): boolean {
+    return this.copies.findsReplays(machine);
   }
 
   install(machine: string, taskId: string): Promise<DependencyInstall> {
@@ -1347,8 +1366,9 @@ export class PlacedSessions implements PlacedWork, CrewMachines {
     record: TaskRecord,
     due: OutsideDue,
     files: readonly string[] = [],
+    filesOnly = false,
   ): Promise<PlacedOutsideVisit> {
-    return deleteOutside(this.outsideReach, record, due, files);
+    return deleteOutside(this.outsideReach, record, due, files, filesOnly);
   }
 
   /**

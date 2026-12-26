@@ -531,8 +531,8 @@ export class PersonalExtensions {
     return this.buildTools.lint(id);
   }
 
-  capture(id: string, taskId: string): Promise<PanelCaptureResult> {
-    return this.buildTools.capture(id, taskId);
+  capture(id: string, taskId: string, signal?: AbortSignal): Promise<PanelCaptureResult> {
+    return this.buildTools.capture(id, taskId, signal);
   }
 
   place(taskId: string, id?: string): Promise<PanelPlaceResult> {

@@ -2,8 +2,10 @@ import type { LoadDemand, LoadEnding } from "@shared/load";
 import { loadDemandSchema } from "@shared/load";
 import { z } from "zod";
 import { hostPlatform } from "../platform";
+import { appGroupsOf, type GroupOwners, NOT_SIGNALLED, neverATasks } from "./groupOwners";
 import type { ProcessReading } from "./processResources";
 import { readReceiptProcess } from "./processResources";
+import { isWindowsBirth } from "./windowsProcesses";
 
 export const heldSchema = z.object({
   id: z.string().uuid(),
@@ -28,8 +30,26 @@ export const heldSchema = z.object({
    * its group may outlive the app, and an app restart that ends it keeps no place for the run.
    */
   over: z.literal(true).optional(),
+  /**
+   * The process table showed its group to be its task's when it joined (`taskOfProgram`).
+   * Saved, since after a restart nothing the app keeps leads to a group that lived through it.
+   */
+  owned: z.literal(true).optional(),
 });
 export type Held = z.infer<typeof heldSchema>;
+
+/**
+ * Whether a hold's group was shown to be its task's: as it joined, or, for one an app before
+ * `owned` saved, by a launch its own wrapper sent. A Windows launch is no such proof: the line
+ * takes it from the process table (`tableLaunch`), whoever's program the hold names. Without
+ * `owners` nothing is judged. A hold not shown so keeps its reservation, but the app never
+ * signals its group, not even to ask whether it exists, sends a quiet-run notice about it, or
+ * counts its programs as the task's.
+ */
+export function shownTheTasks(held: Held, owners: GroupOwners | undefined): boolean {
+  if (!owners || held.owned) return true;
+  return held.launch !== undefined && !isWindowsBirth(held.launch.started);
+}
 
 // i18n-exempt: refusals the crewmate's command reads, served to a model in English
 export const CANCELLED_GONE = {
@@ -125,7 +145,9 @@ export type LoadRunHost = {
   commit: (next: Held[], why?: string, keep?: boolean, ending?: LoadEnding) => void;
   processes: () => Promise<ProcessReading[] | null>;
   rowsFor: (pid: number) => Promise<ProcessReading[] | null>;
-  groupExists: (group: number) => boolean;
+  /** Whether the hold's group still exists, as far as the line may ask (`LoadLine.groupLives`). */
+  groupLives: (held: Held) => boolean;
+  owners: GroupOwners | undefined;
   stopGroup: () => (group: number, signal: "SIGTERM" | "SIGKILL") => void;
   /** Holds their task is cancelling, each with whether its program still ran when the cancel read the table. */
   cancelling: Map<string, boolean>;
@@ -147,7 +169,8 @@ export class LoadRunCalls {
    * a termination signal, then a kill if it is still there after
    * `CANCEL_GRACE_MS`, and it leaves the line keeping no place. A hold of
    * another task reads exactly as one that does not exist, so a task learns
-   * nothing about other tasks' runs and can never stop one.
+   * nothing about other tasks' runs and can never stop one. A group not shown
+   * to be the task's takes no signal, and the hold stays as it was.
    */
   async cancel(taskId: string, hold: string): Promise<LoadCancel> {
     this.host.check();
@@ -165,14 +188,18 @@ export class LoadRunCalls {
       throw new Error(
         "This computer's process list could not be read, so the run's group could not be checked; nothing was stopped. Try again.",
       );
-    const exists = this.host.groupExists;
+    if (
+      neverATasks(held.pid, appGroupsOf(rows, this.host.owners)) ||
+      !shownTheTasks(held, this.host.owners)
+    )
+      throw new Error(NOT_SIGNALLED);
     const leader = rows.find((row) => row.pid === held.pid);
     const members = rows.filter((row) => row.group === held.pid);
     // The leader's birth is the group's identity: a reused number is another program's.
     // A group of exited processes alone has already ended (`noneLiving`, #1139).
     const same =
       !(members.length && members.every((row) => row.exited === true)) &&
-      (leader ? leader.started === held.started : members.length > 0 || exists(held.pid));
+      (leader ? leader.started === held.started : members.length > 0 || this.host.groupLives(held));
     const current = find();
     if (!current) throw new Error(`The run ${hold} has already ended; nothing was stopped.`);
     const state = current.state;
@@ -201,11 +228,11 @@ export class LoadRunCalls {
         if (await this.sent(stop, held.pid, "SIGTERM")) {
           signal = "TERM";
           if (
-            !(await this.ended(held.pid, CANCEL_GRACE_MS)) &&
+            !(await this.ended(held, CANCEL_GRACE_MS)) &&
             (await this.sent(stop, held.pid, "SIGKILL"))
           ) {
             signal = "KILL";
-            if (!(await this.ended(held.pid, CANCEL_KILL_MS)))
+            if (!(await this.ended(held, CANCEL_KILL_MS)))
               // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
               throw new Error(
                 `The run ${hold} took a kill signal and its group has not ended yet; run infinitary-load-axi again to see whether it left the line.`,
@@ -243,7 +270,7 @@ export class LoadRunCalls {
       .held()
       .find((held) => held.taskId === taskId && held.state === "running" && asked(held.caller));
     if (held) {
-      const gone = await this.ended(held.pid, PEAK_WAIT_MS);
+      const gone = await this.ended(held, PEAK_WAIT_MS);
       this.host.check();
       if (gone && this.host.held().some((each) => each.id === held.id))
         this.host.commit(this.host.held().filter((each) => each.id !== held.id));
@@ -293,11 +320,10 @@ export class LoadRunCalls {
    * Whether the run's group has ended within `ms`, looking every `CANCEL_POLL_MS`,
    * then once in a fresh process table, which may list it with no living process (`noneLiving`).
    */
-  private async ended(group: number, ms: number): Promise<boolean> {
-    const exists = this.host.groupExists;
+  private async ended(held: Held, ms: number): Promise<boolean> {
     const until = Date.now() + ms;
-    while (exists(group)) {
-      if (Date.now() >= until) return this.noneLiving(group);
+    while (this.host.groupLives(held)) {
+      if (Date.now() >= until) return this.noneLiving(held.pid);
       await new Promise((resolve) => setTimeout(resolve, CANCEL_POLL_MS));
     }
     return true;

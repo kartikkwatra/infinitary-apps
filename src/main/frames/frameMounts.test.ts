@@ -6,7 +6,7 @@ import {
   FRAME_PRIVATE_ATTRIBUTE,
 } from "@shared/plugins/bridge";
 import { FRAME_CSP, frameCsp } from "@shared/plugins/containment";
-import type { DocumentMountRequest } from "@shared/plugins/frameDocument";
+import { compareWordsAttribute, type DocumentMountRequest } from "@shared/plugins/frameDocument";
 import { FRAME_BRIDGE_SCRIPT, FRAME_BRIDGE_SHA256 } from "@shared/plugins/frameScript";
 import { CLASSIC_WEBRTC_GUARD, MODULE_WEBRTC_GUARD } from "@shared/plugins/frameWebRtc";
 import { describe, expect, it } from "vitest";
@@ -71,7 +71,7 @@ describe("FrameMountRegistry", () => {
     expect(body.indexOf("<main data-probe>")).toBeGreaterThan(bridgeAt);
     // A page is born hiding personal details, as hiding is on from the start (docs/private-details.md).
     expect(served?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     expect(served?.body).toContain("<title>Probe</title>");
     // The document's own meta carries the same policy as the header will.
@@ -133,6 +133,31 @@ describe("FrameMountRegistry", () => {
     expect(served?.csp).not.toContain(scriptHash(`${CLASSIC_WEBRTC_GUARD}${script}`));
   });
 
+  it("serves and pins a template script with LF endings, whatever endings it was bundled with", () => {
+    // #1539: a Windows build bundled the task record's script with CRLF endings, and the pin of those bytes was not
+    // the hash Chromium takes of the parsed text, so Activity, Cards and More drew empty.
+    // Formal verification (bounded check): every mix of LF, CRLF and CR across up to 4 line breaks, with and
+    // without a leading directive.
+    const mixes: string[][] = [[]];
+    for (const mix of mixes) {
+      if (mix.length < 4) mixes.push(...["\n", "\r\n", "\r"].map((ending) => [...mix, ending]));
+    }
+    expect(mixes).toHaveLength(1 + 3 + 9 + 27 + 81);
+    for (const directive of ["", '"use strict";']) {
+      for (const mix of mixes) {
+        const lines = (endings: string[]) =>
+          endings.map((ending, at) => `window.__line${at} = ${at};${ending}`).join("");
+        const script = `${directive}${lines(mix)}window.__last = 1;`;
+        const parsed = `${directive}${CLASSIC_WEBRTC_GUARD}${lines(mix.map(() => "\n"))}window.__last = 1;`;
+        const mounts = new FrameMountRegistry({ newId: () => "template-lines" });
+        mounts.mount(request(script));
+        const served = mounts.document("template-lines");
+        expect(served?.csp, JSON.stringify(script)).toBe(frameCsp([scriptHash(parsed)]));
+        expect(served?.body, JSON.stringify(script)).toContain(`<script>${parsed}</script>`);
+      }
+    }
+  });
+
   it("mounts a card body containing closing-body text, its script guarded", () => {
     const mounts = new FrameMountRegistry({ newId: () => "closing-body" });
     const html = '<p role="status">mounted</p><script>const sample = "</body>";</script>';
@@ -176,7 +201,7 @@ describe("FrameMountRegistry", () => {
     expect(mounts.cardDocument("c1")?.body).toContain(`<script>${guarded}</script>`);
     // Its page is born held: its own script waits until the card is shown (FI3-871).
     expect(mounts.cardDocument("c1")?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     // The bridge is the only script the host adds.
     expect(mounts.cardDocument("c1")?.body.match(/<script>/g)).toHaveLength(2);

@@ -68,3 +68,52 @@ export class StaleStay extends Error {
     this.name = "StaleStay";
   }
 }
+
+/**
+ * Where a task's stay stands (docs/helper/stay-holder.md), written by
+ * its home alone beside its number:
+ *
+ * - `open`: the stay accepts work;
+ * - `ending`: a move, a close or a discard has taken it (`StayTaker`), and
+ *   every other actor waits behind it or is refused at its door;
+ * - `ended`: its task closed; only the close's own working copy orders, which
+ *   save its work home and remove the copy, still go.
+ *
+ * A move gives back a new open stay at its commit, or the same one when it
+ * ends without crossing; a close or a discard ends it.
+ */
+export type StayState = "open" | "ending" | "ended";
+
+/** What took a stay that is `ending`. */
+export type StayTaker = "move" | "close" | "discard";
+
+/** A task's stay as its home holds it: its number, its state and what took it. */
+export type StayHold = { stay: number; state: StayState; taker?: StayTaker };
+
+/**
+ * A move's one ending, written by the step that ends it
+ * (docs/helper/move-ending.md): `landed` at its commit, `stayed` with why when
+ * it ended before its work crossed, `called-off` when its cancel counted.
+ * `move` names the ending once: the move's `at` (`ComputerMove.at`), or its
+ * cancel's when the line it leaves confirmed the cancel (`MoveCancel.at`), so
+ * a second ending of the same move is never written. The crewmate's notice,
+ * the first mate's wake and the line's places read it.
+ */
+export type MoveEnding = {
+  move: number;
+  outcome: "landed" | "stayed" | "called-off";
+  /** The computer it left or was to leave, by its device id (`this-mac` for the home's own). */
+  from: string;
+  /** The computer it moved to or was to move to. */
+  to: string;
+  /** Why it stayed: the refusal or failure, in the words its timeline gives. */
+  reason?: string;
+  /** Who asked for the move; a cancel a line confirmed names none. */
+  by?: "captain" | "firstmate";
+  /** A move the hours in a direction asked for (`ComputerMove.hours`). */
+  hours?: true;
+  /** A move the app asked because a heavy run waited in its line (`ComputerMove.waited`). */
+  waited?: true;
+  /** The card the move was asked from, when one was. */
+  card?: string;
+};

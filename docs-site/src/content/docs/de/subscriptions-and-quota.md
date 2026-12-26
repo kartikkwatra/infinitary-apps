@@ -218,7 +218,7 @@ Eine ältere Version von Infinitary oder ein anderer Computer, der noch nicht ak
 
 ## Entscheidungsmodelle {#decision-models}
 
-Unter Einstellungen → **Intelligenz** → **Modelle** → **Entscheidungen** wählst du das Modell, das die Entscheidungsfragen von Infinitary beantwortet, etwa welche Art von Arbeit eine Aufgabe ist.
+Unter Einstellungen → **Intelligenz** → **Entscheidungen** wählst du das Modell, das die Entscheidungsfragen von Infinitary beantwortet, etwa welche Art von Arbeit eine Aufgabe ist.
 Dort steht jede Wahl offen in der Liste: **Automatisch**, dein günstigstes eingeordnetes Modell; **Ein bestimmtes Modell** aus deinen eingeordneten Modellen; **Jev** von TypeSafe und **Gemini Decision 1** von Google, jeweils mit deinem eigenen Schlüssel; und die Entscheidungsmodelle von **OpenRouter** und **OpenCode Go**, mit der Zahl, die jeder anbietet.
 Eine Wahl, die du noch nicht nutzen kannst, sagt, was ihr fehlt, etwa ein Schlüssel oder eine Anmeldung, und ihr Button startet diesen Schritt.
 Wenn deine gespeicherte Wahl noch nicht antworten kann, sagt das die Zeile oben in der Gruppe, und welches Modell bis dahin antwortet.
@@ -358,7 +358,7 @@ Siehe [Deine anderen Computer](/de/your-other-computers/).
 ## Nutzung {#usage}
 
 Einstellungen → **Nutzung** zeigt, wie viel dein erster Offizier und deine Crew über alle Projekte hinweg genutzt haben.
-Die Nutzung öffnet sich in **Geschätzt $**; unter **Nutzung anzeigen als** kannst du zu **Tokens** wechseln.
+Die Nutzung öffnet sich in **Geschätzt $**; die Schaltflächen neben **Wrapped** wechseln zu **Tokens**.
 Wähl einen **Zeitraum** und die Art der **Arbeit**, die gezählt werden soll.
 Geschätzte Dollar sind ein Richtwert für den Wert, keine Rechnung.
 
@@ -427,7 +427,7 @@ Tab erreicht jeden Schalter, und die Leertaste schaltet ihn ein oder aus.
 Wenn eine Unterhaltung lang wird, fassen dein erster Offizier und deine Crew sie zusammen und machen mit der Zusammenfassung weiter, damit jede Nachricht weniger kostet und weiter in das Modell passt.
 Unter **Intelligenz** legt **Lange Unterhaltungen zusammenfassen bei** fest, wann das passiert.
 
-- **Automatisch** fasst bei 300.000 Tokens zusammen, oder früher, wo ein Modell schon ab einem niedrigeren Punkt mehr berechnet.
+- **Automatisch** fasst die Unterhaltung eines Crewmitglieds bei 300.000 Tokens zusammen, die deines ersten Offiziers bei einer großen Crew später, höchstens bei 500.000. Beides geschieht früher, wo ein Modell schon ab einem niedrigeren Punkt mehr berechnet.
 - **150.000 Tokens**, **200.000 Tokens**, **300.000 Tokens** oder **500.000 Tokens** fasst bei dieser Zahl zusammen, oder an der eigenen Grenze des Modells, wenn sie kleiner ist.
 - **Grenze des jeweiligen Modells** fasst erst nahe der eigenen Grenze jedes Modells zusammen, die bei einer Million Tokens liegen kann.
 

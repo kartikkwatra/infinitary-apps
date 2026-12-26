@@ -309,3 +309,15 @@ export const requiredActionStatusSchema = z.object({
   wayBack: stepWayBackSchema.optional(),
 });
 export type RequiredActionStatus = z.infer<typeof requiredActionStatusSchema>;
+
+/**
+ * Whether an open step asks the captain now: its card is up (ready), or they
+ * put it off (deferred). A step still held on its waits (blocked) asks
+ * nothing until its card comes up by itself, so Tasks lists it under Queued,
+ * never Waiting on you (docs/required-actions.md, "A step's waits"). Every
+ * reader of "waiting on you" asks this, the phones' generated group table
+ * included, which reads blocked as its one held state.
+ */
+export function stepAsksCaptain(step: Pick<RequiredActionStatus, "state">): boolean {
+  return step.state !== "blocked";
+}

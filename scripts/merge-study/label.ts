@@ -8,16 +8,16 @@ import {
   READING_QUESTION_VERSION,
   readMergeQuestion,
   type MergeChoice,
+  type MergeDirection,
+  type MergeFacts,
 } from "@core/decisions/mergeQuestion";
 import { defaultClaudeConfigDir } from "@core/claude/claudeQuota";
 import { createClaudeSessionFactory } from "@core/claude/session";
 import { DEFAULT_DECISIONS } from "@shared/decisions";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { ownClaudeClientScratch } from "../claudeClientScratch";
-import { majority, sha, splits, targets, type Pair } from "./cases";
+import { majority, model, sha, splits, targets, type Pair } from "./cases";
 
-const model = "claude-opus-5-5";
-const cap = 25_000_000;
 // Charge a full allowance for a lost call, including a crash between dispatch and settlement.
 const reserve = 32_000;
 type Entry = {
@@ -26,8 +26,9 @@ type Entry = {
   key?: string;
   vote?: MergeChoice | null;
 };
-export const keyOf = (p: Pair) =>
-  sha(JSON.stringify([model, MERGE_QUESTION_VERSION, READING_QUESTION_VERSION, p.base]));
+export const voteKey = (input: MergeFacts) =>
+  sha(JSON.stringify([model, MERGE_QUESTION_VERSION, READING_QUESTION_VERSION, input]));
+export const keyOf = (p: Pair) => voteKey(p.base);
 
 export function journal(dir: string) {
   const file = join(dir, "votes.jsonl");
@@ -48,10 +49,20 @@ export function journal(dir: string) {
   return { votes, kept, append, spent: () => spent };
 }
 
-export async function label(dir: string, pairs: Pair[]) {
+type Teacher = ReturnType<typeof journal> & {
+  read: (directions: MergeDirection[]) => Promise<void>;
+  vote: (input: MergeFacts) => Promise<(MergeChoice | null)[]>;
+};
+
+export async function withTeacher(
+  dir: string,
+  cap: number,
+  run: (teacher: Teacher) => Promise<void>,
+) {
   if (MERGE_QUESTION_VERSION !== "merge14" || READING_QUESTION_VERSION !== "reading11")
     throw Error("Question changed since qualification");
-  const { votes, kept, append, spent } = journal(dir);
+  const book = journal(dir);
+  const { votes, kept, append, spent } = book;
   const home = mkdtempSync(join(dir, "adapter-"));
   ownClaudeClientScratch();
   try {
@@ -89,6 +100,9 @@ export async function label(dir: string, pairs: Pair[]) {
             0,
           );
           if (tokens > 0) append({ tokens: tokens - reserve });
+          // A timed-out merge has no answer to count. Keep its full reservation and let
+          // selection discard the group rather than treating a timeout as a vote.
+          if (!tokens && run.answers.merge?.reason === "timeout") return run;
           if (tokens > reserve || !tokens) {
             const reasons = Object.values(run.answers).map((a) => a.reason ?? a.outcome);
             console.error(`Usage check failed (${tokens} input tokens): ${reasons.join(", ")}`);
@@ -112,18 +126,48 @@ export async function label(dir: string, pairs: Pair[]) {
       recordMergeReadingTold: () => {},
     });
 
-    for (const d of new Map(
-      pairs.flatMap((p) => p.base.directions.map((d) => [wordsSha(d), d] as const)),
-    ).values()) {
-      const read = await readers.read(
-        [d],
-        AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS),
-        "study-reading",
-      );
-      if (!read[d.id] || read[d.id] === "unsure" || stopped)
-        throw Error(`Incomplete reading: ${d.id}`);
-      console.log(JSON.stringify({ id: d.id, reading: read[d.id], tokens: spent() }));
-    }
+    await run({
+      ...book,
+      async read(directions) {
+        const unclear: string[] = [];
+        for (const d of new Map(directions.map((d) => [wordsSha(d), d])).values()) {
+          const read = await readers.read(
+            [d],
+            AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS),
+            "study-reading",
+          );
+          if (!read[d.id] || stopped) throw Error(`Incomplete reading: ${d.id}`);
+          if (read[d.id] === "unsure") unclear.push(d.id);
+          console.log(JSON.stringify({ id: d.id, reading: read[d.id], tokens: spent() }));
+        }
+        if (unclear.length) throw Error(`Unclear readings: ${unclear.join(", ")}`);
+      },
+      async vote(input) {
+        const key = voteKey(input);
+        const count = votes.get(key)?.length ?? 0;
+        if (stopped) throw Error("Stopped before next vote");
+        const result = await readMergeQuestion(
+          decisions,
+          readers,
+          `study-${key.slice(0, 12)}-${count}`,
+          input,
+          AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS),
+        );
+        if (stopped) throw Error("Budget or usage check stopped the adapter");
+        if (result.outcome === "answered" && result.model !== `${CLAUDE_PROVIDER_ID}/${model}`)
+          throw Error("Unexpected vote source");
+        append({ tokens: 0, key, vote: result.outcome === "answered" ? result.choice : null });
+        return votes.get(key)!;
+      },
+    });
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+}
+
+export async function label(dir: string, pairs: Pair[]) {
+  await withTeacher(dir, 25_000_000, async ({ read, vote, votes, spent, kept }) => {
+    await read(pairs.flatMap((p) => p.base.directions));
     for (const split of splits) {
       const group = pairs.filter((p) => p.split === split);
       let accepted = 0;
@@ -135,21 +179,7 @@ export async function label(dir: string, pairs: Pair[]) {
             const key = keyOf(p);
             let answers = votes.get(key) ?? [];
             while (answers.length < 3 && !majority(answers)) {
-              if (stopped) throw Error("Stopped before next vote");
-              const result = await readMergeQuestion(
-                decisions,
-                readers,
-                `study-${key.slice(0, 12)}-${answers.length}`,
-                p.base,
-                AbortSignal.timeout(MERGE_DECISION_DEADLINE_MS),
-              );
-              if (stopped) throw Error("Budget or usage check stopped the adapter");
-              append({
-                tokens: 0,
-                key,
-                vote: result.outcome === "answered" ? result.choice : null,
-              });
-              answers = votes.get(key)!;
+              answers = await vote(p.base);
             }
             // A disagreement with the authored condition leaves the one-fact contrast unresolved.
             if (majority(answers) === p.expected) accepted++;
@@ -161,7 +191,5 @@ export async function label(dir: string, pairs: Pair[]) {
 
       if (accepted < targets[split]) throw Error(`Not enough resolved pairs for ${split}`);
     }
-  } finally {
-    rmSync(home, { recursive: true, force: true });
-  }
+  });
 }

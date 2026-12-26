@@ -1,6 +1,8 @@
 import type { WorkShape } from "@shared/routingPolicy";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
+import { readsRowsOf } from "../../../tests/helpers/statementPlans";
+import { selectTasks } from "../storage/taskSelection";
 import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "../storage/usageStore";
 import { seedTask } from "./seedTask";
 import { queryTasksAsync, type TaskQueryResult } from "./taskQuery";
@@ -382,6 +384,48 @@ describe("a review window's token use", () => {
         ["t3", 1003, 0.25],
         ["t1", 1001, 0.25],
       ]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+// INF-17287: a window's selection and totals read every task row it touched, 82 MB of a real record in
+// scattered pages, so with none of them cached they took up to 8.1 s of the record process's 10 s.
+describe("what a review window reads of each task it holds", () => {
+  it("comes from the covering indexes, never from the tasks' own rows", () => {
+    const { db, tasks, usage, at } = world();
+    try {
+      at(SINCE + HOUR);
+      const { id, projectId } = seedTask(tasks, {
+        id: "nightly-audit",
+        title: "Review the nightly audit",
+        repoId: "infinitary",
+        status: "idle",
+      });
+      usage.record({
+        taskId: id,
+        model: { provider: "anthropic", id: "claude-opus-5-6" },
+        at: SINCE + HOUR,
+        usage: { input: 1_000, cost: 0.25, costSource: "listed-prices" },
+      });
+      const seen = new Set<string>();
+      const prepare = db.prepare;
+      db.prepare = ((sql: string) => {
+        seen.add(sql);
+        return prepare.call(db, sql);
+      }) as typeof db.prepare;
+      const window = { since: SINCE, until: UNTIL };
+      for (const project of [{}, { projectId }])
+        expect(selectTasks(db, { ...window, ...project, limit: 30, skip: 0 }).ids).toEqual([id]);
+      expect(usage.windowUsage({ ...window, taskIds: [id], totals: true }).totals).toMatchObject({
+        by_project: [{ project: "INF", input: 1_000 }],
+      });
+      db.prepare = prepare;
+      const ofTasks = [...seen].filter((sql) => /\b(tasks|task_records)\b/.test(sql));
+      // The two selections, then each task's project and its program's parent.
+      expect(ofTasks).toHaveLength(4);
+      expect(ofTasks.filter((sql) => readsRowsOf(db, "tasks", sql))).toEqual([]);
     } finally {
       db.close();
     }

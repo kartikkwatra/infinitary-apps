@@ -11,6 +11,7 @@ import { resolvedWorkBranch } from "@shared/workingBranch";
 import { gitFailure } from "../workspace/git";
 import { KeptAncestry } from "../workspace/projectTags";
 import type { BatchesOptions } from "./batches";
+import { recordedVersions } from "./branchVersions";
 import {
   combine as combineChanges,
   deleteRef,
@@ -110,6 +111,7 @@ export type PracticeOwner = {
     | "mergedBase"
     | "now"
     | "readApprovals"
+    | "approvalsRead"
     | "rebuild"
     | "taskNote"
     | "unmergedBase"
@@ -277,6 +279,9 @@ export class BatchPractice {
     const parent = entries.find((c) => c.taskId === parentId && c.head === parentHead);
     if (!parent) return "wait";
     if (!this.host.options.stackReplay(repo, child, parent)) return "recover";
+    // From here an answer reads the line's approvals all at once. This caller cannot wait for a
+    // start's read ahead of them, and asks again at its next look.
+    if (this.host.options.approvalsRead?.()) return "wait";
     if (
       !record.open?.stale &&
       record.open?.members.some(
@@ -438,6 +443,7 @@ export class BatchPractice {
       ...(regenerates ? { regenerates } : {}),
       keep: PRACTICE_HEAD_REF,
       merged: mergedWith,
+      versions: recordedVersions(record),
       ...(this.host.options.unmergedBase ? { unmergedBase: this.host.options.unmergedBase } : {}),
       ...(this.host.options.mergedBase ? { mergedBase: this.host.options.mergedBase } : {}),
       mergedWith,

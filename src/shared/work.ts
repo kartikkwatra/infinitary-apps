@@ -25,6 +25,7 @@ import {
 import { privateSiteSchema } from "./privateSites";
 import { persistentAskSchema, persistentSelectionSchema, reasoningSchema } from "./reasoning";
 import { runbookSkillFilesSchema, servedRunbookSchema } from "./runbooks";
+import { outsideDueSchema } from "./savedOutsideData";
 import { sourceIdentitySchema } from "./selfSource";
 import { inputReadEventSchema, SESSION_IMAGES_MAX } from "./sessionOrders";
 import { placedCompactionSchema } from "./summaryPoint";
@@ -440,6 +441,8 @@ export const placedEventSchema = z.union([
     z.object({
       type: z.literal("context_compacted"),
       turn: z.enum(["goes-on", "unknown"]).optional(),
+      /** Pi's overflow recovery folded to send the refused request again (`fold-retry.md`). */
+      retry: z.literal(true).optional(),
     }),
     z.object({ type: z.literal("request_started") }),
     inputReadEventSchema,
@@ -1258,26 +1261,11 @@ export const workOrders = {
   "inf:session:delete-outside": {
     effect: "change",
     request: ordered({
-      kinds: z
-        .array(
-          z.object({
-            label: z.string().min(1).max(48),
-            until: z.number(),
-            note: z.string().min(1).max(200),
-          }),
-        )
-        .min(1)
-        .max(64),
-      legacy: z
-        .array(
-          z.object({
-            label: z.string().min(1).max(48),
-            names: z.array(z.string().min(1).max(200)).max(1024),
-          }),
-        )
-        .max(64),
+      ...outsideDueSchema.shape,
       /** Files from outside due in the task's hand-over folder, by kept name, removed first. */
       files: z.array(z.string().regex(HANDOVER_FILE_NAME)).max(1024).optional(),
+      /** Only `files` are due: the conversation is neither read nor let go of (`outside-files-stay.md`). */
+      filesOnly: z.literal(true).optional(),
       /**
        * The conversation it lets go of is not opened again there; the
        * answer says `reopen`, and the home opens it (`reattach-only-open.md`).
@@ -1288,6 +1276,8 @@ export const workOrders = {
       status: z.enum(["changed", "unchanged", "waiting"]),
       files: z.array(z.string().min(1).max(1024)).max(1024),
       state: placedStateSchema.optional(),
+      /** Those of `files` it could not remove, such as one open in another program (`outside-files-stay.md`). */
+      stays: z.array(z.string().regex(HANDOVER_FILE_NAME)).max(1024).optional(),
       /** With `holdReopen`: the conversation was let go of, for the home to open again. */
       reopen: z.literal(true).optional(),
     }),

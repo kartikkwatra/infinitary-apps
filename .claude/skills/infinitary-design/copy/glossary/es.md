@@ -52,6 +52,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | call (a voice call with the first mate) | llamada | Feminine; the same word as an integration's call, told apart by context ("llamada de prueba", "colgar"). |
 | call (one request an integration action sends) | llamada | "{place} detuvo la llamada". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Puede ejecutar a tu primer oficial; Ejecuta a tu primer oficial | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Cancelar la mudanza | The record's button while the move waits. |
 | captain | capitán | The usual word a crew uses for a ship's captain; masculine default form, see the register lines above; lowercase in the middle of a sentence, also as a form of address. |
 | card | tarjeta | Feminine: "Revisada", "Escrita". |
 | Chat (card button) | Conversar | A verb, as buttons are; pages name it as the button shows, never "Chat". |
@@ -63,6 +64,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | collector (an organization's OpenTelemetry collector) | recopilador | "el recopilador de OpenTelemetry"; the product's own name "OpenTelemetry Collector" stays as written. |
 | command search | búsqueda de comandos | |
 | commit | confirmación | GitHub's Spanish docs say "confirmación"; feminine. |
+| Community (the Settings section) | Comunidad | |
 | computer | computadora | The most widely used word across Spanish-speaking countries; never "máquina", "equipo" or "servidor". |
 | concept / finding | concepto / hallazgo | "hallazgo" keeps the card's "Hallazgo {id}". |
 | configuration profile (Mac) | perfil de configuración | As macOS Spanish names it; its settings payload is the "carga de ajustes". |
@@ -130,6 +132,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | hold (on a task) | retención | "está retenida", "cuando termine su retención"; as in "lo retiene" for a merge. |
 | holds an override passes (named on a task's Activity) | asking first: la consulta previa; the open decisions: las decisiones abiertas; the waits: las esperas; the open parts: las partes abiertas; the checks: las comprobaciones; the delivery proof: la prueba de entrega; the saved story: la historia guardada; the heavy-run line: la cola de ejecuciones pesadas; the cost limit: el límite de costo; a retired hold: una retención que ya no existe | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooks", as Claude Code's Spanish docs keep it; the setting is «Hooks». |
+| hours (a computer's, for work the app sends it on its own) | horario | "el horario en que acepta el trabajo que la app le envía por su cuenta"; one set of hours is "Horario 1". |
 | How to get it (an ask for a secret) | Cómo conseguirlo | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | hub | |
 | idle (a count under Working) | en reposo | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -161,6 +164,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | managed settings (Claude Code's) | configuración administrada | "archivo de configuración administrada" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | manifiesto | Masculine. |
 | mark (a place marked on a picture or a page) | marca | "la marca {mark}", "Imagen marcada". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marcador | Masculine, plural "marcadores". Distinct from etiqueta, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | maximizar | "Maximizar la tarjeta"; a maximized card is "una tarjeta maximizada". |
 | MCP service (one turned on in a Google Cloud project) | servicio MCP | "el servicio MCP de Gmail", off is "desactivado", turn on is "activar". |
@@ -173,6 +177,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | middle half (Usage, Cost per task) | mitad central | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modelo | |
 | mount (a FUSE file system's, on Linux) | montaje | "límite de montajes" for FUSE's limit. |
+| Move to a computer (the button on a task's record) | Mover a una computadora | Opens the picker beside Mover a; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sin eso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Ahora no | |
 | note (a comment pointed at part of a card) | nota | The queued comment, "Enviar 2 notas". |
@@ -182,6 +187,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | on pace / empty (an allowance) | al ritmo / se agota, agotada | "se agota en 2h", "agotada"; never "vacía". |
 | Only this time (secrets approval button) | Solo esta vez | Gives the secret to one run. |
 | out of reach | fuera de alcance | Never "desconectado" or "sin conexión". |
+| Override (a merge card's state where your words pass a hold) | Excepción | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corregidas | |
 | panel | panel | |
 | part (of a task) | parte | Feminine: "todas las partes". |
@@ -255,6 +261,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | squash (the host's merge method) | squash | Kept as GitHub's method name, as its Spanish docs say "fusión con squash". |
 | standing reply (your words kept on a task, which pass its holds) | respuesta vigente | Feminine. |
 | start | iniciar, empezar | "Iniciada" for a task; "empezar" for the person beginning something. |
+| Start now (a task's or a card's button) | Empezar ahora | As the card and the batches panel say it; the Now panel's board says "Iniciar ahora". |
 | starter | sugerencia | The welcome's buttons that begin a sentence: "presiona una sugerencia de abajo". |
 | Startup disk | Disco de arranque | The system volume, not a user-chosen disk name. |
 | Steer (button) | Orientar |  |
@@ -278,6 +285,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | this computer | esta computadora | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Este teléfono; Este iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's) | hilo | |
+| time zone | zona horaria | As Settings → Automation names it; "hora de {zone}" for times in a zone. |
 | token (a Discord bot's) | token | «el token del bot»; kept because the person copies it with Discord's Reset Token button. |
 | token, credential (never said) | inicio de sesión, clave | "tokens facturables" stays only where English names billable tokens. |
 | top bar | barra superior | |
@@ -303,5 +311,6 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | worktree (never said) | copia de trabajo | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | permiso | Pairs with the Permitir button; "Retirar todos los permisos" for End every yes. |
+| Your asks (the task board view of your messages that started work) | Tus peticiones | |
 | your plan's allowance | la asignación de tu plan | "Volver a consultar la asignación"; never "cuota" or "límite" in a sentence. |
 | your project | tu proyecto | |

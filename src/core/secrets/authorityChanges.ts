@@ -96,6 +96,21 @@ export class SecretAuthorityChanges {
     );
   }
 
+  /**
+   * Asks on the secret's row in this computer's own window, stating what
+   * Always allowed gives away. The system's prompt after it cannot: Linux
+   * shows the installed policy's fixed words, not the reason it is given.
+   */
+  askAlwaysOn(ref: string, name: string, run: () => Promise<void>): void {
+    this.host.askInPlace(
+      `always-${ref}`,
+      { kind: "always", ref },
+      m.settingsSecretsAlwaysConfirm({ name }),
+      [m.settingsSecretsAlwaysNote(), SAVED_DECISION_WORDS.confirm],
+      { confirm: { label: SECRETS_WORDS.always, run }, keep: SECRETS_WORDS.deny },
+    );
+  }
+
   offerAlwaysOn(owner: Owner, ref: string, name: string, paired: string, entries: DecisionEntries) {
     const signed = owner.protected.proposeAuthorityAddition(
       ref,

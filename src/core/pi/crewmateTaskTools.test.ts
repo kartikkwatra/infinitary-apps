@@ -263,6 +263,23 @@ describe("the crewmate tool spec", () => {
     }
   });
 
+  // Source: INF-13176's approved plan, part check-back-wakes-under-card (#1318):
+  // "the check_back description says a check-back hides no card".
+  it("tells Pi and Claude crewmates alike that a check-back wakes them while their card waits", () => {
+    const delegate = crewmateToolDelegate();
+    const pi = createCrewmateTools(delegate).find((tool) => tool.name === "report") as PiTool;
+    const claude = claudeCrewmateTools(delegate).find(
+      (tool) => tool.name === "report",
+    ) as ClaudeTool;
+    for (const schema of [pi.parameters, claudeSchema(claude)]) {
+      const words = (schema as { properties: Record<string, { description?: string }> }).properties
+        .check_back?.description;
+      expect(words).toContain(
+        "It wakes you even while your card waits on the captain: a check-back hides no card.",
+      );
+    }
+  });
+
   it("keeps the progress rule within Claude's tool description limit", () => {
     const tool = CREWMATE_TOOLS.find((entry) => entry.name === "note_progress");
     expect(tool?.description.length).toBeLessThan(2048);

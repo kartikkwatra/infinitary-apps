@@ -111,7 +111,21 @@ This is a transport lifetime, not the account Pause policy.
    An answer that comes while a pointer press in the form is held is drawn on its release (`useHeldUnderPress`), so a refusal's sentence and its exception never move the pressed control, such as **+ Add by hand**, away before the release lands.
    On Edit at the same address the key field reads "Saved key kept · type to replace", beside **Remove saved key**; an empty key there keeps the saved one.
    Each model row has its check status, ID, context and output tokens, Reasoning profile, Cache retention and a remove button.
-   A folded **Name and price** part under it takes an optional display name, four prices in US dollars per million tokens (input, output, cache read, cache write) and a **Free** switch that sets all four to zero (INF-6581's plan, piece 1); it opens on its own when the line already states one.
+   A folded **Name and price** part under it takes an optional display name,
+   an optional **Provider name**,
+   four prices in US dollars per million tokens (input,
+   output,
+   cache read,
+   cache write) and a **Free** switch that sets all four to zero (INF-6581's plan,
+   piece 1);
+   it opens on its own when the line already states one.
+   The provider name is the provider the usage report gives the model's calls,
+   `provider` in Claude Code's format and `gen_ai.provider.name` in the standard one (`docs/usage-report.md`),
+   such as the company that hosts it;
+   left blank,
+   the report names `anthropic` for an Anthropic Messages connection and `openai` for either OpenAI protocol (`reportedProviderName`),
+   whose placeholder the field shows.
+   Like the name and prices, it is never part of the model's check, so changing it saves without checking again.
    **Fetch from server** lists the server's models above the lines; picking one adds its line with the limits the server states, and **Add by hand** adds an empty line.
    A listed model already added shows a check mark, and pressing it again removes its line.
    Above the listed models, **Filter models** narrows the list to the IDs that hold the typed words anywhere, ignoring case, beside a count of how many it shows ("12 of 41"); **Add N shown** adds a line for every shown chat model not yet added, each with the limits the server states, and reads **All shown are added**, disabled, when none is left, putting the keyboard on the filter.
@@ -422,9 +436,19 @@ Like every sign-in card, it never quotes the failure: Pi's own text names its te
 Every consumer (turns, compaction and decision/background sessions) uses this same guarded stream; custom sessions disable automatic provider retries.
 Infinitary does not estimate each request's tokens or refuse it for the documented window before it is sent.
 A first mate's or crewmate's prompt is the exception: it is measured with Pi's character estimate before it is sent, shortened first, and never sent past the window less the smaller of Pi's 16,384 and the session's compaction reserve (`docs/inbox.md`, "The honest retry").
+When the model's instructions,
+tool schemas and output limit already fill its window,
+no history room is left:
+every prompt then ends its turn unsent on the context limit (`NO_HISTORY_ROOM_TEXT`),
+whose words say to choose a model with a larger window or a smaller output limit (issue #1509).
 Pi sizes each request and compacts a rolling session from the server's reported count when it sends one.
 When it sends none, the token counts stay zero rather than an invalid number, and Pi compacts from its own character estimate.
 A server overflow is recognized from the error reply and raised as the context refusal Pi already compacts and retries once.
+Pi grants that one retry per input it reads,
+and the fold line a crewmate hears after a fold is such an input,
+so after one retry fold's line the next retry fold is told on the next input until the crewmate makes a tool call,
+and a turn that never fits ends after two folds (`CrewSessions.hearFold`,
+issue #1509).
 Custom rolling sessions budget compaction at each prompt boundary in that same count, against the current model's window, bounded output, instructions and tool schemas.
 Kept turns are a quarter of the remaining history room, and never more than Pi's default of 20,000.
 The reserve is sized so the summary is that quarter, and never more than Pi's default of 16,384.
@@ -437,7 +461,11 @@ Thinking produced after the summary is sent back as usual.
 The session's record decides which turns follow the summary, never the turns' stamps: Pi stamps the summary and each turn in whole milliseconds, and the first turn after a summary often starts in the summary's own millisecond.
 A turn keeps its thinking when it matches, by value, an assistant message the record holds after its latest compaction, and any other turn loses it, the remedy Claude's refusal names.
 Budget thinking (`type: "enabled"`, a profile without adaptive thinking) keeps the kept turns' thinking, since its final tool turn must start with it and those models bind none.
-A model whose window is larger still summarizes at the summary point chosen in Settings, by default the app's 300,000-token limit or below the first price step of the catalog entry whose prices it takes; price steps written in the file are not read (`docs/firstmate-runaway-hardening.md`, "Conversation length").
+A model whose window is larger still summarizes at the summary point chosen in Settings,
+by default the app's own limit (300,000 tokens,
+or the first mate's own point) or below the first price step of the catalog entry whose prices it takes;
+price steps written in the file are not read (`docs/firstmate-runaway-hardening.md`,
+"Conversation length").
 The refusal is worded as a context overflow Pi recognizes, so a rolling session compacts and retries the refused turn once instead of failing it, and the refused attempt never reaches the captain as a failed turn.
 Only a request the server still refuses after that compaction, or a trimmed reply whose retry fails the same way, is shown.
 Pictures stay in every request until Pi's normal compaction removes their messages; a new read does not change earlier picture or text content.
@@ -468,7 +496,17 @@ Neither policy prevents implicit server logging/caching.
 
 A team can define its custom connections once, in a file in Pi's `models.json` format that each computer reads (`src/core/pi/customApiFile.ts`).
 Each entry under `providers` is one connection: `name`, `baseUrl`, `api` (`openai-completions`, `openai-responses` or `anthropic-messages`), visible `headers`, `compat`, and `models[]` with `id`, `name`, `contextWindow`, `maxTokens`, `input`, `cost`, `reasoning`, `thinkingLevelMap`, `samplingParams` and `samplingParamsByThinkingLevel`.
-Infinitary's own keys sit in an `infinitary` object: on the provider, `secretHeaders` (header names each computer types a value for) and `compaction`; on a model, `cacheRetention`, `reasoningProfile` and `compaction`.
+Infinitary's own keys sit in an `infinitary` object:
+on the provider,
+`secretHeaders` (header names each computer types a value for) and `compaction`;
+on a model,
+`cacheRetention`,
+`reasoningProfile`,
+`compaction` and `provider`,
+the model's provider name for the usage report,
+as the form's **Provider name** takes it (cut at 64 characters;
+text or nothing,
+else the file is not valid).
 Pi's own reader ignores that object, so one file serves both.
 Comments and trailing commas are read as Pi reads them.
 A limit the file leaves out is unknown (0), for the server's model list or this computer's own typed number to fill, never Pi's defaults.

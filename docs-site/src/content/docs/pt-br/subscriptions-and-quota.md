@@ -218,7 +218,7 @@ Uma versão anterior do Infinitary, ou outro computador que ainda não foi atual
 
 ## Modelos de decisão {#decision-models}
 
-Em Ajustes → **Inteligência** → **Modelos** → **Decisões** você escolhe o modelo que responde às perguntas de decisão do Infinitary, como que tipo de trabalho uma tarefa é.
+Em Ajustes → **Inteligência** → **Decisões** você escolhe o modelo que responde às perguntas de decisão do Infinitary, como que tipo de trabalho uma tarefa é.
 Ali cada opção aparece à vista: **Automático**, seu modelo posicionado mais barato; **Um modelo específico** dos seus modelos posicionados; **Jev** da TypeSafe e **Gemini Decision 1** do Google, cada um com sua própria chave; e os modelos de decisão do **OpenRouter** e do **OpenCode Go**, com quantos cada um oferece.
 Uma opção que você ainda não pode usar diz do que precisa, como uma chave ou um login, e o botão dela começa esse passo.
 Quando a opção que você salvou ainda não pode responder, a linha no topo do grupo diz isso e qual modelo responde até lá.
@@ -358,7 +358,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 ## Uso {#usage}
 
 Ajustes → **Uso** mostra quanto seu imediato e sua tripulação já usaram, somando todos os projetos.
-A seção abre em **$ estimados**; em **Mostrar o uso em**, você pode mudar para **Tokens**.
+A seção abre em **$ estimados**; os botões ao lado de **Wrapped** mudam para **Tokens**.
 Escolha um **Período** e o tipo de **Trabalho** a contar.
 Os dólares estimados são uma referência de valor, não uma fatura.
 
@@ -427,7 +427,7 @@ Tab chega a cada botão, e Espaço liga ou desliga.
 Quando uma conversa fica longa, seu imediato e sua tripulação a resumem e continuam a partir do resumo, para que cada mensagem custe menos e ainda caiba no modelo.
 Em **Inteligência**, **Resumir conversas longas em** define onde isso acontece.
 
-- **Automático** resume em 300.000 tokens, ou antes quando um modelo cobra mais a partir de um ponto mais baixo.
+- **Automático** resume a conversa de um tripulante em 300.000 tokens, e a do seu imediato mais tarde quando a tripulação é grande, até 500.000. As duas são resumidas antes quando um modelo cobra mais a partir de um ponto mais baixo.
 - **150.000 tokens**, **200.000 tokens**, **300.000 tokens** ou **500.000 tokens** resume nesse número, ou no limite do próprio modelo quando ele é menor.
 - **O limite de cada modelo** só resume perto do limite de cada modelo, que pode chegar a um milhão de tokens.
 

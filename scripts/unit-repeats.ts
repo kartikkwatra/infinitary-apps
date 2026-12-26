@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,7 +12,8 @@ import {
   passHold,
   takeHeavyRunPlace,
   thisRun,
-  unitRepeatsNeeds,
+  vitestRunNeeds,
+  wholeCoreFiles,
 } from "./heavy-run-place.ts";
 import { MAC_UNIT_FILES } from "./mac-unit-tests.ts";
 import { prRuns } from "./pr-paths.ts";
@@ -47,7 +48,7 @@ import {
  *   node scripts/unit-repeats.ts [--base <ref>] [--head <ref>] [--workers <n>] [--shard <index/count>] [--full] [--run]
  *     (what still runs locally; a full pass is kept in the working copy's git folder, and a later run, unless --full,
  *     runs only what changed since it reaches: scripts/unit-repeats-pass.ts)
- *   node scripts/unit-repeats.ts --reach [--base <ref>] [--part <index>[/<count>]] [--run]   (the branch check: edited
+ *   node scripts/unit-repeats.ts --reach [--base <ref>] [--part <index>[/<count>]] [--end-history] [--run]   (the branch check: edited
  *     test files three rounds and their unedited direct readers once, on Linux; a wide selection in parts)
  *   node scripts/unit-repeats.ts --reach [--base <ref>] --needs-part <index>   (a later part's machine: whether this
  *     version's selection has that part, as its `run` output)
@@ -55,7 +56,7 @@ import {
  *     REACH_PARTS_AT_ONCE, as the job matrix that runs them)
  *   node scripts/unit-repeats.ts --reach [--base <ref>] --windows   (the journeys list job: the selected files
  *     windows.yml's tests job runs, as its `tests` output, for the branch check's Windows job)
- *   node scripts/unit-repeats.ts --owed --root <checkout> [--base <ref>] --all-parts | --part <index>/<count> --run
+ *   node scripts/unit-repeats.ts --owed --root <checkout> [--base <ref>] --all-parts | --part <index>/<count> [--end-history] --run
  *     (ci.yml's `edited_rounds` request, for another checkout's version: only the edited files' rounds and the
  *     unedited probes, what a branch check from before INF-17739 left to local rounds, so its branch needs no new push)
  *
@@ -90,7 +91,6 @@ export const LINUX_SKIPS: Readonly<Record<string, string>> = {
   "src/core/claude/claudeLoginProbe.test.ts": "runs only when asked, on a real Claude sign-in",
   "src/core/claude/claudeModelProbe.test.ts": "runs only when asked, on a signed-in Claude",
   "src/core/claude/claudeTimedWait.live.test.ts": "runs only when asked, on a signed-in Claude",
-  "src/core/placed/windowsProcesses.integration.test.ts": "reads a real Windows process table",
   "src/main/host/chrome/installedBrowserPolicy.integration.test.ts":
     "needs a policy file only installed-browser-policy.yml writes",
 };
@@ -381,6 +381,17 @@ export function partMatrix(parts: readonly string[][], started = 0): string {
   );
 }
 
+/**
+ * Leave the checkout the history the swept batch's tests have, its own commit alone. The branch check's checkout holds
+ * every commit but few of their files (blob:none), and git refuses to serve a copy with files missing, so a test that
+ * copies the project from its checkout failed here alone (tests/task-restart-run.test.ts, INF-17128's rounds). For a
+ * disposable checkout only, and only once the change's files are chosen, since its base is gone after it.
+ */
+export function endHistoryAtHead(root: string): void {
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim();
+  writeFileSync(resolve(root, git("rev-parse", "--git-path", "shallow")), `${git("rev-parse", "HEAD")}\n`);
+}
+
 type FileReport = { name: string; assertionResults?: { status: string }[] };
 type ReachRun = (args: string[], reportFile: string) => number | null;
 
@@ -576,13 +587,22 @@ export function runLocalUnits(
   return runRepetitions(selection.repeat, shard, run, report, workers);
 }
 
-/** The one place every local round of `runLocalUnits` runs in, sized to its widest round, within `mostMib`. */
+/**
+ * The one place every local round of `runLocalUnits` runs in, within `mostMib`: the workers of its widest round and the
+ * memory of the round that asks the most, which one holding a file that starts the whole core can do while narrower.
+ */
 export function localRunNeeds(
   selection: LocalSelection,
   workers?: number,
   mostMib?: number,
-): ReturnType<typeof unitRepeatsNeeds> {
-  return unitRepeatsNeeds(Math.max(selection.repeat.length, selection.once.length), workers, mostMib);
+): ReturnType<typeof vitestRunNeeds> {
+  const rounds = [selection.repeat, selection.once].map((files) =>
+    vitestRunNeeds(files.length, workers, mostMib, wholeCoreFiles(files)),
+  );
+  const asks = (round: ReturnType<typeof vitestRunNeeds>) => round.measuredMib ?? round.needs.memoryMib;
+  const most = rounds.reduce((held, round) => (asks(round) > asks(held) ? round : held));
+  const widest = Math.max(...rounds.map((round) => round.workers));
+  return { ...most, workers: widest, needs: { ...most.needs, processors: widest } };
 }
 
 /**
@@ -823,6 +843,7 @@ async function main(): Promise<void> {
       );
     report(lines);
     if (!args.includes("--run")) return;
+    if (args.includes("--end-history")) endHistoryAtHead(root);
     const vitest = (command: string[]) =>
       spawnSync("pnpm", command, { cwd: root, stdio: "inherit" }).status;
     const edited = new Set(repeat);

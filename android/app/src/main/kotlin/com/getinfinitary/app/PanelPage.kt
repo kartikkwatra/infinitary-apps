@@ -31,6 +31,7 @@ import com.getinfinitary.kit.PhonePanelGate
 import com.getinfinitary.kit.PhonePanelLibrary
 import com.getinfinitary.kit.PhonePanelPush
 import com.getinfinitary.kit.PhonePanelRequest
+import com.getinfinitary.kit.PhonePanelStops
 import com.getinfinitary.kit.PhoneSession
 import com.getinfinitary.kit.list
 import com.getinfinitary.kit.numeric
@@ -82,7 +83,7 @@ class PanelPage(
         data object Drawn : Stand()
         /** Its files could not be used: the sentence after "This panel could not be opened." */
         data class CouldNotOpen(val failure: String) : Stand()
-        /** Its page stopped answering, or its render process ended. */
+        /** Its page stopped again in view, so the panel offers Retry (`PhonePanelStops`). */
         data object Unresponsive : Stand()
     }
 
@@ -118,10 +119,15 @@ class PanelPage(
     private var colorTheme: JsonElement = JsonNull
     private var textScale = 1.0
     private var shown = false
+    /** Whether the app is resumed, which the page itself never hears. */
+    private var active = false
     /** The presses of its header buttons that ask the panel, counted per button. */
     private val asks = mutableMapOf<String, Int>()
-    /** Mounted again on its own after a stop: a second stop shows Retry (the desktop's FrameMount). */
-    private var reloaded = false
+    /** What a stop of its page comes to: drawn afresh now or once it shows, or Retry. */
+    private val stops = PhonePanelStops()
+    /** Its page ended out of sight: the column keeps its room without a view, since a closed WebView may not stay in it. */
+    var waiting by mutableStateOf(false)
+        private set
     /** The granted settings its page was mounted with; a change of grant mounts it again. Null before its first load. */
     private var granted: List<String>? = null
     /** The captain's tap went to the computer as the panel's press, once a page; a send that failed lets the next tap send it. */
@@ -148,6 +154,8 @@ class PanelPage(
             if (isMainFrame && source === view) receive(message, reply)
         }
         view = web
+        stops.made()
+        waiting = false
         load()
         return web
     }
@@ -178,7 +186,7 @@ class PanelPage(
                     "language" to JsonPrimitive(view?.context?.getString(R.string.catalog_language) ?: return@launch),
                     "site" to JsonPrimitive(SITE),
                     "panel" to PhoneJson.obj(
-                        "id" to JsonPrimitive(panel.id), "source" to JsonPrimitive(panel.filesSource), "title" to JsonPrimitive(panel.title),
+                        "id" to JsonPrimitive(panel.id), "source" to JsonPrimitive(panel.filesSource), "title" to JsonPrimitive(panel.shownTitle),
                         "size" to JsonPrimitive(panel.size), "reads" to JsonArray(panel.reads.map(::JsonPrimitive)),
                         "sql" to JsonArray(panel.sql.map(::JsonPrimitive)), "moves" to JsonPrimitive(panel.moves),
                         "server" to JsonPrimitive(panel.server != null), "decides" to JsonPrimitive(panel.ownPresence),
@@ -206,20 +214,33 @@ class PanelPage(
 
     /** The panel's own Try again after its page stopped: a fresh page, from the files read again. */
     fun retry() {
-        reloaded = false
+        stops.retry()
         remount()
     }
 
     private fun remount() {
         close()
+        waiting = false
         generation += 1
     }
 
-    /** Its page stopped answering or its render process ended: the first stop after a start mounts it again on its own. */
-    private fun stopped() {
-        if (reloaded) { stand = Stand.Unresponsive; return }
-        reloaded = true
-        remount()
+    private fun follow(next: PhonePanelStops.Next) {
+        when (next) {
+            PhonePanelStops.Next.Redraw -> remount()
+            PhonePanelStops.Next.Wait -> { close(); waiting = true }
+            PhonePanelStops.Next.OfferRetry -> stand = Stand.Unresponsive
+        }
+    }
+
+    /** Where the panel stands to the person now: a page that ended out of sight draws afresh once it shows. */
+    private fun look() {
+        val sight = when {
+            !active -> PhonePanelStops.Sight.Hidden
+            card == null && panel.ownPresence && said != true -> PhonePanelStops.Sight.Deciding
+            shown && !collapsed -> PhonePanelStops.Sight.InView
+            else -> PhonePanelStops.Sight.Hidden
+        }
+        if (stops.see(sight)) remount()
     }
 
     /** The panel changed on the computer (a new version, a stop): a new version draws from its own files. */
@@ -228,6 +249,7 @@ class PanelPage(
             (granted?.let { it != next.grantedChanges(session.panelChangesOn) } ?: false)
         panel = next
         if (reload) remount()
+        look()
     }
 
     /** The computer's welcome gave or took away a panel's setting changes: a page whose grant that changes mounts again. */
@@ -295,9 +317,11 @@ class PanelPage(
     }
 
     /** Folded, or on a tab that is not showing: its page keeps running and is never stopped for missed pings. */
-    fun setState(collapsed: Boolean, shown: Boolean) {
-        if (collapsed == this.collapsed && shown == this.shown) return
-        this.collapsed = collapsed; this.shown = shown
+    fun setState(collapsed: Boolean, shown: Boolean, active: Boolean) {
+        if (collapsed == this.collapsed && shown == this.shown && active == this.active) return
+        this.collapsed = collapsed; this.shown = shown; this.active = active
+        look()
+        // Told on the app's return too: the page's answer says its render process is still running.
         tellState()
     }
 
@@ -328,7 +352,10 @@ class PanelPage(
             "asks" to JsonObject(asks.mapValues { JsonPrimitive(it.value) }),
             "focusedProjectId" to (focusedProjectId?.let(::JsonPrimitive) ?: JsonNull),
         )
-        call("window.phonePanel.state(${PhoneJson.write(state)})")
+        val told = view ?: return
+        told.evaluateJavascript("window.phonePanel.state(${PhoneJson.write(state)});true") { answer ->
+            if (answer == "true" && told === view) stops.answered()
+        }
     }
 
     /** Pushes from the computer the page may hear: one alone, or a replay's in order in one call. */
@@ -404,10 +431,10 @@ class PanelPage(
                 contentHeight = (payload["height"].numeric ?: 1.0).coerceIn(1.0, 20_000.0).toInt()
                 answer(null)
             }
-            "shown" -> { said = payload["shown"] == JsonPrimitive(true); answer(null) }
+            "shown" -> { said = payload["shown"] == JsonPrimitive(true); look(); answer(null) }
             // The page goes after its answer, never inside WebView's own call.
-            "unresponsive" -> { answer(null); main.post { if (view === web) stopped() } }
-            "steady" -> { reloaded = false; answer(null) }
+            "unresponsive" -> { answer(null); main.post { if (view === web) follow(stops.stopped()) } }
+            "steady" -> { stops.steady(); answer(null) }
             "cards" -> {
                 val cards = onCards ?: return answer(null, PhoneMessages.`phonePanelWebCannotDo`())
                 try { answer(cards(payload ?: JsonNull)) } catch (error: PhoneError.Refused) { answer(null, error.reason) }
@@ -456,8 +483,8 @@ class PanelPage(
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-            // Every WebView of the ended process is gone; this page draws afresh once, then shows Retry.
-            if (view === this@PanelPage.view) main.post { if (view === this@PanelPage.view) stopped() }
+            // Every WebView of the ended process is gone; `PhonePanelStops` says what this page does about it.
+            if (view === this@PanelPage.view) main.post { if (view === this@PanelPage.view) follow(stops.ended()) }
             return true
         }
     }

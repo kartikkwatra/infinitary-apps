@@ -154,6 +154,14 @@
   "uiTaskFactsPriority": "Priorita",
   "uiTaskFactsProgress": "Průběh",
   "uiTaskFactsProject": "Projekt",
+  "uiTaskFactsPullChecksFailed": "kontroly selhaly",
+  "uiTaskFactsPullChecksMergedOutside": "kontroly: sloučeno mimo aplikaci",
+  "uiTaskFactsPullChecksPassed": "kontroly prošly",
+  "uiTaskFactsPullChecksRunning": "kontroly běží",
+  "uiTaskFactsPullChecksUnread": "kontroly zatím nenačteny",
+  "uiTaskFactsPullCloses": "jeho sloučení uzavře úkol",
+  "uiTaskFactsPullMerged": "sloučen",
+  "uiTaskFactsPullRequests": "Pull requesty",
   "uiTaskFactsReadDaysBefore": "načteno {days} d předem",
   "uiTaskFactsReadHoursBefore": "načteno {hours} h předem",
   "uiTaskFactsReadJustBefore": "načteno těsně předem",
@@ -169,6 +177,14 @@
   "uiTaskPriorityNormal": "Běžná",
   "uiTaskPriorityUrgent": "Naléhavá",
   "uiTaskResourceRun": "Běh",
+  "uiTaskResourceRunAhead": "před ním: {ahead}",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "one": "{processors} procesor · deklarováno {memory} GB",
+    "few": "{processors} procesory · deklarováno {memory} GB",
+    "many": "{processors} procesoru · deklarováno {memory} GB",
+    "other": "{processors} procesorů · deklarováno {memory} GB"
+  },
   "uiTaskResourceRunDisk": "čeká na místo na disku · volno: {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -179,6 +195,7 @@
   },
   "uiTaskResourceRunHigh": "vysoká priorita",
   "uiTaskResourceRunLow": "nízká priorita",
+  "uiTaskResourceRunPressure": "nedostatek paměti",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "one": "Program na počítači {computer} skončil · zbývá {processes} proces",
@@ -186,7 +203,18 @@
     "many": "Program na počítači {computer} skončil · zbývá {processes} procesu",
     "other": "Program na počítači {computer} skončil · zbývá {processes} procesů"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "one": "Program na tomto počítači skončil · zbývá {processes} proces",
+    "few": "Program na tomto počítači skončil · zbývají {processes} procesy",
+    "many": "Program na tomto počítači skončil · zbývá {processes} procesu",
+    "other": "Program na tomto počítači skončil · zbývá {processes} procesů"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "údaje nejsou k dispozici",
+  "uiTaskResourceRunRunning": "Běží na počítači {computer}",
+  "uiTaskResourceRunRunningHere": "Běží na tomto počítači",
   "uiTaskResourceRunUnavailable": "Stav běhu na počítači {computer} není k dispozici",
+  "uiTaskResourceRunUnavailableHere": "Stav běhu na tomto počítači není k dispozici",
   "uiTaskResourceRunUrgent": "naléhavá priorita",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
@@ -196,7 +224,28 @@
     "other": "čekal {minutes} minut"
   },
   "uiTaskResourceRunWaitedUnderMinute": "čekal méně než minutu",
+  "uiTaskResourceRunWaiting": "Čeká ve frontě na spuštění na počítači {computer}",
+  "uiTaskResourceRunWaitingHere": "Čeká ve frontě na spuštění na tomto počítači",
   "uiTaskResourceUse": "Vytížení",
+  "uiTaskResourceUseEmpty": "Pro tento úkol neběží žádné procesy",
+  "uiTaskResourceUseGigabytes": "{memory} GB v paměti",
+  "uiTaskResourceUseMegabytes": "{memory} MB v paměti",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "one": "{processes} proces",
+    "few": "{processes} procesy",
+    "many": "{processes} procesu",
+    "other": "{processes} procesů"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "one": "{used} procesor",
+    "few": "{used} procesory",
+    "many": "{used} procesoru",
+    "other": "{used} procesorů"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "Vytížení procesoru není k dispozici",
+  "uiTaskResourceUseUnavailable": "Vytížení není k dispozici",
   "uiVoiceAbandon": "Zahodit",
   "uiVoiceAccept": "Přijmout",
   "uiVoiceHint": "pište, nebo pro mluvení stiskněte či podržte pravý ⌥",

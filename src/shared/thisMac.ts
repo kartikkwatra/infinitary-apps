@@ -189,6 +189,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * "Changing settings").
      */
     panelSettings: z.literal(true).optional(),
+    /** The first mate targets this window for a panel's dictation changes (`window-dictation`). */
+    windowDictation: z.literal(true).optional(),
     /**
      * The first mate takes >25 MB file references in one message (the
      * `message-file-references` contract change), so a computer that runs work
@@ -222,7 +224,8 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (`card-annotations`), a note's place (`card-note-places`), a button
      * that carries the field (`choice-attachments`), the Crewmate tab's
      * files (`crewmate-tab-files`), the exact update seen
-     * (`card-current-update-seen`) and shared card drafts (`card-drafts`).
+     * (`card-current-update-seen`), shared card drafts (`card-drafts`) and
+     * the model menu on a card's review buttons (`review-model-menu`).
      */
     cardAnnotations: z.literal(true).optional(),
     notePlaces: z.literal(true).optional(),
@@ -230,6 +233,7 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     crewmateFiles: z.literal(true).optional(),
     seenUpdates: z.literal(true).optional(),
     cardDrafts: z.literal(true).optional(),
+    reviewModelMenu: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**

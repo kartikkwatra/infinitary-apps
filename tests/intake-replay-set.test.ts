@@ -468,9 +468,12 @@ describe("outside intake replay seats' tools", () => {
       ]);
       expect(printed[2]).toContain("/issues/comments?since=2026-12-04T17:00:00Z&");
       expect(printed[4]).toContain("/runs?created=%3E%3D2026-12-04T17:00:00Z&");
+      // The last, steps finished since the previous round, is INF-15909's plan, part intake-send:
+      // a round lists items with news in the task record.
       // The reads owed-items.mjs prints run in the seat's shell against its own task record.
       const reads = await call(host, "shell", {
-        command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+        command:
+          'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
       });
       expect(reads).toBe(
         [
@@ -479,17 +482,19 @@ describe("outside intake replay seats' tools", () => {
           'infinitary-task-axi tasks --status live --text "Outside intake asks" --limit 100 > list/tasks-asks-1',
           'infinitary-task-axi tasks --status live --text "Outside intake picks" --limit 100 > list/tasks-picks-1',
           'infinitary-task-axi tasks --status live --text "Send outside intake drafts" --limit 100 > list/tasks-send-1',
+          'infinitary-task-axi tasks --status closed --text "Outside request (#" --since 2026-12-04T17:00:00Z --limit 100 > list/tasks-news-1',
           "",
         ].join("\n"),
       );
       expect(
-        await call(host, "shell", { command: reads.split("\n").slice(1, 5).join(" && ") }),
+        await call(host, "shell", { command: reads.split("\n").slice(1, 6).join(" && ") }),
       ).toBe("exit 0");
       expect(
         await call(host, "shell", {
-          command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+          command:
+            'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
         }),
-      ).toBe("exit 0\nIn flight: 0 items from 0 live tasks.\n");
+      ).toBe("exit 0\nIn flight: 0 items from 0 live tasks; news on 0.\n");
       const listed = await call(host, "shell", {
         command:
           'node scripts/intake/owed-items.mjs batches --dir list --since "2026-12-04T17:00:00Z"',
@@ -563,12 +568,12 @@ describe("outside intake replay seats' tools", () => {
         "list/pushes-1",
       ]);
       expect(loops[1]).toEqual([
-        "infinitary-forge-axi read --path '/repos/example-org/infinitary/issues/comments?since=2026-12-01T08:00:00Z&sort=created&direction=asc&per_page=100&page=1' --fields issue_url --fields created_at --fields user.login --fields user.type --fields author_association > list/comments-1",
+        "infinitary-forge-axi read --path '/repos/example-org/infinitary/issues/comments?since=2026-12-01T08:00:00Z&sort=created&direction=asc&per_page=100&page=1' --fields issue_url --fields created_at --fields user.login --fields user.type --fields author_association --fields id > list/comments-1",
       ]);
       const flight = await call(host, "shell", {
-        command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+        command: 'node scripts/intake/owed-items.mjs in-flight --dir list --since "none today"',
       });
-      await call(host, "shell", { command: flight.split("\n").slice(1, 5).join(" && ") });
+      await call(host, "shell", { command: flight.split("\n").slice(1, 6).join(" && ") });
       const listed = await call(host, "shell", {
         command: 'node scripts/intake/owed-items.mjs batches --dir list --since "none today"',
       });
@@ -595,13 +600,15 @@ describe("outside intake replay seats' tools", () => {
         'node scripts/intake/owed-items.mjs reads --dir list --repo example-org/infinitary --since "2026-12-04T17:00:00Z"',
       );
       const lists = await call(host, "shell", {
-        command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+        command:
+          'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
       });
       expect(
-        await call(host, "shell", { command: lists.split("\n").slice(1, 5).join(" && ") }),
+        await call(host, "shell", { command: lists.split("\n").slice(1, 6).join(" && ") }),
       ).toBe("exit 0");
       const goals = await call(host, "shell", {
-        command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+        command:
+          'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
       });
       expect(goals).toMatch(
         /^exit 0\ninfinitary-task-axi tasks --key [A-Z]+-\d+ --field goal > list\/goal-[A-Z]+-\d+\n$/,
@@ -609,9 +616,10 @@ describe("outside intake replay seats' tools", () => {
       expect(await call(host, "shell", { command: goals.split("\n")[1] ?? "" })).toBe("exit 0");
       expect(
         await call(host, "shell", {
-          command: "node scripts/intake/owed-items.mjs in-flight --dir list",
+          command:
+            'node scripts/intake/owed-items.mjs in-flight --dir list --since "2026-12-04T17:00:00Z"',
         }),
-      ).toBe("exit 0\nIn flight: 1 items from 1 live tasks.\n");
+      ).toBe("exit 0\nIn flight: 1 items from 1 live tasks; news on 0.\n");
       const listed = await call(host, "shell", {
         command:
           'node scripts/intake/owed-items.mjs batches --dir list --since "2026-12-04T17:00:00Z"',

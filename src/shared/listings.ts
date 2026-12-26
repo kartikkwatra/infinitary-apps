@@ -97,3 +97,63 @@ export const listingSchema = z.strictObject({
 });
 
 export type Listing = z.infer<typeof listingSchema>;
+
+/**
+ * The registry branch's `index.json`: every listing, withdrawn ones included, so a reader learns of
+ * a withdrawal. The registry's workflow writes it (scripts/registry/rules.mjs, `indexText`).
+ */
+export const listingIndexSchema = z.strictObject({
+  version: z.literal(1),
+  listings: z.array(listingSchema),
+});
+
+/**
+ * What an index holds for this version of the app: each listing it can read, or null for an index
+ * of a version it does not know. One listing written some later way hides no other, and an id two
+ * listings claim names neither, since nothing says which was meant.
+ */
+export function readListingIndex(value: unknown): Listing[] | null {
+  const index = z
+    .looseObject({ version: z.literal(1), listings: z.array(z.unknown()) })
+    .safeParse(value);
+  if (!index.success) return null;
+  const read = index.data.listings.flatMap((one) => {
+    const listing = listingSchema.safeParse(one);
+    return listing.success ? [listing.data] : [];
+  });
+  const claims = new Map<string, number>();
+  for (const { id } of read) claims.set(id, (claims.get(id) ?? 0) + 1);
+  return read.filter(({ id }) => claims.get(id) === 1);
+}
+
+/** The version an add takes: the registry only ever adds one after the last (scripts/registry/rules.mjs). */
+export function newestListed(listing: Listing): Listing["versions"][number] {
+  return listing.versions[listing.versions.length - 1] as Listing["versions"][number];
+}
+
+/**
+ * How the last ask of the public index went: `ready`; `out-of-reach`, no answer; `unreadable`, an
+ * answer this version of the app cannot read. Either of the last two keeps the listings read before.
+ */
+export const LISTINGS_STATES = ["ready", "out-of-reach", "unreadable"] as const;
+
+export const listingsViewSchema = z.object({
+  state: z.enum(LISTINGS_STATES),
+  /** When the listings here were read, or null when none ever were. */
+  readAt: z.number().nullable(),
+  listings: z.array(listingSchema),
+});
+
+export type ListingsView = z.infer<typeof listingsViewSchema>;
+
+/** Where an added item was listed, as its record keeps it. */
+export const addedListingSchema = z.object({
+  id: z.string(),
+  version: z.string(),
+  author: z.string(),
+  /** GitHub's number for the repository, which a rename keeps. */
+  repositoryId: z.number(),
+  folder: z.string().optional(),
+});
+
+export type AddedListing = z.infer<typeof addedListingSchema>;

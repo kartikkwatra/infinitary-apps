@@ -180,6 +180,13 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   composing(
     'A working-copy picture is an <img> whose src is its working-copy-relative path - a PNG, JPEG or WebP - and whose alt says what it proves, beside the sentence it illustrates; the host shows it fitted and whole. Pictures in one <figure class="inf-pictures"> are a group: the first large, the rest thumbnails, a <figcaption> as caption. A card holds up to 64 MB of pictures; never encode one into the body or name one by URL.',
   ),
+  // INF-16998's approved plan, scope "any marked pair": the bridge draws a
+  // marked pair as one picture split by a line, and the card check refuses a
+  // marked figure that is not exactly two pictures.
+  composing(
+    "A view's Before and After pictures sit in one <figure data-inf-compare> of exactly two <img>, Before first; the app draws them as one picture split by a line.",
+  ),
+  crewOnly("On a merge card the pair sits under After and stands for that view's Before picture."),
   "Prose uses theme tokens, --font-mono and inf-mono, inf-muted, inf-row, inf-grid and inf-panel classes; <details> takes a <summary>, <mark> holds the one thing to notice, <kbd> a key.",
   // INF-6293: the tradeoff chart is one shared block, said here once for
   // every author and card; a review or pull request comment card adds only
@@ -521,7 +528,7 @@ export const CLAUDE_TOOL_DESCRIPTION_CAP = 2_048;
  * notes read (`RISK_WORDS`). Only a crewmate's schema carries it.
  */
 const RISK_PARAM = [
-  `Required on your own change's merge card, allowed on one naming a reviewed pull request, nowhere else: your assessment of the change's risk, drawn as a radar on the card and kept on the task.`,
+  `Required on your own change's merge card, allowed on one naming a reviewed pull request, nowhere else: your assessment of the change's risk.`,
   `Key each of the seven dimensions to {level, why}: a level - low, medium or high, rating the change itself, never how careful you were - and why: one plain line of at most ${RISK_WHY_MAX} characters naming the concrete reason.`,
   "The app adds no measurements; the body never repeats the assessment. Read your standing directions against it first, as your care guidance says.",
   ...RISK_DIMENSIONS.map((dimension) => {
@@ -637,7 +644,7 @@ export const CARD_PARAMS = {
    * same reads a custom panel's manifest names, through the same bridge.
    * Top-level parameters, so a Claude crewmate reads them whole.
    */
-  reads: `Optional: live app data this card's own script may read while the card is open, as a custom panel's manifest names it. inf.subscribe(read, args, onValue, onError?) answers only a read listed here, one of ${PANEL_READ_NAMES.join(", ")}. Write each value the script fills as static markup too, so a view that mounts the card without reads still shows it. Name only what the body draws. A revision passes the list again; a closed card keeps what it last drew.`,
+  reads: `Optional: live app data this card's own script may read while the card is open, as a custom panel's manifest names it. inf.subscribe(read, args, onValue, onError?) answers only a read listed here, one of ${PANEL_READ_NAMES.join(", ")}. Write each value the script fills as static markup too, so a view that mounts the card without reads still shows it. Name only what the body draws. A revision passes the list again.`,
   /**
    * The first mate's three (docs/live-prototype-security.md, "Who may
    * declare"): a few words each, since its fixed context pays for every one

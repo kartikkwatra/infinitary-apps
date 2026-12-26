@@ -1,3 +1,4 @@
+import { type CallAsk, callAskSchema, type SharedCall } from "@shared/callShare";
 import {
   CALL_AUDIO_OUT_RATE,
   type CallEnd,
@@ -27,6 +28,17 @@ export class CallComputer {
   spoken: string[] = [];
   /** What the window answered each voice move, in order. */
   moved: ({ moveId: string } & CallMoved)[] = [];
+  /** What the window asked the main process to pass on to another page, in order. */
+  passed: CallAsk[] = [];
+  /** How the window told the other pages its call stands, in order. */
+  shared: (SharedCall | null)[] = [];
+  /** The window's ears for what the main process passes to it from other pages. */
+  askedListeners = new Set<(ask: CallAsk) => void>();
+
+  /** The main process passes `ask` to the window, as `inf:call:asked` does. */
+  pass(ask: CallAsk) {
+    for (const listener of [...this.askedListeners]) listener(ask);
+  }
 
   push(live: CallLive) {
     for (const listener of [...this.listeners]) listener(live);
@@ -74,6 +86,8 @@ export type StageContext = {
   destination: StageNode;
   nodes: StageNode[];
   closed: boolean;
+  /** Its clock, in seconds, which a test moves on. */
+  currentTime: number;
   /** Whether what it plays reaches the sound device yet; a new context's does not. */
   playing: boolean;
 };
@@ -218,6 +232,22 @@ export function stubCallStage(): void {
         },
         callMoved: async (_id: string, moveId: string, moved: CallMoved) =>
           void stage.computer.moved.push({ moveId, ...moved }),
+        shareCall: async (call: SharedCall | null) => {
+          stage.computer.shared.push(call);
+          return { ok: true as const };
+        },
+        sharedCall: async () => null,
+        onSharedCall: () => () => {},
+        askCall: async (ask: CallAsk) => {
+          // The main process refuses an ask its schema does not hold.
+          stage.computer.passed.push(callAskSchema.parse(ask));
+          return { ok: true as const };
+        },
+        onCallAsked: (listener: (ask: CallAsk) => void) => {
+          const { askedListeners } = stage.computer;
+          askedListeners.add(listener);
+          return () => askedListeners.delete(listener);
+        },
         micAccess: async () => "granted",
       },
     },

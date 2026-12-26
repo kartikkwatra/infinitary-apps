@@ -164,6 +164,31 @@ internal fun ThreadCue(messages: List<JsonElement>, working: Boolean, unread: In
 }
 
 /**
+ * INF-16612, the captain: a card nobody replied under has no latest line, so its crewmate looked idle while it worked. While
+ * that crewmate's turn runs this row stands where [ThreadCue] would - working, the app's spinner and a chevron, as the
+ * iPhone's `workingRow` - and [onOpen] opens the task record's Crewmate tab.
+ */
+@Composable
+internal fun WorkingCue(onOpen: () -> Unit) {
+    val palette = LocalPalette.current
+    val label = PhoneMessages.`cardWorkingCueLabel`()
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onOpen)
+            .clearAndSetSemantics {
+                testTag = "working-cue"
+                contentDescription = label
+            }
+            .padding(horizontal = PhoneTheme.space4),
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(PhoneCardWords.threadWorking, style = PhoneFonts.mono, color = palette.muted)
+        CircularProgressIndicator(Modifier.size(12.dp), color = palette.muted, strokeWidth = 1.5.dp)
+        Spacer(Modifier.weight(1f))
+        RowChevron(14.dp)
+    }
+}
+
+/**
  * INF-1919, the card's back: Card turns it over again, then the thread's count and the face's own minus, the card's title in
  * one muted line, the thread, and the same field and choices at its foot ([foot]). When the room left between the head and
  * the foot is shorter than [threadFloor], as on a small phone under its last turn, the foot, with the field, stays in view

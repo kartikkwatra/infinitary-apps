@@ -224,6 +224,7 @@ export const ANDROID_LANE_FILES = [
   "scripts/android-test-plan.ts",
   "scripts/affected-android.ts",
   "scripts/android-words.ts",
+  "scripts/source-comments.ts",
   "scripts/words-diff.ts",
   "scripts/android-part-times.json",
   "scripts/android-journeys.ts",

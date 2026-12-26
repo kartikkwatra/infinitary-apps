@@ -1,4 +1,5 @@
 import type { BatchRecord } from "@shared/batches";
+import { endedBuiltOnVersions } from "../batches/branchVersions";
 import { LEFT_OUT_WORDS } from "../batches/combine";
 import { builtOnVersions, versionsCarrying } from "../batches/line";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -85,14 +86,13 @@ async function holds(repoDir: string, head: string, ancestor: string): Promise<b
 }
 
 /**
- * Every version an approved change of `record` may have been built on, as
- * the record names them (docs/delivery-rigor.md, "Repairs"): the version of
- * the part it was built on that it started on and that part's pushed
- * versions, merged or not, and each batch or practice version its change
- * was rebuilt on (`builtOnVersions`). Which one an approved head holds is
- * git's to say (`approvedChangeBase`).
+ * Every version a change of `record` may sit on now, as the record names
+ * them (docs/delivery-rigor.md, "Repairs"): the version of the part it was
+ * built on that it started on and that part's pushed versions, merged or
+ * not, and each batch or practice version its change was rebuilt on
+ * (`builtOnVersions`). A repair's new base is checked against these.
  */
-export function approvedBaseCandidates(
+export function changeBaseCandidates(
   tasks: TaskService,
   record: TaskRecord,
   repos?: { get(repoId: string): { batch?: BatchRecord } | undefined },
@@ -106,6 +106,26 @@ export function approvedBaseCandidates(
     ...new Set([
       ...(part ? [part.head, ...pushed] : []),
       ...(batch ? builtOnVersions(batch, record.id) : []),
+    ]),
+  ];
+}
+
+/**
+ * Every version an approved change of `record` may have been built on: those
+ * it may sit on now (`changeBaseCandidates`) and each version of a batch
+ * that has ended since (`endedBuiltOnVersions`). Which one an approved head
+ * holds is git's to say (`approvedChangeBase`).
+ */
+export function approvedBaseCandidates(
+  tasks: TaskService,
+  record: TaskRecord,
+  repos?: { get(repoId: string): { batch?: BatchRecord } | undefined },
+): string[] {
+  const batch = record.repoId ? repos?.get(record.repoId)?.batch : undefined;
+  return [
+    ...new Set([
+      ...changeBaseCandidates(tasks, record, repos),
+      ...(batch ? endedBuiltOnVersions(batch, record.id) : []),
     ]),
   ];
 }
@@ -190,9 +210,12 @@ async function nearestHeld(
   from: string,
   candidates: readonly string[],
 ): Promise<string> {
-  const held: string[] = [from];
-  for (const sha of candidates)
-    if (sha !== from && (await holds(repoDir, head, sha))) held.push(sha);
+  if (!candidates.length) return from;
+  // A candidate `from` already holds is never the nearest and never keeps another from it, so
+  // one read of what `head` adds over `from` answers for every candidate: two weeks of ended
+  // batches name hundreds, and a git process for each would hold the declaration up.
+  const added = new Set((await git(repoDir, ["rev-list", head, `^${from}`])).split("\n"));
+  const held = [from, ...candidates.filter((sha) => added.has(sha))];
   for (const sha of held) {
     let nearest = true;
     for (const other of held)

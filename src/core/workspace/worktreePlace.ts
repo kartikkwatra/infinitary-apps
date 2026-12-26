@@ -9,8 +9,8 @@ import { copyToTakeBack, detachedOnBranch } from "./worktreePool";
  * nothing there; `clear` with a folder that is no git repository, which
  * goes; `reuse` with a working copy already on `branch`, or for a start
  * at a commit detached on its commit (`detachedOnBranch`, checked out on it
- * again by `attach`), moved to `at`'s commit by `reset` when it is still
- * idle at `previousHead`; `take` with a copy a quit left at the task's `own`
+ * again by `attach`), whose branch and files go to `moveTo`, `at`'s commit,
+ * when it is still idle at `previousHead`; `take` with a copy a quit left at the task's `own`
  * path before its branch switch, which switches losing nothing
  * (`copyToTakeBack`); else `refused`: the copy has
  * `edits` or other `commits`, or the folder holds `other` work.
@@ -23,7 +23,7 @@ export async function worktreePlace(
   own: boolean,
 ): Promise<
   | { place: "free" | "clear"; refused?: undefined }
-  | { place: "reuse"; attach?: boolean; reset?: string; refused?: undefined }
+  | { place: "reuse"; attach?: boolean; moveTo?: string; refused?: undefined }
   | { place: "take"; source: "pool" | "new"; refused?: undefined }
   | { refused: "edits" | "commits" | "other"; place?: undefined }
 > {
@@ -34,7 +34,7 @@ export async function worktreePlace(
     if (await git(cwd, ["status", "--porcelain"])) return { refused: "edits" };
     if (head === at.headSha) return { place: "reuse", attach };
     if (!at.previousHead || head !== at.previousHead) return { refused: "commits" };
-    return { place: "reuse", attach, reset: at.headSha };
+    return { place: "reuse", attach, moveTo: at.headSha };
   }
   if (!(await present(cwd))) return { place: "free" };
   const source = own ? await copyToTakeBack(cwd, repo) : null;

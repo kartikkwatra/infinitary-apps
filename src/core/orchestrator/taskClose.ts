@@ -407,8 +407,8 @@ export class TaskClosing {
    * recorder tags a stall with the part running and times each part
    * (docs/freeze-recorder.md, "A task's close").
    *
-   * A close waits for its read ahead (`readAhead`) before it changes
-   * anything, as if it had been called a moment later. One that must record
+   * A close takes the task's stay, then waits for its read ahead
+   * (`readAhead`) before it changes anything else. One that must record
    * before anything yields (`recordBeforeStop`) does not: its caller awaits
    * the read ahead before its own last checks.
    */
@@ -416,6 +416,33 @@ export class TaskClosing {
     taskId: string,
     close: TaskClose,
     options: { recordBeforeStop?: boolean } = {},
+  ): Promise<void> {
+    // The close door (docs/helper/stay-holder.md): a close waits
+    // behind a move that holds the task's stay, then takes the stay itself,
+    // so no move or other actor starts on the task while it closes; the
+    // stay ends with the close. A stay that already ended, as when a task
+    // already done is discarded, is closed again without one.
+    const stays = this.host.tasks.stays;
+    // An open stay passes in this turn: a close that records before anything yields relies on it.
+    const met = stays.door(taskId, "close");
+    const door = met.kind === "wait" ? await stays.enter(taskId, "close") : met;
+    const taker = close.status === "dropped" ? "discard" : "close";
+    const took = door.kind === "pass" && stays.hold(taskId).stay > 0 && stays.take(taskId, taker);
+    try {
+      await stays.asHolder(taskId, () => this.closeHeld(taskId, close, options));
+    } finally {
+      if (took) {
+        const record = this.host.tasks.get(taskId);
+        if (record && TaskService.isClosed(record)) this.host.tasks.placement.endStay(taskId);
+        else this.host.tasks.placement.giveStayBack(taskId, taker);
+      }
+    }
+  }
+
+  private async closeHeld(
+    taskId: string,
+    close: TaskClose,
+    options: { recordBeforeStop?: boolean },
   ): Promise<void> {
     const ahead = options.recordBeforeStop ? undefined : this.host.tasks.readAheadOfClose(taskId);
     // Nothing left to read costs no turn of the event loop.
@@ -667,6 +694,11 @@ export class TaskClosing {
    * launch on the turn that hears the merge (#574), closes the record done as
    * that merge, since the merge is what the task delivered; the failure stays
    * on its timeline as a problem.
+   *
+   * `closed` runs once the record is closed, by this close or by one that came
+   * first: before this returns, or later when the close waits behind a move.
+   * What tells of the close belongs in it, since the close purges every wake
+   * queued about the task.
    */
   closeRecord(
     taskId: string,
@@ -674,12 +706,30 @@ export class TaskClosing {
     error: string | undefined,
     actor: "captain" | "firstmate" | "host",
     typed?: TypedFailure,
+    closed?: () => void,
   ): void {
+    // A record another close already ended keeps its own reason and the wakes
+    // that close queued: one can end it while this close waits below.
     const record = this.host.tasks.get(taskId);
-    const merged =
-      status === "failed" && record && !TaskService.isClosed(record)
-        ? mergedClose(record)
-        : undefined;
+    if (record && TaskService.isClosed(record)) {
+      closed?.();
+      return;
+    }
+    // The close door: a cancel or a failure asked while a move holds the
+    // task's stay closes once the move landed or stayed, where the task is then.
+    const stays = this.host.tasks.stays;
+    if (stays.door(taskId, "close").kind === "wait") {
+      void stays
+        .enter(taskId, "close")
+        .then(async () => {
+          // The move opened its conversation again meanwhile.
+          await this.host.stopRuntime(taskId);
+          this.closeRecord(taskId, status, error, actor, typed, closed);
+        })
+        .catch((caught: unknown) => console.warn(`[close] ${taskId}: ${String(caught)}`));
+      return;
+    }
+    const merged = status === "failed" && record ? mergedClose(record) : undefined;
     // A record closed with no crewmate running - its conversation let go
     // between turns - ends its build in the personal workspace here, or
     // later edits there keep naming a closed task (INF-3307 row 16).
@@ -732,6 +782,7 @@ export class TaskClosing {
     this.host.asksMoved?.();
     void this.retireDeliveryChildren(taskId, this.host.tasks.get(taskId)?.title);
     void this.retireWorkspace(taskId);
+    closed?.();
   }
 
   /**

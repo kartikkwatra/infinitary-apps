@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} não envia suas alterações em lotes, então nada foi feito.",
+  "batchesControlStartCut": "O serviço onde o projeto fica demorou demais para responder, então nenhum lote começou. As alterações mantêm o lugar na fila.",
   "batchesControlStartEmpty": "{project} não tem nenhuma alteração esperando que possa entrar em um lote agora, então nenhum lote começou.",
+  "batchesControlStartNone": "Nenhuma das alterações esperando pôde entrar em um lote, então nenhum lote começou. A tarefa de cada alteração diz por quê.",
   "batchesControlStartOpen": "{project} já tem {label} aberto, então nenhum lote novo começou. O próximo começa quando ele terminar.",
   "batchesControlStartOpenPaused": "{project} já tem {label} aberto, então nenhum lote novo começou. Os lotes novos estão pausados, então o próximo espera até você começá-lo ou retomá-los.",
   "batchesControlStopEnded": "Esse lote não está mais aberto nessa versão, então nada foi parado. O painel Lotes mostra como ele está agora.",
@@ -206,7 +208,11 @@
   "batchesPanelRerunPassed": "passou ao rodar de novo",
   "batchesPanelResume": "Retomar",
   "batchesPanelReviewFix": "Revisar a correção",
+  "batchesPanelStartFailed": "“Começar agora” não funcionou às {time}. {reason}",
   "batchesPanelStartNow": "Começar agora",
+  "batchesPanelStarting": "começando",
+  "batchesPanelStartingHeading": "Um novo lote está começando",
+  "batchesPanelStartingLine": "O próximo lote está começando, pedido às {time}.",
   "batchesPanelStateChecking": "Verificando desde as {time}",
   "batchesPanelStateCombining": "Combinando as alterações de novo sobre o branch principal mais recente",
   "batchesPanelStateMergeFailing": {

@@ -1,9 +1,11 @@
 import { answerDoneRest } from "@shared/cardLeave";
 import type { DropTaskReview, TaskLifecycleOp } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
+import type { Said } from "@shared/i18n/said";
 import {
   computerMoveLine,
   MOVE_LABELS,
+  moveDestinationName,
   RECORD_NEXT_LABELS,
   type RecordBar,
 } from "@shared/recordBar";
@@ -19,6 +21,7 @@ import { useCardFindField } from "../design/cards/CardFind";
 import { CardCorner } from "../design/cards/CardSize";
 import { useCutWords } from "../design/core/overflowTitle";
 import { TaskStatusMark } from "../design/core/TaskStatusMark";
+import { useFirstMateName, useHereAs, useSaidAs } from "../devices/useFirstMatePlace";
 import { retryFailedReads } from "../plugins/reads/resync";
 import {
   EffortSwitchLine,
@@ -330,11 +333,13 @@ export function RecordPaneFooter({
   const [picking, setPicking] = useState<MoveDestination[] | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
   /** What stays behind on a computer out of reach, while the picker is open for a move off it. */
-  const [leftBehind, setLeftBehind] = useState<string | null>(null);
+  const [leftBehind, setLeftBehind] = useState<MoveSentence | null>(null);
   const [moving, setMoving] = useState<"open" | "move" | "cancel" | "without" | null>(null);
   const moveKeys = useCommandKeys("task.move-computer");
   const doneKeys = useCommandKeys("cards.done");
   const closeDoneKeys = useCommandKeys("task.close-done");
+  const hereAs = useHereAs();
+  const sentence = useMoveSentence();
   const reviewKey = effects ? JSON.stringify(effects) : "";
 
   // A new reading of the record settles whatever was in flight.
@@ -425,7 +430,9 @@ export function RecordPaneFooter({
         if (!options.ok) setError(options.text);
         else {
           setPicking(options.destinations);
-          setLeftBehind(options.leftBehind ?? null);
+          setLeftBehind(
+            options.leftBehind ? { text: options.leftBehind, said: options.leftBehindSaid } : null,
+          );
           setChosen(null);
         }
       })
@@ -518,7 +525,7 @@ export function RecordPaneFooter({
       <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
         {picker}
         <span data-record-move-left-behind="" style={{ color: "var(--warn)" }}>
-          {leftBehind}
+          {sentence(leftBehind)}
         </span>
       </div>
     ) : (
@@ -613,13 +620,16 @@ export function RecordPaneFooter({
     if (move?.computerMove)
       between = move.computerMove.leftBehind ? (
         <>
-          {computerMoveLine(move.computerMove)}{" "}
+          {hereAs(computerMoveLine(move.computerMove))}{" "}
           <span data-record-move-left-behind="" style={{ color: "var(--warn)" }}>
-            {move.computerMove.leftBehind}
+            {sentence({
+              text: move.computerMove.leftBehind,
+              said: move.computerMove.leftBehindSaid,
+            })}
           </span>
         </>
       ) : (
-        computerMoveLine(move.computerMove)
+        hereAs(computerMoveLine(move.computerMove))
       );
     else if (notice)
       between = (
@@ -758,6 +768,15 @@ export function RecordPaneFooter({
   );
 }
 
+/** A sentence of a move as the first mate's computer sends it: its English, and the fact it was worded from. */
+type MoveSentence = { text: string; said?: Said | undefined };
+
+/** Words a move's sentence for this window; one without a fact, or with one this build cannot word, stays as sent. */
+function useMoveSentence(): (line: MoveSentence) => string {
+  const saidAs = useSaidAs();
+  return ({ text, said }) => (said && saidAs(said)) || text;
+}
+
 /**
  * Move to a computer's choices: every other computer as one radio button,
  * reached with Tab and moved between with the arrow keys. A computer that
@@ -778,6 +797,8 @@ function MovePicker({
   onChoose: (id: string) => void;
 }) {
   const group = useRef<HTMLDivElement>(null);
+  const firstMateName = useFirstMateName();
+  const sentence = useMoveSentence();
   const takers = destinations.filter((destination) => !destination.unavailable);
   const first = takers[0]?.id ?? destinations[0]?.id;
   // Focus goes to the chosen computer, else the first that can take the task.
@@ -807,7 +828,7 @@ function MovePicker({
     <div
       ref={group}
       role="radiogroup"
-      aria-label={`${MOVE_LABELS.to} ${taskKey}`}
+      aria-label={m.recordMoveTaskTo({ key: taskKey })}
       onKeyDown={onKeyDown}
       style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "var(--space-2)" }}
     >
@@ -826,7 +847,14 @@ function MovePicker({
             data-record-move-to={destination.id}
             disabled={disabled}
             off={destination.unavailable !== undefined}
-            {...(destination.unavailable ? { note: destination.unavailable } : {})}
+            {...(destination.unavailable
+              ? {
+                  note: sentence({
+                    text: destination.unavailable,
+                    said: destination.unavailableSaid,
+                  }),
+                }
+              : {})}
             onClick={() => onChoose(destination.id)}
             style={
               selected
@@ -834,7 +862,7 @@ function MovePicker({
                 : undefined
             }
           >
-            {destination.name}
+            {moveDestinationName(destination.name, firstMateName)}
           </Button>
         );
       })}

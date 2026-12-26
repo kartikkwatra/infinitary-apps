@@ -158,7 +158,7 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
     // A critique that read an earlier version draws its dot idle.
     await expect(line).toHaveAttribute("data-state", "idle");
     await expect(
-      shownEntry(page).getByRole("button", { name: m.cardPlanCritiqueAgain() }),
+      shownEntry(page).getByRole("button", { name: m.cardPlanCritiqueAgain(), exact: true }),
     ).toBeVisible();
     // The press wrote its line in the card's thread, with the words sent with it.
     await expect(

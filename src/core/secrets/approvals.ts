@@ -23,8 +23,26 @@ export interface FreshAuthentication {
    * for, which names the way out. Only Windows answers it.
    */
   lacksPassword?(): Promise<boolean>;
-  confirm(reason: string): Promise<boolean>;
+  /**
+   * `ended` aborts once the confirmation can no longer approve anything: an
+   * adapter that can take its prompt down does, and one still waiting its
+   * turn asks nothing.
+   */
+  confirm(reason: string, ended?: AbortSignal): Promise<boolean>;
+  /**
+   * The same confirmation, its prompts taking turns with this one's, shown
+   * over another program's window where this program has none: `window`
+   * answers that window's native handle as each prompt goes out. Only
+   * Windows, whose prompt opens behind every window without one, has it.
+   */
+  over?(window: () => Promise<number | undefined>): FreshAuthentication;
 }
+
+/** The words a confirmation shows, and with `asked`, whether what it would approve still waits. */
+export type ConfirmReason = string | { reason: string; asked: () => boolean };
+
+/** How often a shown confirmation checks that it can still approve something. */
+const STILL_LIVE_MS = 500;
 
 /** An opaque, single-use, in-process proof. Only `LocalApprovals.confirm` makes one. */
 export type LocalProof = { readonly kind: "local" };
@@ -58,7 +76,7 @@ export class LocalApprovals {
     subject: string,
     digest: string,
     expires: number,
-    reason: string,
+    reason: ConfirmReason,
   ): Promise<LocalProof | undefined> {
     return (await this.confirmEach([{ subject, digest, expires }], reason))?.[0];
   }
@@ -68,22 +86,41 @@ export class LocalApprovals {
    * as running a use now and saving it as a decision: each proof still binds its
    * own subject and digest and is spent once, and none is made unless every
    * one is still live once the system confirmed the person.
+   *
+   * A confirmation nobody answers ends with the first window among its
+   * subjects, or as soon as a `reason` naming `asked` says what it would
+   * approve no longer waits (docs/secrets.md, "Trusted approvals"): its
+   * prompt is taken down where the system lets the app, and it approves
+   * nothing.
    */
   async confirmEach(
     subjects: readonly { subject: string; digest: string; expires: number }[],
-    reason: string,
+    asking: ConfirmReason,
   ): Promise<LocalProof[] | undefined> {
-    const live = () => subjects.every(({ expires }) => this.now() < expires);
+    const reason = typeof asking === "string" ? asking : asking.reason;
+    const asked = typeof asking === "string" ? undefined : asking.asked;
+    const live = () => subjects.every(({ expires }) => this.now() < expires) && asked?.() !== false;
     if (!this.authentication || subjects.length === 0 || !live()) return undefined;
     // A computer that cannot confirm the person (polkit with no registered
     // action, as under an AppImage) may still show a dialog-less refusal that
     // reads as a declined confirmation; asking it would only repeat that.
     if (!(await this.available())) return undefined;
     let confirmed = false;
+    const ended = new AbortController();
+    const gaveUp = new Promise<false>((resolve) =>
+      ended.signal.addEventListener("abort", () => resolve(false), { once: true }),
+    );
+    // The watch ticks in real time while `live` reads `now`; the check after the answer still decides.
+    const watch = setInterval(() => {
+      if (!live()) ended.abort();
+    }, STILL_LIVE_MS);
     try {
-      confirmed = (await this.authentication.confirm(reason)) === true;
+      confirmed =
+        (await Promise.race([this.authentication.confirm(reason, ended.signal), gaveUp])) === true;
     } catch {
       // A failed or cancelled confirmation reveals nothing and approves nothing.
+    } finally {
+      clearInterval(watch);
     }
     if (!confirmed || !live()) return undefined;
     return subjects.map(({ subject, digest, expires }) => {

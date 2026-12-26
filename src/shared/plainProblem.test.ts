@@ -26,6 +26,24 @@ describe("isRunawayProviderError", () => {
   });
 });
 
+// Fix C of the stuck turn's investigation: a turn cut while it waited on the app's own command
+// says so, and is no failure of the model's.
+describe("a turn cut while it waited on an app command", () => {
+  const cut =
+    "Turn timed out after 20 minutes waiting on the app command infinitary-app-axi change project-batch-control";
+
+  it("names the command and never says the model ran out of time", () => {
+    expect(plainProblem(cut)).toBe(
+      "your first mate will try again - the app's command infinitary-app-axi change project-batch-control did not answer in time",
+    );
+  });
+
+  it("is not a model that will not stop, as the same cut without a command is", () => {
+    expect(isRunawayProviderError(cut)).toBe(false);
+    expect(isRunawayProviderError("Turn timed out after 20 minutes")).toBe(true);
+  });
+});
+
 describe("plainProblem", () => {
   it("says what happened and what to do for each known error shape", () => {
     const cases: Array<[string, string]> = [

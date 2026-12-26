@@ -164,7 +164,7 @@ async function settleOne(scratch: string, name: string, held: boolean): Promise<
       const file = join(scratch, from);
       const there = await digestAt(file);
       if (there === digest) {
-        swapEntries(aside, file);
+        await swapEntries(aside, file);
         return true;
       }
       if (!changed || there === null) return false;
@@ -220,7 +220,7 @@ export async function shareFiles(
       if (!goOn()) break;
       const twins = clean.get(keyOf(before.size, file)) ?? [];
       if (twins.length === 0) continue;
-      const own = unsharedBytes(file);
+      const own = await unsharedBytes(file);
       if (own === 0) continue;
       for (const twin of twins) {
         const aside = join(scratch, randomUUID());
@@ -232,12 +232,12 @@ export async function shareFiles(
             await rm(aside, { force: true });
             continue;
           }
-          copyMetadata(file, aside);
+          await copyMetadata(file, aside);
           const trade: Trade = { file: relative(scratch, file), ino: String(before.ino), digest };
           await writeFile(noteOf(aside), JSON.stringify(trade));
           if (!unchanged(before, await lstat(file, { bigint: true })))
             throw new Error("it changed");
-          swapEntries(aside, file);
+          await swapEntries(aside, file);
           unsettled++;
           freed += own;
         } catch {

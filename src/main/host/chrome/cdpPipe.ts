@@ -1,4 +1,5 @@
 import type { Readable, Writable } from "node:stream";
+import { CdpMessage } from "./cdpMessage";
 
 /**
  * Google Chrome's own protocol over its private pipe (docs/task-browser.md,
@@ -9,7 +10,8 @@ import type { Readable, Writable } from "node:stream";
  * computer, a crewmate's shell among them, can reach it.
  *
  * One connection carries every page: a command for a page names its
- * session, and so does each event the page sends.
+ * session, and so does each event the page sends. An event's request and
+ * WebSocket bodies come as `null` (`cdpMessage.ts`).
  */
 
 type Message = {
@@ -53,7 +55,7 @@ export class CdpPipe {
   private readonly parents = new Map<string, string>();
   private readonly listeners = new Set<CdpListener>();
   private readonly closedListeners = new Set<() => void>();
-  private pending: Buffer[] = [];
+  private readonly incoming = new CdpMessage();
   private closed = false;
 
   constructor(
@@ -116,20 +118,20 @@ export class CdpPipe {
     let start = 0;
     let end = chunk.indexOf(0, start);
     while (end !== -1) {
-      this.pending.push(chunk.subarray(start, end));
-      const text = Buffer.concat(this.pending).toString("utf8");
-      this.pending = [];
-      this.deliver(text);
+      this.incoming.add(chunk.subarray(start, end));
+      this.deliver(this.incoming.take());
       start = end + 1;
       end = chunk.indexOf(0, start);
     }
-    if (start < chunk.length) this.pending.push(chunk.subarray(start));
+    if (start < chunk.length) this.incoming.add(chunk.subarray(start));
   }
 
-  private deliver(text: string): void {
+  private deliver(bytes: Buffer): void {
     let message: Message;
     try {
-      message = JSON.parse(text) as Message;
+      // Decoded in here too: a message past the longest text Node can hold
+      // throws, and must cost only itself, never the messages after it.
+      message = JSON.parse(bytes.toString("utf8")) as Message;
     } catch {
       return;
     }

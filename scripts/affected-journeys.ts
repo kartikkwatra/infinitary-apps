@@ -167,7 +167,12 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     // app, and no import, hook or word reaches them from the cards' core;
     // INF-7820's weekly audit found them broken in the swept batch.
     paths: HOST_CARD_PATHS,
-    specs: ["secret-ask.spec.ts", "secret-bring.spec.ts", "devices-work-setup.spec.ts"],
+    specs: [
+      "secret-ask.spec.ts",
+      "secret-bring.spec.ts",
+      "secret-bring-page.spec.ts",
+      "devices-work-setup.spec.ts",
+    ],
     request: true,
   },
   {

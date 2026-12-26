@@ -18,6 +18,7 @@ import { FIRST_CONTACT_TIMEOUT_MS } from "./helperContact";
 import { type HelperRun, startHelper } from "./helperRun";
 import { type LaunchedApp, launchApp } from "./launch";
 import { regionShot } from "./pictures";
+import { openAddProject } from "./projects";
 import {
   endRunWork,
   homes,
@@ -217,7 +218,7 @@ test("Settings' Add project offers Folder on each computer that runs work, check
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await page.getByRole("tab", { name: "Projects", exact: true }).click();
-  const add = page.locator("[data-add-project]");
+  const add = await openAddProject(page);
   const there = add.locator(`[data-add-project-folder-on="${deviceId}"]`);
   await expect(there).toContainText(m.settingsAddProjectFolderOn({ computer: THERE_LABEL }));
   await regionShot(add, test.info().outputPath("add-project-folder-on.png"));

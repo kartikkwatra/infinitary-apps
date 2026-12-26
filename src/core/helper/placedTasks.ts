@@ -40,7 +40,7 @@ import { isStaging, removeStaging } from "../session/stagingFolders";
 import { AppendLog } from "../storage/appendLog";
 import { receiveEvidenceFile } from "../tasks/evidenceFile";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
-import { KeptFilesStore } from "../tasks/keptFilesStore";
+import { COMMAND_OUTPUT_DIR_NAME, KeptFilesStore } from "../tasks/keptFilesStore";
 import { APP_KEPT_PARTS, leftoverNames, removeTaskLeftovers } from "../tasks/taskLeftovers";
 import { provisionTaskTemp, removeOwnedTempFolder } from "../tasks/taskTemp";
 import { sha256Of } from "../workspace/bundles";
@@ -709,6 +709,7 @@ export class PlacedTasks {
       this.keepJobs(ownerId, (jobs) =>
         jobs.map((job) => (job.id === id ? { ...job, stoppedAt: at } : job)),
       ),
+    outputDir: (ownerId) => join(this.folders(ownerId).root, COMMAND_OUTPUT_DIR_NAME),
   };
 
   /** The task's job rows (`jobRowStore`). */

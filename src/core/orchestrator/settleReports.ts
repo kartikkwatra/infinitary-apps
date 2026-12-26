@@ -7,7 +7,7 @@ import type {
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { withoutHoldWords } from "@shared/holds";
 import { englishOf, type Said, type SaidPart, said } from "@shared/i18n/said";
-import { mergeHoldSaid, plainProblemSaid } from "@shared/plainProblem";
+import { mergeHoldSaid, settleProblemSaid } from "@shared/plainProblem";
 import type { MergeWait } from "../storage/taskRecords";
 import { CLOSE_EVENT_KIND } from "../tasks/taskCloses";
 import { captainMergeCard } from "../tasks/taskDeliveries";
@@ -50,8 +50,10 @@ export function settleFeedSaid(
   const hold = mode === "discard" || result.ok ? undefined : heldBy(result);
   if (hold) return cannotMergeSaid(hold);
   // A hold's sentence tells an agent how it passes; his line leaves it out.
-  if (!result.problem && !result.plain) return withoutHoldWords(result.text);
-  const plain = result.problem ? plainProblemSaid(result.problem) : (result.plain as string);
+  const plain = result.problem
+    ? settleProblemSaid(result.problem)
+    : (result.plainSaid ?? result.plain);
+  if (!plain) return withoutHoldWords(result.text);
   if (mode === "discard") {
     if (!result.ok) return said("settleCouldNotDiscard", { problem: plain });
     return result.followup

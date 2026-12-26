@@ -5,7 +5,7 @@ import { hasNotTypingKeys } from "@shared/keyboard";
 import { memo, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { mainDestination } from "../attachments/destinations";
 import { useFileIntake } from "../attachments/useFileIntake";
-import { callOn, useCallStore } from "../call/callController";
+import { useAnyCallOn, useCallTurns } from "../call/callController";
 import { CARD_SIZES } from "../cards/cardGeometry";
 import { VoiceInput } from "../design";
 import { thisDesktop } from "../design/core/desktop";
@@ -181,11 +181,11 @@ export const HomePrompt = memo(function HomePrompt({
   // rounds, or only the newest while a card is up (./LastTurn).
   const cardUp = useCardUp();
   // The rounds' heights as one value, so the lane reads again only when they change.
-  const caption = useCallStore((s) => s.caption);
-  const onCall = useCallStore(callOn);
+  const turns = useCallTurns();
+  const onCall = useAnyCallOn();
   const call = useMessageBoxCall();
   const lastTurnHeights = useShellStore((s) =>
-    shownStrip(s, cardUp, caption).map(stripRoundHeight).join(","),
+    shownStrip(s, cardUp, turns).map(stripRoundHeight).join(","),
   );
   const heights = lastTurnHeights ? lastTurnHeights.split(",").map(Number) : [];
   const laneRise = lastTurnRise(heights);

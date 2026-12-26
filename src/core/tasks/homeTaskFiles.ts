@@ -74,12 +74,18 @@ export function homeLastWorked(tasks: Pick<TaskService, "archive">, id: string):
 
 /**
  * Home wiring for what a closed task leaves on disk (docs/task-retention.md);
- * each owner keeps its own passes. `devices` is the home's list of devices,
- * for the computers that run work and their names; `homeName` names this one;
+ * each owner keeps its own passes. `pairing` is the home's list of devices,
+ * for the computers that run work and their names, which `work` reaches; `homeName` names this one;
  * `supervisor` and `jobs` say which tasks work now.
  */
 export function startHomeTaskFiles(
-  devices: { list(): readonly Pick<DeviceView, "id" | "kind" | "name">[]; readable(): boolean },
+  {
+    pairing: devices,
+    work: workDevices,
+  }: {
+    pairing: { list(): readonly Pick<DeviceView, "id" | "kind" | "name">[]; readable(): boolean };
+    work: Pick<WorkDevices, "onWorkDevice" | "inReach" | "ask" | "version">;
+  },
   homeName: () => string,
   supervisor: { sessions: { conversationBusy(taskId: string): boolean } },
   jobs: { hasRunningJobs(taskId: string): boolean },
@@ -89,7 +95,6 @@ export function startHomeTaskFiles(
     placed,
     workspace,
     leftoverPrograms,
-    workDevices,
     ticker,
     settings,
     outsideReads,
@@ -103,7 +108,6 @@ export function startHomeTaskFiles(
     placed: Pick<PlacedSessions, "removeClosedTaskFiles" | "removeClosedTaskTemp">;
     workspace: Pick<WorkspaceService, "deleteInBackground" | "cleanCheckout">;
     leftoverPrograms: Pick<LeftoverPrograms, "settled">;
-    workDevices: Pick<WorkDevices, "onWorkDevice" | "inReach" | "ask" | "version">;
     ticker: Pick<Ticker, "now" | "register">;
     settings: Pick<
       SettingsStore,

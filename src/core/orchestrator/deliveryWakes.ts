@@ -1568,7 +1568,7 @@ function secretsBringEndedWords(ended: SecretBringEnded): string {
   if (ended.state === "expired")
     return `${lead} expired before the captain answered, and nothing was kept. Bring again with a new --id only when the work still needs it.`;
   if (ended.state === "changed")
-    return `${lead} did not run: the program or file changed since the card showed it, and nothing was kept. Check the source, then bring again with a new --id.`;
+    return `${lead} kept nothing: the program, file or page changed since the card showed it. Check the source, then bring again with a new --id.`;
   if (ended.state === "failed")
     return `${lead} failed${ended.exitCode !== undefined ? ` with exit code ${ended.exitCode}` : ended.signal ? ` on signal ${ended.signal}` : ""}: ${ended.why} Do not run the tool's command yourself to see why; say in your report what failed.`;
   const outcomes = ended.secrets
@@ -1577,5 +1577,5 @@ function secretsBringEndedWords(ended: SecretBringEnded): string {
         `${one.name}${one.place ? ` (place ${one.place})` : ""}: ${one.outcome}${one.ref ? ` as reference ${one.ref}, version ${one.version}` : ""}`,
     )
     .join("; ");
-  return `${lead} ran${outcomes ? `. ${outcomes}` : ", and the source held no secrets"}. The copy in the other tool is unchanged. Report each name kept and skipped. Use a secret by its reference; each use still asks the captain unless a saved decision allows it. You never receive a value.`;
+  return `${lead} ran${outcomes ? `. ${outcomes}` : ", and the source held no secrets"}. The source itself is unchanged. Report each name kept and skipped. Use a secret by its reference; each use still asks the captain unless a saved decision allows it. You never receive a value.`;
 }

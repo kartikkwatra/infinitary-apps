@@ -43,6 +43,10 @@ export const BUILTIN_RUNBOOK_WORDS: Readonly<
     name: m.settingsRunbookCasualProjectsName,
     description: m.settingsRunbookCasualProjectsDescription,
   },
+  "clean-ui": {
+    name: m.settingsRunbookCleanUiName,
+    description: m.settingsRunbookCleanUiDescription,
+  },
   "computer-cleanup": {
     name: m.settingsRunbookComputerCleanupName,
     description: m.settingsRunbookComputerCleanupDescription,

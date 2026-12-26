@@ -177,12 +177,14 @@ describe("Antigravity per-account folder isolation", () => {
             if (id === null) clearedAgySeatId = true;
           },
           setFirstmateSeatDigest: () => {},
+          setFirstmateReload: () => {},
         },
         seats: {},
       } as unknown as FirstmateAgentOptions,
       {
         running: () => false,
         tools: () => [] as never,
+        waitingOn: () => undefined,
         sequences: () => ({ skills: [], summary: "" }) as never,
         contextChanged: () => {},
         sessionOpened: () => {},

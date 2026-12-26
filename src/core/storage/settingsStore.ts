@@ -17,12 +17,7 @@ import {
   decisionsSettingsSchema,
 } from "@shared/decisions";
 import { type DecisionUseSwitches, decisionUseSwitchesSchema } from "@shared/decisionUses";
-import {
-  DEFAULT_DICTATION,
-  type DictationKey,
-  type DictationSettings,
-  dictationSettingsSchema,
-} from "@shared/dictation";
+import { DEFAULT_DICTATION, type DictationKey, dictationSettingsSchema } from "@shared/dictation";
 import { EMPTY_FIRST_RUN, type FirstRunRecord, firstRunRecordSchema } from "@shared/firstRun";
 import { fontChoicesSchema } from "@shared/fonts";
 import {
@@ -112,7 +107,9 @@ import { placedTaskIdSchema } from "@shared/workIdentity";
 import { usageWrappedSavedSchema } from "@shared/wrappedPicture";
 import { z } from "zod";
 import { runbookStateSchema } from "../../shared/runbooks";
+import { type LeftCommand, leftCommandSchema } from "../orchestrator/commandWakes";
 import { type SeatDigestEntry, seatDigestEntrySchema } from "../orchestrator/seatDigest";
+import { ComputerDictation } from "./computerDictation";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 
@@ -140,6 +137,22 @@ const savedTagCheckSchema = z.strictObject({
 export type SavedTagCheck = z.infer<typeof savedTagCheckSchema>;
 
 export type FirstmateMovedFrom = z.infer<typeof firstmateMovedFromSchema>;
+
+const reloadTokensSchema = z.number().int().positive();
+
+/**
+ * The size the first mate's conversation starts each stretch at
+ * (`SeatSummaryPoint`, its one writer): `tokens` sets its summary point,
+ * `lower` is a newer, smaller reload the point has not taken yet, and
+ * `measuring` waits for the next whole context.
+ */
+const firstmateReloadSchema = z.object({
+  conversation: z.string().min(1),
+  tokens: reloadTokensSchema.optional(),
+  lower: reloadTokensSchema.optional(),
+  measuring: z.boolean().optional(),
+});
+export type FirstmateReload = z.infer<typeof firstmateReloadSchema>;
 
 const firstmatePausedSchema = z.object({
   accountId: z.string(),
@@ -1009,13 +1022,23 @@ export class SettingsStore {
     this.set("first-run", record);
   }
 
-  getDictation(): DictationSettings {
-    const parsed = dictationSettingsSchema.safeParse(this.get("dictation"));
-    return parsed.success ? parsed.data : { ...DEFAULT_DICTATION, key: this.dictationKey };
-  }
-
-  setDictation(setting: DictationSettings): void {
-    this.set("dictation", setting);
+  /** Move the old choices out of the record before it can travel to another computer. */
+  async openDictation(userData: string): Promise<ComputerDictation> {
+    const choice = dictationSettingsSchema.safeParse(this.get("dictation"));
+    const primed = this.getFlag("voice-mic-primed");
+    const local = await ComputerDictation.open(
+      userData,
+      this.dictationKey,
+      choice.success || primed
+        ? {
+            choice: choice.success ? choice.data : { ...DEFAULT_DICTATION, key: this.dictationKey },
+            primed,
+          }
+        : undefined,
+    );
+    if (this.has("dictation")) this.remove("dictation");
+    if (this.has("flag:voice-mic-primed")) this.remove("flag:voice-mic-primed");
+    return local;
   }
 
   getRunbookStates(): Record<string, boolean> {
@@ -1561,6 +1584,26 @@ export class SettingsStore {
 
   setFirstmateSeatDigest(entries: readonly SeatDigestEntry[]): void {
     this.set("firstmate-seat-digest", entries);
+  }
+
+  /** The first mate's measured reload; an unreadable record is none. */
+  getFirstmateReload(): FirstmateReload | null {
+    const parsed = firstmateReloadSchema.safeParse(this.get("firstmate-reload"));
+    return parsed.success ? parsed.data : null;
+  }
+
+  setFirstmateReload(reload: FirstmateReload | null): void {
+    this.set("firstmate-reload", reload);
+  }
+
+  /** The first mate's commands still running outside their turn (`commandWaits.ts`), oldest first. */
+  getFirstmateLeftCommands(): LeftCommand[] {
+    const parsed = z.array(leftCommandSchema).safeParse(this.get("firstmate-left-commands"));
+    return parsed.success ? parsed.data : [];
+  }
+
+  setFirstmateLeftCommands(commands: readonly LeftCommand[]): void {
+    this.set("firstmate-left-commands", commands);
   }
 
   /** The supervision session's rolling session file (design B). */

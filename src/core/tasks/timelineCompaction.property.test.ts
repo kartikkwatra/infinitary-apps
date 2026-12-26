@@ -6,8 +6,8 @@ import { TaskService } from "./taskService";
 import { TIMELINE_CAP } from "./timelineCompaction";
 
 /**
- * Timeline compaction and the lines a once-per-stay guard reads back
- * (#1110; docs/task-retention.md, "Ordinary timeline history";
+ * Timeline compaction and the lines a once-only guard reads back (#1110,
+ * #1784; docs/task-retention.md, "Ordinary timeline history";
  * docs/report-sort.md, "The next-move check"), checked over seeded random
  * histories of real writes on a started task and an unstarted one, each
  * long enough to pass the cap several times:
@@ -15,7 +15,9 @@ import { TIMELINE_CAP } from "./timelineCompaction";
  * 1. However many lines a task's timeline holds, compaction never removes or
  *    changes a card's raised line or a line that stopped or started the
  *    task: a move into or out of the backlog, an edit of its start policy,
- *    a record of the captain's stop, or a failed start back on request.
+ *    a record of the captain's stop, or a failed start back on request; nor
+ *    the line that attached a message to it, nor a note a once-only guard
+ *    looks for before it writes the note again.
  * 2. Every other ordinary line still folds: after each write the timeline
  *    holds at most TIMELINE_CAP lines, or at most one line compaction may
  *    fold (the compacted head, or a lone ordinary line).
@@ -37,9 +39,48 @@ const PROVENANCE = new Set([
   "briefed",
 ]);
 
-/** A guard line as docs/report-sort.md names it, read from the line's own kind and data. */
+/**
+ * The data each once-only note's own writer saves, typed here rather than
+ * read from the code under test.
+ */
+const GUARD_NOTES: Record<string, unknown>[] = [
+  { cardId: "card-merge", sentBackAt: 7, held: "checks", reworkHeld: "card-merge@7" },
+  { tempRemoved: 1_900, bytes: 4096 },
+  { tempKept: 1_900, bytes: 4096, keptUntil: null },
+  { tempPending: "its computer is out of reach" },
+  { keptFiles: ["evidence"], bytes: 4096, keptUntil: null, deviceId: "mini", closedAt: 1_900 },
+  { removedFiles: ["sessions"], bytes: 10, deviceId: "mini", closedAt: 1_900 },
+  {
+    leftoverPrograms: { stops: [], programs: [] },
+    leftoversComputerId: null,
+    leftoversUnresolved: true,
+  },
+  { startAgain: "TNB-42" },
+  { startedRun: { kind: "automation", ruleId: "nightly-sweep", run: 4 } },
+  { modelWait: "openai-codex/sol" },
+  { rerouted: { from: "openai-codex/sol", to: "openai-codex/terra" } },
+  { mainCheckReadProblem: { problem: "GitHub answered 403" } },
+];
+const GUARD_KEYS = [
+  "reworkHeld",
+  "tempRemoved",
+  "tempKept",
+  "tempPending",
+  "keptFiles",
+  "removedFiles",
+  "leftoversComputerId",
+  "startAgain",
+  "startedRun",
+  "modelWait",
+  "rerouted",
+  "mainCheckReadProblem",
+];
+
+/** A guard line as the documents name it, read from the line's own kind and data. */
 function isGuardLine(event: TaskEvent): boolean {
-  if (event.kind === "card_raised") return true;
+  if (event.kind === "card_raised" || event.kind === "ask") return true;
+  if (event.kind === "note" && GUARD_KEYS.some((key) => event.data?.[key] !== undefined))
+    return true;
   if (event.kind !== "note" && event.kind !== "status") return false;
   const data = event.data ?? {};
   const changes = data.changes as { startPolicy?: unknown } | undefined;
@@ -75,6 +116,7 @@ function history(seed: number) {
   const pick = random(seed);
   const db = freshDatabase();
   let now = 1_000;
+  let messages = 0;
   const tasks = new TaskService({ db, now: () => now });
   seedTask(tasks, {
     id: STARTED,
@@ -125,6 +167,27 @@ function history(seed: number) {
           title: "Start it?",
           actor: "host",
         });
+        return 1;
+      },
+    },
+    {
+      name: "once-only note",
+      task,
+      run: () => {
+        tasks.note(task, "Said once.", {
+          news: false,
+          data: { ...GUARD_NOTES[pick(GUARD_NOTES.length)] },
+        });
+        return 1;
+      },
+    },
+    {
+      name: "message",
+      task,
+      run: () => {
+        const askId = `m-${messages++}`;
+        tasks.capture.openAsk({ id: askId, text: "Did the nightly build pass?" });
+        tasks.capture.attachAsk(askId, task, "tool:steer_crewmate");
         return 1;
       },
     },
@@ -212,8 +275,8 @@ function history(seed: number) {
   return { db, tasks, next, tick };
 }
 
-describe("timeline compaction keeps the lines a guard reads (#1110)", () => {
-  it("never folds a card's raised line or a stop line, and still folds every other ordinary line", () => {
+describe("timeline compaction keeps the lines a guard reads (#1110, #1784)", () => {
+  it("never folds a line a once-only guard reads back, and still folds every other ordinary line", () => {
     let longest = 0;
     let guardsPastCap = 0;
     for (let index = 0; index < CASES; index += 1) {

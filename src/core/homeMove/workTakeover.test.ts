@@ -48,6 +48,8 @@ import {
   TAKE_OVER_ASK,
   writeTakeOverAsk,
 } from "../standby/takeOver";
+import { type KeptJob, keptJobsFile, keptJobsText, readKeptJobs } from "../tasks/keptJobs";
+import { readStops, stopsFile, taskStopsCommand } from "../tasks/taskStops";
 import { git } from "../workspace/git";
 import {
   HAND_OVER_STEPS_FILE,
@@ -55,8 +57,13 @@ import {
   HOME_ARRIVING_DIR,
   IncomingHomeMove,
 } from "./arriving";
-import { HANDED_OVER_FILE, HANDED_OVER_OUTBOX, UNHEARD_FILE } from "./handOver";
-import { type HandOverSave, type HandOverStep, HandOverStepLog } from "./handOverJournal";
+import { HANDED_OVER_FILE, HANDED_OVER_OUTBOX, madeSinceOf, UNHEARD_FILE } from "./handOver";
+import {
+  type HandOverSave,
+  type HandOverStep,
+  HandOverStepLog,
+  undoHandOver,
+} from "./handOverJournal";
 import { hashFile, listRecord } from "./record";
 import { HOME_MOVE_WORDS } from "./words";
 
@@ -347,6 +354,111 @@ describe("a first mate arriving over a computer's work service", () => {
       await expect(files.snapshot(join(at.workDir, "display.auth"))).rejects.toThrow(
         "never copies",
       );
+    },
+    TIMEOUT_MS,
+  );
+});
+
+/**
+ * Outside request #2057: after a first mate moves to another computer, Kept
+ * running still lists every recorded kept job under the computer it runs
+ * on, each running job's kept folder stays at its path, and each task's
+ * stops and keeps run or are decided on the computer that holds them. The
+ * service's task registered a stop and kept a nightly backup here, a closed
+ * task left a job running here, and the record names both computers' jobs.
+ */
+describe("the kept jobs and stops a hand-over finds", () => {
+  const NOW = () => 1_700_000_000_000;
+  const BACKUP = {
+    label: "the nightly backup",
+    check: "launchctl print gui/501/com.example.backup",
+    remove: "launchctl bootout gui/501/com.example.backup",
+  };
+
+  async function kept() {
+    const at = await world();
+    const service = taskStopsCommand(join(at.workDir, "tasks", "t1"), NOW);
+    service.add({ label: "the dev server", command: "kill 4242" });
+    const keep = service.keep(BACKUP).kept;
+    if (!keep) throw new Error("the keep was refused");
+    writeFileSync(join(keep.folder, "backup.log"), "backed up 112 files\n");
+    // A job a closed task left running on the service, and one on another computer.
+    const left = join(at.workDir, "kept", "t0-s1");
+    mkdirSync(left, { recursive: true });
+    writeFileSync(join(left, "sync.log"), "synced\n");
+    const job = (computer: string | null, folder: string, task: string): KeptJob => ({
+      computer,
+      account: "someone",
+      ...BACKUP,
+      folder,
+      task,
+      key: task.toUpperCase(),
+      at: 1_000,
+    });
+    const jobs = [
+      job(DEVICE, left, "t0"),
+      job(
+        "mac-studio",
+        "/Users/someone/Library/Application Support/Infinitary/work/kept/t9-s1",
+        "t9",
+      ),
+      job("old-home", "/Users/someone/Library/Application Support/Infinitary/kept/t8-s1", "t8"),
+    ];
+    const file = keptJobsFile(join(at.homeData, "crewmates"));
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, keptJobsText(jobs));
+    return { at, keep, left, jobs, file, stops: readStops(join(at.workDir, "tasks", "t1")) };
+  }
+
+  it(
+    "keeps each kept folder at its path, lists the service's jobs as this computer's, and brings the task's stops",
+    async () => {
+      const { at, keep, left, jobs, file, stops } = await kept();
+      await handOver(at);
+      expect(readFileSync(join(keep.folder, "backup.log"), "utf8")).toBe("backed up 112 files\n");
+      expect(readFileSync(join(left, "sync.log"), "utf8")).toBe("synced\n");
+      expect(readKeptJobs(file)).toEqual([{ ...jobs[0], computer: null }, jobs[1], jobs[2]]);
+      // The task's close here runs the stop and decides the keep, which names its folder as it was.
+      expect(readStops(join(at.homeData, "crewmates", "t1"))).toEqual(stops);
+      expect(stops.keeps).toEqual([expect.objectContaining({ folder: keep.folder })]);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "puts the service's stops after those the first mate holds for the task, and sets its file aside",
+    async () => {
+      const { at, stops } = await kept();
+      const own = join(at.homeData, "crewmates", "t1");
+      taskStopsCommand(own, NOW).add({ label: "the preview server", command: "kill 5151" });
+      const first = readStops(own);
+      await handOver(at);
+      expect(readStops(own)).toEqual({
+        next: 4,
+        stops: [...first.stops, { ...stops.stops[0], id: "s2" }],
+        keeps: [{ ...stops.keeps?.[0], id: "s3" }],
+      });
+      expect(
+        readStops(join(at.homeData, "moved-away", MOVE, "handed-over", "crewmates", "t1")),
+      ).toEqual(stops);
+    },
+    TIMEOUT_MS,
+  );
+
+  it(
+    "takes all of it back when the arrive is undone",
+    async () => {
+      const { at, file } = await kept();
+      const service = readFileSync(stopsFile(join(at.workDir, "tasks", "t1")), "utf8");
+      const record = readFileSync(file, "utf8");
+      const { journal } = await handOver(at);
+      undoHandOver(journal.steps, madeSinceOf(at.homeData, MOVE), (line) => {
+        throw new Error(line);
+      });
+      expect(readFileSync(stopsFile(join(at.workDir, "tasks", "t1")), "utf8")).toBe(service);
+      expect(existsSync(stopsFile(join(at.homeData, "crewmates", "t1")))).toBe(false);
+      expect(readFileSync(file, "utf8")).toBe(record);
+      expect(existsSync(join(at.workDir, "kept", "t0-s1", "sync.log"))).toBe(true);
     },
     TIMEOUT_MS,
   );

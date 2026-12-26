@@ -11,8 +11,11 @@ import { seedTask } from "./tasks/seedTask";
 // the first mate's computer's own answer to the switch, which the window's question reads.
 it("refuses turning the home's scheduler off while a run waits, naming how many, and starts it at its next claim once told to", async () => {
   const dir = scratchDir("home-scheduler-off-");
+  // The crewmate's shell, the load wrapper it runs and the run's own group.
   const rows =
-    processResources.processesFromPs("  119 1 119 0:01.46 6320 Tue Oct 27 11:03:36 2026") ?? [];
+    processResources.processesFromPs(`  117 1 117 0:00.02 1984 Tue Oct 27 11:03:35 2026
+  118 117 117 0:00.03 3100 Tue Oct 27 11:03:35 2026
+  119 118 119 0:01.46 6320 Tue Oct 27 11:03:36 2026`) ?? [];
   const processSpy = vi.spyOn(processResources, "readProcesses").mockResolvedValue(rows);
   const kill = process.kill.bind(process);
   const groupSpy = vi
@@ -45,6 +48,7 @@ it("refuses turning the home's scheduler off while a run waits, naming how many,
       startPolicy: "on-request",
       branch: "inf/desktop-checks",
     });
+    core.services.shellGroups.add(117, task.id);
     await core.services.computerResourceFeed.readCurrent();
     const load = core.services.loadLine.forTask(task.id);
     const input = { pid: 119, demand: { cpu: 4, memoryBytes: 8 * 1024 ** 3 } };

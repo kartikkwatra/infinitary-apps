@@ -1,7 +1,6 @@
 /**
- * GitHub's REST API for the intake shadow's steps with no model (docs/outside-intake.md, "On
- * GitHub, in shadow"). Every call is a read: the workflow's tokens hold no write, and this module
- * sends only GET.
+ * GitHub's REST API for the reads of GitHub's side of intake (docs/outside-intake.md, "On GitHub").
+ * This module sends only GET, whatever its token may write.
  */
 
 const API = "https://api.github.com";
@@ -14,13 +13,25 @@ const RETRY_PAUSES_MS = [1_000, 3_000];
  */
 const networkCode = (error) => error?.cause?.code ?? error?.code ?? error?.name ?? "unknown";
 
+/** Where `path` is in GitHub's API, `{repo}` naming `repository`; anywhere else is refused. */
+export function apiUrl(repository, path) {
+  const url = path.startsWith("https://") ? path : `${API}${path.replace("{repo}", `repos/${repository}`)}`;
+  if (!url.startsWith(`${API}/`)) throw new Error(`Refusing a call outside GitHub's API: ${url}`);
+  return url;
+}
+
+export const apiHeaders = (token) => ({
+  accept: "application/vnd.github+json",
+  "x-github-api-version": "2022-11-28",
+  ...(token ? { authorization: `Bearer ${token}` } : {}),
+});
+
 /** A reader bound to one repository and token. `fetchImpl` stands in for `fetch` in tests. */
 export function gitHubReader({ repository, token, fetchImpl = fetch }) {
   if (!/^[\w.-]+\/[\w.-]+$/.test(repository ?? "")) throw new Error(`Not a repository: ${repository}`);
   let calls = 0;
   const get = async (path) => {
-    const url = path.startsWith("https://") ? path : `${API}${path.replace("{repo}", `repos/${repository}`)}`;
-    if (!url.startsWith(`${API}/`)) throw new Error(`Refusing a read outside GitHub's API: ${url}`);
+    const url = apiUrl(repository, path);
     const request = `GET ${new URL(url).pathname}`;
     // Sending again is safe only because every request here is a GET.
     for (let attempt = 0; ; attempt++) {
@@ -29,19 +40,16 @@ export function gitHubReader({ repository, token, fetchImpl = fetch }) {
       try {
         const response = await fetchImpl(url, {
           method: "GET",
-          headers: {
-            accept: "application/vnd.github+json",
-            "x-github-api-version": "2022-11-28",
-            ...(token ? { authorization: `Bearer ${token}` } : {}),
-          },
+          headers: apiHeaders(token),
         });
         // The connection can also drop while the body arrives, so the body is read inside the try.
         if (response.ok) return { body: await response.json(), link: response.headers.get("link") ?? "" };
-        failure = { retry: response.status >= 500, message: `GitHub answered ${response.status} to ${request}` };
+        failure = { status: response.status, retry: response.status >= 500, message: `GitHub answered ${response.status} to ${request}` };
       } catch (error) {
         failure = { retry: true, message: `The network failed ${request}: ${networkCode(error)}` };
       }
-      if (!failure.retry || attempt >= RETRY_PAUSES_MS.length) throw new Error(failure.message);
+      if (!failure.retry || attempt >= RETRY_PAUSES_MS.length)
+        throw Object.assign(new Error(failure.message), { status: failure.status });
       await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSES_MS[attempt]));
     }
   };

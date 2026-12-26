@@ -43,8 +43,10 @@ import { readHomeNumber } from "../devices/homeNumber";
 import { DevicePairing } from "../devices/pairing";
 import type { CoreEventSink } from "../events";
 import { openDatabase } from "../storage/db";
+import { keptJobsAt, keptJobsFile, readKeptJobs } from "../tasks/keptJobs";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { stopsFile, taskStopsCommand } from "../tasks/taskStops";
 import { clearManagedOriginPush, git, setManagedOriginPush } from "../workspace/git";
 import { HOME_ARRIVING_DIR } from "./arriving";
 import { leaveBehind } from "./leaveBehind";
@@ -387,6 +389,26 @@ describe("moving the first mate to a computer that runs work", () => {
     );
   });
 
+  it("warns, without blocking, that the first mate could not update itself on a destination that says so (#1605)", async () => {
+    const old = oldHome();
+    const to = destination();
+    to.incoming = to.incomingAt(undefined, undefined, async () => false);
+    const { outgoing } = move(old, to);
+    const ready = await outgoing.ready("mini");
+    expect(ready.gaps.find((gap) => gap.id === "self-update")).toEqual({
+      id: "self-update",
+      level: "notes",
+      tone: "warn",
+      text: HOME_MOVE_WORDS.noSelfUpdate("Mac mini"),
+    });
+    expect(ready.gaps.filter((gap) => gap.level === "blocks")).toEqual([]);
+    const said = destination();
+    said.incoming = said.incomingAt(undefined, undefined, async () => true);
+    expect((await move(old, said).outgoing.ready("mini")).gaps.map((gap) => gap.id)).not.toContain(
+      "self-update",
+    );
+  });
+
   it("names each gap on the destination before the click, and refuses to start while one blocks", async () => {
     const old = oldHome();
     const to = destination();
@@ -400,7 +422,6 @@ describe("moving the first mate to a computer that runs work", () => {
       sshComputers: () => [{ id: "studio", name: "Mac Studio" }],
       secretsKept: () => true,
       integrationsSignedIn: () => [{ name: "Slack" }],
-      dictationOn: () => true,
       localTasks: async () => [
         {
           id: "task-1",
@@ -421,7 +442,6 @@ describe("moving the first mate to a computer that runs work", () => {
       ["secrets", "notes"],
       ["integrations", "notes"],
       ["uncommitted-r1", "notes"],
-      ["dictation", "notes"],
     ]);
     expect(ready.gaps.find((gap) => gap.id === "integrations")?.text).toBe(
       HOME_MOVE_WORDS.integrations("Mac mini", ["Slack"]),
@@ -429,9 +449,8 @@ describe("moving the first mate to a computer that runs work", () => {
     expect(ready.gaps.find((gap) => gap.id === "uncommitted-r1")?.text).toBe(
       HOME_MOVE_WORDS.uncommitted(old.project),
     );
-    expect(ready.gaps.find((gap) => gap.id === "dictation")?.text).toBe(
-      HOME_MOVE_WORDS.dictation("Mac mini"),
-    );
+    // Dictation stays with the window after a move (docs/view.md).
+    expect(ready.gaps.some((gap) => gap.id === "dictation")).toBe(false);
     expect(ready.gaps.find((gap) => gap.id === "sign-ins")?.text).toBe(
       HOME_MOVE_WORDS.signInAgain("Mac mini", ["Claude", "Codex", "GitHub"]),
     );
@@ -607,6 +626,87 @@ describe("moving the first mate to a computer that runs work", () => {
     expect(filesUnder(join(to.homeData, "work", HOME_ARRIVING_DIR))).toEqual([]);
   });
 
+  // Outside request #2057: after a first mate moves to another computer, Kept running still
+  // lists every recorded kept job under the computer it runs on, each running job's kept folder
+  // stays at its path, and each task's stops run on the computer that holds them.
+  describe("with kept jobs and a task's stops on the old home", () => {
+    function keeping() {
+      const old = oldHome();
+      const crewmates = join(old.userData, "crewmates");
+      const folder = join(old.userData, "kept", "task-0-s1");
+      mkdirSync(folder, { recursive: true });
+      writeFileSync(join(folder, "backup.log"), "backed up 112 files\n");
+      const jobs = keptJobsAt(crewmates, () => 1_000);
+      const backup = {
+        id: "s1",
+        label: "the nightly backup",
+        check: "launchctl print gui/501/com.example.backup",
+        remove: "launchctl bootout gui/501/com.example.backup",
+        account: "someone",
+      };
+      jobs.record([{ ...backup, folder }], { computer: null, task: "task-0", key: "INF-1" });
+      jobs.record([{ ...backup, folder: "/Users/someone/work/kept/task-9-s1" }], {
+        computer: "studio",
+        task: "task-9",
+        key: "INF-9",
+      });
+      taskStopsCommand(join(crewmates, "task-1"), () => 1_000).add({
+        label: "the dev server",
+        command: "kill 4242",
+      });
+      return { old, jobs, folder, before: jobs.list() };
+    }
+
+    it("names the old home's own jobs under the entry it made for itself, and leaves its kept folders and stops there", async () => {
+      const { old, jobs, folder, before } = keeping();
+      const to = destination();
+      const { outgoing, progress } = move(old, to, { keptJobs: jobs });
+      expect((await outgoing.start("mini")).ok).toBe(true);
+      expect(await finished(progress)).toMatchObject({ stage: "moved" });
+      expect(readKeptJobs(keptJobsFile(join(to.homeData, "crewmates")))).toEqual([
+        { ...before[0], computer: "old-home" },
+        before[1],
+      ]);
+      expect(readFileSync(join(folder, "backup.log"), "utf8")).toBe("backed up 112 files\n");
+      expect(existsSync(join(to.homeData, "kept", "task-0-s1"))).toBe(false);
+      expect(existsSync(stopsFile(join(old.userData, "crewmates", "task-1")))).toBe(true);
+      expect(existsSync(stopsFile(join(to.homeData, "crewmates", "task-1")))).toBe(false);
+    });
+
+    it("names them its own again once the destination undid an arrive that failed after the stop", async () => {
+      const { old, jobs, before } = keeping();
+      const to = destination(async () => {
+        throw new Error("The disk there is full.");
+      });
+      const { outgoing, progress } = move(old, to, { keptJobs: jobs });
+      await outgoing.start("mini");
+      expect(await finished(progress)).toMatchObject({ stage: "failed" });
+      expect(jobs.list()).toEqual(before);
+      expect(readKeptJobs(keptJobsFile(join(old.userData, "crewmates")))).toEqual(before);
+    });
+
+    it("still takes its entry back and starts the first mate here again when the list of kept jobs cannot be written", async () => {
+      const { old, jobs } = keeping();
+      const to = destination(async () => {
+        throw new Error("The disk there is full.");
+      });
+      const removed: string[] = [];
+      const { outgoing, progress, handOvers } = move(old, to, {
+        keptJobs: {
+          leave: (deviceId) => jobs.leave(deviceId),
+          stay: () => {
+            throw new Error("EACCES: permission denied, open 'kept/jobs.json.next'");
+          },
+        },
+        removeMovedHome: (deviceId) => removed.push(deviceId),
+      });
+      await outgoing.start("mini");
+      expect(await finished(progress)).toMatchObject({ stage: "failed" });
+      expect(removed).toEqual(["old-home"]);
+      expect(handOvers).toEqual([null]);
+    });
+  });
+
   it("undoes an arrive a restart cut short, where the first mate does not start, when the old home asks again, and then lets it go", async () => {
     const old = oldHome();
     // The destination stops while it starts the first mate: its arrive never answers.
@@ -672,10 +772,11 @@ describe("moving the first mate to a computer that runs work", () => {
     const later = join(realpathSync(old.project), ".git");
     await vi.waitFor(() => {
       const cleanups = cleanupsIn(trace);
-      expect(cleanups.map(({ folder }) => folder)).toContain(later);
+      // A cleanup runs two passes, one outside the worktree queue and one inside it (`gitCleanup.ts`).
+      expect(cleanups.filter(({ folder }) => folder === later)).toHaveLength(2);
       expect(cleanups.every(({ ended }) => ended)).toBe(true);
     });
-    expect(cleanupsIn(trace).map(({ folder }) => folder)).toEqual([later]);
+    expect(cleanupsIn(trace).map(({ folder }) => folder)).toEqual([later, later]);
   });
 
   it("keeps a move a restart cut short while the first mate started, since it may run on the placed record, and refuses its abandon", async () => {

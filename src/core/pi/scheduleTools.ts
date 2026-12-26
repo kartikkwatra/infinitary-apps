@@ -42,9 +42,9 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
   const schedule = boundTool({
     name: "schedule_prompt",
     label: "Schedule prompt",
-    // When a clock is the wrong rule, and what a run does, are the schedules guide's.
-    description:
-      "Schedule [fm-op]: one of every_minutes (min 15), daily_at (HH:MM, or several comma-separated for one rule that runs at each; optional days, IANA time_zone; default local), at_time (ISO 8601), on_event (integration/event; event_filter from integrations). Put all context in prompt. Draft if details open.",
+    // When a clock is the wrong rule, what each way of timing takes, and what a run does, are the
+    // schedules guide's.
+    description: "Schedule [fm-op]: exactly one of every_minutes, daily_at, at_time or on_event.",
     parameters: Type.Object({
       prompt: Type.String(),
       every_minutes: Type.Optional(Type.Number()),
@@ -58,8 +58,7 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
       event_filter: Type.Optional(Type.Unsafe<Record<string, string>>({ type: "object" })),
       event_waits_for: Type.Optional(
         Type.String({
-          description:
-            "With on_event: the rule's Only if in plain words; act only on matching events.",
+          description: "With on_event: the rule's Only if, in plain words.",
         }),
       ),
       name: Type.Optional(Type.String()),

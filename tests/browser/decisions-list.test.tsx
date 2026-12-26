@@ -121,13 +121,14 @@ test("a Codex subscription alone lists every decision choice, each locked one wi
   ]);
   const openrouter = text('[data-decision-provider="openrouter"]');
   expect(openrouter).toContain(m.settingsDecisionsModelCount({ count: 48 }));
-  expect(openrouter).toContain(m.settingsDecisionsNeedSignIn({ provider: "OpenRouter" }));
+  // What each needs is its step's own description, shown on rest (INF-17677, candidate 23).
+  const needOf = (id: string) =>
+    document.querySelector(`[data-decision-unlock="${id}"]`)?.getAttribute("aria-description");
+  expect(needOf("openrouter")).toBe(m.settingsDecisionsNeedSignIn({ provider: "OpenRouter" }));
   expect(text('[data-decision-provider="opencode-go"]')).toContain(
     m.settingsDecisionsModelCount({ count: 3 }),
   );
-  expect(text('[data-decision-provider="jev"]')).toContain(
-    m.settingsDecisionsNeedKey({ vendor: "TypeSafe" }),
-  );
+  expect(needOf("jev")).toBe(m.settingsDecisionsNeedKey({ vendor: "TypeSafe" }));
   // Nothing locked can be picked: only Auto and A specific model are radios.
   expect(
     [...document.querySelectorAll('[role="radio"]')].map((radio) =>

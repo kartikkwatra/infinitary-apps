@@ -7,6 +7,7 @@ import {
   phonePushRelayRequestSchema,
   phonePushWithdrawalSchema,
 } from "@shared/phonePush";
+import type { TaskBoard } from "@shared/tasks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NOTICE_BODY_LIMIT } from "./notifications";
 import { signInAgainCard } from "./orchestrator/hostCards";
@@ -1274,5 +1275,50 @@ describe("the push of a card the first mate's computer wrote itself", () => {
         "Restart Infinitary on this computer\nQuit and reopen Infinitary on this computer.",
       ],
     ]);
+  });
+});
+
+// INF-17647's follow-up: a board the start has not built yet is not finished in one stretch for
+// a push; the push goes with its card's words, and the widget's facts ride the pushes after it.
+describe("the widget's facts before the first board is built", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("go without the facts and without a problem line, then carry them once the board is built", () => {
+    const relay = relayStandIn();
+    vi.stubGlobal("fetch", relay.fetch);
+    const phone = registration();
+    const problems: string[] = [];
+    const warn = vi.spyOn(console, "warn").mockImplementation((line: string) => {
+      problems.push(line);
+    });
+    let board: TaskBoard | undefined;
+    const notifier = cardNotifiers({
+      notifications: { supported: () => false, focused: () => false, show: () => {} },
+      someoneHere: new SomeoneHere(),
+      switchedOn: () => true,
+      phones: {
+        pushTargets: () => [{ deviceId: PHONE, registration: phone }],
+        forgetPush: () => {},
+        letterBoxes: () => [],
+        noteLetterRead: () => {},
+        takeLetter: () => "ignored",
+      },
+      relay: "https://push.getinfinitary.com/v1/push",
+      every: () => () => {},
+      board: () => board,
+    });
+    notifier.observe([]);
+    notifier.observe([stageCard("card-before-the-board")]);
+    board = { seq: 1, at: 1_000_000, projects: [], tasks: [], links: [] };
+    notifier.observe([stageCard("card-before-the-board"), stageCard("card-after-the-board")]);
+    warn.mockRestore();
+    const pushed = relay.posts.map((post) =>
+      openAsThePhone(phone.key, phonePushRelayRequestSchema.parse(JSON.parse(post.body)).sealed),
+    );
+    expect(pushed.map((card) => [card.cardId, card.glance?.open])).toEqual([
+      ["card-before-the-board", undefined],
+      ["card-after-the-board", 2],
+    ]);
+    expect(problems).toEqual([]);
   });
 });

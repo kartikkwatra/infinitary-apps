@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ACCEPTED,
+  NEEDS_MAINTAINER,
+  NEEDS_REPRODUCE,
   NEEDS_TRIAGE,
   PR_WELCOME,
   RELEASED,
@@ -234,6 +236,33 @@ describe("the triage mark", () => {
           );
         }
     }
+  });
+
+  // INF-15909's approved plan, part intake-send: every disposition takes both
+  // hand-off labels off. Bounded check: every disposition over every set of the
+  // two labels, on each kind of item the disposition applies to.
+  it("takes both hand-off labels off with every disposition", async () => {
+    for (const disposition of Object.keys(DISPOSITIONS))
+      for (const carried of [
+        [NEEDS_REPRODUCE],
+        [NEEDS_MAINTAINER],
+        [NEEDS_REPRODUCE, NEEDS_MAINTAINER],
+      ])
+        for (const kind of [issue, pull]) {
+          if (kind === issue && disposition === "changes-requested") continue;
+          if (kind === pull && disposition === "pr-welcome") continue;
+          const item = kind([NEEDS_TRIAGE, "bug", ...carried]);
+          const api = gitHub(item);
+          await applyMark({
+            github: api.github,
+            context: commented(item, maintainer, mark(disposition)),
+            core,
+          });
+          const what = `${disposition} on ${item.pull_request ? "a pull request" : "an issue"} with ${carried.join(" and ")}`;
+          expect(api.labels.has("bug"), what).toBe(true);
+          expect(api.labels.has(NEEDS_REPRODUCE), what).toBe(false);
+          expect(api.labels.has(NEEDS_MAINTAINER), what).toBe(false);
+        }
   });
 
   it("closes a pull request with no reason, which GitHub keeps for issues", async () => {
@@ -579,6 +608,8 @@ describe("the issue forms", () => {
       "bug.yml": ["bug", NEEDS_TRIAGE],
       "from-app.yml": [NEEDS_TRIAGE],
       "idea.yml": ["idea", NEEDS_TRIAGE],
+      // The registry answers its own reports, so this one never waits for triage.
+      "listing-report.yml": ["listing report"],
       "question.yml": ["question", NEEDS_TRIAGE],
     });
   });

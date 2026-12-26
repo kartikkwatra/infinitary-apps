@@ -17,6 +17,7 @@ import { settingFrom } from "@shared/envSettings";
 import { app } from "electron";
 import { hostPlatform } from "../core/platform";
 import { readElectronKeychainStatus } from "./host/electronKeychain";
+import { keepServerUnpaused } from "./host/macPauseMark";
 import {
   followInstalledProgram,
   markRunning,
@@ -260,6 +261,7 @@ export class RunLife {
       }
       configureSettingsPath(reading.settings.path);
     }
+    keepServerUnpaused(app.whenReady());
     // Electron quits on the first of these; a module loaded later that
     // listens itself (Pi's sign-in store, through signal-exit) would
     // otherwise take the signal and end the process before the core

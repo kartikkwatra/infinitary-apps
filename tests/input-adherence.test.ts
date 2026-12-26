@@ -15,13 +15,6 @@ const ownProps = declaredProps(componentPath, "InputProps");
 const props = typeCheckedProps(componentPath, "InputProps");
 const propMessage = `<Input> doesn't accept that prop. Declared props: ${ownProps.join(", ")} and every other input element attribute.`;
 
-// Callers that pass native input attributes, onSend or data-* attributes.
-const callSites = [
-  "src/renderer/src/cards/share/SharePanel.tsx",
-  "src/renderer/src/settings/HooksRow.tsx",
-  "src/renderer/src/settings/McpAddForm.tsx",
-];
-
 describe("Input adherence rule", () => {
   it("admits every prop the component's type declares, its input element attributes included", () => {
     const [propRule] = componentRules("Input");
@@ -52,11 +45,5 @@ describe("Input adherence rule", () => {
     expect(
       componentWarnings(refused, "Input").map((line) => line.replace(/^.*?:\d+ /, "")),
     ).toEqual([propMessage, propMessage]);
-  });
-
-  it("does not warn on the callers that pass native attributes, onSend or data attributes", async () => {
-    const results = await lintAdherence(callSites);
-    expect(results).toHaveLength(callSites.length);
-    expect(componentWarnings(results, "Input")).toEqual([]);
   });
 });

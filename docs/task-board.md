@@ -11,10 +11,12 @@ The same folder added from elsewhere does everything below under its own id (`te
 | --- | --- |
 | The board's view | `src/panels/now/cards/board.tsx`, its stylesheet `src/panels/now/board.css` |
 | What it lists, where, its words, chips, count, pages, earlier matches and arrows | `src/panels/now/boardTiles.ts` (`boardTilesOf`, `boardLaneOf`, `tileWordOf`, `boardChipsOf`, `boardPageOf`, `boardEarlierOf`, `boardNavMove`, `boardTagChipsOf`, `boardTagRowsOf`) |
+| Your asks: its rows, folds, narrowing and pages | `src/panels/now/boardAsks.ts` (`boardAsksOf`, `askPageOf`, `askLinesOf`, `releaseWordsOf`), drawn by `src/panels/now/boardAsksView.tsx` |
+| Your asks' read and its release facts | `tasks.asks` (`inf:tasks:asks`, `src/shared/taskAsks.ts`), built by `AskBoard` (`src/core/orchestrator/askBoard.ts`) from the open work list's rule (`AskEnding.ownWorkOf`), its release facts by `ReleaseFacts` (`src/core/tasks/releaseFacts.ts`), started in `src/core/orchestrator/homeAsks.ts` |
 | Its tag row and the By tag table | `src/panels/now/boardTags.tsx` (`BoardTagChips`, `BoardTagTable`) |
 | What a move does, and a tile's ⋯ menu | `src/panels/now/boardMoves.ts` (`boardMoveOf`, `boardMenuOf`, `dropAskOf`, `moveContextOf`) |
 | Picking a tile up with the pointer | `src/panels/now/boardDrag.ts` (`useTileDrag`) |
-| The card, its header button and its commands | the folder's `manifest.json`: `cards.board` (`wide`, `fill`), the header's `board` button, and the commands `board`, `board-find`, `board-backlog`, `board-done`, `board-dropped`, `board-tags`, `board-move` |
+| The card, its header button and its commands | the folder's `manifest.json`: `cards.board` (`wide`, `fill`), the header's `board` button, and the commands `board`, `board-find`, `board-backlog`, `board-done`, `board-dropped`, `board-asks`, `board-tags`, `board-move` |
 | Queue and unqueue, and their one guard | `inf:task:run`'s `queue-task` and `unqueue-task`, `TaskService.starts.setQueued`, their words in `src/shared/taskQueue.ts` |
 | The stage entry and what it keeps | a panel's card (`OpenRecord`'s `{ panelCard }` in `src/renderer/src/app/stack.ts`), its place kept with `card.keep` |
 | The summary beside a tile | `src/renderer/src/plugins/point/PeekSummary.tsx`, from the board's `point.peekTask` |
@@ -74,9 +76,17 @@ The row is one Tab stop: ← and → move along it, Home and End go to its ends,
 
 ### The views
 
-Under that row are the views, a row of buttons: Board, Backlog with its count (and `· N new`, then `· N could not start`), Done · 7d with its count, By tag while one project's tags apply, and Earlier matches with its count only while Find has words.
+Under that row are the views,
+a row of buttons:
+Board,
+Backlog with its count (and `· N new`,
+then `· N could not start`),
+Done · 7d with its count,
+Your asks with its count,
+By tag while one project's tags apply,
+and Earlier matches with its count only while Find has words.
 The pressed one is the view shown; Board opens first.
-Every view but By tag draws Waiting on you above it, at most three of its tasks as one-line rows, and Show all N when there are more, which opens Waiting on you as a list of its own.
+Every view but By tag and Your asks draws Waiting on you above it, at most three of its tasks as one-line rows, and Show all N when there are more, which opens Waiting on you as a list of its own.
 
 - **Board**: the work not yet done in three columns, Backlog, Queued and Working, five tiles a page.
   Each column shows its range ("6–10 of 12") and Previous and Next in its foot once it has a second page; the Backlog view opens the whole backlog as a list.
@@ -85,6 +95,7 @@ Every view but By tag draws Waiting on you above it, at most three of its tasks 
 - **Backlog**, **Done · 7d**, Waiting on you's own list, **Dropped · 7d** (the foot's Dropped · N) and **Earlier matches**: one lane as a list, twenty one-line rows a page - the key, the title and the status - with Previous and Next above the rows and the range with Previous and Next below them, the rows scrolling between while the list has the room.
   A child whose parent is on another page stands alone there as part of it, so paging never hides or repeats a task.
   At either end of a lane, Previous or Next stays, dim, so focus stays on it.
+- **Your asks**: each of your messages that started work, newest first, ten a page, with Previous and Next above and the range below ("Your asks" below).
 - **By tag**: a table, "Tasks by tag", of each of the project's tags, then No tag, against Waiting on you, Backlog, Queued, Working and Done · 7d (`boardTagRowsOf`).
   Its counts are whole, never paged: a task with two tags counts in both rows, and the project chip and Find narrow them.
   Its rows are one Tab stop: ↑ and ↓ move, Home and End go to the ends, and Enter or a click opens the Board view with that tag pressed.
@@ -92,6 +103,72 @@ Every view but By tag draws Waiting on you above it, at most three of its tasks 
 
 Nothing draws more than a page of a lane: with 60 in the backlog and 300 done this week, the Board draws at most eighteen tiles and a list at most twenty-three.
 After a live change a lane's page is clamped to the pages it still has.
+
+### Your asks
+
+Your asks lists each of your followed messages whose own work holds a task the board lists:
+the open work list's rule (`AskEnding.ownWork`),
+so work a message only tied in,
+such as a question about a task,
+is left out,
+and a message you took back is not listed.
+The home serves it as the panel read `tasks.asks`,
+newest first,
+at most 200 messages,
+each with when you sent it,
+its words cut at 280 characters and its tasks;
+the read builds again at most every two seconds while the board moves.
+A build waits for the board as a window's own read does (`TaskProtocol.boardRead`),
+so a home that has just started builds it a page a turn,
+then walks your followed messages newest first,
+a page of 20 a turn (`ASK_SLICE`) through an index that holds only their ids and times,
+until 200 hold listed work;
+it reads when their merged work closed 20 a turn,
+and whole records only for what merged in the last 30 days,
+5 a turn (`ASK_RECORD_SLICE`),
+and words only for the messages it lists,
+20 a turn;
+reads that come while it walks wait for it and get its answer,
+and one more build follows two seconds after it,
+since the walk may have passed what they came for;
+a home that stops stops its build at the next turn.
+Its seq counts on from the home's clock,
+and a window takes any answer whose seq differs from the one it holds,
+so a home that restarted,
+updated or moved replaces what another computer's window shows.
+Its button's count is the asks the view lists under the project chip, the tag and Find; an app from before has no such read, and its board shows no Your asks.
+
+Each row reads You asked and the time,
+the message's words on two lines,
+ending in an ellipsis where the home cut them,
+and how many of its tasks are done,
+then its tasks as list rows:
+the status mark,
+the key,
+the list row's word,
+the title and the status with its reason,
+and under it the release and where the task's wait line stops.
+Open work keeps a line of its own, waiting on you first, then working, then queued and the backlog.
+Done work folds into one "N done" line naming its keys, which Enter or a click opens and closes; a merged task whose change is not in your app yet keeps a line of its own.
+
+A merged or landed task's release line is read with git in its project's folder, on the tag waits' five-minute look and whenever the read's builds or merges change (`ReleaseFacts`):
+
+- Where the folder's history holds the commit the first mate's computer runs,
+  the line says In your app,
+  or Not in your app yet with the version you run,
+  and names each connected computer whose build does not hold the merge yet ("In your app · not yet on …").
+- Elsewhere it names the earliest tag of any name holding the merge ("In v1.4.0"), or Not in a release yet; while the project's tags cannot be read it says nothing.
+
+A message stays until seven days after all its work is closed and in effect:
+a merge counts as in effect once the first mate's computer runs it,
+from when the first release of that computer's own line holding it was tagged,
+and any other closed task from its close.
+So merged work the board no longer lists keeps its message while it is not in your app,
+and its rows ride the read (`TaskAsks.tasks`),
+for at most 30 days after its close:
+past that the read asks no release fact for it,
+and the message goes even when the change is not in your app yet.
+The project chip and a tag keep a message while one of its tasks passes them, and Find keeps it when its words match the message, or the key or title of a task that passes.
 
 ### Find and the earlier matches
 
@@ -214,10 +291,22 @@ When a live change takes the focused tile away - another surface moved its task,
 
 ## Keys
 
-- ⌘B opens or focuses the board; Find on task board opens it with focus in Find, Show the backlog, Show done tasks and Show dropped tasks open it on that list with focus on its rows, and Show tasks by tag opens By tag with focus on its first row; while no tags apply, command search says why Show tasks by tag cannot run.
+- ⌘B opens or focuses the board;
+  Find on task board opens it with focus in Find,
+  Show the backlog,
+  Show done tasks and Show dropped tasks open it on that list with focus on its rows,
+  Show your asks opens Your asks with focus on its first line,
+  and Show tasks by tag opens By tag with focus on its first row;
+  while no tags apply,
+  command search says why Show tasks by tag cannot run.
   Each puts the same card up with the place in its data (`{ "focus": "find" }`), and the board answers each time it is put up once (`card.revision`), keeping the one it answered with its place, so a board paged back to moves no focus.
 - F6 lands on it like any shown card, giving its page focus, and Tab goes through its own row, the views, then the tiles as one stop among the lanes' Show all, Previous and Next, then the foot.
 - ↑ ↓ move within a lane and onto its other pages, Home and End to the lane's real first and last task, turning its page and bringing the tile into view; ← → go to the nearest drawn tile in the next column that has one; ↓ from Waiting on you's last row goes to the first column's top, and ↑ from any lane's top back to it (`boardNavMove`).
+- Your asks' lines are one Tab stop:
+  ↑ ↓ move through a page's lines,
+  turning to the next or previous page at either end,
+  Home and End go to the page's first and last,
+  and Enter opens a task as a tile does or opens and closes a done line.
 - Enter opens the tile's task; Space opens its ⋯ menu, where ↑ ↓ move, Enter picks and Esc closes; ↓ in Find goes to the tiles.
 - Move the selected task, chosen by name in command search, opens the board with the selected tile's menu open.
 - Esc closes the menu or the summary, then lets go of a move that asks, then clears Find, then hides the board: the board's page hears it first, and an Escape it did not use hides the card.
@@ -227,8 +316,52 @@ When a live change takes the focused tile away - another surface moved its task,
 
 ## Tests
 
-- Unit: `src/panels/now/boardTiles.test.ts` (lanes, words, chips, tags, counts, pages, earlier matches and the arrows), `boardMoves.test.ts` (every drop and the menu, on the moves the app's own rule gives each row), `src/core/personal/appPanels.test.ts` (the folder compiles for the frame realm on the panel library alone, its card view as the app lists it, and the lint passes), `src/renderer/src/app/stackActions.test.ts` (a panel card's aim as the turn's hint), `src/renderer/src/plugins/panelCards.test.ts` (a card put up again is one more revision), `src/shared/keymap.test.ts` (keys saved under `tasks.board*` carried over); `src/core/tasks/taskService.graph.test.ts` and `src/core/orchestrator/hostOps.start.test.ts` (queue and unqueue, and a refused Start's text); `src/core/tasks/taskProtocol.detail.test.ts` (the search's limit of 50).
-- E2E: `tests/e2e/task-board.spec.ts`, the journey by keys with a decision waiting behind the board, the window coming forward included, `tests/e2e/task-board-moves.spec.ts`, the moves by drag and by menu, `tests/e2e/task-board-pages.spec.ts`, 60 in the backlog and 300 done this week paged and reached by keys, `tests/e2e/key-hints.spec.ts`, the board's controls naming the keys its commands are given, changed and removed in Keyboard settings, `tests/e2e/key-reminder.spec.ts`, a mouse click on Backlog and Done · 7d naming their keys at the bottom of the window, and `tests/e2e/tasks-from-elsewhere.spec.ts`, the same folder added from elsewhere under another id running the board's journey by keys, drag and menu.
+- Unit:
+  `src/panels/now/boardAsks.test.ts` (Your asks' rows,
+  folds,
+  release words,
+  narrowing and pages,
+  and a bounded check that each task shows once),
+  `src/core/tasks/taskAsks.test.ts` (which messages the read lists,
+  the cut,
+  the 200 and the seven days after work is in effect),
+  `src/core/tasks/releaseFacts.integration.test.ts` (release facts read with git),
+  `src/panels/now/boardTiles.test.ts` (lanes,
+  words,
+  chips,
+  tags,
+  counts,
+  pages,
+  earlier matches and the arrows),
+  `boardMoves.test.ts` (every drop and the menu,
+  on the moves the app's own rule gives each row),
+  `src/core/personal/appPanels.test.ts` (the folder compiles for the frame realm on the panel library alone,
+  its card view as the app lists it,
+  and the lint passes),
+  `src/renderer/src/app/stackActions.test.ts` (a panel card's aim as the turn's hint),
+  `src/renderer/src/plugins/panelCards.test.ts` (a card put up again is one more revision),
+  `src/shared/keymap.test.ts` (keys saved under `tasks.board*` carried over);
+  `src/core/tasks/taskService.graph.test.ts` and `src/core/orchestrator/hostOps.start.test.ts` (queue and unqueue,
+  and a refused Start's text);
+  `src/core/tasks/taskProtocol.detail.test.ts` (the search's limit of 50).
+- E2E:
+  `tests/e2e/task-board-asks.spec.ts`,
+  Your asks opened by command and driven by keys,
+  `tests/e2e/task-board.spec.ts`,
+  the journey by keys with a decision waiting behind the board,
+  the window coming forward included,
+  `tests/e2e/task-board-moves.spec.ts`,
+  the moves by drag and by menu,
+  `tests/e2e/task-board-pages.spec.ts`,
+  60 in the backlog and 300 done this week paged and reached by keys,
+  `tests/e2e/key-hints.spec.ts`,
+  the board's controls naming the keys its commands are given,
+  changed and removed in Keyboard settings,
+  `tests/e2e/key-reminder.spec.ts`,
+  a mouse click on Backlog and Done · 7d naming their keys at the bottom of the window,
+  and `tests/e2e/tasks-from-elsewhere.spec.ts`,
+  the same folder added from elsewhere under another id running the board's journey by keys,
+  drag and menu.
   Their helpers are `tests/e2e/taskBoard.ts`: they read inside the board's page - a tile, a lane, a view and its count, a lane's pages - take the panel whose card it is, press and drag with events dispatched in that page, and read where focus is from the page's own active element and the window's.
   The keyboard journey prepares the waiting card behind the board (`stagePrepared`) and completes the window's focus handoff (`windowComesForward`) before driving its keys, asserting that its tile keeps focus.
   The moves and pages journeys bring focus into the board from the window's own page once the card is prepared (`focusFrameAfterStage`), which tells the card's page where focus is whichever of the two came first, and put it back on the tile the board chose.

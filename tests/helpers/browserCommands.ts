@@ -1,12 +1,18 @@
 import { availableParallelism, loadavg } from "node:os";
 import { basename, join } from "node:path";
-import type { Frame, Page } from "@playwright/test";
+import type { CDPSession, Frame, Page } from "@playwright/test";
 import type { WriteAsk } from "@shared/writeAsk";
 import type { BrowserCommand, TestProject } from "vitest/node";
 import type { readerApprovalCard as ReaderApprovalCard } from "../../src/core/orchestrator/forgeApprovalCard";
 import type * as SecretApprovalCard from "../../src/core/secrets/approvalCard";
 import type { HomePolicy, HomeRead, HomeSeed, holdLine, readHome } from "./browserFreshHome";
-import type { LoadReading, ReducedMotion, SecretUseCard, WordGesture } from "./browserProvided";
+import type {
+  LoadReading,
+  ReducedMotion,
+  ReducedTransparency,
+  SecretUseCard,
+  WordGesture,
+} from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
 import { firstmateIdleReadings, layoutReadings } from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
@@ -19,7 +25,7 @@ import { pageGuardReads } from "./pageGuardReads";
 /**
  * What a browser test asks of the page that holds it, beyond the runner's
  * own user events (docs/testing.md, "The browser layer"): the media a
- * person's Mac sets (Reduced motion), applied to the whole page as the
+ * person's Mac sets (Reduced motion, Reduce transparency), applied to the whole page as the
  * window's Chromium applies the system setting, a reading inside a
  * sandboxed frame the page cannot script, the page's cookies cleared, its
  * garbage collected, the answers of a home seeded for the test's story, and
@@ -29,6 +35,32 @@ import { pageGuardReads } from "./pageGuardReads";
 const emulateReducedMotion: BrowserCommand<[ReducedMotion]> = async (context, reducedMotion) => {
   await context.page.emulateMedia({ reducedMotion });
 };
+
+/**
+ * Puts the page's Reduce transparency media at `value`, or back at the
+ * computer's own setting with `null`. Playwright's `emulateMedia` has no such
+ * feature, so the override goes through a CDP session of its own, kept while
+ * the override holds: Chromium keeps each session's media overrides apart and
+ * drops them when it detaches, so this leaves the motion override alone.
+ */
+const emulateReducedTransparency: BrowserCommand<[ReducedTransparency | null]> = async (
+  { page },
+  value,
+) => {
+  const held = transparencySessions.get(page);
+  if (value === null) {
+    transparencySessions.delete(page);
+    await held?.detach();
+    return;
+  }
+  const session = held ?? (await page.context().newCDPSession(page));
+  transparencySessions.set(page, session);
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value }],
+  });
+};
+
+const transparencySessions = new WeakMap<Page, CDPSession>();
 
 /**
  * Finds a frame of the test's page: the one named `frame`, or the one whose
@@ -76,11 +108,16 @@ const evaluateInFrame: BrowserCommand<
   return found.evaluate(`(${source})(${JSON.stringify(argument ?? null)})`);
 };
 
+/** The DevTools session each page's finger went down through, until that finger lifts. */
+const fingers = new WeakMap<Page, CDPSession>();
+
 /**
- * A finger held on the element `selector` finds in the frame named `frame`
- * for `holdMs`, through the browser's own touch input (the DevTools
- * protocol's touch events, which a page cannot make), as a phone's press
- * reaches a card body. It presses the element's middle and lifts there.
+ * A finger put down on the element `selector` finds in the frame named
+ * `frame` and kept there until `releaseTouch`, through the browser's own
+ * touch input (the DevTools protocol's touch events, which a page cannot
+ * make), as a phone's press reaches a card body. It presses the element's
+ * middle. A test that acts or reads while the finger is down releases it
+ * itself: a hold of a fixed time can end first on a slow computer.
  *
  * A touch that lands anywhere else - off the page, on a scrollbar beside the
  * frame, on something drawn over it - reaches no element, and the press it
@@ -89,12 +126,12 @@ const evaluateInFrame: BrowserCommand<
  * checking that a point there reaches the element or the frame holding it;
  * a press that would land elsewhere fails here, naming what it would reach.
  */
-const holdTouchInFrame: BrowserCommand<[frame: string, selector: string, holdMs: number]> = async (
+const pressTouchInFrame: BrowserCommand<[frame: string, selector: string]> = async (
   { page },
   frame,
   selector,
-  holdMs,
 ) => {
+  if (fingers.has(page)) throw new Error("The page already has a finger down");
   await page.mainFrame().evaluate("0");
   const found = page.frame({ name: frame });
   if (!found) throw new Error(`The page has no frame ${JSON.stringify(frame)}`);
@@ -140,11 +177,35 @@ const holdTouchInFrame: BrowserCommand<[frame: string, selector: string, holdMs:
       type: "touchStart",
       touchPoints: [{ x: point.x, y: point.y }],
     });
-    await new Promise((done) => setTimeout(done, holdMs));
+  } catch (error) {
+    await session.detach();
+    throw error;
+  }
+  fingers.set(page, session);
+};
+
+/** The release of the finger `pressTouchInFrame` put down, where it went down. */
+const releaseTouch: BrowserCommand<[]> = async ({ page }) => {
+  const session = fingers.get(page);
+  if (!session) throw new Error("The page has no finger down");
+  fingers.delete(page);
+  try {
     await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   } finally {
     await session.detach();
   }
+};
+
+/** A finger put down as `pressTouchInFrame` does and lifted after `holdMs`. */
+const holdTouchInFrame: BrowserCommand<[frame: string, selector: string, holdMs: number]> = async (
+  context,
+  frame,
+  selector,
+  holdMs,
+) => {
+  await pressTouchInFrame(context, frame, selector);
+  await new Promise((done) => setTimeout(done, holdMs));
+  await releaseTouch(context);
 };
 
 /**
@@ -262,6 +323,65 @@ const clickInFrame: BrowserCommand<
   const box = await target.boundingBox();
   if (!box) throw new Error(`${selector} in ${title} is not drawn`);
   await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+};
+
+/**
+ * Where each point, given as shares of the box of the element `selector`
+ * finds in the frame named `frame`, sits on the test's page;
+ * a share outside 0 to 1 lies beside the element.
+ */
+async function pointsOnPage(
+  page: Page,
+  frame: string,
+  selector: string,
+  points: { x: number; y: number }[],
+) {
+  const target = (await frameOf(page, frame)).locator(selector).first();
+  await target.scrollIntoViewIfNeeded();
+  const box = await target.boundingBox();
+  if (!box) throw new Error(`${selector} in ${frame} is not drawn`);
+  return points.map((at) => ({ x: box.x + box.width * at.x, y: box.y + box.height * at.y }));
+}
+
+/**
+ * The browser's own mouse moved through `points` over the element `selector`
+ * in a card body, one move per point, pressed from the first point to the
+ * last when `pressed`, as a person's hover or drag over a Before and After
+ * pair is (INF-16998).
+ */
+const mousePathInFrame: BrowserCommand<
+  [frame: string, selector: string, points: { x: number; y: number }[], pressed?: boolean]
+> = async ({ page }, frame, selector, points, pressed) => {
+  const path = await pointsOnPage(page, frame, selector, points);
+  for (const [index, point] of path.entries()) {
+    await page.mouse.move(point.x, point.y);
+    if (pressed && index === 0) await page.mouse.down();
+  }
+  if (pressed) await page.mouse.up();
+};
+
+/**
+ * A finger put down at the first of `points` over the element `selector` in a
+ * card body, moved through the rest and lifted, through the browser's own
+ * touch input (the DevTools protocol's touch events, which a page cannot
+ * make), as a phone's drag across a Before and After pair is (INF-16998).
+ */
+const touchPathInFrame: BrowserCommand<
+  [frame: string, selector: string, points: { x: number; y: number }[]]
+> = async ({ page }, frame, selector, points) => {
+  const path = await pointsOnPage(page, frame, selector, points);
+  const session = await page.context().newCDPSession(page);
+  try {
+    for (const [index, point] of path.entries()) {
+      await session.send("Input.dispatchTouchEvent", {
+        type: index === 0 ? "touchStart" : "touchMove",
+        touchPoints: [{ x: point.x, y: point.y }],
+      });
+    }
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  } finally {
+    await session.detach();
+  }
 };
 
 /**
@@ -427,12 +547,17 @@ const secretUseCardBody: BrowserCommand<
 
 export const browserCommands = {
   emulateReducedMotion,
+  emulateReducedTransparency,
   evaluateInFrame,
   holdTouchInFrame,
+  pressTouchInFrame,
+  releaseTouch,
   dragAcrossWordsInFrame,
   clickWordsInFrame,
   wordGesturesInFrame,
   clickInFrame,
+  mousePathInFrame,
+  touchPathInFrame,
   pressMouseOn,
   releaseMouse,
   clearCookies,

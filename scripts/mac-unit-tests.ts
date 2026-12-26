@@ -16,6 +16,8 @@ export const MAC_UNIT_FILES = [
   "src/main/host/claudeKeychainAccess.integration.test.ts",
   // macOS's own sample tool reading the test's stuck main thread.
   "src/core/freeze/nativeSample.integration.test.ts",
+  // The kernel's answer for whether the test's own main thread is ready to run.
+  "src/core/freeze/readyTime.integration.test.ts",
   // The kernel's memory answers beside the vm_stat and sysctl they replace.
   "src/main/host/macMemoryNative.integration.test.ts",
   // APFS cloning and macOS filesystem behavior.
@@ -25,6 +27,7 @@ export const MAC_UNIT_FILES = [
   "src/core/tasks/restingTaskFiles.integration.test.ts",
   "src/core/workspace/sharedFiles.integration.test.ts",
   "src/core/workspace/sharedFiles.bounded.test.ts",
+  "src/core/standby/keeperClones.integration.test.ts",
   // macOS's second path to every folder on its data volume (/System/Volumes/Data).
   "src/core/files/fileReach.test.ts",
   // Real macOS tools: taskpolicy, nc, bundled git, and Mac remote commands.
@@ -50,6 +53,8 @@ export const MAC_UNIT_FILES = [
   "src/core/placed/fseventsdAutoRestart.integration.test.ts",
   // Native same-group fork/exec, macOS birth identities and receipt cancellation.
   "src/core/placed/loadLine.integration.test.ts",
+  // The heavy-run wrapper's fork, whose group race only macOS has, under its own bash 3.2.
+  "src/core/placed/loadWrapper.integration.test.ts",
   // The disk floor reads native descriptors and process stops.
   "src/core/placed/diskBrake.integration.test.ts",
   // Idle disk diagnosis samples native Mac process identities only on demand.
@@ -95,6 +100,9 @@ export const MAC_UNIT_FILES = [
   "src/main/host/chrome/chromeEngine.integration.test.ts",
   "src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts",
   "src/main/host/chrome/chromeEngine.profiles.integration.test.ts",
+  // The installed Google Chrome with a screen, which no Linux test group has;
+  // the file skips where Chrome is not installed.
+  "src/main/host/chrome/chromeReach.integration.test.ts",
 ] as const;
 
 /**

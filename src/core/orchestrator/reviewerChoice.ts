@@ -9,6 +9,7 @@ import { providerLabel, type Slot } from "@shared/modelSlots";
 import type { Deliverable } from "@shared/routingPolicy";
 import type { StandingDirections } from "../knowledge/directions";
 import { directionsThatFit, NO_DIRECTION } from "../placed/computerChoice";
+import type { PreferenceMissKind } from "../routing/routingEngine";
 
 /**
  * The reviewer question (INF-5021; docs/delivery-rigor.md, "Which model
@@ -334,7 +335,13 @@ export function reviewerChooser(
 /** The models a review start reads before it asks: `TaskPlacement.reviewerModels`. */
 export type ReviewerModelsReading = {
   usual: { result: { choice?: { provider: string; id: string } } };
-  models: { ref: { provider: string; id: string }; slots: Slot[]; miss?: string }[];
+  models: {
+    ref: { provider: string; id: string };
+    slots: Slot[];
+    miss?: string;
+    /** Why it cannot take the review, as a closed fact the card's model menu words (`missKind`). */
+    missKind?: PreferenceMissKind;
+  }[];
 };
 
 /**

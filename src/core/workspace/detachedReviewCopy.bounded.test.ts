@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -13,6 +13,9 @@ import { WorkspaceService } from "./workspaceService";
  * still on its branch does; a copy with edits, or detached at any other
  * commit, is refused and left exactly as it was. A reviewer's own
  * `git checkout <sha>` of the version it was handed leaves the first kind.
+ * Nor does a pass over resting files change the answer (INF-17839, INF-17840,
+ * INF-18096): it trades each file for one with the same bytes, which leaves
+ * what git saved of the file stale and is no edit.
  * A bounded check: every combination below starts a builder and a review of
  * its version through `WorkspaceService.createTaskWorktree` over real git,
  * changes the review's copy as the case says, commits the builder's next
@@ -22,8 +25,8 @@ import { WorkspaceService } from "./workspaceService";
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case, about
-// thirty gits a case and 42 cases in four lanes at once; the sweep is one
-// test, so its budget is the whole sweep's.
+// thirty gits a case and 42 cases in four lanes at once; each sweep is one
+// test, so a test's budget is its whole sweep's.
 vi.setConfig({ testTimeout: 35_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -133,6 +136,22 @@ async function leave(cwd: string, c: Case): Promise<void> {
   if (c.edit === "untracked") writeFileSync(join(cwd, "notes.md"), "a reviewer's notes\n");
 }
 
+/**
+ * Trades every tracked file in the copy for another with the same bytes,
+ * permissions and times, as a pass over resting files does with a clone
+ * (`shareFiles`, on a Mac only).
+ */
+async function tradeFiles(cwd: string): Promise<void> {
+  const files = (await git(cwd, ["ls-files"])).split("\n");
+  for (const file of files) {
+    const twin = join(cwd, `${file}.twin`);
+    cpSync(join(cwd, file), twin, { preserveTimestamps: true });
+    renameSync(twin, join(cwd, file));
+  }
+  // Without this, a disk where the trade shows git nothing would pass every case.
+  expect((await git(cwd, ["diff-files", "--name-only"])).split("\n")).toEqual(files);
+}
+
 async function stateOf(cwd: string, home: string, branch: string): Promise<string[]> {
   return [
     await git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"]),
@@ -143,7 +162,7 @@ async function stateOf(cwd: string, home: string, branch: string): Promise<strin
 }
 
 describe("a review's copy detached on its branch's own commit moves to the next version", () => {
-  it("holds for every combination of where HEAD is, edit, generated file and operation under way", async () => {
+  async function sweep(traded: boolean): Promise<void> {
     const all = cases();
     expect(all).toHaveLength(42);
     await Promise.all(
@@ -158,6 +177,7 @@ describe("a review's copy detached on its branch's own commit moves to the next 
           const first = await commitAll(builder, `feat: meter for ${taskId}`);
           const review = await workspace.createTaskWorktree(taskId, home, { headSha: first });
           await leave(review.cwd, c);
+          if (traded) await tradeFiles(review.cwd);
           writeFileSync(join(builder, "meter.ts"), `export const unit = "MWh ${taskId}";\n`);
           const next = await commitAll(builder, `fix: meter for ${taskId}`);
           const before = await stateOf(review.cwd, home, review.branch);
@@ -185,5 +205,11 @@ describe("a review's copy detached on its branch's own commit moves to the next 
         }
       }),
     );
-  });
+  }
+
+  it("holds for every combination of where HEAD is, edit, generated file and operation under way", () =>
+    sweep(false));
+
+  it("holds for the same combinations once a pass over resting files traded the copy's files", () =>
+    sweep(true));
 });

@@ -385,6 +385,10 @@ Cuando más de un lugar establece una clave, gana el valor más estricto: una pa
 Un lugar que pone una clave en `false` nunca vuelve a activar lo que otro lugar desactivó, así que la única forma de levantar un ajuste es eliminarlo de cada lugar que lo establece.
 Para `allowedApprovalModes`, un modo sigue permitido solo cuando cada lugar que establece la clave lo incluye, `autoReview` une las reglas de todos los lugares, y `hooks` une los hooks de todos los lugares.
 
+En un Mac, una clave que establecen a la vez un perfil para toda la computadora y un perfil para una cuenta es la única excepción.
+macOS conserva solo el valor de la computadora para esa cuenta, aunque sea más permisivo, y no une ninguna lista, así que Infinitary nunca ve el valor de la cuenta.
+Pon el valor más estricto en el perfil de la computadora; una clave que solo establece el perfil de la cuenta sigue aplicándose a esa cuenta.
+
 Un lugar que contiene una directiva pero no se puede leer entera, como un archivo que no es JSON válido o un valor del tipo equivocado, cuenta como si desactivara todas las partes y permite solo **Preguntar antes**.
 Configuración lo nombra, para que veas qué lugar corregir.
 
@@ -451,8 +455,11 @@ Cuando un perfil o una clave del registro que ya se leyó una vez no responde en
 - Con el acceso remoto desactivado, Configuración → **Dispositivos** dice que tu organización lo desactivó, y no ofrece ninguna forma de vincular.
   Los dispositivos vinculados siguen en la lista, y se vuelven a conectar en cuanto se levanta la directiva, sin vincularse de nuevo.
   El iPhone o iPad de la persona muestra la computadora administrada como fuera de alcance.
+  El primer inicio ofrece solo **Esta computadora** como lugar donde vive el primer oficial, con la línea de tu organización debajo (consulta [Primer inicio](/es/first-launch/#on-a-computer-your-organization-manages)).
 - Con solo algunos tipos de conexión remota permitidos, Configuración → **Dispositivos** nombra los tipos que tu organización permite y solo ofrece agregar esos.
   El interruptor **Puede controlar a tu primer oficial** o **Puede aceptar trabajo** de una computadora vinculada aparece desactivado cuando su tipo queda fuera, con tu organización como motivo.
+  El primer inicio ofrece solo las opciones que esos tipos dejan abiertas: **Esta computadora** siempre, y **Otra computadora** y **Una que ya funciona** solo cuando se permite `computer-windows`.
+  Su frase sobre mudar al primer oficial más tarde aparece solo cuando se permite `work-computers`.
 - Con los Diagnósticos desactivados, su fila en Configuración → **General** indica **Desactivado**, con el lugar que lo establece, en lugar del interruptor.
 - Con los informes de uso desactivados, su fila en Configuración → **Inteligencia** indica **Desactivado** de la misma forma, y solo ofrece **Quitar** para una conexión ya guardada.
 - Con un permiso obligatorio, su fila nombra la regla, y cada permiso vigente aparece en la lista con **Retirar todos los permisos** al lado.

@@ -970,8 +970,10 @@ describe("a review bound to the version it read (INF-3141)", () => {
       });
       await tick();
       const body = h.cards().find((entry) => entry.id === cardId)?.body ?? "";
-      expect(body).toContain(
-        `<span class="inf-foot-k">Review</span> <span class="${SETTLE_FACT_VALUE_CLASS}">${REVIEW_EARLIER_WORDS}</span>`,
+      expect(body).toMatch(
+        new RegExp(
+          `<span class="inf-foot-k" data-inf-said="[^"]+">Review</span> <span class="${SETTLE_FACT_VALUE_CLASS}"><span data-inf-said="[^"]+">${REVIEW_EARLIER_WORDS}</span></span>`,
+        ),
       );
       expect(body).toContain(
         `Passed ${OLD.slice(0, 7)} · risk low. It does not cover ${NEW.slice(0, 7)}, the version on offer.`,

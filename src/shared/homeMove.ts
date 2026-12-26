@@ -235,6 +235,13 @@ export const homeMoveFactsSchema = z.object({
    * `startAtLogin` asks (`home-move-start-at-login`).
    */
   canStartAtLogin: z.literal(true).optional(),
+  /**
+   * Whether the first mate started there could update itself
+   * (`home-move-self-update`): false where it would run from a copy macOS
+   * reads as outside Applications. Absent where that computer cannot say,
+   * and from one without the change.
+   */
+  selfUpdate: z.boolean().optional(),
 });
 export type HomeMoveFacts = z.infer<typeof homeMoveFactsSchema>;
 

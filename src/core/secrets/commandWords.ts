@@ -376,6 +376,17 @@ export const SECRET_BRING_WORDS = {
       "The script's #! line names no interpreter that could be checked. Name the interpreter as the program, then ask with a new --id.",
     file: "The file could not be read: name an absolute path to a file that exists and is not larger than 8 MB, then ask with a new --id.",
   },
+  /** A key a page shows (docs/secrets.md, "Bringing a key a website shows"), where no task browser runs. */
+  // i18n-exempt: served to the asking agent, which reads English
+  pagesNotHere:
+    "This task has no browser of its own on this computer, so no page's key can be brought and nothing was asked. Say so in your report.",
+  /** A page's key on a computer that runs work whose home does not list `secret-bring-pages`. */
+  // i18n-exempt: served to the asking agent, which reads English
+  pagesNotThere:
+    "The computer that keeps Secrets runs an older Infinitary that cannot take a key a page shows from this computer, so nothing was asked. Name the site and the key in your report, or ask the captain on a card to keep it.",
+  // i18n-exempt: served to the asking agent, which reads English
+  pageUnread:
+    "The page could not be read, so nothing was asked. Take a fresh look, then ask again.",
   failed:
     "The tool's command ended with an error, so nothing was kept. Only its exit code is known; its output and error output were not kept.",
   invalidJson:

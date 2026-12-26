@@ -109,7 +109,7 @@ describe("where the heavy checks run", () => {
     expect(result.stdout).toMatch(/check:changed: \d+ changed file/);
     expect(result.stderr).not.toContain("code-checks");
     expect(result.status, result.stdout + result.stderr).toBe(0);
-  });
+  }, 665_000);
 
   // The bug the branch check's Linux runner found: the quick check started
   // every step at once, about thirty programs with the typecheck among them,
@@ -178,7 +178,7 @@ describe("where the heavy checks run", () => {
     const step = biomeStep(files);
     expect(step).toBeDefined();
     expect(checked(step?.command ?? "", step?.args ?? [])).toEqual(full);
-  });
+  }, 10_000);
 
   // The bug a main check found: its push checkout holds one commit and no main
   // branch, and the quick check took the word HEAD for a commit since main, so

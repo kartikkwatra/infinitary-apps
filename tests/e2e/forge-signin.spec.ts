@@ -140,7 +140,9 @@ test("Settings -> Integrations offers the GitHub sign-in as optional, and each w
 
   await forges.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("[data-code-step]")).toHaveCount(0);
-  await expect(page.locator("[data-integrations-quiet]")).toBeVisible();
+  // With nothing signed in, a box holds its name and its buttons alone (INF-17677, candidate 19).
+  await expect(page.locator("[data-forge-row]")).toHaveCount(0);
+  await expect(forges).not.toContainText(m.settingsIntegrationsPlacesLead());
 
   await chip.click();
   await expect(codeOf(page)).toBeVisible();
@@ -161,7 +163,7 @@ test("Settings -> Integrations offers the GitHub sign-in as optional, and each w
   await expect(row).toContainText("GitHub", { timeout: 15_000 });
   await expect(row).toContainText(STUB_LOGIN);
   await expect(row).toHaveAttribute("data-forge-state", "ok");
-  await expect(page.locator("[data-integrations-quiet]")).toHaveCount(0);
+  await expect(forges).toContainText(m.settingsIntegrationsPlacesLead());
   // Several accounts on one host (docs/forge.md, "Several accounts on one host"): the chip
   // stays to sign in another, and is free again once this code's sign-in ended.
   await expect(chip).toBeEnabled();

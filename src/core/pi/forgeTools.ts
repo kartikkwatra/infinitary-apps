@@ -49,8 +49,8 @@ export const CHECK_CHANGE_TOOL_NAME = "check_change";
 
 export const OPEN_CHANGE_TOOL_DESCRIPTION = [
   "Offer your branch as a GitHub PR, GitLab MR, or pushed branch on a plain Git host. On GitHub or GitLab, push first; the app's sign-in answers the host.",
-  "Native-media hosts upload inspected media before opening or replacing a story, unless card-only. A failed or uncertain upload opens no PR (even a draft): report the blocker, never omit evidence. Other hosts publish text; plain Git keeps the story on its card.",
-  "body replaces the description and is read back. Saved-story replacement preserves surrounding text (edit with around). Held writes are read first; a closed story PR stops publication.",
+  "Native-media hosts upload inspected media before opening or replacing a story, unless card-only. A failed or uncertain upload opens no PR (even a draft): report the blocker, never omit evidence.",
+  "body replaces the description and is read back. Saved-story replacement preserves surrounding text (edit with around).",
 ].join(" ");
 
 /** The around parameter's own words: no app tool describes a nested field, so from and to are explained here (INF-497). */
@@ -62,8 +62,8 @@ export const OPEN_CHANGE_AROUND_DESCRIPTION = [
 
 export const CHECK_CHANGE_TOOL_DESCRIPTION = [
   "Read the latest PR's checks, runs, workflows, events, mergeability and version changes. facts.main: failed check's latest default-branch run (evidence of cause, never a merge input).",
-  "The merge card signals readiness; checks hold merges and the captain authorizes them separately. Declare only flake, settled or answered (with headSha and evidence); settle at repair's headSha with repairId and outcome, explaining renamed jobs. Facts list absent repair checks without guessing replacements.",
-  "repair records your fix. Judge readiness, flakes, settlement and when to stop from your delivery guidance, not a host count. Raw readings never settle a repair.",
+  "The merge card signals readiness; checks hold merges and the captain authorizes them separately. Declare only flake, settled or answered (with headSha and evidence); settle at repair's headSha with repairId and outcome, explaining renamed jobs.",
+  "Judge readiness, flakes, settlement and when to stop from your delivery guidance, not a host count. Raw readings never settle a repair.",
   "Empty or all-skipped hosted readings stay pending. absentChecks records positive no-CI evidence from trusted default-branch policy and local gate (with pull or on your PR; time, history or missing workflows prove nothing).",
   "The app wakes you on first failure and completion of watched checks; end your turn (no watchable checks means no wake).",
   "conflictRepair and captainGuidance grant no fresh merge consent.",
@@ -72,8 +72,8 @@ export const CHECK_CHANGE_TOOL_DESCRIPTION = [
 
 /** The rebuild parameter's own words (docs/forge.md, "A rebuild on a new branch"). */
 export const REBUILD_DECLARATION_DESCRIPTION = [
-  "When you rebuild this task's work on a new branch of your own, check it out and declare it here, on its own: it becomes the task's change, so readings, the merge card, the batch and reviews follow it.",
-  "The old branch is kept, never deleted. evidence says why the work moved.",
+  "After rebuilding this task's work on a new branch of your own, check it out and declare it here alone: it becomes the task's change, which readings, merge card, batch and reviews follow.",
+  "The old branch is kept, never deleted. evidence says why.",
 ].join(" ");
 
 /**
@@ -160,7 +160,7 @@ export function prepareChangeStoryDescription(mode?: AppToolWordsMode): string {
     "Before media name base, After media head; another version needs applicability and is kept, not displayed. Kind new has no Before.",
     "layout adjacent needs 2 media per state.",
     "Every After picture or poster carries faults, your answer for its final take to what a person using the view would call wrong: [] when nothing. Faults your change caused are refused (fix, retake, re-answer); before-change/chosen faults stay on the record, never drawn.",
-    "One map view may sit beside noPicture when nothing on screen changed (PR shows its After picture).",
+    "One map view may sit beside noPicture when nothing on screen changed.",
     "squash: {subject, body} sets separate commit text, footers included; omit it to use the title and whatChanged paragraphs.",
     "Public-writing rules apply (write for a stranger); publishable true declares you read it whole once as that stranger and it holds nothing personal or local.",
     AFTER_MERGE_STORY_RULE,
@@ -174,7 +174,7 @@ export function prepareChangeToolFor(mode?: AppToolWordsMode) {
     name: "prepare_change",
     label: "Prepare change story",
     description:
-      "Prepare a two-tier story without showing a card or uploading. Commit demonstrated code first; use one title for story, PR and merge card. Aim for 150 open words on the card, 250 on the PR; fold commands, file names, counts, unfinished work and the PR's risk table, omitting empty sections and boilerplate. Never write versions, hashes or revisions in text; use base, head and captureHead. Pair ordered Before/After views under one heading; stack recordings. Inspect publishable media; drawn figures need inspected raster exports (host keeps immutable copies in the task card folder). Publish no private threads, local paths or secrets. Put public templates and issue refs in projectText. No setting change, new approval, upload fallback or evidence commit.",
+      "Prepare a two-tier story without showing a card or uploading. Commit demonstrated code first; use one title for story, PR and merge card. Aim for 150 open words on the card, 250 on the PR; fold commands, file names, counts, unfinished work and the PR's risk table, omitting empty sections and boilerplate. Never write versions, hashes or revisions in text; use base, head and captureHead. Pair ordered Before/After views under one heading; stack recordings. Inspect publishable media; drawn figures need inspected raster exports. Publish no private threads, local paths or secrets. Put public templates and issue refs in projectText. No setting change, new approval, upload fallback or evidence commit.",
     parameters: Type.Object({
       story: zodParameter<ChangePresentationDraft>(changePresentationDraftSchema, {
         dropPatterns: true,
@@ -427,7 +427,7 @@ export const CHECK_CHANGE_TOOL = crewmateTool({
         },
         {
           description:
-            "Read the failed step and logs. For baseline-blocked, show the same failure on untouched main and name its separate owner; for a test, show that same test failing there. A test your change adds has no baseline: own-regression. changedTest means you added or edited the failing test; suspected-flake requires false.",
+            "For baseline-blocked, show the same failure on untouched main and name its separate owner; for a test, show that same test failing there. A test your change adds has no baseline: own-regression. changedTest means you added or edited the failing test; suspected-flake requires false.",
         },
       ),
     ),
@@ -657,7 +657,7 @@ export function githubWriteToolFor(mode?: AppToolWordsMode) {
   return crewmateTool({
     name: "github_write",
     label: "Write where the project lives",
-    description: `Change data where your project lives (GitHub, GitLab or Bitbucket) with POST, PATCH, PUT or DELETE, and never act beyond your task. ${githubWriteScope(mode)} The ${appTool("github_read", mode)} connection's path, format and limit rules apply here. body is JSON text; file sends a release file. Send "return_run_details":true yourself in a GitHub workflow dispatch; the app adds nothing. An accepted dispatch, rerun or Bitbucket pipeline start starts the run watch, finding a dispatch's new run when no run number came back; if the answer says nothing is watched, find the run with ${appTool("github_read", mode)} and call ${appTool("read_workflow", mode)}. Acceptance is not passing checks: confirm the run's head_sha. Reserve a flake rerun with ${appTool("check_change", mode)} first. An unclear write is never replayed. Shared validation effects need validationEffect and exact prior consent.`,
+    description: `Change data where your project lives (GitHub, GitLab or Bitbucket) with POST, PATCH, PUT or DELETE, and never act beyond your task. ${githubWriteScope(mode)} The ${appTool("github_read", mode)} connection's path, format and limit rules apply here. body is JSON text; file sends a release file. Send "return_run_details":true yourself in a GitHub workflow dispatch; the app adds nothing. Acceptance is not passing checks: confirm the run's head_sha. Reserve a flake rerun with ${appTool("check_change", mode)} first. An unclear write is never replayed. Shared validation effects need validationEffect and exact prior consent.`,
     parameters: Type.Object({
       validationEffect: Type.Optional(
         Type.String({

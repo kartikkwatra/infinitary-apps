@@ -2,6 +2,7 @@
 
 A color theme recolors the computer's window: its surfaces, words and marks, every open card and panel, the first mate, the crew ring and the voice waveform.
 Settings → Appearance → Theme offers Dark, Light and the built-in themes as one group of tiles, each a small window in its own colors; the arrow keys move the pick, and a pick applies at once.
+Theme is the tab's first row and shows one row of seven tiles, the worn theme always among them; Show all themes opens the rest in place (`src/renderer/src/settings/ThemeTiles.tsx`).
 The first mate's `theme` line takes the same choices (`src/shared/themeActions.ts`).
 
 ## A theme is six colors

@@ -131,3 +131,48 @@ describe("replacing due words in a Claude transcript", () => {
     expect(statSync(frozen).mtimeMs).toBe(writtenAt.getTime());
   });
 });
+
+// INF-17642: "a pass no longer lifts the app's memory by gigabytes". A file
+// read whole is held outside the JavaScript heap until a full collection, so
+// a pass over a first mate's conversations took all of their size at once.
+describe("the memory a pass takes", () => {
+  it("stays within a few megabytes over a conversation of 64 MB, read and written again", async () => {
+    const read = Date.UTC(2026, 8, 20, 16, 5);
+    const result = (id: string, text: string) =>
+      JSON.stringify({
+        type: "message",
+        timestamp: new Date(read).toISOString(),
+        message: { role: "toolResult", toolCallId: id, content: [{ type: "text", text }] },
+      });
+    const log = "a1b2c3d fix(board): keep the card order when a task closes; ".repeat(1_000);
+    const turns = Array.from({ length: 1_100 }, (_, turn) => result(`call-${turn}`, log));
+    const answer = fencedAnswer("Invoice 2214 for the October shoot, from Lena", {
+      label: "google-data",
+      value: "6b1f0c9e2a4d7385",
+      at: read,
+    });
+    turns.splice(550, 0, result("call-mail", answer));
+    const file = join(scratchDir("fm-long-record-"), "2026-09-20T16-05-00-000Z_01a09ddd.jsonl");
+    writeFileSync(file, `${turns.join("\n")}\n`);
+    expect(statSync(file).size).toBeGreaterThan(64_000_000);
+
+    const outside = () => process.memoryUsage().external;
+    const before = outside();
+    let most = before;
+    const sample = () => {
+      most = Math.max(most, outside());
+      next = setImmediate(sample);
+    };
+    let next = setImmediate(sample);
+    const rule = {
+      due: () => true,
+      note: () => "[Google content deleted]",
+      labels: ["google-data"],
+    };
+    const replaced = await rewrite(file, rule, []);
+    clearImmediate(next);
+
+    expect(replaced).toBe(1);
+    expect(most - before).toBeLessThan(16_000_000);
+  });
+});

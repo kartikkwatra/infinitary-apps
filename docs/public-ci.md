@@ -148,7 +148,12 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
 - **Forms.**
   `.github/ISSUE_TEMPLATE/` holds three issue forms, a problem (`bug.yml`), an idea (`idea.yml`) and a question (`question.yml`); each labels its issue with its kind and `needs triage`, states the two-working-day answer window and points to `/feedback` in the app (`docs/feedback.md`).
   `config.yml` turns blank issues off and sends a security report to the private address in `CONTRIBUTING.md`.
-  A fourth form, "Feedback from the app" (`from-app.yml`), is the one the app's `/feedback` link opens without a GitHub sign-in, with its title and one field filled in, since GitHub's plain new-issue page shows the form chooser and drops a prefilled body (`docs/feedback.md`).
+  A form for reporting a listed panel or runbook (`listing-report.yml`) labels its issue `listing report`, which the registry answers itself ("The registry").
+  A fourth form for triage,
+  "Feedback from the app" (`from-app.yml`),
+  is the one the app's `/feedback` link opens without a GitHub sign-in,
+  with its title and one field filled in,
+  since GitHub's plain new-issue page shows the form chooser and drops a prefilled body (`docs/feedback.md`).
   An issue `/feedback` files through the API carries no form, so `feedback-labels.yml` adds `needs triage` beside "from-app" and its kind.
 - **New pull requests.**
   `check-file-flag.yml` labels a newly opened outside pull request `needs triage` ("Outside contributors").
@@ -172,6 +177,7 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   | `released` | adds `released` | as completed, if still open |
   | `pr-welcome` (issues only) | adds `pr-welcome` and takes `accepted` off | no |
 
+  Every disposition also takes `needs reproduce` and `needs maintainer` off, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
   Every disposition but the two that wait on the author takes `waiting on author` off too, and a pull request closes with no reason, which GitHub keeps for issues.
   The same mark from anyone else changes nothing, and a name off the list is no mark.
   When an item's own author comments while it is labeled `waiting on author`, the label comes off and `needs triage` goes on, so the next answer reads the reply.
@@ -179,16 +185,37 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   `waiting-on-author.yml` runs each day on hosted Ubuntu and reads only open items labeled `waiting on author` (`scripts/waiting-on-author.mjs`).
   An item starts waiting at the later of the label's newest addition and its author's newest comment, reopening or push.
   After 14 days it gets one reminder; 14 days after that reminder it closes, issues as not planned, with a note inviting a new one that links it.
-- **The intake shadow.**
-  `intake-shadow.yml` runs outside intake's reading, drafting and checking on GitHub in shadow, posting nothing (`docs/outside-intake.md`, "On GitHub, in shadow").
+- **Intake on GitHub.**
+  `intake-shadow.yml` runs outside intake's reading,
+  drafting and checking on GitHub,
+  and posts nothing while `GITHUB_SENDS` in `scripts/intake/sending.mjs` is false (`docs/outside-intake.md`,
+  "On GitHub").
   It starts on a new issue, a new comment, every 30 minutes and by hand, never on a pull request event, and checks out only the default branch.
   A list with no model reads metadata; a reader, a drafter and a checker run Claude Code with no shell, web or write tool, signed in by a dedicated Claude plan's token, which is a secret of the `intake-agents` environment that admits only `main`; a gate with no model stores each decision as a run artifact.
-  Before a run starts a batch, its list checks with no token that Claude Code starts, and a batch whose read failed is neither drafted nor checked.
-  Every job runs on GitHub's hosted Ubuntu with a read-only token and no cache, and a run starts at most 25 batches of 20, and a day 60 (`tests/intake-shadow-workflow.test.ts`).
+  Before a run starts a batch, its list checks with no token that Claude Code starts, and a batch whose read failed is neither drafted nor checked, and is read once more by a later run that day.
+  While `GITHUB_SENDS` is true,
+  a job with no model on `main` posts each first reply the gate passed,
+  as the workflow's bot,
+  applies its mark itself,
+  since a bot's comment starts no workflow,
+  and labels the other issues `needs reproduce` or `needs maintainer`;
+  another job then starts `intake-handoff.yml`,
+  which lists the labeled issues in one artifact.
+  The posting job alone holds an issue write and the job that starts the hand-off alone an Actions write; neither holds the plan's token, and every other job's token only reads.
+  Every job runs on GitHub's hosted Ubuntu with no cache, and a run starts at most 25 batches of 20, and a day 60 (`tests/intake-shadow-workflow.test.ts`).
 - **The pull request limit.**
   The project's interaction limits allow each account without write access at most 3 open pull requests, drafts not counted; GitHub offers this setting in Settings, Moderation options, Interaction limits, and only the repository's admins can read it through the API (`GET /repos/{owner}/{repo}/interaction-limits/pulls/creation-cap`).
 
-The labels are `needs triage`, `waiting on author`, `accepted`, `released`, `pr-welcome`, `idea` and `question`, beside GitHub's defaults and the project's own.
+The labels are `needs triage`,
+`waiting on author`,
+`accepted`,
+`released`,
+`pr-welcome`,
+`needs reproduce`,
+`needs maintainer`,
+`idea` and `question`,
+and the registry's `registry listing` and `listing report`,
+beside GitHub's defaults and the project's own.
 Like the agreement check, the triage mark and the timer check out only their own scripts from the default branch, never a pull request's code, read words only as data, use no secret beyond their token, hold only issue and pull request writes and run on GitHub's hosted Ubuntu; neither uses `pull_request_target` (`tests/outside-intake.test.ts`).
 
 ### The contributor agreement check
@@ -238,13 +265,99 @@ Started by hand with a pull request number, it reads any pull request of the pro
 ### The pull request event policy
 
 GitHub blocks `pull_request_target` in every public project from December 2, 2026 unless an Actions event policy allows it, and a blocked run fails without starting its job.
-The check-file flag, the agreement check and the Careful review check all start on it, and the branch rule on `main` requires the statuses of the last two, so without a policy every merge to `main` would wait, the swept batch's included.
-The project keeps one repository Actions policy, "From-main pull request checks", whose body is `.github/actions-event-policy.json`: active, targeting those three workflow files by exact path, and allowing only the events they start on, `pull_request_target`, `issue_comment` and `workflow_dispatch`.
+The check-file flag,
+the agreement check,
+the Careful review check and the registry all start on it,
+and the branch rule on `main` requires the statuses of the agreement and Careful review checks,
+so without a policy every merge to `main` would wait,
+the swept batch's included.
+The project keeps one repository Actions policy,
+"From-main pull request checks",
+whose body is `.github/actions-event-policy.json`:
+active,
+targeting those four workflow files by exact path,
+and allowing only the events they start on,
+`pull_request_target`,
+`issue_comment` and `workflow_dispatch`.
 A policy is an allowlist: a workflow it targets starts only on an event it names, and every other start fails at GitHub with nothing in the workflow file to show why.
 So a new trigger on one of those files, or a new workflow on `pull_request_target`, changes the file and the policy on GitHub in the same change; `tests/actions-event-policy.test.ts` holds the file to the workflows.
 Update the policy from the file with `PUT /repos/{owner}/{repo}/actions/policies/{policy_id}`, or under Settings, Actions, Policies, and read it back with `GET /repos/{owner}/{repo}/actions/policies`, which also lists any policy set above the project.
 GitHub's evaluate mode, which only records what a policy would block, is for Enterprise plans alone, so the policy is active from its creation.
 Workflows the policy does not target stay unrestricted, and none of them starts on `pull_request_target`.
+
+## The registry
+
+The public registry of panels and runbooks is the branch `registry` of this repository.
+It holds `listings/`,
+one file an item (`listingSchema` in `src/shared/listings.ts`),
+`index.json`,
+made from those files for the app to read with no sign-in from GitHub's raw address (`docs/personal-panels.md`, "Adding a listed one"),
+and a README;
+its first two files are `scripts/registry/branch/`.
+A branch rule keeps it from being deleted or force pushed, and only an account that can write to the project, or a workflow's own token, can push to it.
+`main`, its rule and its batches are untouched by it.
+
+`registry.yml` runs from `main` on `pull_request_target` for pull requests based on `registry` alone,
+on GitHub's hosted Ubuntu,
+and reads a submission only as data (`tests/registry-workflow.test.ts`).
+
+1. **Check**,
+   with no secret and no write (`scripts/registry/check.ts`):
+   the pull request is one commit on `registry` that changes one listing file,
+   from the account that owns the listed public repository;
+   listed versions never change,
+   a listing gains one new version or is only taken back,
+   and a harmful withdrawal stays;
+   a new version's commit passes `checkListing`,
+   and every file of it reads as text or as a whole still PNG,
+   JPEG,
+   GIF or WebP picture small enough,
+   in pixels and bytes,
+   to reach the model unchanged,
+   at most 20 of them (`scripts/registry/pictures.mjs`).
+   A take-back lists nothing new, so it goes from here to the merge.
+2. **Count**: at most 3 reviews an author and 60 in all start in a day, counted one at a time from the registry's own comments; a later one waits.
+3. **Review**:
+   Claude Opus 5.5 through Claude Code with no tools and no other model,
+   as the intake shadow runs its reader,
+   reads the files,
+   pictures as pictures,
+   once for harm and once for whether they do what the listing says (`scripts/registry/review.mjs`).
+   Anything but two clear passes lists nothing,
+   and a reading the model's safeguards stop counts as unsure,
+   so such a listing is refused and a report on it reaches a maintainer;
+   a version whose review fails three times for any reason but the plan's limit is refused.
+   The plan's token is the `intake-agents` environment's, and only that step reads it, in a job that can write nothing.
+4. **Answer** (`scripts/registry/settle.mjs`): one comment says what happened.
+   A passing listing merges with no person once the "Contributor License Agreement" status passes,
+   as one commit on `registry` with the pull request's commit as a parent,
+   so GitHub reads it merged,
+   and the same commit rewrites `index.json` from the listing files.
+
+A new pull request carries the label `registry listing`, which keeps it out of outside intake; the check-file flag and the Careful review check leave it alone.
+An author who replies `/appeal` to their refused listing gets it labeled `needs maintainer`.
+A maintainer lists an appealed item by merging its pull request on GitHub,
+and lifts a `withdrawn` mark by editing the listing file on `registry`;
+the nightly job puts either into `index.json`,
+and `registry-upkeep.yml` started by hand does at once.
+
+`registry-upkeep.yml` holds no secret and starts on no pull request event.
+
+- A "Report a listed panel or runbook" issue,
+  labeled `listing report`,
+  starts `registry.yml`:
+  the reviewer reads the files of the version it names,
+  or the newest,
+  again for harm,
+  with the report as data.
+  Only a harmful verdict withdraws the listing (`withdrawn`, reason `harmful`) and labels the issue `needs maintainer`.
+  One it is not sure of, one naming an unlisted version or files that cannot be fetched or read, and one whose review fails three times also reach a maintainer, and change nothing.
+  A report with nothing to review is answered and closed.
+- Every hour it starts again each listing and report that waits: for the day's cap, a review that could not run, a run that failed, or the agreement.
+  After the agreement check finishes, on any pull request, it starts only a listing that passed and waited for the agreement.
+- Each night it marks a listing `withdrawn` with the reason `gone` when its repository is gone or private,
+  or a fresh clone no longer holds its newest commit,
+  and makes `index.json` again from the listing files.
 
 ## Release environments
 
@@ -258,7 +371,7 @@ Place credentials in the environment of their consumers, not in repository- or o
 | `mac-installer-signing` | Developer ID certificate and password and the App Store Connect values used by signed installer verification |
 | `ios-release` | App Store Connect values used for TestFlight readiness, upload, availability and external testing |
 | `docs-site` | Docs site publishing credentials |
-| `intake-agents` | The intake shadow's Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN` (`docs/outside-intake.md`, "On GitHub, in shadow") |
+| `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub") and the registry's review ("The registry") |
 | `release-announcement` | The Discord webhook and the X OAuth client ID and secret, rotating refresh token and repository-scoped Environments write token (`docs/alpha.md`, "Announcing a stable") |
 
 The signed installer workflow (`mac-installer.yml`) declares no credentials, and `release.yml` and `verify.yml` call it with `secrets: inherit`: a called workflow reads its job environment's credentials only when its caller hands its secrets on.

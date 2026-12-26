@@ -15,6 +15,7 @@ import { dropLine, SEAT_TEMPLATES_FILE, seatTemplates } from "../../../tests/hel
 import { createProjectReadTools } from "../pi/projectReadTools";
 import { createFirstmateSqlTool } from "../pi/sqlTool";
 import { CARD_PARAMS } from "../prompts/cardContract";
+import { COMMAND_WAIT_MS, STILL_RUNNING_DETAILS } from "../session/stillRunning";
 import { validateToolArgs } from "../session/toolArgs";
 import type { BoundTool } from "../session/tools";
 import { fieldToFlag, fieldToKebab, type JsonSchema } from "./appToolCommands";
@@ -142,6 +143,30 @@ describe("the first mate's commands", () => {
     const template = line.slice(0, line.indexOf("` - "));
     expect(template).toContain(`--title "<${CARD_PARAMS.firstmateTitle}>"`);
     expect(template).toContain(`--body "<${CARD_PARAMS.firstmateBody}>"`);
+  });
+
+  // Intent: INF-16711's Pi first mate round, where a first mate on commands shown only
+  // `--origin "<origin>"` named the card the captain had replied under and was refused. Each work
+  // template that offers origin names the ids it takes, origin's title in create_task's schema.
+  it("show which ids origin takes in each template that offers it", async () => {
+    const held = await firstmateTools();
+    const create = held.find((tool) => tool.name === "create_task");
+    const properties = (
+      create?.parameters as { properties?: Record<string, { title?: string }> } | undefined
+    )?.properties;
+    const title = properties?.origin?.title;
+    expect(title).toMatch(/card/);
+    const note = seatCommandsNote(held);
+    for (const name of [
+      "steer_crewmate",
+      "spawn_crewmate",
+      "create_task",
+      "settle_task",
+      "update_task",
+    ]) {
+      const line = note.split("\n").find((candidate) => candidate.startsWith(`- ${name}: \``));
+      expect(line?.slice(0, line.indexOf("` - ")), name).toContain(`--origin "<${title}>"`);
+    }
   });
 
   // Intent: INF-16308's approved plan, part `template-words-check`: a description past
@@ -550,6 +575,34 @@ describe("the first mate's commands", () => {
     expect(ran).toEqual([]);
   });
 
+  // Intent: INF-17722's goal: "A first mate's first use-integration call with the action's input
+  // runs, without a refused line and a retry". In INF-17702's checks a Claude first mate sent the
+  // action's input under --input in 5 of 6 fresh turns, and the line was refused.
+  it("take an --input naming no field of use-integration as the action's input", async () => {
+    const { ran, run } = await recording();
+    const read = { path: "/repos/o/r/actions/runs/1/jobs", fields: ["jobs[].name"] };
+    const head = 'infinitary-app-axi use-integration --name "github" --action "read"';
+    await run(`${head} --input ${bashQuote(JSON.stringify(read))}`);
+    await run(`${head} --input-json ${bashQuote(JSON.stringify(read))}`);
+    const whole = { name: "github", action: "read", input: read };
+    await run(`infinitary-app-axi use-integration --input ${bashQuote(JSON.stringify(whole))}`);
+    const call = {
+      tool: "use_integration",
+      params: { name: "github", action: "read", input: read },
+    };
+    expect(ran).toEqual([call, call, call]);
+
+    await expect(
+      run(`${head} --input ${bashQuote(JSON.stringify({ ...read, reason: "Read jobs" }))}`),
+    ).rejects.toThrow('--input names "path", which is no field of use-integration');
+    await expect(
+      run(
+        `${head} --input ${bashQuote(JSON.stringify(read))} --input-json ${bashQuote(JSON.stringify(read))}`,
+      ),
+    ).rejects.toThrow('--input names "path", which is no field of use-integration');
+    expect(ran).toHaveLength(3);
+  });
+
   // Intent: INF-15552, from INF-15538's reading of the captain's first mate on commands: the
   // misses most often named a field of shape at the top of spawn's --input, and the refusal should
   // name where that field goes. The key is the one the first mate wrote.
@@ -721,6 +774,53 @@ describe("a line", () => {
       // With nothing done the model must read an error, as from a tool that threw.
       if (answered.some(Boolean)) expect(outcome, line).toEqual(answered);
       else expect(outcome, line).toBeInstanceOf(SeatCommandRefusal);
+    }
+  });
+
+  // Fix C of the stuck turn's investigation: a line never holds the turn past one command's wait,
+  // and what follows a command with no answer yet may need that answer.
+  it("stops after a command that is still running, and names what it did not run", async () => {
+    const ran: string[] = [];
+    const tools = (await firstmateTools()).map(
+      (tool): BoundTool => ({
+        ...tool,
+        run: async () => {
+          ran.push(tool.name);
+          return tool.name === "close_card"
+            ? { text: "Still running.", details: { ...STILL_RUNNING_DETAILS } }
+            : { text: `${tool.name} answered` };
+        },
+      }),
+    );
+    const line =
+      "infinitary-card-axi close --card-id c1; infinitary-crew-axi log && infinitary-crew-axi log";
+    const { text } = await seatCommandTool(tools).run({ command: line });
+    expect(ran).toEqual(["close_card"]);
+    expect(text).toContain("Still running.");
+    expect(text).toContain(
+      "Not run, since this line has taken long enough: infinitary-crew-axi log, infinitary-crew-axi log.",
+    );
+  });
+
+  it("starts no further command once its commands took two minutes together", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const ran: string[] = [];
+      const tools = (await firstmateTools()).map(
+        (tool): BoundTool => ({
+          ...tool,
+          run: async () => {
+            ran.push(tool.name);
+            vi.setSystemTime(Date.now() + COMMAND_WAIT_MS / 2);
+            return { text: `${tool.name} answered` };
+          },
+        }),
+      );
+      const log = "infinitary-crew-axi log";
+      await seatCommandTool(tools).run({ command: [log, log, log].join("; ") });
+      expect(ran).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
     }
   });
 });

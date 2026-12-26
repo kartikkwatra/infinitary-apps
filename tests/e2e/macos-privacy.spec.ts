@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { PRIVACY_WORDS } from "../../src/core/privacy/appDataWatch";
-import { standInPrivacyLog } from "../helpers/privacyLogStandIn";
+import { standInPrivacyLog, standInRecorderLog } from "../helpers/privacyLogStandIn";
 import { crewRoster } from "./crewRoster";
 import { launchApp } from "./launch";
 import { expandDock, restOnRow, rowSummary, taskFact } from "./rails";
@@ -63,6 +63,44 @@ test("a crewmate's search that macOS asks about shows the task waiting on macOS,
         expect.arrayContaining([PRIVACY_WORDS.waiting, PRIVACY_WORDS.answered.refused]),
       );
     });
+  } finally {
+    await app.close();
+  }
+});
+
+/**
+ * INF-17679: "the app names it and stops it at once". A program in a
+ * crewmate's working copy opens the microphone on the app's permission, by
+ * made-up lines of macOS's log, since a real one needs a real microphone.
+ * The program is real, and so is its end.
+ */
+test("a crewmate's program that opens the microphone is stopped and named on its task", {
+  tag: MAC_ONLY_TAG,
+}, async () => {
+  const fixture = await crewRoster(1, {
+    idPrefix: "recorder-crew",
+    title: () => "Cut the interview",
+    note: () => "Cutting the interview.",
+  });
+  const log = standInRecorderLog();
+  const app = await launchApp({
+    ...fixture,
+    withMockProvider: true,
+    env: { ...fixture.env, INFINITARY_PRIVACY_LOG: log.program },
+  });
+  try {
+    const { page } = app;
+    await log.record(join(fixture.userDataDir, "crew", "0"));
+    await expect.poll(() => log.ended()).toBe("137");
+    await expect
+      .poll(async () => {
+        const detail = await page.evaluate(
+          (id) => window.infinitary.tasks.detail(id),
+          "recorder-crew-0",
+        );
+        return detail.events.map((event: { text: string }) => event.text);
+      })
+      .toContain("Infinitary stopped recorder: it tried to use the microphone");
   } finally {
     await app.close();
   }

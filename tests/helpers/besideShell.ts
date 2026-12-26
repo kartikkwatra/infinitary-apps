@@ -223,6 +223,8 @@ export function besideShell(
     notified: [] as { title: string; body: string }[],
     /** What this program's own clipboard holds, as its Copy value writer reads it. */
     clipboard: null as string | null,
+    /** The native handle of this program's window on a Windows PC, null while it is minimized. */
+    confirmationWindow: 264_502 as number | null,
   };
   /** The command's starter (docs/run.md, "The window starts it"), and Stop's signals. */
   const starter = {
@@ -269,6 +271,7 @@ export function besideShell(
         program.recoverySteps.push(step);
         return program.recoveryPicked;
       },
+      confirmationWindow: () => program.confirmationWindow,
       secretClipboard: {
         concealed: false,
         write: async (value) => {

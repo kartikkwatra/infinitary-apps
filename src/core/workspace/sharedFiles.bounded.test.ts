@@ -68,9 +68,9 @@ vi.mock("./macFiles", async (importOriginal) => {
       orders.turn?.("cloneEntry");
       return actual.cloneEntry(from, to);
     },
-    swapEntries: (one: string, other: string) => {
+    swapEntries: async (one: string, other: string) => {
       orders.turn?.("swapEntries");
-      actual.swapEntries(one, other);
+      return actual.swapEntries(one, other);
     },
   };
 });

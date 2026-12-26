@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { redactDeep, redactObserveText } from "./redact";
 
@@ -22,6 +23,36 @@ describe("redactObserveText", () => {
     const apiKey = ["AIza", "SyFixture0Invented0NotAKey000000000"].join("");
     expect(redactObserveText(`secret ${clientSecret} and key ${apiKey} done`)).toBe(
       "secret [redacted api key] and key [redacted api key] done",
+    );
+  });
+
+  it("redacts a whole private key whose header names no type", () => {
+    // Made here, so no file holds a key; the header is the one cloud consoles and openssl genpkey write.
+    const key = generateKeyPairSync("ed25519")
+      .privateKey.export({ format: "pem", type: "pkcs8" })
+      .toString()
+      .trimEnd();
+    expect(key).toMatch(/^-----BEGIN PRIVATE KEY-----/);
+    expect(redactObserveText(`before ${key} after`)).toBe("before [redacted key] after");
+  });
+
+  /**
+   * A follow-up to the key above, seen with a made-up RSA key: after a label with no quotes around the value, only
+   * the key's BEGIN line was hidden and its body stayed readable. A key alone and a quoted one were hidden whole.
+   */
+  it.each([
+    ["private_key: ", "[redacted credential]"],
+    ["PRIVATE_KEY=", "[redacted credential]"],
+    ["Private key:\n", "[redacted credential]"],
+    ["signing key:\n\n", "[redacted credential]"],
+    ["Here is the key:\n", "Here is the key:\n[redacted key]"],
+  ])("redacts every line of a private key after %j", (label, redacted) => {
+    const key = generateKeyPairSync("rsa", { modulusLength: 1024 })
+      .privateKey.export({ format: "pem", type: "pkcs1" })
+      .toString()
+      .trimEnd();
+    expect(redactObserveText(`port: 631\n${label}${key}\nqueue: front-office`)).toBe(
+      `port: 631\n${redacted}\nqueue: front-office`,
     );
   });
 
@@ -166,6 +197,68 @@ describe("redactObserveText", () => {
         "You are a crewmate: a background worker aboard Infinitary, working for the first mate.",
       ),
     ).toBe("[system prompt redacted]");
+  });
+});
+
+/**
+ * Formal verification, property test: every line of a whole private key is hidden, whatever label, separator, quotes
+ * or header it comes with, and the lines around it stay as they were. The expected text is worked out from the parts
+ * each case was built from. A follow-up to hiding keys whose header names no type asked for it.
+ */
+describe("a labelled private key is hidden whole", () => {
+  const SEED = 17194;
+  const CASES = 3000;
+  let state = SEED;
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(next() * items.length)] as T;
+  const BASE64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const base64 = (length: number) => Array.from({ length }, () => pick([...BASE64])).join("");
+  const SECRET_LABELS = [
+    "private_key",
+    "PRIVATE_KEY",
+    "Private key",
+    "privateKey",
+    "signing key",
+    "SSH_KEY",
+    "TLS_PRIVATE_KEY",
+    "deploy.secret",
+    "token",
+    "password",
+    "service_account_key",
+    "auth",
+  ];
+  const PLAIN_LABELS = ["pem", "The file holds", "key", "identity", "author"];
+  const LINES = ["port: 631", "queue = front-office", "The printer answered.", "", "東京 3.5"];
+
+  it(`holds for ${CASES} texts, seed ${SEED}`, () => {
+    for (let round = 0; round < CASES; round++) {
+      const type = pick(["", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED "]);
+      const body = Array.from({ length: 1 + Math.floor(next() * 5) }, () => base64(64));
+      const lines = [
+        `-----BEGIN ${type}PRIVATE KEY-----`,
+        ...body,
+        base64(1 + Math.floor(next() * 63)) + pick(["", "=", "=="]),
+        `-----END ${type}PRIVATE KEY-----`,
+      ];
+      const key = lines.join(pick(["\n", "\r\n", "\\n"]));
+      const secret = next() < 0.75;
+      const label = pick(secret ? SECRET_LABELS : PLAIN_LABELS);
+      const separator = pick([":", ": ", "=", " = ", ":\n", ": \r\n", "=\n", ":\n\n  "]);
+      const quote = pick(["", "", '"', "'"]);
+      const before = pick(LINES);
+      const after = pick(LINES);
+      const text = `${before}\n${label}${separator}${quote}${key}${quote}\n${after}`;
+      const hidden = secret
+        ? "[redacted credential]"
+        : `${label}${separator}${quote}[redacted key]${quote}`;
+      expect(redactObserveText(text), JSON.stringify(text)).toBe(`${before}\n${hidden}\n${after}`);
+    }
   });
 });
 

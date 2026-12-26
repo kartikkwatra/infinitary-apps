@@ -18,8 +18,8 @@ Các từ như hộp thư, chế độ tối hay chi tiêu tìm được cài đ
 <img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="Tìm lệnh sau khi gõ inbox: nhóm Cài đặt liệt kê Lệnh Infinitary, với mục của nó, Tích hợp, ở dòng bên dưới. Phía trên là một lệnh của cửa sổ có từ inbox." width="600" height="300" />
 <img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="Tìm lệnh sau khi gõ inbox: nhóm Cài đặt liệt kê Lệnh Infinitary, với mục của nó, Tích hợp, ở dòng bên dưới. Phía trên là một lệnh của cửa sổ có từ inbox." width="600" height="300" />
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Cài đặt mở ở mục Chung: các mục dọc bên trái, từ Chung đến Thiết bị với Quan sát bên dưới, và các hàng Khởi chạy khi đăng nhập, Hiện trên Dock, thông báo, Nhập giọng nói, Bảng của bạn, Giữ tệp làm việc của tác vụ đã đóng, Xóa sạch dữ liệu tác vụ và Đặt lại Infinitary. Ô Tìm một cài đặt nằm trên các mục, và hàng hành động của nhóm nằm dưới hàng thông báo." width="1280" height="866" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Cài đặt mở ở mục Chung: các mục dọc bên trái, từ Chung đến Thiết bị với Quan sát bên dưới, và các hàng Khởi chạy khi đăng nhập, Hiện trên Dock, thông báo, Nhập giọng nói, Bảng của bạn, Giữ tệp làm việc của tác vụ đã đóng, Xóa sạch dữ liệu tác vụ và Đặt lại Infinitary. Ô Tìm một cài đặt nằm trên các mục, và hàng hành động của nhóm nằm dưới hàng thông báo." width="1280" height="866" />
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Cài đặt mở ở mục Chung: các mục dọc bên trái chia thành ba nhóm, từ Chung đến Quan sát, bên trên là ô Tìm một cài đặt, và bên cạnh là các cài đặt của Chung trong những dòng ngắn." width="1280" height="920" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Cài đặt mở ở mục Chung: các mục dọc bên trái chia thành ba nhóm, từ Chung đến Quan sát, bên trên là ô Tìm một cài đặt, và bên cạnh là các cài đặt của Chung trong những dòng ngắn." width="1280" height="920" />
 
 ## Các mục {#the-sections}
 
@@ -37,6 +37,7 @@ Các từ như hộp thư, chế độ tối hay chi tiêu tìm được cài đ
 | **Tích hợp** | Đăng nhập GitHub, GitLab và Bitbucket của bạn, các dịch vụ bạn kết nối như Google, và những gì mỗi thứ được làm mà không cần hỏi bạn | [Tích hợp](/vi/integrations/) |
 | **Bí mật** | Các giá trị thủy thủ đoàn dùng nhưng không bao giờ nhìn thấy, và các trang bạn đã đăng nhập trong trình duyệt của một tác vụ | [Bí mật](/vi/secrets/) |
 | **Thiết bị** | Các máy tính và điện thoại khác của bạn, và cách chúng tìm thấy máy tính nơi thuyền phó của bạn sống | [Các máy tính khác của bạn](/vi/your-other-computers/), [iPhone và iPad](/vi/iphone-and-ipad/) |
+| **Cộng đồng** | Dự án trên GitHub, Discord và X | [Bên dưới](#community) |
 
 Trên một máy tính điều khiển thuyền phó từ nơi khác, Giao diện, Bàn phím và Bảng thuộc về máy tính đó, còn các mục khác thuộc về máy tính nơi thuyền phó của bạn sống.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
@@ -47,6 +48,7 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 - **Hiện trên Dock**, trên máy Mac, ẩn biểu tượng trên Dock khi tắt, còn cửa sổ vẫn giữ nguyên.
 - **Thông báo khi thuyền phó cần tôi** gửi một thông báo nhẹ nhàng cho các quyết định và báo cáo khi cửa sổ đang ở chế độ nền.
   Tùy chọn này chỉ áp dụng cho máy tính của bạn: điện thoại và máy tính bảng theo cài đặt thông báo của riêng chúng.
+  Ghi chú của chính Infinitary, như phần có gì mới sau khi cập nhật, không bao giờ gửi thông báo trên thiết bị nào khi xuất hiện; câu trả lời cho phản hồi của bạn bên dưới thì vẫn gửi.
 - **Hiện thông tin cá nhân** tắt ngay từ đầu, nên email, địa chỉ mạng và khóa hiện thành thanh xám, và bạn có thể chia sẻ, ghi hoặc phát trực tiếp màn hình mà không để lộ chúng.
   Trỏ vào một thanh để xem nó ẩn gì, rồi bấm vào nó, hoặc nhấn Return trên nó, để hiện; Esc ẩn lại.
   ⌥⌘S (Ctrl+Alt+S trên Linux và Windows) bật hoặc tắt công tắc.
@@ -107,6 +109,7 @@ Không có gì ở đó có thể thay đổi trong ứng dụng; xem [Quản l�
 - **Lớp phủ cửa sổ**, trên máy Mac, đặt mức màu chủ đề phủ lên nền mờ.
   Mặc định là 40%, giúp chữ vẫn dễ đọc trên một màn hình nền sáng.
 - **Chủ đề** là **Tối**, **Sáng**, hoặc một trong mười ba chủ đề mang tên người tạo, chẳng hạn **Dracula**, **Catppuccin Mocha** hoặc **Rosé Pine Dawn**.
+  Hàng này chỉ hiện một vài chủ đề; nhấn **Hiện cả 15 chủ đề** để xem những chủ đề còn lại.
   Một lựa chọn sẽ đổi màu cửa sổ, các thẻ và các bảng ngay lập tức, và các phím mũi tên di chuyển giữa các lựa chọn.
   Để tạo một chủ đề của riêng bạn, hãy mô tả nó cho thuyền phó, chẳng hạn “một màn hình dòng lệnh màu xanh lá kiểu cũ”: thuyền phó lưu chủ đề dưới **Của bạn** và áp dụng nó ngay, và Infinitary giữ mọi màu luôn dễ đọc.
   **Tự mô tả chủ đề riêng** bắt đầu tin nhắn đó, và **Gỡ bỏ** gỡ chủ đề của riêng bạn đang được dùng.
@@ -163,3 +166,14 @@ Quy trình là hướng dẫn bằng văn bản mà thuyền phó và thủy th�
 
 [Những gì bạn có thể yêu cầu](/vi/what-you-can-ask-for/) cho thấy một số công việc mà các quy trình tích hợp sẵn hướng dẫn, chẳng hạn bài học và các dự án nhỏ để giải trí.
 Xem [Quy trình](/vi/runbooks/).
+
+## Cộng đồng {#community}
+
+Cộng đồng có những nơi mà người dùng Infinitary gặp nhau.
+Mỗi nút mở một trang trong trình duyệt của bạn.
+
+- **Infinitary trên GitHub** mở trang của dự án, nơi bạn có thể tự tặng sao.
+  Infinitary không bao giờ tặng sao thay bạn.
+  Nếu bạn đã đăng nhập GitHub trong Infinitary, ứng dụng hỏi GitHub, nhiều nhất một lần mỗi ngày, xem bạn đã tặng sao cho dự án chưa, và cho biết ở đây khi bạn đã tặng.
+- **Discord** mở lời mời vào Discord của dự án, dành cho câu hỏi và những gì mọi người xây dựng.
+- **X** mở tài khoản của dự án trên X, dành cho tin tức và bản phát hành mới.

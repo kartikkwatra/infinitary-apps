@@ -1,6 +1,7 @@
 /**
  * What a model holds after reading the first mate's contexts in order, read
  * by the rule a complete context's `delivery` words state (`DELIVERY_COMPLETE`,
+ * and after a fold `DELIVERY_COMPACT`,
  * docs/orchestrator-contract.md "What a context carries"). It is written from
  * those words, never from `ContextDelivery`, so a test that compares what it
  * holds with the facts as they stand checks what the model can read back.
@@ -18,6 +19,56 @@ export const CONTEXT_ROW_IDS: Readonly<Record<string, string>> = {
   schedules: "id",
   backlog: "project",
 };
+
+/** The section that holds each row section's lines in the compact context after a fold. */
+export const CONTEXT_LINES: Readonly<Record<string, string>> = {
+  crew: "crew_lines",
+  open_cards: "open_card_lines",
+  open_asks: "open_ask_lines",
+};
+
+type Row = Record<string, unknown>;
+
+/** The projects a compact context names in `project_scopes` in place of their rows in `repos`. */
+export function projectRows(context: HeldContext): Row[] {
+  return ((context.project_scopes as { projects?: Row[] } | undefined)?.projects ?? []).filter(
+    (row) => "delivery" in row,
+  );
+}
+
+/**
+ * The standing directions as a reader takes them from either form: a new conversation's text,
+ * its rules then one JSON object a line, or the table after a fold, an empty cell being a
+ * field the direction lacks.
+ */
+export function readDirections(section: unknown): { rules: string; rows: Row[] } {
+  if (typeof section === "string") {
+    const lines = section.split("\n");
+    const isRow = (line: string) => line.startsWith("{");
+    return {
+      rules: lines.filter((line) => !isRow(line)).join("\n"),
+      rows: lines.filter(isRow).map((line) => JSON.parse(line) as Row),
+    };
+  }
+  const { note, rows = [] } = section as { note: string; rows?: Row[] };
+  return {
+    rules: note,
+    rows: rows.map((cells) => {
+      const row: Row = {};
+      const heard: Row = {};
+      for (const [name, value] of Object.entries(cells)) {
+        if (value === "") continue;
+        if (name.startsWith("heard_")) heard[name.slice("heard_".length)] = value;
+        else row[name] = value;
+      }
+      if (row.heard !== false) row.heard = { from: row.heard, ...heard };
+      return row;
+    }),
+  };
+}
+
+/** The field a section's lines name their row by, where not by its id. */
+export const CONTEXT_LINE_IDS: Readonly<Record<string, string>> = { crew: "key" };
 
 /** Row sections that add new rows as they come, their oldest leaving unannounced. */
 export const CONTEXT_ROLLING: readonly string[] = ["recent_fleet_outcomes"];
@@ -38,12 +89,16 @@ export const CONTEXT_TURN_ONLY: readonly string[] = [
 export type ContextShape = {
   ids: Readonly<Record<string, string>>;
   rolling: readonly string[];
+  lines?: Readonly<Record<string, string>>;
+  lineIds?: Readonly<Record<string, string>>;
   turnOnly: readonly string[];
 };
 
 const FIRST_MATE: ContextShape = {
   ids: CONTEXT_ROW_IDS,
   rolling: CONTEXT_ROLLING,
+  lines: CONTEXT_LINES,
+  lineIds: CONTEXT_LINE_IDS,
   turnOnly: CONTEXT_TURN_ONLY,
 };
 
@@ -63,7 +118,7 @@ function isRowChange(value: unknown): value is RowChange {
  * it; a changes one replaces whole sections, drops removed ids and sections,
  * and lays each changed row's fields over the held row with the same id, or
  * over nothing for a row it does not hold, a field given as an empty string
- * leaving it.
+ * leaving it. A changed or removed row takes the place of its line.
  */
 export function readContext(
   held: HeldContext,
@@ -93,6 +148,18 @@ export function readContext(
       else rows[at] = merged;
     }
     next[name] = rows;
+    const lines = shape.lines?.[name];
+    if (!id || !lines || !Array.isArray(next[lines])) continue;
+    const lineId = shape.lineIds?.[name] ?? id;
+    const gone = new Set([
+      ...(value.removed ?? []),
+      ...(value.changed ?? []).map((row) => String(row[lineId])),
+    ]);
+    const left = (next[lines] as Record<string, unknown>[]).filter(
+      (line) => !gone.has(String(line[lineId])),
+    );
+    if (left.length > 0) next[lines] = left;
+    else delete next[lines];
   }
   return next;
 }

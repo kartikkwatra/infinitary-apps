@@ -36,6 +36,7 @@ import {
   NOT_A_TASK_STORE,
   type Outcome,
 } from "../src/core/orchestrator/moveCrossing.ts";
+import { englishOf, type Said } from "../src/shared/i18n/said.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const DOCS = "docs/helper.md";
@@ -179,7 +180,8 @@ const KIND_WORDS = {
 } as const;
 
 function cell(outcome: Outcome): string {
-  const [kind, words] = Object.entries(outcome)[0] as [keyof typeof KIND_WORDS, string];
+  const [kind, held] = Object.entries(outcome)[0] as [keyof typeof KIND_WORDS, string | Said];
+  const words = typeof held === "string" ? held : englishOf(held);
   return `**${KIND_WORDS[kind]}**: ${words.replaceAll("|", "\\|")}`;
 }
 

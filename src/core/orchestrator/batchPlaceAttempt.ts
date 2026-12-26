@@ -1,10 +1,17 @@
-import { englishOf, said, saidPartSchema } from "@shared/i18n/said";
+import { englishOf, type SaidPart, said, saidPart, saidPartSchema } from "@shared/i18n/said";
 import type { Batches } from "../batches/batches";
-import { loopNotePlain } from "../batches/line";
-import { behindNotePlain } from "../batches/lineBehind";
+import { type LineLoop, loopNotePlain } from "../batches/line";
+import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
 import { BATCH_WAITING_WORDS, type Forge } from "../forge";
 import { numberLabel } from "./changeContext";
 import type { MergeAttempt, MergeGuard } from "./changeMerge";
+import { reasonOf } from "./mergeOutcome";
+
+/** The line's own hold on a change, for Activity: the task it waits on, while the merge's answer lists every wait. */
+const loopSaid = (loop: LineLoop): SaidPart =>
+  saidPart("settleHoldBatchLoop", { task: loop.path[0] ?? loop.returnsTo ?? "" });
+const behindSaid = (behind: LineBehind): SaidPart =>
+  saidPart("settleHoldBatchBehind", { task: behind.taskId });
 
 /**
  * What a change's place in its batch answers a run of its kept merge
@@ -51,6 +58,7 @@ export function batchPlaceAttempt(
       // i18n-exempt: served to the crewmate in the merge answer, stays English
       text: `Cannot merge yet: ${note}. The change stays in line until that loop breaks, then goes in this project's next batch.`,
       plain: note,
+      plainSaid: loopSaid(place.loop),
       stop: "queue",
     };
   }
@@ -61,6 +69,7 @@ export function batchPlaceAttempt(
       // i18n-exempt: served to the crewmate in the merge answer, stays English
       text: `Cannot merge yet: ${note}. The change stays in line until that task's change is back in line or that task closes, then goes in this project's next batch.`,
       plain: note,
+      plainSaid: behindSaid(place.behind),
       stop: "queue",
     };
   }
@@ -71,7 +80,7 @@ export function batchPlaceAttempt(
         place.place === "line"
           ? `Cannot merge yet - ${BATCH_WAITING_WORDS}: the change is approved and in line for this project's next batch.`
           : `Cannot merge yet - ${BATCH_WAITING_WORDS}: the change is in batch ${place.number === undefined ? "being opened" : numberLabel(forge, place.number)}${place.place !== "held" ? ", whose checks have not passed yet" : place.hold === "rules" ? `, which ${forge.place ?? "the project's host"} holds for a required review or another rule on the main branch` : place.hold === "merge-way" ? ", which is held because it could not be merged where the project lives" : ", which is held until its failed checks are answered"}.`,
-      plain: BATCH_WAITING_WORDS.toLowerCase(),
+      ...reasonOf(saidPart("settleHoldBatchWaiting")),
       stop: "queue",
     };
   // Its crewmate was told to rebuild it on the open batch's version now: the
@@ -82,6 +91,7 @@ export function batchPlaceAttempt(
       ok: false,
       text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Its crewmate was told to rebuild it on its batch's version ${place.rebuild.head} (branch ${place.rebuild.branch}) and declare that push with check_change conflictRepair, giving ${place.rebuild.head} as newBase; the rebuilt version then goes in line behind that batch's changes and those already waiting, for the next batch.`,
       plain: place.reason,
+      plainSaid: saidPart("settleHoldBatchLeftOut"),
       stop: "queue",
     };
   // A clash only with a change ahead that is not merged yet: nothing can be
@@ -92,6 +102,7 @@ export function batchPlaceAttempt(
       ok: false,
       text: `Cannot merge yet: the change was left out of its batch because ${place.reason}. Nothing can be done yet, since the branch work goes into does not hold that change; the merge goes on once that batch merges or that change leaves it.`,
       plain: place.reason,
+      plainSaid: saidPart("settleHoldBatchLeftOut"),
       stop: "queue",
     };
   if (place?.state === "left-out")
@@ -99,6 +110,7 @@ export function batchPlaceAttempt(
       ok: false,
       text: `Cannot merge: the change was left out of its batch because ${place.reason}.`,
       plain: place.reason,
+      plainSaid: saidPart("settleHoldBatchLeftOut"),
       stop: "conflict",
     };
   // Sent back from its batch at this version: its approval waits for a declared repair, as a failed batch of one's does.
@@ -106,7 +118,7 @@ export function batchPlaceAttempt(
     return {
       ok: false,
       text: `Cannot merge yet - the change was sent back from its batch${place.number === undefined ? "" : ` ${numberLabel(forge, place.number)}`}: ${place.reason.trim()}${/[.!?]$/.test(place.reason.trim()) ? "" : "."} Its crewmate repairs it in a new version.`,
-      plain: "it was sent back from its batch",
+      ...reasonOf(saidPart("settleHoldBatchSentBack")),
       notGreen: true,
       stop: "checks",
     };
@@ -114,7 +126,7 @@ export function batchPlaceAttempt(
     return {
       ok: false,
       text: `Cannot merge yet - the checks of its batch${place.number === undefined ? "" : `, ${numberLabel(forge, place.number)},`} failed${place.checks.length ? `: ${place.checks.join(", ")}` : ""}. Its crewmate reads them there and repairs the change in a new version.`,
-      plain: "the checks of its batch failed",
+      ...reasonOf(saidPart("settleHoldBatchChecksFailed")),
       notGreen: true,
       stop: "checks",
     };
@@ -134,10 +146,11 @@ export function heldInLine(
   if (place?.state !== "waiting") return undefined;
   // i18n-exempt: served to the crewmate in the merge answer, stays English
   const held = place.loop
-    ? { note: loopNotePlain(place.loop), until: "that loop breaks" }
+    ? { note: loopNotePlain(place.loop), said: loopSaid(place.loop), until: "that loop breaks" }
     : place.behind
       ? {
           note: behindNotePlain(place.behind),
+          said: behindSaid(place.behind),
           until: "that task's change is back in line or that task closes",
         }
       : undefined;
@@ -147,6 +160,7 @@ export function heldInLine(
     // i18n-exempt: served to the crewmate in the merge answer, stays English
     text: `Approved and in line: ${held.note}. ${subject} stays in line until ${held.until}, then ${then}`,
     plain: held.note,
+    plainSaid: held.said,
     stop: "queue",
   };
 }

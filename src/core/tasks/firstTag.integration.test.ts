@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, it, vi } from "vitest";
+import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import { openInMemoryDatabase } from "../storage/db";
 import { TagReader } from "../workspace/tagReader";
 import { seedTask } from "./seedTask";
 import { queryTasksAsync } from "./taskQuery";

@@ -2,7 +2,8 @@ Settings → Panels: where each panel sits on the rails, in order, and whether i
 It is its own tab after Appearance; Arrange panels in command search opens it.
 
 **The head.**
-The `SectionLabel` "Panels", then one intro line at `--text-sm` / `--fg-3`: "Where each panel sits on your rails, in order."
+No heading: the tab says its name.
+One intro line at `--text-sm` / `--fg-3`: "Where each panel sits on your rails, in order."
 
 **The rails.**
 Two blocks, "Left rail" then "Right rail", each a `MicroLabel` over its two groups, "Top" and "Bottom", each group a quiet `--text-xs` / `--fg-3` label over one list box: a `--bg-1` panel with a `--line-1` hairline and `--radius-m`, rows parted by `--line-1` hairlines.

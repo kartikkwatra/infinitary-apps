@@ -1,3 +1,5 @@
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { UseOnLeftOut } from "@shared/accountUseOn";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
@@ -5,7 +7,7 @@ import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { afterEach, describe, expect, it } from "vitest";
 import { fakeSessionFactory } from "../../../tests/helpers/fakeSession";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { removeLater, scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AccountBackend, statusFromHealth } from "../accounts/accountBackend";
 import type { CredentialHealth } from "../accounts/credentialHealth";
 import { claudeAvailableModels } from "../claude/claudeModels";
@@ -185,4 +187,28 @@ describe("the shell groups of a computer's own run", () => {
       await run.close();
     }
   });
+});
+
+// INF-17742: earlier versions wrote every task's long command output to one
+// shared temporary folder, where a purge cannot tell whose it is.
+it("removes the command output earlier versions left in the temporary folder as its work starts", async () => {
+  const shared = join(tmpdir(), "infinitary-overflow");
+  mkdirSync(shared, { recursive: true });
+  removeLater(shared);
+  writeFileSync(join(shared, "job-output-30d411a0.txt"), "48 rivets");
+  writeFileSync(join(shared, "task-report-7c1e09b2.txt"), "48 rivets");
+  const dataDir = scratchDir("earlier-output-run-");
+  const run = await startConversations({
+    dataDir,
+    tasks: new PlacedTasks(dataDir),
+    watchFactories: () => ({ claude: fakeSessionFactory("claude") }),
+    ask: async () => ({}),
+    belowUi: false,
+    log: () => {},
+  });
+  try {
+    expect(readdirSync(shared)).toEqual(["task-report-7c1e09b2.txt"]);
+  } finally {
+    await run.close();
+  }
 });

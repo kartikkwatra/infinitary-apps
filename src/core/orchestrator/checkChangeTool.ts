@@ -16,6 +16,7 @@ import { fileManages } from "../workspace/repoFileSettings";
 import {
   approvedBaseCandidates,
   approvedChangeBase,
+  changeBaseCandidates,
   followBase,
   stackedOnVersions,
 } from "./baseFollow";
@@ -339,6 +340,7 @@ export class CheckChangeTool {
           (item) => candidateHead(item) === conflictRepair.fromHead,
         );
         const builtOn = approvedBaseCandidates(this.options.tasks, record, this.options.repos);
+        const newBases = changeBaseCandidates(this.options.tasks, record, this.options.repos);
         const head = await git(repo.path, [
           "rev-parse",
           `refs/heads/${approval.target.branch}`,
@@ -361,7 +363,7 @@ export class CheckChangeTool {
           ),
         }).catch(() => undefined);
         if (
-          (!builtOn.includes(conflictRepair.newBase.trim()) &&
+          (!newBases.includes(conflictRepair.newBase.trim()) &&
             tip !== conflictRepair.newBase.trim()) ||
           !facts ||
           head.trim() !== conflictRepair.toHead.trim() ||
@@ -405,6 +407,7 @@ export class CheckChangeTool {
       const careful = currentCarefulApproval(record);
       const approvedHead = keptBefore?.approvedHead ?? careful?.head;
       const builtOn = approvedBaseCandidates(this.options.tasks, record, this.options.repos);
+      const newBases = changeBaseCandidates(this.options.tasks, record, this.options.repos);
       const stackedOn =
         approvedHead && dir
           ? await stackedOnVersions(
@@ -439,7 +442,7 @@ export class CheckChangeTool {
           (await repairHeadIsCurrent(forge, careful.target, conflictRepair.toHead.trim()).catch(
             () => false,
           )) &&
-          (builtOn.includes(conflictRepair.newBase.trim()) ||
+          (newBases.includes(conflictRepair.newBase.trim()) ||
             (await this.context
               .workBranch(repo, forge, record)
               .then((base) => forge.branchHead?.(careful.target.base ?? base))

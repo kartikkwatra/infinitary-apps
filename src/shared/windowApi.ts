@@ -15,6 +15,7 @@ import type {
 } from "./automation";
 import type { BatchAnswer } from "./batches";
 import type { AccountBudget } from "./budget";
+import type { CallAsk, SharedCall } from "./callShare";
 import type { CardDraft, CardDraftChange, CardDraftChanged } from "./cardDrafts";
 import type {
   CardFileSaved,
@@ -129,6 +130,7 @@ import type { KeptJobsView, KeptJobView, KeptRemoveResult } from "./keptJobs";
 import type { MainCommandId, PanelCommand, PanelCommandId, ShellCommandId } from "./keyboard";
 import type { KeymapSnapshot, SavedKeymap } from "./keymap";
 import type { LastTurn } from "./lastTurn";
+import type { ListingsView } from "./listings";
 import type { CallLive, CallMoved, CallStarted, LiveVoiceSet, LiveVoiceView } from "./liveVoice";
 import type { SchedulerAnswer } from "./loadScheduler";
 import type { LocalOrchestratorSetting, LocalOrchestratorView } from "./localOrchestrator";
@@ -173,7 +175,7 @@ import type {
   RoutingSettings,
 } from "./quota";
 import type { ReadArgs, ReadGrant, ReadName, ReadResult } from "./reads";
-import type { ReleaseNotesView, ShownReleaseNote } from "./releaseTracking";
+import type { ReleaseNotesView, ShownReleaseNote, StarView } from "./releaseTracking";
 import type {
   PackageUpdateAddressQuestion,
   RemoteLoginAddAnswer,
@@ -197,6 +199,7 @@ import type {
 } from "./repos";
 import type { ResetAnswer, ResetScope } from "./reset";
 import type { ComputerResourcesView } from "./resources";
+import type { ReviewModels } from "./reviewModels";
 import type { RunbookView } from "./runbooks";
 import type { KeptOutsideData, OutsideDataDeleted } from "./savedOutsideData";
 import type { SavedResetResult, UseSavedResetOptions } from "./savedResets";
@@ -252,8 +255,15 @@ import type {
   UsageConnectionSaved,
   UsageConnectionView,
 } from "./usageConnection";
-import type { MicAccess, RecognizerPlace, VoiceDownloadProgress, VoiceStatus } from "./voice";
+import type {
+  MicAccess,
+  RecognizerFailure,
+  RecognizerPlace,
+  VoiceDownloadProgress,
+  VoiceStatus,
+} from "./voice";
 import type { SearchService, WebSearchAdded, WebSearchRow, WebSearchView } from "./webSearch";
+import type { WorkHours } from "./workHours";
 
 /** The one frozen API surface the preload exposes as `window.infinitary`. */
 export type FirstmateApi = {
@@ -669,6 +679,8 @@ export type FirstmateApi = {
       on: boolean,
       startWaiting?: boolean,
     ) => Promise<SchedulerAnswer>;
+    /** A computer's work hours, or `"this"` for the first mate's own; null is any time. */
+    setHours: (target: string, hours: WorkHours | null) => Promise<{ ok: true }>;
     /** Keep it: a computer waiting to be removed once it is back stays. */
     keep: (deviceId: string) => Promise<DeviceView>;
     /**
@@ -892,6 +904,8 @@ export type FirstmateApi = {
      * follow you"), read at each welcome; absent on an older preload.
      */
     drafts?: () => Promise<CardDraft[]>;
+    /** What a review button's model menu lists (docs/delivery-rigor.md, "Choosing the model that reviews"); absent on an older preload. */
+    reviewModels?: (cardId: string, actionId: string) => Promise<ReviewModels>;
     /** What this window changed in one card's draft since it last heard it at `change.since`. */
     draft?: (cardId: string, change: CardDraftChange) => Promise<CardDraftChanged>;
     /** The card a click on its notification asked this window to open, once; null for none. */
@@ -1273,6 +1287,14 @@ export type FirstmateApi = {
     show: (version: string | null) => Promise<ShownReleaseNote & { open: boolean }>;
     onChange: (listener: (view: ReleaseNotesView) => void) => () => void;
   };
+  /** The public list of shared panels and runbooks, as the first mate's computer keeps it; `fresh` asks for it again first. */
+  listings: {
+    get: (fresh?: boolean) => Promise<ListingsView>;
+  };
+  /** The star on the project, for Settings → Community (docs/release-notes.md "The star ask"). */
+  star: {
+    get: () => Promise<StarView>;
+  };
   /** Cards shared as links (docs/card-links.md): the first mate's computer builds, seals and sends each copy. */
   cardLinks: {
     get: () => Promise<CardLinksView>;
@@ -1360,7 +1382,7 @@ export type FirstmateApi = {
     openMicSettings: () => Promise<{ ok: true }>;
     recognizer: () => Promise<{ where: RecognizerPlace }>;
     warmUp: () => Promise<{ ok: true }>;
-    transcribe: (audio: Float32Array) => Promise<{ text: string }>;
+    transcribe: (audio: Float32Array) => Promise<{ text: string } | { failure: RecognizerFailure }>;
     onProgress: (listener: (progress: VoiceDownloadProgress) => void) => () => void;
     /** Whether calls are offered here (docs/live-voice.md, "Where calls are offered"). */
     callShown: () => Promise<{ shown: boolean }>;
@@ -1371,12 +1393,22 @@ export type FirstmateApi = {
      */
     callStart: (input: { cardId?: string }) => Promise<CallStarted>;
     /** A piece of the captain's speech, 16 kHz 16-bit mono as base64. */
-    callAudio: (callId: string, pcm: string) => Promise<{ ok: true }>;
+    callAudio: (callId: string, pcm: string) => Promise<{ ok: true; heardAt?: number }>;
     callCard: (callId: string, cardId: string | null) => Promise<{ ok: true }>;
     /** What this window's run of a voice move came to (`inf:call:moved`). */
     callMoved: (callId: string, moveId: string, moved: CallMoved) => Promise<{ ok: true }>;
     callEnd: (callId: string) => Promise<{ ok: true }>;
     onCall: (listener: (live: CallLive) => void) => () => void;
+    /**
+     * One call in every page of this program (docs/live-voice/one-call-in-every-page.md): the call
+     * another page holds, its changes, and what this page asks of it; the holder tells how its
+     * call stands and hears what other pages, or the mute key, ask.
+     */
+    sharedCall: () => Promise<SharedCall | null>;
+    onSharedCall: (listener: (call: SharedCall | null) => void) => () => void;
+    shareCall: (call: SharedCall | null) => Promise<{ ok: true }>;
+    askCall: (ask: CallAsk) => Promise<{ ok: true }>;
+    onCallAsked: (listener: (ask: CallAsk) => void) => () => void;
   };
   auth: {
     providers: () => Promise<ProviderView[]>;

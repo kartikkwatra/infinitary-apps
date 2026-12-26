@@ -15,6 +15,8 @@ import {
   validSecretAsk,
 } from "../secrets/asks";
 import type { SecretBringCommand } from "../secrets/bring";
+import type { TaskPageKeys } from "../secrets/bringSource";
+import { SECRET_BRING_WORDS } from "../secrets/commandWords";
 import { canonical } from "../secrets/custody";
 import {
   copiedSlots,
@@ -114,6 +116,7 @@ export class SecretUsesThere implements SecretsCommand {
   /** The home's brings for this task while it takes them; one follower, so a press runs once. */
   private bringsHome: SecretBringsHome | undefined;
   private bringsTakeKeys = false;
+  private bringsPages: (() => TaskPageKeys | { refused: string }) | undefined;
   private brings: SecretBringsThere | undefined;
 
   constructor(private readonly options: SecretUsesThereOptions) {
@@ -125,11 +128,17 @@ export class SecretUsesThere implements SecretsCommand {
   /**
    * The home takes brings from here, or no longer does (a conversation opened
    * again without them). `takesKeys` says whether it lists
-   * `secret-bring-uses-elsewhere`, so a bring may hand kept keys to a program here.
+   * `secret-bring-uses-elsewhere`, so a bring may hand kept keys to a program here,
+   * and `pages` answers the keys the task's own browser here hides.
    */
-  offerBrings(home: SecretBringsHome | undefined, takesKeys = false): void {
+  offerBrings(
+    home: SecretBringsHome | undefined,
+    takesKeys = false,
+    pages?: () => TaskPageKeys | { refused: string },
+  ): void {
     this.bringsHome = home;
     this.bringsTakeKeys = takesKeys;
+    this.bringsPages = pages;
     if (!home) {
       this.bring = undefined;
       this.bringStatus = undefined;
@@ -145,6 +154,7 @@ export class SecretUsesThere implements SecretsCommand {
         },
         environment: this.options.environment,
         keysRunsDir: () => (this.bringsTakeKeys ? this.options.runsDir : undefined),
+        pageKeys: () => this.bringsPages?.() ?? { refused: SECRET_BRING_WORDS.pagesNotHere },
         ...(this.options.log ? { log: this.options.log } : {}),
       });
     this.brings = brings;

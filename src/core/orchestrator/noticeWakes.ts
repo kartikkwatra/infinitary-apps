@@ -243,6 +243,8 @@ export type NoticeFacts =
       by: "captain" | "firstmate";
       /** The app asked it because the standing directions stopped allowing `from` (`ComputerMove.hours`). */
       hours?: true;
+      /** The app asked it because the task's heavy run waited in `from`'s line (`ComputerMove.waited`). */
+      waited?: true;
       /** The card whose captain choice asked the move (`ComputerMove.card`). */
       card?: string;
       /** When the move was asked: one move's wake from the next. */
@@ -341,6 +343,16 @@ export type NoticeFacts =
       waitedMs: number;
       /** The changes it carries, by task key, in order. */
       members: string[];
+    }
+  | {
+      /**
+       * A start-now the first mate asked for started no batch (docs/forge.md, "Batch controls"):
+       * the ask was answered before the batch formed, so its end is told here.
+       */
+      kind: "batch-start-failed";
+      project: { id: string; name: string };
+      /** Why, in English, or as the host or git said it. */
+      reason: string;
     }
   | {
       /**
@@ -723,8 +735,13 @@ function renderFreezeSummary(
       ? `, and found ${summary.interrupted} that never finished, whose duration, processor time and location are unknown`
       : "";
   const build = ` Version build identity: ${summary.build ? JSON.stringify(summary.build) : "not recorded"}.`;
+  const others = summary.otherLocations;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  const listed = others
+    ? `The ${summary.locations.length} captured locations with the most time, of ${summary.locations.length + others.locations}, most time first (the other ${others.locations} hold ${others.stalls} stalls, ${others.stallMs} ms in all, ${others.cpuMs} ms processor time, and are not kept one by one)`
+    : "Every captured location, most time first";
   const locations = summary.locations.length
-    ? ` Every captured location, most time first; each is one captured JavaScript call path, innermost first, not a cause or per-function timing ("waited": the main thread spent under half that stall on its own processor, so it was likely waiting outside JavaScript and the names may come from code that ran after the wait; "late": the names were read only after that stall had ended):\n${capWithOverflow(summary.locations.map((location, index) => freezeLocationLine(location, index + 1)).join("\n"), "freeze-locations")}\n`
+    ? ` ${listed}; each is one captured JavaScript call path, innermost first, not a cause or per-function timing ("waited": the main thread spent under half that stall on its own processor, so it was likely waiting outside JavaScript and the names may come from code that ran after the wait; "late": the names were read only after that stall had ended):\n${capWithOverflow(summary.locations.map((location, index) => freezeLocationLine(location, index + 1)).join("\n"), "freeze-locations")}\n`
     : " The recorder captured no completed stall, so no location is known. ";
   const example = summary.example;
   const exampleWords =
@@ -799,6 +816,9 @@ function renderMoveUnfinished(
   // i18n-exempt: a wake served to the first mate, never shown to a person
   if (facts.hours)
     return `${what} The app asked for it itself, because the standing directions no longer allow the task on ${facts.from}; at the next quarter hour it asks again, moving or pausing the task, so nothing is owed to the captain unless they ask about it.`;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  if (facts.waited)
+    return `${what} The app asked for it itself, because its heavy run waits in the line on ${facts.from}; the run keeps its place there, and the app may ask again after a quarter hour while it still waits, so nothing is owed to the captain unless they ask about it.`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
   const where = facts.card
     ? `The captain asked for it on card ${facts.card}: answer once in that card's thread, with ${seatTool("emit_card")} id ${facts.card} and reply.`
@@ -887,6 +907,13 @@ export const BATCH_NO_CHECKS_OPENING =
 function renderBatchNoChecks(facts: Extract<WakeFacts, { kind: "batch-no-checks" }>): string {
   // i18n-exempt: a wake served to the first mate, never shown to a person
   return `${BATCH_NO_CHECKS_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head}, carrying ${facts.members.join(", ")}, has waited ${formatDurationShort(facts.waitedMs)} since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (${seatTool("app_change")}'s project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with check_change absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with ${seatTool("app_change")}'s project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.`;
+}
+
+export const BATCH_START_FAILED_OPENING = "[fm-op] your start-now started no batch in project";
+
+function renderBatchStartFailed(facts: Extract<WakeFacts, { kind: "batch-start-failed" }>): string {
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  return `${BATCH_START_FAILED_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.reason} The Batches panel shows this too. Every change still approved and in line keeps its place, and the next batch forms from them once the project's gap passed. Ask start-now again only once that reason is gone.`;
 }
 
 export const BATCH_UNMERGED_OPENING =
@@ -1075,6 +1102,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "batch-held": (facts) => renderBatchHeld(facts),
   "batch-stalled": (facts) => renderBatchStalled(facts),
   "batch-no-checks": (facts) => renderBatchNoChecks(facts),
+  "batch-start-failed": (facts) => renderBatchStartFailed(facts),
   "batch-unmerged": (facts) => renderBatchUnmerged(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
   "computer-move-ended": (facts) => moveEndedWords(facts),

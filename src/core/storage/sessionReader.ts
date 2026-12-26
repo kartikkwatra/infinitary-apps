@@ -337,8 +337,8 @@ class ClaudeSessionMapper {
   private readonly out: JsonRecord[] = [];
   private readonly toolNames = new Map<string, string>();
   private readonly assistants = new Map<string, JsonRecord>();
-  /** The messages `take` gave out, by id; null until the first take. */
-  private taken: Set<string> | null = null;
+  /** Which entry each message `take` gave out was, by the message's id; null until the first take. */
+  private taken: Map<string, JsonRecord> | null = null;
   private sessionId: string | null = null;
   private startedAt: unknown;
   private stamped: string | null = null;
@@ -363,16 +363,18 @@ class ClaudeSessionMapper {
   /**
    * The entries mapped since the last take, which the mapper then lets go,
    * the header first. A later line of a message already taken still joins
-   * it, so it gives no entry of its own and its blocks and usage are
-   * dropped: a reader of takes may ask an entry who wrote it and when, never
-   * a whole message. Nothing is taken before a line has named the session's
-   * start, since every entry reads after the header that carries it.
+   * it, so it gives that entry again, marked `joined`, under the same id and
+   * time with only the line's own blocks, its usage dropped: a reader of
+   * takes counts an entry once by passing the joined ones over. Nothing is
+   * taken before a line has named the session's start, since every entry
+   * reads after the header that carries it.
    */
   take(): JsonRecord[] {
     if (this.sessionId === null || this.startedAt === undefined) return [];
     const taken = this.taken ? this.out.slice() : this.entries();
-    this.taken ??= new Set();
-    for (const id of this.assistants.keys()) this.taken.add(id);
+    this.taken ??= new Map();
+    for (const [id, { type, id: entryId, timestamp }] of this.assistants)
+      this.taken.set(id, { type, id: entryId, timestamp });
     this.assistants.clear();
     this.out.length = 0;
     return taken;
@@ -462,7 +464,21 @@ class ClaudeSessionMapper {
       if (block.type === "toolCall") this.toolNames.set(String(block.id), String(block.name));
     }
     const messageId = typeof body.id === "string" && body.id ? body.id : String(entry.uuid ?? "");
-    if (this.taken?.has(messageId)) return;
+    const taken = this.taken?.get(messageId);
+    if (taken) {
+      this.out.push({
+        ...taken,
+        joined: true,
+        message: {
+          role: "assistant",
+          content: blocks,
+          ...(typeof body.stop_reason === "string"
+            ? { stopReason: stopReasonOf(body.stop_reason) }
+            : {}),
+        },
+      });
+      return;
+    }
     const failed = entry.isApiErrorMessage === true;
     const usage = failed ? undefined : claudeMessageUsage(body.usage);
     const existing = this.assistants.get(messageId);
@@ -701,7 +717,7 @@ export class SessionFollower {
 export type SessionStep = {
   /** The session reads from its start again, so what earlier steps gave no longer stands. */
   restarted: boolean;
-  /** The entries this step gives, in order, each given once. */
+  /** The entries this step gives, in order, each given once but for its `joined` lines (`ClaudeSessionMapper.take`). */
   entries: readonly JsonRecord[];
   /** Whether lines this look found are still to be taken. */
   more: boolean;

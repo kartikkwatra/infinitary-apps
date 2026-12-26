@@ -8,6 +8,7 @@ accountsAntigravityLinkTerms
 accountsAntigravityLoginChecking		
 accountsAntigravityLoginCode		
 accountsAntigravityLoginCodePlaceholder		
+accountsAntigravityLoginFailed	reason	
 accountsAntigravityLoginFinish		
 accountsAntigravityLoginKeyRefused		
 accountsAntigravityLoginNoToken		
@@ -49,6 +50,8 @@ accountsArrivalReconnecting	computer
 accountsClaudeAlreadyConnected		
 accountsClaudeChecking		
 accountsClaudeInstallFirst		
+accountsClaudeLoginCrashed	error	
+accountsClaudeLoginCrashedThere	error	
 accountsClaudeLoginSilent		
 accountsClaudeLoginUnfinished	here	
 accountsClaudeLoginUnreadable	here	
@@ -286,6 +289,8 @@ accountsCustomApiPriceInput
 accountsCustomApiPriceInvalid		
 accountsCustomApiPriceName		
 accountsCustomApiPriceOutput		
+accountsCustomApiPriceProvider		
+accountsCustomApiPriceProviderHint	protocol	
 accountsCustomApiPriceTitle		
 accountsCustomApiProfileRefused	profile	
 accountsCustomApiProfileRefusedSaid	profile,reason	
@@ -457,7 +462,9 @@ automationWhenEveryMinutes	count	count
 automationWhenOnce	date	
 automationWhenWeekly	days,times	
 batchesControlNotBatched	project	
+batchesControlStartCut		
 batchesControlStartEmpty	project	
+batchesControlStartNone		
 batchesControlStartOpen	label,project	
 batchesControlStartOpenPaused	label,project	
 batchesControlStopEnded		
@@ -593,7 +600,11 @@ batchesPanelRepairing	duration
 batchesPanelRerunPassed		
 batchesPanelResume		
 batchesPanelReviewFix		
+batchesPanelStartFailed	reason,time	
 batchesPanelStartNow		
+batchesPanelStarting		
+batchesPanelStartingHeading		
+batchesPanelStartingLine	time	
 batchesPanelStateChecking	time	
 batchesPanelStateCombining		
 batchesPanelStateMergeFailing	count,detail,time	count
@@ -757,10 +768,12 @@ cardBrowserFullPress	count,number	count
 cardBrowserGoogleRefused		
 cardBrowserGoogleRefusedHeld		
 cardBrowserHandFailed	place	
+cardBrowserHidePage		
 cardBrowserHttpUpdate		
 cardBrowserManage		
 cardBrowserMore		
 cardBrowserNone	place	
+cardBrowserNotRead		
 cardBrowserNotSecure		
 cardBrowserNumber1		
 cardBrowserNumber10		
@@ -785,10 +798,15 @@ cardBrowserPageWatching	site
 cardBrowserPageYours	site	
 cardBrowserPageYoursOff	off,site	
 cardBrowserQuitLead		
+cardBrowserReachAllowed	port,site	
+cardBrowserReachApp	app,site	
+cardBrowserReachAppFailed		
+cardBrowserReachPort	port,site	
 cardBrowserRecord		
 cardBrowserReload		
 cardBrowserReport		
 cardBrowserReturnWordsTooLong		
+cardBrowserSignInChanged		
 cardBrowserStop		
 cardBrowserSurface		
 cardBrowserToldApp	site	
@@ -838,6 +856,15 @@ cardComingSoonBody	provider
 cardComingSoonMove	provider	
 cardComingSoonOpen		
 cardComingSoonTitle	provider	
+cardCompareAfter		
+cardCompareAfterEnds		
+cardCompareBefore		
+cardCompareBeforeEnds		
+cardCompareModes		
+cardComparePair		
+cardCompareSide		
+cardCompareSlider		
+cardCompareValue	after,before	
 cardConsentChanges		
 cardConsentChangesDetail		
 cardConsentChangesLine	setting	
@@ -847,6 +874,8 @@ cardConsentGuidanceOnly
 cardConsentKeeps		
 cardConsentKeepsLittle		
 cardConsentKeepsUpTo	size	
+cardConsentListed	listing,version	
+cardConsentListedGuidance		
 cardConsentMoves		
 cardConsentMovesDetail		
 cardConsentMovesLine		
@@ -1019,6 +1048,8 @@ cardNoteStale
 cardNoteToolBox		
 cardNoteToolLine		
 cardNoteUnavailable		
+cardOverlayCallMicFirst		
+cardOverlayCallNoModel		
 cardOverlayHide		
 cardOverlayNothing		
 cardOverlayOpensWindow		
@@ -1040,6 +1071,7 @@ cardPlanCritiqueDone	model,serious,worthRaising
 cardPlanCritiqueEarlier	model	
 cardPlanCritiqueFailed		
 cardPlanCritiqueNoModel		
+cardPlanCritiquePickedMiss	model,reason	
 cardPlanCritiqueRunning	model	
 cardPlanCritiqueStarted		
 cardPlanCritiqueStartedWords	words	
@@ -1073,6 +1105,10 @@ cardRecordCare	care
 cardRecordChecking		
 cardRecordChildrenClosed	closed,total	
 cardRecordCouldNotStart	reason	
+cardRecordDelivered		
+cardRecordDeliveredChecked		
+cardRecordDeliveredStated		
+cardRecordDeliveredUnread		
 cardRecordDelivery		
 cardRecordDeliveryDirectPr		
 cardRecordDeliveryInPlace		
@@ -1093,6 +1129,12 @@ cardRecordParts
 cardRecordProjectRepository	project,repository	
 cardRecordRunsOn		
 cardRecordSpend		
+cardRecordSpendDetailApp		
+cardRecordSpendDetailProject		
+cardRecordSpendDetailTask		
+cardRecordSpendNoLimit	spent	
+cardRecordSpendOfLimit	limit,spent	
+cardRecordSpendUnpriced	responses	responses
 cardRecordStillStarting		
 cardRecordVerdict	verdict	
 cardRecordWaitsOn		
@@ -1126,6 +1168,19 @@ cardRequiredActionTerminalWhere	computers
 cardRequiredActionWaits	task	
 cardRequiredActionsLead		
 cardReviewFinding		
+cardReviewModelAt	button,level	
+cardReviewModelAutoDetail		
+cardReviewModelAutoDirection	model	
+cardReviewModelBuilt		
+cardReviewModelChevron	button	
+cardReviewModelChevronPicked	button,model	
+cardReviewModelHead	button	
+cardReviewModelNoMenu		
+cardReviewModelNoRouting		
+cardReviewModelNone		
+cardReviewModelPlanned		
+cardReviewModelStarted	model,review	
+cardReviewModelWith	button,model	
 cardRevisedPartsNew	count	count
 cardRevisedPartsRemoved	count	count
 cardRevisedRemoved	count	
@@ -1321,6 +1376,7 @@ cardUseSavedResets
 cardWhyOnlyYou	reason	
 cardWordingAfter		
 cardWordingBefore		
+cardWorkingCueLabel		
 closeYourFirstMate	sentence	
 closedDropped	key	
 closedFinished	key	
@@ -1395,6 +1451,8 @@ commandCardsPreviousQuestion
 commandCardsPreviousTab		
 commandCardsPreviousTabWords		
 commandCardsQuestionWords		
+commandCardsReviewModel		
+commandCardsReviewModelWords		
 commandCardsSelectWords		
 commandCardsSelectWordsWords		
 commandCardsShare		
@@ -1533,6 +1591,8 @@ commandPanelBatchesPanelStopWords
 commandPanelKnowledgeOpen		
 commandPanelKnowledgeOpenWords		
 commandPanelNowBoard		
+commandPanelNowBoardAsks		
+commandPanelNowBoardAsksWords		
 commandPanelNowBoardBacklog		
 commandPanelNowBoardBacklogWords		
 commandPanelNowBoardDone		
@@ -1579,6 +1639,8 @@ commandSecretsMove
 commandSecretsMoveWords		
 commandSettingsAutomation		
 commandSettingsAutomationWords		
+commandSettingsCommunity		
+commandSettingsCommunityWords		
 commandSettingsFind		
 commandSettingsFindWords		
 commandSettingsIntegrations		
@@ -1738,26 +1800,35 @@ crewmateMoreLines	count	count
 crewmateMoveCancelAsked	from,to	
 crewmateMoveCancelConfirmed	computer	
 crewmateMoveCancelled	from,to	
+crewmateMoveCommandsFinish		
+crewmateMoveComputerInReach	computer	
+crewmateMoveMergeSettles		
+crewmateMoveModelSwitchEnds		
 crewmateMoveNoAnswer	computer,error	
 crewmateMoveNoAnswerWaiting	computer,error	
 crewmateMoveNotStarted	from,reason,to	
+crewmateMovePageCloses		
 crewmateMoveRefusedBranchCheckedOut	branch	
 crewmateMoveRefusedBranchHoldsMore	branch	
 crewmateMoveRefusedBranchOtherTask	branch	
 crewmateMoveRefusedBranchTaken	branch,computer	
 crewmateMoveRefusedClosed		
 crewmateMoveRefusedFolder		
+crewmateMoveRefusedKept	computer	
 crewmateMoveRefusedNoAccount	computer,model	
+crewmateMoveRefusedNoLonger	computer	
 crewmateMoveRefusedNoRepository	computer	
 crewmateMoveRefusedOtherOrigin		
 crewmateMoveRefusedSpace	free,need	
 crewmateMoveRefusedUnreachable		
 crewmateMoveReviewAsksFirstmate		
+crewmateMoveReviewFinishes		
 crewmateMoveReviewReadsValidation		
 crewmateMoveSourceConfirms	computer	
 crewmateMoveSourceSilent	computer	
 crewmateMoveSpentThere	computer,model,time	
 crewmateMoveSpentThereUnread	computer,model	
+crewmateMoveTurnEnds		
 crewmateNoOutput		
 crewmateNoResult		
 crewmateOpen		
@@ -1807,9 +1878,7 @@ devicesAbilityCardControlOff
 devicesAbilityCardControlOffTitle	device	
 devicesAbilityCardControlOn		
 devicesAbilityCardControlOnTitle	device	
-devicesAbilityCardOffThere		
 devicesAbilityCardOnlyYou		
-devicesAbilityCardOpen		
 devicesAbilityCardTurnOn		
 devicesAbilityCardWorkOff		
 devicesAbilityCardWorkOffTitle	device	
@@ -1933,25 +2002,40 @@ devicesHomeUnreachable	computer,port
 devicesHomeUnreachableWay		
 devicesHomeWaitsLogin	computer	
 devicesJoinAddressChip		
-devicesJoinAddressSub	computer,mustBeOn	
+devicesJoinAddressSub	mustBeOn	
 devicesJoinCancel		
+devicesJoinConfirmStays	address	
+devicesJoinConfirmStaysPrivate	address	
 devicesJoinContinue		
 devicesJoinControl		
-devicesJoinDidNotJoin	here	
-devicesJoinElsewhere	computer	
-devicesJoinKeepHere	here	
+devicesJoinDidNotJoin		
+devicesJoinElsewhere		
+devicesJoinKeepHere		
 devicesJoinKeepsOthers		
-devicesJoinKeyYes	computer	
-devicesJoinLinkLabel	computer	
+devicesJoinKeyYes		
+devicesJoinLeftHere	name	
+devicesJoinLinkLabel		
 devicesJoinMoment		
 devicesJoinNotJoined		
 devicesJoinPasteAnother		
 devicesJoinPasteChip		
-devicesJoinPasteHead	computer	
+devicesJoinPasteHead		
 devicesJoinPasteSub		
-devicesJoinPickHint	computer	
-devicesJoinReaching	address,computer	
-devicesJoinRefusedWorkOnly	here	
+devicesJoinPickHint		
+devicesJoinReaching	address	
+devicesJoinRefusedExpired		
+devicesJoinRefusedKind		
+devicesJoinRefusedNotALink		
+devicesJoinRefusedNotThatMac	address	
+devicesJoinRefusedNotThatMacThere		
+devicesJoinRefusedOther		
+devicesJoinRefusedUnknown		
+devicesJoinRefusedUnreachable	address	
+devicesJoinRefusedUnreachableThere		
+devicesJoinRefusedUsed		
+devicesJoinRefusedWorkOnly		
+devicesJoinRemovedHere	name	
+devicesJoinRunsWork		
 devicesJoinSetUpChip		
 devicesJoinSetUpCompare	address	
 devicesJoinSetUpCopy		
@@ -1969,11 +2053,11 @@ devicesJoinSetUpStays
 devicesJoinSetUpSub		
 devicesJoinSetUpUnread		
 devicesJoinSetUpWaiting		
-devicesJoinShows	computer,here	
+devicesJoinShows		
 devicesJoinStaysBeside		
 devicesJoinTakeWork		
 devicesJoinTryAgain		
-devicesJoinWorkOnly	address,computer,here	
+devicesJoinWorkOnly	address	
 devicesJoinWorkOnlySay		
 devicesJoinYourAccount		
 devicesKeepsOwnCopy		
@@ -1989,6 +2073,8 @@ devicesMoveListing	computer
 devicesMoveLookOff		
 devicesMoveLookRoom	computer	
 devicesMoveLookStarted	computer	
+devicesMoveNoSelfUpdate	computer	
+devicesMoveOverSsh	computer,device	
 devicesMovePanelBarLabel	computer	
 devicesMovePanelBarText	percent,step	
 devicesMovePanelBarTextLeft	left,percent,step	
@@ -2082,6 +2168,23 @@ devicesPasswordFreeLine
 devicesPhoneTailscaleOnlyPhone		
 devicesPolicyStable	device,version	
 devicesPolicyStableNext		
+devicesPressAlready		
+devicesPressChanged		
+devicesPressCopyKeep		
+devicesPressCopyTitle	device	
+devicesPressElsewhere		
+devicesPressFixed	device	
+devicesPressForget	computer	
+devicesPressForgetIt		
+devicesPressForgetTitle	job	
+devicesPressFromThere	device	
+devicesPressGone		
+devicesPressJobGone		
+devicesPressJobRemove		
+devicesPressNoCopies		
+devicesPressNothing		
+devicesPressSchedulerOff		
+devicesPressSchedulerOnTitle	device	
 devicesReachAskAgain		
 devicesReachCheck		
 devicesReachCheckNoKey	port	
@@ -2209,6 +2312,9 @@ draftOnlySignIn
 draftOnlyUnavailable		
 draftOnlyUnknown		
 draftOnlyUnsupported		
+feedAddListingMoved	title	
+feedAddListingUnread	title	
+feedAddListingWithdrawn	title	
 feedAddRefusedNowhere	title	
 feedAddRefusedSources	entries,title	
 feedAddRefusedUnreadable	title	
@@ -2251,6 +2357,7 @@ feedBatchQueued	label,place,project
 feedBatchQueuedHost	label,project	
 feedBatchRetried	label,project	
 feedBatchSentBack	project,reason,title	
+feedBatchStartFailed	project,reason	
 feedBatchStoryTooLong	label,project,titles	
 feedBatchTrial	label,project	
 feedBatchTrialFailed	checks,label,project	
@@ -2284,9 +2391,37 @@ feedClaudeBypassWithheld
 feedComputerControlOff	name,where	
 feedComputerControlOn	name,where	
 feedComputerCopiesKept	count,name,titles	count
+feedComputerFoundAgain	computer,device	
+feedComputerFoundAgainLocal	computer,device	
+feedComputerFoundAgainPrivate	computer,device	
+feedComputerFoundAgainView	computer,device	
+feedComputerFoundAgainViewLocal	computer,device	
+feedComputerFoundAgainViewPrivate	computer,device	
 feedComputerJoinedControlOnly	computer,name	
 feedComputerJoinedControlOnlyLocal	computer,name	
 feedComputerJoinedControlOnlyPrivate	computer,name	
+feedComputerJoinedDevices	name	
+feedComputerJoinedDevicesLocal	computer,name	
+feedComputerJoinedDevicesPrivate	computer,name	
+feedComputerJoinedHasClaude	name	
+feedComputerJoinedHasClaudeLocal	computer,name	
+feedComputerJoinedHasClaudePrivate	computer,name	
+feedComputerJoinedHasGit	name	
+feedComputerJoinedHasGitClaude	name	
+feedComputerJoinedHasGitClaudeLocal	computer,name	
+feedComputerJoinedHasGitClaudePrivate	computer,name	
+feedComputerJoinedHasGitLocal	computer,name	
+feedComputerJoinedHasGitPrivate	computer,name	
+feedComputerJoinedHasNothing	name	
+feedComputerJoinedHasNothingLocal	computer,name	
+feedComputerJoinedHasNothingPrivate	computer,name	
+feedComputerJoinedMac	computer,name	
+feedComputerJoinedMacLocal	computer,name	
+feedComputerJoinedMacPrivate	computer,name	
+feedComputerJoinedRunningAs	user	
+feedComputerJoinedView	computer,name	
+feedComputerJoinedViewLocal	computer,name	
+feedComputerJoinedViewPrivate	computer,name	
 feedComputerJoinedWorkOnly	name	
 feedComputerJoinedWorkOnlyLocal	computer,name	
 feedComputerJoinedWorkOnlyPrivate	computer,name	
@@ -2330,9 +2465,11 @@ feedFirstMateSaid	text
 feedFirstMateSet	text	
 feedFirstmateStepFiled	change	
 feedFirstmateStepFiledWhy	change,why	
+feedFirstmateWaitedOnCommand	command	
 feedGuidanceKeepsPlace	task	
 feedHandedToFirstmate		
 feedLineKeptByDirection	direction	
+feedLineKeptByReport		
 feedLineKeptOnCard		
 feedLoadLineStoppedDiskFull	computer	
 feedLoadLineStoppedNotWritable	computer	
@@ -2340,12 +2477,21 @@ feedLoadLineStoppedOther	computer
 feedLoadLineStoppedUnreadable	computer	
 feedMerged		
 feedMergesOnItsOwn		
+feedMicrophoneStopped	program	
+feedMicrophoneStoppedAny		
 feedModelCreditsRanOut		
 feedMoved	key	
 feedMovedOnTier	key,tier	
 feedNoChecksEnded	change,check,name	
 feedNoChecksRecorded	name,task	
 feedNoted	text	
+feedNotedMergeEndedChanged	approval,reason	
+feedNotedMergeEndedChangedDirections	approval,reason	
+feedNotedMergeEndedChangedSelf	approval,reason	
+feedNotedMergeKeptEndedApp	why	
+feedNotedMergeKeptEndedCaptain	why	
+feedNotedMergeKeptEndedDirection	why	
+feedNotedMergeQueuedEndedToo	names,why	
 feedPersonalized	text	
 feedProblem	problem	
 feedProblemFirstMateTold		
@@ -2398,6 +2544,8 @@ feedTagCheckFinishedMissed	count,missed,project	count
 feedUndelivered	why	
 feedUnsafeDataReaderReported		
 feedUpdated	text	
+feedWorkHoursCleared	computer,who	
+feedWorkHoursSet	computer,who	
 feedWriteNotSentOnWords	call,place,why,words	
 feedWriteSentOnWords	call,place,status,words	
 feedWriteUnknownOnWords	call,place,words	
@@ -2696,9 +2844,15 @@ integrationsMcpGrantStale
 integrationsMcpGrantUpdateView		
 integrationsMcpHeld		
 integrationsMcpHeldDetail		
+integrationsMcpKeyGoneRemove	name	
+integrationsMcpKeyGoneSignIn	name	
+integrationsMcpKeyLocked		
+integrationsMcpKeyNotReady		
+integrationsMcpKeyUnreadable		
 integrationsMcpLoopbackRule		
 integrationsMcpLoopbackSignIn	host	
 integrationsMcpNameTooLong	max	
+integrationsMcpNeedsFirstSignIn		
 integrationsMcpNeedsSignIn		
 integrationsMcpNoRegistration	name	
 integrationsMcpOfferBody	name	
@@ -3272,9 +3426,14 @@ noticeReply
 nowPanelAllTags		
 nowPanelBoardAllProjects		
 nowPanelBoardAnotherTask		
+nowPanelBoardAskDone	done,total	
+nowPanelBoardAskFold	count	count
 nowPanelBoardAskQueue	key	
 nowPanelBoardAskStart	key	
 nowPanelBoardAskStartAgain	key	
+nowPanelBoardAskedAt	when	
+nowPanelBoardAsksHint	enter	
+nowPanelBoardAsksLabel	count	count
 nowPanelBoardBroughtCard		
 nowPanelBoardCancel		
 nowPanelBoardCannotMove		
@@ -3297,6 +3456,7 @@ nowPanelBoardDroppedToggle	count	count
 nowPanelBoardEarlierCapped		
 nowPanelBoardEarlierReading		
 nowPanelBoardEarlierUnavailable		
+nowPanelBoardEmptyAsks		
 nowPanelBoardEmptyBacklog		
 nowPanelBoardEmptyDropped		
 nowPanelBoardEmptyEarlier		
@@ -3363,6 +3523,11 @@ nowPanelBoardPreviousPage	lane
 nowPanelBoardQueueLabel		
 nowPanelBoardRange	first,last,total	
 nowPanelBoardReadOnly		
+nowPanelBoardReleaseInApp		
+nowPanelBoardReleaseNone		
+nowPanelBoardReleaseNotInApp	version	
+nowPanelBoardReleaseNotOn	names	
+nowPanelBoardReleaseTag	tag	
 nowPanelBoardShowAll	count	count
 nowPanelBoardStartLabel		
 nowPanelBoardStartNowLabel		
@@ -3374,6 +3539,7 @@ nowPanelBoardTilePartOf	key
 nowPanelBoardTileVerdict	verdict	
 nowPanelBoardUnpinDetail		
 nowPanelBoardUnqueueLabel		
+nowPanelBoardViewAsks		
 nowPanelBoardViewBacklog		
 nowPanelBoardViewBoard		
 nowPanelBoardViewEarlier		
@@ -3453,6 +3619,7 @@ panelChangeCustomConnectionFile
 panelChangeDecisionModel		
 panelChangeDecisionUseOff		
 panelChangeDeviceFixWork		
+panelChangeDeviceHours		
 panelChangeDeviceKeep		
 panelChangeDeviceRename		
 panelChangeDeviceTryAgain		
@@ -3545,6 +3712,7 @@ panelMoveNotAsked
 panelRailFolded		
 panelRailMore	count	
 panelReadsSettings		
+panelReadsTaskAsks		
 panelRemoveBuilding	task,title	
 panelRemoveBuildingCrew	title	
 panelRemoveCancel		
@@ -3562,6 +3730,7 @@ panelRetry
 panelSaidLineOpen	panelTitle	
 panelSettingsAppearance		
 panelSettingsAutomation		
+panelSettingsCommunity		
 panelSettingsDevices		
 panelSettingsGeneral		
 panelSettingsIntegrations		
@@ -4455,6 +4624,22 @@ placeHoursMovedPlain	from,to
 placeHoursPaused	computer,direction	
 placeHoursPausedPlain	computer	
 placeHoursResumed	computer	
+placeHoursWait	computer,time	
+placeHoursWaitFriday	computer,time	
+placeHoursWaitFridayHere	time	
+placeHoursWaitHere	time	
+placeHoursWaitMonday	computer,time	
+placeHoursWaitMondayHere	time	
+placeHoursWaitSaturday	computer,time	
+placeHoursWaitSaturdayHere	time	
+placeHoursWaitSunday	computer,time	
+placeHoursWaitSundayHere	time	
+placeHoursWaitThursday	computer,time	
+placeHoursWaitThursdayHere	time	
+placeHoursWaitTuesday	computer,time	
+placeHoursWaitTuesdayHere	time	
+placeHoursWaitWednesday	computer,time	
+placeHoursWaitWednesdayHere	time	
 placeModelWait		
 placeNamedModelWait	model	
 placeOn	computer	
@@ -4481,6 +4666,12 @@ placeThisComputer
 placeUncomparedWait		
 placeUseOnNoneHere		
 placeUseOnWait	project	
+placeWaitMoveAsked	from,minutes,to	
+placeWaitMoved	from,minutes,to	
+placeWorkHoursMoveAsked	from,to	
+placeWorkHoursMoved	from,to	
+placeWorkHoursPaused	computer	
+placeWorkHoursResumed	computer	
 planNeedEvent	event	
 planNeedPartApproved	part	
 planNeedPartDone	part	
@@ -4722,6 +4913,7 @@ recordAgeDays	count	count
 recordAgeHours	count	count
 recordAgeJustNow		
 recordAgeMinutes	count	count
+recordAgeShortAgo	age	
 recordAgeShortDays	days	
 recordAgeShortHours	hours	
 recordAgeShortMinutes	minutes	
@@ -4828,6 +5020,28 @@ recordCreated	title
 recordCrewmateOnModel	crewmate,model	
 recordCrewmateReplied	title,words	
 recordCrewmateRepliedUntitled	words	
+recordDeliveredAnswerCarriesOn	key,title	
+recordDeliveredAnswerNone		
+recordDeliveredAnswerReported		
+recordDeliveredCommitNotFound	commit	
+recordDeliveredCommitNotOnMain	commit	
+recordDeliveredCommitOnMain	commit	
+recordDeliveredCopyClean		
+recordDeliveredCopyCommits	count	count
+recordDeliveredCopyCommitsEdits	count	count
+recordDeliveredCopyEdits		
+recordDeliveredCopyUnread		
+recordDeliveredOwnPullMerged	change	
+recordDeliveredOwnPullOpen	change	
+recordDeliveredOwnPullUnread	change	
+recordDeliveredOwnPullWasOpen	change	
+recordDeliveredPartsPlanned	count,keys	count
+recordDeliveredPullClosed	change	
+recordDeliveredPullMerged	change	
+recordDeliveredPullOpen	change	
+recordDeliveredPullUnread	change	
+recordDeliveredRelease	evidence	
+recordDeliveredResult	evidence	
 recordDeliveryBatched		
 recordDeliveryLocalMerge		
 recordDeliveryPullRequest		
@@ -4928,9 +5142,28 @@ recordMoreDelivery
 recordMoreGoesInto		
 recordMoreKnowledge	count	count
 recordMoreValidation		
+recordMoveCancel		
 recordMoveCancelling	computer	
+recordMoveCancellingHere		
+recordMoveConfirm		
+recordMoveCrossing	to	
+recordMoveHoursAgo	count	count
 recordMoveKeepsWorking		
+recordMoveLastTry	problem	
+recordMoveLeavesBehind	commit,computer	
+recordMoveLeavesBehindSince	ago,commit,computer,home	
 recordMoveMessagesWait		
+recordMoveMinutesAgo	count	count
+recordMoveNamedComputer	computer	
+recordMoveOpen		
+recordMoveOutOfReach	computer	
+recordMoveRetiring	from,to	
+recordMoveStarts	to	
+recordMoveTaskTo	key	
+recordMoveThisComputer		
+recordMoveTo		
+recordMoveWaits	to,waits	
+recordMoveWithout		
 recordMovedAfterSafeguards	from,to	
 recordMovedFromTo	from,to	
 recordMovedJoined	key,project	
@@ -5152,7 +5385,19 @@ recordNoteMergeToldNewerOn	approved,newer,place
 recordNoteMergeTookNotIn	words	
 recordNoteMergeTookNotInPeriod	words	
 recordNoteMergeTookUnread		
+recordNoteMergeWhyCaptainInterrupted		
+recordNoteMergeWhyCaptainWithdrew		
+recordNoteMergeWhyFirstMateInterrupted		
 recordNoteMergeWhyGuidanceChangedWork		
+recordNoteMergeWhyMergedOther		
+recordNoteMergeWhyNoPullDelivery		
+recordNoteMergeWhyNotApprovedPull		
+recordNoteMergeWhyNotOwnMerge		
+recordNoteMergeWhyOtherProject		
+recordNoteMergeWhyPlaceChanged		
+recordNoteMergeWhyPolicyChanged		
+recordNoteMergeWhyPullNotTasks		
+recordNoteMergeWhySentBack	reason	
 recordNoteMergeWriteAllowed	call,place	
 recordNoteMergeWriteAllowedFor	call,place,words	
 recordNoteMergeWriteAllowedRest	action,place,words	
@@ -5397,6 +5642,7 @@ refuseSettingsIsWaitingForADictationKey
 refuseShowABrowserPageYouControlFirst		
 refuseShowABrowserWithControlAvailableFirst		
 refuseShowACardBesideABrowserPageFirst		
+refuseShowACardWithAModelMenu		
 refuseShowAStartedTaskThatCanMove		
 refuseShowAStartedTaskThatCanSwitchModel		
 refuseShowAStartedTasksRecordFirst		
@@ -5427,6 +5673,147 @@ refuseThisCardIsWorking
 refuseThisCardTakesNoReply		
 refuseThisCardWasNeverShared		
 refuseThisIsTheOnlyCard		
+remoteLoginAfterLogout	device,user	
+remoteLoginAgentDeclined	address	
+remoteLoginAgentDeclinedNext		
+remoteLoginAgentNotRunning	address	
+remoteLoginAgentNotRunningNext		
+remoteLoginAlreadyJoined	address	
+remoteLoginAnotherComputer	address,name	
+remoteLoginAskAgainAdd		
+remoteLoginAskAgainUpdate		
+remoteLoginAtLogin	device,when	
+remoteLoginBackOnOtherVersion	computer,device	
+remoteLoginBuildUnverified	name	
+remoteLoginBuildUnverifiedNext		
+remoteLoginBusy	name	
+remoteLoginBusyNext		
+remoteLoginCannotInstall	name	
+remoteLoginCannotInstallNext		
+remoteLoginCannotSend		
+remoteLoginCannotSendAdd		
+remoteLoginCannotSendUpdate		
+remoteLoginConfirm	address	
+remoteLoginConfirmCompare		
+remoteLoginCurrent	computer,name	
+remoteLoginDownloadFailed	computer,name	
+remoteLoginDownloadMismatch	computer,name	
+remoteLoginDownloading	name,received	
+remoteLoginDownloadingOf	name,received,total	
+remoteLoginFailedAddress	address,name	
+remoteLoginFailedBefore	computer,device,version	
+remoteLoginFailedBeforeNext		
+remoteLoginFailedRemove	name	
+remoteLoginFailedRemoveNext		
+remoteLoginFailedSetUp	name	
+remoteLoginFailedUpdate	name	
+remoteLoginFinding	computer,device	
+remoteLoginFindingRow	computer,device	
+remoteLoginForwardingRefused	address	
+remoteLoginForwardingRefusedNext		
+remoteLoginGettingBuild	name	
+remoteLoginHostChanged	address,computer	
+remoteLoginHostChangedNext		
+remoteLoginHostUnknown	address	
+remoteLoginHostUnknownNext		
+remoteLoginInReach	name	
+remoteLoginInstalling	name	
+remoteLoginKeyLocked	address	
+remoteLoginKeyLockedNext		
+remoteLoginKeyNotTaken	address	
+remoteLoginKeyNotTakenNext		
+remoteLoginKeyRefused	address	
+remoteLoginKeyRefusedNext		
+remoteLoginLeaveFound	address	
+remoteLoginLeaveIt		
+remoteLoginLeaveNamed	name	
+remoteLoginLeaveStays		
+remoteLoginLeftOther	device	
+remoteLoginLeftOtherKept	device	
+remoteLoginLeftOtherUnremoved	device	
+remoteLoginLettingIn	address	
+remoteLoginLettingInRow	address	
+remoteLoginNeedsTools	name,names	
+remoteLoginNeedsToolsNext	count	count
+remoteLoginNextLogin		
+remoteLoginNextLoginHere	user	
+remoteLoginNextLoginThere	user	
+remoteLoginNoBuild	name	
+remoteLoginNoBuildNext	computer	
+remoteLoginNotAllRemoved	device	
+remoteLoginNotAllRemovedKept	device	
+remoteLoginNotBack	device	
+remoteLoginNotBackNext		
+remoteLoginNotInBackground	device	
+remoteLoginNotSetUp	name	
+remoteLoginNotUpdatable	name	
+remoteLoginNotUpdatableNext		
+remoteLoginNothingChanged		
+remoteLoginNothingChangedAskAgain		
+remoteLoginNothingChangedThere		
+remoteLoginNothingChangedThereAskAgain		
+remoteLoginNothingThere	device	
+remoteLoginOtherFirstMateNext		
+remoteLoginOtherSystem	address	
+remoteLoginOtherSystemNext		
+remoteLoginOutOfReach	computer,name	
+remoteLoginOutOfReachNext		
+remoteLoginPackageAddressRefused	name	
+remoteLoginPackageAddressRefusedNext		
+remoteLoginPackageUpdateAddress	device	
+remoteLoginPackageUpdateThere	device	
+remoteLoginPasswordField		
+remoteLoginPasswordFieldUser	user	
+remoteLoginPasswordInstall	address	
+remoteLoginPasswordKeyRefused	address	
+remoteLoginPasswordOff	address	
+remoteLoginPasswordOffNext		
+remoteLoginPasswordOnce		
+remoteLoginPasswordOwnKey		
+remoteLoginPasswordUpdate	address	
+remoteLoginPasswordWrong	address	
+remoteLoginPasswordWrongNext		
+remoteLoginReaching	address	
+remoteLoginReachingRow	address	
+remoteLoginRemoteLoginOff	address	
+remoteLoginRemoteLoginOffNext		
+remoteLoginRemovedThere	device	
+remoteLoginRemovedThereKept	device	
+remoteLoginRemoving	device	
+remoteLoginRemovingSsh	device	
+remoteLoginSameUser	address,computer	
+remoteLoginSameUserNext	computer	
+remoteLoginSandboxOff	name	
+remoteLoginSandboxOffNext		
+remoteLoginSending	name,sent	
+remoteLoginSendingRow	name,sent	
+remoteLoginSettingUp	name	
+remoteLoginSettingUpRow	name	
+remoteLoginStarting	name	
+remoteLoginStartingRow	name	
+remoteLoginStartupUnavailable	device	
+remoteLoginStartupUnknown	device	
+remoteLoginStillAnswers	address	
+remoteLoginStillOnVersion	device,version	
+remoteLoginStoppedAddIdle	name	
+remoteLoginStoppedAddLimit	count,name	count
+remoteLoginStoppedUpdateIdle	name	
+remoteLoginStoppedUpdateLimit	count,name	count
+remoteLoginTriesAgain	device,when	
+remoteLoginTwoSentences	first,next	
+remoteLoginUncertain	name	
+remoteLoginUncertainNext		
+remoteLoginUpdateConnectionOffer		
+remoteLoginUpdateCopyOffer		
+remoteLoginUpdateDownloadOffer		
+remoteLoginUpdatedAtLogin	computer,device,when	
+remoteLoginUpdatedByHand	computer,device	
+remoteLoginUpdatedHas	computer,device	
+remoteLoginUpdatedRuns	computer,device	
+remoteLoginUpdating	device	
+remoteLoginUpdatingRow	device	
+remoteLoginWentBack	device,version	
+remoteLoginWentBackNext	version	
 resetCommandDone		
 resetCommandHelp		
 resetCommandKept		
@@ -5520,6 +5907,7 @@ secretsApprovalNotKeptLocked
 secretsApprovalNotKeptUnavailable		
 secretsApprovalNotKeptUnconfirmed		
 secretsApprovalOnce		
+secretsApprovalPromptOpen		
 secretsApprovalRead	uses	uses
 secretsApprovalReason		
 secretsApprovalReasonCrewmate		
@@ -5592,6 +5980,10 @@ secretsBringCannotEmpty
 secretsBringCannotNotText		
 secretsBringCannotTooLarge		
 secretsBringNote		
+secretsBringPageBeside		
+secretsBringPageFine		
+secretsBringPageFrame		
+secretsBringPageTitle		
 secretsBringPicks		
 secretsBringReplaces	version	
 secretsConfirmBackup	home	
@@ -5754,7 +6146,6 @@ settingsAppearanceCrewLabelsModel
 settingsAppearanceCrewLabelsOff		
 settingsAppearanceCrewLabelsShort		
 settingsAppearanceCrewNotGrouped		
-settingsAppearanceHeading		
 settingsAppearanceKeepMaximized		
 settingsAppearanceKeepMaximizedDescription		
 settingsAppearanceOwnLook	computer,place	
@@ -5765,8 +6156,9 @@ settingsAppearanceSizeDescription
 settingsAppearanceSizeDescriptionKey	key	
 settingsAppearanceSizeDescriptionKeys	larger,smaller	
 settingsAppearanceTheme		
+settingsAppearanceThemeAll	count	count
 settingsAppearanceThemeDark		
-settingsAppearanceThemeDescription		
+settingsAppearanceThemeFewer		
 settingsAppearanceThemeLight		
 settingsAppearanceThemeOwnDescribe		
 settingsAppearanceThemeOwnDraft		
@@ -6033,6 +6425,18 @@ settingsCommandStopDescription
 settingsCommandStopFailed		
 settingsCommandStopTitle		
 settingsCommandStopping		
+settingsCommunityDiscord		
+settingsCommunityDiscordLine		
+settingsCommunityDiscordOpen		
+settingsCommunityGitHub		
+settingsCommunityGitHubAsk		
+settingsCommunityGitHubOpen		
+settingsCommunityGitHubStarred		
+settingsCommunityGroup		
+settingsCommunityOpen		
+settingsCommunityX		
+settingsCommunityXLine		
+settingsCommunityXOpen		
 settingsControllingAway	name	
 settingsControllingCarriedOn	name	
 settingsControllingJoined	address,when	
@@ -6067,43 +6471,59 @@ settingsCostLimitSwitchLabel
 settingsCostLimitTitle		
 settingsCrewActions		
 settingsCrewActionsAsk		
+settingsCrewActionsAskDoes		
 settingsCrewActionsAuto		
+settingsCrewActionsAutoDoes		
 settingsCrewActionsDescription		
 settingsCrewActionsFull		
+settingsCrewActionsFullDoes		
 settingsCrewActionsRunsAs	mode	
+settingsDecisionUseActionReviewDoes		
 settingsDecisionUseActionReviewName		
 settingsDecisionUseActionReviewReads		
+settingsDecisionUseAwakeDoes		
 settingsDecisionUseAwakeName		
 settingsDecisionUseAwakeReads		
 settingsDecisionUseCardReaderChoice		
 settingsDecisionUseCardReaderCost		
+settingsDecisionUseCardReaderDoes		
 settingsDecisionUseCardReaderName		
 settingsDecisionUseCardReaderReads		
 settingsDecisionUseCardReaderShared		
+settingsDecisionUseComputerDoes		
 settingsDecisionUseComputerName		
 settingsDecisionUseComputerReads		
 settingsDecisionUseEventScreenChoice		
 settingsDecisionUseEventScreenCost		
+settingsDecisionUseEventScreenDoes		
 settingsDecisionUseEventScreenName		
 settingsDecisionUseEventScreenReads		
 settingsDecisionUseEventScreenShared		
+settingsDecisionUseGithubRunsDoes		
 settingsDecisionUseGithubRunsName		
 settingsDecisionUseGithubRunsReads		
 settingsDecisionUseInsideJobChoice		
 settingsDecisionUseInsideJobCost		
+settingsDecisionUseInsideJobDoes		
 settingsDecisionUseInsideJobName		
 settingsDecisionUseInsideJobReads		
 settingsDecisionUseInsideJobShared		
+settingsDecisionUseKindDoes		
 settingsDecisionUseKindName		
 settingsDecisionUseKindReads		
+settingsDecisionUseMergeDoes		
 settingsDecisionUseMergeName		
 settingsDecisionUseMergeReads		
+settingsDecisionUseReplyChecksDoes		
 settingsDecisionUseReplyChecksName		
 settingsDecisionUseReplyChecksReads		
+settingsDecisionUseReviewerDoes		
 settingsDecisionUseReviewerName		
 settingsDecisionUseReviewerReads		
+settingsDecisionUseSavedResetDoes		
 settingsDecisionUseSavedResetName		
 settingsDecisionUseSavedResetReads		
+settingsDecisionUseTagsDoes		
 settingsDecisionUseTagsName		
 settingsDecisionUseTagsReads		
 settingsDecisionsAddKey	vendor	
@@ -6230,6 +6650,7 @@ settingsDevicesAbilities
 settingsDevicesAbilityControl		
 settingsDevicesAbilityControlLine		
 settingsDevicesAbilityControlNamed	device	
+settingsDevicesAbilityControlNamedHere		
 settingsDevicesAbilityFixedAnotherUser	device	
 settingsDevicesAbilityFixedJoinedBefore		
 settingsDevicesAbilityFixedNoOtherComputer		
@@ -6247,16 +6668,19 @@ settingsDevicesAbilityRun
 settingsDevicesAbilityRunHereLine		
 settingsDevicesAbilityRunLine		
 settingsDevicesAbilityRunNamed	device	
+settingsDevicesAbilityRunNamedHere		
 settingsDevicesAbilityRuns		
 settingsDevicesAbilityRunsHereLine		
 settingsDevicesAbilityRunsLine		
 settingsDevicesAbilityRunsNamed	device	
+settingsDevicesAbilityRunsNamedHere		
 settingsDevicesAbilityRunsOn	device	
 settingsDevicesAbilityTurnOff		
 settingsDevicesAbilityUnreadable		
 settingsDevicesAbilityWork		
 settingsDevicesAbilityWorkLine		
 settingsDevicesAbilityWorkNamed	device	
+settingsDevicesAbilityWorkNamedHere		
 settingsDevicesAdd		
 settingsDevicesAddByAddress		
 settingsDevicesAddByAddressNamed	device	
@@ -6277,6 +6701,7 @@ settingsDevicesAddedLabel
 settingsDevicesAddedRemoveFailed		
 settingsDevicesAddedRemoveNamed	address	
 settingsDevicesAddedSay	home	
+settingsDevicesAddedSayHere		
 settingsDevicesAddingDetail	address	
 settingsDevicesAddressAddSay	sshOn	
 settingsDevicesAddressAddSayAs	sshOn,user	
@@ -6301,6 +6726,7 @@ settingsDevicesBringingWorkOf	projects
 settingsDevicesCancel		
 settingsDevicesCarryAsk	count,to	count
 settingsDevicesCarryAskNone		
+settingsDevicesCarryAskOnThis	count	count
 settingsDevicesCarryConfirm		
 settingsDevicesCarryEarlier	count	count
 settingsDevicesCarryEarlierProjects		
@@ -6310,9 +6736,11 @@ settingsDevicesCarryHereNamed	device
 settingsDevicesCarryLeft	from	
 settingsDevicesCarryPick	device	
 settingsDevicesCarryThen	from,to	
+settingsDevicesCarryThenOnThis	from	
 settingsDevicesCarryTo		
 settingsDevicesCarryToNamed	device	
 settingsDevicesCarrying	to	
+settingsDevicesCarryingToThis		
 settingsDevicesChangeAddress		
 settingsDevicesChangeAddressFailed		
 settingsDevicesChangeAddressNamed	device	
@@ -6336,6 +6764,9 @@ settingsDevicesExpiredComputerReady
 settingsDevicesExpiredLink		
 settingsDevicesExpiredPhone		
 settingsDevicesExpiredPhoneReady		
+settingsDevicesFirewallHere		
+settingsDevicesFirewallNixos		
+settingsDevicesFirewallRunOnce		
 settingsDevicesFixIt		
 settingsDevicesFixItNamed	device	
 settingsDevicesHeldLine	device	
@@ -6352,6 +6783,12 @@ settingsDevicesKeepsCopyOnly
 settingsDevicesLabel		
 settingsDevicesLastAbilityAsk	device	
 settingsDevicesLeaveAndAdd		
+settingsDevicesLinkPaste		
+settingsDevicesLinkRouteLocal		
+settingsDevicesLinkRoutePrivate		
+settingsDevicesLinkScan		
+settingsDevicesLinkStays		
+settingsDevicesLinkStaysPhone		
 settingsDevicesListMode		
 settingsDevicesLivesHere		
 settingsDevicesLivesThere		
@@ -6485,6 +6922,7 @@ settingsDevicesRenameOwn	device
 settingsDevicesRenameSave		
 settingsDevicesRenameSay		
 settingsDevicesRowActions	device	
+settingsDevicesRowActionsHere		
 settingsDevicesRunOffAsk	device,home	
 settingsDevicesRunningAs	user	
 settingsDevicesRuns	projects	
@@ -6593,7 +7031,27 @@ settingsDevicesTryAgainFailed
 settingsDevicesTryAgainNamed	device	
 settingsDevicesUpdate		
 settingsDevicesUpdateFailed		
+settingsDevicesUserReadsLinux		
+settingsDevicesUserReadsMac		
+settingsDevicesUserReadsThere		
+settingsDevicesUserReadsWindows		
+settingsDevicesVersionApp	version	
+settingsDevicesVersionAppNewer	version	
+settingsDevicesVersionAppOlder	version	
+settingsDevicesVersionAppPhone	version	
+settingsDevicesVersionAppPhoneUnsaid		
+settingsDevicesVersionAppSame	version	
+settingsDevicesVersionAppTooOld		
+settingsDevicesVersionHasNewer	version	
+settingsDevicesVersionHasOlder	version	
+settingsDevicesVersionHasOther	version	
+settingsDevicesVersionInstallThere		
 settingsDevicesVersionMark	version	
+settingsDevicesVersionNewer		
+settingsDevicesVersionNoWork		
+settingsDevicesVersionOlder		
+settingsDevicesVersionOther		
+settingsDevicesVersionWorkSame	version	
 settingsDevicesWayCount	count	count
 settingsDevicesWaysCopyCommand		
 settingsDevicesWaysCopyLink		
@@ -6617,6 +7075,26 @@ settingsDevicesWhileItWorks
 settingsDevicesWindowsFirewallWay		
 settingsDevicesWorkAppPlace	device	
 settingsDevicesWorkBackgroundOff	device	
+settingsDevicesWorkHoursAdd		
+settingsDevicesWorkHoursAllDay	days	
+settingsDevicesWorkHoursAny		
+settingsDevicesWorkHoursAnyTime		
+settingsDevicesWorkHoursAsk	device	
+settingsDevicesWorkHoursChange		
+settingsDevicesWorkHoursChangeNamed	device	
+settingsDevicesWorkHoursDays	number	
+settingsDevicesWorkHoursEveryDay		
+settingsDevicesWorkHoursFrom		
+settingsDevicesWorkHoursNoDays		
+settingsDevicesWorkHoursOnly	hours	
+settingsDevicesWorkHoursOnlyZone	hours,zone	
+settingsDevicesWorkHoursRemove		
+settingsDevicesWorkHoursRemoveNamed	number	
+settingsDevicesWorkHoursSave		
+settingsDevicesWorkHoursSay		
+settingsDevicesWorkHoursTo		
+settingsDevicesWorkHoursWindow	days,from,to	
+settingsDevicesWorkHoursZone	zone	
 settingsDevicesWorkJoinFailed		
 settingsDevicesWorkNewerWork	device	
 settingsDevicesWorkNoBackground	device	
@@ -6703,7 +7181,9 @@ settingsGeneralCustomApi
 settingsGeneralDictation		
 settingsGeneralDictationDescription	place	
 settingsGeneralDictationKey		
-settingsGeneralDictationPicking	choices,key	
+settingsGeneralDictationOnView		
+settingsGeneralDictationPicking	first,key,second,third	
+settingsGeneralDictationPickingKey		
 settingsGeneralDictationRight		
 settingsGeneralFirstMateModel		
 settingsGeneralFirstMateModelAccount		
@@ -6735,6 +7215,7 @@ settingsGeneralNotify
 settingsGeneralNotifyDescription		
 settingsGeneralPrivateDetails		
 settingsGeneralPrivateDetailsDescription		
+settingsGeneralPrivateDetailsNote		
 settingsGeneralPurge		
 settingsGeneralPurgeButton		
 settingsGeneralPurgeConfirm		
@@ -6757,9 +7238,7 @@ settingsGeneralResetQuestionBoth	home
 settingsGeneralResetUnreached	home	
 settingsGeneralResetting		
 settingsGeneralShowInDock		
-settingsGeneralShowInDockDescription		
 settingsGeneralStartAtLogin		
-settingsGeneralStartAtLoginDescription		
 settingsGeneralTasksPurged	count	count
 settingsGeneralYourPanels		
 settingsGeneralYourPanelsOn		
@@ -6835,6 +7314,7 @@ settingsHooksNotRunTimeout
 settingsHooksNotRunTooMany		
 settingsHooksNotRunType		
 settingsHooksNotRunWorkingCopyFile		
+settingsHooksNote		
 settingsHooksOrganization		
 settingsHooksOrganizationClaudeNote		
 settingsHooksOrganizationNote		
@@ -6892,8 +7372,8 @@ settingsIntegrationsAskerLine	asker
 settingsIntegrationsCheckNow		
 settingsIntegrationsCliCrewReach		
 settingsIntegrationsCommandIntro	computer	
-settingsIntegrationsCommandOff		
 settingsIntegrationsCommandOffKept		
+settingsIntegrationsCommandReach		
 settingsIntegrationsCommandTitle		
 settingsIntegrationsConnectionsLead		
 settingsIntegrationsConnectionsTitle		
@@ -6938,7 +7418,6 @@ settingsIntegrationsPlaceRemove
 settingsIntegrationsPlaceRemoveLabel	place	
 settingsIntegrationsPlacesLead		
 settingsIntegrationsPlacesTitle		
-settingsIntegrationsQuiet		
 settingsIntegrationsRowCollapsed	name	
 settingsIntegrationsRowExpanded	name	
 settingsIntegrationsRuleAsker	asker	
@@ -6946,6 +7425,7 @@ settingsIntegrationsRuleNote
 settingsIntegrationsRuleNoteAsker	asker	
 settingsIntegrationsRuleOff		
 settingsIntegrationsRunsAt	where	
+settingsIntegrationsSignIn		
 settingsIntegrationsSignInAgain		
 settingsIntegrationsSignOutRemove		
 settingsIntegrationsSignedIn		
@@ -6965,7 +7445,16 @@ settingsKeepHomeOther	other
 settingsKeepHomeSay	other	
 settingsKeepHomeWaits		
 settingsKeyboardAddBeside		
-settingsKeyboardAnywhere		
+settingsKeyboardCallMute		
+settingsKeyboardCallMuteChangeLabel		
+settingsKeyboardCallMuteDescription	key	
+settingsKeyboardCallMuteKept	kept,key,system	
+settingsKeyboardCallMuteNotAllowed	key	
+settingsKeyboardCallMuteNotAllowedWindows	key	
+settingsKeyboardCallMuteRecording		
+settingsKeyboardCallMuteSame	key	
+settingsKeyboardCallMuteSystem	kept,key,system	
+settingsKeyboardCallMuteTaken	key,system	
 settingsKeyboardCancel		
 settingsKeyboardCardOverlay		
 settingsKeyboardCardOverlayArm		
@@ -6979,6 +7468,7 @@ settingsKeyboardCardOverlayNotAllowedWindows	key
 settingsKeyboardCardOverlayPress		
 settingsKeyboardCardOverlayPressWindows		
 settingsKeyboardCardOverlayRecording		
+settingsKeyboardCardOverlaySame	key	
 settingsKeyboardCardOverlaySystem	key,system	
 settingsKeyboardCardOverlaySystemKept	kept,key,system	
 settingsKeyboardCardOverlayTaken	key,system	
@@ -6992,7 +7482,6 @@ settingsKeyboardClashPlaceWindow
 settingsKeyboardClashSame	command,keys,place	
 settingsKeyboardClashStarts	command,keys,place	
 settingsKeyboardFree		
-settingsKeyboardHeading		
 settingsKeyboardJobChangesInputSource	key	
 settingsKeyboardJobCharacterBack	key	
 settingsKeyboardJobCharacterForward	key	
@@ -7026,12 +7515,17 @@ settingsKeyboardJobTextConsole	key
 settingsKeyboardJobTypesByCode	key	
 settingsKeyboardJobUndoes	key	
 settingsKeyboardKeyCap	keys	
+settingsKeyboardKeylessHide		
+settingsKeyboardKeylessShow	count	count
 settingsKeyboardKeysAnywhereCtrl		
 settingsKeyboardKeysAnywhereMac		
 settingsKeyboardKeysCommandMac		
+settingsKeyboardMore	command	
 settingsKeyboardNoKey		
 settingsKeyboardNoMatch		
 settingsKeyboardNotTyping		
+settingsKeyboardOnlyNotTyping		
+settingsKeyboardOnlyNotTypingKey	key	
 settingsKeyboardOwn		
 settingsKeyboardOwnJobArrows		
 settingsKeyboardOwnJobDelete		
@@ -7086,11 +7580,9 @@ settingsKeyboardRefusalTwoKeysWindow
 settingsKeyboardReminders		
 settingsKeyboardRemindersDescription		
 settingsKeyboardRemove		
-settingsKeyboardRemoveLabel	command	
 settingsKeyboardReset		
 settingsKeyboardResetAll		
 settingsKeyboardResetAllConfirm		
-settingsKeyboardResetLabel	command	
 settingsKeyboardSave		
 settingsKeyboardSaveFailed		
 settingsKeyboardSaving		
@@ -7104,7 +7596,6 @@ settingsKeyboardUnreadable
 settingsKeyboardWarningClose		
 settingsKeyboardWarningOption	key	
 settingsKeyboardWarningOptionTypes	character,key	
-settingsKeyboardWhereLabel	command,key	
 settingsLanguage		
 settingsLanguageDefault	language	
 settingsLanguageDescription		
@@ -7265,9 +7756,6 @@ settingsModelsRestorePins
 settingsModelsSaving		
 settingsModelsStartingLevelsSummary		
 settingsModelsSummaryAlwaysUse	count	
-settingsModelsSummaryDecisions	model	
-settingsModelsSummaryDecisionsAuto		
-settingsModelsSummaryDecisionsUnanswered		
 settingsModelsSummaryNew	count	
 settingsModelsSummaryNotInUse	count	
 settingsOffPanelFromProject	project	
@@ -7279,7 +7767,6 @@ settingsOutsideDataXContent
 settingsPanelsAppOnlyHides		
 settingsPanelsBottom		
 settingsPanelsCollapsed		
-settingsPanelsHeading		
 settingsPanelsHidden		
 settingsPanelsIntro		
 settingsPanelsKeysMove		
@@ -7342,6 +7829,9 @@ settingsPhoneUseOnThere	home
 settingsPlaceMissing	setting	
 settingsPlacePath	section,setting	
 settingsPlaceSection	section	
+settingsPlaceWordsCommunityDiscord		
+settingsPlaceWordsCommunityGitHub		
+settingsPlaceWordsCommunityX		
 settingsPlaceWordsCostLimit		
 settingsPlaceWordsCrewLabels		
 settingsPlaceWordsDiagnostics		
@@ -7438,6 +7928,7 @@ settingsPolicyRemoteKindPhones
 settingsPolicyRemoteKindUsers		
 settingsPolicyRemoteKindWindows		
 settingsPolicyRemoteKindWork		
+settingsPolicyRemoteLine	allows,heading,row	
 settingsPolicyRemoteOff		
 settingsPolicyReporting		
 settingsPolicyReportingTo	host	
@@ -7473,7 +7964,7 @@ settingsPolicyUpdateChannelAlpha
 settingsPolicyUpdateChannelStable		
 settingsPolicyUsageConnection		
 settingsPolicyUsageConnectionOff		
-settingsPrivateSitesEmpty		
+settingsPrivateSitesEverywhere		
 settingsPrivateSitesLead		
 settingsPrivateSitesOpen		
 settingsPrivateSitesTitle		
@@ -7619,7 +8110,6 @@ settingsProjectsNone
 settingsProjectsOrigin		
 settingsProjectsOriginDescription	place	
 settingsProjectsOriginLabel		
-settingsProjectsProjectLabel		
 settingsProjectsRemoveCancel		
 settingsProjectsRemoveCheckFailed		
 settingsProjectsRemoveConfirm		
@@ -7696,6 +8186,8 @@ settingsProjectsTagsSuggestUnknown
 settingsProjectsTagsSuggestWords	project	
 settingsProjectsTagsTasks	count	count
 settingsProjectsTasksLabel		
+settingsProjectsWholeProject		
+settingsProjectsWholeProjectOf	project	
 settingsProjectsWorkingBranch		
 settingsProjectsWorkingBranchDescription		
 settingsProjectsWorkingBranchEmpty		
@@ -7740,6 +8232,8 @@ settingsRunbookCareDescription
 settingsRunbookCareName		
 settingsRunbookCasualProjectsDescription		
 settingsRunbookCasualProjectsName		
+settingsRunbookCleanUiDescription		
+settingsRunbookCleanUiName		
 settingsRunbookComputerCleanupDescription		
 settingsRunbookComputerCleanupName		
 settingsRunbookDeliveryDescription		
@@ -8338,12 +8832,13 @@ settingsUsageCostTooFewCell
 settingsUsageCostUnit	unit	
 settingsUsageCostUp	percent	
 settingsUsageCostValues		
+settingsUsageCostWaits	days,tasks	
+settingsUsageCount	label,value	
 settingsUsageCoverageUnavailable		
 settingsUsageCreated	when	
 settingsUsageDailyChartTokens		
 settingsUsageDailyChartUsd		
 settingsUsageDailyHeading		
-settingsUsageDailyPartial	unit	
 settingsUsageDailyValues		
 settingsUsageDayValue	date,value	
 settingsUsageEmptyLead		
@@ -8367,7 +8862,6 @@ settingsUsageKindReproduce
 settingsUsageKindResearch		
 settingsUsageKindRetrieval		
 settingsUsageKindReview		
-settingsUsageLead		
 settingsUsageLocalDate		
 settingsUsageMilestoneFinished	count	
 settingsUsageMilestoneFinishedOne		
@@ -8462,6 +8956,7 @@ settingsUsageTaskTokensPartial
 settingsUsageTaskUnpriced		
 settingsUsageTitle		
 settingsUsageToday		
+settingsUsageTodaySoFar		
 settingsUsageTokensRecorded	tokens	
 settingsUsageTryAgain		
 settingsUsageUnitTokens		
@@ -8563,6 +9058,10 @@ settingsWebsiteSignInsSavedToday
 settingsWebsiteSignInsSavedYesterday		
 settingsWebsiteSignInsStorage		
 settingsWebsiteSignInsUnreachable	computer	
+settleAgoDays	count	count
+settleAgoHours	count	count
+settleAgoJustNow		
+settleAgoMinutes	count	count
 settleApprovalChanges		
 settleApprovalChangesBy	who	
 settleApprovalDraftAsks	who	
@@ -8578,6 +9077,22 @@ settleApprovalSignInMaySkip	state
 settleApprovalWaitsOn	who	
 settleApprovalWaitsOnOwners	who	
 settleApprovalWaitsOnSomeOwners	owners,who	
+settleBatchFailed		
+settleBatchInBatch		
+settleBatchLabel		
+settleBatchNeverRan	checks	
+settleBatchNeverRanUnknown		
+settleBatchOpenRun		
+settleBatchPassed		
+settleBatchPaused		
+settleBatchSentBackOnce		
+settleBatchSentBackSummaryOnce		
+settleBatchSentBackSummaryTimes	count	count
+settleBatchSentBackSummaryTwice		
+settleBatchSentBackTimes	count	count
+settleBatchSentBackTwice		
+settleBatchWaiting		
+settleBatchWaitingUntil	time	
 settleBranchOpenElsewhere		
 settleCannotMerge	problem	
 settleCare	care	
@@ -8586,47 +9101,118 @@ settleChangeDraftAgain
 settleChangeDraftUnanswered		
 settleChecksLabel		
 settleChecksNotRead		
+settleChecksQueuedFor	duration	
+settleChecksRestAfter	counts,duration,read,started	
+settleChecksRestCounts	counts,read	
+settleChecksRestFor	counts,duration,read,started	
+settleChecksRestIn	counts,duration,read,started	
+settleChecksRestRead	read	
+settleChecksRestStarted	read,started	
 settleCouldNotDiscard	problem	
 settleDiscardedPullOpen	problem	
 settleDiscardedPullOpenThen	followup,problem	
 settleDiscarding		
 settleDiscardingAfterTurn		
+settleDurationHours	count,minutes	count
+settleDurationMinutes	count	count
+settleDurationUnderMinute		
 settleFollowupDeferred		
 settleFollowupDeferredSentence		
 settleFollowupFilingVerdict	verdict	
 settleHoldAllowance		
+settleHoldAlreadyMerged		
+settleHoldAnswerTask		
+settleHoldApprovalEnded		
 settleHoldAsksFirst		
+settleHoldBatchBehind	task	
+settleHoldBatchChecksFailed		
+settleHoldBatchLeftOut		
+settleHoldBatchLoop	task	
+settleHoldBatchNeedsCard		
+settleHoldBatchSentBack		
+settleHoldBatchWaiting		
 settleHoldChecksFailed		
 settleHoldChecksUnfinished		
 settleHoldChecksUnread	problem	
 settleHoldClosed		
 settleHoldCommitAfterCard		
+settleHoldContribution		
 settleHoldCrewmateWaiting		
 settleHoldCrewmateWorking		
 settleHoldDecision		
+settleHoldEarlierMerge		
+settleHoldFromCard		
+settleHoldGuidance		
 settleHoldHostBehind		
 settleHoldHostComputing	place	
 settleHoldHostConflict		
 settleHoldHostDraft		
 settleHoldHostRules	place	
+settleHoldMergeQueue		
+settleHoldMergeQueueRemoved		
+settleHoldMergeWayChanged		
+settleHoldMoved		
 settleHoldNoPull		
+settleHoldNotPull		
+settleHoldNothingPushed		
 settleHoldNothingToMerge		
 settleHoldOfferChecking		
 settleHoldOpenQuestion		
+settleHoldOperationTask		
+settleHoldOtherChange		
+settleHoldOtherPull		
+settleHoldPersonalDiscard		
+settleHoldPersonalMerge		
+settleHoldPullClosed		
+settleHoldPullNotOpen		
 settleHoldReviewQuestions		
 settleHoldScheduled		
 settleHoldSettingsChanged		
 settleHoldStoryNotReady		
+settleHoldUnpushed		
 settleIntoBranch	branch	
 settleLinesGenerated	lines	
 settleLinesGeneratedRest	lines	
+settleLinesRest	added,deleted	
 settleMerging		
 settleMergingAfterTurn		
 settleMergingChange	change	
 settleMergingChangeAfterTurn	change	
+settleOverrideLabel		
+settleProblemConflict		
+settleProblemDetachedHead		
+settleProblemHostRefused		
+settleProblemHostUnreached		
+settleProblemLocalConflict		
+settleProblemMissingHere		
+settleProblemNotSignedIn		
+settleProblemProjectNotFound		
+settleProblemSignInAgain		
+settleProblemSignInRefused		
+settleProblemStopped		
+settleProblemUncommittedEdits		
+settleProblemUnknown		
 settleProjectAddressChanged		
+settleQueuedFor	duration	
+settleReviewBlocked		
+settleReviewEarlier		
+settleReviewFindings		
+settleReviewLabel		
+settleReviewOpen		
+settleReviewPassed		
+settleReviewRestAt	head,verdict	
+settleReviewRestAtEnd	head,verdict	
+settleReviewRestAtRisk	head,risk,verdict	
+settleReviewRestAtRiskEnd	head,risk,verdict	
+settleReviewRestEnd	verdict	
+settleReviewRestRisk	risk,verdict	
+settleReviewRestRiskEnd	risk,verdict	
+settleReviewUncovered	head	
+settleRunRest	age,head,run	
+settleRunningFor	duration	
 settleVerdictBaselineBlocked		
 settleVerdictFailsOnMain		
+settleVerdictMainLine	age,head	
 settleVerdictMissing		
 settleVerdictOwnRegression		
 settleVerdictSuspectedFlake		
@@ -8884,6 +9470,7 @@ shellTopBarRestore
 shellTopBarSettings		
 shellTopBarWrapped	year	
 shellTranscribeFailed		
+shellTranscribeGraphicsMemory		
 shellUpdateAlpha		
 shellUpdateAvailable	version	
 shellUpdateInstall		
@@ -8953,12 +9540,15 @@ taskChecksErrorCount	count	count
 taskChecksFailed		
 taskChecksFailedCount	count	count
 taskChecksIncomplete		
+taskChecksMergedOutside		
 taskChecksNeedsDecision		
 taskChecksNeedsDecisionCount	count	count
 taskChecksNeutral		
 taskChecksNeutralCount	count	count
+taskChecksNoPullRequest		
 taskChecksNone		
 taskChecksNoneReported		
+taskChecksOtherVersion		
 taskChecksOutOfDate		
 taskChecksOutOfDateCount	count	count
 taskChecksPassed		
@@ -9012,6 +9602,8 @@ taskKeptTempForever	size
 taskLeftoversEvidence	size	
 taskLeftoversEvidenceAnd	count,size	count
 taskLeftoversOthers	count,size	count
+taskMarkersAdded	markers	
+taskMarkersRemoved	markers	
 taskMoveCrashHeld		
 taskMoveWithFirstmate		
 taskNextMoveCrewStopped	ago,until,why	
@@ -9285,6 +9877,14 @@ uiTaskFactsPlanSkipped	count	count
 uiTaskFactsPriority		
 uiTaskFactsProgress		
 uiTaskFactsProject		
+uiTaskFactsPullChecksFailed		
+uiTaskFactsPullChecksMergedOutside		
+uiTaskFactsPullChecksPassed		
+uiTaskFactsPullChecksRunning		
+uiTaskFactsPullChecksUnread		
+uiTaskFactsPullCloses		
+uiTaskFactsPullMerged		
+uiTaskFactsPullRequests		
 uiTaskFactsReadDaysBefore	days	
 uiTaskFactsReadHoursBefore	hours	
 uiTaskFactsReadJustBefore		
@@ -9300,16 +9900,33 @@ uiTaskPriorityLow
 uiTaskPriorityNormal		
 uiTaskPriorityUrgent		
 uiTaskResourceRun		
+uiTaskResourceRunAhead	ahead	
+uiTaskResourceRunDeclared	memory,processors	processors
 uiTaskResourceRunDisk	space	
 uiTaskResourceRunFree	memory,processors	processors
 uiTaskResourceRunHigh		
 uiTaskResourceRunLow		
+uiTaskResourceRunPressure		
 uiTaskResourceRunProgramEnded	computer,processes	processes
+uiTaskResourceRunProgramEndedHere	processes	processes
+uiTaskResourceRunReadingsUnavailable		
+uiTaskResourceRunRunning	computer	
+uiTaskResourceRunRunningHere		
 uiTaskResourceRunUnavailable	computer	
+uiTaskResourceRunUnavailableHere		
 uiTaskResourceRunUrgent		
 uiTaskResourceRunWaited	minutes	minutes
 uiTaskResourceRunWaitedUnderMinute		
+uiTaskResourceRunWaiting	computer	
+uiTaskResourceRunWaitingHere		
 uiTaskResourceUse		
+uiTaskResourceUseEmpty		
+uiTaskResourceUseGigabytes	memory	
+uiTaskResourceUseMegabytes	memory	
+uiTaskResourceUseProcesses	processes	processes
+uiTaskResourceUseProcessors	processors,used	processors
+uiTaskResourceUseProcessorsUnavailable		
+uiTaskResourceUseUnavailable		
 uiVoiceAbandon		
 uiVoiceAccept		
 uiVoiceHint		
@@ -9321,6 +9938,8 @@ uiVoiceTaskPrompt
 updateAlreadyInstalling		
 updateCaskFailed	command	
 updateChannelNotRecorded		
+updateChecked	age	
+updateCheckedNow		
 updateDownloadChecksum		
 updateDownloadNoWrite	folder	
 updateDownloadRefused	status	

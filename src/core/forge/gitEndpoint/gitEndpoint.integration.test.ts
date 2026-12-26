@@ -18,7 +18,9 @@ import {
 } from "../../../../tests/helpers/gitHttpHost";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { gitOperationKey, gitRouteEnv, gitRouteParameters } from "../../hostEnv";
+import { packWork, unpackWork } from "../../workspace/workMove";
 import { operationRefs } from "./appOperation";
+import { GitEndpoint } from "./gitEndpoint";
 import { type GitRouteHandle, openGitRoute } from "./openGitRoute";
 
 /**
@@ -597,6 +599,82 @@ describe("crew pushes of its own branches through the endpoint", () => {
     expect(other.stderr).toContain(
       "[remote rejected] HEAD~1 -> inf/made-here (refused: this task did not create or declare inf/made-here",
     );
+  });
+});
+
+describe("a task that moved to another computer", () => {
+  it("still updates and deletes a branch it created through the endpoint it left, which the move carried", async () => {
+    const run = prepare("moved", "endpoint");
+    owned = [];
+    const made = await inClient(run, [
+      "push",
+      "origin",
+      `${OWNED}:refs/heads/tmp/made-before-move`,
+    ]);
+    expect(made.code).toBe(0);
+    // The move: the computer it leaves packs its work with what its endpoint
+    // holds, and the one it lands on unpacks it into a copy of its own.
+    const pack = join(run.dir, "move.pack");
+    await packWork(run.client, OWNED, {}, pack, [], route.endpoint.createdBy(TASK));
+    const there = join(run.dir, "there");
+    gitSync(["clone", "-q", run.client, there], run.dir, run.env);
+    gitSync(["checkout", "-q", "-B", OWNED, "HEAD"], there, run.env);
+    const arrived = await unpackWork(there, pack, {});
+    const landed = await GitEndpoint.open({
+      keysDir: join(run.dir, "landed-keys"),
+      createdFile: join(run.dir, "landed", "created.json"),
+      hosts: () => [HOST],
+      signInFor: async () => ({ user: PERSON, token: SIGN_IN }),
+      ownedBranches: () => [],
+      workingBranches: () => ["release"],
+      log: (line) => logs.push(line),
+      upstream: () => ({ origin: host.origin }),
+    });
+    try {
+      gitSide.setTarget(landed.address);
+      const env = { ...run.env, INFINITARY_GIT_KEY: landed.taskKey(TASK) };
+      const remoteRefs = () =>
+        gitSync(["for-each-ref", "--format=%(refname)"], join(run.dir, "host", "o", "r.git"));
+      // As the defect stood: the endpoint where it lands knows nothing of the branch.
+      const before = await git(
+        ["push", "origin", "--delete", "tmp/made-before-move"],
+        run.client,
+        env,
+      );
+      expect(before.stderr).toContain(
+        "refused: this task did not create or declare tmp/made-before-move",
+      );
+      // Every branch this task made through the endpoint it left, earlier cases' included.
+      expect(arrived.created).toEqual(route.endpoint.createdBy(TASK));
+      expect(arrived.created?.[`${HOST}/o/r`]).toContain("tmp/made-before-move");
+      landed.carryCreated(TASK, arrived.created ?? {});
+      await git(["commit", "-q", "--allow-empty", "-m", "after the move"], run.client, env);
+      const update = await git(
+        ["push", "origin", "HEAD:refs/heads/tmp/made-before-move"],
+        run.client,
+        env,
+      );
+      expect(update.code).toBe(0);
+      expect(remoteRefs()).toContain("refs/heads/tmp/made-before-move");
+      const other = await git(["push", "origin", "--delete", "tmp/made-before-move"], run.client, {
+        ...env,
+        INFINITARY_GIT_KEY: landed.taskKey("task-2"),
+      });
+      expect(other.stderr).toContain("refused: this task did not create or declare");
+      const deleted = await git(
+        ["push", "origin", "--delete", "tmp/made-before-move"],
+        run.client,
+        env,
+      );
+      expect(deleted.code).toBe(0);
+      expect(remoteRefs()).not.toContain("refs/heads/tmp/made-before-move");
+      // Kept across a restart of the endpoint where it landed.
+      expect(JSON.parse(readFileSync(join(run.dir, "landed", "created.json"), "utf8"))).toEqual({
+        [TASK]: arrived.created,
+      });
+    } finally {
+      landed.close();
+    }
   });
 });
 

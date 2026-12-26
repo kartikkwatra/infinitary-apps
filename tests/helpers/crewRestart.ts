@@ -98,6 +98,7 @@ export function nextLaunch(
       jobs: fresh.jobEnds,
       supervisor: fresh,
       inbox,
+      sweepRead: Promise.resolve(),
       now: Date.now,
       broadcastEvent: () => {},
     });

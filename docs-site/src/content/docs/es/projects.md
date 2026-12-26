@@ -17,9 +17,9 @@ Puedes agregar un proyecto de dos formas.
   Cuando tu petición nombra trabajo por hacer, la tarjeta de configuración empieza con ese trabajo, pliega los ajustes sugeridos en una línea y comienza cuando presionas **Empezar**.
   Cuando aún no hay trabajo por iniciar, la tarjeta nombra el proyecto y sus ajustes, y no se agrega nada hasta que presionas **Agregar proyecto**.
 - **Agrégalo tú mismo.**
-  Abre **Configuración → Proyectos** y usa la fila **Agregar proyecto** al pie de la lista.
+  Abre **Configuración → Proyectos** y presiona **Agregar proyecto** al pie de la lista.
 
-La fila **Agregar proyecto** tiene cuatro botones:
+**Agregar proyecto** abre una fila con cuatro botones:
 
 1. **Carpeta en esta computadora** agrega una carpeta que ya tienes en la computadora donde vive tu primer oficial.
    En una computadora que controla a tu primer oficial, la opción nombra la computadora de tu primer oficial, como **Carpeta en Mac mini**, y toma la ruta de la carpeta allí.
@@ -86,7 +86,7 @@ Esto no cambia tu inicio de sesión ni los commits anteriores.
 ## Varios repositorios en un proyecto {#several-repositories-in-one-project}
 
 Un proyecto empieza con un repositorio y puede tener más.
-Su página los enumera en **Repositorios**, con una pestaña para cada uno.
+Su página tiene una pestaña para cada uno y después **Todo el proyecto** para lo que comparten.
 
 Puedes agregar un repositorio a un proyecto de dos formas.
 

@@ -19,8 +19,8 @@ import {
   firstMatePlace,
   fromHomeWords,
   googleUpdateThereWords,
-  JOIN_RUNS_WORK,
   joinRefusalWords,
+  joinRunsWorkWords,
   leftLine,
   namedNoticeWords,
   notSentWords,
@@ -341,9 +341,9 @@ describe("joining another Mac at first launch", () => {
       "To keep your first mate on this computer instead, cancel and set it up here.",
     );
     expect(confirm).toContain("Control it from here");
-    expect(confirm).not.toContain(JOIN_RUNS_WORK);
+    expect(confirm).not.toContain(joinRunsWorkWords());
     expect(render({ step: "confirm", address: "192.168.1.20", runsWork: true })).toContain(
-      JOIN_RUNS_WORK,
+      joinRunsWorkWords(),
     );
     expect(
       render({ step: "confirm", address: "192.168.1.20", runsWork: false, alsoPrivate: true }),
@@ -498,7 +498,7 @@ describe("joining another computer by its address at first launch", () => {
     expect(confirm).toContain(
       "Your first mate stays on the computer at <code>studio</code>. Control it from here?",
     );
-    expect(confirm).toContain(JOIN_RUNS_WORK);
+    expect(confirm).toContain(joinRunsWorkWords());
     const refused = render({
       step: "refused",
       refused: "unreachable",

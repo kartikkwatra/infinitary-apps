@@ -1,21 +1,25 @@
 /**
- * The intake shadow's agent steps when a run is started again on GitHub, run for real
- * (docs/outside-intake.md, "On GitHub, in shadow"): the workflow's own shell and values against a
- * stand-in Claude Code. The intent is INF-17301: starting only a run's failed jobs again reuses the
- * first attempt's list, so its agents ran batches the day's ledger had not counted.
+ * The intake shadow's list and agent steps when a run is started again on GitHub, run for real
+ * (docs/outside-intake.md, "On GitHub"): the workflow's own shell and values against a
+ * stand-in Claude Code and GitHub's own record of such a run. The intent is INF-17301: starting only
+ * a run's failed jobs again reuses the first attempt's list, so its agents ran batches the day's
+ * ledger had not counted; and INF-17323: starting all its jobs again first deletes that ledger.
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { OWN_RUN } from "./helpers/intakeArtifacts";
 import { loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 type Job = {
+  name: string;
   outputs?: Record<string, string>;
   env?: Record<string, string>;
-  steps: { run?: string; env?: Record<string, string> }[];
+  steps: { id?: string; run?: string; env?: Record<string, string> }[];
 };
 const { jobs } = loadYamlFile(".github/workflows/intake-shadow.yml") as {
   jobs: Record<string, Job>;
@@ -88,4 +92,75 @@ describe("an intake shadow run started again", { timeout: 20_000 }, () => {
       expect(failedOnly.said).toMatch(/^::error::.*Start a new run/m);
     },
   );
+
+  // GitHub's record on 2026-12-24 of a run of 2 batches whose failed jobs, then all its jobs, were
+  // started again, as its third attempt's list read it: attempt, batch (0 for the list), made and
+  // started. GitHub had by then deleted the run's ledger, and that list counted 2 batches, not 4.
+  const RUN = 51556109002;
+  const JOBS: [number, number, string, string][] = [
+    [1, 0, "09:30:56", "09:31:19"],
+    [1, 2, "09:31:35", "09:31:44"],
+    [1, 1, "09:31:35", "09:31:41"],
+    [2, 2, "09:33:13", "09:33:22"],
+    [2, 0, "09:33:13", "09:31:19"],
+    [2, 1, "09:33:19", "09:31:41"],
+    [3, 0, "09:35:37", "09:35:41"],
+  ];
+
+  it("counts the batches of its earlier attempts when GitHub deleted their ledger", () => {
+    const temp = mkdtempSync(join(tmpdir(), "intake-rerun-"));
+    dirs.push(temp);
+    const known = {
+      github: { event_name: "issues", token: "" },
+      inputs: { items: Array.from({ length: 21 }, (_, i) => i + 300).join(",") },
+    };
+    const recorded = JOBS.map(([run_attempt, index, made, started]) => ({
+      name: workflowString(jobs[index ? "read" : "list"]!.name, {
+        ...known,
+        matrix: { batch: { index } },
+      }),
+      run_attempt,
+      created_at: `2026-12-24T${made}Z`,
+      started_at: `2026-12-24T${started}Z`,
+    }));
+    const github = join(temp, "github.mjs");
+    writeFileSync(
+      github,
+      `const answers = {
+  "/actions/artifacts": { artifacts: [] },
+  "/actions/workflows/intake-shadow.yml/runs": { workflow_runs: [${JSON.stringify({ ...OWN_RUN, id: RUN, run_attempt: 3 })}] },
+  "/actions/runs/${RUN}/jobs": { jobs: ${JSON.stringify(recorded)} },
+};
+globalThis.fetch = async (url) =>
+  Response.json(answers[new URL(url).pathname.replace("/repos/infinitary-labs/infinitary-apps", "")]);
+Date.now = () => Date.parse("2026-12-24T09:35:50Z");\n`,
+    );
+    const { steps } = jobs.list!;
+    for (const step of [
+      steps.find((s) => s.run?.includes("newest-artifact.mjs"))!,
+      steps.find((s) => s.id === "list")!,
+    ]) {
+      const env = Object.entries(step.env!).map(([k, v]) => [k, workflowString(v, known)]);
+      const ran = spawnSync("bash", ["--norc", "-e", "-c", step.run!], {
+        encoding: "utf8",
+        env: {
+          PATH: [dirname(process.execPath), process.env.PATH].join(delimiter),
+          NODE_OPTIONS: `--import=${pathToFileURL(github)}`,
+          RUNNER_TEMP: temp,
+          GITHUB_OUTPUT: join(temp, "output"),
+          GITHUB_REPOSITORY: "infinitary-labs/infinitary-apps",
+          GITHUB_RUN_ID: String(RUN),
+          GITHUB_RUN_ATTEMPT: "3",
+          ...Object.fromEntries(env),
+        },
+      });
+      expect(ran.status, ran.stderr).toBe(0);
+    }
+    expect(readFileSync(join(temp, "output"), "utf8")).toMatch(/^batches=\[\{.*"index":2,/);
+    expect(JSON.parse(readFileSync(join(temp, "list/ledger.json"), "utf8"))).toEqual({
+      day: "2026-12-24",
+      batches: 4,
+      counted: [`${RUN}/1`, `${RUN}/3`],
+    });
+  });
 });

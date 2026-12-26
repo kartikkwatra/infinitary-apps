@@ -11,6 +11,7 @@ import { readLinuxInstallation } from "../update/linuxInstall";
 import type { LinuxPackage } from "../update/releaseBuilds";
 import type { SecretAskEnded } from "./asks";
 import { type SecretBringEnded, SecretBrings } from "./bring";
+import type { PageKeys } from "./bringSource";
 import { secretChangeLine } from "./fromAWindow";
 import { ProtectedSecrets } from "./protected";
 import type { WorkingCopy } from "./recipient";
@@ -139,6 +140,8 @@ export function startSecrets(options: {
   controller?: (device: string) => boolean;
   /** A paired device's name, for the feed line a change from its window adds. */
   computerName?: (device: string) => string | undefined;
+  /** This computer's task browsers, for a key a page shows (`SecretBringsOptions.pageKeys`). */
+  pageKeys?: () => PageKeys | undefined;
   /** Puts a line in the feed. */
   note?: (line: Said) => void;
 }): { secrets: SecretsSettings; secretBrings: SecretBrings } {
@@ -216,6 +219,7 @@ export function startSecrets(options: {
     owner: async (initialize) => (await secrets.ready(initialize))?.protected,
     offered: !!host,
     environment: hostEnv,
+    ...(options.pageKeys ? { pageKeys: options.pageKeys } : {}),
     raise: (card) => hostCards.raiseHostCard(card),
     withdraw: (id, reason) => hostCards.withdrawHostCard(id, reason),
     changed,

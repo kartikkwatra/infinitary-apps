@@ -79,6 +79,10 @@ export const APP_PANEL_COMMAND_WORDS: Readonly<
     label: m.commandPanelNowBoardDone,
     words: m.commandPanelNowBoardDoneWords,
   },
+  "panel:now/board-asks": {
+    label: m.commandPanelNowBoardAsks,
+    words: m.commandPanelNowBoardAsksWords,
+  },
   "panel:now/board-dropped": {
     label: m.commandPanelNowBoardDropped,
     words: m.commandPanelNowBoardDroppedWords,

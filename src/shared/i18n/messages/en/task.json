@@ -51,6 +51,7 @@
     "other": "{count} failed"
   },
   "taskChecksIncomplete": "reading incomplete",
+  "taskChecksMergedOutside": "merged outside the app",
   "taskChecksNeedsDecision": "needs a decision",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -63,8 +64,10 @@
     "one": "{count} neutral",
     "other": "{count} neutral"
   },
+  "taskChecksNoPullRequest": "no pull request yet",
   "taskChecksNone": "no checks",
   "taskChecksNoneReported": "none reported",
+  "taskChecksOtherVersion": "not read for this version",
   "taskChecksOutOfDate": "out of date",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -158,6 +161,8 @@
     "one": "{count} thing its crewmate left, {size}",
     "other": "{count} things its crewmate left, {size}"
   },
+  "taskMarkersAdded": "Markers added to this task: {markers}.",
+  "taskMarkersRemoved": "Markers taken off this task: {markers}.",
   "taskMoveCrashHeld": "The app stopped unexpectedly twice during its turn, so your first mate chooses how it goes on.",
   "taskMoveWithFirstmate": "It is with your first mate.",
   "taskNextMoveCrewStopped": "Its crewmate stopped it {ago} ago and moved it to the backlog: {why}. It waits until {until}, and nothing returns to review until it starts.",

@@ -50,6 +50,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | call (a voice call with the first mate) | ligação | The Brazilian everyday word for a phone call, kept apart from "chamada", one request an integration sends. |
 | call (one request an integration action sends) | chamada | "O {place} parou a chamada". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Pode executar seu imediato; Executa seu imediato | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Cancelar mudança | The record's button while the move waits. |
 | captain | capitão | The usual word a ship's crew uses; masculine default form, see Register; lowercase in the middle of a sentence, also as a form of address. |
 | card | cartão | |
 | Chat (card button) | Chat | The established word in Brazilian software; pages name it as the button shows. |
@@ -61,6 +62,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | collector (an organization's OpenTelemetry collector) | coletor | "coletor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | busca de comandos | |
 | commit | commit | GitHub's Portuguese docs keep "commit"; masculine. |
+| Community (the Settings section) | Comunidade | |
 | computer | computador | For every computer, Mac, Linux or Windows. |
 | concept / finding | conceito / constatação | "constatação" keeps the card's "Constatação {id}". |
 | configuration profile (Mac) | perfil de configuração | As macOS and the app's policy row name it; its settings payload is the “payload de ajustes”. |
@@ -128,6 +130,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | hold (on a task) | retenção | "está retida", "quando a retenção acabar"; as in "a retém" for a merge. |
 | holds an override passes (named on a task's Activity) | asking first: a consulta prévia; the open decisions: as decisões em aberto; the waits: as esperas; the open parts: as partes em aberto; the checks: as verificações; the delivery proof: a prova de entrega; the saved story: a história salva; the heavy-run line: a fila de execuções pesadas; the cost limit: o limite de custo; a retired hold: uma retenção que não existe mais | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooks", as Claude Code's Portuguese docs keep it; the setting is “Hooks”. |
+| hours (a computer's, for work the app sends it on its own) | horário | "o horário em que aceita o trabalho que o app envia para ele por conta própria"; one set of hours is "Horário 1". |
 | How to get it (an ask for a secret) | Como obter | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | hub | |
 | idle (a count under Working) | ociosa (a task), ociosas | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -153,6 +156,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | maintainers (of another project, who review a contribution) | mantenedores | |
 | managed settings (Claude Code's) | ajustes gerenciados | "arquivo de ajustes gerenciados". |
 | mark (a place marked on a picture or a page) | marca | "a marca {mark}", "Imagem marcada". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marcador | Masculine, plural "marcadores". Distinct from etiqueta, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | MCP service (one turned on in a Google Cloud project) | serviço MCP | "o serviço MCP do Gmail", off is "desativado", turn on is "ativar". |
 | median (Usage, Cost per task) | mediana | The middle task of a week's finished tasks; never "average". |
@@ -164,6 +168,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | middle half (Usage, Cost per task) | metade central | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modelo | |
 | mount (a FUSE file system's, on Linux) | montagem | "limite de montagens" for FUSE's limit. |
+| Move to a computer (the button on a task's record) | Mover para um computador | Opens the picker beside Mover para; its confirm button is Mover. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Mover sem isso | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute / End call (a call's controls) | Silenciar / Ativar microfone / Encerrar ligação | The buttons a call shows by the message box. |
 | Not now | Agora não | |
@@ -172,6 +177,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Sob demanda / Difícil / Normal / Simples, Dificuldade | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Só desta vez | Gives the secret to one run. |
 | out of reach | fora de alcance | |
+| Override (a merge card's state where your words pass a hold) | Exceção | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Corrigidas | |
 | pace (the crew's work, to a budget) | ajustar o ritmo | "ajusta o ritmo da tripulação a um valor que você escolhe". |
 | pair / paired (a device) | parear / pareado | "dispositivos pareados", "sem parear de novo". |
@@ -250,6 +256,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | standing reply (your words kept on a task, which pass its holds) | resposta permanente | Feminine. |
 | start | iniciar, começar | |
+| Start now (a task's or a card's button) | Começar agora | As the card and the batches panel say it; the Now panel's board says "Iniciar agora". |
 | starter | ponto de partida | |
 | Startup disk | Disco de inicialização | The system volume, not a user-chosen disk name. |
 | Steer (button) | Orientar |  |
@@ -275,6 +282,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | this computer | este computador | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Este celular; Este iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's) | conversa | "conversa do cartão". |
+| time zone | fuso horário | As Settings → Automation names it. |
 | token (a Discord bot's) | token | “o token do bot”; kept because the person copies it with Discord's Reset Token button. |
 | token, credential (avoided) | login, chave | "tokens" stays only where it means billed model text. |
 | top bar | barra superior | |
@@ -300,5 +308,6 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | worktree (avoided) | cópia de trabalho | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | permissão | Pairs with the Permitir button; "Encerrar todas as permissões" for End every yes. |
+| Your asks (the task board view of your messages that started work) | Seus pedidos | |
 | your plan's allowance | a franquia do seu plano | "franquia" is the everyday Brazilian word for what a plan allows; avoids "cota" and "limite de uso". |
 | your project | seu projeto | |

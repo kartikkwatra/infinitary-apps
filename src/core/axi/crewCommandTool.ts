@@ -89,11 +89,12 @@ function programOutsideSandbox(words: AppToolWordsMode): string {
 const LOAD_WRAPPER_VERBS = new Set(["run", "claim", "receipt", "peak"]);
 
 /**
- * Whether a bring's `--from` names a file source, read as its command reads
- * it: the same flags, then JSON. Anything else, a source that runs a program
+ * Whether a bring's `--from` names a file, or a key the task's own page
+ * shows, read as its command reads it: the same flags, then JSON. Neither
+ * starts a program. Anything else, a source that runs a program
  * or a line its command would refuse, is not.
  */
-function bringsFile(argv: readonly string[]): boolean {
+function bringRunsNothing(argv: readonly string[]): boolean {
   let from: unknown;
   try {
     from = JSON.parse(
@@ -110,7 +111,7 @@ function bringsFile(argv: readonly string[]): boolean {
     typeof source === "object" &&
     source !== null &&
     !Array.isArray(source) &&
-    Object.hasOwn(source, "file") &&
+    (Object.hasOwn(source, "file") || Object.hasOwn(source, "page")) &&
     !Object.hasOwn(source, "run")
   );
 }
@@ -141,10 +142,10 @@ function outsideSandbox(words: readonly string[]): string | undefined {
     command === SECRETS_COMMAND &&
     verb === "bring" &&
     !flags.includes("--help") &&
-    !bringsFile(words.slice(2))
+    !bringRunsNothing(words.slice(2))
   )
     // i18n-exempt: served to a crewmate's model in English
-    return `${SANDBOXED}, and Infinitary would start a source's run outside it, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} here, and nothing was asked.`;
+    return `${SANDBOXED}, and Infinitary would start a source's run outside it, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} or {"page":"<ref>"} here, and nothing was asked.`;
   // The command parser takes `--start` and `--start=<command>` alike; `-start` is not one of its flags.
   if (command === BROWSER_COMMAND && flags.some((word) => /^--start(?:=|$)/.test(word)))
     // i18n-exempt: served to a crewmate's model in English

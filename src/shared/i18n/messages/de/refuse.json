@@ -42,6 +42,7 @@
   "refuseShowABrowserPageYouControlFirst": "Zeig zuerst eine Browserseite, die du steuerst",
   "refuseShowABrowserWithControlAvailableFirst": "Zeig zuerst einen Browser, den du übernehmen kannst",
   "refuseShowACardBesideABrowserPageFirst": "Zeig zuerst eine Karte neben einer Browserseite",
+  "refuseShowACardWithAModelMenu": "Zeigen Sie zuerst Kritik auf einer Plankarte oder Sorgfältig prüfen auf einer Merge-Karte",
   "refuseShowAStartedTaskThatCanMove": "Zeig zuerst eine gestartete Aufgabe, die auf einen anderen Computer wechseln kann",
   "refuseShowAStartedTaskThatCanSwitchModel": "Zeig zuerst die Info einer gestarteten Aufgabe, die ihr Modell wechseln kann",
   "refuseShowAStartedTasksRecordFirst": "Zeig zuerst das Protokoll einer gestarteten Aufgabe",

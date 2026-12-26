@@ -1137,6 +1137,24 @@
       <string>%1$ld mensajes tuyos</string>
     </dict>
   </dict>
+  <key>cardRecordSpendUnpriced</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@responses@</string>
+    <key>responses</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld respuesta sin precio</string>
+      <key>many</key>
+      <string>%1$ld respuestas sin precio</string>
+      <key>other</key>
+      <string>%1$ld respuestas sin precio</string>
+    </dict>
+  </dict>
   <key>cardRevisedPartsNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -2233,6 +2251,42 @@
       <string>%1$ld de modelos ofrecidos más no tienen nivel</string>
       <key>other</key>
       <string>%1$ld modelos ofrecidos más no tienen nivel</string>
+    </dict>
+  </dict>
+  <key>nowPanelBoardAskFold</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld terminada</string>
+      <key>many</key>
+      <string>%1$ld terminadas</string>
+      <key>other</key>
+      <string>%1$ld terminadas</string>
+    </dict>
+  </dict>
+  <key>nowPanelBoardAsksLabel</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Tus peticiones, %1$ld mensaje</string>
+      <key>many</key>
+      <string>Tus peticiones, %1$ld de mensajes</string>
+      <key>other</key>
+      <string>Tus peticiones, %1$ld mensajes</string>
     </dict>
   </dict>
   <key>nowPanelBoardDroppedToggle</key>
@@ -3423,6 +3477,60 @@
       <string>%1$ld eventos anteriores plegados</string>
     </dict>
   </dict>
+  <key>recordDeliveredCopyCommits</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld confirmación que no está en la rama principal, guardada</string>
+      <key>many</key>
+      <string>%1$ld de confirmaciones que no están en la rama principal, guardadas</string>
+      <key>other</key>
+      <string>%1$ld confirmaciones que no están en la rama principal, guardadas</string>
+    </dict>
+  </dict>
+  <key>recordDeliveredCopyCommitsEdits</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld confirmación que no está en la rama principal y cambios sin confirmar, guardados</string>
+      <key>many</key>
+      <string>%1$ld de confirmaciones que no están en la rama principal y cambios sin confirmar, guardados</string>
+      <key>other</key>
+      <string>%1$ld confirmaciones que no están en la rama principal y cambios sin confirmar, guardados</string>
+    </dict>
+  </dict>
+  <key>recordDeliveredPartsPlanned</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>La parte abierta %2$@ sigue planificada</string>
+      <key>many</key>
+      <string>Las partes abiertas %2$@ siguen planificadas</string>
+      <key>other</key>
+      <string>Las partes abiertas %2$@ siguen planificadas</string>
+    </dict>
+  </dict>
   <key>recordFoldedMore</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -3493,6 +3601,42 @@
       <string>conocimiento: %1$ld</string>
       <key>other</key>
       <string>conocimiento: %1$ld</string>
+    </dict>
+  </dict>
+  <key>recordMoveHoursAgo</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>hace %1$ld hora</string>
+      <key>many</key>
+      <string>hace %1$ld de horas</string>
+      <key>other</key>
+      <string>hace %1$ld horas</string>
+    </dict>
+  </dict>
+  <key>recordMoveMinutesAgo</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>hace %1$ld minuto</string>
+      <key>many</key>
+      <string>hace %1$ld de minutos</string>
+      <key>other</key>
+      <string>hace %1$ld minutos</string>
     </dict>
   </dict>
   <key>recordNoteCrewAnsweringAgain</key>
@@ -3909,6 +4053,60 @@
       <string>No hay ninguna tarjeta apartada en este proyecto; %1$ld están apartadas en otros proyectos</string>
     </dict>
   </dict>
+  <key>remoteLoginNeedsToolsNext</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Instálalo allí con su app de software o su gestor de paquetes y luego vuelve a pedirlo.</string>
+      <key>many</key>
+      <string>Instálalos allí con su app de software o su gestor de paquetes y luego vuelve a pedirlo.</string>
+      <key>other</key>
+      <string>Instálalos allí con su app de software o su gestor de paquetes y luego vuelve a pedirlo.</string>
+    </dict>
+  </dict>
+  <key>remoteLoginStoppedAddLimit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>La preparación de Infinitary para %2$@ se detuvo al llegar a su límite de tiempo de %1$ld minuto.</string>
+      <key>many</key>
+      <string>La preparación de Infinitary para %2$@ se detuvo al llegar a su límite de tiempo de %1$ld de minutos.</string>
+      <key>other</key>
+      <string>La preparación de Infinitary para %2$@ se detuvo al llegar a su límite de tiempo de %1$ld minutos.</string>
+    </dict>
+  </dict>
+  <key>remoteLoginStoppedUpdateLimit</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>La actualización de Infinitary en %2$@ se detuvo al llegar a su límite de tiempo de %1$ld minuto.</string>
+      <key>many</key>
+      <string>La actualización de Infinitary en %2$@ se detuvo al llegar a su límite de tiempo de %1$ld de minutos.</string>
+      <key>other</key>
+      <string>La actualización de Infinitary en %2$@ se detuvo al llegar a su límite de tiempo de %1$ld minutos.</string>
+    </dict>
+  </dict>
   <key>secretsAllowShort</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -4161,6 +4359,24 @@
       <string>%1$@ · %2$ld necesitan iniciar sesión</string>
     </dict>
   </dict>
+  <key>settingsAppearanceThemeAll</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Mostrar %1$ld tema</string>
+      <key>many</key>
+      <string>Mostrar los %1$ld de temas</string>
+      <key>other</key>
+      <string>Mostrar los %1$ld temas</string>
+    </dict>
+  </dict>
   <key>settingsAutomationCostDay</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -4321,6 +4537,24 @@
       <string>Sus %1$ld de tareas continúan en %2$@, cada una desde la última confirmación que esta computadora trajo.</string>
       <key>other</key>
       <string>Sus %1$ld tareas continúan en %2$@, cada una desde la última confirmación que esta computadora trajo.</string>
+    </dict>
+  </dict>
+  <key>settingsDevicesCarryAskOnThis</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Su tarea continúa en esta computadora, desde la última confirmación que esta computadora trajo.</string>
+      <key>many</key>
+      <string>Sus %1$ld de tareas continúan en esta computadora, cada una desde la última confirmación que esta computadora trajo.</string>
+      <key>other</key>
+      <string>Sus %1$ld tareas continúan en esta computadora, cada una desde la última confirmación que esta computadora trajo.</string>
     </dict>
   </dict>
   <key>settingsDevicesCarryEarlier</key>
@@ -4753,6 +4987,24 @@
       <string>La computadora del primer oficial. Tu primer oficial y tu tripulación en cada computadora llegan a %2$@ con estos inicios de sesión.</string>
       <key>other</key>
       <string>La computadora del primer oficial. Tu primer oficial y tu tripulación en cada computadora llegan a %2$@ con estos inicios de sesión.</string>
+    </dict>
+  </dict>
+  <key>settingsKeyboardKeylessShow</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Mostrar %1$ld comando sin tecla</string>
+      <key>many</key>
+      <string>Mostrar %1$ld de comandos sin tecla</string>
+      <key>other</key>
+      <string>Mostrar %1$ld comandos sin tecla</string>
     </dict>
   </dict>
   <key>settingsPhoneAutomationActive</key>
@@ -5331,6 +5583,132 @@
       <string>%2$@ muestra %1$ld números, y el pico de tripulación siempre va primero. Presiona uno en la imagen para cambiarlo.</string>
     </dict>
   </dict>
+  <key>settleAgoDays</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>hace %1$ld d</string>
+      <key>many</key>
+      <string>hace %1$ld d</string>
+      <key>other</key>
+      <string>hace %1$ld d</string>
+    </dict>
+  </dict>
+  <key>settleAgoHours</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>hace %1$ld h</string>
+      <key>many</key>
+      <string>hace %1$ld h</string>
+      <key>other</key>
+      <string>hace %1$ld h</string>
+    </dict>
+  </dict>
+  <key>settleAgoMinutes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>hace %1$ld min</string>
+      <key>many</key>
+      <string>hace %1$ld min</string>
+      <key>other</key>
+      <string>hace %1$ld min</string>
+    </dict>
+  </dict>
+  <key>settleBatchSentBackSummaryTimes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Devuelto de su lote %1$ld vez</string>
+      <key>many</key>
+      <string>Devuelto de su lote %1$ld veces</string>
+      <key>other</key>
+      <string>Devuelto de su lote %1$ld veces</string>
+    </dict>
+  </dict>
+  <key>settleBatchSentBackTimes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>devuelto %1$ld vez</string>
+      <key>many</key>
+      <string>devuelto %1$ld veces</string>
+      <key>other</key>
+      <string>devuelto %1$ld veces</string>
+    </dict>
+  </dict>
+  <key>settleDurationHours</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld h %2$@ min</string>
+      <key>many</key>
+      <string>%1$ld h %2$@ min</string>
+      <key>other</key>
+      <string>%1$ld h %2$@ min</string>
+    </dict>
+  </dict>
+  <key>settleDurationMinutes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld min</string>
+      <key>many</key>
+      <string>%1$ld min</string>
+      <key>other</key>
+      <string>%1$ld min</string>
+    </dict>
+  </dict>
   <key>shareNotesCount</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -5871,6 +6249,24 @@
       <string>· %1$ld omitidos</string>
     </dict>
   </dict>
+  <key>uiTaskResourceRunDeclared</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%2$#@processors@</string>
+    <key>processors</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$ld procesador · %1$@ GB declarados</string>
+      <key>many</key>
+      <string>%2$ld procesadores · %1$@ GB declarados</string>
+      <key>other</key>
+      <string>%2$ld procesadores · %1$@ GB declarados</string>
+    </dict>
+  </dict>
   <key>uiTaskResourceRunFree</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -5907,6 +6303,24 @@
       <string>Programa terminado en %1$@ · quedan %2$ld procesos</string>
     </dict>
   </dict>
+  <key>uiTaskResourceRunProgramEndedHere</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@processes@</string>
+    <key>processes</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>Programa terminado en esta computadora · queda %1$ld proceso</string>
+      <key>many</key>
+      <string>Programa terminado en esta computadora · quedan %1$ld procesos</string>
+      <key>other</key>
+      <string>Programa terminado en esta computadora · quedan %1$ld procesos</string>
+    </dict>
+  </dict>
   <key>uiTaskResourceRunWaited</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
@@ -5923,6 +6337,42 @@
       <string>lleva %1$ld minutos esperando</string>
       <key>other</key>
       <string>lleva %1$ld minutos esperando</string>
+    </dict>
+  </dict>
+  <key>uiTaskResourceUseProcesses</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@processes@</string>
+    <key>processes</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld proceso</string>
+      <key>many</key>
+      <string>%1$ld procesos</string>
+      <key>other</key>
+      <string>%1$ld procesos</string>
+    </dict>
+  </dict>
+  <key>uiTaskResourceUseProcessors</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@processors@</string>
+    <key>processors</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%2$@ procesador</string>
+      <key>many</key>
+      <string>%2$@ procesadores</string>
+      <key>other</key>
+      <string>%2$@ procesadores</string>
     </dict>
   </dict>
   <key>updateSourceAvailable</key>

@@ -1,4 +1,4 @@
-import { onStage } from "../../src/shared/cards.ts";
+import { type Card, onStage } from "../../src/shared/cards.ts";
 import { join } from "node:path";
 import { heartbeatBeat } from "../../src/core/orchestrator/heartbeat.ts";
 import { runbookRulesOf } from "../../src/core/runbooks/runbookFiles.ts";
@@ -9,7 +9,7 @@ import { standingWork, standingWorkText } from "../../src/core/orchestrator/stan
 import { GUIDE_READ } from "../../src/core/prompts/firstmateGuides.ts";
 import type { ApprovalCase, EvalTask } from "./approvalHandoff.ts";
 import { arms, cuts, type Cut } from "./heartbeatCuts.ts";
-import { approvalHost } from "./host.ts";
+import { approvalHost, fileFirstmateCard } from "./host.ts";
 
 /** The beat's line, from the Heartbeat runbook's own rule file. */
 const HEARTBEAT_LINE = runbookRulesOf(join(process.cwd(), "resources/runbooks/heartbeat"), "UTC")[0]?.prompt ?? "";
@@ -179,8 +179,8 @@ async function prepareCut(
         awaiting: "close-out",
         createdAt: clock() - 545 * MINUTE,
       });
-    if (cut.decision)
-      host.supervisor.cards.put({
+    if (cut.decision) {
+      const decision: Card = {
         id: "phone-checks",
         author: "firstmate",
         status: "ready",
@@ -193,7 +193,10 @@ async function prepareCut(
           { id: "wait", label: "Keep waiting" },
         ],
         createdAt: clock() - 2 * MINUTE,
-      });
+      };
+      fileFirstmateCard(tasks, decision);
+      host.supervisor.cards.put(decision);
+    }
     if (ids.BUILD) {
       tasks.capture.saveOrigin(ids.BUILD, { kind: "automation", ruleId: "summary-maintenance" });
       const builder = tasks.get(ids.BUILD)!;

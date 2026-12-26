@@ -23,6 +23,7 @@ import {
 import { readRunSettings } from "../../src/main/runSettings";
 import { runLabelOf } from "../../src/shared/codeNames";
 import { recordNewerMigration } from "../helpers/database";
+import { pauseMark } from "../helpers/pauseMark";
 import { scratchDir } from "../helpers/scratchDirs";
 import { endCommands, run, runEnv } from "./commandRun";
 import { readSavedData } from "./savedData";
@@ -76,6 +77,26 @@ test("a command starts the whole app with no window, and a stop signal stops it 
   expect(
     readSavedData(userDataDir, (db) => db.prepare("SELECT COUNT(*) AS n FROM tasks").get()),
   ).toEqual({ n: 0 });
+});
+
+/**
+ * INF-17278: on Dec 23 macOS paused the whole server for 40 minutes when memory and swap ran out,
+ * since an Electron app starts with a mark that allows it. The approved plan: "the started server
+ * reads no mark, and the check fails when the call is removed." The mark is the kernel's own, read
+ * from outside the run.
+ */
+test("on a Mac, macOS may not pause a run when memory runs out, and its log says so", {
+  tag: MAC_ONLY_TAG,
+}, async () => {
+  test.skip(process.platform !== "darwin", "only macOS pauses a program that allows it");
+  const ran = run(await runEnv(scratchDir("infinitary-run-command-")));
+  await ran.started();
+  await expect.poll(() => pauseMark(ran.child.pid ?? 0)).toBe(0);
+  await expect
+    .poll(ran.notes)
+    .toContain(
+      "[pause] macOS may not pause this server when memory runs out (mark 0x400 before, 0x0 after)",
+    );
 });
 
 test("a second command while one runs says Infinitary is already open and exits 1", async () => {

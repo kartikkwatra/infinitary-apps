@@ -61,6 +61,7 @@
     "other": "{count} не пройдены"
   },
   "taskChecksIncomplete": "данные неполные",
+  "taskChecksMergedOutside": "слито вне приложения",
   "taskChecksNeedsDecision": "ждёт решения",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -77,8 +78,10 @@
     "many": "{count} нейтральных",
     "other": "{count} нейтральные"
   },
+  "taskChecksNoPullRequest": "пул-реквеста пока нет",
   "taskChecksNone": "проверок нет",
   "taskChecksNoneReported": "сведений нет",
+  "taskChecksOtherVersion": "не прочитаны для этой версии",
   "taskChecksOutOfDate": "устарела",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -192,6 +195,8 @@
     "many": "{count} объектов, оставленных членом экипажа, {size}",
     "other": "{count} объекта, оставленных членом экипажа, {size}"
   },
+  "taskMarkersAdded": "К этой задаче добавлены маркеры: {markers}.",
+  "taskMarkersRemoved": "С этой задачи сняты маркеры: {markers}.",
   "taskMoveCrashHeld": "Приложение дважды неожиданно остановилось во время её хода, поэтому ваш старпом решает, как она продолжится.",
   "taskMoveWithFirstmate": "Задача у вашего старпома.",
   "taskNextMoveCrewStopped": "Член экипажа остановил её {ago} назад и перенёс в бэклог: {why}. Она ждёт, пока {until}, и ничего не вернётся на ревью, пока её не запустят.",

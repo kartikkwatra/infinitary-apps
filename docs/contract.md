@@ -44,6 +44,7 @@ An older desktop draws such a card as a note whose one button closes it.
 | `browserOrders` | What a home asks a computer that runs work about its tasks' own browsers there (`src/shared/workBrowsers.ts`, `docs/task-browser.md` "On another computer"), from the version `since` names, published the same way |
 | `fileOrders` | What a home asks a computer that runs work for one of its files, for the files command (`src/shared/files.ts`, `docs/files.md`), on the current work major, published the same way |
 | `resourceOrders` | Computer and task-process observations from the version `since` names, plus the consented file change service restart on supporting Macs (`src/shared/resources.ts`) |
+| `setAsideWordsOrders` | What a home asks a computer that runs work, of one that lists the change `change` names, about words from outside in the task folders a move set aside there (`src/shared/outsideWordsSetAside.ts`, `docs/helper/words-from-outside-set-aside.md`), published the same way |
 | `updateOrders` | The one order a home asks a computer that runs work whatever its version (`src/shared/workUpdate.ts`, `docs/devices.md` "Updating over the connection"), from the version `since` names, published the same way; its name and shape never change across majors |
 
 Channels the desktop shell answers itself (`surface: "host"`) are not published: no other client can ask them.
@@ -182,6 +183,11 @@ Its optional `kind`, `choice`, `key` and `through` say when the work came from a
 A card in the snapshot may carry an optional `answeredBy`, "firstmate" on every host card the first mate answers (`docs/card-threads.md`, "Who answers a card"), which a view reads as taking a reply that the first mate answers; an older view draws no reply row on it, as before.
 A card action's effect may be `request_write`: a crewmate's ask to send a write it kept where its project lives, which only the captain's click, or their spoken yes on a call (`docs/live-voice.md`, "Buttons held for the click"), sends (`docs/forge.md`, "A write that asks").
 The setup card's Start / Add project and Not now carry the host ops `add-project` and `decline-project` (`docs/fleet.md`, "Asking the first mate to add a project"), and the project-change card's Apply change and Not now carry `apply-project-change` and `decline-project-change`.
+A setting's card carries `change-setting`,
+whose argument names the card,
+the catalog action,
+its value and a digest of what the card says (`primitives/app-actions.md`,
+"A card whose press changes the setting").
 
 Host operations include confirming and deferring a required action, and task operations include `show-card` (`docs/required-actions.md`).
 Cards, captured offers and placed requests may carry required-action declarations, and task rows may carry durable action state.
@@ -334,7 +340,11 @@ The read-only `inf:working-copy:revision` order reads a task's committed revisio
 It accepts optional `batchBases` for measuring the merge card's text line count; these do not change the revision's review evidence.
 Its answer names the commits under that revision that the default branch does not hold (`commitsUnder`),
 and the home sends the approved versions among them back as `countFrom`,
-which only the line count starts from (`stacked-line-count.md`).
+which only the line count leaves out (`stacked-line-count.md`).
+To a computer that lists `replayed-line-count` it also names approved versions the head does not hold,
+since a rebase gives replayed commits new ids,
+and the commit each merged version landed as (`landed`),
+since only the computer holding the change can tell whether it took that merge in.
 `inf:working-copy:prepare` takes an optional exact `base`, whose `headSha` its answer must acknowledge, so a computer that ignores the base never starts a review at another commit.
 It may answer the closed variants `preparation-failed` and `preparation-unknown`.
 

@@ -2,10 +2,23 @@ import { z } from "zod";
 import { APP_FRAME_SCHEME } from "../csp";
 import { currentLanguage, inLanguage, regionalLocale } from "../i18n/current";
 import { textDirection } from "../i18n/languages";
-import { cardNoteCopied, cardNoteCopy } from "../i18n/messages.generated";
+import {
+  cardCompareAfter,
+  cardCompareAfterEnds,
+  cardCompareBefore,
+  cardCompareBeforeEnds,
+  cardCompareModes,
+  cardComparePair,
+  cardCompareSide,
+  cardCompareSlider,
+  cardCompareValue,
+  cardNoteCopied,
+  cardNoteCopy,
+} from "../i18n/messages.generated";
 import { PANEL_READ_NAMES, personalIdSchema } from "../personal/manifest";
 import { sqlViewNameSchema } from "../sql";
 import {
+  FRAME_COMPARE_WORDS_ATTRIBUTE,
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
   FRAME_PRIVATE_ATTRIBUTE,
@@ -333,12 +346,32 @@ function languageAttributes(language = currentLanguage()): string {
   return `lang="${escapeAttribute(language)}" dir="${textDirection(language)}"${locale ? ` ${FRAME_LOCALE_ATTRIBUTE}="${escapeAttribute(locale)}"` : ""} ${FRAME_COPY_WORD_ATTRIBUTE}="${escapeAttribute(copy)}" ${FRAME_COPIED_WORD_ATTRIBUTE}="${escapeAttribute(copied)}"`;
 }
 
+/**
+ * The words the bridge draws on a Before and After pair in a card body
+ * (`FRAME_COMPARE_WORDS_ATTRIBUTE`), in the document's language. The value's
+ * two shares stay placeholders the bridge fills as the line moves.
+ */
+export function compareWordsAttribute(language = currentLanguage()): string {
+  const words = inLanguage(language, () => ({
+    before: cardCompareBefore(),
+    after: cardCompareAfter(),
+    slider: cardCompareSlider(),
+    side: cardCompareSide(),
+    modes: cardCompareModes(),
+    pair: cardComparePair(),
+    value: cardCompareValue({ before: "{before}", after: "{after}" }),
+    beforeEnds: cardCompareBeforeEnds(),
+    afterEnds: cardCompareAfterEnds(),
+  }));
+  return `${FRAME_COMPARE_WORDS_ATTRIBUTE}="${escapeAttribute(JSON.stringify(words))}"`;
+}
+
 /** Assembles one frame document. Pure for a given language and computer locale (`regionalLocale`). */
 export function buildFrameDocument(parts: FrameDocumentParts): string {
   const theme = escapeAttribute(parts.theme);
   return [
     "<!doctype html>",
-    `<html ${languageAttributes(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}>`,
+    `<html ${languageAttributes(parts.language)} ${compareWordsAttribute(parts.language)} data-theme="${theme}"${parts.held ? " data-inf-held" : ""}${parts.private ? ` ${FRAME_PRIVATE_ATTRIBUTE}` : ""}>`,
     "<head>",
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(parts.csp)}">`,
     '<meta charset="utf-8">',

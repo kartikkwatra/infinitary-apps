@@ -11,7 +11,7 @@ import {
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { APP_GIT_IDENTITY, git, holdCleanups } from "./git";
+import { APP_GIT_IDENTITY, git, holdCleanups, withWorktreeFiles } from "./git";
 import { tooManyLooseObjects } from "./gitCleanup";
 
 // This file chains real git and is not about the utility-QoS clamp (tests/helpers/unclampedQos.ts).
@@ -117,6 +117,21 @@ function projectDueForCleanup(): string {
   return project;
 }
 
+/** How many `git maintenance run` programs git's trace saw end. */
+function cleanupsEnded(): number {
+  if (!existsSync(trace)) return 0;
+  const events = readFileSync(trace, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as { event: string; sid: string; argv?: string[] });
+  const cleanupSids = new Set(
+    events
+      .filter(({ event, argv }) => event === "start" && argv?.includes("maintenance"))
+      .map(({ sid }) => sid),
+  );
+  return events.filter(({ event, sid }) => event === "exit" && cleanupSids.has(sid)).length;
+}
+
 const packs = (project: string) =>
   readdirSync(join(project, ".git/objects/pack")).filter((name) => name.endsWith(".pack")).length;
 
@@ -136,6 +151,9 @@ function cleanups(): Cleanup[] {
     }));
 }
 
+/** The project's git folder once for each of the two passes one cleanup runs. */
+const passes = (project: string) => [join(project, ".git"), join(project, ".git")];
+
 const cleaned = (project: string) =>
   vi.waitFor(() => expect(packs(project)).toBe(1), { interval: 50 });
 
@@ -143,7 +161,10 @@ it("cleans up after a fetch, in a program the fetch did not start", async () => 
   const project = projectDueForCleanup();
   await fetched(project, { timeoutMs: 30_000 });
   await cleaned(project);
-  expect(cleanups()).toEqual([{ project: join(project, ".git"), byTheFetch: false }]);
+  // One pass outside the queue worktree commands take, one inside it (`WITHOUT_WORKTREE_PRUNING`).
+  expect(cleanups()).toEqual(
+    passes(project).map((folder) => ({ project: folder, byTheFetch: false })),
+  );
 });
 
 it("starts none where the repository or the fetch asks for none", async () => {
@@ -159,7 +180,29 @@ it("starts none where the repository or the fetch asks for none", async () => {
   const later = projectDueForCleanup();
   await fetched(later);
   await cleaned(later);
-  expect(cleanups().map(({ project }) => project)).toEqual([join(later, ".git")]);
+  expect(cleanups().map(({ project }) => project)).toEqual(passes(later));
+});
+
+// INF-17856: git 2.54's default cleanup deleted the folder `git worktree add`
+// had just made under .git/worktrees, before the lock that marks it as being
+// made, and the add failed.
+it("leaves the folder of a working copy git is still making while a fetch's cleanup runs", async () => {
+  const project = projectDueForCleanup();
+  // The strategy git 2.54 makes the default, which prunes such a folder on git 2.53 as well.
+  byHand(project, "config", "maintenance.strategy", "geometric");
+  const starting = join(project, ".git/worktrees/starting");
+  await withWorktreeFiles(project, async () => {
+    mkdirSync(starting, { recursive: true });
+    await fetched(project);
+    // The pass outside the queue ends while the add still holds it; the other waits for the add.
+    await vi.waitFor(() => expect(cleanupsEnded()).toBe(1), { interval: 50 });
+    expect(existsSync(starting)).toBe(true);
+    expect(cleanupsEnded()).toBe(1);
+    // As the add does next, which keeps a later prune from taking the folder.
+    writeFileSync(join(starting, "locked"), "initializing");
+  });
+  await vi.waitFor(() => expect(cleanupsEnded()).toBe(2), { interval: 50 });
+  expect(existsSync(starting)).toBe(true);
 });
 
 // INF-13489: a launch holds the cleanups while it names saved work again, which
@@ -201,8 +244,8 @@ it("does not start a cleanup that failed over at the next fetch, whichever worki
   await fetched(later);
   await cleaned(later);
   expect(cleanups().map(({ project: folder }) => folder)).toEqual([
-    join(project, ".git"),
-    join(later, ".git"),
+    ...passes(project),
+    ...passes(later),
   ]);
 });
 

@@ -497,7 +497,10 @@ export const GAP_RUN_VERDICTS: readonly ValidationRun["verdict"][] = ["inconclus
  * A gap request the captain's answer can still count for (INF-11899 parts F
  * and G), the one rule for binding its card, its click and the proof-read
  * hold. A planned gap, asked with the plan before any run, stands while its
- * check reads the same and still takes a planned gap. A gap from a run stands
+ * check reads the same, still takes a planned gap, and no run recorded since
+ * it was asked (up to `run`) observes the check failing: its card shows no
+ * run, so a click after a failure would accept the gap over a failure the
+ * captain never saw (INF-17756). A gap from a run stands
  * while its check reads the same and the run (the latest by default) leaves
  * it untested for the same missing capability and reason, whatever version
  * the request was asked at: a commit records no run, so a builder's fix while
@@ -514,7 +517,20 @@ export function standingGap(
   if (permission.request.kind !== "gap") return false;
   const scenario = state.scenarios.find((item) => item.id === permission.scenario.id);
   if (!scenario || !sameScenario(permission.scenario, scenario)) return false;
-  if (permission.request.planned) return plannedGapProblem(scenario) === undefined;
+  if (permission.request.planned) {
+    if (plannedGapProblem(scenario) !== undefined) return false;
+    const upTo = run ? state.runs.indexOf(run) + 1 : 0;
+    return !state.runs
+      .slice(0, upTo)
+      .some(
+        (item) =>
+          item.at >= permission.at &&
+          item.observations.some(
+            (observation) =>
+              observation.scenario === permission.scenario.id && observation.result === "fail",
+          ),
+      );
+  }
   const observation = run?.observations.find((item) => item.scenario === permission.scenario.id);
   return (
     run !== undefined &&

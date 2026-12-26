@@ -16,8 +16,11 @@ import { openDatabase } from "../storage/db";
 import { DecisionStore } from "../storage/decisionStore";
 import { homeUsage, usageReads } from "../storage/homeUsage";
 import { SettingsStore } from "../storage/settingsStore";
+import { TaskEventStore } from "../storage/taskEventStore";
 import { FIRSTMATE_USAGE_TASK_ID, UsageStore } from "../storage/usageStore";
+import { TRANSCRIPT_EVENT_KINDS } from "../tasks/crewTranscript";
 import { seedTask } from "../tasks/seedTask";
+import { STARTED_RUN_KEY } from "../tasks/taskOrigin";
 import { queryTasksAsync } from "../tasks/taskQuery";
 import { TaskService } from "../tasks/taskService";
 import { RECORD_READER_TIMEOUTS, RecordReader } from "./recordReader";
@@ -365,6 +368,61 @@ describe("finding A: the actual background record reader", () => {
       expect(wrapped).toEqual(await here.wrapped({ period: "30d" }));
     } finally {
       now.mockRestore();
+      vi.restoreAllMocks();
+      await reader.dispose();
+      db.close();
+    }
+  });
+
+  // INF-17161: after a restart of the computer, the merge question's first pass over the approved
+  // changes held the core's thread for each one's rows read from disk.
+  it("reads what the merge question reads of each approved change in the record process", async () => {
+    const dir = scratchDir("infinitary-record-merge-");
+    const db = openDatabase(dir);
+    const reader = new RecordReader(forkChildProcess(entry), join(dir, "firstmate.db"));
+    try {
+      const tasks = new TaskService({ db, now: () => AT });
+      for (const id of ["swept", "steered", "plain"])
+        seedTask(tasks, { id, title: "Fix the meter export", status: "idle" });
+      const target = JSON.stringify(["meter", "inf/export"]);
+      new DecisionStore(db).recordMerge("swept", target, AT, {
+        head: "5d41402abc4b2a76b9719d911017c592ae0b7d21",
+        version: "merge1",
+        stateSha: "state",
+        contextSha: "context",
+        choice: "none",
+        outcome: "answered",
+      });
+      tasks.capture.saveStartedRun("swept", { kind: "automation", ruleId: "nightly", run: 4 });
+      for (const inboxId of [1, 2])
+        tasks.turns.recordSteer("steered", {
+          text: "Keep the export's columns",
+          actor: "captain",
+          outcome: "mid-turn",
+          via: "crewmate-tab",
+          decision: null,
+          cardId: null,
+          inboxId,
+        });
+      const read = (taskId: string, targets: string[]) =>
+        reader.mergeQuestion({
+          tasks: [{ taskId, targets }],
+          runKey: STARTED_RUN_KEY,
+          kinds: TRANSCRIPT_EVENT_KINDS,
+        });
+      const onParent = [
+        vi.spyOn(DecisionStore.prototype, "merge"),
+        vi.spyOn(TaskEventStore.prototype, "newestWithObject"),
+        vi.spyOn(TaskEventStore.prototype, "listOfKinds"),
+      ];
+      // Its answer in the ledger and the run that started it.
+      expect(await read("swept", [target])).toEqual({ rows: 2 });
+      // Another change of the same task has no answer there.
+      expect(await read("swept", ["another change"])).toEqual({ rows: 1 });
+      expect(await read("steered", [])).toEqual({ rows: 2 });
+      expect(await read("plain", [target])).toEqual({ rows: 0 });
+      for (const spy of onParent) expect(spy).not.toHaveBeenCalled();
+    } finally {
       vi.restoreAllMocks();
       await reader.dispose();
       db.close();

@@ -1,6 +1,6 @@
 /**
  * The replay of GitHub's intake agents, as its command line runs (docs/outside-intake.md, "On
- * GitHub, in shadow"). The intent is INF-17394: on a Mac every agent was refused its own files, yet
+ * GitHub"). The intent is INF-17394: on a Mac every agent was refused its own files, yet
  * the replay ended with exit 0 and empty drafts, so it looked finished and proved nothing.
  *
  * The answers are the ones the agents gave on these two cases in the shadow's own proof run; the

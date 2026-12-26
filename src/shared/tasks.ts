@@ -405,6 +405,8 @@ export const computerMoveViewSchema = z.object({
   to: z.string(),
   state: z.enum(["waiting", "moving", "retiring"]),
   waitingFor: z.array(z.string()),
+  /** `waitingFor`'s facts in the same order, for a window to word in its own language. */
+  waitingForSaid: z.array(saidSchema).optional(),
   problem: z.string().optional(),
   /**
    * A waiting move whose computer went out of reach: what stays behind if
@@ -412,6 +414,7 @@ export const computerMoveViewSchema = z.object({
    * by device id or `this-mac` for that move. Absent otherwise.
    */
   leftBehind: z.string().optional(),
+  leftBehindSaid: saidSchema.optional(),
   toId: z.string().optional(),
   /**
    * What happens to messages to the task now: `wait` while the move holds
@@ -436,6 +439,8 @@ export const moveDestinationSchema = z.object({
   name: z.string(),
   /** Absent when it can take the task now. */
   unavailable: z.string().optional(),
+  /** The fact `unavailable` was worded from; absent for a reason that is English alone. */
+  unavailableSaid: saidSchema.optional(),
 });
 export type MoveDestination = z.infer<typeof moveDestinationSchema>;
 
@@ -451,6 +456,7 @@ export const moveOptionsSchema = z.discriminatedUnion("ok", [
      * when that computer is in reach.
      */
     leftBehind: z.string().optional(),
+    leftBehindSaid: saidSchema.optional(),
   }),
   z.object({ ok: z.literal(false), text: z.string().min(1) }),
 ]);

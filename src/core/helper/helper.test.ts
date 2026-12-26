@@ -943,15 +943,20 @@ describe("running work for a home", () => {
   // INF-15013: the crew memory watch a run starts looks every five seconds
   // until it is stopped, so a run that ends stops it.
   it("stops the crew memory watch it started when it stops", async () => {
-    const watches = followCrewWatches();
-    const at = await joined();
-    const { started } = start(at.dataDir);
-    if (!started.ok) throw new Error(started.reason);
-    expect(watches.started()).toBe(1);
-    expect(watches.running()).toBe(1);
-    started.run.stop();
-    expect(await started.run.ended).toBe("stopped");
-    expect(watches.running()).toBe(0);
+    const watches = await followCrewWatches();
+    try {
+      const at = await joined();
+      const { started } = start(at.dataDir);
+      if (!started.ok) throw new Error(started.reason);
+      expect(watches.started()).toBe(1);
+      expect(watches.running()).toBe(1);
+      started.run.stop();
+      expect(await started.run.ended).toBe("stopped");
+      expect(watches.running()).toBe(0);
+    } finally {
+      // The leak check after each test runs before onTestFinished does.
+      vi.unstubAllEnvs();
+    }
   });
 
   it("closes the work socket under managed policy and finishes an admitted local update", async () => {

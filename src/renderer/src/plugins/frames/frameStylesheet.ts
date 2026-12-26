@@ -168,6 +168,73 @@ export const FRAME_BASE_STYLE = `
     cursor: zoom-in;
   }
   .inf-pictures > figcaption { order: 1; flex: 0 0 100%; margin: 0 0 var(--space-2); }
+  /* A Before and After pair (docs/card-authoring.md "Before and After
+     pictures"): the bridge draws a marked pair as one picture split by a
+     line, under a header of Before, its Slider and Side by side switch and
+     After. Its words are drawn from data-inf-word, so the body's text holds
+     none of them. One value, --inf-compare-split, moves the line: Before's
+     clip and the line's transform read it, so a move lays nothing out. */
+  .inf-compare { box-sizing: border-box; min-width: 0; margin: 0 0 var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-m); overflow: hidden; }
+  [data-inf-compare-cell] { padding: 0; }
+  [data-inf-compare-cell] > .inf-compare { margin: 0; border: 0; border-radius: 0; }
+  .inf-compare-head {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--line-1); color: var(--fg-1); font-weight: 500;
+  }
+  [data-inf-compare-label]::before, .inf-compare-switch [data-inf-word]::before, .inf-compare-ends::before { content: attr(data-inf-word); }
+  [data-inf-compare-label="after"] { justify-self: end; }
+  .inf-compare-switch {
+    display: inline-flex; gap: var(--space-1); padding: 2px;
+    background: var(--bg-0); border: 1px solid var(--line-1); border-radius: var(--radius-pill);
+  }
+  .inf-compare-switch button {
+    display: inline-flex; align-items: center; height: 22px; padding: 0 var(--space-2); border-color: var(--line-1);
+    border-radius: var(--radius-pill); font-size: var(--text-xs); line-height: 1; color: var(--fg-3); white-space: nowrap;
+  }
+  .inf-compare-switch button[aria-checked="true"] { color: var(--accent); background: var(--accent-dim); border-color: var(--accent); }
+  .inf-compare-stage {
+    --inf-compare-split: 50%;
+    position: relative; margin: 0 auto; max-width: 100%; overflow: hidden; background: var(--bg-1);
+    cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+  }
+  .inf-compare-stage[hidden], .inf-compare-columns[hidden], .inf-compare-ends[hidden] { display: none; }
+  .inf-compare-stage:focus-visible { box-shadow: var(--focus-ring-inset); }
+  /* Where one picture is shorter, a hatch shows the rest of its side, and its words say where it ends. */
+  .inf-compare-layer { position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 7px, var(--line-1) 7px 8px), var(--bg-1); }
+  .inf-compare-layer[data-inf-compare-side="before"] { z-index: 2; clip-path: inset(0 calc(100% - var(--inf-compare-split)) 0 0); }
+  .inf-compare-layer[data-inf-compare-side="before"]:dir(rtl) { clip-path: inset(0 0 0 calc(100% - var(--inf-compare-split))); }
+  .inf-compare-layer[data-inf-compare-side="after"] { z-index: 1; }
+  .inf-compare-layer > img {
+    position: absolute; top: 0; inset-inline-start: 0; max-width: none; max-height: none; margin: 0;
+    background: none; pointer-events: none; -webkit-user-drag: none;
+  }
+  .inf-compare-ends {
+    position: absolute; inset-inline-start: var(--space-2); margin-top: var(--space-1);
+    font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3); white-space: nowrap;
+  }
+  .inf-compare-layer[data-inf-compare-side="after"] > .inf-compare-ends { inset-inline-start: auto; inset-inline-end: var(--space-2); }
+  .inf-compare-line { position: absolute; inset: 0; z-index: 3; transform: translateX(var(--inf-compare-split)); pointer-events: none; }
+  .inf-compare-line:dir(rtl) { transform: translateX(calc(var(--inf-compare-split) * -1)); }
+  .inf-compare-line::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px;
+    background: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  }
+  .inf-compare-line:dir(rtl)::before { left: auto; right: -1px; }
+  .inf-compare-grip {
+    position: absolute; top: 50%; left: -14px; width: 28px; height: 28px; margin-top: -14px; box-sizing: border-box;
+    border-radius: 50%; background: var(--bg-2); border: 1.5px solid var(--accent); box-shadow: var(--shadow-1);
+  }
+  .inf-compare-line:dir(rtl) .inf-compare-grip { left: auto; right: -14px; }
+  .inf-compare-grip::before, .inf-compare-grip::after {
+    content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -3.5px;
+    border: solid var(--accent); border-width: 0 0 1.5px 1.5px;
+  }
+  .inf-compare-grip::before { left: 6px; transform: rotate(45deg); }
+  .inf-compare-grip::after { right: 6px; transform: rotate(-135deg); }
+  .inf-compare-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .inf-compare-columns > div { min-width: 0; padding: var(--space-2); }
+  .inf-compare-columns > div + div { border-inline-start: 1px solid var(--line-1); }
+  .inf-compare-columns img { margin: 0; }
   /* A demo (docs/card-authoring.md "Demo recordings"): its poster shows like
      any picture, and the bridge draws one Play button under it, with the
      recording's length, which opens the viewer playing it. Nothing in the
@@ -670,6 +737,14 @@ export const FRAME_BASE_STYLE = `
   }
   textarea[data-inf-write-in-field="select"] { margin-inline-start: 0; width: 100%; }
   textarea[data-inf-write-in-field][hidden] { display: none; }
+  textarea[data-inf-write-in-field][aria-invalid="true"] { border-color: var(--warn); }
+  /* Its count from 80% of the limit, above the field at its end edge; past the limit, the warning. */
+  [data-inf-write-in-count] {
+    display: block; margin: var(--space-1) 0 0; text-align: end; line-height: var(--leading-body);
+    font-family: var(--font-mono); font-size: var(--text-xs); color: var(--fg-3);
+  }
+  [data-inf-write-in-count][data-inf-band="over"] { color: var(--warn); }
+  [data-inf-write-in-count][hidden] { display: none; }
   button, [data-inf-action] {
     font-family: var(--font-ui); font-size: var(--text-sm); font-weight: 500;
     color: var(--fg-1); background: transparent; border: 1px solid var(--line-2);

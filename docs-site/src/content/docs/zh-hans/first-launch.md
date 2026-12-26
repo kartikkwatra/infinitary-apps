@@ -43,11 +43,11 @@ description: 你第一次打开 Infinitary 时会看到什么，如何选择大�
 如果你的组织关闭了远程访问，“**这台电脑**”就是唯一的选项。
 在它下方，原本说明以后可以搬走大副的那一行，会换成你的组织的这一行：
 
-> 由你的组织设置 · 来自其他设备的连接: 已关闭。
+> 由你的组织设置 · 来自其他设备的连接：已关闭。
 > 只有这台电脑的窗口和命令行能连到你的大副。
 
-<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="受管理电脑上的首次启动：大副、欢迎语和它应该住在哪里的问题，下面只有“这台电脑”一个选项，再下面是“由你的组织设置 · 来自其他设备的连接: 已关闭”这一行。" width="924" height="497" />
-<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="受管理电脑上的首次启动：大副、欢迎语和它应该住在哪里的问题，下面只有“这台电脑”一个选项，再下面是“由你的组织设置 · 来自其他设备的连接: 已关闭”这一行。" width="924" height="497" />
+<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="受管理电脑上的首次启动：大副、欢迎语和它应该住在哪里的问题，下面只有“这台电脑”一个选项，再下面是“由你的组织设置 · 来自其他设备的连接：已关闭”这一行。" width="924" height="497" />
+<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="受管理电脑上的首次启动：大副、欢迎语和它应该住在哪里的问题，下面只有“这台电脑”一个选项，再下面是“由你的组织设置 · 来自其他设备的连接：已关闭”这一行。" width="924" height="497" />
 
 如果你的组织只允许部分类型的连接，首次启动时会提供这些类型允许的选项。
 “**这台电脑**”始终会提供。

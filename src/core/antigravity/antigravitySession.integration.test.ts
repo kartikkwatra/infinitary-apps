@@ -23,6 +23,7 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
+import { processRoots } from "../placed/processRoots";
 import { actionKey } from "../policy/actionOrder";
 import type { ActionGateAsk } from "../policy/gateCall";
 import type { ModelSession, SessionEvent, SessionResume, SessionSpec } from "../session/session";
@@ -372,6 +373,24 @@ describe.runIf(process.platform === "linux")("an Antigravity crewmate's program 
 });
 
 describe("an Antigravity crewmate", () => {
+  // The program runs the crewmate's commands itself, so the heavy-run line knows its runs as the
+  // task's only through the program (docs/heavy-runs.md, "Whose group it is").
+  it("keeps its program as its task's until the program ends", async () => {
+    const run = setUp({
+      version: "1.5.4",
+      models: [GEMINI],
+      currentModel: GEMINI.id,
+      turns: [[{ say: "Done." }]],
+    });
+    const before = new Set(processRoots.read().keys());
+    const kept = () => [...processRoots.read()].filter(([pid]) => !before.has(pid));
+    const session = await run.start();
+    expect(kept()).toEqual([[expect.any(Number), run.spec.owner]]);
+    session.dispose();
+    await session.closed();
+    expect(kept()).toEqual([]);
+  });
+
   it("runs a turn through the program, serves the app's tools and keeps a record the app reads", async () => {
     const run = setUp({
       version: "1.5.4",

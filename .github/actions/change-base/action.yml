@@ -92,7 +92,7 @@ runs:
             if [ -z "$others" ]; then
               in_batch=true
               echo "batch=$base" >> "$GITHUB_OUTPUT"
-              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only pnpm check, from that version, and skips its other steps."
+              echo "::notice title=Checked in the batch::This branch is built on $kind, so the batch's own run checks it with every change beside it once it joins, and this check runs only the release notes check and pnpm check, from that version, and skips its other steps."
             else
               first=$(printf '%s\n' "$others" | head -n1)
               echo "::notice title=Checked on its own::This branch is built on $kind, and carries commit ${first%% *}, which branch ${first#* } pushed, so it is no held batch's fix or told rebuild: this check runs every step, measured from that version."

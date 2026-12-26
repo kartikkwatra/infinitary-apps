@@ -4,6 +4,7 @@
  *
  * - a pull request from one of this project's own branches, the crew's and
  *   the merge batches', passes at once;
+ * - a listing pull request, based on the registry branch, gets no status;
  * - an outside pull request passes when its description carries Infinitary's
  *   Careful record for its newest version (`readRecord`), or for an earlier
  *   version the maintainer's crew brought up to date to the newest one
@@ -32,7 +33,7 @@
  * the description only as data.
  */
 
-import { crewUpdatedFrom } from "./intake-labels.mjs";
+import { crewUpdatedFrom, REGISTRY_BRANCH } from "./intake-labels.mjs";
 
 export const STATUS = "PR raised with Infinitary's Careful review";
 /** no-mistakes' own markers, byte for byte, as src/core/forge/pipelineAttestation.ts writes them. */
@@ -194,6 +195,8 @@ export async function check({ github, context, core, pullNumber }) {
     context.payload.repository?.default_branch ?? "main"
   }/CONTRIBUTING.md#infinitarys-careful-review`;
   const pull = (await github.rest.pulls.get({ owner, repo, pull_number: number })).data;
+  // A listing's files are never run; the registry reviews them itself (docs/public-ci.md, "The registry").
+  if (pull.base?.ref === REGISTRY_BRANCH) return "registry listing";
   const head = pull.head.sha;
   const own = pull.head.repo?.full_name === project;
   const status = (state, description) =>

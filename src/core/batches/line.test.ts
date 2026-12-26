@@ -9,11 +9,13 @@ import {
 } from "@shared/batches";
 import { describe, expect, it } from "vitest";
 import { BATCH_WAITING_WORDS } from "../forge";
+import { endedBuiltOnVersions, keptBatchVersions, withBatchVersions } from "./branchVersions";
 import { type Combined, LEFT_OUT_WORDS } from "./combine";
 import {
   abandoned,
   batchStatus,
   builtOnBatch,
+  builtOnVersions,
   carried,
   clashesEnded,
   combined,
@@ -28,12 +30,15 @@ import {
   rebuildTold,
   rebuildVersions,
   release,
+  remarked,
   reopened,
   repaired,
   reworded,
+  sendBack,
   standing,
   toldPractice,
   toldRebuild,
+  unfixed,
   withdraw,
   withdrawnFix,
 } from "./line";
@@ -951,6 +956,116 @@ describe("a change rebuilt on an open batch", () => {
     const line = enqueue(told, { ...REBUILT, onBatch: { head: BATCH_HEAD, members } });
     expect(line.leftOut).toEqual([]);
     expect(line.line.map((entry) => entry.head)).toEqual([REBUILT.head]);
+  });
+
+  // Intent: a bug being fixed: a change approved again on the batch version that carried its
+  // earlier version lost that version's files, since the mark left that version out and the
+  // approval had already taken it out of the batch.
+  it("keeps its own earlier version among the changes of the batch version it was approved again on, and joins as soon as the others are in the batch", () => {
+    const open = openBatch();
+    const next = { ...EXPORT, head: REBUILT.head };
+    const approved = keptBatchVersions(open, enqueue(open, next));
+    expect(approved.open?.members.map((entry) => entry.taskId)).toEqual([PARSER.taskId]);
+    const onBatch = builtOnBatch(approved, EXPORT.taskId, BATCH_HEAD);
+    expect(onBatch).toEqual({
+      head: BATCH_HEAD,
+      members: [
+        { taskId: PARSER.taskId, head: PARSER.head },
+        { taskId: EXPORT.taskId, head: EXPORT.head },
+      ],
+    });
+    const marked = { ...approved, line: [{ ...next, ...(onBatch ? { onBatch } : {}) }] };
+    expect(carried(marked).map((entry) => entry.head)).toEqual([PARSER.head, next.head]);
+    // Its mark alone still says that version carried it once the batch is gone.
+    const { open: _open, ...ended } = marked;
+    expect(builtOnVersions(ended, EXPORT.taskId)).toEqual([]);
+
+    // So does what the held version of its own fix carried, for as long as the fix names it: the
+    // fix itself is never marked as a change rebuilt on that batch.
+    const line = [{ ...next, heldBase: BATCH_HEAD }];
+    const fix = keptBatchVersions(open, { ...ended, line });
+    expect(fix).toMatchObject({ line, heldCarried: [onBatch] });
+    expect(fix.line[0]?.onBatch).toBeUndefined();
+    expect(builtOnVersions(fix, EXPORT.taskId)).toEqual([]);
+    expect(keptBatchVersions(fix, { ...fix, line: [] }).heldCarried).toBeUndefined();
+  });
+
+  // Intent: a bug a review found: a batch version is a change's base again once the change merged
+  // at the version carried there (INF-17264), but the change's own mark, and what a held version
+  // carried while another task's fix is outstanding, still ruled it out, so a repair of the
+  // change's next version counted the whole batch's files.
+  it.each([
+    { says: "its own mark", marked: true },
+    { says: "the held version's list", marked: false },
+  ])(
+    "may have been approved on the held version that merged with its earlier version, whatever $says names",
+    ({ marked }) => {
+      const start = openBatch();
+      const checks = { at: 6_000, head: BATCH_HEAD, reason: "checks" as const, checks: ["unit"] };
+      const held = keptBatchVersions(start, hold(start, checks).record);
+      const onBatch = marked ? builtOnBatch(held, EXPORT.taskId, BATCH_HEAD) : undefined;
+      const next = { ...EXPORT, head: REBUILT.head, ...(onBatch ? { onBatch } : {}) };
+      const answered = marked ? held : declared(held, LEGEND.taskId);
+      const waiting = keptBatchVersions(held, enqueue(answered, next));
+      expect(builtOnVersions(waiting, EXPORT.taskId)).toEqual([]);
+
+      const landed = unfixed(merged(waiting, new Map(), 8_000), []);
+      const done = withBatchVersions(waiting, landed, 8_000);
+      expect(done.line.map((entry) => entry.head)).toEqual([next.head]);
+      expect(Boolean(done.line[0]?.onBatch)).toBe(marked);
+      expect(Boolean(done.heldCarried)).toBe(!marked);
+      expect(endedBuiltOnVersions(done, EXPORT.taskId)).toEqual([BATCH_HEAD]);
+    },
+  );
+
+  // Intent: a bug a review found in the fix above: marked as rebuilt on its batch once that batch
+  // ended, a held batch's fix waited for a part built on it, which waited for the fix.
+  it("carries a held batch's fix and the part built on it in the next batch once that batch is stopped", () => {
+    const part = { ...LEGEND, after: EXPORT.taskId, base: EXPORT.branch };
+    const start = openBatch();
+    const open = start.open as NonNullable<BatchRecord["open"]>;
+    const with3 = {
+      ...start,
+      open: { ...open, members: [...open.members, member(part, "3".repeat(40))] },
+    };
+    const held = keptBatchVersions(
+      with3,
+      hold(with3, { at: 6_000, head: open.head, reason: "checks", checks: ["unit"] }).record,
+    );
+    const fix = { ...EXPORT, head: REBUILT.head, heldBase: open.head };
+    const approved = keptBatchVersions(held, enqueue(declared(held, EXPORT.taskId), fix));
+    const stopped = keptBatchVersions(approved, reopened(approved, 7_000, true));
+    expect(carried(stopped).map((entry) => entry.taskId)).toEqual([
+      PARSER.taskId,
+      EXPORT.taskId,
+      LEGEND.taskId,
+    ]);
+  });
+
+  // Intent: a bug being fixed: a mark an earlier build saved after a send-back names one change
+  // fewer than its version holds, and the combine leaves out a change whose version it cannot read.
+  it("makes a mark again that misses another change its version carried, and combines no batch again for it", () => {
+    const carriedThere = [PARSER, EXPORT].map(({ taskId, head }) => ({ taskId, head }));
+    const whole = { ...REBUILT, onBatch: { head: BATCH_HEAD, members: carriedThere } };
+    const short = {
+      ...REBUILT,
+      onBatch: { head: BATCH_HEAD, members: carriedThere.slice(0, 1) },
+    };
+    const start = openBatch();
+    const held = hold(start, { at: 6_000, head: BATCH_HEAD, reason: "checks", checks: ["unit"] });
+    const sent = sendBack(held.record, EXPORT.taskId, EXPORT, "its test fails", 7_000).record;
+    expect(remarked({ ...sent, line: [short] }).line).toEqual([whole]);
+
+    const open = {
+      ...(start.open as NonNullable<BatchRecord["open"]>),
+      head: "5".repeat(40),
+      members: [member(PARSER, PARSER_COMMIT), member(short, "5".repeat(40))],
+      earlier: [{ head: BATCH_HEAD, members: carriedThere }],
+    };
+    expect(remarked({ ...start, open }).open).toEqual({
+      ...open,
+      members: [member(PARSER, PARSER_COMMIT), member(whole, "5".repeat(40))],
+    });
   });
 
   it("joins right behind the batch's changes when the open batch is combined again, and only while they are in it", () => {

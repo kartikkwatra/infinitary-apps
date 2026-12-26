@@ -134,7 +134,8 @@ struct PhoneCallsShown: Decodable, Sendable { let shown: Bool }
     /// `none`, `ready` or `unavailable`: the live voice model picked on the home.
     func liveVoiceState() async throws -> String
     func startCall(card: String?) async throws -> PhoneCallStarted
-    func sendSpeech(_ callID: String, _ pcm: Data) async throws
+    /// Gives when the home heard the piece, in ms on the home's own clock (`call-speech-heard-at`); nil from an older home.
+    func sendSpeech(_ callID: String, _ pcm: Data) async throws -> Double?
     func showOnCall(_ callID: String, card: String?) async throws
     /// Where the phone plays the voice now (`inf:call:output`); a home without `call-output` is told nothing.
     func tellOutput(_ callID: String, _ output: PhoneCallOutput) async throws
@@ -218,6 +219,49 @@ public struct PhoneSpeechGate {
     }
 }
 
+/// The speech that left the phone and has no answer from the home yet. Past its limit new speech is dropped rather than
+/// heard late (docs/live-voice/phone-speech.md).
+///
+/// Answers come in order behind whatever the home is sending. So while none comes, the phone cannot tell a stalled
+/// upload from a long board that holds back only the answers, and speech keeps leaving for some seconds more. An answer
+/// says when the home heard its piece. Speech heard late shows an upload slower than speech: more of it would only be
+/// heard later still.
+struct PhoneSpeechOnItsWay {
+    /// Two seconds of speech.
+    static let pieces = 20
+    /// Six seconds more, while no answer comes. The longest wait traced on a real call took 3.2 s of them.
+    static let patience = 60
+    private var unanswered = 0
+    /// The pieces that may still leave past the two seconds.
+    private var more = patience
+    /// The least time a piece took to be heard. The phone's clock and the home's share only their pace, so a piece's
+    /// time means something only beside this one.
+    private var quickest = Double.infinity
+
+    /// Whether the next piece may leave; one that does is on its way.
+    mutating func leaves() -> Bool {
+        if unanswered >= Self.pieces {
+            guard more > 0 else { return false }
+            more -= 1
+        }
+        unanswered += 1
+        return true
+    }
+
+    /// The home answered a piece, or the piece failed. `took` is when the home heard it on the home's clock, less when it
+    /// left on the phone's, in ms; nil from a home that does not say.
+    mutating func answered(took: Double? = nil) {
+        unanswered -= 1
+        if let took { quickest = min(quickest, took) }
+        let heardOnTime = took.map { $0 - quickest < 1000 } ?? false
+        // Well under the two seconds, or an upload just slower than speech would earn the six again at every answer.
+        if heardOnTime || unanswered < Self.pieces / 2 { more = Self.patience }
+        // As many more as left while no answer came, two seconds at most and never past the six: a stall that ends
+        // catches up in them, and an upload that was only ever slow gets next to none.
+        else if unanswered >= Self.pieces { more = min(more, Self.pieces, Self.patience - more) }
+    }
+}
+
 /// The words of a call as the lines above the message box show them: what the captain was heard to say and what the
 /// first mate says back, until a recorded round takes their place. One exchange at a time, in memory alone.
 public struct PhoneCallCaption: Equatable, Sendable {
@@ -291,8 +335,7 @@ struct PhoneCallCaptions {
         /// Speech that came before the loudspeaker was open.
         var early: [Data] = []
         var card: String?
-        /// Pieces of speech sent that the home has not answered.
-        var unanswered = 0
+        var onItsWay = PhoneSpeechOnItsWay()
         /// Where the voice played as the home was last told.
         var output: PhoneCallOutput?
         /// The newest move's run: moves run one after another, in the order the voice made them.
@@ -307,9 +350,6 @@ struct PhoneCallCaptions {
     @ObservationIgnored private var settled: Task<Void, Never>?
     @ObservationIgnored private var gate = PhoneSpeechGate()
     @ObservationIgnored private var captions = PhoneCallCaptions() { didSet { if caption != captions.shown { caption = captions.shown } } }
-
-    /// Past two seconds of speech the home has not answered, new speech is dropped rather than heard late.
-    static let unansweredPieces = 20
 
     public init() {}
 
@@ -449,11 +489,11 @@ struct PhoneCallCaptions {
     }
 
     private func hear(_ call: Attempt, _ samples: [Float]) {
-        guard !call.over, call.sound, let id = call.id, let piece = gate.hear(samples), call.unanswered < Self.unansweredPieces else { return }
-        call.unanswered += 1
+        guard !call.over, call.sound, let id = call.id, let piece = gate.hear(samples), call.onItsWay.leaves() else { return }
+        let left = ProcessInfo.processInfo.systemUptime * 1000
         Task { [link] in
-            try? await link?.sendSpeech(id, piece)
-            call.unanswered -= 1
+            let heard = try? await link?.sendSpeech(id, piece)
+            call.onItsWay.answered(took: heard.map { $0 - left })
         }
     }
 

@@ -72,7 +72,9 @@ import {
   START_HERE_ARG,
   startedHere,
 } from "./besideRun";
+import { startCallChip } from "./callChipWindow";
 import { callsHere } from "./callsHere";
+import { callShare } from "./callsShared";
 import { type CardOverlayHost, cardOverlayAbsence, startCardOverlay } from "./cardOverlayWindow";
 import { disableChromiumFeatures } from "./chromiumFeatures";
 import { chooseChromiumPasswordStore } from "./chromiumPasswordStore";
@@ -151,10 +153,17 @@ import {
   readPackageJsonAt,
   windowStaysHidden,
 } from "./userDataDir";
+import { otherCardEnv } from "./voice/graphicsCard";
 import { createVoiceHelper, speechPlace } from "./voice/voiceHelper";
 import { VoiceModelService } from "./voice/voiceModelService";
 import { handleVoiceModelProtocol } from "./voice/voiceProtocol";
-import { appWindows, confirmationWindow, mainWindowOpen, startWindowsOver } from "./windows";
+import {
+  appWindows,
+  confirmationWindow,
+  lentConfirmationWindow,
+  mainWindowOpen,
+  startWindowsOver,
+} from "./windows";
 import { ensureWindowsGit, GIT_SETUP_WORDS, windowsGitDeps } from "./windowsGitSetup";
 import { windowsAppUserModelId } from "./windowsStartup";
 import { workContext, workEntryStart, workKeepsOwnCopy } from "./workContext";
@@ -976,6 +985,7 @@ export async function startApp(
           (isDev && settingFrom(process.env, "VOICE_HELPER_ENTRY")) ||
           join(mainDir, "voiceHelper.js"),
         modelsDir: join(dataDir, "models"),
+        otherCard: () => otherCardEnv(),
       };
       const voiceHelper = createVoiceHelper(voiceHelperOptions);
       app.once("will-quit", () => voiceHelper.release());
@@ -1084,6 +1094,12 @@ export async function startApp(
         keyReminders: () => keyReminders,
         chooseBrowserFiles: host.browser?.chooseFiles,
         keySystem: desktop.keys,
+        speech: {
+          userData: dataDir,
+          key: desktop.dictationKey,
+          packaged: app.isPackaged,
+          voice: voiceModel,
+        },
         policy,
         ...viewTailscale(dataDir, app.isPackaged, process.resourcesPath, remoteAccessDisabled),
         joined: new JoinedHome(join(dataDir, "joined")),
@@ -1114,6 +1130,9 @@ export async function startApp(
                 presence: host.presence,
                 chooseFiles: async (choice) => (await host.browser?.chooseFiles?.(choice)) ?? [],
                 chooseRecoveryPaths: chooseSecretRecoveryPaths,
+                ...(hostPlatform() === "win32"
+                  ? { confirmationWindow: lentConfirmationWindow }
+                  : {}),
                 ...(host.capture ? { capturePanel: host.capture.capturePanel } : {}),
                 ...(host.secrets?.clipboard ? { secretClipboard: host.secrets.clipboard } : {}),
                 // Only a window installs an update on a Mac that updates itself.
@@ -1460,6 +1479,22 @@ export async function startApp(
         ...(overlayMarks ? { mark: (line: string) => console.info(`[card overlay] ${line}`) } : {}),
       });
       cardOverlay.controller.subscribe((value) => broadcast("inf:overlay:settings", value));
+      // The call's chip over other apps (docs/live-voice/chip-over-other-apps.md).
+      const callChip = startCallChip({
+        mainDir,
+        rendererSource,
+        pageArguments,
+        isDev,
+        devTools: !isRelease,
+        overlayOn: () => cardOverlay.controller.current().on,
+        hush: (on) => callShare.ask(null, { kind: "hush", on }),
+      });
+      cardOverlay.controller.subscribe(() => callChip.update());
+      // The call's mute key and its chip are held only while a call is on in a page of this program.
+      callShare.onChange((on) => {
+        cardOverlay.controller.calling(on);
+        callChip.calling(on);
+      });
       // The yes of the work this computer runs for another first mate, read and answered here.
       const workLocalYes = new WorkLocalYes({
         workDir: work.place.dataDir,

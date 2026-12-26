@@ -458,6 +458,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .background { PhonePanelsOutOfSight(model: panels) }
         // A folded or hidden panel keeps running; one on the screen is told so, and the tab leaves once none is left.
         .onChange(of: shown == .panels || (wideBar && !panelsFolded && !maximized && rail == .panels), initial: true) { _, visible in panels.visible = visible }
+        .onChange(of: scenePhase == .active, initial: true) { _, active in panels.active = active }
         .onChange(of: panels.available) { _, available in
             guard !available else { return }
             if selection == .panels { selection = .home }
@@ -479,7 +480,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .focusedSceneValue(\.phoneShare, shareActions)
         // The first reading is the layout the workspace opens in, so the bar starts there.
         .onChange(of: paged, initial: true) { old, paged in if old == paged { wideBar = paged } else { settle(paged) } }
-        .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible }
+        .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible; panels.homeVisible = visible }
         .modifier(PhoneCallInWorkspace(call: session.call, card: messageContext.cardInFront, offered: session.offersCall && !callCovered))
         .onChange(of: session.projectFocus, initial: true) { _, focus in messageContext.projectFocus = focus; panels.focus = focus }
         // The message box is Home's alone, so a keyboard typing into it closes with the tab it leaves.

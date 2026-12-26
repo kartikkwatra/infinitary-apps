@@ -41,12 +41,26 @@ The intended single custody/access owner is Secrets, with native backends behind
 The coordinator is `SecretRequests` in [`../src/core/secrets/requests.ts`](../src/core/secrets/requests.ts).
 Its backend, `ProtectedSecrets` in [`../src/core/secrets/protected.ts`](../src/core/secrets/protected.ts), owns custody, the sealed vault, protected rules, checked recipient facts, authentication, the durable journal, execution and disposal.
 It keeps its brokered uses in `BrokeredUses` ([`../src/core/secrets/brokeredUses.ts`](../src/core/secrets/brokeredUses.ts)) and the archives it seals for a backup, a copy or a move in `RecoverySealing` ([`../src/core/secrets/recoverySealing.ts`](../src/core/secrets/recoverySealing.ts)), each behind its own methods.
+The crew's pre-check is in `UseChecks` ([`../src/core/secrets/useChecks.ts`](../src/core/secrets/useChecks.ts)).
+This computer's confirmations of waiting uses are in `UseConfirmations` ([`../src/core/secrets/useConfirmations.ts`](../src/core/secrets/useConfirmations.ts)).
 The host supplies custody (`SecretCustody`), fresh authentication (`FreshAuthentication`) and the clipboard writer behind the person's Copy value (`SecretClipboard`) through the adapters in `src/main/host/`.
 Copy value is the one way a value leaves the owner for a person: only the window's own Settings request starts it, each press asks the requesting computer's confirmation, with the enrolled key and Touch ID on a paired Mac or Windows Hello on a paired PC, and the copy is journaled before the value moves ([`../docs/secrets.md`](../docs/secrets.md), "Copying a value").
 For a copy or move, values leave sealed to the other computer’s own lock: to a copy's lock the captain confirmed on that computer, or, at a move, to the destination's lock through a one-use pass that this computer's own fresh confirmation gives the owner (`confirmMove`, `sealForMove`; [`../docs/devices.md`](../docs/devices.md), "Secrets in a move").
 A move's destination alone also starts with the approving devices the move sealed for its lock, and the old computer among them; saved decisions never leave ([`../docs/devices.md`](../docs/devices.md), "Approving devices in a move").
 The agent facade contains only metadata/receipt reads, `inject`, `status`, `cancel` and `ask`, which asks the captain to keep a secret by name, place and reason and never carries a value; Infinitary draws the field, and only `SecretsSettings.keep`, called by the window's own request, writes what was typed ([`../docs/secrets.md`](../docs/secrets.md), "Asking to keep a secret").
-`bring` asks the captain to bring secrets from another tool: Infinitary binds the program or file by real path and digest, raises its own card, and on the captain's press runs or reads it itself, sealing each ticked value with no agent ever holding one; a file or tool is read only as such an approved bring, never by an automatic scan ([`../docs/secrets.md`](../docs/secrets.md), "Bringing secrets from another tool"); on a computer that runs work the tool runs there and its values cross to the home once: only the ticked ones for Bring into Secrets, every value a `lines` source holds for Read it.
+`bring` asks the captain to bring secrets from another tool,
+or a key a page in the task's browser hides from the crewmate ([`../docs/secrets.md`](../docs/secrets.md),
+"Bringing a key a website shows"):
+Infinitary binds the program or file by real path and digest,
+raises its own card,
+and on the captain's press runs or reads it itself,
+sealing each ticked value with no agent ever holding one;
+a file or tool is read only as such an approved bring,
+never by an automatic scan ([`../docs/secrets.md`](../docs/secrets.md),
+"Bringing secrets from another tool");
+on a computer that runs work the tool runs there and its values cross to the home once:
+only the ticked ones for Bring into Secrets,
+every value a `lines` source holds for Read it.
 A named JSON read only returns selected string fields to the protected owner; a run that names kept keys needs fresh approval and the same recipient and version checks as `inject`, and the result still contains no value.
 Only a trusted controller can call `approve`; AXI has no approval, value getter, policy writer or global export.
 The optional [`../src/core/axi/secretsCommands.ts`](../src/core/axi/secretsCommands.ts) table uses the existing launcher, isolated command process and task channel independently of a browser.
@@ -139,7 +153,19 @@ Possible: approved brokered requests, exact-run shell injection, reviewed reusab
 The vault, rules, journal and approval tests beside it check sealing, tampering, rollback, the chained journal and single-use proofs; `approvals.test.ts` also checks a decision the phone's own signer made against the home's verifier.
 [`../src/core/secrets/settings.test.ts`](../src/core/secrets/settings.test.ts) enrolls a phone's key by its code and this computer's confirmation, runs a use on its signed Allow, refuses other keys, digests, generations and homes, denies without a key and stops its approvals; the phone check's `testSecretsApprovals` does the same from the simulator's screens.
 [`../src/core/secrets/asks.test.ts`](../src/core/secrets/asks.test.ts) asks to keep secrets and keeps them with one Save, answers kept or unavailable at once, refuses a spent pass, a missing value and a Save sent as a card choice, replaces a kept secret by its version, shows Unlock on a locked store, and resumes a waiting ask after a restart, and carries a how-to to a work computer's home only when it takes one; [`../src/core/secrets/askHow.test.ts`](../src/core/secrets/askHow.test.ts) draws an asker's how-to as written and refuses a script, a style, a field, an unsafe link or a link hiding its address; the phone check's `testSecretAskKeptFromPhone` keeps one from the simulator.
-[`../src/core/secrets/bring.test.ts`](../src/core/secrets/bring.test.ts) brings invented values from stand-in programs and files in each shape and proves each kept one by an injection, and refuses a changed program, a spent pass, an expired or withdrawn bring and a failing source, which reports only its exit code; [`../src/core/secrets/bringElsewhere.test.ts`](../src/core/secrets/bringElsewhere.test.ts) joins the home's owner and a computer that runs work's command by the work request alone and proves only the ticked value crosses, once; [`../src/core/secrets/bringReaders.test.ts`](../src/core/secrets/bringReaders.test.ts) reads `.env` text and zero-ended entries; `tests/e2e/secret-bring.spec.ts` brings one by keys alone and finds the invented value in no saved file, card, record or inbox.
+[`../src/core/secrets/bring.test.ts`](../src/core/secrets/bring.test.ts) brings invented values from stand-in programs and files in each shape and proves each kept one by an injection,
+and refuses a changed program,
+a spent pass,
+an expired or withdrawn bring and a failing source,
+which reports only its exit code;
+[`../src/core/secrets/bringElsewhere.test.ts`](../src/core/secrets/bringElsewhere.test.ts) joins the home's owner and a computer that runs work's command by the work request alone and proves only the ticked value crosses,
+once;
+[`../src/core/secrets/bringReaders.test.ts`](../src/core/secrets/bringReaders.test.ts) reads `.env` text and zero-ended entries;
+[`../src/core/secrets/bringPage.test.ts`](../src/core/secrets/bringPage.test.ts) checks every kind of place on a page against every change before the press;
+`tests/e2e/secret-bring-page.spec.ts` brings one off a real page,
+and `tests/e2e/secret-bring.spec.ts` brings one by keys alone and finds the invented value in no saved file,
+card,
+record or inbox.
 [`../src/main/host/darwinSecretClipboard.test.ts`](../src/main/host/darwinSecretClipboard.test.ts) writes a copy with its markers on a uniquely named pasteboard and clears it only while it still holds it; [`../src/main/host/windowsSecretClipboard.test.ts`](../src/main/host/windowsSecretClipboard.test.ts) and [`../src/main/host/linuxSecretClipboard.test.ts`](../src/main/host/linuxSecretClipboard.test.ts) check the same rules against stand-ins of user32's calls and Electron's clipboard, with the Windows formats written or none at all.
 [`../src/main/host/linuxSecretCustody.test.ts`](../src/main/host/linuxSecretCustody.test.ts) is a probe that runs custody and the owner on a real gnome-keyring and session bus under a scratch HOME.
 [`../src/main/host/darwinSecretCustody.scratch.test.ts`](../src/main/host/darwinSecretCustody.scratch.test.ts) does the same on a scratch macOS keychain, opt-in with `INFINITARY_SCRATCH_KEYCHAIN_PROBE=1`.

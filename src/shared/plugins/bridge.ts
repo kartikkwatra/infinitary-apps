@@ -192,6 +192,19 @@ export const FRAME_COPY_WORD_ATTRIBUTE = "data-inf-copy-word";
 export const FRAME_COPIED_WORD_ATTRIBUTE = "data-inf-copied-word";
 
 /**
+ * Where a frame's document carries, as one JSON object in its own language,
+ * the words the bridge draws on a Before and After pair (./frameCompareScript.ts):
+ * `before`, `after`, `slider`, `side`, `modes` (the switch's name), `pair`
+ * (the slider's name), `value` (its spoken value, with `{before}` and
+ * `{after}` for the two shares) and `beforeEnds` and `afterEnds` (the words
+ * on the hatch under a shorter picture).
+ */
+export const FRAME_COMPARE_WORDS_ATTRIBUTE = "data-inf-compare-words";
+
+/** The tallest a Before and After pair draws, in CSS pixels (the approved plan for INF-16998). */
+export const FRAME_COMPARE_MAX_HEIGHT = 480;
+
+/**
  * The pictures a group's strip shows - the lead and five thumbnails - so
  * the first one its "+N" tile counts is at this index (the frame stylesheet's
  * `.inf-pictures` rules).

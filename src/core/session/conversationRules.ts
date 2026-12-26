@@ -99,6 +99,11 @@ export type JobRowStore = {
   forget(id: string, ownerId: string): void;
   /** The stop of the computer it runs on killed it at `at`: its end, told at the next start, says so. */
   markStopped(id: string, ownerId: string, at: number): void;
+  /**
+   * The folder an owner's long command output is written to, where the store
+   * keeps one per owner; absent, it goes to the app's own overflow folder.
+   */
+  outputDir?(ownerId: string): string;
   /** Runs `run` so its row changes and whatever it tells land together or not at all, where the store can. */
   atomically?<T>(run: () => T): T;
 };
@@ -146,6 +151,14 @@ export function jobEnd(row: JobRow): JobExit {
 export type Told = "kept" | "refused" | "later";
 
 /**
+ * The last run's job ends a start tells on one turn of the main thread. On
+ * a large record one end costs the home a few milliseconds of processor
+ * time: 69 took 206 to 270 ms together in a lab, and alpha
+ * 0.8.21-alpha.263's start told its ends in one 612 ms stretch.
+ */
+export const JOB_ENDS_PER_TURN = 4;
+
+/**
  * Every background job's end reaches its owner exactly once (the module
  * comment): an end is kept on its row before it is told, and the row goes
  * only once its owner's home kept it or will never take it. A row a
@@ -167,9 +180,39 @@ export class JobEnds {
     },
   ) {}
 
+  /**
+   * Ends this run kept while a start's recovery still tells the last run's,
+   * told once it has (`recoverInTurns`); null outside one.
+   */
+  private behind: JobRow[] | null = null;
+
   /** At a start, before anything of this run: each row the last run left, told once. */
   recover(): void {
     for (const row of this.options.store.rows()) this.settle(row);
+  }
+
+  /**
+   * `recover`, a page of `perTurn` rows on each turn of the main thread, so
+   * a start that finds many does not hold the thread for them all
+   * (docs/freeze-recorder.md, "At startup"). The rows
+   * are told oldest first, and an end this run sees meanwhile is kept on
+   * its row at once but told after them, so the order stays the one a
+   * single pass gives. A run that stops between pages leaves the rest
+   * kept, for the next start to tell.
+   */
+  async recoverInTurns(nextTurn: () => Promise<void>, perTurn = JOB_ENDS_PER_TURN): Promise<void> {
+    const rows = this.options.store.rows();
+    this.behind = [];
+    try {
+      for (let at = 0; at < rows.length; at += perTurn) {
+        if (at > 0) await nextTurn();
+        for (const row of rows.slice(at, at + perTurn)) this.tell(row);
+      }
+    } finally {
+      const behind = this.behind;
+      this.behind = null;
+      for (const row of behind) this.tell(row);
+    }
   }
 
   /** A shell job exited on its own: its end is kept on its row, then told. */
@@ -263,8 +306,18 @@ export class JobEnds {
     for (const row of kept?.values() ?? []) this.options.store.forget(row.id, ownerId);
   }
 
-  /** Keeps the row's end when it is news, tells it, and lets the row go once it is kept or refused. */
+  /** `tell` now, or, while a start's recovery tells the last run's ends, keeps it and tells it after them. */
   private settle(row: JobRow, keep = false): void {
+    if (!this.behind) {
+      this.tell(row, keep);
+      return;
+    }
+    if (keep) this.options.store.keep(row);
+    this.behind.push(row);
+  }
+
+  /** Keeps the row's end when it is news, tells it, and lets the row go once it is kept or refused. */
+  private tell(row: JobRow, keep = false): void {
     const { store } = this.options;
     const end = jobEnd(row);
     const run = (): Told | Promise<Told> => {

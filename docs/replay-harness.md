@@ -131,6 +131,17 @@ The author's answer and the host's revision line are what the replay produces, s
 A reply under a card the replay never showed, or one the host refuses, is never forced through and counts under `fidelity.skipped_thread_replies`.
 Its recorded answer then does not play, and is listed under `details.unplayed_crewmate_turns` as `reply-not-delivered`.
 
+### A recorded fold
+
+A recorded session that holds a `compaction` entry folds the replayed first mate session at the same recorded time,
+between the same turns,
+by the event a live session sends (`context_compacted`),
+so the next input carries the context after a fold (`docs/orchestrator-contract.md`,
+"What a context carries").
+`fidelity.recorded_folds` counts the folds the window holds and `fidelity.replayed_folds` the ones played;
+a fold recorded before the first mate's session opened in the window has nothing to fold and is not played.
+The committed `after-fold` fixture holds one (`tests/fixtures/replay/README.md`), and `tests/replay-captain-session.test.ts` checks what the first mate is served after it.
+
 ### Captain turn order
 
 A captain message can reach the replay session after its prompt finishes reading queued steers, while the first mate is still closing the wake drain (FI3-1016).
@@ -316,6 +327,7 @@ It runs as a step of the `mac` lane in `.github/workflows/verify.yml` - inside e
   `firstmateModelPick.ts`,
   `firstmateContext.ts`,
   `firstmateTools.ts`,
+  `firstmateLine.ts`,
   `firstmateTaskTools.ts`,
   `firstmateTurn.ts`,
   `firstmateLane.ts`,

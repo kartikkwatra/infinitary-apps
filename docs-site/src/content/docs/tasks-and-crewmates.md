@@ -84,6 +84,8 @@ The board shows Waiting on you at the top, then three columns: Backlog, Queued a
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="The task board: a row of the project's tags, one task waiting on you at the top, then the Backlog, Queued and Working columns." width="876" height="493" />
 
 Its views also list the whole backlog, Done · 7d, and work dropped this week.
+**Your asks** lists each of your messages that started work on the board, newest first, with the tasks it started.
+A merged task says whether your app has it yet, and finished tasks fold into one line you can open.
 Type a key or title in **Find a task** to narrow every lane, including older done work.
 When your project has tags, the board shows a row of them, and pressing one narrows the board to its tasks; see [Tags](#tags).
 

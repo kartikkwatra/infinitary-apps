@@ -36,7 +36,31 @@ Releases are **properly signed and notarized**, never ad-hoc signed (captain-dir
 - **A task's browser reaches public websites over https, and the private sites the captain listed** (rev-10; `docs/task-browser.md`, "Where a page may go" and "Private sites"): the sites a task needs, chosen by its crewmate's instructions, never by the host.
   Every connection off this Mac's loopback goes through that browser's own connection guard (`src/core/browser/connectionGuard.ts`), which resolves the name itself and connects only to a public address it checked, so a public name that leads to this Mac or a private network is refused at the connection; a name on the captain's private sites list may also reach its private-network answers, over https or http, but never this Mac's loopback, link-local or metadata addresses; other plain http, certificate errors, site sign-in boxes and client certificates are refused too, and nothing falls back to the person's own browser.
   An UNPACKAGED dev checkout may additionally point the first mate seat at a local OpenAI-compatible endpoint the developer names in the environment (`docs/local-orchestrator.md`, roadmap 1.7); a packaged build cannot enable it, by contract test.
-- **Usage report destinations** (INF-6587's approved plan, `docs/usage-report.md`): Infinitary's own usage report reaches only the addresses its destinations name, over OTLP/HTTP or, where a company setup or the person's connection names it, OTLP/gRPC (INF-10595's approved plan) - a company's Claude Code reporting setup, or a reporting connection the person adds, while no administrator's policy turns that connection off (`docs/managed-policy.md`) - from the computer that keeps the ledger, with each destination's own headers, redirects refused, and counts, models, cost estimates, the role, the saved kind of work, tool names and call ids, and in Claude Code's format the email of the person's own Claude Code login, where Claude's records carry it; never titles or project names, and words - each turn's prompts, replies and tool calls with their arguments, from the app's own session records, with recognized keys hidden - only to the person's connection while its switch is on.
+- **Usage report destinations** (INF-6587's approved plan,
+  `docs/usage-report.md`):
+  Infinitary's own usage report reaches only the addresses its destinations name,
+  over OTLP/HTTP or,
+  where a company setup or the person's connection names it,
+  OTLP/gRPC (INF-10595's approved plan) - a company's Claude Code reporting setup,
+  or a reporting connection the person adds,
+  while no administrator's policy turns that connection off (`docs/managed-policy.md`) - from the computer that keeps the ledger,
+  with each destination's own headers,
+  redirects refused,
+  and counts,
+  models,
+  a custom model's provider name,
+  cost estimates,
+  the role,
+  the saved kind of work,
+  tool names and call ids,
+  and in Claude Code's format each call's reasoning level,
+  its session and prompt ids and the email of the person's own Claude Code login,
+  where Claude's records carry it;
+  never titles or project names,
+  and words - each turn's prompts,
+  replies and tool calls with their arguments,
+  from the app's own session records,
+  with recognized keys hidden - only to the person's connection while its switch is on.
   With no destination nothing is sent.
   An administrator's managed Claude Code setup alone also gets, from each computer to its own managed setup, `infinitary.error` events (each failed turn, failed task and crash of the app's own processes, with role, task id and key, kind of work, harness, provider, model, the computer's name, the account the app runs under and the error's kind, and the error's words, keys hidden and cut at 1,000 characters, only where that setup's `OTEL_LOG_TOOL_DETAILS` is on) and a heartbeat (the computer's name and account, the app's version, a digest of the administrator policy, the switches it turns on and the batches waiting); its batches wait on disk until accepted, for at most seven days and 100 MB.
   The same setup also gets the audit stream (`docs/audit-stream.md`), where it takes logs: each top-level page the crew's browser opened or was refused, each download with its size and SHA-256, each integration call with its kind, connection, action, effect, caller, approval and outcome, and each shell command the first mate or a crewmate asked for on Pi or Antigravity (Claude's own client sends its own), with its duration, and on Pi its exit code and a background job's end, each with the task's id and key, role, harness, the Claude sign-in's email where the setup names one, the computer's name and the account the app runs under, from the computer it happened on and crossed to the home for the home's setup; a page's whole address, a download's file name, a call's input and a command's whole text and folder, keys hidden and the input and command cut at 2,000 characters, only where that setup's `OTEL_LOG_TOOL_DETAILS` is on, and never a prompt, a reply or a task's title.
@@ -246,7 +270,14 @@ Non-negotiable baseline (enforced by a startup assertion in dev builds):
   There is no built-in `read`, `grep`, `find`, or `ls`.
   With its commands on, the seat holds two read-only verbs, `infinitary-project-axi read` and `search`, which take every path to its real location and answer nothing outside the named project's folder (`src/core/workspace/projectReads.ts`); with them off it holds no read.
   Reading beyond those is a crewmate's job (`docs/orchestrator-contract.md`). rev-4's Q1 jailed read-only tools are not what production runs.
-  Packaged builds ship the git-tracked tree, excluding test fixtures, the draft data terms and the README's pictures, as `Contents/Resources/self-source/` plus `self-map.json` (`scripts/generate-self-source.mjs`, extraResources); unpackaged/dev uses the checkout.
+  Packaged builds ship the git-tracked tree,
+  excluding test fixtures,
+  the draft data terms,
+  the App Store listing (`packaging/app-store`) and the pictures of the README,
+  past release notes (`release-notes/pictures`) and the docs site,
+  as `Contents/Resources/self-source/` plus `self-map.json` (`scripts/generate-self-source.mjs`,
+  extraResources);
+  unpackaged/dev uses the checkout.
   The tree is data: nothing executes from it, and its output is generated, never edited by hand.
   The first mate's context distinguishes its own machine-local path from its source facts (`self_source_facts`); the seat has no write tools, and it holds reads only with its commands on, which reach only a project's folder.
   `selfSource/resolve.ts` reads app-relative source facts anew when a conversation opens, checks both installed maps against the running app version and verifies indexed files are readable within the source root.
@@ -448,12 +479,40 @@ Persistence:
   Today that is the helper on Apple silicon and Linux x64, and the window on an Intel Mac, where the library ships no build, and on Linux arm64, whose build carries no graphics provider.
   Windows' build also carries DirectML (`dml`), which a Windows plan may add to `SPEECH_GPU_PROVIDERS`, with its own graphics-card check beside Linux's.
   A development run stands in the graphics card with `INFINITARY_GRAPHICS_CARD` (`present` or `absent`), as it does macOS's microphone answer, and the hermetic launcher says `present`.
+- **A graphics card too small for the model** (#1503): the default model asks for about 2.45 GiB of device memory, and nothing checks that against the card before loading.
+  ONNX Runtime asks Dawn for a high-performance adapter, which takes a discrete card before an integrated one whatever either's memory, and `onnxruntime-node` takes no adapter choice.
+  A card that cannot hold the model refuses the allocations,
+  and the first command touching a refused buffer fails with WebGPU's invalid-buffer error;
+  `recognizerFailureIn` (`src/shared/voiceRecognizer.ts`) reads that as `graphics-memory`,
+  and a failed warm-up of that kind answers an error instead of ready,
+  so the move below starts while the person talks.
+  On Linux with an NVIDIA card beside an Intel or AMD one,
+  or an AMD card beside Intel graphics,
+  the main process then starts the helper again with the discrete card's Vulkan driver hidden from the loader (`VK_LOADER_DRIVERS_DISABLE`,
+  `otherCardEnv` in `src/main/voice/graphicsCard.ts`),
+  runs the request there,
+  and keeps that card for the run (`VoiceHelper`,
+  `src/main/voice/voiceHelper.ts`);
+  it moves once.
+  A Mac has one graphics device and Windows' Dawn runs on Direct3D, so neither moves.
+  With no other card,
+  or on the other card too,
+  the window says the graphics card lacks the memory (`shellTranscribeGraphicsMemory`) instead of that the recording could not be transcribed;
+  `inf:voice:transcribe` answers that reason as `{ failure: "graphics-memory" }`.
 - **Capture**: `getUserMedia` with browser DSP on (AEC/NS/AGC) → AudioWorklet, 1024-sample mono Float32 chunks transferred zero-copy → 300 ms pre-roll ring buffer → pieces of at most 120 s, each cut at a pause past 100 s and transcribed while capture goes on, under a 20-minute recording guard (`docs/composer.md`, "Talking for a long time") → AnalyserNode waveform → linear resample to 16 kHz and silence check in a separate PCM worker.
   One no-output AudioContext and its worklet module live for the window session; each recording still releases its microphone tracks and graph on stop.
   The PCM worker starts during microphone setup and terminates after transferring the recording's last piece, or on abandon before preparation.
-- **Model lifecycle**: core dispatch requests the host to download the **pinned HF revision** with an explicit file manifest (stream to `.partial`, rename, single-flight, progress) into `userData/models/`; download starts on first voice use with progress + consent, or on a captain-requested catalog action.
+- **Model lifecycle**:
+  the local core,
+  or the desktop shell when it runs no core,
+  requests the local host to download the **pinned HF revision** with an explicit file manifest (stream to `.partial`,
+  rename,
+  single-flight,
+  progress) into `userData/models/`;
+  download starts on first voice use with progress + consent,
+  or on a captain-requested catalog action.
   Progress counts the bytes received against each file's size pinned beside the revision (`VOICE_MODEL_FILE_BYTES`), so it moves with the download whether or not the host sends a content-length; it goes out once per 0.1% of the download and at each file's end.
-  Status and progress are core channels; the host still serves model files.
+  Status and progress are core channels, answered locally in every desktop window; the host still serves model files.
   The voice helper reads them from disk; the window's worker reads them over a privileged `app-model://` protocol, whose scoped direct file response lets Chromium stream the weights without per-chunk Node work on the main thread.
   Whichever holds the recognizer releases it after three idle minutes with no pending request - the helper process exits, the worker terminates - and the next recording starts it again without delaying microphone capture (`RecognizerClient`).
 - **Quality guards**: RMS silence gate (0.006), 0.4 s minimum clip for holds (not toggled or explicitly accepted recordings), whole-transcript stock-hallucination filter (letters of every script count, so a transcript in another script is never read as empty), warm-up inference, capture-before-warm-up ordering.
@@ -465,7 +524,7 @@ Persistence:
   Right ⌘ and right ⌃ also hold shortcuts, so their press records only once it is a tap or a hold on its own; another key pressed with one is that key's shortcut (`docs/composer.md`, "Voice").
   Plain renderer keydown/keyup while the app is focused; **no uiohook, no macOS Input Monitoring permission, ever.**
   Settings → General combines the key picker and Dictation switch in one row.
-  The core stores `{ enabled, key }` under `dictation`, default on.
+  Each computer stores `{ enabled, key }`, default on, with its first microphone check in `dictation.json` outside the record that moves (`docs/composer.md`, "Voice").
   Off passes the key through, blocks capture and main-process media permission checks (read late), suppresses voice notices, and discards capture/pending transcription.
   The model and macOS permission remain; an in-flight download may finish.
 - **Build gotchas** (verified): vendor ORT's asyncify wasm/mjs locally; never inline the capture worklet, which the renderer build's no-inlining rule covers (§4); CSP allowances as in §4.
@@ -558,6 +617,8 @@ The app's own release workflows and Homebrew cask distribution carry the release
   Every script the main, preload and page builds write is plain ASCII, each letter past it a `\uXXXX` escape (`scripts/ascii-source.ts`): V8 keeps a loaded script's whole source in memory, and Node reads an ES module's file through UTF-8 decoding, which holds the source at two bytes a letter once a single letter is past ASCII, a Latin-1 one such as a no-break space included, so one such letter in a comment doubled what a large chunk's source held.
   It escapes once the bundle is complete, after Vite's own last pass, which prints every chunk again in UTF-8 for any target but `esnext`, as every Electron target is, and it escapes the worker scripts and the scripts imported by `?url` that the bundle holds as files.
   The build then reads every script in its folder and fails, naming each file and letter, when one still holds a letter past ASCII, such as a file copied as it is from a public folder (`tests/ascii-source.test.ts`).
+  The escape reaches only what the build writes, so a package it leaves outside keeps its letters.
+  The Claude agent SDK, one file already, is bundled for this alone: its `sdk.mjs` holds letters past ASCII.
   The main build minifies each chunk once the bundle is complete, keeping function and class names (`scripts/minify-main.ts`): every process that loads the main code holds its whole source, so a smaller source is less memory in each, while stack traces and the freeze watchdog's call paths still name functions as the source does.
   Code another thread or window runs is written as string text, which minifying leaves as written; a function's own source taken with `toString()` would carry a call to the name-keeping helper without the helper, so the main code sends none.
   It runs before the ASCII escaping above, and the minifier writes ASCII only, so it leaves no letter past ASCII for that step.
@@ -570,6 +631,16 @@ The app's own release workflows and Homebrew cask distribution carry the release
   Both the release and the local signing hook sign through `@electron/osx-sign`, whose walk of the bundle checks each file for a binary before signing inside-out.
   `patches/@electron__osx-sign@1.3.3.patch` lets at most 64 of those checks hold a file open at once: the unpatched walk opens every file of the bundle together, about 10,000 at once for the bundled source, and failed with EMFILE on a Mac whose open-file limit sat below that.
   `tests/osx-sign-walk.test.ts` holds the walk's list, in signing order, to a one-file-at-a-time walk's under a 256-file limit across seeded generated bundles.
+  The walk lists every binary file, pictures and fonts included, and follows links, so it lists a program again for each link to it.
+  The release's hook (`scripts/sign-release-mac.mjs`) has the signer leave out each file that is not Mach-O,
+  read from the file's first bytes and never its name,
+  and each path that leads through a link to something else inside the app.
+  Bundles, frameworks and the background file sign once each.
+  A data file in a `Resources` folder needs no signature of its own: the bundle that holds it seals its bytes.
+  In the folders macOS keeps for code (`Contents/MacOS`, `Frameworks`, `Helpers`, `PlugIns`) `codesign` refuses to sign a bundle over an unsigned file,
+  so a data file never goes there.
+  `tests/release-sign-files.test.ts` holds that every Mach-O file and bundle is signed once and no data file is, across a seeded generated app.
+  The local hook signs every file the walk lists.
   **Local signing (2026-09-14)**: the dev overlay and `pnpm dev` no longer sign ad-hoc.
   Ad-hoc code has no designated requirement beyond `cdhash H"..."`, and macOS pins a Keychain "Always Allow" grant to that requirement, so every rebuild, `node_modules` wipe, or Electron bump cost the captain a fresh credential prompt.
   Both local forms now sign with a **machine-local self-signed certificate** generated the first time either form signs - never by an install (`scripts/local-codesign.mjs`; material in `~/.infinitary/local-codesign/`, never committed and never shared; Firstmate 3000's `~/.firstmate-3000/local-codesign/` stays as it was), under the same signing identifier, so one grant covers both and survives rebuilds.
@@ -1055,7 +1126,7 @@ The core's start holds both the same way until it ends (`startHomeWorkPresentati
 That push carries each written row as its write read it, and the refresh after it publishes again only a row whose posture or place the board or the row's last change lacks, so a sweep whose writes moved only their own rows sends no second push (`TaskProtocol.refreshPresentation`).
 A throwing pass does not skip the rest, and every throw of a tick is raised after it; tests move that clock instead of faking `Date` through the synchronous `tick()` driver.
 Separate turns shorten the combined task, not an individual SQLite call: they are not a frame-time guarantee.
-SQLite keeps an advisory 32 MiB page cache while work runs, and task-card and feed-event indexes avoid scanning unrelated historical rows.
+SQLite keeps an advisory 128 MiB page cache while work runs, and task-card and feed-event indexes avoid scanning unrelated historical rows.
 Once two looks 30 seconds apart find no new write on the record's connection, the background gives the cache's pages back with `shrink_memory`, once per quiet stretch; reads refill it from the system's file cache (`src/core/storage/cacheAtRest.ts`).
 The desktop transport groups a pass's consecutive event announcements into one `inf:events` push after its synchronous work; the preload delivers every event in order in that renderer task, letting reads and renders coalesce.
 It flushes pending announcements before a different push channel to preserve ordering; the core and paired connections keep their existing individual-event contract.
@@ -1068,6 +1139,9 @@ A development or end-to-end run may shorten the interval's period with `INFINITA
 The database thread (`src/core/storage/sqliteThread.ts`) folds it instead: a look every five seconds that finds new writes asks it to, and it folds only a log that long.
 A save waits for a fold only while the fold flushes the log itself, the one file both write; it never waits for the pages copied or for the database's own, longer flush.
 SQLite's own fold stays as the limit, at 16,000 pages, and at its own 1,000 again while the thread's folds fail.
+The first commit after a whole fold cuts a longer log's file back to 1,000 pages, 4 MB (`limitLogFile`, SQLite's `journal_size_limit`, set on the record's and knowledge's writers).
+Without it the file stays at the longest the log ever was, through a crash and a restart too.
+A truncating checkpoint is not used: it holds saves off while it waits for every reader, and a standby copy's reading takes the emptied log for changes lost.
 While copies are kept on other computers, their stream decides when each log is folded, on the same thread (`docs/devices.md`, "One numbered stream").
 
 **The rest clock** (`src/core/restClock.ts`): the background repeats a few looks every few seconds whatever else runs, and each wake of the process costs about the same however little runs on it, so those looks share one interval of five seconds instead of a timer each.
@@ -1178,7 +1252,14 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   On macOS a test pins the app's home with `CFFIXED_USER_HOME` - `HOME` alone does not move Electron's appData - and never boots into the real folders.
   Nothing migrates data between the two.
   Infinitary's folders are `infinitary` and `infinitary-dev`, and an app with Infinitary's spelling moves the older folder of its flavor into its own once, before anything opens it (`docs/saved-data-compatibility.md`, "The one-time move"); Firstmate 3000's own folders never move.
-- Packaged self-awareness (P1): the git-tracked tree, excluding test fixtures, the draft data terms and the README's pictures, ships as `Contents/Resources/self-source/` plus `self-map.json` (`scripts/generate-self-source.mjs`, extraResources).
+- Packaged self-awareness (P1):
+  the git-tracked tree,
+  excluding test fixtures,
+  the draft data terms,
+  the App Store listing (`packaging/app-store`) and the pictures of the README,
+  past release notes (`release-notes/pictures`) and the docs site,
+  ships as `Contents/Resources/self-source/` plus `self-map.json` (`scripts/generate-self-source.mjs`,
+  extraResources).
   Dev uses the checkout.
   The seat does not add that root as a read jail (§4); the system prompt and context block name the path so a crewmate can inspect it.
   User-facing surfaces never mention it.

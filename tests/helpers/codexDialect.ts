@@ -31,10 +31,12 @@ export type CodexRequest = {
  * stops it for length as the service does when it reaches the allowance,
  * reporting `output` tokens written; `silent` sends nothing at all, as a
  * service still reading a long request does, until the client gives up;
- * `refused` fails it with the service's HTTP status and error message.
+ * `refused` fails it with the service's HTTP status and error message;
+ * `call` ends it with one call of the named tool, as the model asks for one.
  */
 export type CodexAnswer =
   | { text: string; stop: "complete" }
+  | { call: { name: string; arguments: object } }
   | { text: string; stop: "length"; output: number }
   | { silent: true }
   | { refused: { status: number; message: string } };
@@ -65,6 +67,29 @@ function frame(event: object): string {
 
 function writeAnswer(res: ServerResponse, answer: CodexAnswer, inputTokens: number): void {
   if ("silent" in answer) return;
+  if ("call" in answer) {
+    const call = {
+      type: "function_call",
+      id: "fc_1",
+      call_id: "call_1",
+      name: answer.call.name,
+      arguments: JSON.stringify(answer.call.arguments),
+      status: "completed",
+    };
+    const usage = { input_tokens: inputTokens, output_tokens: 8, total_tokens: inputTokens + 8 };
+    const events = [
+      { type: "response.created", response: { id: "resp_1", status: "in_progress" } },
+      { type: "response.output_item.added", output_index: 0, item: call },
+      { type: "response.output_item.done", output_index: 0, item: call },
+      {
+        type: "response.completed",
+        response: { id: "resp_1", status: "completed", output: [call], usage },
+      },
+    ];
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(events.map(frame).join(""));
+    return;
+  }
   if ("refused" in answer) {
     res.writeHead(answer.refused.status, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: { message: answer.refused.message } }));

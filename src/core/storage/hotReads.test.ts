@@ -299,9 +299,69 @@ it("finds the approved versions under a change in one pass over the project's ve
     const { result, plans } = seekPlans(db, "change_versions", () =>
       tasks.graph.approvedAmong({ id: "totals", repoId: "meter" }, under),
     );
-    expect(result).toEqual([approved]);
+    expect(result).toEqual([{ head: approved }]);
     const versions = plans.flat().filter((step) => step.startsWith("SEARCH v "));
     expect(versions).toEqual([expect.stringMatching(/\(change_id=\?\)$/)]);
+  } finally {
+    db.close();
+  }
+});
+
+// INF-17160: a merge card's redraw also asks for the approved versions a rebase may have replayed
+// under the change, on the main thread of a record that keeps thousands of merged tasks.
+it("finds the project's approved versions through its live tasks and its last closed ones alone", () => {
+  const db = freshDatabase();
+  try {
+    const tasks = new TaskService({ db, strict: true });
+    seedProject(db, {
+      id: "meter",
+      name: "meter",
+      path: scratchDir("infinitary-approved-beside-"),
+    });
+    const versions = {
+      invoices: "1b7e4d20".repeat(5),
+      exports: "4f2a9c1d".repeat(5),
+      totals: "c05d83fa".repeat(5),
+    };
+    const seedApproved = (id: keyof typeof versions, createdAt: number) => {
+      seedTask(tasks, {
+        id,
+        title: `Add the ${id}`,
+        status: "idle",
+        repoId: "meter",
+        branch: `inf/${id}`,
+        worktreeDir: scratchDir(`infinitary-approved-${id}-`),
+        createdAt,
+      });
+      seedDelivery(tasks, id, {
+        headSha: versions[id],
+        mergeAuthorization: mergeApproval("meter", [versions[id]]),
+      });
+    };
+    seedApproved("invoices", 1_000);
+    seedApproved("exports", 1_000);
+    tasks.close("invoices", { status: "done", reason: "merged", actor: "host" });
+    const change = { id: "totals", repoId: "meter", startedAt: null, createdAt: 2_000 };
+    seedApproved("totals", change.createdAt);
+    const { result, plans } = seekPlans(db, "tasks t CROSS JOIN task_permissions", () => [
+      tasks.graph.approvedBeside(change, 256),
+      tasks.graph.approvedBeside(change, 1),
+      tasks.graph.approvedBeside({ ...change, startedAt: Date.now() + 60_000 }, 256),
+    ]);
+    expect(result).toEqual([
+      [{ head: versions.exports }, { head: versions.invoices }],
+      [{ head: versions.exports }],
+      [{ head: versions.exports }],
+    ]);
+    // Each reading asks for the live tasks, then the closed ones, and never walks a whole table.
+    expect(plans).toEqual(
+      [1, 2, 3].flatMap(() =>
+        ["tasks_status (status=?)", "tasks_closed_at (closed_at>?)"].map((index) => [
+          `SEARCH t USING INDEX ${index}`,
+          expect.stringMatching(/^SEARCH p USING INDEX \S+ \(task_id=\?\)$/),
+        ]),
+      ),
+    );
   } finally {
     db.close();
   }

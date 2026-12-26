@@ -56,7 +56,12 @@ A task lane has nowhere else to go, exactly as the first mate's lane has none.
   The first mate's own lane keeps its own retry.
 - A review's current assignment and the pending-requests snapshot are held the same way as the standing directions (`crewDirections.ts`): a turn sends each again only when it changed, or when its conversation never read it, started over or folded (`heldAssignment`, `heldPending`).
   A review assignment that changed after its conversation read it is sent as only what changed since that read (`heldReview`, `docs/review-handoffs.md`).
-- Before a first mate's or crewmate's Pi prompt is sent, its conversation and the prompt are measured against the model's context window, less the smaller of Pi's 16,384 and the session's compaction reserve, with Pi's own estimate (`PiRollingSession.fitsWindow`, `src/core/pi/session.ts`), as a local model's always were (`localInputFits`).
+- Before a first mate's or crewmate's Pi prompt is sent,
+  its conversation and the prompt are measured against the model's context window,
+  less the smaller of Pi's 16,384 and the session's compaction reserve,
+  with Pi's own estimate (`PiRollingSession.fitsWindow`,
+  `src/core/pi/rollingSession.ts`),
+  as a local model's always were (`localInputFits`).
   One that cannot fit is shortened by Pi's compactor first; one that still cannot fit, or whose conversation alone already passes the window, ends the turn as the context limit with no request built (`contextOverflow`), since a summary request would carry the whole conversation.
   When the provider fails the summary request itself, the turn ends with that request's own failure and no context limit, so it takes the same retry or sign-in path as any provider failure; only Pi's refusal to compact (nothing older to fold, or already folded), a summary request the provider refuses as too long (Pi's `isContextOverflow`, or a connection closed as too big, `isMessageTooBig`), a summary request Pi's output clamp trimmed for room that stopped for length (`ObservedRequest.trimmed`), and a summary request that failed once its timeout had passed (`ObservedRequest.timedOut`), whose retry would send the same request again, count as the context limit (`summaryAtLimit`, `src/core/pi/summaryLimit.ts`).
   A prompt that fits is still preceded by a summary when Pi's next summary would no longer have room to be written (`summaryCrowded`, `docs/firstmate-runaway-hardening.md`, "Conversation length"); that summary failing fails nothing, and one failing at the limit, or cut by the first mate's watched request bound, lets that prompt be answered and ends the conversation as the context limit at the next one (`SummaryGuard.early`, `src/core/pi/summaryLimit.ts`).
@@ -189,6 +194,8 @@ Whether such a report is a refusal is the first mate's judgment, and the host ac
 
 One rule for every rolling session, on both backends (the session contract's `takeUndeliveredSteers`, `src/core/session/session.ts`): a steer the session accepted but no turn took in - it landed after Pi's run made its last look at its queue, or no turn of the Claude client acknowledged it - comes back at the turn's end instead of being lost.
 What comes back is not always the newest: a conversation on another computer refuses a steer that arrives before its turn starts there, and takes the later ones.
+A stop that cuts a Pi turn first takes the steers Pi still holds out of its queue (`abort`, `src/core/pi/rollingSession.ts`), as the safe stop does.
+Otherwise Pi reads its queue once more after a running tool returns and writes them into the cut turn, where no request carries them (outside issue #1507).
 
 - **The first mate's lane.**
   `FirstmateSteers.redeliverUndeliveredSteers` parks the captain's words the session gave back on the lane as theirs, and the drain serves them as the next turn.
@@ -481,6 +488,7 @@ Automation uses them (`docs/automation.md`, "Deliveries"): a pause, an edit or a
 The first mate's close as done is another (`docs/task-record.md`, "One close as done"): its `drop_waiting` takes back guidance an idle crewmate no longer needs, first letting go a row a turn was handed and never finished with, since no turn runs to acknowledge it.
 The captain's own take back of their newest message is a third (`docs/task-capture.md`, "Taking back a message"): its words leave the first mate's lane while no turn was handed them, and its undo wake rides `InboxStore.enqueueCaptainOnce`, with the captain's origin and a once-name.
 A crewmate's priority notice is a fourth (`docs/report-sort.md`, "The priority notice"): a later change of its task's priority rewrites the unread notice, and a change back takes it off the lane.
+A review's findings verdict is a fifth (`docs/delivery-rigor.md`): it takes back the handoff of the very version it read, still waiting for the reviewer's turn to end (`Reviews.takeBackRead`).
 
 ## The wake envelope
 
@@ -538,7 +546,174 @@ The inbox row is the envelope `{v, origin, ref, facts, ways?, text?}`: `origin` 
   The first mate applies the bearing directions, then `start_now`, or holds the task on a direction that says when such work starts; the cases where it cannot answer start the task as it is, as for a captain's Start, and a turn that held it starts nothing.
   The inbox row is the saved copy: after a quit the launch's first start or shared tick shows the task Starting again from the row, which is redelivered (`HostOps.restoreSavedStarts`).
 - **Every wake the host composes is typed.**
-  The idle ladder - the nudge (`idle-nudge`, which also rides the stall card's Nudge), the stall wake (`idle-stall`), the wake a captain gate owes (`idle-owed`), and their repeats, and the two reminders of a crewmate's request the first mate left unanswered (`idle-asked`, `docs/report-sort.md`); the one wake per stay when the app's news reaches a started task in the backlog (`backlog-news`, `docs/task-board.md` "A started task in the backlog"); the one wake per stay for a part of begun work with no next move, or for a crewmate's filing nobody judged (`next-move`, `docs/report-sort.md` "The next-move check"); the honest retry's outage wakes (`outage-failed`, `outage-still-down`, `outage-recovered`) and the one wake when a lane is stuck at its provider (`provider-stuck`, "Stuck at its provider" above), the one wake when a lane is held after the app stopped under its turn twice (`crash-held`, "A turn the app stops under twice" above), the cut-off wakes (`provider-cut-off`, `provider-back`) and the job bound (`job-bound`, and `check-back-bound` for a check-back with nothing running); a crewmate's report (`report`, naming its open review when that review's last verdict was findings or blocked), a reviewer's (`review-verdict`, `review-unstated`, `review-orphan`), a failed turn with no guidance to retry (`turn-failed`), a personal workspace commit that failed at a turn's end (`commit-failed`, `docs/personal-panels.md`) and a failed task (`task-failed`); a settle the captain chose (`settled`: refusals, failures and discards, except a healthy held queue wait, while a merge or land that went through wakes only when it frees open work that only a start begins or filed its story's after-merge steps or raised required actions, which it names, and is otherwise its feed line alone) and an answer's close (`answer-closed`); guidance set aside (`guidance-set-aside`); the quiet watchdog (`quiet`, `long-turn`, `steer-unread` for a steer two passes found unread, and `steer-queued` for guidance kept for a quiet turn's next one, `docs/helper.md` "What a quiet turn waits on"); the home's limit on a crewmate request reached twice in a row by one tool (`request-limit`, `docs/helper.md` "The home's limit on a request"); a queued start (`queued-started`, only for work the captain named a model for that started on another model or with none recorded, naming the model that took it, whether its wait ended or, with `asked`, the first mate's tool started it behind its answer - never one the captain pressed Start on; any other start is told by the next context block's crew rows, and `queued-start-failed`, which says when the captain pressed Start and with `asked` when the first mate started it, saying with `open` that the task is still open for `update_task start_now` or a drop, and `asked-start-waits`, for a start the first mate asked for that ended in a wait its tile does not name, such as for a computer out of reach or a sign-in there), starts a spent allowance stopped (`spent-start`, once per computer and level, listing the stopped tasks, in place of each one's `queued-start-failed`, once more with `reset` when the allowance reset, or with `back` when a reading showed it back first, while stopped tasks still wait, saying with `waited` that the captain chose Wait so the first mate starts them, and once per later start with `left` after the captain chose Wait, once with `notOn` for the listed tasks the captain's Run on model did not fit, `docs/routing.md` "A start a spent allowance stops"), a first mate steer whose files were not handed over (`handover-failed`, saying how many of the files reached the task and that the message is kept), a wait that can never end (`dead-gate`), the captain's hold behind other work ending when that work closed (`captain-hold-ended`, once per stop, `docs/task-graph.md` "A hold behind another task"), queued side-effect work whose every wait closed with nothing merged (`nothing-merged`, once per set of waits, `docs/task-graph.md` "A side-effect task"), queued tag-moment side-effect work whose waits merged in more than one project (`tag-projects`, once per set of merges, the same section), a merge card from a computer running an older Infinitary whose steps name no moment (`steps-moment-unsaid`, once per card and steps), the open steps, side-effect tasks and kept steps filed before the update that asks for moments and still waiting on a merge with none (`moments-unsaid`, once, `docs/required-actions.md` "A step's moment"), queued work waiting on an answered plan whose wait no filed part carries (`plan-parts-wait`, once per plan and whether its chain was filed, `docs/task-graph.md` "A wait on a later plan"), a reader's offer row the captain's pick filed (`build-row-filed`, naming the filed task, the offer and choice, and the issue's address the host read open, `docs/agents-reach.md` "A reader's offer rows"), a task answering on a model its routing did not choose (`model-unasked`, once per pair of models, `docs/claude-client.md`), the ask-first wait (`reasoning-wait`), a wait for a system no computer runs (`system-wait`, once per task and required system, `docs/helper.md` "Automatic starts"), a wait for the model the captain named that no computer serves (`named-model-wait`, once per task and model, the same section) and an added computer Automatic leaves out of a project (`computer-left-out`, once per project, computer and reasons, with no task); a main thread freeze the freeze recorder saw while the captain's projects hold Infinitary's own source (`freeze-recorded`, once per installed version, sent when the app first starts on the next one, `docs/freeze-recorder.md`); a card choice (`card-choice`, worded for the first mate or the crewmate by `to`, a crewmate's with `browserGone` when its request card's browser was gone, `docs/task-browser.md`; an effect-free closing choice on a first mate card is captain-origin `[user]` speech, not an operational wake), the captain's answer on a setup card (`project-setup`, plus a follow-up wake if a not-signed-in clone resumes once that host signs in, `docs/fleet.md`), a forge sign-in started from a first-mate card's `open` effect reaching `ok` with no resumed setup (`forge-sign-in`, told once, `docs/forge.md`); a job's exit (`job-exit`, `[fm-op]` or `[job]`), a schedule (`scheduled`) and the welcome (`welcome`); and the host's steers on a crewmate's lane - direct review findings, proof, publishing and re-read handoffs (`review-handoff`, `docs/delivery-rigor.md`), a renewed conversation's reason (`conversation-restart`, once per renewal, served first by `laneTurnText` so it rides the message that brought the crewmate back, `docs/claude-client.md`), a captain's thread reply (`thread-reply`), a timed wait's end, a crewmate's check-back or the first mate's hold (`timed-wait-over`, naming what it waited for, and the job still running only when one runs), the one ask for a check-back while a job runs (`check-back-ask`, once per job), a turn the app stopped part way that no other row carries on (`turn-resumed`, after a quit or for an update of its computer, "A turn a quit or crash cut" above), the check watch's wakes (`checks-settled`, the first failed check and the end, `docs/forge.md`), the captain's return of a task's browser, or the captain's grant of a saved sign-in to it (`browser-returned`, with `saved` for the grant; `docs/task-browser.md`), a page nothing answers at that the captain opened in a task's browser (`page-unanswered`, once per outage, `docs/task-browser.md` "When nothing answers"), room coming free, from a browser's stop or a failed start, for a task whose crewmate's open the computer's browser limit refused (`browser-slot-free`, once per stop or failed start, `docs/task-browser.md` "What a crewmate has"), any guidance whose pictures the message keeps copies of (`attachments-kept`, which wraps it and names the copies), and the captain's guidance while the captain's kept merge approval stands (`kept-merge-guidance`, which wraps it inside any pictures and names the mark that holds the merge, `docs/delivery-rigor.md`).
+  The idle ladder - the nudge (`idle-nudge`,
+  which also rides the stall card's Nudge),
+  the stall wake (`idle-stall`),
+  the wake a captain gate owes (`idle-owed`),
+  and their repeats,
+  and the two reminders of a crewmate's request the first mate left unanswered (`idle-asked`,
+  `docs/report-sort.md`);
+  the one wake per stay when the app's news reaches a started task in the backlog (`backlog-news`,
+  `docs/task-board.md` "A started task in the backlog");
+  the one wake per stay for a part of begun work with no next move,
+  or for a crewmate's filing nobody judged (`next-move`,
+  `docs/report-sort.md` "The next-move check");
+  the honest retry's outage wakes (`outage-failed`,
+  `outage-still-down`,
+  `outage-recovered`) and the one wake when a lane is stuck at its provider (`provider-stuck`,
+  "Stuck at its provider" above),
+  the one wake when a lane is held after the app stopped under its turn twice (`crash-held`,
+  "A turn the app stops under twice" above),
+  the cut-off wakes (`provider-cut-off`,
+  `provider-back`) and the job bound (`job-bound`,
+  and `check-back-bound` for a check-back with nothing running);
+  a crewmate's report (`report`,
+  naming its open review when that review's last verdict was findings or blocked),
+  a reviewer's (`review-verdict`,
+  `review-unstated`,
+  `review-orphan`),
+  a failed turn with no guidance to retry (`turn-failed`),
+  a personal workspace commit that failed at a turn's end (`commit-failed`,
+  `docs/personal-panels.md`) and a failed task (`task-failed`);
+  a settle the captain chose (`settled`:
+  refusals,
+  failures and discards,
+  except a healthy held queue wait,
+  while a merge or land that went through wakes only when it frees open work that only a start begins or filed its story's after-merge steps or raised required actions,
+  which it names,
+  and is otherwise its feed line alone) and an answer's close (`answer-closed`);
+  guidance set aside (`guidance-set-aside`);
+  the quiet watchdog (`quiet`,
+  `long-turn`,
+  `steer-unread` for a steer two passes found unread,
+  and `steer-queued` for guidance kept for a quiet turn's next one,
+  `docs/helper.md` "What a quiet turn waits on");
+  the home's limit on a crewmate request reached twice in a row by one tool (`request-limit`,
+  `docs/helper.md` "The home's limit on a request");
+  a queued start (`queued-started`,
+  only for work the captain named a model for that started on another model or with none recorded,
+  naming the model that took it,
+  whether its wait ended or,
+  with `asked`,
+  the first mate's tool started it behind its answer - never one the captain pressed Start on;
+  any other start is told by the next context block's crew rows,
+  and `queued-start-failed`,
+  which says when the captain pressed Start and with `asked` when the first mate started it,
+  saying with `open` that the task is still open for `update_task start_now` or a drop,
+  and `asked-start-waits`,
+  for a start the first mate asked for that ended in a wait its tile does not name,
+  such as for a computer out of reach or a sign-in there),
+  starts a spent allowance stopped (`spent-start`,
+  once per computer and level,
+  listing the stopped tasks,
+  in place of each one's `queued-start-failed`,
+  once more with `reset` when the allowance reset,
+  or with `back` when a reading showed it back first,
+  while stopped tasks still wait,
+  saying with `waited` that the captain chose Wait so the first mate starts them,
+  and once per later start with `left` after the captain chose Wait,
+  once with `notOn` for the listed tasks the captain's Run on model did not fit,
+  `docs/routing.md` "A start a spent allowance stops"),
+  a first mate steer whose files were not handed over (`handover-failed`,
+  saying how many of the files reached the task and that the message is kept),
+  a wait that can never end (`dead-gate`),
+  the captain's hold behind other work ending when that work closed (`captain-hold-ended`,
+  once per stop,
+  `docs/task-graph.md` "A hold behind another task"),
+  queued side-effect work whose every wait closed with nothing merged (`nothing-merged`,
+  once per set of waits,
+  `docs/task-graph.md` "A side-effect task"),
+  queued tag-moment side-effect work whose waits merged in more than one project (`tag-projects`,
+  once per set of merges,
+  the same section),
+  a merge card from a computer running an older Infinitary whose steps name no moment (`steps-moment-unsaid`,
+  once per card and steps),
+  the open steps,
+  side-effect tasks and kept steps filed before the update that asks for moments and still waiting on a merge with none (`moments-unsaid`,
+  once,
+  `docs/required-actions.md` "A step's moment"),
+  queued work waiting on an answered plan whose wait no filed part carries (`plan-parts-wait`,
+  once per plan and whether its chain was filed,
+  `docs/task-graph.md` "A wait on a later plan"),
+  a reader's offer row the captain's pick filed (`build-row-filed`,
+  naming the filed task,
+  the offer and choice,
+  and the issue's address the host read open,
+  `docs/agents-reach.md` "A reader's offer rows"),
+  a task answering on a model its routing did not choose (`model-unasked`,
+  once per pair of models,
+  `docs/claude-client.md`),
+  the ask-first wait (`reasoning-wait`),
+  a wait for a system no computer runs (`system-wait`,
+  once per task and required system,
+  `docs/helper.md` "Automatic starts"),
+  a wait for the model the captain named that no computer serves (`named-model-wait`,
+  once per task and model,
+  the same section) and an added computer Automatic leaves out of a project (`computer-left-out`,
+  once per project,
+  computer and reasons,
+  with no task);
+  a main thread freeze the freeze recorder saw while the captain's projects hold Infinitary's own source (`freeze-recorded`,
+  once per installed version,
+  sent when the app first starts on the next one,
+  `docs/freeze-recorder.md`);
+  a card choice (`card-choice`,
+  worded for the first mate or the crewmate by `to`,
+  a crewmate's with `browserGone` when its request card's browser was gone,
+  `docs/task-browser.md`;
+  an effect-free closing choice on a first mate card is captain-origin `[user]` speech,
+  not an operational wake),
+  the captain's answer on a setup card (`project-setup`,
+  plus a follow-up wake if a not-signed-in clone resumes once that host signs in,
+  `docs/fleet.md`),
+  a forge sign-in started from a first-mate card's `open` effect reaching `ok` with no resumed setup (`forge-sign-in`,
+  told once,
+  `docs/forge.md`);
+  a job's exit (`job-exit`,
+  `[fm-op]` or `[job]`),
+  a schedule (`scheduled`) and the welcome (`welcome`);
+  and the host's steers on a crewmate's lane - direct review findings,
+  proof,
+  publishing and re-read handoffs (`review-handoff`,
+  `docs/delivery-rigor.md`),
+  a renewed conversation's reason (`conversation-restart`,
+  once per renewal,
+  served first by `laneTurnText` so it rides the message that brought the crewmate back,
+  `docs/claude-client.md`),
+  a captain's thread reply (`thread-reply`),
+  a timed wait's end,
+  a crewmate's check-back or the first mate's hold (`timed-wait-over`,
+  naming what it waited for,
+  the job still running only when one runs,
+  and,
+  for a check-back whose time comes under a captain gate,
+  the card that still waits on the captain;
+  a check-back's goes once per check-back),
+  the one ask for a check-back while a job runs (`check-back-ask`,
+  once per job),
+  a turn the app stopped part way that no other row carries on (`turn-resumed`,
+  after a quit or for an update of its computer,
+  "A turn a quit or crash cut" above),
+  the check watch's wakes (`checks-settled`,
+  the first failed check and the end,
+  `docs/forge.md`),
+  the captain's return of a task's browser,
+  or the captain's grant of a saved sign-in to it (`browser-returned`,
+  with `saved` for the grant;
+  `docs/task-browser.md`),
+  a page nothing answers at that the captain opened in a task's browser (`page-unanswered`,
+  once per outage,
+  `docs/task-browser.md` "When nothing answers"),
+  room coming free,
+  from a browser's stop or a failed start,
+  for a task whose crewmate's open the computer's browser limit refused (`browser-slot-free`,
+  once per stop or failed start,
+  `docs/task-browser.md` "What a crewmate has"),
+  any guidance whose pictures the message keeps copies of (`attachments-kept`,
+  which wraps it and names the copies),
+  and the captain's guidance while the captain's kept merge approval stands (`kept-merge-guidance`,
+  which wraps it inside any pictures and names the mark that holds the merge,
+  `docs/delivery-rigor.md`).
   A computer's heavy-run line with a new choice queues `line-wait`, at most once per line in 30 minutes, including across restarts (`docs/heavy-runs.md`, "Capacity and pressure").
   A row from an older build that could not keep them is `attachments-dropped` and still says so.
   The captain's own turn, live or parked on the first mate's lane, is framed the same way (`captain-turn`: the captain's words under `[user]`, and the pictures' copies it names in `attachments`; a parked copy carries its message's id, `askId`, so the turn that serves it judges that message).
@@ -546,6 +721,9 @@ The inbox row is the envelope `{v, origin, ref, facts, ways?, text?}`: `origin` 
   It goes out once per message (once-name `answer-repair:<askId>`), skips the coalescing window, and is served alone: never batched with another row and never carried on a captain's turn.
   A message the captain took back (`taken-back`, `docs/task-capture.md` "Taking back a message") is told at stage `held` as a steer into the turn that holds it, and at stage `ended` as one row of the captain's origin per message (once-name `taken-back:<askId>`) listing what to undo.
   A crewmate's answer to a request the first mate asked for a captain's message that still waits on it (`requested-response`, `AnswerDeliveryCheck.waitingOn`) is served alone the same way, so the turn that reads it reads only that message, or every message one steer's request was asked for when the steer named several (`docs/task-capture.md` "Waiting for an answer").
+  The answer of a command that outlived its turn (`command-answered`,
+  `docs/firstmate-runaway-hardening.md`,
+  "A command that does not answer") is served alone the same way while a captain's message still waits on it.
   A captain's message sent while such a turn runs is parked for a turn of its own, as during the retry, and parked captain words are served ahead of such an answer, with the answers left out of their batch.
   The seams a wake reaches the first mate's lane by (`FirstmateAgent.notifyOp`, `FirstmateHooks.notifyOp`, the ladder's `notifyOp` and `steer`) take only a typed wake.
 - **What stays prose** is what an agent wrote, never a sentence the host composed: the first mate's steer and a dispatch brief - and the recorded job result the replay hands `deliverJobResult`, the one seam left wide for it.

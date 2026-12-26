@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} 不按批发送改动，所以什么也没做。",
+  "batchesControlStartCut": "项目所在的托管方太久没有回应，所以没有开始新的一批。这些改动仍留在原来的位置等待。",
   "batchesControlStartEmpty": "{project} 现在没有可以放进一批的等待中的改动，所以没有开始新的一批。",
+  "batchesControlStartNone": "等待中的改动都不能放进一批，所以没有开始新的一批。每个改动的任务里写明了原因。",
   "batchesControlStartOpen": "{project} 已经有 {label} 开着，所以没有开始新的一批。它结束后下一批才会开始。",
   "batchesControlStartOpenPaused": "{project} 已经有 {label} 开着，所以没有开始新的一批。新的一批已暂停，下一批会等到你开始或恢复。",
   "batchesControlStopEnded": "那一批在那个版本已经不再开着，所以没有停止任何东西。批量拉取请求面板会显示它现在的样子。",
@@ -178,7 +180,11 @@
   "batchesPanelRerunPassed": "重新运行已通过",
   "batchesPanelResume": "恢复",
   "batchesPanelReviewFix": "查看修正",
+  "batchesPanelStartFailed": "{time} 的“立即开始”没有成功。{reason}",
   "batchesPanelStartNow": "立即开始",
+  "batchesPanelStarting": "正在开始",
+  "batchesPanelStartingHeading": "新的一批正在开始",
+  "batchesPanelStartingLine": "下一批正在开始，请求时间为 {time}。",
   "batchesPanelStateChecking": "自 {time} 起检查中",
   "batchesPanelStateCombining": "正在最新的主分支上重新合成这些改动",
   "batchesPanelStateMergeFailing": {

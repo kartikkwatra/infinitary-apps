@@ -48,10 +48,12 @@ export const PANEL_CHANGES = {
   "private-site-allow": ["consent", "Widens what every task browser may reach"],
   "device-remove": ["destructive", "Removes a computer and the work it holds"],
   "device-rename": true,
+  "device-hours": true,
   "device-ability": [
     "consent",
     "Decides whether another computer may control your first mate or take work",
   ],
+  "device-scheduler": ["consent", "Decides whether heavy runs on a computer wait their turn"],
   "device-update": ["other-computer", "Installs a new version on another computer"],
   "device-sign-in": ["credential", "Signs another computer in to a subscription"],
   "device-address": ["not-a-setting", "A link carries every address; nothing is chosen"],

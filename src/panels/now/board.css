@@ -834,3 +834,115 @@
   outline: none;
   box-shadow: none;
 }
+
+/* Your asks (docs/task-board.md, "Your asks"): each of your messages that
+   started work, its words on two lines, then its tasks as list rows and the
+   fold its done work sits in. */
+.fm-board-asks-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Keeps each ask's done count clear of the list's scrollbar. */
+  padding-inline-end: var(--space-3);
+}
+
+.fm-board-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line-1);
+}
+
+.fm-board-ask:last-child {
+  border-bottom: none;
+}
+
+.fm-board-ask-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.fm-board-ask-when {
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+.fm-board-ask-head > .fm-board-n {
+  margin-inline-start: auto;
+}
+
+.fm-board-ask-words {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-body);
+  color: var(--fg-1);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.fm-board-ask-lines {
+  margin-top: var(--space-1);
+}
+
+/* A task line's release and where its wait line stops, under its status. */
+.fm-board-tile.fm-board-ask-task {
+  padding-inline-end: var(--space-3);
+}
+
+.fm-board-ask-note {
+  grid-column: 2 / -1;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@container board-rows (max-width: 559px) {
+  .fm-board-ask-note {
+    grid-column: 1;
+  }
+}
+
+.fm-board-ask-fold {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  text-align: start;
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.fm-board-ask-fold:hover {
+  background: var(--bg-3);
+}
+
+.fm-board-ask-fold-count {
+  flex-shrink: 0;
+}
+
+.fm-board-ask-fold-keys {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+}
+
+.fm-board-tile[data-board-ask-folded] {
+  opacity: 0.8;
+}

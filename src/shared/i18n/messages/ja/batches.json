@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} は変更を一括プルリクエストで送っていないため、何もしていません。",
+  "batchesControlStartCut": "プロジェクトのホストの応答に時間がかかりすぎたため、一括プルリクエストは始まっていません。変更は待機中の順番のままです。",
   "batchesControlStartEmpty": "{project} には今一括プルリクエストに入れられる待機中の変更がないため、何も始めていません。",
+  "batchesControlStartNone": "待機中の変更はどれも一括プルリクエストに入れられなかったため、始まっていません。理由は各変更のタスクにあります。",
   "batchesControlStartOpen": "{project} ではすでに {label} が開いているため、新しい一括プルリクエストは始めていません。次はそれが終わってから始まります。",
   "batchesControlStartOpenPaused": "{project} ではすでに {label} が開いているため、新しい一括プルリクエストは始めていません。新しい一括プルリクエストは一時停止中なので、次はあなたが開始するか再開するまで待ちます。",
   "batchesControlStopEnded": "その一括プルリクエストはそのバージョンではもう開いていないため、何も停止していません。一括プルリクエストのパネルに現在の状態が表示されます。",
@@ -178,7 +180,11 @@
   "batchesPanelRerunPassed": "再実行で合格",
   "batchesPanelResume": "再開",
   "batchesPanelReviewFix": "修正を確認",
+  "batchesPanelStartFailed": "{time} の「今すぐ開始」はうまくいきませんでした。{reason}",
   "batchesPanelStartNow": "今すぐ開始",
+  "batchesPanelStarting": "開始中",
+  "batchesPanelStartingHeading": "新しい一括プルリクエストを開始中",
+  "batchesPanelStartingLine": "次の一括プルリクエストを開始しています（{time} に依頼）。",
   "batchesPanelStateChecking": "{time} からチェック中",
   "batchesPanelStateCombining": "最新のメインブランチで変更をまとめ直しています",
   "batchesPanelStateMergeFailing": {

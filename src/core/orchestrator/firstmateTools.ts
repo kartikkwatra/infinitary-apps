@@ -6,6 +6,7 @@ import { type CardMutation, TURN_IMAGES_MAX, type TurnImage } from "@shared/card
 import { deviceUpdateCardOfOffer } from "@shared/deviceUpdateNudge";
 import type { HostReplyEmote } from "@shared/emotes";
 import { cardWordsMark, saidMark } from "@shared/i18n/said";
+import { isSettingPress } from "@shared/settingPress";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { loadImages } from "../attachments";
 import { seatTool, seatWords } from "../axi/appToolWords";
@@ -26,6 +27,7 @@ import {
   createCloseCardTool,
   createEmitCardTool,
   type EmittedCard,
+  mutationReceipt,
   type NotedMutation,
   resolveFirstmateCardId,
 } from "../pi/cardTool";
@@ -77,10 +79,11 @@ import { escapeCardText } from "./cardText";
 import type { DecisionCapture } from "./decisionCapture";
 import { refuseStepDone } from "./doneClose";
 import { withoutEmoteMarks } from "./emoteMarks";
+import { lineNamesRefusal, linkLineRelated, linkRelated } from "./firstmateLine";
 import { premiumCanServe } from "./firstmateModelPick";
 import { type FirstmateTaskToolsHost, firstmateTaskTools } from "./firstmateTaskTools";
 import { keepInLine, type LineKeepDirection } from "./lineKeep";
-import { readOpenWork } from "./openWork";
+import { openWorkHost, readOpenWork } from "./openWork";
 import { servedTaskTitle } from "./readerData";
 import { startedReply } from "./replyLine";
 import { writeStartedLine } from "./startedFromCard";
@@ -97,7 +100,7 @@ import { unheardDirectionNotice } from "./unheardDirection";
  */
 
 export type FirstmateToolHost = FirstmateTaskToolsHost & {
-  readonly decisions: DecisionCapture;
+  readonly decisions: Pick<DecisionCapture, "noteCard" | "current">;
   readonly delivery: AnswerDeliveryCheck;
   /**
    * Whether the running turn holds this message's words: its session read
@@ -116,6 +119,8 @@ export type FirstmateToolHost = FirstmateTaskToolsHost & {
   appDispatch(): CoreDispatch | undefined;
   replyEmote(emote: HostReplyEmote): void;
   sessionFile(): string | null;
+  /** Holds each tool to the time one command may keep its turn (`commandWaits.ts`). */
+  bounded<Tool extends BoundTool>(tool: Tool): Tool;
 };
 
 // Inferred, never annotated `BoundTool[]`: the e2e stand-ins type their
@@ -507,13 +512,13 @@ export function buildFirstmateTools(
   const locate =
     host.options.locateProject ??
     (async (name: string) => {
-      const found = locateProject(name, {
+      const located = await locateProject(name, {
         managed: host.options.repos
           .list()
           .map((repo) => ({ id: repo.id, name: repo.name, path: repo.path })),
       });
-      const local = renderLocated(name, found);
-      const remote = forges ? await forges.remoteProjects(name, found.length > 0) : "";
+      const local = renderLocated(name, located);
+      const remote = forges ? await forges.remoteProjects(name, located.found.length > 0) : "";
       return remote ? `${local}\n\n${remote}` : local;
     });
   // The typed reason the last refused card gives, read off the lint: a card
@@ -604,15 +609,33 @@ export function buildFirstmateTools(
     });
     return { mutation, note: answeringOnCommentWords(open) };
   };
+  const withNote = (
+    written: CardMutation | NotedMutation,
+    words: string,
+  ): CardMutation | NotedMutation => {
+    if (!words) return written;
+    return "mutation" in written
+      ? { ...written, note: `${written.note} ${words}` }
+      : { mutation: written, note: words };
+  };
   const emitCard = createEmitCardTool(
     (card) => {
       // A write on someone else's card is a contribution
       // (docs/card-threads.md, "Shared cards"): it keeps that card's
       // author, task and answerer, files nothing and answers its typed result.
+      // The tasks it names in related link to that card's record, as a line's do.
+      const target = supervisor.cards.targetOf({ actor: "firstmate" }, card.id);
+      const others = "card" in target ? target.card : undefined;
+      const names = { relatedTaskIds: card.relatedTaskIds };
+      const refusal = others && lineNamesRefusal(host.options.tasks, others, false, names);
+      if (refusal) throw new Error(refusal);
       const contribution = supervisor.contributeAsFirstmate(card);
       if (contribution) {
         noteTyped(contribution, true);
-        return answeringNoted(contribution, card.answering);
+        const noted = answeringNoted(contribution, card.answering);
+        return others && contribution.effect !== "refused"
+          ? withNote(noted, linkLineRelated(host.options.tasks, others, names))
+          : noted;
       }
       const written: OwnCardWrite = {};
       const cardId = supervisor.addFirstmateCard(
@@ -707,38 +730,49 @@ export function buildFirstmateTools(
       // on its own card as on anyone's, and the card stays as it is
       // (INF-6128). The id resolves as a revision's would: a card on the
       // record by its own id, else its own card under that stable id.
-      onReplyAlone: ({ answering, ...reply }) => {
+      onReplyAlone: ({ taskId, relatedTaskIds, answering, ...reply }) => {
         const target = supervisor.cards.targetOf({ actor: "firstmate" }, reply.cardId);
         const cardId = target.kind === "new" ? resolveFirstmateCardId(reply.cardId) : target.id;
         const others = target.kind !== "new" && target.kind !== "own";
-        if (reply.putsOff !== undefined) {
-          const { putsOff, ...line } = reply;
-          const put = supervisor.cards.threads.putOffFromFirstmate({ ...line, cardId, putsOff });
-          if (put.mutation) noteTyped(put.mutation, others);
-          else host.noteDelivery({ outcome: "refused", tool: "emit_card", reason: "card-refused" });
-          return put.text;
-        }
-        if (reply.settles !== undefined) {
-          const { settles, ...line } = reply;
-          const settled = supervisor.cards.threads.settleFromFirstmate({
-            ...line,
-            cardId,
-            settles,
-          });
-          if (settled.mutation) noteTyped(settled.mutation, others);
-          else host.noteDelivery({ outcome: "refused", tool: "emit_card", reason: "card-refused" });
-          return settled.text;
-        }
-        if (reply.signsOff) {
-          const { signsOff: _signsOff, ...line } = reply;
-          const signed = supervisor.cards.threads.signOffFromFirstmate({ ...line, cardId });
-          if (signed.mutation) noteTyped(signed.mutation, others);
-          else host.noteDelivery({ outcome: "refused", tool: "emit_card", reason: "card-refused" });
-          return signed.text;
-        }
-        const mutation = supervisor.cards.replyAs({ actor: "firstmate" }, { ...reply, cardId });
-        noteTyped(mutation, others);
-        return others ? answeringNoted(mutation, answering) : mutation;
+        // An id naming no card is refused by the thread writer below.
+        const card = supervisor.cards.get(cardId) ?? supervisor.cards.stored(cardId);
+        const names = { taskId, relatedTaskIds, answering, answersMessage: reply.answersMessage };
+        const refusal = card && lineNamesRefusal(host.options.tasks, card, !others, names);
+        if (refusal) throw new Error(refusal);
+        // A plain line's receipt is worded once its delivery is noted, since the receipt names the
+        // typed messages that delivery left open.
+        type Written =
+          | { text: string; mutation?: CardMutation }
+          | { text: undefined; mutation: CardMutation };
+        const write = (): Written => {
+          const { threads } = supervisor.cards;
+          if (reply.putsOff !== undefined) {
+            return threads.putOffFromFirstmate({ ...reply, cardId, putsOff: reply.putsOff });
+          }
+          if (reply.settles !== undefined) {
+            return threads.settleFromFirstmate({ ...reply, cardId, settles: reply.settles });
+          }
+          if (reply.signsOff) {
+            const { signsOff: _signsOff, ...line } = reply;
+            return threads.signOffFromFirstmate({ ...line, cardId });
+          }
+          return {
+            text: undefined,
+            mutation: supervisor.cards.replyAs({ actor: "firstmate" }, { ...reply, cardId }),
+          };
+        };
+        const written = write();
+        if (written.mutation) noteTyped(written.mutation, others);
+        else host.noteDelivery({ outcome: "refused", tool: "emit_card", reason: "card-refused" });
+        const text =
+          written.text === undefined
+            ? mutationReceipt(
+                others ? answeringNoted(written.mutation, answering) : written.mutation,
+              )
+            : written.text;
+        return card && written.mutation?.effect === "reply-only"
+          ? [text, linkLineRelated(host.options.tasks, card, names)].filter(Boolean).join(" ")
+          : text;
       },
     },
   );
@@ -871,23 +905,9 @@ export function buildFirstmateTools(
           },
         )
       : []),
-    // What is still open, read from the app: a fold's recovery (INF-1712).
+    // What is still open, read from the app (INF-1712).
     createOpenWorkTool((input) =>
-      readOpenWork(
-        {
-          tasks: host.options.tasks,
-          ending: supervisor.askEnding,
-          openCards: () => supervisor.cards.snapshot(),
-          storedCard: (id) => supervisor.cards.get(id) ?? supervisor.cards.stored(id),
-          pastCard: (id) => supervisor.cards.past(id),
-          owed: (id) => supervisor.cards.owed(id),
-          place: (id) => supervisor.cards.place(id),
-          thread: (id) => supervisor.cards.thread(id),
-          searchCards: (words, limit, before) => supervisor.cards.search(words, limit, before),
-          served: supervisor.cards.threads,
-        },
-        input,
-      ),
+      readOpenWork(openWorkHost(host.options.tasks, supervisor), input),
     ),
     // Design B: the durable outcome store's query side - what the fleet
     // did while the captain was not looking, on demand, never as a turn.
@@ -1089,10 +1109,12 @@ export function buildFirstmateTools(
       // The setup card is the host's own, written from the checked
       // request: the turn's ask lands on its row, and the card is what
       // the turn did.
-      ...(host.options.proposeProject
+      ...(host.options.proposeProject || host.options.proposeSetting
         ? {
-            propose: async (_action, value) => {
-              const proposed = await host.options.proposeProject?.(value);
+            propose: async (action, value) => {
+              const proposed = isSettingPress(action)
+                ? host.options.proposeSetting?.(action, value)
+                : await host.options.proposeProject?.(value);
               if (!proposed) return "";
               if (proposed.cardId) {
                 const row = host.options.tasks.capture.openCardTaskFor(proposed.cardId);
@@ -1212,7 +1234,10 @@ export function buildFirstmateTools(
     };
   });
   // Outermost, so a refusal pages like any other answer.
-  return pageToolAnswers(served, answerWhole);
+  return pageToolAnswers(
+    served.map((tool) => host.bounded(tool)),
+    answerWhole,
+  );
 }
 
 /**
@@ -1234,7 +1259,7 @@ function recordCardFiling(host: FirstmateToolHost, card: EmittedCard, cardId: st
     ...new Set(refs.flatMap((ref) => host.options.tasks.resolve(ref)?.id ?? [])),
   ].filter((id) => id !== card.taskId);
   const recordId = fileCard(host, card, cardId, named);
-  linkRelated(host, recordId, refs);
+  linkRelated(host.options.tasks, recordId, refs);
 }
 
 function fileCard(
@@ -1318,26 +1343,6 @@ function fileCard(
   });
   host.asks.attach(row.id, "emit_card", true);
   return row.id;
-}
-
-/**
- * The related links a card declares (INF-2714, the captain's "each record
- * shows a related link to my answer"): from the card's record to each task
- * it names, which the line under a card's title and a question's work never
- * read. A repeat is a no-op; a ref that no longer resolves, or the record
- * itself, is skipped.
- */
-function linkRelated(host: FirstmateToolHost, recordId: string, refs: readonly string[]): void {
-  const tasks = host.options.tasks;
-  for (const ref of refs) {
-    const related = tasks.resolve(ref);
-    if (!related || related.id === recordId) continue;
-    try {
-      tasks.graph.link(recordId, related.id, "related", "firstmate");
-    } catch (caught) {
-      console.warn(`[firstmate] could not link ${ref} as related:`, caught);
-    }
-  }
 }
 
 /**

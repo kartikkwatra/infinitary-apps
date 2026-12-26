@@ -33,6 +33,7 @@ import type { RouteResult } from "../routing/router";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { declaredChoice } from "../storage/cardRowEnding";
 import { storyLedgerOf } from "../storage/changeProjection";
+import type { InboxRow } from "../storage/inboxStore";
 import type { MergeRepairAssessment, MergeRepairStep, TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
 import { TaskService } from "../tasks/taskService";
@@ -74,7 +75,7 @@ import { earlierHistory, isCaptainAnswer, reviewHistory } from "./reviewHistory"
 import { type ReviewPick, reviewPick, reviewPickSaid } from "./reviewPick";
 import type { SettleOwners } from "./settleOwners";
 import { decideHeld } from "./spentStarts";
-import type { TypedWake } from "./wakes";
+import { innerFactsOf, type TypedWake } from "./wakes";
 import { withBasisVerdict } from "./workShape";
 
 /** An assessment's verdict, as the close line of the assessment names it. */
@@ -107,6 +108,10 @@ export type ReviewsHost = {
   notifyOp: FirstmateHooks["notifyOp"];
   /** Steer a task as the host, answering no message or card. */
   steer(taskId: string, wake: TypedWake): Promise<unknown>;
+  /** Take back a task's messages no turn was handed (`CrewSteer.takeBack`). */
+  takeBack(taskId: string, ids: readonly number[]): void;
+  /** A task's messages its conversation has not read (`CrewFacts.unheardRows`). */
+  unheardRows(taskId: string): InboxRow[];
   startTask(spec: {
     taskId: string;
     title: string;
@@ -119,6 +124,8 @@ export type ReviewsHost = {
   reviewBuilderOf(record: TaskRecord | undefined): TaskRecord | undefined;
   /** The captain's model for a computer and level a spent allowance stopped, while it holds (`SpentStarts.held`). */
   heldModel(deviceId: string, bucket: Slot): string | undefined;
+  /** The runbook sections for the files the builder's change touches (`CrewBrief.reviewSections`). */
+  reviewSections(builderId: string, changes: readonly string[]): Promise<string[]>;
   /** Whether the decision model's merge question is on now (`changedWorkDecider`); absent, off. */
   mergeQuestionOn?(): boolean;
 };
@@ -305,6 +312,7 @@ export class Reviews {
     );
     const validation = builder.delivery?.liveValidation;
     const repair = await this.repairForReview(builder, headSha);
+    const changeSections = await this.host.reviewSections(builder.id, changedFiles ?? []);
     return {
       ...(repair ? { repair } : {}),
       builderTitle: builder.title,
@@ -319,6 +327,7 @@ export class Reviews {
       builderReport: builder.outcome ?? "The builder has not reported yet.",
       evidenceDir,
       changedFiles,
+      ...(changeSections.length > 0 ? { changeSections } : {}),
       ...(sinceRead ? { sinceRead } : {}),
       ...(changeReading ? { changeReading } : {}),
       ...(lines ? { changeLines: roundLinesOf(lines) } : {}),
@@ -967,6 +976,7 @@ export class Reviews {
       ...(riskNote ? { reviewRiskNote: riskNote } : {}),
       reviewedAt: at,
     };
+    if (verdict === "findings") this.takeBackRead(review, builder);
     const needsFirstmate = this.options.tasks.lastReportEntries(task.id).at(-1)
       ?.declared.needsFirstmate;
     if (needsFirstmate) {
@@ -1189,6 +1199,45 @@ export class Reviews {
   }
 
   /**
+   * A version handed over while the reviewer's turn ran waits for that turn's
+   * end. A findings verdict that read the very version takes the handoff back:
+   * served after it, the report would read as the builder's answer to findings
+   * the builder had not seen. The builder's next report returns as usual. Any
+   * other end of that turn asks the builder for no answer, so it leaves the
+   * handoff to go next.
+   */
+  private takeBackRead(review: TaskRecord, builder: TaskRecord): void {
+    const read = this.lastRead(review, builder);
+    this.host.takeBack(
+      review.id,
+      this.options.inbox
+        .allFor(review.id)
+        .filter(
+          ({ facts }) =>
+            facts?.kind === "review-handoff" &&
+            facts.head === read.head &&
+            facts.at?.revision === read.revision &&
+            facts.at.stateRevision === read.stateRevision,
+        )
+        .map((row) => row.id),
+    );
+  }
+
+  /**
+   * The newest review verdict a builder knows, named by when it was recorded:
+   * none while a verdict's findings still wait for it to read them. Findings
+   * the lane set aside are the first mate's to pass on and wait no longer. A
+   * report answers only the verdict its builder knew when it wrote it.
+   */
+  verdictHeard(builderId: string): number | undefined {
+    const waits = this.host.unheardRows(builderId).some(({ facts }) => {
+      const inner = innerFactsOf(facts);
+      return inner?.kind === "review-handoff" && inner.stage === "fix";
+    });
+    return waits ? undefined : this.options.tasks.get(builderId)?.delivery?.reviewedAt;
+  }
+
+  /**
    * How many review verdicts the change's record holds (`reviewHistory`'s
    * rounds): the round a handoff's record line names, for reading only.
    * Nothing holds, caps or routes by it, and it is not the retired
@@ -1253,12 +1302,14 @@ export class Reviews {
    * card is; and once the captain's merge click came after the verdict,
    * or the builder closed: the
    * captain's answer or click decides, and a reread then would re-review
-   * a version the captain holds.
+   * a version the captain holds. A report whose builder had `heard` no more
+   * than an earlier verdict is `early`: it answers none of these findings.
    */
   answerReturn(
     builder: TaskRecord,
     answer: boolean,
-  ): "due" | "spent" | "held" | "captain" | "backlog" | undefined {
+    heard: number | undefined,
+  ): "due" | "spent" | "early" | "held" | "captain" | "backlog" | undefined {
     const review = this.openReviewOf(builder.id);
     if (!review) return undefined;
     // A change waiting in the backlog returns no version to review until a recorded start (#357).
@@ -1267,6 +1318,7 @@ export class Reviews {
     const once = this.answerOnce(review, builder);
     if (!once) return undefined;
     if (this.captainDecides(review, builder)) return "captain";
+    if (heard !== builder.delivery?.reviewedAt) return "early";
     return this.options.inbox.woken(review.id, once) ? "spent" : "due";
   }
 
@@ -1307,9 +1359,14 @@ export class Reviews {
    * Dec 6 a builder's no-commit answer to a finding waited on a reviewer
    * that never heard it). `spent` says an answer against this verdict
    * already went and nothing changed since; `again` says this version
-   * already went to the reviewer since its verdict.
+   * already went to the reviewer since its verdict. `heard` is the verdict
+   * the builder knew when it wrote the report (`verdictHeard`).
    */
-  async returnToReview(reported: TaskRecord, excerpt: string): Promise<ReviewReturn> {
+  async returnToReview(
+    reported: TaskRecord,
+    excerpt: string,
+    heard: number | undefined,
+  ): Promise<ReviewReturn> {
     if (!this.openReviewOf(reported.id) || !reported.delivery?.reviewedAt) return "none";
     if (reported.status === "active" && reported.backlogSince != null) return "backlog";
     const facts = await this.reviewFacts(reported);
@@ -1368,7 +1425,7 @@ export class Reviews {
       return "none";
     let once = `review-return:${review.id}:${facts.headSha}:${revision}:${state}${answered ? `:${answered.id}` : ""}`;
     if (!answered && unchanged) {
-      const due = this.answerReturn(builder, true);
+      const due = this.answerReturn(builder, true, heard);
       if (due !== "due") return due ?? "none";
       once = this.answerOnce(review, builder) ?? once;
     } else if (this.options.inbox.woken(review.id, once)) {
@@ -1385,6 +1442,7 @@ export class Reviews {
         head: facts.headSha,
         stage: "reread",
         ...(facts.changeLines ? { lines: facts.changeLines } : {}),
+        ...(answered ? {} : { at: { revision, stateRevision: state } }),
         excerpt,
         // The round this read makes: one past the verdicts already recorded.
         round: this.roundsOf(builder) + 1,

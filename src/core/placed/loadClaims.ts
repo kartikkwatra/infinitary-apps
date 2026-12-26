@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 import {
   type LoadDemand,
+  type LoadEnding,
   type LoadRun,
   type LoadSnapshot,
   loadDemandSchema,
   NORMAL_PRIORITY,
 } from "@shared/load";
+import { NOT_THE_TASKS, neverATasks, taskOfProgram } from "./groupOwners";
 import { callerGone, type LoadJobs } from "./loadGroup";
 import type { LoadJournalEntry, LoadLine } from "./loadLine";
 import { round, shown } from "./loadOrder";
@@ -22,6 +24,14 @@ export const MOVING_KEEPS_PLACE =
 /** What a run that leaves for its task's move prints through its wrapper; the crewmate reads it. */
 // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
 export const MOVING_REFUSAL = `This task is moving to another computer, so this run left the line before it started; nothing ran. ${MOVING_KEEPS_PLACE} End this turn; once woken, run the same command with the same processors and memory, and it rejoins at its place on the computer where the task continues.`;
+/** What a run of a closed or closing task prints through its wrapper. */
+// i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+export const CLOSED_REFUSAL =
+  "This task has closed or is closing, so this run left the line before it started; nothing ran, and it keeps no place. Run it again only if the task goes on.";
+// i18n-exempt: a journal line for reading later, never shown in the window
+const MOVING_WHY = "its task is moving to another computer";
+// i18n-exempt: a journal line for reading later, never shown in the window
+const CLOSED_WHY = "its task closed or is closing";
 const MIB = 1024 ** 2;
 /**
  * How long the line keeps a waiting run's repeated claim before answering it
@@ -72,13 +82,19 @@ export type LoadListener = (read: () => LoadSnapshot) => void;
 export type LoadClaimHost = {
   options: Pick<
     ConstructorParameters<typeof LoadLine>[0],
-    "claimHoldMs" | "crewCeiling" | "moving" | "overridden"
+    "claimHoldMs" | "closing" | "crewCeiling" | "moving" | "overridden" | "owners"
   >;
   check: () => void;
   now: () => number;
   wallNow: () => number;
   held: () => Held[];
-  commit: (next: Held[], why?: string) => void;
+  commit: (
+    next: Held[],
+    why?: string,
+    keep?: boolean,
+    ending?: LoadEnding,
+    moving?: ReadonlySet<string>,
+  ) => void;
   journal: (entry: Omit<LoadJournalEntry, "at">) => void;
   admit: () => void;
   watch: () => void;
@@ -97,7 +113,6 @@ export type LoadClaimHost = {
   priorityOf: (taskId: string) => number;
   /** How many waiting runs in line start ahead of `run`. */
   aheadOf: (run: Held) => number;
-  leaveForMoves: () => void;
   listeners: Set<LoadListener>;
   left: Map<string, string>;
   used: Map<string, number>;
@@ -202,7 +217,7 @@ export class LoadClaims {
     if (!Number.isSafeInteger(input.pid) || input.pid <= 0)
       throw new Error("The run has no process identity.");
     // Before the table read, so an unreadable table cannot keep the wrapper waiting.
-    if (!input.parent && this.leavesForMove(taskId, input.pid)) throw this.moveRefusal();
+    if (!input.parent) this.refuseLeaving(taskId, input.pid);
     const rows = await this.host.rowsFor(input.pid);
     this.host.check();
     // A Windows leader's group is set below in the sampler's shared table too,
@@ -210,8 +225,7 @@ export class LoadClaims {
     const row = rows?.find((row) => row.pid === input.pid);
     if (!row) {
       // The move may have been asked during the read; a claim not yet told to start leaves.
-      if (rows === null && !input.parent && this.leavesForMove(taskId, input.pid))
-        throw this.moveRefusal();
+      if (rows === null && !input.parent) this.refuseLeaving(taskId, input.pid);
       // An unavailable table does not prove that a previously verified caller
       // ended. Keep its place, but never hand out a saved admission without a
       // fresh identity check, even if observe() admitted it during this read.
@@ -258,13 +272,21 @@ export class LoadClaims {
       return { answer: this.host.runOf(parent.id), verified: true };
     }
     // Again with the group's birth stamp: the move may have been asked during the read.
-    if (this.leavesForMove(taskId, row.pid, row.started)) throw this.moveRefusal();
+    this.refuseLeaving(taskId, row.pid, row.started);
     // With the scheduler off the line compares nothing, so no declaration is too big for it.
     const most = this.host.scheduled() ? this.host.most() : undefined;
     if (most !== undefined && demand.memoryBytes > most && !this.host.options.overridden?.(taskId))
       throw new Error(
         `This run declares ${Math.ceil(demand.memoryBytes / MIB)} MiB of memory, more than this computer can ever give one run. Declare at most ${Math.floor(most / MIB)} MiB, ${most === this.host.options.crewCeiling?.() ? "the memory ceiling every task's programs share here" : "its installed memory less the margin"}; nothing started.`,
       );
+    const existing = this.host
+      .held()
+      .find((held) => held.pid === row.pid && held.started === row.started);
+    // Before `lead`, which would put another's program in a job a cancel ends. A hold already in
+    // the line is not asked again, since the shell that showed whose it is may have ended.
+    const { owners } = this.host.options;
+    const owned = () => !owners || taskOfProgram(row.pid, rows ?? [], owners) === taskId;
+    if (!existing && (neverATasks(row.pid) || !owned())) throw new Error(NOT_THE_TASKS);
     if (row.group !== row.pid && this.host.jobs()?.lead(row.pid, row.started) === row.started)
       row.group = row.pid;
     if (row.group !== row.pid)
@@ -284,9 +306,6 @@ export class LoadClaims {
       parentRow && !parentRow.exited
         ? { pid: parentRow.pid, started: parentRow.started }
         : undefined;
-    const existing = this.host
-      .held()
-      .find((held) => held.pid === row.pid && held.started === row.started);
     if (existing) {
       if (
         existing.taskId !== taskId ||
@@ -322,6 +341,7 @@ export class LoadClaims {
         state: "waiting",
         ...(caller ? { caller } : {}),
         joined: place?.joined ?? this.host.wallNow(),
+        ...(owners ? { owned: true as const } : {}),
       };
       const others = this.host.held().filter((held) => held.pid !== row.pid);
       // A kept place rejoins ahead of every run that joined after it.
@@ -363,26 +383,55 @@ export class LoadClaims {
     return { answer, verified: true };
   }
 
-  /** Whether the task is moving and this group holds no run its wrapper may have been told to start. */
-  private leavesForMove(taskId: string, pid: number, started?: string): boolean {
-    return (
-      this.host.options.moving?.().has(taskId) === true &&
-      !this.host
-        .held()
-        .some(
-          (held) =>
-            held.taskId === taskId &&
-            held.pid === pid &&
-            (started === undefined || held.started === started) &&
-            this.host.granted.has(held.id),
-        )
-    );
+  /**
+   * Refuses a moving, closing or closed task's claim, unless this group holds
+   * a run its wrapper may have been told to start. The crewmate reads the words
+   * through the wrapper: its move waits for this command to end.
+   */
+  private refuseLeaving(taskId: string, pid: number, started?: string): void {
+    const { moving, closing } = this.host.options;
+    const words = moving?.().has(taskId)
+      ? MOVING_REFUSAL
+      : closing?.().has(taskId)
+        ? CLOSED_REFUSAL
+        : undefined;
+    if (words === undefined) return;
+    const granted = this.host
+      .held()
+      .some(
+        (held) =>
+          held.taskId === taskId &&
+          held.pid === pid &&
+          (started === undefined || held.started === started) &&
+          this.host.granted.has(held.id),
+      );
+    if (granted) return;
+    this.leaveForStays();
+    throw new Error(words);
   }
 
-  private moveRefusal(): Error {
-    this.host.leaveForMoves();
-    // The crewmate reads this through the wrapper: its move waits for this command to end.
-    return new Error(MOVING_REFUSAL);
+  /** Takes every moving or closing task's runs that no wrapper was told to start out of the line. */
+  leaveForStays(): void {
+    const { closing, moving } = this.host.options;
+    const waiting = (tasks: Pick<ReadonlySet<string>, "has">) =>
+      this.host.held().filter((held) => !this.host.granted.has(held.id) && tasks.has(held.taskId));
+    const stay = (left: Held[]) => this.host.held().filter((held) => !left.includes(held));
+    const closes = closing?.();
+    const closed = closes ? waiting(closes) : [];
+    if (closed.length) this.host.commit(stay(closed), CLOSED_WHY, false);
+    const moves = moving?.();
+    if (!moves?.size) return;
+    const leaving = waiting(moves);
+    // Only a waiting run keeps its place: an admission no wrapper collected
+    // was never started, and leaves as any other uncollected admission does.
+    if (leaving.length)
+      this.host.commit(
+        stay(leaving),
+        MOVING_WHY,
+        false,
+        undefined,
+        new Set(leaving.filter((held) => held.state === "waiting").map((held) => held.id)),
+      );
   }
 
   /** A waiting run's answer, with the empty computer's room when its ask is over half of it. */

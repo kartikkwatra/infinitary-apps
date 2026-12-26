@@ -28,6 +28,7 @@ import {
   screen,
   type WebContents,
 } from "electron";
+import { callShare } from "./callsShared";
 import {
   CardOverlayController,
   cardOverlayFile,
@@ -42,6 +43,7 @@ import {
 } from "./keyboard";
 import { onNoticedCard } from "./notifiedCard";
 import { DraftRelay } from "./overlayDraft";
+import { pageLeft } from "./pageLeft";
 import { assertSecurityBaseline, REQUIRED_WEB_PREFERENCES } from "./security/baseline";
 import { lockdownNavigation } from "./security/navigation";
 import type { RendererSourceOptions } from "./security/rendererSource";
@@ -179,6 +181,7 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
       behindWindow = null;
     };
     const panel: OverlayPanel = {
+      page: win.webContents,
       summoned: () => {
         if (win.isDestroyed()) return;
         if (windows) behindWindow = frontWindow();
@@ -264,6 +267,9 @@ export function startCardOverlay(options: CardOverlayWindowOptions): CardOverlay
       cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
       now: () => performance.now(),
       ...(options.mark ? { mark: options.mark } : {}),
+      left: pageLeft,
+      // The page holding the call mutes it, whichever page that is.
+      mute: () => callShare.ask(null, { kind: "mute" }),
     },
     cardOverlayFile(options.file),
   );

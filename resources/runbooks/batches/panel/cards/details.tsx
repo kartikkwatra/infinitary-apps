@@ -23,6 +23,7 @@ import {
   nextTone,
   practiceSummary,
   showsAny,
+  startFailedLine,
   stateFull,
   taskName,
   toneOf,
@@ -306,6 +307,14 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
             </div>
             );
           })()}
+          {(repo.starting !== undefined || repo.startFailed) && (
+            <div className="fm-batches-details-group" data-batches-details-start="">
+              {repo.starting !== undefined && (
+                <p>{m.batchesPanelStartingLine({ time: clock(repo.starting) })}</p>
+              )}
+              {repo.startFailed && <p>{startFailedLine(repo.startFailed)}</p>}
+            </div>
+          )}
           {repo.paused != null && (
             <div className="fm-batches-details-group" data-batches-details-paused="">
               <h3>

@@ -41,6 +41,7 @@
   "refuseShowABrowserPageYouControlFirst": "請先顯示你正在控制的瀏覽器頁面",
   "refuseShowABrowserWithControlAvailableFirst": "請先顯示可以控制的瀏覽器",
   "refuseShowACardBesideABrowserPageFirst": "請先在瀏覽器頁面旁顯示一張卡片",
+  "refuseShowACardWithAModelMenu": "請先顯示計畫卡片的評審或合併卡片的仔細審查",
   "refuseShowAStartedTaskThatCanMove": "請先顯示一項已開始且可移到另一台電腦的任務",
   "refuseShowAStartedTaskThatCanSwitchModel": "請先顯示一項已開始且可以切換模型的任務資訊",
   "refuseShowAStartedTasksRecordFirst": "請先顯示一項已開始任務的紀錄",

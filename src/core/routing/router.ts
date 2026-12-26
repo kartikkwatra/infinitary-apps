@@ -390,11 +390,15 @@ export class Router {
     prompt: string,
     shape: WorkShape,
     options: PreparedRouteOptions,
-  ): { usual: RoutePreview; models: { ref: PiModelRef; slots: Slot[]; miss?: string }[] } {
+  ): {
+    usual: RoutePreview;
+    models: { ref: PiModelRef; slots: Slot[]; miss?: string; missKind?: PreferenceMissKind }[];
+  } {
     const { input } = this.inputFor(prompt, shape, options);
     const models = placedModels(input).map(({ ref, slots }) => {
       const miss = preferenceMiss(input, ref);
-      return { ref, slots, ...(miss ? { miss } : {}) };
+      const missKind = miss ? preferenceMissKind(input, ref) : undefined;
+      return { ref, slots, ...(miss ? { miss } : {}), ...(missKind ? { missKind } : {}) };
     });
     return { usual: this.evaluate(prompt, shape, options), models };
   }

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { batchRecordSchema } from "./batches";
+import { batchAsksSchema, batchRecordSchema } from "./batches";
 import { contributionDestinationSchema, contributionRouteSchema } from "./contributions";
 import { contributorDisclosureSchema } from "./contributorDisclosure";
 import { costLimitSchema } from "./costLimit";
@@ -554,6 +554,11 @@ export const repoViewSchema = z.object({
    * while there is either (docs/forge.md, "Batches of your own").
    */
   batch: batchRecordSchema.optional(),
+  /**
+   * Batch controls saved until a turn at the project's batches carries them out, and the last
+   * start that failed (docs/forge.md, "Batch controls").
+   */
+  batchAsks: batchAsksSchema.optional(),
   /**
    * The record that the project runs no pull request checks, while it has
    * one; absent, its changes' checks hold their merge (docs/forge.md, "A

@@ -120,6 +120,7 @@ export function startHomeCrew({
   vault,
   classifier,
   workspace,
+  gitCreated,
   repos,
   crewRecords,
   taskTime,
@@ -202,6 +203,7 @@ export function startHomeCrew({
   vault: AccountVault;
   classifier: DecisionKindClassifier;
   workspace: WorkspaceService;
+  gitCreated: CrewSupervisorOptions["gitCreated"];
   repos: RepoRegistry;
   crewRecords: Pick<ReturnType<typeof startHomeCrewRecords>, "timeline" | "crewTranscripts">;
   taskTime: ReturnType<typeof startHomeTaskProtocol>["taskReads"]["taskTime"];
@@ -214,7 +216,7 @@ export function startHomeCrew({
   auth: Pick<PiAuthService, "accountless">;
   /** Every computer's account selector (`HomeRouting.selectors`). */
   selectors: HomeRouting["selectors"];
-  recordReader: Pick<RecordReader, "tasks" | "windowUsage" | "cards">;
+  recordReader: Pick<RecordReader, "tasks" | "windowUsage" | "cards" | "mergeQuestion">;
   noteCutOff: HomeQuota["noteCutOff"];
   costLimitStore: CostLimitStore;
   recordUsage: HomeUsage["recordUsage"];
@@ -335,10 +337,15 @@ export function startHomeCrew({
           record,
           crewRecords.crewTranscripts.captainSent(
             record,
-            tasks.eventsOfKinds(record.id, TRANSCRIPT_EVENT_KINDS),
+            {
+              marks: tasks.transcriptMarks(record.id),
+              events: () => tasks.eventsOfKinds(record.id, TRANSCRIPT_EVENT_KINDS),
+            },
             false,
           ),
         ),
+      ...(host.recordProcess ? { rowsAhead: (input) => recordReader.mergeQuestion(input) } : {}),
+      wordsAhead: (record) => crewRecords.crewTranscripts.readAhead(record.id),
       directions: (repo) => knowledge.directions.applying(repo),
       onUnreadable: (direction) =>
         broadcastEvent({
@@ -362,6 +369,7 @@ export function startHomeCrew({
       models: decisions,
       directions: (repo) => knowledge.directions.applying(repo).map((row) => row.text),
       computers: () => automaticPlacement.hoursComputers(),
+      hoursOf: (computerId) => automaticPlacement.hoursOf(computerId),
     },
     // A program's script runs in a process of its own; its ask() is one typed read.
     ...(host.programProcess ? { programProcess: host.programProcess } : {}),
@@ -414,6 +422,7 @@ export function startHomeCrew({
     },
     classifier,
     workspace,
+    gitCreated,
     repos,
     tasks,
     taskTimeline: crewRecords.timeline,
@@ -579,7 +588,7 @@ export function startHomeCrew({
     stackDisposition: batches.stackDisposition.bind(batches),
     batchStanding: batches.standing.bind(batches),
     readRunBatch: (taskId, run) => runBatchFacts({ tasks, repos, batches, forgeFor }, taskId, run),
-    killJobs: (taskId) => jobs.killForOwner(taskId),
+    killJobs: (taskId, also) => jobs.killForOwner(taskId, also),
     purgedFolders,
     leftovers: leftoverPrograms,
     step,

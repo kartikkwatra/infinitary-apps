@@ -2,7 +2,13 @@ package com.getinfinitary.app.journeys
 
 import android.graphics.Rect
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.core.view.children
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -29,7 +35,8 @@ import kotlin.math.abs
  * on Hide; its taps open the seeded task's record and start a message; the self-deciding panel opens the tab only once it
  * says it shows, and its frame reaches neither the message bridge, the network, the parent page's origin nor a socket;
  * the runbook and Automation panels draw with Tasks and Activity left out; the desk's unasked change writes
- * nothing and its tap queues the task naming the panel; Batches' Pause and Resume change the computer's record.
+ * nothing and its tap queues the task naming the panel; Batches' Pause and Resume change the computer's record; a panel whose page's process ended twice on another tab and twice while the app was
+ * away draws again each time with no Retry, and one whose page ends twice in view offers Retry, which draws it.
  *
  * Where Android departs from the iPhone (docs/android.md, "Panels"): a tablet opens in the wide layout and stays there,
  * so on it every step reads the sidebar's Panels choice (`tabRes`), where the iPad turns to its side for two sidebar
@@ -96,6 +103,7 @@ class PanelsTabJourney : TalkJourney() {
         tap(header("phone-tally"))
         requireWordsOnPage("Tally 42", "Opened again, the panel draws", 60_000)
         requireWordsOnPage("Sound allowed", "The pressed panel's page after the relaunch starts sound with no tap in it", 20_000)
+        verifyPanelPageEnds()
         verifyPanelCards()
         verifyPanelDraftAndSettings()
         pressCtrl(KeyEvent.KEYCODE_4)
@@ -170,6 +178,69 @@ class PanelsTabJourney : TalkJourney() {
         home("panel-automation-off")
         requireThat(waitForGone(panelsTabSelector(), 30_000), "The tab leaves once no rule is saved")
         verifyPanelPresses()
+    }
+
+    /**
+     * "On my phone - why all these?": every panel offered Retry once its page's process had ended twice out of sight. Ends
+     * the process Android draws the app's pages in, as Android does under memory pressure (docs/android.md, "Panels").
+     */
+    private fun verifyPanelPageEnds() {
+        repeat(2) { time ->
+            val page = panelPage()
+            pressCtrl(KeyEvent.KEYCODE_2)
+            requireSoon("Ctrl+2 leaves Panels") { !selected(panelsTabSelector()) }
+            endProcess(page)
+            pressCtrl(KeyEvent.KEYCODE_4)
+            requireDrawnAgain(page, "Ended on another tab, time ${time + 1}")
+        }
+        repeat(2) { time ->
+            val page = panelPage()
+            device.pressHome()
+            waitForStop()
+            endProcess(page)
+            bringBack()
+            requireDrawnAgain(page, "Ended while the app was away, time ${time + 1}")
+        }
+        picture("panels-ended-out-of-sight")
+
+        val first = panelPage()
+        endProcess(first)
+        requireDrawnAgain(first, "Ended in view once")
+        endProcess(panelPage())
+        requireVisible(By.res("panel-unresponsive-phone-tally"), "Retry, once the page ended twice in view", 20_000)
+        picture("panels-page-stopped-twice")
+        tap(By.text("Retry"))
+        requireWordsOnPage("Tally 42", "Retry draws the panel", 60_000)
+    }
+
+    /** The panel's page as its window draws it. */
+    private fun panelPage(): WebView {
+        var found: WebView? = null
+        requireSoon("The window draws no panel page") {
+            instrumentation.runOnMainSync {
+                val window = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.window
+                found = window?.let { pageIn(it.decorView) }
+            }
+            found != null
+        }
+        return found!!
+    }
+
+    private fun pageIn(view: View): WebView? {
+        if (view is WebView) return view.takeIf { it.isShown }
+        return (view as? ViewGroup)?.children?.firstNotNullOfOrNull(::pageIn)
+    }
+
+    private fun endProcess(page: WebView) {
+        var ended = false
+        instrumentation.runOnMainSync { ended = page.webViewRenderProcess?.terminate() == true }
+        requireThat(ended, "The page's process could not be ended")
+    }
+
+    /** The panel's drawing is back on a new page, with no Retry in its place. */
+    private fun requireDrawnAgain(old: WebView, why: String) {
+        requireSoon("$why: the panel never drew afresh", 60_000) { panelPage() !== old && pageAt("Tally 42") != null }
+        requireThat(!exists(By.res("panel-unresponsive-phone-tally")), "$why: the panel offers Retry")
     }
 
     /**

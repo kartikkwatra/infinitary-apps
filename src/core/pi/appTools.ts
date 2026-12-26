@@ -354,6 +354,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
       ...actionActors(line),
       allowedNow:
         line.proposes === true ||
+        (line.proposes === "when-asked" && delegate.actor().wake !== "other") ||
         isProjectChange(name) ||
         !actionRefusal(line, { ...delegate.actor(), evidence: "permission preview" }),
       valueSchema: line.value.toJSONSchema(),
@@ -370,7 +371,7 @@ export function createAppTools(delegate: AppToolsDelegate) {
       name: "app_state",
       label: "App actions",
       description:
-        "App actions. Bare: each area's action names; area answers them in full: schemas, current values, who may act (captainAllowed, firstmateAllowed); action answers one's schema, current value and who may act; asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake. area reads lists reads, a runbook's crew part among them, which your runbook text leaves out.",
+        "App actions. Bare: each area's action names; area answers them in full: schemas, current values, who may act (captainAllowed, firstmateAllowed); action answers one's schema, current value and who may act; asked: the captain asked in any form, own-words: their typed words, judgment: your own reason, each at any wake. area reads lists reads, among them a runbook's crew part your text leaves out.",
       parameters: Type.Object({
         area: Type.Optional(
           stringEnum([
@@ -479,9 +480,11 @@ export function createAppTools(delegate: AppToolsDelegate) {
         try {
           const action = params.action as ActionName;
           if (!ACTION_NAMES.includes(action)) return { text: "No such app action." };
-          // A proposal changes nothing, so any wake may make one: only the
-          // captain's click on the host's card runs the change.
-          if (ACTIONS[action].proposes)
+          // A proposal changes nothing: only the captain's click on the host's
+          // card runs the change. One that asks consent to a setting still
+          // waits for the captain's ask (`when-asked`).
+          const { proposes } = ACTIONS[action];
+          if (proposes === true || (proposes && delegate.actor().wake !== "other"))
             return {
               text: delegate.propose
                 ? await delegate.propose(action, params.value)

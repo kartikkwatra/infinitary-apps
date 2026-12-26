@@ -154,6 +154,7 @@ describe("a merge under the captain's kept approval stops, sending nothing", () 
     ).toEqual({
       ok: false,
       text: "Cannot merge yet: the captain's newer words wait for the crewmate's declaration.",
+      plainSaid: { m: "settleHoldGuidance" },
       stop: "guidance",
     });
     expect(putIns()).toEqual([]);
@@ -214,6 +215,7 @@ describe("a merge request whose answer never came is read back before anything i
       ok: false,
       text: "Cannot merge: #23 was closed without merging.",
       plain: "its pull request was closed without merging",
+      plainSaid: { m: "settleHoldPullClosed" },
       stop: "closed",
     });
     expect(putIns()).toHaveLength(1);

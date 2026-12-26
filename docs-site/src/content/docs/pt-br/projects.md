@@ -17,9 +17,9 @@ Você pode adicionar um projeto de dois jeitos.
   Quando o seu pedido nomeia um trabalho a fazer, o cartão de configuração começa com esse trabalho, recolhe as configurações sugeridas em uma linha e começa quando você pressiona **Iniciar**.
   Quando ainda não há trabalho para iniciar, o cartão diz qual é o projeto e os ajustes dele, e nada é adicionado até você pressionar **Adicionar projeto**.
 - **Adicione você mesmo.**
-  Abra **Ajustes → Projetos** e use a linha **Adicionar projeto** no pé da lista.
+  Abra **Ajustes → Projetos** e pressione **Adicionar projeto** no pé da lista.
 
-A linha **Adicionar projeto** tem quatro botões:
+**Adicionar projeto** abre uma linha com quatro botões:
 
 1. **Pasta neste computador** adiciona uma pasta que você já tem no computador onde seu imediato mora.
    Em um computador que controla seu imediato, ela nomeia esse computador, como **Pasta em Mac mini**, e recebe o caminho da pasta lá.
@@ -86,7 +86,7 @@ Isso não altera seu login nem os commits anteriores.
 ## Vários repositórios em um projeto {#several-repositories-in-one-project}
 
 Um projeto começa com um repositório e pode ter mais.
-A página dele os lista em **Repositórios**, com uma aba para cada um.
+A página dele tem uma aba para cada um e depois **Projeto inteiro** para o que eles compartilham.
 
 Você pode adicionar um repositório a um projeto de dois jeitos.
 

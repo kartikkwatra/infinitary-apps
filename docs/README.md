@@ -63,6 +63,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `routing.md`: how a crewmate's model is chosen.
 - `kind-classifier.md`: the kind classifier behind model levels.
 - `decision-models.md`: the models that make the first mate's decisions.
+- `merge-model-study.md`: the offline merge model comparison, training recipe and results page.
 - `live-voice.md`: a call with the first mate: the live voice models, the bridge to the first mate's turn, the card in front and the call's audio.
 - `task-tags-eval.md`: the tagging question and the eval that scores it.
 - `sequences.md`: how the first mate works an ask through opinionated steps without a workflow engine.
@@ -83,7 +84,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `leftover-programs.md`: programs a task leaves running, registered stops and ending them at a task's close.
 - `fseventsd.md`: Mac file change service readings, consent to restart, the opt-in automatic restart and session recovery.
 - `heavy-runs.md`: declared heavy runs and the load line on the computer that runs them.
-- `macos-privacy.md`: macOS's question about other apps' data and the privacy watch.
+- `macos-privacy.md`: macOS's question about other apps' data, the privacy watch, and stopping a crewmate's program that opens the microphone.
 
 ## Tasks and cards
 
@@ -158,7 +159,14 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 - `fleet.md`: how projects are set up, configured and removed, and how delivery and autonomy are enforced.
 - `forge.md`: where a project lives, pull requests, saved change stories, batches and verification requests.
 - `public-ci.md`: public CI admission and release credential boundaries.
-- `outside-intake.md`: the daily intake rounds that answer outside issues and pull requests, the method each round's list, reader, proposer and picks task follow, how a large wave is paced, and how an accepted pull request's review starts.
+- `outside-intake.md`:
+  the daily intake rounds that answer outside issues and pull requests,
+  the method each round's list,
+  reader,
+  proposer and picks task follow,
+  what GitHub's own side answers and hands over,
+  how a large wave is paced,
+  and how an accepted pull request's review starts.
 
 ## Tests, checks and releases
 

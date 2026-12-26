@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AppDataWatch,
   PRIVACY_WORDS,
   type PrivacyLogRun,
   type ProcessReader,
   readPrivacyLogLine,
+  sharedPrivacyLog,
   taskOfProcess,
 } from "./appDataWatch";
 
@@ -78,8 +79,20 @@ function watch(found: string | null = "task-1", self = APP) {
 describe("reading macOS's privacy log", () => {
   it("reads the service, the processes and the answer of a real request", () => {
     expect(APP_DATA.map(readPrivacyLogLine)).toEqual([
-      { kind: "context", request: "4855.321", service: "kTCCServiceSystemPolicyAppData" },
-      { kind: "attribution", request: "4855.321", responsible: APP, accessing: CREWMATE },
+      {
+        kind: "context",
+        request: "4855.321",
+        service: "kTCCServiceSystemPolicyAppData",
+        preflight: false,
+      },
+      {
+        kind: "attribution",
+        request: "4855.321",
+        responsible: APP,
+        startedBy: "/Applications/Infinitary.app/Contents/MacOS/Infinitary",
+        accessing: CREWMATE,
+        program: "/Users/captain/.local/share/claude/versions/2.1.309",
+      },
       // The subject line names no process and no answer.
       undefined,
       { kind: "result", request: "4855.321", answer: "allowed" },
@@ -199,6 +212,80 @@ describe("the privacy watch", () => {
       PRIVACY_WORDS.waiting,
       PRIVACY_WORDS.answered.allowed,
     ]);
+  });
+});
+
+// INF-17679: "stops it at once" holds only while a reader runs, so one that
+// ends is begun again for every watch that listens.
+describe("one log reader for every watch", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function reader() {
+    const runs: Parameters<PrivacyLogRun>[0][] = [];
+    let stops = 0;
+    const log = sharedPrivacyLog((heard) => {
+      runs.push(heard);
+      return { stop: () => (stops += 1) };
+    });
+    const heard: string[] = [];
+    const listen = (name: string) =>
+      log({
+        line: (text) => heard.push(`${name} ${text}`),
+        ended: () => heard.push(`${name} ended`),
+      });
+    return { runs, heard, listen, stops: () => stops };
+  }
+
+  it("begins again five seconds after it ends, and both watches hear the new one", () => {
+    const { runs, heard, listen } = reader();
+    listen("app data");
+    listen("microphone");
+    expect(runs).toHaveLength(1);
+    runs[0]?.ended();
+    vi.advanceTimersByTime(4_999);
+    expect(runs).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(runs).toHaveLength(2);
+    runs[1]?.line("a request");
+    expect(heard).toEqual([
+      "app data ended",
+      "microphone ended",
+      "app data a request",
+      "microphone a request",
+    ]);
+  });
+
+  it("waits twice as long each time where the account may not read the log, up to five minutes", () => {
+    const { runs, listen } = reader();
+    listen("microphone");
+    for (const seconds of [5, 10, 20, 40, 80, 160, 300, 300]) {
+      const before = runs.length;
+      runs.at(-1)?.ended();
+      vi.advanceTimersByTime(seconds * 1_000 - 1);
+      expect(runs).toHaveLength(before);
+      vi.advanceTimersByTime(1);
+      expect(runs).toHaveLength(before + 1);
+    }
+  });
+
+  it("stops with its last watch, also while it waits to begin again", () => {
+    const { runs, listen, stops } = reader();
+    const first = listen("app data");
+    const second = listen("microphone");
+    first.stop();
+    expect(stops()).toBe(0);
+    second.stop();
+    expect(stops()).toBe(1);
+    const third = listen("microphone");
+    runs.at(-1)?.ended();
+    third.stop();
+    vi.advanceTimersByTime(600_000);
+    expect(runs).toHaveLength(2);
   });
 });
 

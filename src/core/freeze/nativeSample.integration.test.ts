@@ -69,12 +69,11 @@ describe.runIf(process.platform === "darwin")("a real stall's native sample", ()
     expectWaitOnProgram(native);
   }, 90_000);
 
-  // INF-17252: the longest waits with no call path came while the watchdog was
-  // stuck too, one of them in its own write of the record. A pipe nobody reads
-  // holds that write here until the sampler has come and gone. The write then
-  // moves the pipe onto the record, so the program waits for the next one to
-  // replace it.
-  it("names the wait even while the watchdog is stuck writing the record", async () => {
+  // INF-17252: one of the longest waits with no call path came while a write
+  // of the record was stuck too. A pipe nobody reads holds that write here
+  // until the sampler has come and gone. The write then moves the pipe onto
+  // the record, so the program waits for the next one to replace it.
+  it("names the wait even while the record's write is stuck", async () => {
     const recordPath = join(scratchDir("infinitary-freeze-stuck-"), "freezes.jsonl");
     const pipe = `${recordPath}.next`;
     execFileSync("/usr/bin/mkfifo", [pipe], { env: hostEnv() });

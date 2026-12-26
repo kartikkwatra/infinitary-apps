@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { isAuthFailureMessage } from "@shared/authFailure";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
 import { saidLine } from "@shared/i18n/said";
 import { FIRSTMATE_SESSION_ID } from "@shared/observe";
-import { isRunawayProviderError } from "@shared/plainProblem";
+import { commandWaitedOn, isRunawayProviderError } from "@shared/plainProblem";
 import { backendForProvider, catalogEntry } from "@shared/providers";
 import { clockTime, type QuotaSnapshotView } from "@shared/quota";
 import { type SeatToolHeard, seatServing } from "../axi/seatCommands";
@@ -58,6 +59,7 @@ import {
   seatSessionSpec,
 } from "./seat";
 import { digestFor, seatBackendOf, seatIdentity } from "./seatDigest";
+import { SeatSummaryPoint } from "./seatSummaryPoint";
 
 /**
  * Consecutive flagship runaways (max_time_limit / token-generation /
@@ -79,7 +81,8 @@ export function formatFlagshipError(
 ): string {
   const trimmed = error.trim();
   if (!trimmed) return "unknown error";
-  if (!model) return trimmed;
+  // The app's own slowness: naming the model would blame it.
+  if (!model || commandWaitedOn(trimmed) !== undefined) return trimmed;
   const name = catalogEntry(model.provider)?.name ?? model.provider;
   const prefix = `${name} ${model.id}: `;
   if (trimmed.startsWith(prefix)) return trimmed;
@@ -114,6 +117,8 @@ type FirstmateSeatHost = {
     commands: boolean,
   ): ReturnType<typeof buildFirstmateTools>;
   sequences(): ServedSequences;
+  /** The app command the running turn waits on, for the line its time limit cuts it with. */
+  waitingOn(): string | undefined;
   /** What the conversation read is no longer vouched for: the next input is complete. */
   contextChanged(): void;
   /**
@@ -142,6 +147,8 @@ export class FirstmateSeat {
   /** After RUNAWAY_REFUSE_AFTER, idle turns wait for Retry rather than hang. */
   runawayRefused = false;
   private readonly seats: SessionFactories;
+  /** Where this conversation summarizes. */
+  readonly summaryPoint: SeatSummaryPoint;
   /** The tool surface fingerprint of the bound session (R2 contract stamp). */
   toolsSha: string | null = null;
   /** The bound backend's served prompt sha (R2 contract stamp); it differs on Claude. */
@@ -189,6 +196,7 @@ export class FirstmateSeat {
     private readonly host: FirstmateSeatHost,
   ) {
     this.localSeat = options.localOrchestrator;
+    this.summaryPoint = new SeatSummaryPoint(options.settings);
     this.seats = options.seats ?? {
       pi: createPiSessionFactory({ agentDir: options.paths.piAgentDir }),
     };
@@ -294,6 +302,7 @@ export class FirstmateSeat {
     this.options.settings.setFirstmateAntigravitySession(null);
     // The turns the digest carries across belong to the sessions just forgotten.
     this.options.settings.setFirstmateSeatDigest([]);
+    this.options.settings.setFirstmateReload(null);
     // The Claude seat copies its transcript as the client exits. Wait for that
     // last write, then remove every Firstmate transcript directory. The
     // supervision session retired with S7c; a leftover transcripts dir still goes.
@@ -440,7 +449,12 @@ export class FirstmateSeat {
           : {}),
         instructions: { text: sequences.text, sha: sequences.sha },
         ...(resume ? { resume } : {}),
-        summaryPoint: () => this.options.settings.getSummaryPoint(),
+        summaryRule: (automatic) => this.summaryPoint.rule(automatic),
+        onRequestTokens: (tokens) => {
+          if (writer !== undefined && writer === this.session)
+            this.summaryPoint.requestHeld(tokens);
+        },
+        waitingOn: () => this.host.waitingOn(),
       }),
     );
     if (this.disposed) {
@@ -451,7 +465,12 @@ export class FirstmateSeat {
     // keeps that view; a new id (a fresh start, a move, a context recovery,
     // a client with no transcript) reads the whole context again, and a
     // renewal below resets it too.
-    this.host.sessionOpened(seatIdentity(binding.backend, session.sessionId));
+    const conversation = seatIdentity(binding.backend, session.sessionId);
+    this.host.sessionOpened(conversation);
+    this.summaryPoint.opened(
+      conversation,
+      resume !== undefined && isDeepStrictEqual(session.resume(), resume),
+    );
     writer = session;
     this.rememberResume(session);
     this.unsubscribe = session.subscribe((event) => this.host.onSessionEvent(event));
@@ -526,6 +545,7 @@ export class FirstmateSeat {
     this.noteRenewal(renewal, backend, seat);
     const renewed = { ...seat, identity: seatIdentity(backend, session.sessionId) };
     this.host.sessionOpened(renewed.identity);
+    this.summaryPoint.opened(renewed.identity, false);
     this.boundSeat = renewed;
     this.announceMove(renewed);
   }
@@ -754,6 +774,8 @@ export class FirstmateSeat {
   async admitTurn(initial: ModelSession): Promise<ModelSession | undefined> {
     if (this.runawayRefused) return undefined;
     let session = initial;
+    // The client starts again on the same conversation at the coming prompt.
+    if (this.summaryPoint.moved()) void session.detach();
     // The dev-only local seat (roadmap 1.7) changed while a turn ran: this
     // idle boundary is where the rolling session moves onto it, or off it.
     while (this.seatChanged) {
@@ -1413,6 +1435,9 @@ export class FirstmateSeat {
 
   /** Auth-vs-generic dispatch for every failure channel (create, throw, provider). */
   raiseSessionFailureCard(message: string): void {
+    // The lane serves the words again by itself (`releaseAfterProviderFailure`),
+    // so the card would ask the captain for nothing; the feed line tells the cut.
+    if (commandWaitedOn(message) !== undefined) return;
     if (isAuthFailureMessage(message) || message.includes("No signed-in model")) {
       const account = this.seatAccount();
       const access = account ? this.options.flagship?.accessOf(account) : undefined;
@@ -1512,6 +1537,8 @@ export class FirstmateSeat {
    * changes the captain's chosen default flagship.
    */
   noteRunaway(error: string): void {
+    // A turn cut while it waited on the app says nothing about the model.
+    if (commandWaitedOn(error) !== undefined) return;
     if (!isRunawayProviderError(error)) {
       this.runawayStreak = 0;
       return;

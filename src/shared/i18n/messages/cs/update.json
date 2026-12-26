@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "Aktualizace se už instaluje.",
   "updateCaskFailed": "Homebrew nemohl aplikaci Infinitary aktualizovat, takže se nic nezměnilo. Příčinu zjistíte spuštěním příkazu {command} v Terminálu.",
   "updateChannelNotRecorded": "Aplikace Infinitary nemohla zaznamenat kanál aktualizace, takže se nic nenainstalovalo.",
+  "updateChecked": "Zkontrolováno před {age}.",
+  "updateCheckedNow": "Zkontrolováno právě teď.",
   "updateDownloadChecksum": "Stažený soubor neodpovídal zveřejněnému kontrolnímu součtu, takže se nic nenainstalovalo.",
   "updateDownloadNoWrite": "Aplikace Infinitary nemůže zapisovat do složky {folder}. Přesuňte aplikaci do složky, která patří vám, například do své domovské složky, a zkuste to znovu.",
   "updateDownloadRefused": "Stahování se nespustilo (odpověď serveru: {status}). Zkuste to později.",

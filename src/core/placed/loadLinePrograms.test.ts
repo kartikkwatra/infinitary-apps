@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { type LoadJournalEntry, LoadLine } from "./loadLine";
+import { LoadLine } from "./loadLine";
 import type { ProcessReading } from "./processResources";
 
 /**
@@ -80,11 +80,8 @@ async function building(shared: boolean) {
           gib) *
           10,
       ) / 10,
-    peaks: () =>
-      readFileSync(join(dir, "journal.jsonl"), "utf8")
-        .trim()
-        .split("\n")
-        .map((text) => JSON.parse(text) as LoadJournalEntry)
+    peaks: async () =>
+      (await readLoadJournal(dir))
         .filter((entry) => entry.event === "release")
         .map((entry) => [entry.taskId, (entry.peakBytes ?? 0) / gib]),
   };
@@ -96,7 +93,7 @@ describe("the line with a daemon outside its runs' groups", () => {
     // 13.6 less the second run's reserved 1.2 and the 0.3 margin over the first's 3, past its declared 2.
     expect(f.free()).toBe(12.1);
     await f.read([row(WAITS, 1, WAITS), row(DAEMON, 1, DAEMON, 3 * gib)]);
-    expect(f.peaks()).toEqual([
+    expect(await f.peaks()).toEqual([
       [`run-${A}`, 3],
       [`run-${B}`, 3],
     ]);
@@ -105,7 +102,7 @@ describe("the line with a daemon outside its runs' groups", () => {
   it("never credits another run with a daemon left behind when its runs end", async () => {
     const f = await building(false);
     await f.read([row(B, 1, B), row(WAITS, 1, WAITS), row(DAEMON, 1, DAEMON, 3 * gib)]);
-    expect(f.peaks()).toEqual([[`run-${A}`, 3]]);
+    expect(await f.peaks()).toEqual([[`run-${A}`, 3]]);
     expect(f.free()).toBe(12.4);
   });
 });

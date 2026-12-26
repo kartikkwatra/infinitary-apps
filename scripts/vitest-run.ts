@@ -2,7 +2,13 @@ import { spawn } from "node:child_process";
 import { statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mayAskLine, oneRunMostMib, takeHeavyRunPlace, vitestRunNeeds } from "./heavy-run-place.ts";
+import {
+  mayAskLine,
+  oneRunMostMib,
+  takeHeavyRunPlace,
+  vitestRunNeeds,
+  wholeCoreFiles,
+} from "./heavy-run-place.ts";
 
 /**
  * `pnpm test`: `vitest run` with its arguments, which asks this computer's load
@@ -43,10 +49,14 @@ const VALUE_OPTIONS = new Set([
 /**
  * The size of the run before Vitest reads its config: the test files its
  * arguments name, when every filter is a file in `cwd`, and otherwise none
- * known, which sizes it at most; and the worker limit it gives.
+ * known, which sizes it at most; how many of the named files start the whole core,
+ * where any does (`wholeCoreFiles`); and the worker limit it gives.
  */
-export function vitestArgsSize(args: string[], cwd: string): { files: number; maxWorkers?: number } {
-  let files = 0;
+export function vitestArgsSize(
+  args: string[],
+  cwd: string,
+): { files: number; wholeCores?: number; maxWorkers?: number } {
+  const named: string[] = [];
   let unknown = false;
   let maxWorkers: number | undefined;
   for (let at = 0; at < args.length; at++) {
@@ -62,14 +72,16 @@ export function vitestArgsSize(args: string[], cwd: string): { files: number; ma
     }
     try {
       if (statSync(resolve(cwd, arg)).isFile()) {
-        files++;
+        named.push(resolve(cwd, arg));
         continue;
       }
     } catch {}
     // A directory or a name filter can match any number of files.
     unknown = true;
   }
-  return { files: unknown || files === 0 ? Number.POSITIVE_INFINITY : files, maxWorkers };
+  if (unknown || named.length === 0) return { files: Number.POSITIVE_INFINITY, maxWorkers };
+  const wholeCores = wholeCoreFiles(named);
+  return { files: named.length, ...(wholeCores > 0 ? { wholeCores } : {}), maxWorkers };
 }
 
 /** The most test files that start beside the line together: more is no longer a clash's own tests. */
@@ -128,7 +140,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     besideLine = focused.besideLine;
   }
   if (!watch && !besideLine && mayAskLine()) {
-    const sized = vitestRunNeeds(size.files, size.maxWorkers, oneRunMostMib());
+    const sized = vitestRunNeeds(size.files, size.maxWorkers, oneRunMostMib(), size.wholeCores);
     if (sized.measuredMib !== undefined)
       console.error(
         `This computer's load line gives one run at most ${sized.needs.memoryMib} MiB, so this run asks that, below the ${sized.measuredMib} MiB a run this wide asks where it fits; it may use more than it declares.`,

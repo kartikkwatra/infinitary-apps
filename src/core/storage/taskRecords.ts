@@ -40,6 +40,7 @@ import {
   TaskExecutionStore,
 } from "./taskExecutionStore";
 import { EVERY_STATUS } from "./taskInvariants";
+import { TaskMarkerStore } from "./taskMarkerStore";
 import { TaskOwnedShapeStore } from "./taskOwnedShapeStore";
 import { splitPolicies, TaskPolicyStore } from "./taskPolicyStore";
 import { composed, fromRow, parseJson, type Row } from "./taskRecordRows";
@@ -199,6 +200,16 @@ function childOrder(rows: Pick<Row, "id" | "created_at" | "seq">[]): string[] {
     .map((row) => row.id);
 }
 
+/** These tasks' rows, from the `task_records` view or, on an older schema, `tasks`. */
+export const recordsOfTasks = (table: "task_records" | "tasks") =>
+  // i18n-exempt: SQL, never shown to a person
+  `SELECT * FROM ${table} WHERE id IN (SELECT value FROM json_each(?))`;
+
+/** The live tasks and those closed since a time, unordered (`TaskStore.liveOrClosedSinceIds`). */
+export const LIVE_OR_CLOSED_SINCE =
+  // i18n-exempt: SQL, never shown to a person
+  "SELECT id, created_at, seq FROM tasks WHERE status IN ('open', 'active') OR closed_at >= ?";
+
 export class TaskStore {
   private taskColumns: Set<string> | undefined;
   /**
@@ -277,6 +288,8 @@ export class TaskStore {
   readonly shapes: TaskOwnedShapeStore;
   /** The tags a task carries (docs/task-tags.md); written only by TaskService. */
   readonly tags: TaskTagStore;
+  /** The markers a task carries (docs/task-record.md, "A task's markers"); written only by TaskService. */
+  readonly markers: TaskMarkerStore;
   /** Each finished task's time totals (docs/task-record.md); written only by TaskService. */
   readonly times: TaskTimeStore;
 
@@ -298,6 +311,7 @@ export class TaskStore {
     this.serves = options.keep ?? false;
     this.freeze = options.freeze ?? false;
     this.tags = new TaskTagStore(db);
+    this.markers = new TaskMarkerStore(db);
     this.times = new TaskTimeStore(db);
     this.specifications = new TaskSpecificationStore(db);
     this.shapes = new TaskOwnedShapeStore(db);
@@ -329,8 +343,8 @@ export class TaskStore {
   /**
    * What `read` answers, kept under `key` until any task's write or another
    * connection's commit (`KeptTaskRecords.stamp`), and read afresh inside a
-   * transaction. Only for an answer drawn from task records alone, since no
-   * other change moves the stamp.
+   * transaction. Only for an answer drawn from task records and
+   * stays (`TaskExecutionStore.setStayState`), since no other change moves the stamp.
    */
   keptUntilWrite<T>(key: string, read: () => T): T {
     const kept = this.keeping();
@@ -362,7 +376,7 @@ export class TaskStore {
   }
 
   /** Older migration fixtures still read the schema they were written against. */
-  private readTable(): string {
+  private readTable(): "task_records" | "tasks" {
     return this.specifications.exists() ? "task_records" : "tasks";
   }
 
@@ -429,11 +443,9 @@ export class TaskStore {
       else missing.push(id);
     }
     if (missing.length > 0) {
-      const rows = prepared(
-        this.db,
-        // i18n-exempt: SQL, never shown to a person
-        `SELECT * FROM ${this.readTable()} WHERE id IN (SELECT value FROM json_each(?))`,
-      ).all(JSON.stringify(missing)) as Row[];
+      const rows = prepared(this.db, recordsOfTasks(this.readTable())).all(
+        JSON.stringify(missing),
+      ) as Row[];
       for (const record of this.build(rows, kept)) held.set(record.id, record);
     }
     return ids.flatMap((id) => held.get(id) ?? []);
@@ -1062,10 +1074,10 @@ export class TaskStore {
    * too much for one turn of the main thread.
    */
   liveOrClosedSinceIds(since: number): string[] {
-    const rows = prepared(
-      this.db,
-      "SELECT id, created_at, seq FROM tasks WHERE status IN ('open', 'active') OR closed_at >= ?",
-    ).all(since) as Pick<Row, "id" | "created_at" | "seq">[];
+    const rows = prepared(this.db, LIVE_OR_CLOSED_SINCE).all(since) as Pick<
+      Row,
+      "id" | "created_at" | "seq"
+    >[];
     return rows
       .sort((a, b) => a.created_at - b.created_at || (a.seq ?? 0) - (b.seq ?? 0))
       .map((row) => row.id);
@@ -1420,10 +1432,9 @@ export class TaskStore {
     if (ids.length === 0) return [];
     const kept = this.keeping();
     if (kept) return oldestFirst(this.readIds([...new Set(ids)], kept));
-    const rows = prepared(
-      this.db,
-      `SELECT * FROM ${this.readTable()} WHERE id IN (SELECT value FROM json_each(?))`,
-    ).all(JSON.stringify(ids)) as Row[];
+    const rows = prepared(this.db, recordsOfTasks(this.readTable())).all(
+      JSON.stringify(ids),
+    ) as Row[];
     return oldestFirst(this.read(rows));
   }
 

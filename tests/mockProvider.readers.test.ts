@@ -11,7 +11,11 @@ import { encode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { SEAT_COMMAND_TOOL_NAME, seatCommandsNote } from "../src/core/axi/seatCommands";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
-import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
+import {
+  DELIVERY_CHANGES,
+  DELIVERY_COMPACT,
+  DELIVERY_COMPLETE,
+} from "../src/core/orchestrator/contextDelivery";
 import { IN_TURN } from "../src/core/orchestrator/openWork";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../src/core/pi/bashWords";
@@ -788,6 +792,28 @@ describe("newestOpenAsk names the message the served turn carries", () => {
         ),
       ),
     ).toBe("5ca3c26b");
+  });
+
+  // INF-16820: a fold's complete context lists the messages as lines, in their own section.
+  it("reads the lines a context after a fold lists, until a row takes a line's place", () => {
+    const words = "Read the gas meter, then the water meter";
+    const line = { ask_id: "5ca3c26b", words, state: IN_TURN };
+    const older = { ask_id: "0b1c2d3e", words: "Oil the hinge", state: IN_TURN };
+    const folded = {
+      delivery: DELIVERY_COMPACT,
+      open_asks_note: note,
+      open_ask_lines: [
+        line,
+        older,
+        { ask_id: earlier.ask_id, words: "Carry the crates", state: earlier.state },
+      ],
+    };
+    const started = { ask_id: "aa009ef0", sent: "2026-12-10T21:16:30.112Z", state: IN_TURN };
+    expect(newestOpenAsk(served(complete([started]), folded))).toBe("5ca3c26b");
+    expect(
+      newestOpenAsk(served(folded, changes({ changed: [{ ...inTurn, state: "working" }] }))),
+    ).toBe("0b1c2d3e");
+    expect(newestOpenAsk(served(folded, changes({ removed: ["5ca3c26b"] })))).toBe("0b1c2d3e");
   });
 
   // askCapture.ts cuts ids from a UUID's hex digits, so some read as a

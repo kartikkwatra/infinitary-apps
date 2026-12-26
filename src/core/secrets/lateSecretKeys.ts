@@ -4,9 +4,10 @@ import type { SecretsSettings } from "./settings";
 
 /**
  * Secrets is built after the crew it raises cards through; a sign-in's key
- * and the reporting connection's headers reach it through these keys, which
- * answer as if nothing were kept until `attach`. A broker registered before
- * then joins Secrets at `attach`.
+ * and the reporting connection's headers reach it through these keys. Until
+ * `attach` they keep nothing, and a use answers unavailable as not ready,
+ * never as locked or gone: a connection's calls wait for the attach instead
+ * (`KeysReady`). A broker registered before then joins Secrets at `attach`.
  */
 export function lateSecretKeys(shown: () => boolean): {
   keys: IntegrationKeys;
@@ -25,7 +26,11 @@ export function lateSecretKeys(shown: () => boolean): {
         if (attached) attached.registerBroker(broker);
         else brokers.push(broker);
       },
-      use: async (input) => (await attached?.use(input)) ?? { state: "unavailable" as const },
+      use: async (input) =>
+        (await attached?.use(input)) ?? {
+          state: "unavailable" as const,
+          why: "not-ready" as const,
+        },
     },
     attach: (secrets) => {
       attached = secrets;

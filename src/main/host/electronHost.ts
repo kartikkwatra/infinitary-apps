@@ -50,6 +50,16 @@ import { createWindowsSecretClipboard } from "./windowsSecretClipboard";
 const defaultOpenExternal = shell.openExternal;
 
 /**
+ * Electron's Linux shell.openExternal resolves even when xdg-open fails or
+ * is missing; run xdg-open directly unless a test replaced shell.openExternal.
+ */
+function openExternal(url: string): Promise<void> {
+  return hostPlatform() === "linux" && shell.openExternal === defaultOpenExternal
+    ? openExternalOnLinux(url)
+    : shell.openExternal(url);
+}
+
+/**
  * The Electron implementation of the host seam. This module is the only
  * place the shell's effects - the browser, Notification Center, the login
  * item, the dock, the Keychain read - are wired to the core.
@@ -249,12 +259,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
       ...(options.sourceOnOwnData ? { sourceOnOwnData: true } : {}),
     },
     ...(options.frameLib ? { frameLib: options.frameLib } : {}),
-    // Electron's Linux shell.openExternal resolves even when xdg-open fails or
-    // is missing; run xdg-open directly unless a test replaced shell.openExternal.
-    openExternal: (url) =>
-      hostPlatform() === "linux" && shell.openExternal === defaultOpenExternal
-        ? openExternalOnLinux(url)
-        : shell.openExternal(url),
+    openExternal,
     temporaryDir: () => app.getPath("temp"),
     processesGone: (hear) => {
       followProcessesGone(app, hear);
@@ -395,7 +400,7 @@ export function createElectronHost(options: ElectronHostOptions = {}): HostCapab
         buttonLabel: m.dialogAttach(),
       });
       return picked.canceled ? [] : picked.filePaths;
-    }),
+    }, openExternal),
     ...(diskVolumeProcessPath ? { diskDiscovery: diskDiscovery(diskVolumeProcessPath) } : {}),
     // Staying awake while this computer's crew works (docs/helper.md, "Staying awake while it works").
     awake: electronAwakePort({

@@ -85,6 +85,14 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     /** Whether the column is on the screen: a panel that is not runs on, out of sight, and is never stopped for it. */
     var visible = false
         set(value) { if (value != field) { field = value; tellStates() } }
+    /**
+     * Whether the app is resumed, and whether Home shows its card: a page that ends while its panel or card is out of
+     * sight is drawn afresh once it shows (`PhonePanelStops`).
+     */
+    var active = false
+        set(value) { if (value != field) { field = value; tellStates() } }
+    var homeVisible = false
+        set(value) { if (value != field) { field = value; tellStates() } }
     /** The phone's project focus, which every page hears in its view as a computer window's panels do. */
     var focus: String? = null
         set(value) { if (value != field) { field = value; for (page in all()) page.setFocus(value) } }
@@ -254,8 +262,7 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
         val entry = cards.entry(entryId) ?: return null
         val panel = everyPanel.firstOrNull { it.id == entry.panel && it.frameVersion != null } ?: return null
         val page = makePage(panel, entry)
-        // A card's page runs while it shows on Home; it never folds.
-        page.setState(collapsed = false, shown = true)
+        tellCard(page)
         cardPages[entryId] = page
         return page
     }
@@ -389,8 +396,12 @@ class PanelsModel(private val session: PhoneSession, context: Context) {
     }
 
     private fun tellStates() {
-        for ((id, page) in pages) page.setState(collapsed = id in folded, shown = visible)
+        for ((id, page) in pages) page.setState(collapsed = id in folded, shown = visible, active = active)
+        for (page in cardPages.values) tellCard(page)
     }
+
+    /** A card's page runs while it shows on Home; it never folds. */
+    private fun tellCard(page: PanelPage) = page.setState(collapsed = false, shown = homeVisible, active = active)
 
     /** A button in a panel's status mark, sent once as the desktop's details send it. */
     fun statusPress(press: PanelStatusPress, panel: PhonePanel) {

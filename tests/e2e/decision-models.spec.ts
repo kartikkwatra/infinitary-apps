@@ -2,7 +2,7 @@ import { existsSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { CLASSIFIER_MAX_OUTPUT_TOKENS } from "../../src/core/orchestrator/seat";
 import { KIND_CLASSIFIER_OPENING } from "../../src/core/pi/piResources";
 import { OPENROUTER_PROVIDER_ID } from "../../src/shared/budgetProviders";
@@ -14,7 +14,6 @@ import {
   decisionKeyRejectedNote,
   decisionModelRow,
   providerDecisionConsent,
-  providerDecisionLine,
 } from "../../src/shared/decisions";
 import {
   DECISION_APPROVAL_VERSION,
@@ -231,6 +230,13 @@ test.afterAll(async () => {
   await new Promise<void>((resolve) => stub.server.close(() => resolve()));
 });
 
+/** The provider's own choice is the picked one, and names the model that answers. */
+async function expectProviderPick(group: Locator, provider: string, model: string): Promise<void> {
+  const choice = group.locator(`[data-decision-choice="provider-${provider}"]`);
+  await expect(choice).toHaveAttribute("aria-checked", "true");
+  await expect(choice).toContainText(model);
+}
+
 /** One signed-in account, so the Models board has models to show. */
 function seedCodexAccount(userDataDir: string): void {
   seedAccountStore(userDataDir, "openai-codex", "acct_codex_decisions", {
@@ -356,9 +362,10 @@ test.describe("the surface", () => {
       ] as const) {
         const section = group.locator(`[data-decision-provider="${provider}"]`);
         await expect(section).toHaveAttribute("data-state", "locked");
-        await expect(section.locator('[data-decision-locked="no-account"]')).toContainText(
-          m.settingsDecisionsNeedSignIn({ provider: name }),
-        );
+        await expect(section.locator('[data-decision-locked="no-account"]')).toBeVisible();
+        await expect(
+          section.locator(`[data-decision-unlock="${provider}"]`),
+        ).toHaveAccessibleDescription(m.settingsDecisionsNeedSignIn({ provider: name }));
         await expect(section).toContainText(/\d+/);
         await expect(
           section.getByRole("button", { name: m.settingsDecisionsConnect({ provider: name }) }),
@@ -1106,7 +1113,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     await dialog.screenshot({ path: test.info().outputPath("openrouter-consent.png") });
     await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(group).toContainText(providerDecisionLine(jev, "openrouter"));
+    await expectProviderPick(group, "openrouter", jev.name);
     await group.screenshot({ path: test.info().outputPath("openrouter-on.png") });
     // The pick turned on only after Jev answered the one test question, which
     // carries none of the person's words (INF-8891, check on pick).
@@ -1133,7 +1140,7 @@ test("OpenRouter selection uses its account, records what served it, remembers c
     expect(
       (await launched.page.evaluate(() => window.infinitary.models.decisions())).settings.answerer,
     ).toEqual({ kind: "provider", provider: "openrouter", model: "typesafe/jev-1.13" });
-    await expect(group).toContainText(providerDecisionLine(jev, "openrouter"));
+    await expectProviderPick(group, "openrouter", jev.name);
     await launched.page.keyboard.press("Escape");
     const checked = local.seen.length;
     const task = await spawn("OpenRouter decision work");
@@ -1192,10 +1199,10 @@ test("OpenRouter selection uses its account, records what served it, remembers c
       window.infinitary.settings.setFirstmateModel({ provider: "fm-mock", id: "mock-1" }),
     );
     group = await open();
-    await expect(group).toContainText(providerDecisionLine(jev, "openrouter"));
+    await expectProviderPick(group, "openrouter", jev.name);
     await group.locator('[data-decision-choice="provider-openrouter"]').click();
     await group.getByRole("button", { name: /^Kev 4B/ }).click();
-    await expect(group).toContainText(providerDecisionLine(kev, "openrouter"));
+    await expectProviderPick(group, "openrouter", kev.name);
     expect(checks().at(-1)?.body).toMatchObject({ model: "jaredpalmer/kev-4b" });
     await expect(launched.page.getByRole("dialog")).toHaveCount(0);
     await launched.page.keyboard.press("Escape");
@@ -1450,7 +1457,7 @@ test("OpenCode Go's decision model is chosen from its own row, named with its co
       await expect(dialog).toContainText(sentence);
     expect(local.seen).toHaveLength(0);
     await dialog.getByRole("button", { name: "Turn on", exact: true }).click();
-    await expect(group).toContainText(providerDecisionLine(jev, OPENCODE_GO_PROVIDER_ID));
+    await expectProviderPick(group, OPENCODE_GO_PROVIDER_ID, jev.name);
     // Go answered the test question on the Go account before the pick turned on.
     expect(local.seen).toHaveLength(1);
     await page.keyboard.press("Escape");

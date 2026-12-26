@@ -193,7 +193,7 @@ export function seatEventsFromPiEvent(
   if (type === "compaction_end" && !compact.aborted && !compact.errorMessage) {
     events.push({
       type: "context_compacted",
-      ...(compact.willRetry === true ? { turn: "goes-on" as const } : {}),
+      ...(compact.willRetry === true ? { turn: "goes-on" as const, retry: true as const } : {}),
     });
   }
   if (type !== "turn_end") return events;

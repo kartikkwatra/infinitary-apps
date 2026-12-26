@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { callAskSchema, sharedCallSchema } from "./callShare";
 import { cardDraftSchema } from "./cardDrafts";
 import { cardLinkInputCountsSchema } from "./cardLinkInput";
 import { cardLinksViewSchema } from "./cardLinks";
@@ -453,6 +454,10 @@ export const pushContract = {
   "inf:keyboard:next": { payload: nextKeysSchema, surface: "host" },
   // The card overlay's switch and key changed (docs/card-overlay.md).
   "inf:overlay:settings": { payload: cardOverlaySchema, surface: "host" },
+  // The call another page of this program holds now, or null once none does (docs/live-voice.md).
+  "inf:call:shared": { payload: sharedCallSchema.nullable(), surface: "host" },
+  // To the page holding the call: what another page, or the mute key, asks of it.
+  "inf:call:asked": { payload: callAskSchema, surface: "host" },
   // The overlay's panel is going: its page settles its unsent words, then asks to hide.
   "inf:overlay:leave": { payload: z.object({}), surface: "host" },
   // The overlay is opening: the window lends its unsent message by answering `inf:composer:lent`.

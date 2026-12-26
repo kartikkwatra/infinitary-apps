@@ -19,7 +19,7 @@ Step 3 added the five looks that existed only inside the built-in frames, so a p
 | Component | What it is |
 |---|---|
 | `Row` | A status dot, a title, one trailing datum in mono; `word`, `depth`, `selected`, an optional click; `mark` puts a task's `TaskStatusMark` in the dot's place, centered on the dot's column |
-| `FeedLine` | An event line: the text, and the kind over its relative age in a 48px mono column |
+| `FeedLine` | An event line: a dot in its kind's color, the text cut to one line, and its age in mono at the right, whole on one line |
 | `MicroLabel` | The uppercase tracked label that names a region, with an optional mono count |
 | `Empty` | One quiet line where a list would be |
 | `Disclosure` | A region that shows only its count until it is clicked |
@@ -37,7 +37,7 @@ FI3-1014 piece 6 added what a panel that draws tasks draws them with, so its row
 | `focusWithRing` | Focus an element with the keyboard's ring, as the app's lists do |
 | `useInPlaceReveal` | The drift a group's rows open with |
 | `foldForSearch` | A task's key or title folded the way the app's own search folds it |
-| `feedRelativeAge` | A feed line's age in the Activity panel's words |
+| `feedRelativeAge` | A feed line's age in the Activity panel's words, in the app's language (`3m`, `3 Min.`): draw it, and compare times, never its words |
 | `DROP_WORDS.task` (current language), `DROP_TASK_LABEL` (English), `dropConfirmLead`, `dropPartsRefusal`, `dropReviewKeys`, `dropUnderwayLine`, `dropWaitingLine` | Drop task's question, in the task record's own sentences |
 | `PanelExpandChevron` | The chevron a group or a strip opens with |
 
@@ -202,9 +202,16 @@ A folder that is not a panel yet and that no live task's tool wrote goes with wh
 The stamp writes a whole new manifest and renames it over the old one, and a live task's reconcile reads what changed and stamps in the write queue below, so neither a reader nor the turn's `git add` ever takes the manifest empty or partial.
 The other reads of what changed - the lint and place tools, and a reconcile with no live task - can run while the host commits a turn, so they never take git's index lock, which the turn's `git add` and `git commit` need (`docs/forge.md`, "The app's own git").
 Only a live crewmate holds `lint_panel`, `place_panel` and `capture_panel` (`src/core/pi/panelTools.ts`, entries of the crewmate tool spec both runtimes generate from; `CrewmateSpec.onLintPanel` / `onPlacePanel` / `onCapturePanel`, absent on every other workspace): the lint runs the real `pluginLint` over the extension's files and adds the compiler's verdict on the files as they are now; the place puts the working files on the captain's rail ("Placed on the rail", below); the capture asks the host (`HostCapabilities.capture`, Chromium's own screenshot command on a hidden copy of the panel with that copy's token theme set, which draws a fresh frame for the picture without ever showing the copy) for both themes - the draft while there is one, else the docked panel, and it says which - writes the PNGs under `crewmates/<taskId>/captures/`, and returns them as image content beside the paths.
-On Linux the hidden copy draws offscreen (`webPreferences.offscreen`, at the scale of the display under the window), since a Wayland session gives a hidden window no frames and the screenshot command would never answer; X11 takes the same path so the Linux journeys check it.
+On Linux and Windows the hidden copy draws offscreen (`webPreferences.offscreen`, at the scale of the display under the window).
+A Wayland session and Windows give a hidden window no frames, so the screenshot command would never answer (outside issues #1111 and #1507).
+X11 takes the same path so the Linux journeys check it, and a Windows-only test photographs a docked panel in both themes (`src/main/host/panelCapture.windows.integration.test.ts`).
+The Mac draws the hidden copy as a hidden capturer.
 The offscreen copy waits for its framed panels' fonts and two animation frames before the screenshot, since a picture taken as soon as its own fonts were ready could miss a framed panel's content.
 A picture's steps - the reads of the live window, the copy's load, its fonts and the screenshot - share one 20-second bound (`CaptureDeadline`, `src/main/host/panelCaptureWait.ts`), and a step that outlasts it ends the capture with words naming the step that never finished.
+A Pi crewmate's stop waits for its running tool, so the home's stop order ends a capture at once (`CrewTurn.stopOf`).
+An interrupt, Cancel or settle aborts it before the session hears the stop.
+The first mate withdraws its ask of the window, a capture taken in the same program ends its waiting step, and the tool answers that the turn was stopped (`CAPTURE_STOPPED_REASON`).
+Pi's own turn cancellation still reaches no tool (`piToolOf`), and a Claude crewmate's stop never waits for a tool (`docs/claude-client.md`).
 
 **Built apart.**
 The build runs apart from the captain's rails, and the captain's panel takes the new version only when the build is ready (the captain, 2026-10-07: "it should work in isolation and flip it into my live panel only when it's ready").
@@ -502,7 +509,11 @@ A panel that wedges its event loop is torn down to a quiet line with a Retry; on
 
 **Shipping it.**
 A project's panel ships by merging it into its repository's default branch, where it arrives off until the captain adds it in Settings → Panels.
-The captain adds any other by talking ("add the panel from ...") from an npm package (packed with its scripts never run), a git repository (hooks off, pinned to the commit) or a folder on the captain's Mac; links are refused.
+The captain adds any other by talking ("add the panel from ...") from the public list ("Adding a listed one"),
+an npm package (packed with its scripts never run),
+a git repository (hooks off,
+pinned to the commit) or a folder on the captain's Mac;
+links are refused.
 The app checks it exactly as it checks its own - the manifest, the import allowlist, the tidy-up's refusals, a compile - and then asks the captain once, on its own card, in the words of what the panel can read.
 Nothing is added before the captain's click.
 An update asks again only when what it can read or do changes - moves and settings included; the captain takes it back with "remove my panel ...", and the one switch in Settings takes every panel back at once.
@@ -513,7 +524,11 @@ The one thing that works in the workspace and not contained is `invoke`: a panel
 
 ## Listing for others
 
-A listing is one entry of the public registry: a file that points at a panel or runbook in its author's own public GitHub repository, whose schema `listingSchema` in `src/shared/listings.ts` owns.
+A listing is one entry of the public registry,
+the `registry` branch of this repository (`docs/public-ci.md`,
+"The registry"):
+a file that points at a panel or runbook in its author's own public GitHub repository,
+whose schema `listingSchema` in `src/shared/listings.ts` owns.
 It holds the id, the kind (`panel` or `runbook`), the name, a one-line description, the author's GitHub login, the repository's address and GitHub's number for it, the folder when it is not at the repository's top, the licence's SPDX name, and its versions, each a version number, a whole 40-character commit and the day it was listed.
 A listing taken back keeps its file and gains `withdrawn` with a reason: `harmful`, `author` (its author took it back) or `gone` (its repository or commit is no longer there).
 
@@ -538,6 +553,59 @@ A listing is public, so the check also refuses three things the app lets a perso
 
 The answer names the file and line and never the key or path, since it is printed in a public log.
 
+## Adding a listed one
+
+A person adds a listed panel or runbook by asking the first mate.
+The app says shared and listed, and names Community, never plugin, extension or registry.
+
+`ListingIndex` (`src/core/plugins/listingIndex.ts`) reads the public `index.json` at the first mate's computer once a day,
+and again for each add, each Add it click and each window that asks for it fresh (`docs/sharing.md`, "The shared list").
+The last answer stays in `cache/listings.json` in the data folder.
+An index of a version this app does not know is ignored and the last answer stays;
+a listing it cannot read,
+or an id two listings claim,
+is left out alone (`readListingIndex`,
+`src/shared/listings.ts`).
+A reading more than a day old still answers a search, which says so, but adds nothing, since it may miss a withdrawal.
+Every window, and a phone, reads the same list from that computer over `inf:settings:listings:get`.
+
+The first mate searches it with `app_state`'s `community.listings` read (`src/core/pi/listingSearch.ts`):
+at most 20 rows,
+each word of theirs between marks as data from outside (`docs/integrations.md`,
+"Data from outside"),
+each held to `listingSchema`'s length.
+`install_plugin`'s own text says to search when asked to find or build one, to offer a match, and never to add one unasked.
+
+`install_plugin` with `from: "listed"` takes a listing's id and nothing else (`src/core/plugins/listedAdd.ts`):
+
+1. The index is asked for now, and the id resolves to its newest version: the repository, the folder and the one commit it lists.
+   An id not listed or a listing withdrawn for any reason is refused.
+2. An organization's `allowedInstallSources` judges that GitHub repository, as it judges any git address (`docs/managed-policy.md`, "Install sources").
+3. The commit is fetched as any git add is, and refused when what came is another commit.
+   Its files are kept byte for byte as committed:
+   the line-ending settings,
+   filters and encodings that change a checkout do not apply (`asCommitted`,
+   `src/core/plugins/pluginSource.ts`),
+   here and in the registry's own check.
+4. The installer's own checks run, and the files must be the kind, id and version the listing names.
+5. The consent card is the one every add raises.
+   What it says the item reaches is read from the files, never from the index; from the listing it takes only the id, the version and the author's GitHub login, in its From row.
+   A runbook's card adds that the first mate and crew will follow its guidance.
+6. At Add it the index is asked for again.
+   When it no longer lists that version at that commit, or withdrew the listing, nothing is added and a note says why.
+
+A listed version never changes, so an index that names other files for the version a person already added is refused too.
+The feed, the card and Settings name the author's GitHub login, never the name the files claim.
+An item added by its listing takes a newer version after its repository is renamed, since GitHub's number for the repository stays; the same id over another repository is refused.
+The record keeps the listing's id, version, author, repository number and folder (`plugins.listing_json`, `docs/saved-data/plugin-listing.md`).
+
+Two rules are checked across cases against the real installer.
+`src/core/plugins/listedAdd.bounded.test.ts` runs every mix of what the index and the repository say at the ask and at the click:
+an add never keeps files from a commit other than the one the index lists for that version.
+`src/core/plugins/listedAdd.property.test.ts` tries generated listing words:
+no index text changes what a card says an item reaches.
+`tests/e2e/listed-adds.spec.ts` drives the whole path, from another computer's window too.
+
 ## Notes moved from AGENTS.md
 
 Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
@@ -546,7 +614,9 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A `spawn_crewmate` with `personal_ui: true` (intent `kind: "personal-ui"`) is bound to it by the host whatever repo_id came along; `renderIntentBrief` writes no `Delivery:` line for it and appends the in-place sentence, the workspace path, what to read first, the checks before every report and the existing surfaces, and `deriveRigor` stamps no tier (rigor exists only where a change lands through a gate).
   A personal task has NO worktree (`worktreeDir`/`branch` empty, cwd = the workspace; `resumeTask` falls back the same way), holds `lint_panel`/`place_panel`/`capture_panel` (`src/core/pi/panelTools.ts`, entries of the crewmate tool spec both runtimes generate from, `docs/claude-client.md`; `CrewmateSpec.onLintPanel`/`onPlacePanel`/`onCapturePanel`, absent elsewhere), and every settle mode but `finished` and any settle-effect card is refused on it.
   `PersonalExtensions.beginLiveTask` stamps the task onto `manifest.json` `origin.taskId` of every extension with uncommitted changes on each reconcile (the running dot follows the first save; `src/core/personal/liveWorkspace.ts` is the git plumbing), and the rails keep the last commit, or the tree the crewmate placed, while the working files run apart as a draft ("Built apart", "Placed on the rail"); a report on a personal task is the commit (`commitTurn`: stamp, lint to the timeline, commit under the app identity with the report as subject+body, only when the tree changed), and once it lands the report routes as any other; the first mate closes the verified build with `settle_task` done, why `finished` (`done`/`finished`, feed line `built in place - <title>` (`TaskDelivery.mode: "in-place"`)); a commit that fails routes nothing and wakes the first mate (`commit-failed`); a note alone does not hold the turn and stays after the done close.
-  The capture is `HostCapabilities.capture` (Chromium's screenshot command, `Page.captureScreenshot`, on a hidden themed copy of the docked panel, drawn offscreen on Linux, which draws a fresh frame before it copies one; the live window's theme is never written; one 20-second bound for each picture), PNGs under `crewmates/<taskId>/captures/`.
+  The capture is `HostCapabilities.capture`: Chromium's `Page.captureScreenshot` on a hidden themed copy of the docked panel, drawn offscreen except on the Mac.
+  The screenshot draws a fresh frame before it copies one, the live window's theme is never written, and each picture has one 20-second bound.
+  The PNGs go under `crewmates/<taskId>/captures/`.
   The panel's own drawing is in its frame, so the copy reads each frame's markup and CSS inside that frame and sets it back as a script-free frame of the same size.
   App data reaches a panel only through declared reads: `manifest.reads` ⊆ `PANEL_READ_NAMES` (`quota.snapshot`, `tasks.board`, `feed.recent`), served by `bindReads` over the read executor as `PanelProps.reads`; undeclared throws.
   Step 1's `personalize remove` deletes and commits and refuses while a personal task is building the extension; the words extension/plugin still reach no user surface.

@@ -20,7 +20,7 @@ import Testing
             startCards.append(card); started.append("call-\(started.count + 1)")
             return try await withCheckedThrowingContinuation { owed.append(.start($0)) }
         }
-        func sendSpeech(_ callID: String, _ pcm: Data) async throws { spoke.append(pcm) }
+        func sendSpeech(_ callID: String, _ pcm: Data) async throws -> Double? { spoke.append(pcm); return nil }
         func showOnCall(_ callID: String, card: String?) async throws { cards.append(card) }
         var moved: [String: PhoneVoiceMoved] = [:]
         func answerMove(_ callID: String, _ moveID: String, _ moved: PhoneVoiceMoved) async throws { self.moved[moveID] = moved }
@@ -103,15 +103,21 @@ import Testing
     final class Computer: PhoneSocket, @unchecked Sendable {
         private let build: Build, home = PhoneSampleHome(), socket: PhoneSampleSocket
         private let lock = NSLock()
-        private let takesOutput: Bool
-        private var greetings = 0, questions = 0, lists: [String] = [], outputs: [String] = []
+        private let takesOutput: Bool, holdsCalls: Bool
+        private var greetings = 0, questions = 0, lists: [String] = [], outputs: [String] = [], speech: [String] = [], unanswered: [(id: Any, heardAt: Double)] = []
+        /// The pieces of speech the phone sent it.
+        var heard: [String] { lock.withLock { speech } }
         /// The `inf:call:output` requests the phone sent it, by call and output.
         var toldOutputs: [String] { lock.withLock { outputs } }
         /// The contract changes the phone's greeting lists.
         var phoneReads: [String] { lock.withLock { lists } }
         var greeted: Bool { lock.withLock { greetings > 0 } }
         var askedOfCalls: Bool { lock.withLock { questions > 0 } }
-        init(_ build: Build, takesOutput: Bool = false) { self.build = build; self.takesOutput = takesOutput; socket = home.connect() }
+        /// `holdsCalls` starts a call and hears its speech, but answers it only at `answerSpeech`, as when the answers
+        /// wait behind a long board.
+        init(_ build: Build, takesOutput: Bool = false, holdsCalls: Bool = false) {
+            self.build = build; self.takesOutput = takesOutput; self.holdsCalls = holdsCalls; socket = home.connect()
+        }
 
         func send(_ message: URLSessionWebSocketTask.Message) async throws {
             guard case .string(let text) = message,
@@ -128,7 +134,26 @@ import Testing
                 let args = frame["args"] as? [String] ?? []
                 lock.withLock { outputs.append(args.joined(separator: " ")) }
                 try say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["ok": true]])
+            } else if holdsCalls, frame["channel"] as? String == PhoneRequest.liveVoice.rawValue {
+                try say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["state": "ready"]])
+            } else if holdsCalls, frame["channel"] as? String == PhoneRequest.callStart.rawValue {
+                try say(["t": "result", "id": frame["id"] ?? 0, "ok": true, "value": ["started": true, "callId": "call-1"]])
+            } else if holdsCalls, frame["channel"] as? String == PhoneRequest.callAudio.rawValue {
+                let piece = (frame["args"] as? [String])?.last ?? ""
+                // The home's clock is its own: no phone's, only the same pace.
+                let heardAt = ProcessInfo.processInfo.systemUptime * 1000 + 7_000_000
+                lock.withLock { speech.append(piece); unanswered.append((frame["id"] ?? 0, heardAt)) }
             } else { try await socket.send(message) }
+        }
+        /// Answers the first pieces still unanswered, saying when it heard each.
+        func answerSpeech(first count: Int) throws {
+            let answers = lock.withLock {
+                defer { unanswered.removeFirst(min(count, unanswered.count)) }
+                return unanswered.prefix(count)
+            }
+            for (id, heardAt) in answers {
+                try say(["t": "result", "id": id, "ok": true, "value": ["ok": true, "heardAt": heardAt]])
+            }
         }
         private func say(_ frame: [String: Any]) throws {
             socket.deliver(String(decoding: try JSONSerialization.data(withJSONObject: frame), as: UTF8.self))
@@ -225,6 +250,125 @@ import Testing
             _ = try await session.ask(.thread, [.string("sample-photo")])
             #expect(computer.toldOutputs == (takes ? ["call-1 earpiece"] : []), "A home that keeps it: \(takes)")
         }
+    }
+
+    /// A phone on a call with a computer that answers its speech only when told to.
+    @MainActor final class Spoken {
+        let computer = Computer(.alpha, holdsCalls: true)
+        private let sound = Sound(), session: ReadOnlySession
+        private var said = 0
+
+        init() async throws {
+            session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                      phone: nil, sampleHome: nil, dialer: { [computer] in computer })
+            session.call.audio = sound
+            session.start()
+            try await until("Not reached") { computer.greeted && session.contact == "in-reach" }
+            let started = Task { await session.call.start(card: nil) }
+            try await until("The call never asked for the microphone") { !sound.asked.isEmpty }
+            sound.asked.removeFirst().resume(returning: true)
+            try await until("The call never opened its sound") { !sound.opening.isEmpty }
+            sound.opening.removeFirst().resume()
+            await started.value
+        }
+
+        func until(_ what: Comment, _ holds: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(20)
+            while !holds() {
+                try #require(ContinuousClock.now < deadline, what)
+                try await Task.sleep(for: .milliseconds(1))
+            }
+        }
+        /// Says pieces unlike any other and gives them as the computer would hear them, once the phone has settled what
+        /// it does with each.
+        func speak(_ pieces: Int) async throws -> [String] {
+            var all: [String] = []
+            for _ in 0..<pieces {
+                said += 1
+                let samples = [Float](repeating: Float(said) / 1000, count: 1600)
+                sound.hear?(samples)
+                all.append(PhoneSpeechGate.pcm16(samples).base64EncodedString())
+                try await answersRead()
+            }
+            return all
+        }
+        /// The computer answers what it heard, or only the first pieces of it, and the phone has read the answers.
+        func answer(first count: Int = .max) async throws { try computer.answerSpeech(first: count); try await answersRead() }
+        /// The phone sends and reads in order, so once this read has its answer, all speech before it has left and every
+        /// answer before it is counted.
+        private func answersRead() async throws { _ = try await session.liveVoiceState() }
+        func end() { session.call.hangUp(); session.stop() }
+    }
+
+    // Two traced calls lost up to three seconds of speech right after the 20th piece, as a lab call does while the home's
+    // answers wait behind a long board. The second long board finds the phone as patient as the first.
+    @Test func everyPieceOfSpeechLeavesWhileTheHomesAnswersAreLate() async throws {
+        let spoken = try await Spoken()
+        defer { spoken.end() }
+        var said: [String] = []
+        for _ in 1...2 {
+            said += try await spoken.speak(70)
+            #expect(spoken.computer.heard == said)
+            try await spoken.answer()
+        }
+    }
+
+    // A lab call lost 2.5 s of speech behind two long answers in a row: the few answers between them read as a slow
+    // upload, though the home had heard every piece on time.
+    @Test func everyPieceLeavesWhenAFewAnswersComeBetweenTwoLongOnes() async throws {
+        let spoken = try await Spoken()
+        defer { spoken.end() }
+        var said = try await spoken.speak(48)
+        try await spoken.answer(first: 11)
+        said += try await spoken.speak(50)
+        #expect(spoken.computer.heard == said)
+    }
+
+    // Speech the home never answers would pile up for as long as the stall lasts, and all be heard that late.
+    @Test func speechStopsLeavingEightSecondsIntoAStallAndLeavesAgainAfterIt() async throws {
+        let spoken = try await Spoken()
+        defer { spoken.end() }
+        let stalled = try await spoken.speak(100)
+        #expect(spoken.computer.heard == Array(stalled.prefix(80)))
+        try await spoken.answer()
+        let later = try await spoken.speak(1)
+        #expect(spoken.computer.heard == stalled.prefix(80) + later)
+    }
+
+    /// Says `pieces` over an upload that carries `share` of a piece in the time it takes to say one, after a stall that
+    /// lasts `stall` pieces, to a home that says when it heard each or one that does not. Gives, piece by piece, whether
+    /// it left and how many were then on their way.
+    private func spoken(_ pieces: Int, share: Double, stall: Int = 0, says: Bool) -> [(left: Bool, onTheirWay: Int)] {
+        var speech = PhoneSpeechOnItsWay(), onTheirWay: [Int] = [], carried = 0.0
+        return (0..<pieces).map { piece in
+            let left = speech.leaves()
+            if left { onTheirWay.append(piece) }
+            carried = piece < stall || onTheirWay.isEmpty ? 0 : carried + share
+            while carried >= 1, !onTheirWay.isEmpty {
+                carried -= 1
+                let took = Double(piece - onTheirWay.removeFirst()) * 100
+                speech.answered(took: says ? took + 7_000_000 : nil)
+            }
+            return (left, onTheirWay.count)
+        }
+    }
+
+    // A lab call over a slow Tailscale upload ran a minute late and then ended by itself while nothing held its speech
+    // back. The speech on its way is what the person is heard late by.
+    @Test(arguments: [0.2, 0.45, 0.7, 0.9], [true, false])
+    func anUploadSlowerThanSpeechHoldsNoMoreThanTwoSecondsForLong(share: Double, says: Bool) {
+        let minutes = spoken(3000, share: share, says: says)
+        let most = minutes.map(\.onTheirWay).max() ?? 0, mostLater = minutes.dropFirst(600).map(\.onTheirWay).max() ?? 0
+        #expect(most <= 30)
+        #expect(mostLater <= 20)
+        // It still sends all the upload carries.
+        let left = minutes.filter(\.left).count
+        #expect(Double(left) >= share * 3000 - 1)
+    }
+
+    @Test(arguments: [true, false]) func aStallOfFiveSecondsLosesNothing(says: Bool) {
+        let kept = spoken(200, share: 5, stall: 50, says: says).filter(\.left).count
+        #expect(kept == 200)
     }
 
     // INF-15533's plan, part voice-phone-calls: the phone holding the call runs the voice's moves on its own cards and

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHOSEN_FILES_MAX, chosenFileSchema, droppedPathSchema } from "../attachments";
+import { callAskSchema, sharedCallSchema } from "../callShare";
 import {
   cardOverlaySchema,
   cardOverlaySetSchema,
@@ -17,6 +18,7 @@ import { resetAnswerSchema } from "../reset";
 import { browserMenuPickSchema } from "../taskBrowser";
 import {
   micAccessSchema,
+  recognizerFailureSchema,
   recognizerPlaceSchema,
   voiceClipSchema,
   voiceStatusSchema,
@@ -280,6 +282,29 @@ export const shellChannels = {
     request: z.tuple([z.array(overlayBoxSchema)]),
     response: okSchema,
   },
+  // One call in every page of this program (docs/live-voice/one-call-in-every-page.md): the call
+  // another page holds now, if one does.
+  "inf:call:shared": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
+    response: sharedCallSchema.nullable(),
+  },
+  // The page holding a call tells how it stands, or that it holds none any more.
+  "inf:call:share": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([sharedCallSchema.nullable()]),
+    response: okSchema,
+  },
+  // A page that does not hold the call asks the one that does: mute, hold open, end, its card;
+  // the holder passes a voice move or browser hand-off on to the page naming its card.
+  "inf:call:ask": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([callAskSchema]),
+    response: okSchema,
+  },
   // The panels' commands the window has now (docs/keyboard.md, "A panel's
   // commands"): installed with the catalog's, each suggested key given only
   // where nothing else uses it. Answers the installed keys.
@@ -482,11 +507,15 @@ export const shellChannels = {
     request: z.tuple([]),
     response: okSchema,
   },
-  // One recording as 16 kHz mono PCM, held in memory only (D-13), and its words.
+  // One recording as 16 kHz mono PCM, held in memory only (D-13), and its
+  // words, or the typed reason it has none that the window words itself.
   "inf:voice:transcribe": {
     effect: "change",
     surface: "host",
     request: z.tuple([voiceClipSchema]),
-    response: z.object({ text: z.string() }),
+    response: z.union([
+      z.object({ text: z.string() }),
+      z.object({ failure: recognizerFailureSchema }),
+    ]),
   },
 } as const satisfies Record<string, ChannelDeclaration>;

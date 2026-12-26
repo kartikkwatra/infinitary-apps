@@ -7,7 +7,6 @@ import { expect, type Page, test } from "@playwright/test";
 import { ProtectedSecrets } from "../../src/core/secrets/protected";
 import { ACTIONS } from "../../src/shared/actions";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
 import {
   SECRET_APPROVAL_CARD_WORDS,
   SECRET_ASK_CARD_WORDS,
@@ -27,7 +26,7 @@ import { selectDevice } from "./deviceFixtures";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { feedLine } from "./rails";
-import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { focusOn, pressKey, runFromSearch } from "./windowKeys";
@@ -502,12 +501,20 @@ test("a window on another computer follows Secrets, reviews, cancels and ends us
         const summary = rowOf(CALENDAR).locator("summary");
         await focusOn(summary);
         await pressKey(summary, "Enter");
-        const crewUse = rowOf(CALENDAR).getByRole("button", {
-          name: `${m.settingsSecretsAlwaysLabel()}: ${INTEGRATION_RULE_WORDS.allow}`,
-          exact: true,
-        });
-        await expect(crewUse).toHaveAttribute("aria-disabled", "true");
-        await expect(crewUse).toHaveAttribute("aria-description", there);
+        // Both choices stay in sight, each saying why neither can change here.
+        await expect(crewUse(rowOf(CALENDAR), "allow")).toBeChecked();
+        for (const rule of ["ask", "allow"] as const) {
+          const choice = crewUse(rowOf(CALENDAR), rule);
+          await expect(choice).toBeVisible();
+          await expect(choice).toHaveAttribute("aria-disabled", "true");
+          await expect(choice).toHaveAttribute("aria-description", there);
+        }
+        await pressKey(summary, "Tab");
+        await expect(crewUse(rowOf(CALENDAR), "allow")).toBeFocused();
+        await expect(page.locator("[data-icon-label]")).toHaveText(there);
+        await page.keyboard.press("ArrowLeft");
+        await expect(crewUse(rowOf(CALENDAR), "allow")).toBeChecked();
+        await expect(rowOf(CALENDAR).locator("[data-secret-question]")).toHaveCount(0);
         await secretsArea(page, "phone");
         const stop = section
           .getByRole("region", { name: SECRETS_WORDS.devicesRegion })

@@ -7,8 +7,8 @@ Secretos guarda las contraseñas y claves que tu tripulación necesita para su t
 Un tripulante usa un secreto por su nombre, y solo después de que permites ese uso.
 Cada valor va directamente a Secretos en tu computadora: ni el primer oficial ni la tripulación lo reciben, y se queda oculto salvo que lo copies tú mismo.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Configuración, sección Secretos: tres secretos protegidos, la clave de correo del boletín para Production, la contraseña de la base de datos de la tienda para Staging y la clave del servicio del tiempo para Personal, ninguno usado todavía, la fila de la contraseña de la base de datos de la tienda abierta en Copy value, Replace y Forget, con Search secrets, Add secret, Move from another tool y Access, history &amp; recovery, y una lista Signed-in sites vacía debajo." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Configuración, sección Secretos: tres secretos protegidos, la clave de correo del boletín para Production, la contraseña de la base de datos de la tienda para Staging y la clave del servicio del tiempo para Personal, ninguno usado todavía, la fila de la contraseña de la base de datos de la tienda abierta en Copy value, Replace y Forget, con Search secrets, Add secret, Move from another tool y Access, history &amp; recovery, y una lista Signed-in sites vacía debajo." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Configuración, sección Secretos: tres secretos protegidos, la clave de correo del boletín para Production, la contraseña de la base de datos de la tienda para Staging y la clave del servicio del tiempo para Personal, ninguno usado todavía, la fila de la contraseña de la base de datos de la tienda abierta en Uso por la tripulación, con Te pregunta elegida junto a Siempre permitida, y en Copy value, Replace y Forget, con Search secrets, Add secret, Move from another tool y Access, history &amp; recovery, y una lista Signed-in sites vacía debajo." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Configuración, sección Secretos: tres secretos protegidos, la clave de correo del boletín para Production, la contraseña de la base de datos de la tienda para Staging y la clave del servicio del tiempo para Personal, ninguno usado todavía, la fila de la contraseña de la base de datos de la tienda abierta en Uso por la tripulación, con Te pregunta elegida junto a Siempre permitida, y en Copy value, Replace y Forget, con Search secrets, Add secret, Move from another tool y Access, history &amp; recovery, y una lista Signed-in sites vacía debajo." width="1186" height="667" />
 
 ## Dónde viven tus secretos {#where-your-secrets-live}
 
@@ -148,9 +148,9 @@ Un secreto en **Siempre permitida** lo usa sin tarjeta cualquier programa que ej
 Conviene para una clave cuyo proveedor limita lo que puede gastar, como una clave de API con un límite de uso, donde aprobar cada uso solo te frena.
 Lo que la recibe puede guardarla o enviarla, así que elige esto solo para una clave con límite de gasto en su proveedor.
 
-Abre la fila del secreto en Configuración → **Secretos** y pulsa **Te pregunta** para cambiarlo a **Siempre permitida**; tu computadora te pide confirmar.
-Su fila muestra entonces «Siempre permitida» antes de su último uso.
-Pulsa **Siempre permitida** para volver atrás: la fila pregunta «¿Preguntar antes de usarlo?», y luego tu computadora te pide confirmar.
+Abre la fila del secreto en Configuración → **Secretos** y pulsa **Siempre permitida** junto a **Uso por la tripulación**: la fila dice qué riesgo supone, y cuando eliges **Permitir siempre** tu computadora te pide confirmar.
+Su fila muestra entonces «Siempre permitida» antes de su último uso y mantiene esa advertencia bajo la opción.
+Pulsa **Te pregunta** para volver atrás: la fila pregunta «¿Preguntar antes de usarlo?», y luego tu computadora te pide confirmar.
 En un Mac o PC con Windows vinculado que aprueba usos de secretos también puedes activar o desactivar esta opción, quitar una decisión guardada o detener las aprobaciones.
 
 Un uso con varios secretos se ejecuta sin tarjeta solo cuando todos están en Siempre permitida.
@@ -198,6 +198,19 @@ La tarjeta sigue apareciendo en la computadora donde vive tu primer oficial, con
 Cuando eliges **Traer a Secretos**, esa computadora ejecuta el comando y envía solo los secretos que marcaste, una vez, por la conexión entre tus computadoras.
 **Leerlo** envía una vez cada valor que contiene el archivo, para que la tarjeta pueda enumerar sus nombres, y Secretos sigue guardando solo lo que marcas.
 Cuando ese comando necesita una clave que guarda Secretos, lo confirmas de la misma manera, e Infinitary envía la clave a esa computadora solo para esa ejecución.
+
+## Traer una clave de un sitio web {#move-a-key-from-a-website}
+
+Cuando creas una clave nueva en un sitio del navegador de una tarea, el tripulante ve que la página muestra una clave, nunca la clave en sí.
+Puede poner una tarjeta que trae la clave a Secretos, así que no copias nada.
+
+1. Lee la tarjeta: nombra el sitio, la página, las palabras junto a la clave, el nombre con que se guarda y por qué.
+2. Elige **Traer a Secretos**, o **No traer**.
+
+Cuando eliges, Infinitary vuelve a leer la clave de la página, y no guarda nada si la página cambió.
+El tripulante recibe el nombre de la clave, nunca la clave.
+El texto escrito en una página, como un número de tarjeta, un código o una contraseña, nunca se trae así.
+Cuando un sitio solo da su clave con su propio botón Copiar o dentro de un cuadro de texto, el tripulante te pide en una tarjeta que la pegues en Secretos.
 
 ## Claves de tus integraciones {#keys-for-your-integrations}
 

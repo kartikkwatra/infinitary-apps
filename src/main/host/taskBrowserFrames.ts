@@ -1,4 +1,4 @@
-import type { BrowserNode } from "@core/browser/outline";
+import { type BrowserNode, type DrawnPiece, isFrame } from "@core/browser/outline";
 import type { HostBrowserBox } from "@core/host";
 
 /**
@@ -40,16 +40,37 @@ type FrameTarget = {
 };
 
 type RawAxValue = { value?: unknown };
+type RawAxNodes = { relatedNodes?: { backendDOMNodeId?: number }[] };
+/** One place a name could come from, in the order the browser tries them; the first with words, not superseded, gave it. */
+type RawAxSource = {
+  type: string;
+  value?: RawAxValue;
+  attributeValue?: RawAxNodes;
+  nativeSource?: string;
+  nativeSourceValue?: RawAxNodes;
+  superseded?: boolean;
+};
 export type RawAxNode = {
   nodeId: string;
   ignored?: boolean;
   role?: RawAxValue;
-  name?: RawAxValue;
+  name?: RawAxValue & { sources?: RawAxSource[] };
   value?: RawAxValue;
   properties?: { name: string; value?: RawAxValue }[];
   childIds?: string[];
   backendDOMNodeId?: number;
 };
+
+/** Where a node's name came from (`BrowserNode.namedBy`). */
+function namedBy(raw: RawAxNode): number[] | undefined {
+  const source = raw.name?.sources?.find((from) => from.value?.value && !from.superseded);
+  if (!source || source.type === "contents") return undefined;
+  // A document's or a drawing's `<title>`: the browser names no element for it.
+  if (source.type !== "relatedElement" || source.nativeSource === "title") return [];
+  const related = (source.attributeValue ?? source.nativeSourceValue)?.relatedNodes ?? [];
+  const ids = related.flatMap((node) => node.backendDOMNodeId ?? []);
+  return ids.length > 0 ? ids : undefined;
+}
 
 export function nodeOf(raw: RawAxNode): BrowserNode {
   const properties: Record<string, string | number | boolean> = {};
@@ -60,6 +81,7 @@ export function nodeOf(raw: RawAxNode): BrowserNode {
     }
   }
   const value = raw.value?.value;
+  const named = namedBy(raw);
   return {
     id: raw.nodeId,
     role: typeof raw.role?.value === "string" ? raw.role.value : "",
@@ -68,6 +90,7 @@ export function nodeOf(raw: RawAxNode): BrowserNode {
     ignored: raw.ignored === true,
     childIds: raw.childIds ?? [],
     ...(raw.backendDOMNodeId !== undefined ? { target: raw.backendDOMNodeId } : {}),
+    ...(named ? { namedBy: named } : {}),
     properties,
   };
 }
@@ -95,11 +118,34 @@ function rootOf(nodes: readonly BrowserNode[]): BrowserNode | undefined {
   return nodes.find((node) => !children.has(node.id));
 }
 
+/** Keep on a document what a frame in it draws, when no node of the frame's own can say it. */
+function keepDrawn(nodes: BrowserNode[], drawnTyped: NonNullable<BrowserNode["drawnTyped"]>): void {
+  const root = rootOf(nodes);
+  if (!root || drawnTyped.length === 0) return;
+  root.drawnTyped = [...(root.drawnTyped ?? []), ...drawnTyped];
+}
+
+/** Move the words a frame's document draws to where the frame stands in the words around it. */
+function drawInPlace(nodes: BrowserNode[], owner: number, document: BrowserNode[]): void {
+  const root = rootOf(nodes);
+  const shown = rootOf(document);
+  const inner = shown?.drawnText;
+  if (!root || !shown || !inner) return;
+  const outer = root.drawnText ?? { pieces: [], unread: false };
+  const here = (piece: DrawnPiece): boolean => "frame" in piece && piece.frame === owner;
+  const pieces = outer.pieces.some(here)
+    ? outer.pieces.flatMap((piece) => (here(piece) ? inner.pieces : [piece]))
+    : [...outer.pieces, ...inner.pieces];
+  root.drawnText = { pieces, unread: outer.unread || inner.unread };
+  shown.drawnText = undefined;
+}
+
+function frameNode(nodes: readonly BrowserNode[], owner: number): BrowserNode | undefined {
+  return nodes.find((node) => node.target === owner && isFrame(node));
+}
+
 function graft(nodes: BrowserNode[], owner: number, url: string, document: BrowserNode[]): boolean {
-  const frame = nodes.find(
-    (node) =>
-      node.target === owner && (node.role === "Iframe" || node.role === "IframePresentational"),
-  );
+  const frame = frameNode(nodes, owner);
   const root = rootOf(document);
   if (!frame || !root) return false;
   frame.childIds = [...frame.childIds, root.id];
@@ -107,6 +153,17 @@ function graft(nodes: BrowserNode[], owner: number, url: string, document: Brows
   nodes.push(...document);
   return true;
 }
+
+/**
+ * Adds to a session's nodes what a snapshot of it reads. `placed` is whether
+ * the page's tree holds a node for the frame they came from: one hidden from
+ * screen readers has none, so nothing in the frame reaches the outline.
+ */
+type MarkNodes = (
+  nodes: BrowserNode[],
+  sessionId: string | undefined,
+  placed: boolean,
+) => Promise<BrowserNode[]>;
 
 export class PageFrames {
   private readonly bySession = new Map<string, FrameTarget>();
@@ -248,16 +305,15 @@ export class PageFrames {
    * frame's under its frame's node. `marked` adds what a snapshot of a
    * session reads (`reading.ts`), with the browser's own numbers.
    */
-  async nodes(
-    marked: (nodes: BrowserNode[], sessionId: string | undefined) => Promise<BrowserNode[]>,
-  ): Promise<BrowserNode[]> {
-    return this.session(undefined, marked);
+  async nodes(marked: MarkNodes): Promise<BrowserNode[]> {
+    return this.session(undefined, marked, true);
   }
 
   /** One session's documents, and the frame targets attached through it, beneath them. */
   private async session(
     sessionId: string | undefined,
-    marked: (nodes: BrowserNode[], sessionId: string | undefined) => Promise<BrowserNode[]>,
+    marked: MarkNodes,
+    placed: boolean,
   ): Promise<BrowserNode[]> {
     const tree = await this.send<{ nodes?: RawAxNode[] }>(
       "Accessibility.getFullAXTree",
@@ -303,11 +359,34 @@ export class PageFrames {
         // A frame that went away mid-read is not read.
       }
     }
-    nodes = await marked(nodes, sessionId);
+    nodes = await marked(nodes, sessionId, placed);
     // Each element's number names its frame too, so a ref never reaches another frame's.
-    nodes = nodes.map((node) =>
-      node.target === undefined ? node : { ...node, target: this.targetOf(node.target, sessionId) },
-    );
+    nodes = nodes.map((node) => ({
+      ...node,
+      ...(node.target === undefined ? {} : { target: this.targetOf(node.target, sessionId) }),
+      ...(node.namedBy
+        ? { namedBy: node.namedBy.map((from) => this.targetOf(from, sessionId)) }
+        : {}),
+      ...(node.drawnTyped
+        ? {
+            drawnTyped: node.drawnTyped.map((each) =>
+              each === "unknown"
+                ? each
+                : { ...each, target: this.targetOf(each.target, sessionId) },
+            ),
+          }
+        : {}),
+      ...(node.drawnText
+        ? {
+            drawnText: {
+              ...node.drawnText,
+              pieces: node.drawnText.pieces.map((piece) =>
+                "frame" in piece ? { frame: this.targetOf(piece.frame, sessionId) } : piece,
+              ),
+            },
+          }
+        : {}),
+    }));
     // The frames from other sites attached through this session.
     for (const frame of [...this.bySession.values()].filter((f) => f.parent === sessionId)) {
       try {
@@ -316,16 +395,25 @@ export class PageFrames {
           { frameId: frame.frameId },
           sessionId,
         );
-        if (owner.backendNodeId === undefined) continue;
+        if (owner.backendNodeId === undefined) throw new Error("the browser named no owner");
         const url = await this.send<{ frameTree?: FrameTree }>(
           "Page.getFrameTree",
           {},
           frame.sessionId,
         ).then((answer) => answer.frameTree?.frame.url ?? "");
-        const document = await this.session(frame.sessionId, marked);
-        graft(nodes, this.targetOf(owner.backendNodeId, sessionId), url, document);
+        const target = this.targetOf(owner.backendNodeId, sessionId);
+        const inPlace = placed && frameNode(nodes, target) !== undefined;
+        const document = await this.session(frame.sessionId, marked, inPlace);
+        drawInPlace(nodes, target, document);
+        if (!graft(nodes, target, url, document)) {
+          keepDrawn(
+            nodes,
+            document.flatMap((node) => node.drawnTyped ?? []),
+          );
+        }
       } catch {
-        // A frame that went away mid-read is not read.
+        // One that went away mid-read shows nothing; one still there may show what was typed in it, or a key.
+        if (this.bySession.has(frame.sessionId)) keepDrawn(nodes, ["unknown"]);
       }
     }
     return nodes;
@@ -416,6 +504,34 @@ export class PageFrames {
   }
 
   /**
+   * Lays out an element's document as it is now. The browser answers
+   * `DOM.getBoxModel` and `DOM.getContentQuads` from the page's last layout,
+   * and a hidden page that draws once a second can keep one from before the
+   * pointer closed a menu. Reading a box from inside the page lays out its
+   * document, and those around it in the same session, without waiting for a
+   * frame. `DOM.scrollIntoViewIfNeeded` does the same, so a box measured after
+   * it needs no call of this.
+   */
+  async layOut(node: number, sessionId: string | undefined): Promise<void> {
+    const { object } = await this.send<{ object?: { objectId?: string } }>(
+      "DOM.resolveNode",
+      { backendNodeId: node },
+      sessionId,
+    );
+    if (!object?.objectId) return;
+    await this.send(
+      "Runtime.callFunctionOn",
+      {
+        objectId: object.objectId,
+        // i18n-exempt: a script the page runs
+        functionDeclaration:
+          "function () { this.ownerDocument.documentElement.getBoundingClientRect(); }",
+      },
+      sessionId,
+    );
+  }
+
+  /**
    * Where a frame's own viewport sits on the page, and the part of the page
    * it shows: its owner element's content box, in each frame above it in
    * turn. With `scroll`, each owner is scrolled into view first.
@@ -440,6 +556,8 @@ export class PageFrames {
           { backendNodeId: owner.backendNodeId },
           frame.parent,
         );
+      } else {
+        await this.layOut(owner.backendNodeId, frame.parent);
       }
       const { model } = await this.send<{ model?: { content?: number[] } }>(
         "DOM.getBoxModel",

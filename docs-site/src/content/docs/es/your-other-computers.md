@@ -98,7 +98,7 @@ Cuando una computadora se ha unido, abrir Infinitary ahí muestra a tu primer of
 La parte superior de la ventana muestra el nombre de esa computadora después de un punto; deja el puntero sobre el punto, o llega a él con Tab, para leer «Controlando» y ese nombre.
 Tus tarjetas, tareas y conversación se quedan en la computadora donde vive tu primer oficial.
 
-Cada computadora conserva su propia Apariencia, Teclado y Paneles.
+Cada computadora conserva sus ajustes de Apariencia, Teclado y Paneles, además de su tecla de dictado, su interruptor y su modelo de voz.
 Tus propios temas y estilos de música son la excepción: todas las computadoras muestran los mismos, guardados en la computadora donde vive tu primer oficial, y cada computadora sigue eligiendo cuál lleva y cuál reproduce.
 Cuando le pides a tu primer oficial que cambie uno de esos ajustes desde una computadora, lo lee y lo cambia en esa computadora a menos que nombres otra.
 Las demás secciones de Configuración se leen y se cambian en la computadora donde vive tu primer oficial.
@@ -152,6 +152,17 @@ En cualquier ventana que controle a tu primer oficial, una computadora que hace 
 Ningún interruptor espera a otro.
 En la computadora que ejecuta a tu primer oficial, desactivar **Ejecuta a tu primer oficial**, **Puede ejecutar a tu primer oficial** o **Puede controlar a tu primer oficial** pregunta primero a qué computadora se muda tu primer oficial.
 
+### El horario en que una computadora acepta trabajo {#the-hours-a-computer-takes-work}
+
+En **Puede aceptar trabajo**, cada computadora que hace trabajo, incluida la computadora donde vive tu primer oficial, dice cuándo acepta el trabajo que la app le envía por su cuenta: en cualquier momento, o solo en el horario que le diste.
+**Cambiar horario** lo abre ahí mismo: elige los días, una hora en **Desde** y otra en **Hasta** para cada horario, y presiona **Guardar horario**; un final antes del inicio pasa de la medianoche.
+**En cualquier momento** lo borra.
+También puedes decirle a tu primer oficial, con tus propias palabras, cuándo debe aceptar trabajo una computadora, y fija el mismo horario a partir de tus palabras.
+
+Fuera de su horario, la app no le envía ninguna tarea nueva a esa computadora: elige otra computadora, o la tarea espera y dice cuándo empieza el horario de la primera computadora.
+El trabajo que ya está allí cuando termina su horario se muda a otra computadora al final de su turno, o se pausa hasta que el horario vuelva a empezar.
+Una tarea que envías a una computadora por su nombre, o que empiezas con **Empezar ahora**, sigue saliendo en cualquier momento y se sigue ejecutando allí hasta que termina.
+
 ### Agrega una computadora que solo acepte trabajo {#add-a-computer-that-only-takes-work}
 
 **+ Una computadora** muestra los mismos dos interruptores en **Qué puede hacer**, ambos activados, encima de la dirección, el enlace y el comando.
@@ -184,7 +195,7 @@ Una computadora con Linux no puede saber si alguien la está usando.
 Una tarea que inicias con **Empezar ahora** empieza de todos modos.
 Configuración → **Dispositivos** cita la directriz en la fila de cada computadora, y la **Actividad** de la tarea dice qué directriz siguió.
 El trabajo que ya está en marcha también las sigue: cuando termina el horario de una computadora, una tarea que Automático empezó allí pasa a una computadora que tus directrices permiten al terminar su turno, o se pausa donde está hasta que una pueda tomarla, y su **Actividad** dice por qué, citando la directriz.
-Una directriz puede decir en cambio que ese trabajo termina donde está, se mueve o se pausa, y una tarea que pusiste en una computadora, que mantuviste allí o cuyo traslado cancelaste, se queda.
+Una directriz puede decir en cambio que ese trabajo termina donde está, se mueve o se pausa, y una tarea que pusiste en una computadora, que mantuviste allí o cuya mudanza cancelaste, se queda.
 Cuando una directriz pide algo sobre tus computadoras que nada puede seguir, como cuántas tareas toma una, tu primer oficial te lo dice.
 
 Una computadora también puede hacer trabajo como otro usuario en la computadora donde vive tu primer oficial.
@@ -226,6 +237,10 @@ Desactivarlo mientras hay ejecuciones en espera pregunta primero y dice cuántas
 Las ejecuciones que ya están en marcha siguen en marcha en ambos casos.
 Tras la actualización que lo añadió, una computadora cuya tripulación tenía ejecuciones en espera o en marcha lo mantuvo activado; las demás empiezan con él desactivado.
 
+Cuando otra computadora puede tomar ese trabajo ahora, no espera durante horas.
+Cuando una ejecución lleva 30 minutos esperando, la app pasa su tarea a una computadora que acepta trabajo, está dentro de su horario, no tiene ninguna ejecución pesada y tiene espacio para ella, salvo que hayas elegido o mantenido la computadora de la tarea o que tus directrices digan otra cosa.
+Se muda al final de su turno, su ejecución conserva su lugar en la cola, y la **Actividad** de la tarea dice cuánto esperó y adónde fue.
+
 ## Espacio en disco en un equipo que ejecuta tareas {#disk-space-on-a-computer-that-runs-work}
 
 Actividad avisa una vez si un disco se va a llenar en dos horas o tiene menos de 20 GiB libres, incluso cuando la tripulación no está trabajando.
@@ -242,13 +257,13 @@ El tripulante puede terminar o reanudar el programa. Infinitary nunca lo reanuda
 Una tarea iniciada puede pasar a otra computadora que hace trabajo.
 Abre su registro y presiona **Mover a una computadora**, y luego elige adónde va.
 Conserva su clave, su rama, sus archivos y su registro.
-La tarea se mueve cuando su tripulante termina lo que está haciendo; hasta entonces puedes presionar **Cancelar el traslado**.
+La tarea se mueve cuando su tripulante termina lo que está haciendo; hasta entonces puedes presionar **Cancelar la mudanza**.
 
 Cuando la computadora donde se ejecuta una tarea está apagada o fuera de alcance, **Mover a una computadora** sigue funcionando.
 La tarea continúa entonces desde la confirmación más reciente que la computadora donde vive tu primer oficial trajo de ella.
 Antes de moverla, una línea debajo de las computadoras nombra esa confirmación, dice hace cuánto se trajo y enumera lo que se queda en la otra computadora: las confirmaciones posteriores a esa, las ediciones sin confirmar, los archivos que git no sigue y los archivos de sus carpetas de tarea allí.
 Presiona **Mover sin eso** para seguir con la misma tarea, sus tarjetas y su rama en la computadora que elijas, en una conversación nueva a la que se le dice qué puede faltar.
-Un traslado que esperaba a su tripulante cuando esa computadora quedó fuera de alcance ofrece **Mover sin eso** junto a **Cancelar el traslado**, y también uno cuya computadora sigue conectada pero no ha respondido nada durante 15 minutos.
+Una mudanza que esperaba al tripulante de la tarea cuando esa computadora quedó fuera de alcance ofrece **Mover sin eso** junto a **Cancelar la mudanza**, y también una cuya computadora sigue conectada pero no ha respondido nada durante 15 minutos.
 Cuando la otra computadora vuelve, deja de trabajar en la tarea y guarda su trabajo sin fusionar en la computadora donde vive tu primer oficial.
 
 ## Archivos en otra computadora {#files-on-another-computer}

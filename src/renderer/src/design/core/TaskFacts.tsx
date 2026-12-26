@@ -5,17 +5,12 @@ import { useMinute } from "./useMinute";
 export { useMinute } from "./useMinute";
 
 import { budgetSpentWords } from "@shared/budgetWords";
-import {
-  checksFinishedAgo,
-  checksRestWords,
-  checksSpanTime,
-  checksSpanWords,
-} from "@shared/checksSpan";
+import { checksRestWords, checksSpanTime, checksSpanWords } from "@shared/checksSpan";
 import { FACT_DOT, type FactDotState } from "@shared/factDot";
-import { feedRelativeAge } from "@shared/feed";
 import { bandWords, MODEL_WHY_WORDS } from "@shared/modelChoice";
 import { resetWhen } from "@shared/modelWhy";
 import { reasoningWord } from "@shared/reasoning";
+import { feedRelativeAge, relativeAge } from "@shared/relativeAge";
 import type { TaskChecks, TaskFacts, TaskModelWhy, TaskWhyModel } from "@shared/taskFacts";
 import {
   clipPlanLine,
@@ -33,6 +28,13 @@ import { SlotBadge } from "../quota/SlotBadge";
 import { useOverflowTitle } from "./overflowTitle";
 import { useRestLabel } from "./restLabel";
 import "./taskFacts.css";
+
+/** A short age as a time past, `5m ago`, or `just now` within the minute. */
+function ageAgo(at: number, now: number): string {
+  return relativeAge(at, now).unit === "now"
+    ? m.recordAgeJustNow()
+    : m.recordAgeShortAgo({ age: feedRelativeAge(at, now) });
+}
 
 /**
  * A short age beside a fact (`2m`): its exact time shows on rest, the
@@ -53,7 +55,7 @@ export function Age({
   ago?: boolean;
 }) {
   const exact = formatDateTime(at);
-  const short = ago ? checksFinishedAgo(at, now) : feedRelativeAge(at, Math.max(now, at));
+  const short = ago ? ageAgo(at, now) : feedRelativeAge(at, now);
   const rest = useRestLabel(exact, { fact: true });
   return (
     <time
@@ -265,7 +267,12 @@ function PlanShort({ node }: { node: PlanNode }) {
   const same = node.label === node.short;
   const fit = useOverflowTitle(same ? node.short : undefined);
   return (
-    <span className="short" ref={same ? fit.ref : undefined} title={same ? fit.title : node.label}>
+    <span
+      className="short"
+      dir="auto"
+      ref={same ? fit.ref : undefined}
+      title={same ? fit.title : node.label}
+    >
       {node.short}
     </span>
   );
@@ -339,7 +346,7 @@ function PlanDots({ plan }: { plan: TaskPlan }) {
 function PlanCurrent({ words }: { words: string }) {
   const fit = useOverflowTitle(words);
   return (
-    <span className="current" data-task-plan-current="" ref={fit.ref} title={fit.title}>
+    <span className="current" data-task-plan-current="" dir="auto" ref={fit.ref} title={fit.title}>
       {words}
     </span>
   );
@@ -1030,7 +1037,7 @@ export function TaskFactRows({
           <div className="label" data-task-fact-label="">
             {m.uiTaskFactsTask()}
           </div>
-          <div className="title" data-task-fact="task">
+          <div className="title" data-task-fact="task" dir="auto">
             {facts.title}
           </div>
         </div>
@@ -1053,7 +1060,7 @@ export function TaskFactRows({
             {m.uiTaskFactsNow()}
           </div>
           <div className="now">
-            <span className="note" data-task-fact="now">
+            <span className="note" data-task-fact="now" dir="auto">
               {facts.now ? (
                 <NowWords now={facts.now} words={nowWords} onOpen={onOpenChange} />
               ) : (

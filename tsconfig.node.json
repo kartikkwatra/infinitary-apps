@@ -153,6 +153,10 @@
     "src/renderer/src/app/lastTurnWords.ts",
     // The last-turn journey reads the reading interval from its clock owner.
     "src/renderer/src/app/lastTurnFade.ts",
+    // A call's turns as the window places them, checked beside the first mate's
+    // computer's own turn rule (tests/call-turn-rounds.bounded.test.ts).
+    "src/renderer/src/call/callTurns.ts",
+    "src/renderer/src/design/core/wholeWords.ts",
     "src/renderer/src/personal/panelBoundaryWords.ts",
     "src/renderer/src/plugins/panelTasks.ts",
     "src/panels/knowledge/words.ts",

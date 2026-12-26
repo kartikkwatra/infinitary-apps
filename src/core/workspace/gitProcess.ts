@@ -20,6 +20,10 @@ import { hostPlatform } from "../platform";
  *
  * `ownGroup` asks for such a group for a run nothing here stops, so a Ctrl-C
  * in the terminal that started the app does not reach it either.
+ *
+ * Nothing ends such a group with the app, so `onStart` hears git's number
+ * before the app does anything else, for a caller that has to end it after
+ * a restart; when it throws, git is stopped and the run fails with that.
  */
 export function runGitProcess(
   file: string,
@@ -31,6 +35,7 @@ export function runGitProcess(
     input?: string;
     signal?: AbortSignal;
     ownGroup?: boolean;
+    onStart?: (pid: number) => void;
   },
 ): Promise<string> {
   const { maxBuffer, timeoutMs, signal } = options;
@@ -109,6 +114,12 @@ export function runGitProcess(
       settle(null, null);
     });
     child.once("close", settle);
+    if (child.pid === undefined) return;
+    try {
+      options.onStart?.(child.pid);
+    } catch (caught) {
+      stop(caught instanceof Error ? caught : new Error(String(caught)));
+    }
   });
 }
 

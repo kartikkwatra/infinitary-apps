@@ -167,6 +167,7 @@
   "shellTopBarSettings": "设置",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "无法转写这段话。你仍然可以打字。",
+  "shellTranscribeGraphicsMemory": "听写需要约 2.5 GB 显卡内存，超过了这台电脑的可用内存。你仍然可以打字。",
   "shellUpdateAlpha": "Alpha 版更新",
   "shellUpdateAvailable": "有可用更新：{version}",
   "shellUpdateInstall": "安装",

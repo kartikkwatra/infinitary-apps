@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { said } from "@shared/i18n/said";
 import { latestValidationRun, validationAssignment } from "@shared/liveValidation";
+import type { Slot } from "@shared/modelSlots";
 import {
   isPlanCritique,
   PLAN_CRITIQUE_SOURCE,
@@ -35,6 +36,7 @@ import {
 } from "./reviewCarry";
 import { reviewPick, reviewPickSaid } from "./reviewPick";
 import { describeStatus } from "./settleService";
+import { switchedShape } from "./switchLines";
 import { workspaceOf } from "./taskClose";
 import { limitWaitFor } from "./useOnHold";
 import { withBasisVerdict } from "./workShape";
@@ -116,8 +118,10 @@ export class IntakeReviews {
       priority?: number;
       /** The first mate's spawn: answered once the review is recorded (INF-3060). */
       behind?: boolean;
-      /** The model the first mate's words named, told beside the one that took it (FI3-444). */
+      /** The model the first mate's words named, told beside the one that took it (FI3-444), or the one picked on the card's button. */
       named?: string;
+      /** The Difficulty level picked on the card's button: the review routes at it (docs/delivery-rigor.md, "Choosing the model that reviews"). */
+      level?: Slot;
       /**
        * The first mate's ask: a version a passed review already covers is
        * answered with that pass and no review starts (INF-8988).
@@ -197,6 +201,7 @@ export class IntakeReviews {
       // The model the captain named is pinned, as for any other start.
       ...(input.named ? { override_model_id: input.named } : {}),
     });
+    const leveled = input.level ? switchedShape(asked, { level: input.level }) : asked;
     // Prefer another provider on the builder's computer, never move the
     // review to another computer just to get a different provider.
     const avoidProvider = this.options.router?.servedProvider(builder.id);
@@ -212,7 +217,7 @@ export class IntakeReviews {
           builder,
           reviewId: taskId,
           brief: told,
-          shape: asked,
+          shape: leveled,
           route,
           started: input.behind ? "first-mate" : "click",
         });
@@ -221,7 +226,7 @@ export class IntakeReviews {
         `${NOTHING_SPAWNED} A standing direction calls for ${pick.name} to review ${handle} and says to wait for it, and it cannot review now: ${pick.why}. Ask the captain whether to wait, such as until its allowance comes back, or to review on another model: the same call with override_model_id naming a model by its key, such as ${pick.usual ?? "one they choose"}, starts it on that model.`,
       );
     }
-    const shape = pick ? { ...asked, review_model: pick.key } : asked;
+    const shape = pick ? { ...leveled, review_model: pick.key } : leveled;
     // Use on reads the review as a task of its builder's project before its row is filed.
     expectTaskProject(this.options.tasks, taskId, builder.projectId ?? null);
     const routed = await this.host.placement
@@ -333,8 +338,10 @@ export class IntakeReviews {
        * and the planner's notice read as the press's.
        */
       userWords?: string;
-      /** The model the first mate's words named (override_model_id). */
+      /** The model the first mate's words named (override_model_id), or the one picked on the Critique button. */
       named?: string;
+      /** The Difficulty level picked on the Critique button: the critique routes at it. */
+      level?: Slot;
       /** The first mate's spawn: answered once the critique is recorded. */
       behind?: boolean;
       /** The constraints the first mate's spawn passed beside review_of. */
@@ -396,6 +403,7 @@ export class IntakeReviews {
       result_schema: PLAN_CRITIQUE_VERDICT_SCHEMA as unknown as Record<string, unknown>,
       ...(input.named ? { override_model_id: input.named } : {}),
     });
+    const leveled = input.level ? switchedShape(asked, { level: input.level }) : asked;
     // Independent: prefer another provider than the planner's, on its own computer (R9).
     const avoidProvider = this.options.router?.servedProvider(planner.id);
     const images = briefCarriesPictures(this.options.tasks, taskId, asked);
@@ -407,13 +415,13 @@ export class IntakeReviews {
           builder: planner,
           reviewId: taskId,
           brief: told,
-          shape: asked,
+          shape: leveled,
           route,
           started: input.started,
           ...(input.words ? { words: input.words } : {}),
         });
     // A critique never waits: a model a direction says to wait for stays a preference.
-    const shape = pick ? { ...asked, review_model: pick.key } : asked;
+    const shape = pick ? { ...leveled, review_model: pick.key } : leveled;
     const unserved = (routed: RouteResult | undefined) =>
       !this.host.placement.startFindsModel(planner.deviceId ?? null, routed);
     expectTaskProject(this.options.tasks, taskId, planner.projectId ?? null);

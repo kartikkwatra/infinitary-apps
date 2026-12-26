@@ -60,9 +60,24 @@ const keptWordsOf = (taskId: string) => join(root, taskId, "captain-words.json")
 const reader = () => new CrewTranscripts({ recordDirOf, keptWordsOf });
 const task = (id: string) => ({ id, worktreeDir: WORKTREE }) as TaskRecord;
 
-/** What the merge question reads: the record's transcript events alone (`homeCrew.ts`). */
+/** Each time the merge question read the task's transcript events themselves. */
+let eventReads = 0;
+/**
+ * What the merge question reads (`homeCrew.ts`): the marks of the record's transcript events,
+ * and the events themselves only when it reads the words again.
+ */
 const asked = (transcripts: CrewTranscripts, id: string) =>
-  transcripts.captainSent(task(id), tasks.eventsOfKinds(id, TRANSCRIPT_EVENT_KINDS), false);
+  transcripts.captainSent(
+    task(id),
+    {
+      marks: tasks.transcriptMarks(id),
+      events: () => {
+        eventReads += 1;
+        return tasks.eventsOfKinds(id, TRANSCRIPT_EVENT_KINDS);
+      },
+    },
+    false,
+  );
 /** The words a reader that keeps nothing reads from the task's whole timeline. */
 const freshWords = (id: string) =>
   captainSentWords(
@@ -217,7 +232,9 @@ describe("the captain's words the merge question keeps", () => {
     },
   );
 
-  it("reads no session on the first read after a start while none moved, and reads again once one did", async () => {
+  // INF-17895: the record's steers and briefs are left unread too, since a long one's words are
+  // read from disk around SQLite's cache.
+  it("reads no session and no event's words on the first read after a start while none moved, and reads the new line once one did", async () => {
     const state = crewTask("start");
     MOVES.steer(state);
     MOVES.deliver(state);
@@ -228,12 +245,17 @@ describe("the captain's words the merge question keeps", () => {
 
     const started = reader();
     const read = vi.spyOn(started, "of");
+    eventReads = 0;
+    expect(asked(started, state.id)).toEqual([WORDS[0]]);
     expect(asked(started, state.id)).toEqual([WORDS[0]]);
     expect(read).not.toHaveBeenCalled();
+    expect(eventReads).toBe(0);
 
     MOVES.steer(state);
     expect(asked(started, state.id)).toEqual([WORDS[0], WORDS[1]]);
-    expect(read).toHaveBeenCalledTimes(1);
+    // INF-17326: nor is the conversation read whole then.
+    expect(read).not.toHaveBeenCalled();
+    expect(eventReads).toBe(1);
     await started.kept();
   });
 

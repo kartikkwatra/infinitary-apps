@@ -85,16 +85,15 @@ export function ownCardLineWords(write: OwnCardWrite): string {
 }
 
 /**
- * Whether a write added a thread line alone that ends no question and is no
- * closed card's clarification: on someone else's card, a comment (INF-8644).
+ * Whether a write added a thread line alone that ends no question: on someone
+ * else's card, a comment (INF-8644), or a clarification once that card closed.
  */
 export function isCommentLine(mutation: CardMutation): boolean {
   return (
     mutation.effect === "reply-only" &&
     mutation.replyId !== undefined &&
     mutation.answered === undefined &&
-    mutation.alreadyAnswered === undefined &&
-    mutation.clarification !== true
+    mutation.alreadyAnswered === undefined
   );
 }
 

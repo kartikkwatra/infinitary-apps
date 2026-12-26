@@ -167,6 +167,7 @@
   "shellTopBarSettings": "設定",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "無法轉成文字。你仍然可以用打字的。",
+  "shellTranscribeGraphicsMemory": "聽寫需要約 2.5 GB 顯示卡記憶體，超過這台電腦的可用記憶體。你仍然可以用打字的。",
   "shellUpdateAlpha": "Alpha 版更新",
   "shellUpdateAvailable": "有可用的更新：{version}",
   "shellUpdateInstall": "安裝",

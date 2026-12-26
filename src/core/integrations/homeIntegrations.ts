@@ -27,6 +27,7 @@ import type { IntegrationCaller } from "./binding";
 import { INFINITARY_COMMAND } from "./commandWords";
 import type { InsideJobModels } from "./insideJob";
 import { keptWriteHand } from "./keptWriteHand";
+import type { KeysReady } from "./keysReady";
 import { OutsideReads } from "./outsideReads";
 import { PanelAsks } from "./panelAsks";
 import { type DiscordBinding, discordIntegration } from "./providers/discord/discordIntegration";
@@ -80,6 +81,8 @@ export function startHomeIntegrations(options: {
   forgeSignIns: ForgeSignIns;
   /** Secrets, where a sign-in keeps its key (docs/integrations.md, "Keys"). */
   keys: IntegrationKeys;
+  /** Whether those keys and the code-host sign-ins are attached yet (`KeysReady`). */
+  keysReady?: Pick<KeysReady, "wait" | "end">;
   gateway: GithubGatewayService;
   tasks: Pick<
     TaskService,
@@ -246,6 +249,7 @@ export function startHomeIntegrations(options: {
       ...(standIns.integrationDir ? [standInIntegration({ dir: standIns.integrationDir })] : []),
     ],
     store: integrationSettings,
+    ...(options.keysReady ? { keysReady: options.keysReady } : {}),
     mcpPolicy,
     // The first mate's calls are its own, a task's its task's, and a panel's by the panel's key.
     ...(options.audit

@@ -1,6 +1,15 @@
 import { type FeedLine, reportSummary, taskFeedKind } from "@shared/feed";
 import { formatNumber } from "@shared/i18n/format";
-import { englishOf, type Said, said, saidLine, saidPart, saidSchema } from "@shared/i18n/said";
+import type { MessageName } from "@shared/i18n/messages.generated";
+import {
+  englishOf,
+  type Said,
+  said,
+  saidLine,
+  saidPart,
+  saidPartSchema,
+  saidSchema,
+} from "@shared/i18n/said";
 import { slotSchema } from "@shared/modelSlots";
 import {
   crewProblemSaid,
@@ -72,6 +81,37 @@ function riskWords(risk: string) {
 export function savedSaid(value: unknown): Said | undefined {
   const parsed = saidSchema.safeParse(value);
   return parsed.success ? parsed.data : undefined;
+}
+
+/**
+ * Why a merge did not happen, as its note's fact, against the same line opened
+ * with "Noted:". The reason is itself a message and a fact fills its blanks one
+ * level deep (docs/i18n.md, "Saved facts"), so `feedNoted` cannot hold these.
+ */
+const NOTED_MERGE_ENDS: Partial<Record<string, MessageName>> = {
+  recordNoteMergeKeptEndedApp: "feedNotedMergeKeptEndedApp",
+  recordNoteMergeKeptEndedCaptain: "feedNotedMergeKeptEndedCaptain",
+  recordNoteMergeKeptEndedDirection: "feedNotedMergeKeptEndedDirection",
+  recordNoteMergeQueuedEndedToo: "feedNotedMergeQueuedEndedToo",
+  keptEndedChanged: "feedNotedMergeEndedChanged",
+  keptEndedChangedDirections: "feedNotedMergeEndedChangedDirections",
+  keptEndedChangedSelf: "feedNotedMergeEndedChangedSelf",
+};
+
+/** The notes among them whose blanks hold only words, which `feedNoted` can hold. */
+const NOTED_MERGE_FAILURES: ReadonlySet<string> = new Set<MessageName>([
+  "recordNoteMergeTookNotIn",
+  "recordNoteMergeTookNotInPeriod",
+]);
+
+/** A merge reason's note opened with "Noted:" in the reader's language, or undefined for any other note. */
+function notedMergeReason(fact: Said | undefined): Said | undefined {
+  if (!fact) return undefined;
+  const ended = NOTED_MERGE_ENDS[fact.m];
+  if (ended) return { ...fact, m: ended };
+  if (!NOTED_MERGE_FAILURES.has(fact.m)) return undefined;
+  const part = saidPartSchema.safeParse(fact);
+  return part.success ? said("feedNoted", { text: part.data }) : undefined;
 }
 
 /** The fold a timeline event's feed line belongs to, if any (`recentFeed`). */
@@ -227,7 +267,8 @@ export function taskFeedLine(record: FeedSubject, event: TaskEvent): FeedLine | 
       else if (text(data.servedModel) || data.feedLine === true) {
         fact = savedSaid(data.said);
         written = fact ? undefined : event.text;
-      } else fact = said("feedNoted", { text: event.text });
+      } else
+        fact = notedMergeReason(savedSaid(data.said)) ?? said("feedNoted", { text: event.text });
       break;
     }
     // The delivery lines are authored from the facts the event carries, not

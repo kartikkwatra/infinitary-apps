@@ -63,6 +63,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Can control your first mate (a computer's switch in Settings → Devices) | Może sterować twoim pierwszym oficerem | Quoted „Może sterować twoim pierwszym oficerem” mid-sentence; a computer it is off for "nie może sterować". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Może uruchamiać twojego pierwszego oficera; Uruchamia twojego pierwszego oficera | "Uruchamiać" for the capability and the switch; "działa na nim twój pierwszy oficer" in a sentence. |
 | Can take work (a computer's switch in Settings → Devices) | Może przyjmować pracę | Quoted „Może przyjmować pracę” mid-sentence; "przyjmuje pracę" for a computer that takes work. |
+| Cancel move (a task's move that waits) | Anuluj przeniesienie | The record's button while the move waits. |
 | captain | kapitan | The word a ship's crew uses; masculine default, see the register. |
 | card | karta | Feminine; "karty", "kart". |
 | certificate | certyfikat | "Certyfikat urzędu certyfikacji" for an organization certificate. |
@@ -77,6 +78,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | collector (an organization's OpenTelemetry collector) | kolektor | "kolektor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | wyszukiwanie poleceń | |
 | commit | commit | Masculine, declined ("commita", "commity"), as Polish developers and Git's Polish guides say it. |
+| Community (the Settings section) | Społeczność | |
 | computer | komputer | Every computer, never "Mac" or "maszyna" in a sentence. |
 | concept / finding | pojęcie / ustalenie | |
 | configuration profile (Mac) | profil konfiguracji | As macOS Polish names it; its settings payload is the "pakiet danych ustawień". |
@@ -145,6 +147,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | hold (on a task) | blokować, blokada | "gdy tylko nic nie będzie go blokować". |
 | holds an override passes (named on a task's Activity) | asking first: pytanie na początku; the open decisions: otwarte decyzje; the waits: oczekiwanie na inną pracę; the open parts: otwarte części; the checks: kontrole; the delivery proof: potwierdzenie dostarczenia; the saved story: zapisany opis zmiany; the heavy-run line: kolejka ciężkich uruchomień; the cost limit: limit kosztów; a retired hold: blokada, której już nie ma | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooki", the word Polish developers use; the setting is „Hooki”. |
+| hours (a computer's, for work the app sends it on its own) | godziny | "godziny, w których przyjmuje pracę, którą aplikacja sama mu wysyła"; never named by the routing's own name. |
 | How to get it (an ask for a secret) | Jak go zdobyć | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (where an allowance reader reads from) | hub | |
 | idle (a task or crewmate count) | bezczynne | Agrees with "zadanie"; "bezczynny" for a crewmate. |
@@ -175,6 +178,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | maintainers (of another project, who review a contribution) | opiekunowie projektu | |
 | managed settings (Claude Code's) | ustawienia zarządzane | "plik ustawień zarządzanych". |
 | mark (a place marked on a picture or a page) | oznaczenie | "Oznaczenie {mark}", "obraz z oznaczeniami"; kept apart from "etykieta", a task's tag. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | znacznik | Masculine, plural "znaczniki". Distinct from etykieta, a project's tag. |
 | Match (a computer's Infinitary to this one's) | Wyrównaj wersję | The button; "wyrównanie wersji" in a sentence. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's matcher field, kept as Polish developers say it. |
 | MCP service (one turned on in a Google Cloud project) | usługa MCP | Feminine, plural "usługi MCP"; off is "wyłączona". |
@@ -191,6 +195,8 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | Models board | Tablica modeli | The board of models under Inteligencja in Settings. |
 | mount (a FUSE file system's, on Linux) | zamontowanie | "limit zamontowań" for FUSE's limit. |
 | move (a task or a project to another computer) | przeniesienie / przenieść | |
+| Move to a computer (the button on a task's record) | Przenieś na komputer | Opens the picker beside Przenieś na; its confirm button is Przenieś. |
+| Move without it (a task's move, when the computer it runs on is out of reach) | Przenieś bez tego | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Nie teraz | |
 | note (a comment pointed at part of a card) | uwaga | The queued comment, "Wyślij 2 uwagi"; a note card stays "notatka". |
 | Notifications (the phone's Settings row) | Powiadomienia | Under This phone. |
@@ -198,6 +204,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | on pace / empty (allowance verdicts) | w normie / wyczerpany | "wyczerpany za 2 godz.", "wyczerpany teraz". |
 | Only this time (secrets approval button) | Tylko tym razem | Gives the secret to one run. |
 | out of reach | poza zasięgiem | Replaces offline and unreachable. |
+| Override (a merge card's state where your words pass a hold) | Wyjątek | An exception your words make to a hold. |
 | packages (software an update installs) | zależności | "Pakiet" names a batch; Infinitary's Ubuntu package is "pakiet Infinitary dla Ubuntu". |
 | pair / paired (a device) | parowanie / sparowane | "Sparowane urządzenia", "bez ponownego parowania". |
 | panel | panel | Masculine. |
@@ -278,6 +285,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | standing reply (your words kept on a task, which pass its holds) | stała odpowiedź | |
 | start | uruchomić | |
+| Start now (a task's or a card's button) | Uruchom teraz |  |
 | starter | podpowiedź | A button that begins a sentence in the message box. |
 | Startup disk | Dysk startowy | The system volume, not a user-chosen disk name. |
 | Steer (button) | Pokieruj | |
@@ -307,6 +315,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | this computer | ten komputer | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Ten telefon; Ten iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's replies) | wątek | Kept apart from "gałąź", a branch. |
+| time zone | strefa czasowa | As Settings → Automation names it; "w strefie {zone}" for times in a zone. |
 | token (a Discord bot's) | token | „token bota”; Discord's own word, as on its Reset Token button. |
 | token (a sign-in token a command prints) | token | Only in the custom API form; "tokeny" also for counted model tokens. |
 | turn (a first mate's or crewmate's) | tura | "Krok" stays for a step. |
@@ -329,5 +338,6 @@ The plural forms are "one", "few", "many" and "other": "one" for 1 alone ("1 zad
 | workspace (the personal one) | przestrzeń robocza | Kept apart from "kopia robocza". |
 | Wrapped (Usage's shareable picture) | Wrapped | A feature name kept as is: „Otwórz Wrapped”. |
 | yes (a person's yes at a computer before another device drives it) | zgoda | „Wyraź zgodę” for the verb; pairs with the Zezwól button; „Wycofaj wszystkie zgody” for End every yes. |
+| Your asks (the task board view of your messages that started work) | Twoje prośby | |
 | your plan's allowance | limit twojego planu | "Limit" replaces quota, rate limit and usage window. |
 | your project | twój projekt | |

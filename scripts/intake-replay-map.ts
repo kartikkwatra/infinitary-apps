@@ -102,8 +102,9 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "The thank-you send task": ["send", "thankyou"],
   "A comment after the crew's last reply": ["proposer", "send", "thankyou"],
   "What a round never does": ["list", "reader", "proposer", "picks", "send"],
-  // It describes GitHub's shadow and tells a local round to do nothing differently.
-  "On GitHub, in shadow": [],
+  // It describes GitHub's side, whose own agents intake-shadow-replay.ts replays.
+  "On GitHub": [],
+  "The hand-off": ["list", "proposer"],
   "Before a method change merges": [],
 };
 

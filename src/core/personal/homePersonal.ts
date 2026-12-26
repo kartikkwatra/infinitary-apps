@@ -317,7 +317,7 @@ export async function startHomePersonal(options: {
     wrote: (taskId, path) => personal.wrote(taskId, path),
     lint: (input) => personal.lint(input.id),
     place: (input) => personal.place(input.taskId, input.id),
-    capture: (input) => personal.capture(input.id, input.taskId),
+    capture: (input, signal) => personal.capture(input.id, input.taskId, signal),
   };
   return {
     personal,

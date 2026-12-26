@@ -21,9 +21,10 @@ import { MOVING_KEEPS_PLACE } from "../../src/core/placed/loadLine";
 import { HERE, HOME } from "../../src/shared/deviceNames";
 import { deviceLabel } from "../../src/shared/devices";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { englishOf } from "../../src/shared/i18n/said";
 import {
   computerMoveLine,
-  leftBehindLine,
+  leftBehindSaid,
   MOVE_LABELS,
   moveOutOfReach,
 } from "../../src/shared/recordBar";
@@ -707,7 +708,7 @@ test("a task on a computer out of reach moves here from the commit this Mac hold
     // It names the commit this Mac holds and what only the Mac mini holds;
     // how long ago it was brought here is the one part that moves with time.
     expect(said.replace(/, which [^.]*\./, ".")).toBe(
-      leftBehindLine(MINI, held, undefined, HERE.this),
+      englishOf(leftBehindSaid(MINI, held, undefined)),
     );
     await expandDock(page, "now");
     await pressKey(nowRow(page, key), "Enter");

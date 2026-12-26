@@ -960,28 +960,26 @@ test("the first mate's cards for a computer open its row or its GitHub sign-in, 
     await expect(page.locator("[data-settings-column]")).toHaveCount(0);
   });
 
-  for (const action of ["home-move", "standby-keep"] as const)
-    await test.step(`the ${action} card chooses its row, where the captain's own button is, and starts nothing`, async () => {
-      const offer = offeredCard(action, { deviceId }, devices, { standbys: [] });
-      await askFor(action, { deviceId });
-      const card = await handoverCard(page, offer);
-      await pressKey(card.getByRole("button", { name: offer.label, exact: true }), "Enter");
-      const row = page.locator(`[data-device-row="${deviceId}"]`);
-      // The captain's own choice is that row's switch: Runs your first mate for a move, Can run your first mate for a copy.
-      await expect(
-        row
-          .locator(`[data-ability="${action === "home-move" ? "runs" : "run"}"]`)
-          .getByRole("switch"),
-      ).toHaveAttribute("aria-checked", "false");
-      // Nothing started: no move's Ready list, and no copy kept.
-      await expect(page.locator(`[data-home-move="${deviceId}"]`)).toHaveCount(0);
-      expect(
-        (await page.evaluate(() => window.infinitary.devices.standby.list())).standbys.map(
-          (view) => view.deviceId,
-        ),
-      ).toEqual([]);
-      await leaveSettings(page);
-    });
+  await test.step("the home-move card chooses its row, where the captain's own button is, and starts nothing", async () => {
+    const offer = offeredCard("home-move", { deviceId }, devices);
+    await askFor("home-move", { deviceId });
+    const card = await handoverCard(page, offer);
+    await pressKey(card.getByRole("button", { name: offer.label, exact: true }), "Enter");
+    const row = page.locator(`[data-device-row="${deviceId}"]`);
+    // The captain's own choice is that row's switch, Runs your first mate.
+    await expect(row.locator('[data-ability="runs"]').getByRole("switch")).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
+    // Nothing started: no move's Ready list, and no copy kept.
+    await expect(page.locator(`[data-home-move="${deviceId}"]`)).toHaveCount(0);
+    expect(
+      (await page.evaluate(() => window.infinitary.devices.standby.list())).standbys.map(
+        (view) => view.deviceId,
+      ),
+    ).toEqual([]);
+    await leaveSettings(page);
+  });
 
   await test.step("the GitHub card opens Integrations with that computer's code started", async () => {
     const signIns = async () =>

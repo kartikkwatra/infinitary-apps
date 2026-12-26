@@ -116,6 +116,10 @@ function homeAnswers({ plain, asked }: FreshHomeAnswers): Answers {
     // No card overlay went with words no window took (src/main/overlayDraft.ts): none kept.
     "inf:composer:take-kept": null,
     "inf:composer:keep": { ok: true },
+    // No call is on in another page of this program (src/main/callShare.ts): none to draw.
+    "inf:call:shared": null,
+    "inf:call:share": { ok: true },
+    "inf:call:ask": { ok: true },
     "inf:devices:this-mac": { role: "home", left: null },
     // A Mac's first launch reads itself for Set up from your first mate's computer
     // (src/core/devices/setUpHere.ts): a Mac on a private network with Remote Login on.

@@ -136,12 +136,13 @@ export function rebuild(
  * freeze line on a slow Mac; a page of this many costs a few milliseconds
  * on a fast one.
  */
-export const BOARD_PAGE_ROWS = 200;
+export const BOARD_PAGE_ROWS = 50;
 
 /**
  * `rebuild` in its parts: the records the board shows, a page of rows at
- * a time, what joins them (their edges, counts, replacements and graph),
- * and the rows' views in order, a page at a time. Each pause answers the
+ * a time, their edges, the tasks at the other end of those, a page at a time
+ * too, what else joins them (their counts, replacements and graph), and the
+ * rows' views in order, a page at a time. Each pause answers the
  * records in hand, so a part run on a later turn reads them as the parts
  * before it did. `views` fills as the rows are viewed, so the caller can
  * tell which rows the parts so far have viewed.
@@ -178,7 +179,12 @@ export function* rebuildParts(
     ends.add(link.fromId).add(link.toId);
   }
   for (const blocker of blockers.values()) index.keepClosed(blocker);
-  readEnds(reads, index, shown, ends);
+  const { missing } = settleEnds(index, shown, ends);
+  for (let at = 0; at < missing.length; at += page) {
+    yield records;
+    for (const record of tasks.getMany(missing.slice(at, at + page))) keep(reads, index, record);
+  }
+  if (missing.length > 0) yield records;
   const childCounts = partCountsOf(tasks, ids);
   const rows = ids.map((id) => records.get(id) as TaskRecord);
   // What replaced each dropped row, read for all of them at once; one at
@@ -245,7 +251,9 @@ export function refresh(
   // window that no shown row holds stays off the board whatever was
   // written to it, so the record its write left rules it out and it is
   // never read: closed history written since the last read costs the
-  // update nothing (the scale check, INF-2061).
+  // update nothing (the scale check, INF-2061). An edge can also run to a
+  // task no longer there: a board built in parts reads its edges a turn
+  // before the tasks at their other end, and one can be removed between.
   const reaches = (record: TaskRecord) =>
     !TaskService.isClosed(record) ||
     (record.closedAt ?? 0) >= cutoff ||
@@ -254,7 +262,11 @@ export function refresh(
   const touched = [...reads.touched]
     .filter(
       ([id, written]) =>
-        records.has(id) || closed.has(id) || (written !== undefined && reaches(written)),
+        records.has(id) ||
+        closed.has(id) ||
+        index.linksInto(id).length > 0 ||
+        index.linksOutOf(id).length > 0 ||
+        (written !== undefined && reaches(written)),
     )
     .map(([id]) => id);
   // The touched rows as they stand now; a row the writer deleted leaves.
@@ -567,6 +579,20 @@ function readEnds(
   shown: ReadonlySet<string>,
   ids: Iterable<string>,
 ): Set<string> {
+  const { missing, parents } = settleEnds(index, shown, ids);
+  for (const record of reads.options.tasks.getMany(missing)) {
+    const { parentId } = keep(reads, index, record);
+    if (parentId) parents.add(parentId);
+  }
+  return parents;
+}
+
+/** `readEnds` but for its read: answers the tasks to read, and the parents of those that left. */
+function settleEnds(
+  index: GraphIndex,
+  shown: ReadonlySet<string>,
+  ids: Iterable<string>,
+): { missing: string[]; parents: Set<string> } {
   const missing: string[] = [];
   const parents = new Set<string>();
   const moved = (task: { parentId: string | null } | undefined) => {
@@ -586,8 +612,7 @@ function readEnds(
     }
     if (end && !index.records.has(id) && !index.closed.has(id)) missing.push(id);
   }
-  for (const record of reads.options.tasks.getMany(missing)) moved(keep(reads, index, record));
-  return parents;
+  return { missing, parents };
 }
 
 /**

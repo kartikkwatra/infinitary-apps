@@ -8,8 +8,9 @@ A narrow window shrinks the section, never the tab column; at the smallest windo
 The sharing ask, when it shows, spans both above them.
 
 **The column.**
-A search field heads the column, then `--space-3` of room, then the tabs, stacked top to bottom in the registry's order with 2 px between them; the whole column sticks to the top of the page while the section scrolls under the top bar.
-The field's top lines up with the section's first label.
+A search field heads the column, then `--space-3` of room, then the tabs, stacked top to bottom in the registry's order with 2 px between them, and `--space-4` more before Projects and before Integrations, so space alone parts them into the window, the work and what it connects to, with no label or line; the whole column sticks to the top of the page while the section scrolls under the top bar.
+The field's top lines up with the section's first label or box.
+The section never repeats its tab's name: General, Appearance, Panels and Keyboard open on their first row, and a section keeps a heading only where it holds something the tab does not say, such as an info mark or a second section.
 There is no heading over the column and no line beside it: the chosen tab's fill and the room between them part the two.
 
 **The search field.**

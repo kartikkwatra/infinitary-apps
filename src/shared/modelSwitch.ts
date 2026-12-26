@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { MessageName } from "./i18n/messages.generated";
 import { reasoningChoiceSchema, slotSchema } from "./modelSlots";
 import { reasoningSchema } from "./reasoning";
 
@@ -131,12 +132,29 @@ export const switchMissSchema = z.enum([
 ]);
 export type SwitchMiss = z.infer<typeof switchMissSchema>;
 
-/** One model in a level of the record's model menu, by its `provider/id` and Settings names. */
+/** Why a model cannot take the run, in the catalog's words: the record's model menu, a review button's menu and the Critique line. */
+export const SWITCH_MISS_MESSAGES = {
+  provider: "recordModelMenuMissProvider",
+  unserved: "recordModelMenuMissUnserved",
+  kept: "recordModelMenuMissKept",
+  unplaced: "recordModelMenuMissUnplaced",
+  spent: "recordModelMenuMissSpent",
+  pictures: "recordModelMenuMissPictures",
+  context: "recordModelMenuMissContext",
+} as const satisfies Record<SwitchMiss, MessageName>;
+
+/**
+ * One model in a level of a model menu, by its `provider/id` and Settings
+ * names. On a review button's menu (`src/shared/reviewModels.ts`), `tag`
+ * marks the planner's model on Critique and the builder's on Review
+ * carefully; the record's menu sets none.
+ */
 export const switchModelSchema = z.object({
   key: z.string().min(1),
   name: z.string(),
   provider: z.string(),
   miss: switchMissSchema.optional(),
+  tag: z.enum(["planned", "built"]).optional(),
 });
 export type SwitchModel = z.infer<typeof switchModelSchema>;
 
@@ -147,7 +165,14 @@ export type SwitchModel = z.infer<typeof switchModelSchema>;
  */
 export const switchLevelSchema = z.object({
   level: slotSchema,
-  auto: z.object({ key: z.string().min(1), name: z.string() }).optional(),
+  auto: z
+    .object({
+      key: z.string().min(1),
+      name: z.string(),
+      /** A review button's menu only: a standing direction decided this pick. */
+      direction: z.literal(true).optional(),
+    })
+    .optional(),
   models: z.array(switchModelSchema),
 });
 export type SwitchLevel = z.infer<typeof switchLevelSchema>;

@@ -64,6 +64,7 @@ describe("the task browser's destinations", () => {
 
   it("refuses anything else in words that say why and what to do", () => {
     const plain = checkOpenable("http://skyfare.example/flights");
+    expect(plain).toMatchObject({ ok: false, kind: "insecure" });
     expect(!plain.ok && plain.reason).toContain(
       "over plain http only when it is a private site the captain allowed",
     );
@@ -402,10 +403,6 @@ describe('Open over http (docs/task-browser.md, "Open over http")', () => {
       host: "plain.example",
       origin: "http://plain.example/",
     });
-  });
-
-  it("keeps the crew's own open check as it was", () => {
-    expect(checkOpenable("http://plain.example/")).toMatchObject({ ok: false, kind: "insecure" });
   });
 
   /**

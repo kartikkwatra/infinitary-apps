@@ -224,6 +224,8 @@ export type SessionBounds = {
     requestTimeoutMs?: number;
     /** One prompt, whole. */
     turnTimeoutMs?: number;
+    /** The app command the turn waits on now, by name, which its cut then names. */
+    waitingOn?: () => string | undefined;
   };
   request?: {
     maxOutputTokens?: number;
@@ -381,6 +383,13 @@ export type SessionSpec = {
    */
   summaryInstructions?: string;
   /**
+   * Told what each request of the conversation itself held, in tokens as the
+   * provider counted them: its whole input, cached or not. A client's own
+   * summary requests and a subagent's are left out, and a request with no
+   * count is not told.
+   */
+  onRequestTokens?: (tokens: number) => void;
+  /**
    * How much a crewmate does without a person's yes, read at each client
    * start (docs/managed-policy.md, "Approval modes"): the person's Crew
    * actions pick within the task's policy, and the administrator's review
@@ -452,6 +461,12 @@ export type SessionEvent =
        * A backend that cannot tell leaves it absent and says `unknown`.
        */
       turn?: "goes-on" | "unknown";
+      /**
+       * Pi's overflow recovery: it folded to send the refused request again.
+       * Pi sends it again once per input it reads, so a line steered into the
+       * turn now would earn it another fold (`CrewSessions.hearFold`).
+       */
+      retry?: true;
     }
   | {
       type: "background_work_changed";

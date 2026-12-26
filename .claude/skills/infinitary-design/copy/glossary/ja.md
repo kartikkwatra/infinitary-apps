@@ -50,6 +50,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | call (a voice call with the first mate) | 通話 | Kept apart from 呼び出し, one request an integration sends. |
 | call (one request an integration action sends) | 呼び出し | 「呼び出しを停止」. |
 | Can run your first mate, Runs your first mate (a computer's switches) | 一等航海士を実行できる; 一等航海士を実行している | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | 移動をキャンセル | The record's button while the move waits. |
 | captain | 船長 | The usual word for a ship's captain, used as a form of address (「ようこそ、船長」). |
 | card | カード | Plain loanword. |
 | Careful | 慎重 | Rigor level. |
@@ -64,6 +65,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | command (run in Terminal) | コマンド | Run in 「ターミナル」, macOS's own Japanese name for Terminal. |
 | command search | コマンド検索 | Plain compound. |
 | commit | コミット | GitHub Japanese docs. |
+| Community (the Settings section) | コミュニティ | |
 | computer | コンピューター | Every computer alike, with the long-vowel mark. |
 | concept | 概念 | A Knowledge entry, as on cards. |
 | configuration profile (Mac) | 構成プロファイル | As Apple's Japanese and the app's Set by your organization rows name it. |
@@ -82,7 +84,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | decision (card kind) | 判断 | Short label for a card with choices. |
 | Decision cards (a project's setting) / Ask me / Recommend defaults / Decide automatically | 判断カード / 毎回たずねる / 既定をおすすめ / 自動で決める | 毎回たずねる reads as a standing setting, where 私に聞く would read as a one-off request. |
 | decision model | 判断用モデル | The model that answers decision cards. |
-| decisions | 判断 | The Decisions group in Settings → Intelligence → Models. |
+| decisions | 判断 | The Decisions section in Settings → Intelligence. |
 | Default | 標準 | Rigor level. |
 | default (a card question's option a skip sends) | 既定 | The option a skipped card question sends; 標準 stays the rigor level. |
 | Delivery | 届け方 | Record label; 配信 or デプロイ would mislead. |
@@ -135,6 +137,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | hold (on a task) | 保留 | 「保留が解ける」 for a hold ending. |
 | holds an override passes (named on a task's Activity) | asking first: 先に確認; the open decisions: 未決の判断; the waits: ほかの作業の待ち; the open parts: 未完了のパート; the checks: チェック; the delivery proof: 完了の証明; the saved story: 保存したストーリー; the heavy-run line: 重い実行の順番待ち; the cost limit: コスト上限; a retired hold: 廃止された項目 | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | フック | As Claude Code's Japanese docs name it; the setting is「フック」. |
+| hours (a computer's, for work the app sends it on its own) | 時間帯 | 「アプリが自ら送る作業を引き受ける時間帯」; タイムゾーン stays the time zone. |
 | How to get it (an ask for a secret) | 入手方法 | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | ハブ | |
 | Idle (a task's state) | アイドル | 待機中 is Queued; both appear in one list. |
@@ -165,6 +168,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | maintainers (of another project, who review a contribution) | メンテナー | |
 | managed settings (Claude Code's) | 管理設定 | The file an administrator places for Claude Code. |
 | mark (a place marked on a picture or a page) | マーク | 「マーク {mark}」, 「マーク付きの画像」. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | マーカー | The katakana loanword; distinct from タグ, a project's tag. |
 | matcher (a Claude Code hook's) | マッチャー | Claude Code's matcher field. |
 | MCP service (one turned on in a Google Cloud project) | MCP サービス | 「Gmail の MCP サービス」; on and off are オン and オフ. |
 | median (Usage, Cost per task) | 中央値 | The middle task of a week's finished tasks; never "average". |
@@ -177,6 +181,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | model | モデル | Standard. |
 | Motion (macOS's Accessibility page, macOS 26 and later) | 視差効果 | macOS's own Japanese name for the page, used only in the path to Reduce motion; never モーション. |
 | mount (a FUSE file system's, on Linux) | マウント | |
+| Move to a computer (the button on a task's record) | コンピューターへ移す | Opens the picker beside 移動先; its confirm button is 移す. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | それなしで移す | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute (on a call) | ミュート / ミュートを解除 | The call controls; 「ミュート中」 while muted. |
 | Not now | 今はしない | Consent button. |
@@ -186,6 +191,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | オンデマンド / 難しい / 普通 / 簡単, 難易度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | 今回のみ | Gives the secret to one run. |
 | out of reach | 連絡がつきません | Replaces offline; the short label is the same phrase. |
+| Override (a merge card's state where your words pass a hold) | 保留の解除 | Names what your words do: lift a hold (保留). |
 | Overruled (the Wrapped number) | 推奨を変更 | |
 | panel | パネル | Plain loanword. |
 | part (of a program) | パート | A program's sub-task. |
@@ -256,6 +262,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | squash (the host's merge method) | スカッシュ | GitHub Japanese docs' スカッシュマージ. |
 | standing reply (your words kept on a task, which pass its holds) | 有効な返信 | |
 | start | 開始 | Standard. |
+| Start now (a task's or a card's button) | 今すぐ開始 | Quoted 「今すぐ開始」 mid-sentence. |
 | starter | 書き出し | The welcome's sentence starters. |
 | Startup disk | 起動ディスク | The system volume, not a user-chosen disk name. |
 | Steer (button) | 伝える | 指示 is the Instruction kind. |
@@ -309,5 +316,6 @@ A number placeholder sits directly against its counter with no space (「{count}
 | workspace (the personal workspace) | ワークスペース | Plain loanword, standard in Japanese software. |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | 許可 | Same word as the 許可 button; 許可待ち for Waiting for a yes, すべての許可を終了 for End every yes. |
+| Your asks (the task board view of your messages that started work) | あなたの依頼 | |
 | your plan's allowance | プランの利用枠 | Replaces quota and rate limit; 「残り{percent}%」 for allowance left. |
 | your project | プロジェクト | The possessive is dropped as Japanese does; あなたのプロジェクト reads as translationese. |

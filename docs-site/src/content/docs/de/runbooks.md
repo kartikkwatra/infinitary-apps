@@ -7,8 +7,8 @@ Ein Leitfaden ist eine geschriebene Anleitung, der dein erster Offizier und dein
 Er besteht aus Worten, Beispielen und Bildern und führt auf deinem Computer nichts aus.
 Infinitary bringt eigene Leitfäden mit, und du kannst weitere erstellen oder hinzufügen.
 
-<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Einstellungen, Bereich „Leitfäden“: die Liste „Mitgeliefert“ mit Gängige Abläufe, Lieferurteil, Testregeln, Sorgfaltsstufen, Commit- und PR-Namen, Programme und Kleine Projekte, jeweils mit einer kurzen Beschreibung, einer Schaltfläche „Ansehen“ und einem eingeschalteten Schalter." width="1168" height="618" />
-<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Einstellungen, Bereich „Leitfäden“: die Liste „Mitgeliefert“ mit Gängige Abläufe, Lieferurteil, Testregeln, Sorgfaltsstufen, Commit- und PR-Namen, Programme und Kleine Projekte, jeweils mit einer kurzen Beschreibung, einer Schaltfläche „Ansehen“ und einem eingeschalteten Schalter." width="1168" height="618" />
+<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Einstellungen, Bereich „Leitfäden“: die Liste „Mitgeliefert“ mit Gängige Abläufe, Lieferurteil, Testregeln, Sorgfaltsstufen, Commit- und PR-Namen, Aufgeräumte Oberfläche und Programme, jeweils mit einer kurzen Beschreibung, einer Schaltfläche „Ansehen“ und einem eingeschalteten Schalter." width="1264" height="642" />
+<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Einstellungen, Bereich „Leitfäden“: die Liste „Mitgeliefert“ mit Gängige Abläufe, Lieferurteil, Testregeln, Sorgfaltsstufen, Commit- und PR-Namen, Aufgeräumte Oberfläche und Programme, jeweils mit einer kurzen Beschreibung, einer Schaltfläche „Ansehen“ und einem eingeschalteten Schalter." width="1264" height="642" />
 
 ## Wo die Leitfäden liegen {#where-runbooks-live}
 
@@ -47,6 +47,9 @@ Sieben sind anfangs aus, bis du sie einschaltest: **Gebündelte Pull Requests**,
   Siehe [Sorgfalt](/de/tasks-and-crewmates/#rigor).
 - **Commit- und PR-Namen**: wie Commits, Pull Requests und Arbeits-Branches benannt werden.
   Die Crew folgt zuerst den Projektanweisungen und den geltenden dauerhaften Vorgaben. Der Leitfaden liefert Standardwerte; Muster in älteren Leitfäden führen nicht zur Ablehnung eines Namens.
+- **Aufgeräumte Oberfläche**: was eine Ansicht aufgeräumt hält, etwa jede Angabe nur einmal zu zeigen und jeder Ansicht einen Hauptknopf zu geben.
+  Ein Crewmitglied liest ihn, wenn seine Arbeit ändert, was man sieht, und ein Review einer solchen Änderung sucht nach denselben Fehlern und gibt kleine zur Behebung zurück.
+  Er erreicht nur Projekte mit Dateien, aus denen Oberflächen gemacht sind, und neue Projekte mit höchstens zehn Dateien, sodass andere Projekte nichts dafür zahlen.
 - **Programme**: Bei Arbeit, die sich per Skript aufteilen lässt, schreibt ein Crewmitglied ein kurzes Skript, das jeden Teil als eigene Aufgabe anlegt.
 - **Kleine Projekte**: wie dein erster Offizier kleine Projekte zum Spaß oder für den privaten Gebrauch einrichtet.
   Siehe [Worum du bitten kannst](/de/what-you-can-ask-for/#a-small-project-for-fun).
@@ -111,6 +114,8 @@ Ein eigener Leitfaden kann Automatisierungen mitbringen, etwa „Erstelle einen 
 Solange er eingeschaltet ist, steht jede davon in Einstellungen → **Automatisierung** als zum Leitfaden gehörend, und du kannst sie dort pausieren.
 Schaltest du den Leitfaden aus, verschwinden sie, und schaltest du ihn wieder ein, kommen sie mit ihrem Verlauf zurück.
 
+Ein Leitfaden zu einer bestimmten Art von Dateien kann sich auf die Projekte beschränken, die sie haben, etwa „Erstelle einen Leitfaden mit unseren Datenbankregeln, nur für Projekte mit SQL-Dateien, und lass Reviews sie prüfen, wenn eine Änderung eine davon berührt.“
+
 Ein Leitfaden kann Merge-Karten auch einen eigenen Abschnitt hinzufügen.
 Er hält in seinem eigenen Ordner ein Schema für das, was das Crewmitglied angibt, und je eine Vorlage für die Karte und den Pull Request.
 Bitte deinen ersten Offizier um einen, etwa „Erstelle einen Leitfaden, der Merge-Karten einen Abschnitt Bildschirmleser hinzufügt, mit jeder vorgelesenen Seite.“
@@ -136,6 +141,9 @@ Um zurückzugehen, schalte deine Kopie aus und den mitgelieferten wieder ein.
 ## Einen Leitfaden hinzufügen, den jemand geteilt hat {#add-a-runbook-someone-shared}
 
 Bitte deinen ersten Offizier, einen Leitfaden von einer Webadresse oder aus einem Ordner hinzuzufügen, etwa „Füge den Leitfaden unter einer Webadresse oder in einem Ordner hinzu, den jemand geteilt hat.“
+
+Du kannst auch um einen aus der öffentlichen Liste geteilter Leitfäden bitten, etwa „Such einen Leitfaden für Standup-Notizen.“
+Dein erster Offizier bietet an, was er findet, und die Karte nennt dann das GitHub-Konto des Autors und die gelistete Version.
 
 Nichts wird hinzugefügt, bevor du die Karte beantwortest, die den Namen des Leitfadens im Titel trägt, etwa „Release-Notes hinzufügen?“.
 Die Karte nennt, woher der Leitfaden kommt, wer ihn erstellt hat, worauf er zugreift und welchen mitgelieferten Leitfaden er ausschaltet.

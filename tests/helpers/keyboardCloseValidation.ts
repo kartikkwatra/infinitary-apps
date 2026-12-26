@@ -132,18 +132,18 @@ export function askGap(state: LiveValidation, id = "no-device") {
     ctx,
   );
 }
-export function approve(state: LiveValidation, request: string) {
+export function approve(state: LiveValidation, request: string, version = head) {
   const bound = recordValidation(
     state,
     { kind: "decision", request, card: "ask", action: "accept" },
-    { ...ctx, decision: { offer: "shown-offer" } },
+    { ...ctx, head: version, decision: { offer: "shown-offer" } },
   );
   return decideValidation(bound, {
     card: "ask",
     offer: "shown-offer",
     action: "accept",
     label: "Accept this specific gap",
-    head,
+    head: version,
     at: 3,
   });
 }

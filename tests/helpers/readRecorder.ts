@@ -16,12 +16,20 @@ import type { FileReport } from "../../scripts/read-ledger.ts";
  * The unit groups share a worker's modules between files (`isolate: false`),
  * so a read a module makes while it loads happens in the first file to load
  * it and in no later one. A read whose stack passes through Vitest's module
- * evaluator is a load: the test file's own frames are credited to the test
- * file, every other project module's frames to that module.
+ * evaluator is a load: it is credited to the test file when that is on the
+ * stack, and to the module being evaluated and the modules that loaded it.
+ * A helper whose function the evaluated module called is recorded apart, as
+ * called, which only a test no run records is chosen by.
  */
 const DIR = process.env.INFINITARY_READ_LEDGER_DIR;
 const KEY = Symbol.for("infinitary.tests.readRecorder");
 const holder = globalThis as { [KEY]?: () => void };
+
+const root = process.cwd();
+const here = relative(root, fileURLToPath(import.meta.url));
+// Every read looks up its whole stack, up to 100 frames, so resolving each frame's file afresh
+// costs more than the read itself and multiplies the time of a test that reads thousands of files.
+const frameFiles = new Map<string, string | undefined>();
 
 if (DIR) {
   // The patches go in once per worker; every test file in it still writes its own report.
@@ -30,25 +38,89 @@ if (DIR) {
   afterAll(recorder);
 }
 
+/** A project-relative path, or undefined for anything outside the project's own files. */
+function inProject(value: unknown): string | undefined {
+  let path: string;
+  if (typeof value === "string") path = value;
+  else if (value instanceof URL && value.protocol === "file:") path = fileURLToPath(value);
+  else if (Buffer.isBuffer(value)) path = value.toString();
+  else return undefined;
+  const bare = path.startsWith("file://") ? fileURLToPath(path) : path.replace(/\?.*$/, "");
+  const rel = relative(root, isAbsolute(bare) ? bare : resolve(root, bare))
+    .split("\\")
+    .join("/");
+  if (rel === "" || rel.startsWith("..") || /(^|\/)(node_modules|\.git)(\/|$)/.test(rel))
+    return undefined;
+  return rel;
+}
+
+/** `inProject` of a stack frame's file. Kept for frames alone: a worker loads a bounded set of files, while the paths tests read are unbounded. */
+function frameInProject(file: string): string | undefined {
+  if (!frameFiles.has(file)) frameFiles.set(file, inProject(file));
+  return frameFiles.get(file);
+}
+
+/**
+ * The project modules on the stack, whether a module is being evaluated, and the modules a read
+ * made then is credited to: the one being evaluated and everything further out, which is what
+ * loaded it. A worker evaluates a module once, so none of those would be seen reading the file
+ * again. A function the evaluated module called runs again for its next caller, so it is no loader.
+ */
+export function callers(): {
+  modules: string[];
+  loading: boolean;
+  loaders: string[];
+  listsTestFiles: boolean;
+} {
+  const saved = Error.prepareStackTrace;
+  const limit = Error.stackTraceLimit;
+  const holderOfStack: { stack?: NodeJS.CallSite[] } = {};
+  Error.stackTraceLimit = 100;
+  Error.prepareStackTrace = (_error, sites) => sites;
+  Error.captureStackTrace(holderOfStack);
+  const sites = holderOfStack.stack ?? [];
+  Error.prepareStackTrace = saved;
+  Error.stackTraceLimit = limit;
+  const modules = new Set<string>();
+  let evaluated: string | undefined;
+  const loaders = new Set<string>();
+  let loading = false;
+  let listsTestFiles = false;
+  for (const site of sites) {
+    const name = site.getFunctionName();
+    // Vitest calls the module's own code from here, so the project frame before it is the module.
+    if (name === "_runInlinedModule" && !loading) {
+      loading = true;
+      if (evaluated !== undefined) loaders.add(evaluated);
+    }
+    if (name === "unitFiles") listsTestFiles = true;
+    const file = site.getFileName();
+    const rel = file ? frameInProject(file) : undefined;
+    if (rel === undefined || rel === here) continue;
+    modules.add(rel);
+    // A Node frame between the module and Vitest's evaluator is not the module.
+    if (rel.startsWith("node:")) continue;
+    if (loading) loaders.add(rel);
+    else evaluated = rel;
+  }
+  return { modules: [...modules], loading, loaders: [...loaders], listsTestFiles };
+}
+
 type Pending = {
   reads: Set<string>;
   lists: Set<string>;
   listed: Map<string, Set<string>>;
   loads: Map<string, Set<string>>;
+  calls: Map<string, Set<string>>;
   listsTests: boolean;
   /** The test file whose reads these are, found when the first one came in. */
   test?: string;
 };
 
 function install(outDir: string): () => void {
-  const root = process.cwd();
   const original = { ...fs };
   const originalPromises = { ...fs.promises };
-  const here = relative(root, fileURLToPath(import.meta.url));
   const CHOOSER = "scripts/unit-reach.ts";
-  // Every read looks up its whole stack, up to 100 frames, so resolving each frame's file afresh
-  // costs more than the read itself and multiplies the time of a test that reads thousands of files.
-  const frameFiles = new Map<string, string | undefined>();
   let pending: Pending = freshPending();
   let busy = false;
 
@@ -58,61 +130,15 @@ function install(outDir: string): () => void {
       lists: new Set(),
       listed: new Map(),
       loads: new Map(),
+      calls: new Map(),
       listsTests: false,
     };
-  }
-
-  /** A project-relative path, or undefined for anything outside the project's own files. */
-  function inProject(value: unknown): string | undefined {
-    let path: string;
-    if (typeof value === "string") path = value;
-    else if (value instanceof URL && value.protocol === "file:") path = fileURLToPath(value);
-    else if (Buffer.isBuffer(value)) path = value.toString();
-    else return undefined;
-    const bare = path.startsWith("file://") ? fileURLToPath(path) : path.replace(/\?.*$/, "");
-    const rel = relative(root, isAbsolute(bare) ? bare : resolve(root, bare))
-      .split("\\")
-      .join("/");
-    if (rel === "" || rel.startsWith("..") || /(^|\/)(node_modules|\.git)(\/|$)/.test(rel))
-      return undefined;
-    return rel;
-  }
-
-  /** `inProject` of a stack frame's file. Kept for frames alone: a worker loads a bounded set of files, while the paths tests read are unbounded. */
-  function frameInProject(file: string): string | undefined {
-    if (!frameFiles.has(file)) frameFiles.set(file, inProject(file));
-    return frameFiles.get(file);
   }
 
   function currentTest(): string | undefined {
     const worker = (globalThis as { __vitest_worker__?: { filepath?: string } }).__vitest_worker__;
     const file = worker?.filepath ?? expect.getState().testPath;
     return file === undefined ? undefined : inProject(file);
-  }
-
-  /** The project modules on the stack, and whether a module is being evaluated. */
-  function callers(): { modules: string[]; loading: boolean; listsTestFiles: boolean } {
-    const saved = Error.prepareStackTrace;
-    const limit = Error.stackTraceLimit;
-    const holderOfStack: { stack?: NodeJS.CallSite[] } = {};
-    Error.stackTraceLimit = 100;
-    Error.prepareStackTrace = (_error, sites) => sites;
-    Error.captureStackTrace(holderOfStack);
-    const sites = holderOfStack.stack ?? [];
-    Error.prepareStackTrace = saved;
-    Error.stackTraceLimit = limit;
-    const modules = new Set<string>();
-    let loading = false;
-    let listsTestFiles = false;
-    for (const site of sites) {
-      const name = site.getFunctionName();
-      if (name === "_runInlinedModule") loading = true;
-      if (name === "unitFiles") listsTestFiles = true;
-      const file = site.getFileName();
-      const rel = file ? frameInProject(file) : undefined;
-      if (rel !== undefined && rel !== here) modules.add(rel);
-    }
-    return { modules: [...modules], loading, listsTestFiles };
   }
 
   function add(map: Map<string, Set<string>>, key: string, value: string): void {
@@ -128,7 +154,7 @@ function install(outDir: string): () => void {
     try {
       const path = inProject(value);
       if (path === undefined) return;
-      const { modules, loading, listsTestFiles } = callers();
+      const { modules, loading, loaders, listsTestFiles } = callers();
       if (modules.length === 0) return;
       // unitFiles lists every test file, so only an added test file reaches the tests that call it.
       if (names && listsTestFiles) {
@@ -152,10 +178,10 @@ function install(outDir: string): () => void {
         return;
       }
       if (loading) {
-        for (const module of modules) {
-          if (module === test) pending.reads.add(path);
-          else add(pending.loads, module, path);
-        }
+        if (test !== undefined && modules.includes(test)) pending.reads.add(path);
+        for (const module of modules)
+          if (module !== test)
+            add(loaders.includes(module) ? pending.loads : pending.calls, module, path);
       } else pending.reads.add(path);
     } finally {
       busy = false;
@@ -234,6 +260,12 @@ function install(outDir: string): () => void {
     const test = taken.test;
     if (test === undefined) return;
     const exists = (path: string) => original.existsSync(join(root, path));
+    const credits = (map: Map<string, Set<string>>) =>
+      Object.fromEntries(
+        [...map]
+          .filter(([module]) => exists(module))
+          .map(([module, files]) => [module, [...files].filter(exists).sort()]),
+      );
     const report: FileReport = {
       test,
       reads: [...taken.reads].filter(exists).sort(),
@@ -241,11 +273,8 @@ function install(outDir: string): () => void {
       listed: Object.fromEntries(
         [...taken.listed].map(([folder, names]) => [folder, [...names].sort()]),
       ),
-      loads: Object.fromEntries(
-        [...taken.loads]
-          .filter(([module]) => exists(module))
-          .map(([module, files]) => [module, [...files].filter(exists).sort()]),
-      ),
+      loads: credits(taken.loads),
+      calls: credits(taken.calls),
       listsTests: taken.listsTests,
     };
     original.mkdirSync(outDir, { recursive: true });

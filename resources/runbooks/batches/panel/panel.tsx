@@ -38,6 +38,8 @@ import {
   pausedFor,
   practiceSummary,
   showsAny,
+  showsLine,
+  startFailedLine,
   stateOf,
   stateShort,
   taskName,
@@ -167,8 +169,10 @@ export default function BatchesPanel({
     const leftOutLit = shown.some((repo) =>
       repo.leftOut.some((entry) => nextLit(nextOf(entry, rows))),
     );
+    const starting = shown.some((repo) => repo.starting !== undefined);
     const paused = shown.find((repo) => repo.paused != null);
     rail.summarize([
+      ...(starting ? [{ text: m.batchesPanelStarting(), strong: true }] : []),
       // A pause is the captain's own, so its words come first and bright.
       ...(paused ? [{ text: pausedFor(paused, now), strong: true }] : []),
       // Bright while the next step is not the crew's, as every panel marks what needs you.
@@ -261,6 +265,7 @@ export default function BatchesPanel({
               showsResult(
                 which,
                 list.find((each) => each.repoId === repo.repoId),
+                repo,
               ),
           }
         : {
@@ -344,7 +349,10 @@ export default function BatchesPanel({
     // after its answer, since any event pushes one with a new checks reading, and Start now's line
     // leaves before its batch's row arrives. Until the result and a named stop are drawn the
     // keyboard waits on the roving stop, or on the frame's body when the stop it waited on went.
-    const roving = rootRef.current?.querySelector<HTMLElement>('[data-batches-stop][tabindex="0"]');
+    // A row's stop carries its tab place on the button inside it.
+    const roving = rootRef.current?.querySelector<HTMLElement>(
+      '[data-batches-stop][tabindex="0"], [data-batches-stop] [tabindex="0"]',
+    );
     if (roving) focusWithRing(buttonOf(roving));
     focusNext.current = { ...next, before: repos, held: document.activeElement };
   });
@@ -372,7 +380,7 @@ export default function BatchesPanel({
         else stops.push(`stop:${id}`);
       }
     }
-    if (repo.line.length > 0 || repo.paused != null) stops.push(`line:${id}`);
+    if (showsLine(repo)) stops.push(`line:${id}`);
     for (const which of can)
       if (which === "start-now" || which === "pause" || which === "resume")
         stops.push(`${which}:${id}`);
@@ -566,7 +574,7 @@ export default function BatchesPanel({
             );
           })()}
           <ul className="fm-batches-panel-list" aria-label={m.batchesPanelListLabel()}>
-            {(repo.line.length > 0 || repo.paused != null) && (
+            {showsLine(repo) && (
               <li data-batches-line="" data-batches-stop={`line:${repo.repoId}`}>
                 <Row
                   title={
@@ -577,14 +585,29 @@ export default function BatchesPanel({
                   // A pause is the captain's own, in their tone.
                   tone={repo.paused != null ? "captain" : "ring"}
                   toneLabel={
-                    repo.paused != null
-                      ? m.batchesPanelPausedHeading()
-                      : m.batchesPanelWaitingHeading()
+                    repo.starting !== undefined
+                      ? m.batchesPanelStartingHeading()
+                      : repo.paused != null
+                        ? m.batchesPanelPausedHeading()
+                        : m.batchesPanelWaitingHeading()
                   }
-                  trailing={repo.paused != null ? pausedFor(repo, now) : waitShort(repo)}
+                  trailing={
+                    repo.starting === undefined && repo.paused != null
+                      ? pausedFor(repo, now)
+                      : waitShort(repo)
+                  }
                   onClick={() => details()}
                   {...rowStop(`line:${repo.repoId}`)}
                 />
+                {repo.starting !== undefined && (
+                  <p
+                    className="fm-batches-panel-who fm-batches-panel-who-lit"
+                    role="status"
+                    data-batches-starting=""
+                  >
+                    {m.batchesPanelStartingLine({ time: clock(repo.starting) })}
+                  </p>
+                )}
                 {repo.paused != null && (
                   <p className="fm-batches-panel-who fm-batches-panel-who-lit" data-batches-paused="">
                     {m.batchesPanelPausedLine({ time: clock(repo.paused) })}
@@ -630,6 +653,15 @@ export default function BatchesPanel({
                 {refused?.repoId === repo.repoId && refused.at === "line" && (
                   <p className="fm-batches-panel-refused" role="status" data-batches-refused="">
                     {refused.text}
+                  </p>
+                )}
+                {repo.startFailed && !(refused?.repoId === repo.repoId && refused.at === "line") && (
+                  <p
+                    className="fm-batches-panel-refused"
+                    role="status"
+                    data-batches-start-failed=""
+                  >
+                    {startFailedLine(repo.startFailed)}
                   </p>
                 )}
               </li>
@@ -846,7 +878,7 @@ function placeOf(which: Control): "open" | "line" {
 /**
  * The stop that takes the keyboard after a control that worked: the control that replaces it
  * (Pause and Resume swap), the batch Start now formed or Try again combined, and the line a
- * stopped batch's changes went back to.
+ * stopped batch's changes went back to. A start that failed gives Start now back.
  */
 function focusAfter(which: Control): string[] {
   return which === "pause"
@@ -856,18 +888,28 @@ function focusAfter(which: Control): string[] {
       : which === "stop"
         ? ["line", "start-now"]
         : which === "start-now"
-          ? ["open"]
+          ? ["open", "start-now"]
           : ["open", "line"];
 }
 
 /**
- * Whether a project as drawn now shows what Pause or Resume asked for, so the keyboard skips a list
- * read before it took: their stops swap, and such a list draws neither. The other controls need no
- * wait: such a list draws Stop's waiting row and Try again's open batch, if at all, where they end,
- * and Start now's batch not at all. A project no longer drawn has nothing left to wait for.
+ * Whether a project as drawn now shows what Start now, Pause or Resume asked for, so the keyboard
+ * skips a list read before it took. A start is answered before its batch opens, so it shows once
+ * the batch does, or once it failed after `then`, the project as it was pressed. The other controls
+ * need no wait: a list read before them draws Stop's waiting row and Try again's open batch, if at
+ * all, where they end. A project no longer drawn has nothing left to wait for.
  */
-function showsResult(which: Control, now: PanelBatchRepo | undefined): boolean {
+function showsResult(
+  which: Control,
+  now: PanelBatchRepo | undefined,
+  then: PanelBatchRepo,
+): boolean {
   if (!now) return true;
+  if (which === "start-now")
+    return (
+      now.open !== null ||
+      (now.startFailed !== undefined && now.startFailed.at !== then.startFailed?.at)
+    );
   if (which === "pause") return now.paused != null;
   if (which === "resume") return now.paused == null;
   return true;

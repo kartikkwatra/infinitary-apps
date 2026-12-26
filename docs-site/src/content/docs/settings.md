@@ -18,8 +18,8 @@ Words such as inbox, theme or spending find the setting even where its name lack
 <img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="Command search after typing inbox: a Settings group lists Infinitary command, with Integrations, its section, on the line below. A window command whose words hold inbox is listed above it." width="600" height="300" />
 <img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="Command search after typing inbox: a Settings group lists Infinitary command, with Integrations, its section, on the line below. A window command whose words hold inbox is listed above it." width="600" height="300" />
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows. A Find a setting field sits above the sections, and the Crew actions row sits below the notification row." width="1280" height="866" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Settings open on General: the sections down the left, from General to Devices with Observe below them, and the Start at login, Show in dock, notification, Dictation, Your panels, Keep a closed task's working files, Purge task data and Reset Infinitary rows. A Find a setting field sits above the sections, and the Crew actions row sits below the notification row." width="1280" height="866" />
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Settings open on General: the sections down the left in three groups, from General to Observe, with a Find a setting field above them, and General's settings in short lines beside them." width="1280" height="920" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Settings open on General: the sections down the left in three groups, from General to Observe, with a Find a setting field above them, and General's settings in short lines beside them." width="1280" height="920" />
 
 ## The sections
 
@@ -37,6 +37,7 @@ Words such as inbox, theme or spending find the setting even where its name lack
 | **Integrations** | Your GitHub, GitLab and Bitbucket sign-ins, services you connect such as Google, and what each may do without asking you | [Integrations](/integrations/) |
 | **Secrets** | Values your crew uses but never sees, and the sites you signed in to in a task's browser | [Secrets](/secrets/) |
 | **Devices** | Your other computers and phones, and how they find the computer where your first mate lives | [Your other computers](/your-other-computers/), [iPhone and iPad](/iphone-and-ipad/) |
+| **Community** | The project on GitHub, Discord and X | [Below](#community) |
 
 On a computer that controls your first mate from elsewhere, Appearance, Keyboard and Panels belong to that computer, and the other sections to the computer where your first mate lives.
 See [Your other computers](/your-other-computers/).
@@ -47,6 +48,7 @@ See [Your other computers](/your-other-computers/).
 - **Show in dock**, on a Mac, hides the dock icon when it is off, while the window stays.
 - **Notify me when my first mate needs me** sends a quiet notification for decisions and reports while the window is in the background.
   It covers only your computers: phones and tablets follow their own notification settings.
+  Infinitary's own notes, such as What's new after an update, never notify on any device when they arrive; an answer to your reply under one still does.
 - **Show personal details** is off from the start, so emails, network addresses and keys show as gray bars, and you can share, record or stream your screen without showing them.
   Point at a bar to see what it hides, and click it, or press Return on it, to show it; Esc hides it again.
   ⌥⌘S (Ctrl+Alt+S on Linux and Windows) turns the switch on or off.
@@ -107,6 +109,7 @@ Nothing there can be changed in the app; see [Manage Infinitary in your organiza
 - **Window wash**, on a Mac, sets how much of the theme color covers the blurred background.
   40% is the default, which keeps words readable over a bright desktop.
 - **Theme** is **Dark**, **Light**, or one of thirteen themes under their makers' names, such as **Dracula**, **Catppuccin Mocha** or **Rosé Pine Dawn**.
+  The row shows a few of them; press **Show all 15 themes** for the rest.
   A pick recolors the window, its cards and its panels at once, and the arrow keys move between the choices.
   To make a theme of your own, describe it to your first mate, such as "an old green terminal": it saves the theme under **Yours** and puts it on at once, and Infinitary keeps every color easy to read.
   **Describe your own** starts that message, and **Remove** takes away the theme of yours you have on.
@@ -163,3 +166,14 @@ A runbook is written guidance your first mate and crew follow for a kind of work
 
 [What you can ask for](/what-you-can-ask-for/) shows some of the work built-in runbooks guide, such as lessons and small projects for fun.
 See [Runbooks](/runbooks/).
+
+## Community
+
+Community has the places where people who use Infinitary meet.
+Each button opens a page in your browser.
+
+- **Infinitary on GitHub** opens the project's page, where you can star it yourself.
+  Infinitary never stars anything for you.
+  If you signed in to GitHub in Infinitary, it asks GitHub, at most once a day, whether you starred the project, and says so here once you have.
+- **Discord** opens an invite to the project's Discord, for questions and what people build.
+- **X** opens the project's account on X, for news and new releases.

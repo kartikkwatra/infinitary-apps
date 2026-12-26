@@ -77,6 +77,8 @@ it("queues only a fresh waiting hold at thirty minutes and remembers it after re
       snapshot: () => latest,
       task: (id) => records.get(id),
       takesWork: (id) => id !== "incompatible",
+      // INF-16603's plan, part 1, item 6: a computer outside its own work hours is no destination.
+      inHours: (id) => id !== "outside-hours",
       moveDestinations: async (_task, computers) =>
         computers.filter(({ computerId }) => computerId !== "no-account"),
       notify: (wake) => attempts.push(inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, "scheduled")),
@@ -105,6 +107,7 @@ it("queues only a fresh waiting hold at thirty minutes and remembers it after re
         load,
         room("Work computer"),
         room("incompatible"),
+        room("outside-hours"),
         room("no-account"),
         {
           ...room("under-pressure"),

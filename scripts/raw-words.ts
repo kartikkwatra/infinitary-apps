@@ -748,13 +748,16 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/pi/locateTool.ts": 6,
   "src/core/pi/ollamaProfile.ts": 1,
   "src/core/pi/ollamaStream.ts": 3,
+  // Split out of session.ts with the words it held.
+  "src/core/pi/oneShotSession.ts": 1,
   "src/core/pi/openWorkTool.ts": 4,
   "src/core/pi/personalizeTool.ts": 22,
   "src/core/pi/piAccountBackend.ts": 1,
   "src/core/pi/piAuthInteraction.ts": 2,
   "src/core/pi/piResourceLoader.ts": 1,
   "src/core/pi/piResources.ts": 19,
-  "src/core/pi/session.ts": 2,
+  // Split out of session.ts with the words it held.
+  "src/core/pi/rollingSession.ts": 1,
   "src/core/pi/unansweredCalls.ts": 1,
   "src/core/pi/validationEvidence.ts": 2,
   "src/core/placed/automaticPlacement.ts": 12,
@@ -831,11 +834,12 @@ export const RAW_WORDS_LEDGER: Readonly<Record<string, number>> = {
   "src/core/secrets/bring.ts": 1,
   "src/core/secrets/commandWords.ts": 37,
   "src/core/secrets/programBroker.ts": 1,
-  "src/core/secrets/protected.ts": 6,
   "src/core/secrets/recoverySealing.ts": 1,
   "src/core/secrets/remoteDecisions.ts": 1,
   "src/core/secrets/requests.ts": 1,
   "src/core/secrets/settings.ts": 5,
+  // Split out of protected.ts with the words it held.
+  "src/core/secrets/useChecks.ts": 3,
   // Split out of settings.ts with the words it held.
   "src/core/secrets/useOffers.ts": 1,
   "src/core/selfSource/resolve.ts": 3,

@@ -5,13 +5,15 @@ import {
   choiceWords,
   type HoldOverride,
   holdNames,
+  holdNamesSaid,
+  holdsSaid,
   mergeClickRefusal,
   type OverridableHold,
   overrideSpan,
   STANDING_WORDS_FROM,
   standingOverride,
 } from "@shared/holds";
-import { type Said, type SaidPart, said, saidLine, saidList } from "@shared/i18n/said";
+import { type Said, said, saidLine } from "@shared/i18n/said";
 import type { KnowledgeDirectionHeard } from "@shared/knowledge";
 import { CREWMATE_TAB_VIA } from "@shared/provenance";
 import { formatRefusalList } from "@shared/refusalList";
@@ -61,47 +63,6 @@ export function captainWordsIn(
 
 /** A direction an override cites, at the revision cited (`HoldOverride.direction`). */
 type CitedDirection = NonNullable<HoldOverride["direction"]>;
-
-/**
- * Each hold an override can pass, as the captain reads it on the task's
- * record in their own language (INF-7021); `HOLDS`' names stay the words the
- * crew is served. A kind a later version retired, still on a saved
- * override, reads as a retired hold.
- */
-const HOLD_SAID = {
-  "asks-first": "taskHoldAsksFirst",
-  decisions: "taskHoldDecisions",
-  waits: "taskHoldWaits",
-  parts: "taskHoldParts",
-  checks: "taskHoldChecks",
-  proof: "taskHoldProof",
-  story: "taskHoldStory",
-  "load-line": "taskHoldLoadLine",
-  "cost-limit": "taskHoldCostLimit",
-} as const satisfies Record<OverridableHold, string>;
-const RETIRED_HOLD_SAID = "taskHoldRetired";
-
-/** The holds an override passes, as one list the record words where it is shown. */
-function holdsSaid(holds: readonly string[]): SaidPart {
-  const named = holds.map((kind) =>
-    Object.hasOwn(HOLD_SAID, kind) ? HOLD_SAID[kind as OverridableHold] : RETIRED_HOLD_SAID,
-  );
-  const [first = RETIRED_HOLD_SAID, ...rest] = [...new Set(named)];
-  return saidList([first, ...rest]);
-}
-
-/**
- * `holdNames` as one list the record words where it is shown, while every
- * hold is one an override passes now; none for a saved override holding a
- * hold since retired, whose line `holdNames` words without it.
- */
-function holdNamesSaid(holds: readonly string[]): SaidPart | undefined {
-  const named = holds.flatMap((kind) =>
-    Object.hasOwn(HOLD_SAID, kind) ? [HOLD_SAID[kind as OverridableHold]] : [],
-  );
-  const [first, ...rest] = named;
-  return first && named.length === holds.length ? saidList([first, ...rest]) : undefined;
-}
 
 /** Why an override citing a direction is refused, after `OVERRIDE_REFUSED`. */
 // i18n-exempt: refusals served to the first mate, never shown to a person

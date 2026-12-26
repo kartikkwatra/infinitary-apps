@@ -347,8 +347,8 @@ jobs:
   # (docs/release-notes.md, "The release check"), and the ledger stays
   # consistent; the flag warns when the batch moves the contract's major or
   # view floor and never fails. A branch built on a batch's version, as a
-  # held batch's repair is, skips both in its own check (ci.yml), so this is
-  # where they read it. Plain Node, no install, under a minute.
+  # held batch's repair is, skips the flag in its own check (ci.yml), so this
+  # is where it reads that branch. Plain Node, no install, under a minute.
   notes:
     needs: batch
     name: ${{ format('{0} · Release notes and phone contract flag', inputs.trigger) }}

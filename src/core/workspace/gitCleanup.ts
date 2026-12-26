@@ -77,6 +77,38 @@ export class GitCleanups {
 }
 
 /**
+ * Git's cleanup tasks that can delete a folder under `.git/worktrees`. `git
+ * worktree add` makes its folder there before the lock that marks it as being
+ * made, and a prune between the two takes the empty folder for a dead copy's,
+ * whatever its expiry, and fails the add (INF-17856). `gc` prunes on every git;
+ * `worktree-prune`, in git 2.54's default strategy, runs whenever one such
+ * folder is there. So the app runs the cleanup in two passes: these tasks in
+ * the queue every worktree command takes (`withWorktreeFiles` in `git.ts`),
+ * the rest outside it, where a long repack holds no task's start. Each pass
+ * runs only the tasks the project's strategy enables; a task name an older git
+ * lacks is a setting it never reads.
+ */
+const PRUNING_TASKS = ["gc", "worktree-prune"];
+const OTHER_TASKS = [
+  "prefetch",
+  "loose-objects",
+  "incremental-repack",
+  "geometric-repack",
+  "commit-graph",
+  "pack-refs",
+  "reflog-expire",
+  "rerere-gc",
+];
+
+const disabled = (tasks: readonly string[]): string[] =>
+  tasks.flatMap((task) => ["-c", `maintenance.${task}.enabled=false`]);
+
+/** Settings before `git maintenance run` that leave out every task able to prune a working copy's folder. */
+export const WITHOUT_WORKTREE_PRUNING: readonly string[] = disabled(PRUNING_TASKS);
+/** Settings before `git maintenance run` that leave it only the tasks able to prune a working copy's folder. */
+export const ONLY_WORKTREE_PRUNING: readonly string[] = disabled(OTHER_TASKS);
+
+/**
  * Git's own test for too many loose objects (`too_many_loose_objects` in its
  * `builtin/gc.c`): one of the 256 folders stands for them all, and `limit` is
  * its `gc.auto`, where 0 or less turns the test off.

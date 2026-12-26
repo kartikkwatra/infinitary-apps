@@ -168,6 +168,8 @@ describe("every guide the first mate is told of, its read answers whole", () => 
       "Motion may start on arrival, a press or a drag, and may play once or loop",
       "Answers, plans, decisions and notes may include demos.",
       'Pictures in one <figure class="inf-pictures"> are a group',
+      // INF-16998's approved plan, scope "any marked pair": the first mate's picture cards mark a pair too.
+      "A view's Before and After pictures sit in one <figure data-inf-compare>",
       "A playable preview is a decision body drawing the thing being chosen with its own controls.",
       "A preview loads a font file only by path",
     ]) {

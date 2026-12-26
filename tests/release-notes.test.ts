@@ -536,9 +536,9 @@ describe("the docs site declaration", () => {
 /**
  * The batch's own step (batch-checks.yml, `batch --base`): the captain's ask
  * on a held batch's repair, "we simply rely on them being covered by the
- * batch's checks run", moves the notes step of a branch built on the batch's
- * version into the batch's run, which reads every change of the batch, one
- * commit each, by the alpha's coverage rule.
+ * batch's checks run", has the batch's run read every change of the batch,
+ * one commit each, by the alpha's coverage rule, a held batch's fix whose own
+ * branch check read its note alone included.
  */
 describe("the batch's notes step", () => {
   it("refuses a batch with a change that adds no note or exclusion, naming it, and passes one the alpha would cover", () => {
@@ -552,8 +552,7 @@ describe("the batch's notes step", () => {
       },
     });
     expect(f.cli("batch", "--base", "main")).toContain("each of this batch's 2 change(s)");
-    // A held batch's fix, whose own check skipped the notes step, joins the
-    // batch with no note of its own.
+    // A held batch's fix joins the batch with no note of its own.
     f.commit("fix: the held batch's repair", { "src.txt": "2" });
     expect(() => f.cli("batch", "--base", "main")).toThrow(
       /this batch's changes below add no file under release-notes\/changes\/ with a note or an exclusion \(1 of 3\):\n\s+[0-9a-f]{12} fix: the held batch's repair\n/,

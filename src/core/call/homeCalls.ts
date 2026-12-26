@@ -47,18 +47,14 @@ export function openHomeCalls(input: {
   onEvent(listener: (event: FmEvent) => void): () => void;
   recordUsage: LiveVoiceModelsOptions["recordUsage"] & CallsOptions["recordUsage"];
   /** Stand-in addresses and times, honored only in development and journeys (`standIns.ts`). */
-  standIns: Pick<
-    StandIns,
-    | "liveVoiceGrokUrl"
-    | "liveVoiceGeminiUrl"
-    | "liveVoiceOpenRouterUrl"
-    | "bedrockUrl"
-    | "liveVoiceQuietMs"
-  >;
+  standIns: Pick<StandIns, "liveVoiceGrokUrl" | "bedrockUrl" | "liveVoiceQuietMs">;
 }): { liveVoice: LiveVoiceModels; calls: Calls } {
   const stand = input.standIns;
-  const geminiUrl = stand.liveVoiceGeminiUrl ?? GEMINI_API_URL;
-  const keys = liveVoiceKeys({ secrets: input.keys, settings: input.settings, url: geminiUrl });
+  const keys = liveVoiceKeys({
+    secrets: input.keys,
+    settings: input.settings,
+    url: GEMINI_API_URL,
+  });
   const accounts = (providerId: string) =>
     input.vault.list(providerId).map((account) => ({
       id: account.id,
@@ -100,7 +96,6 @@ export function openHomeCalls(input: {
       key: async (accountId) =>
         (await (await runtime(accountId, OPENROUTER_PROVIDER_ID)).getAuth(OPENROUTER_PROVIDER_ID))
           ?.auth.apiKey,
-      ...(stand.liveVoiceOpenRouterUrl ? { url: stand.liveVoiceOpenRouterUrl } : {}),
     },
     ...(stand.liveVoiceGrokUrl ? { grokUrl: stand.liveVoiceGrokUrl } : {}),
     ...(stand.liveVoiceQuietMs
@@ -112,7 +107,7 @@ export function openHomeCalls(input: {
           },
         }
       : {}),
-    geminiUrl,
+    geminiUrl: GEMINI_API_URL,
     recordUsage: input.recordUsage,
     speech: async () => {
       speech ??= loadSpeechModel(speechModelPath(input.build));

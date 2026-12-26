@@ -19,6 +19,10 @@ one on the Mac list,
 a Windows-only one (`.github/windows-tests/`) and one of `LINUX_SKIPS`,
 whose every case skips there.
 The hosted rounds fail an edited file that passes no case on Linux and is in none of those lists, so no file goes unproved without a word.
+Before its tests start,
+each machine ends its checkout's history at the version under test,
+as the swept batch's checkout does (`endHistoryAtHead`),
+so a test that copies the project from its checkout finds every file it needs.
 A local round also runs each unedited Mac-listed file that reads a changed file, once.
 `pnpm test:repeats --base origin/main --workers <declared workers>` runs only those local rounds,
 names the files it leaves to the branch check,

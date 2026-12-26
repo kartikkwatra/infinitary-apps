@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} 不以批次送出變更，所以沒有做任何事。",
+  "batchesControlStartCut": "專案所在的代管方太久沒有回應，所以沒有開始批次。這些變更仍留在原來的位置等待。",
   "batchesControlStartEmpty": "{project} 現在沒有可以放進批次的等待中變更，所以沒有開始批次。",
+  "batchesControlStartNone": "等待中的變更都不能放進批次，所以沒有開始批次。每個變更的任務裡寫明了原因。",
   "batchesControlStartOpen": "{project} 已經有 {label} 開著，所以沒有開始新的批次。它結束後下一個批次才會開始。",
   "batchesControlStartOpenPaused": "{project} 已經有 {label} 開著，所以沒有開始新的批次。新的批次已暫停，下一個批次會等到你開始或繼續。",
   "batchesControlStopEnded": "那個批次在那個版本已不再開著，所以沒有停止任何東西。批次面板會顯示它現在的樣子。",
@@ -178,7 +180,11 @@
   "batchesPanelRerunPassed": "重新執行已通過",
   "batchesPanelResume": "繼續",
   "batchesPanelReviewFix": "檢視修正",
+  "batchesPanelStartFailed": "{time} 的「立即開始」沒有成功。{reason}",
   "batchesPanelStartNow": "立即開始",
+  "batchesPanelStarting": "正在開始",
+  "batchesPanelStartingHeading": "新批次正在開始",
+  "batchesPanelStartingLine": "下一個批次正在開始，要求時間為 {time}。",
   "batchesPanelStateChecking": "從 {time} 起檢查中",
   "batchesPanelStateCombining": "正在最新的主分支上重新合成這些變更",
   "batchesPanelStateMergeFailing": {

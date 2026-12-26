@@ -507,6 +507,11 @@
       "why": "opens and ends the call and passes its sound"
     },
     {
+      "from": "call",
+      "to": "design",
+      "why": "draws the chip over other apps"
+    },
+    {
       "from": "plugins",
       "to": "panels",
       "why": "draws the app's own panels in frames"
@@ -599,7 +604,7 @@
     {
       "name": "a call",
       "in": "call",
-      "about": "One spoken call, as this window holds it",
+      "about": "One spoken call, as the page holding it holds it: the window or the card overlay's panel",
       "states": ["idle", "connecting", "live"],
       "moves": [
         {
@@ -617,13 +622,13 @@
         {
           "from": "connecting",
           "to": "idle",
-          "why": "the person hangs up, or it cannot start",
+          "why": "the person hangs up, it cannot start, or the overlay holding it hides",
           "by": "call"
         },
         {
           "from": "live",
           "to": "idle",
-          "why": "the person hangs up, or the call drops",
+          "why": "the person hangs up, the call drops, or the overlay holding it hides",
           "by": "call"
         }
       ]

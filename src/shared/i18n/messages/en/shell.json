@@ -170,6 +170,7 @@
   "shellTopBarSettings": "Settings",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "Could not transcribe that. You can still type.",
+  "shellTranscribeGraphicsMemory": "Dictation needs about 2.5 GB of graphics card memory, more than this computer has free. You can still type.",
   "shellUpdateAlpha": "Alpha updates",
   "shellUpdateAvailable": "Update available: {version}",
   "shellUpdateInstall": "Install",

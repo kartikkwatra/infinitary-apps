@@ -61,6 +61,11 @@ import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "
 import { pressesSoFar } from "./presses";
 import { messageProjectFilter } from "./projectFocus";
 import { pickProjectFolder } from "./projectFolder";
+import {
+  homeTakesReviewModels,
+  type StoredReviewModelPick,
+  savedReviewModelPicks,
+} from "./reviewModelPicks";
 import { savedCardAnswers } from "./savedCardAnswers";
 import { withoutKey } from "./stack";
 import { noteCardPress } from "./stageCleared";
@@ -79,6 +84,10 @@ export type CardSlice = {
    * INF-2710).
    */
   cardAnswers: Record<string, FrameAnswers>;
+  /** The model picked on each card's review button menu, kept as its answers are (./reviewModelPicks.ts). */
+  reviewModelPicks: Record<string, StoredReviewModelPick>;
+  /** Sets a card's review model pick, or clears it back to Auto. */
+  setReviewModelPick: (cardId: string, pick: StoredReviewModelPick | null) => void;
   /**
    * Cards as threads (phase 1): each card's messages, oldest first, read
    * once when the card comes up and kept live by the core's own push.
@@ -376,6 +385,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     pendingCardActions: {},
     cardActionErrors: {},
     cardAnswers: savedCardAnswers(),
+    reviewModelPicks: savedReviewModelPicks(),
     threads: {},
     threadsLoaded: {},
     replyDrafts: {},
@@ -503,6 +513,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
             }
             sentAnswers = answers;
             sent = { answers: sentAnswers, ...carried };
+          }
+          // A review button's model pick rides its own press only
+          // (docs/delivery-rigor.md, "Choosing the model that reviews").
+          const picked = get().reviewModelPicks[cardId];
+          if (picked?.actionId === actionId && homeTakesReviewModels(thisMac)) {
+            sent = { answers: sentAnswers ?? [], ...carried, reviewModel: picked.pick };
           }
         }
         if (folderButton) {
@@ -639,6 +655,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     },
     setCardAnswers: (cardId, answers) =>
       set((s) => ({ cardAnswers: { ...s.cardAnswers, [cardId]: answers } })),
+    setReviewModelPick: (cardId, pick) =>
+      set((s) => ({
+        reviewModelPicks: pick
+          ? { ...s.reviewModelPicks, [cardId]: pick }
+          : withoutKey(s.reviewModelPicks, cardId),
+      })),
     closeCard: (cardId, mounted) => {
       const thisMac = get().thisMac;
       if (isView(thisMac) && changesOff(thisMac)) {

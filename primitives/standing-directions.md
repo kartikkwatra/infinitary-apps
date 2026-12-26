@@ -28,8 +28,14 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - Write: `StandingDirections.change` (`add`, `revise`, `retire`, with an optional `expectedRevision` and a required reason).
 - Read for a turn: `StandingDirections.standing(actor)`, the full active set visible to that actor, never shortened to a search or formatting budget.
 - Read for one project's work: `StandingDirections.applying(repoId)`, which one task read projection shares for each project (`StandingDirections.readProjection`, joined to `TaskService.readProjection`), so a pass over every approved change reads the collection once; a committed write or purge in the read reads anew.
-- Render for a turn: `renderDirections` and `renderDirection` in [`../src/core/knowledge/directions.ts`](../src/core/knowledge/directions.ts).
-- Delivery: the first mate's context (`../src/core/orchestrator/firstmateContext.ts`) and a crewmate's turns (`../src/core/orchestrator/crewTurns.ts`) call `renderDirections` over `StandingDirections.standing`.
+- Render for a turn:
+  `renderDirections`,
+  `directionsTable` (the same rules,
+  fields and words as one table) and `renderDirection` in [`../src/core/knowledge/directions.ts`](../src/core/knowledge/directions.ts).
+- Delivery:
+  the first mate's context (`../src/core/orchestrator/firstmateContext.ts`) and a crewmate's turns (`../src/core/orchestrator/crewTurns.ts`) call `renderDirections` over `StandingDirections.standing`;
+  from a fold until its next whole context,
+  the first mate's calls `directionsTable` instead.
 - What a crewmate's conversation holds: `../src/core/orchestrator/crewDirections.ts`, which says whether a turn carries the set and keeps it held once the conversation reads it.
 - The agent's door: the app action catalog's `direction` line (`../src/shared/actions.ts`), whose change channel `inf:knowledge:direction:set` (`../src/shared/channels/knowledge.ts`) runs `StandingDirections.change` through the dispatcher.
 - Window reads: `knowledge.directions` and `knowledge.direction` (`../src/shared/reads.ts`, shapes in `../src/shared/knowledge.ts`), answered by `StandingDirections.page` and `StandingDirections.read`.
@@ -60,6 +66,15 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - Which computer an Automatic task starts on, and when, follows the directions through the computer question (`docs/helper.md`, "Which computer a new task starts on"): the decision model reads the directions against the local time and whether someone is using each computer, facts the host holds as it holds each computer's room.
   The host parses no hours from a direction; it asks a kept answer that depends on the time or someone's use again at most once a local quarter hour while the task waits, the same sweep that re-reads room, not a schedule of the direction's own.
   With the computer question off, or answered by a native decision model, nothing but the first mate applies a direction's hours, and its context says so (`readsHours`).
+- When the captain says when a computer should take work,
+  the hours are that computer's own setting,
+  not a direction (`docs/devices.md`,
+  "Work hours"):
+  the first mate sets them with `device-hours`,
+  and the app checks them itself on every start it places and for work already there,
+  whichever decision model answers;
+  no direction,
+  runs_on pin or line keep stands in for them.
 - The app follows directions by itself through its decision uses (`docs/decision-models.md`, "The uses"): which computer a task starts on and when, which model reviews a change, whether a change merges, and whether a computer stays awake while it works.
   The first mate applies the rest with its tools, and tells the captain when a direction asks for something neither can do.
 - A direction may name an open task whose finish retires it (`until`, docs/knowledge.md, "Kept until a task is done"), so it waits for whatever that task waits for: the host retires it when a change task's change ships (closed merged, landed or released, or a merge in it or its parts), or a task that ships nothing closes done after its own waits, such as a tag holding a build, and notes it on the task's timeline; it wakes the first mate once when the task closes any other way, leaving the direction standing (`DirectionsUntilTask`, `../src/core/orchestrator/directionsUntilTask.ts`).
@@ -72,7 +87,8 @@ Directions are instructions to weigh with the work, not data to search: they nev
 ## Authority
 
 - Authority is not permission: captain-origin directions are instructions, other origins are labeled advice, and neither grants permission to act beyond the task.
-  A captain-origin direction that a step needs no consent is that consent while its current revision was heard from the captain (`renderDirections`, `src/core/knowledge/directions.ts`).
+  A captain-origin direction that a step needs no consent is that consent while its current revision was heard from the captain (`renderDirections` and `directionsTable`,
+  `src/core/knowledge/directions.ts`).
 - Each revision records whether the captain's own words for it were heard, and from where: the first mate cites this turn, a card, or a task's Crewmate tab or standing reply with the line's `from`, and the host checks it; the captain's own change in the window is heard from the window (`../docs/knowledge.md`, "Heard from the captain").
   A change with no citation still saves, as an instruction that is no yes; a later revision is heard only from what its own change cited.
 - The first mate alone adds, revises and retires directions, on its own judgment of what the captain wants, whatever began the turn (INF-638; `../docs/knowledge.md`, "Directions are the first mate's to keep").

@@ -17,9 +17,9 @@ Du kannst ein Projekt auf zwei Wegen hinzufügen.
   Wenn deine Bitte konkrete Arbeit nennt, stellt die Einrichtungskarte diese Arbeit voran, klappt die vorgeschlagenen Einstellungen in einer Zeile ein und startet, sobald du **Starten** drückst.
   Wenn noch keine Arbeit ansteht, nennt die Karte das Projekt und seine Einstellungen, und es wird nichts hinzugefügt, bis du **Projekt hinzufügen** drückst.
 - **Füg es selbst hinzu.**
-  Öffne **Einstellungen → Projekte** und nutze die Zeile **Projekt hinzufügen** am Ende der Liste.
+  Öffne **Einstellungen → Projekte** und drück am Ende der Liste auf **Projekt hinzufügen**.
 
-Die Zeile **Projekt hinzufügen** hat vier Schaltflächen:
+**Projekt hinzufügen** öffnet eine Zeile mit vier Schaltflächen:
 
 1. **Ordner auf diesem Computer** fügt einen Ordner hinzu, den du schon auf dem Computer hast, auf dem dein erster Offizier lebt.
    Auf einem Computer, der deinen ersten Offizier steuert, nennt die Option den Computer deines ersten Offiziers, etwa **Ordner auf Mac mini**, und nimmt den Pfad des Ordners dort.
@@ -86,7 +86,7 @@ Deine Anmeldung und frühere Commits bleiben unverändert.
 ## Mehrere Repositorys in einem Projekt {#several-repositories-in-one-project}
 
 Ein Projekt beginnt mit einem Repository und kann weitere aufnehmen.
-Seine Seite listet sie unter **Repositorys** auf, mit einem Tab für jedes.
+Seine Seite hat einen Tab für jedes und danach **Ganzes Projekt** für das, was sie gemeinsam haben.
 
 Du kannst ein Repository auf zwei Wegen zu einem Projekt hinzufügen.
 

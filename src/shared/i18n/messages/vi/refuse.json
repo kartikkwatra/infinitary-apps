@@ -41,6 +41,7 @@
   "refuseShowABrowserPageYouControlFirst": "Hãy mở một trang trình duyệt mà bạn đang điều khiển trước",
   "refuseShowABrowserWithControlAvailableFirst": "Hãy mở một trình duyệt có thể tiếp quản điều khiển trước",
   "refuseShowACardBesideABrowserPageFirst": "Hãy mở một thẻ bên cạnh trang trình duyệt trước",
+  "refuseShowACardWithAModelMenu": "Hãy hiện nút Phản biện trên thẻ kế hoạch hoặc Xem xét kỹ trên thẻ hợp nhất trước",
   "refuseShowAStartedTaskThatCanMove": "Hãy mở một tác vụ đã khởi chạy có thể di chuyển sang máy tính khác trước",
   "refuseShowAStartedTaskThatCanSwitchModel": "Hãy mở phần Thông tin của một tác vụ đã khởi chạy có thể chuyển mô hình trước",
   "refuseShowAStartedTasksRecordFirst": "Hãy mở hồ sơ của một tác vụ đã khởi chạy trước",

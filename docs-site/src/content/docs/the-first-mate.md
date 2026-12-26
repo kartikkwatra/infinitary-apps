@@ -95,7 +95,7 @@ A card you name by its title comes to the front wherever it is, even when you pu
 On a call from your computer, ask to see your cards as a list or a stack, or to see the conversation. When views stand side by side, the keyboard moves to the column you ask for.
 This works with every live voice model but GPT-Live, which only talks.
 
-First pick a live voice model in Settings → **Intelligence** → **Models** → **Live voice**.
+First pick a live voice model in Settings → **Intelligence** → **Live voice**.
 It lists every provider Infinitary can hold a call through, whether or not you have signed in to it yet:
 
 - **Grok**: Grok Voice, with a Grok subscription. A Grok API key does not include it.
@@ -122,6 +122,7 @@ While the call is on:
 Press **End call**, or ⌥⌘C again, to hang up; Esc never ends a call.
 If a call drops or cannot start, a line under the message box says why, with a button for what to do next.
 Press **Dismiss** to take the line away.
+With **Show cards over other apps** on in Settings → Keyboard, you can also call from the message box under the cards, even over a full-screen game. That call ends when the cards go away. A call from Infinitary's window goes on, and a small chip at the top of the screen shows it while another app is in front. During a call, ⌃⇧M (Ctrl+Shift+M on Windows) mutes and unmutes from any app.
 The iPhone, iPad and Android apps call your first mate the same way, through your computer ([iPhone and iPad](/iphone-and-ipad/#talk-to-your-first-mate)).
 What a call sends, and to whom, is in [What leaves your computer](/what-leaves-your-computer/#calls-with-your-first-mate).
 

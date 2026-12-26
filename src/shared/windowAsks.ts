@@ -1,15 +1,29 @@
 import { z } from "zod";
 import { browserFileRequest } from "./browserFiles";
 
+/** The window may be asked to manage dictation, never to open or record the microphone. */
+export const WINDOW_DICTATION_CHANNELS = [
+  "inf:settings:dictation:get",
+  "inf:settings:dictation:set",
+  "inf:voice:status",
+  "inf:voice:ensure-model",
+] as const;
+export type WindowDictationChannel = (typeof WINDOW_DICTATION_CHANNELS)[number];
+
+export function isWindowDictation(channel: string): channel is WindowDictationChannel {
+  return WINDOW_DICTATION_CHANNELS.some((ask) => ask === channel);
+}
+
 /**
  * What the first mate asks of a window's own computer (docs/view.md, "What
- * the first mate asks of a window"): the look, the panels' layout, the
- * update and the key reminder are each computer's own, so a change the
+ * the first mate asks of a window"): the look, the panels' layout,
+ * dictation, the update and the key reminder are each computer's own, so a change the
  * captain asks for on a Mac that controls this one, or a key reminder on
  * any computer, is asked of that computer's window over its connection, and
  * the window answers it as its own Settings would.
  */
 export const WINDOW_CHANNELS = [
+  ...WINDOW_DICTATION_CHANNELS,
   "inf:settings:appearance:get",
   "inf:settings:appearance:set",
   "inf:settings:layout:get",
@@ -109,4 +123,5 @@ export const WINDOW_ASK_WORDS = {
 export const WINDOW_VALUE_OF: Partial<Record<WindowChannel, WindowChannel>> = {
   "inf:settings:appearance:set": "inf:settings:appearance:get",
   "inf:settings:layout:set": "inf:settings:layout:get",
+  "inf:settings:dictation:set": "inf:settings:dictation:get",
 };

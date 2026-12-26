@@ -1,4 +1,5 @@
 import type { DeviceChip, DeviceSystem } from "./devices";
+import * as m from "./i18n/messages.generated.ts";
 import { type Said, saidPart } from "./i18n/said.ts";
 
 /**
@@ -210,8 +211,8 @@ export function anotherUserHere(platform: string): {
   reads: string;
   /** The same, as Firstmate's card says it of that user. */
   thatUserReads: string;
-  /** The same, as Settings -> Devices says it under its list. */
-  readsHere: string;
+  /** The same, as Settings -> Devices says it above its list, in the reader's language. */
+  readonly readsHere: string;
   makeUser: string;
 } {
   if (platform === "win32")
@@ -220,21 +221,26 @@ export function anotherUserHere(platform: string): {
         "Windows keeps your user folder from it, unless it is an administrator, who can open it.",
       thatUserReads:
         "Windows keeps your user folder from that user, unless it is an administrator, who can open it.",
-      readsHere: "Windows keeps your user folder from it, unless it is an administrator.",
+      get readsHere() {
+        return m.settingsDevicesUserReadsWindows();
+      },
       makeUser: "Make the user in Windows Settings first, and install Infinitary as that user.",
     };
   return platform === "darwin"
     ? {
         reads: `Like every user on ${HERE.this}, it can read files in your home folder, outside private folders such as Desktop and Documents.`,
         thatUserReads: `That user, like every user on ${HERE.this}, can read files in your home folder, outside private folders such as Desktop and Documents.`,
-        readsHere: "Like every user here, it can read files in your home folder.",
+        get readsHere() {
+          return m.settingsDevicesUserReadsMac();
+        },
         makeUser: "Make the user in System Settings first.",
       }
     : {
         reads: `Like every user on ${HERE.this}, it can read the files your home folder lets other users read.`,
         thatUserReads: `That user, like every user on ${HERE.this}, can read the files your home folder lets other users read.`,
-        readsHere:
-          "Like every user here, it can read the files your home folder lets other users read.",
+        get readsHere() {
+          return m.settingsDevicesUserReadsLinux();
+        },
         makeUser: "Make the user in your desktop's settings first.",
       };
 }

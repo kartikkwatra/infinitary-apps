@@ -95,7 +95,7 @@ Thẻ bạn gọi theo tiêu đề sẽ ra phía trước dù nó đang ở đâ
 Khi gọi từ máy tính, bạn có thể yêu cầu xem thẻ dưới dạng danh sách hoặc chồng thẻ, hay mở cuộc trò chuyện. Khi các chế độ xem nằm cạnh nhau, tiêu điểm bàn phím sẽ chuyển sang cột bạn yêu cầu.
 Điều này hoạt động với mọi mô hình giọng nói trực tiếp trừ GPT-Live, vốn chỉ nói chuyện.
 
-Trước tiên, hãy chọn một mô hình giọng nói trực tiếp trong Cài đặt → **Trí tuệ** → **Mô hình** → **Giọng nói trực tiếp**.
+Trước tiên, hãy chọn một mô hình giọng nói trực tiếp trong Cài đặt → **Trí tuệ** → **Giọng nói trực tiếp**.
 Danh sách gồm mọi nhà cung cấp mà Infinitary có thể giữ cuộc gọi qua đó, dù bạn đã đăng nhập vào nhà cung cấp đó hay chưa:
 
 - **Grok**: Grok Voice, với gói đăng ký Grok. Khóa API Grok không bao gồm nó.
@@ -122,6 +122,7 @@ Trong lúc gọi:
 Nhấn **Kết thúc cuộc gọi**, hoặc nhấn ⌥⌘C lần nữa, để gác máy; Esc không bao giờ kết thúc cuộc gọi.
 Nếu cuộc gọi bị ngắt hoặc không thể bắt đầu, một dòng dưới ô tin nhắn sẽ cho biết lý do, kèm một nút cho bước tiếp theo.
 Nhấn **Bỏ qua** để ẩn dòng đó.
+Khi bật **Hiện thẻ phía trên ứng dụng khác** trong Cài đặt → Bàn phím, bạn cũng có thể gọi từ ô tin nhắn dưới các thẻ, kể cả trên một trò chơi toàn màn hình. Cuộc gọi đó kết thúc khi các thẻ biến mất. Cuộc gọi từ cửa sổ Infinitary vẫn tiếp tục, và một nhãn nhỏ ở đầu màn hình hiện nó khi một ứng dụng khác ở phía trước. Trong cuộc gọi, ⌃⇧M (Ctrl+Shift+M trên Windows) tắt và bật tiếng từ mọi ứng dụng.
 Ứng dụng iPhone, iPad và Android gọi thuyền phó của bạn theo cùng cách đó, qua máy tính của bạn ([iPhone và iPad](/vi/iphone-and-ipad/#talk-to-your-first-mate)).
 Những gì một cuộc gọi gửi đi, và gửi cho ai, có trong [Những gì rời khỏi máy tính của bạn](/vi/what-leaves-your-computer/#calls-with-your-first-mate).
 

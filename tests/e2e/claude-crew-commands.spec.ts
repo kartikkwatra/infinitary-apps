@@ -30,10 +30,10 @@ import { shownCard } from "./stack";
 
 /**
  * INF-14533's answer `claude-release`: a release build serves Claude crewmates the app's tools
- * as commands; INF-15553's answer `switch-now` serves them to a Claude first mate there too and
- * keeps a Pi first mate on its tools. The app runs at the repository's own version, which is no alpha, and reads the shipped
- * switch (docs/axi-commands.md, "The switch"). The crewmate's report crosses the real Claude
- * client's shell and the task command channel to land on its task.
+ * as commands; INF-15553's answer `switch-now` serves them to a Claude first mate there too, and
+ * to a Pi one since INF-16711's rerun passed. The app runs at the repository's own version, which
+ * is no alpha, and reads the shipped switch (docs/axi-commands.md, "The switch"). The crewmate's
+ * report crosses the real Claude client's shell and the task command channel to land on its task.
  */
 
 const TITLE = `count the keel bolts ${CLAUDE_COMMANDS_MARKER} ${CLAUDE_CREW_PROMPT_MARKER}`;
@@ -117,9 +117,10 @@ test("a Claude crewmate in a release build reports through its shell commands", 
     expect(servedInstructions(body)).toContain("infinitary-task-axi report");
   }
 
-  // The first mate, here on Pi, keeps its tools: no request of its offers the command tool.
+  // The first mate, here on Pi, is served its command tool in place of its tools.
   expect(firstmate.length).toBeGreaterThan(0);
-  for (const body of firstmate) expect(requestToolNames(body)).not.toContain("app_command");
+  for (const body of firstmate)
+    expect(requestToolNames(body).sort()).toEqual([SEAT_COMMAND_TOOL_NAME, "read_more"]);
 });
 
 /**

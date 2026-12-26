@@ -1,6 +1,7 @@
 import type { AppDatabase } from "./db";
 import { feedGroups } from "./feedProjection";
-import { indexedBy } from "./indexReadiness";
+import type { GuardNoteKey } from "./guardNotes";
+import { indexedBy, indexedByBuilt } from "./indexReadiness";
 import { presentationRead } from "./presentationReads";
 import { RUN_EVENT, runTaskIds } from "./runTasks";
 import { prepared } from "./statements";
@@ -205,6 +206,38 @@ export const START_GO_REF = "start-go";
  */
 // i18n-exempt: SQL, never shown to a person
 export const START_GO_LINE = `kind IN ('note', 'status') AND ref = '${START_GO_REF}'`;
+
+/**
+ * How many inputs its session read have carried a steer's rows (`notePromptRows`): its
+ * `prompts` list's length. The `task_events_steer_reads` index repeats this text and keeps it
+ * beside each steer, so `transcriptMarks` reads it without the steer's words, which sit before
+ * `data_json` in each row and which SQLite reads from the file around its cache when long.
+ */
+// i18n-exempt: SQL, never shown to a person
+export const STEER_READS = `CASE WHEN json_valid(data_json) THEN json_array_length(data_json, '$.prompts') END`;
+
+/**
+ * The part of a crewmate transcript's revision its record gives (`CrewTranscripts`): its steers,
+ * the newest one's id in timeline order, the inputs that carried them and its stopped turns.
+ */
+export type TranscriptMarks = { steers: number; lastSteer: number; reads: number; stops: number };
+
+/** Each task's newest stop line, the ids given as one JSON list (`TaskEventStore.latestStopLines`). */
+export function stopLinesOf(db: AppDatabase): string {
+  // The inner statement is `latestStopLine`'s, unqualified as there, so the
+  // partial index's filter still matches it word for word.
+  // i18n-exempt: SQL, never shown to a person
+  return `SELECT * FROM task_events WHERE id IN (
+         SELECT (SELECT id FROM task_events ${indexedBy(db, "task_events_stop_line")}
+                 WHERE task_id = asked.value AND ${STOP_LINE} ORDER BY at DESC, id DESC LIMIT 1)
+         FROM json_each(?) AS asked)`;
+}
+
+/** The rows `newestReportWait` reads, one for each task of a JSON list. */
+// i18n-exempt: SQL, never shown to a person
+export const NEWEST_REPORTS = `SELECT (SELECT data_json FROM task_events
+                 WHERE task_id = asked.value AND kind = 'report' ORDER BY at DESC, id DESC LIMIT 1) AS data_json
+         FROM json_each(?) AS asked`;
 
 export class TaskEventStore {
   private identities: boolean | undefined;
@@ -716,9 +749,10 @@ export class TaskEventStore {
    * none of the task's history is decoded: the pass over closed tasks'
    * temporary folders asks it of every closed task it could not clear,
    * and reading each one's whole timeline held the main thread for over a
-   * second after a start (INF-5047).
+   * second after a start (INF-5047). It takes only a key compaction keeps:
+   * any other note may be folded away, and would read as never written.
    */
-  hasNoteWith(taskId: string, key: string, value: string | number): boolean {
+  hasNoteWith(taskId: string, key: GuardNoteKey, value: string | number): boolean {
     return this.hasEventWith(taskId, "note", key, value);
   }
 
@@ -866,16 +900,7 @@ export class TaskEventStore {
   /** `latestStopLine` of each of these tasks in one read; a task with none is left out. */
   latestStopLines(taskIds: readonly string[]): Map<string, TaskEvent> {
     if (taskIds.length === 0) return new Map();
-    // The inner statement is `latestStopLine`'s, unqualified as there, so the
-    // partial index's filter still matches it word for word.
-    const rows = prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown to a person
-      `SELECT * FROM task_events WHERE id IN (
-         SELECT (SELECT id FROM task_events ${indexedBy(this.db, "task_events_stop_line")}
-                 WHERE task_id = asked.value AND ${STOP_LINE} ORDER BY at DESC, id DESC LIMIT 1)
-         FROM json_each(?) AS asked)`,
-    ).all(JSON.stringify(taskIds)) as Row[];
+    const rows = prepared(this.db, stopLinesOf(this.db)).all(JSON.stringify(taskIds)) as Row[];
     return new Map(rows.map((row) => [row.task_id, fromRow(row)]));
   }
 
@@ -1116,6 +1141,34 @@ export class TaskEventStore {
        WHERE task_id = ? AND kind IN (SELECT value FROM json_each(?)) ORDER BY at, id`,
     ).all(taskId, JSON.stringify(kinds)) as Row[];
     return rows.map(fromRow);
+  }
+
+  /**
+   * The marks a transcript's revision takes from these events (`TranscriptMarks`), read with no
+   * event's words: the steers by their own index, the turns stopped by the kind index, whose rows
+   * are short. The record's own process runs it too, so it looks for the index itself, and reads
+   * the steers' rows whole until it stands.
+   */
+  transcriptMarks(taskId: string): TranscriptMarks {
+    const steers = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT id, ${STEER_READS} AS reads FROM task_events ${indexedByBuilt(this.db, "task_events_steer_reads")}
+       WHERE task_id = ? AND kind = 'steered' ORDER BY at, id`,
+    ).all(taskId) as { id: number; reads: number | null }[];
+    const stops = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT COUNT(*) AS n FROM task_events ${indexedBy(this.db, "task_events_task_kind_at")}
+       WHERE task_id = ? AND kind = 'interrupted'
+         AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.effect') END = 'aborted-turn'`,
+    ).get(taskId) as { n: number };
+    return {
+      steers: steers.length,
+      lastSteer: steers.at(-1)?.id ?? 0,
+      reads: steers.reduce((count, steer) => count + (steer.reads ?? 0), 0),
+      stops: stops.n,
+    };
   }
 
   /** A task's events of `kind` dated inside [since, until], oldest first, by its kind and time index. */

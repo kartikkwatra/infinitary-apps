@@ -1,5 +1,5 @@
 import { type CardPlace, keepsCaptainTurn, shownToCaptain } from "@shared/cardPlace";
-import { type Card, cardWord } from "@shared/cards";
+import { type Card, cardWord, mergeHeldOn } from "@shared/cards";
 import { cardEmitter } from "./cardIds";
 import { asksAbout } from "./reviewCard";
 
@@ -16,6 +16,7 @@ export function idleCardFacts(
   away?: string,
 ) {
   let decision = false;
+  let asks = false;
   let any = false;
   let own = false;
   let aside = false;
@@ -31,6 +32,7 @@ export function idleCardFacts(
     if (!keepsCaptainTurn(place) && !sentAway) continue;
     any = true;
     decision ||= holdsDecision;
+    asks ||= holdsDecision && !mergeHeldOn(card);
     own ||= crew;
     if (holdsDecision || waiting || (finished && crew)) {
       // A card away for its critique comes back by itself, never one he put aside.
@@ -38,5 +40,5 @@ export function idleCardFacts(
       else aside = true;
     }
   }
-  return { decision, any, own, aside: aside && !shown };
+  return { decision, asks, any, own, aside: aside && !shown };
 }

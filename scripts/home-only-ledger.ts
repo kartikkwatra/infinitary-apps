@@ -1,7 +1,6 @@
 import type { Reason } from "./second-copies.ts";
 
 export const PARTS = [
-  "dictation-everywhere",
   "prompts-reach-you",
 ] as const;
 
@@ -24,7 +23,6 @@ const policy: Entry[] = [
     why: "The organization's policy requires the person on the computer running the command.",
   },
 ];
-const dictation: Entry[] = [{ count: 1, kind: "opens", part: "dictation-everywhere" }];
 const olderHandover: Entry[] = [
   {
     count: 1,
@@ -46,6 +44,11 @@ export const LEDGER: Ledger = {
   "inf:own-window:answer": windowOnly,
   "inf:own-window:focused": windowOnly,
   "inf:own-window:secret-copy": windowOnly,
+  // Each desktop answers these through its own shell, never the other computer's core.
+  "inf:settings:dictation:get": windowOnly,
+  "inf:settings:dictation:set": windowOnly,
+  "inf:voice:status": windowOnly,
+  "inf:voice:ensure-model": windowOnly,
   "inf:voice:primed": windowOnly,
   "inf:settings:keys:get": windowOnly,
   "inf:settings:keys:set": windowOnly,
@@ -59,10 +62,6 @@ export const LEDGER: Ledger = {
   "inf:settings:own-list:set": windowOnly,
   "inf:settings:appearance:set": windowOnly,
   "inf:settings:layout:set": windowOnly,
-  "inf:settings:dictation:get": dictation,
-  "inf:settings:dictation:set": dictation,
-  "inf:voice:status": dictation,
-  "inf:voice:ensure-model": dictation,
   "inf:accounts:allowance-reader-offers": tool,
   "inf:accounts:allowance-reader-offer": tool,
   "inf:spent-starts": tool,
@@ -83,7 +82,6 @@ export const LEDGER: Ledger = {
   "inf:app:reset-prepare": windowOnly,
 
   "arrival:home-move": olderHandover,
-  "arrival:standby-keep": olderHandover,
   "arrival:keep-home": olderHandover,
   "arrival:secrets-page": [
     {
@@ -95,7 +93,7 @@ export const LEDGER: Ledger = {
 
   "settings/DevicesTabView.tsx": [
     ...olderHandover,
-    { count: 6, kind: "window" },
+    { count: 5, kind: "window" },
   ],
   "settings/ownComputerNames.ts": [{ count: 2, kind: "window" }],
 };

@@ -850,17 +850,22 @@ const actionLines = {
   },
   ...panelLines,
   "voice-model": {
-    ...owned(
-      "inf:voice:ensure-model",
-      "inf:voice:status",
-      "Download the local voice model when asked; audio stays on this machine.",
-      "voice model ready",
-    ),
+    area: "general",
+    change: "inf:voice:ensure-model",
+    current: "inf:voice:status",
+    line: "Download the speech model on the named computer when asked. A window acknowledges the request; read app_state to check readiness. Audio stays on the speaking computer.",
     tier: "asked",
     alwaysTrail: false,
     value: z.strictObject({}),
     toRequest: () => [],
-    readValue: (c) => ({ ready: (c as { modelReady: boolean }).modelReady }),
+    // A named window acknowledges the request, not completion. Only status
+    // says when the last file is in place.
+    readValue: (c) =>
+      (c as { ok?: boolean }).ok
+        ? { requested: true }
+        : { ready: (c as { modelReady: boolean }).modelReady },
+    done: (value) =>
+      value.requested ? englishOf(said("shellVoiceDownloading")) : "voice model ready",
   },
   "account-sign-in": {
     ...guidance(
@@ -1126,6 +1131,7 @@ const actionLines = {
   },
   dictation: {
     fields: ["enabled", "key"],
+    sets: (value) => Object.keys(value),
     area: "general",
     tier: "own-words",
     change: "inf:settings:dictation:set",
@@ -1565,6 +1571,12 @@ export type ActionActor =
       /** The contract changes that paired view's hello listed, as its connection heard them. */
       viewChanges?: readonly string[];
       /**
+       * Throws when the facts the captain's card said no longer hold. The
+       * dispatcher calls it in the same step as the handler, after any wait in
+       * line (`SettingPressCards`); no request from outside the home carries it.
+       */
+      stillStands?: () => void;
+      /**
        * A window's own setting a panel changed on the captain's press in
        * another computer's window (docs/ui-plugins.md, "Changing settings"):
        * that computer's window, the line, and its value as read there. Set
@@ -1629,7 +1641,7 @@ export function actionRefusal(line: ActionLine, actor: ActionActor): string | nu
 
 /**
  * Static capability flags; a wake's permission is separately exposed as
- * allowedNow. A line that proposes is the Firstmate's to propose at any wake.
+ * allowedNow. A line that proposes is the Firstmate's to propose.
  */
 export function actionActors(line: ActionLine): {
   captainAllowed: true;
@@ -1641,7 +1653,7 @@ export function actionActors(line: ActionLine): {
       line.tier === "asked" ||
       line.tier === "own-words" ||
       line.tier === "judgment" ||
-      line.proposes === true,
+      line.proposes !== undefined,
   };
 }
 

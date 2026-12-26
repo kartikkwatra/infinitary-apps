@@ -321,20 +321,30 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
   child=$!
   set +m
   [ -z "$spare" ] || eval "exec 2>&$spare $spare>&-"
-  trap 'trapped=1; kill -INT -- -"$child" 2>/dev/null' INT
-  trap 'trapped=1; kill -TERM -- -"$child" 2>/dev/null' TERM
-  trap 'trapped=1; kill -HUP -- -"$child" 2>/dev/null' HUP
+  trap 'trapped=1; stopped=2; kill -INT -- -"$child" 2>/dev/null' INT
+  trap 'trapped=1; stopped=15; kill -TERM -- -"$child" 2>/dev/null' TERM
+  trap 'trapped=1; stopped=1; kill -HUP -- -"$child" 2>/dev/null' HUP
   while :; do
     trapped=
+    stopped=
     wait "$child"
     code=$?
     kill -0 "$child" 2>/dev/null && continue
     # A trap ends the wait with its own 128+signal, and the run may have ended
     # before the line above looked; waiting again reads the run's own status,
     # which bash keeps for an ended child it has not yet reported.
+    # On Linux that wait can collect the ended run and then jump out to a trap
+    # whose signal came at the same moment, as pkill on the command text sends,
+    # before bash saves the status: bash still lists the ended run as running,
+    # and a second wait answers 255. No later call can read that status, so the
+    # run ends with the signal's own, though its program may have caught it.
     if [ -n "$trapped" ]; then
-      wait "$child"
-      code=$?
+      if [ -n "$stopped" ] && [ -n "$(jobs -pr)" ]; then
+        code=$((128 + stopped))
+      else
+        wait "$child"
+        code=$?
+      fi
     fi
     # A signal that ends a run, from this task's cancel or any other program,
     # is said once, so a crewmate never reads it as its program failing.

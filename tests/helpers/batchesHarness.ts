@@ -22,7 +22,6 @@ import {
   presentationCommentLimit,
   unconfirmedMerge,
 } from "../../src/core/forge";
-import { openInMemoryDatabase } from "../../src/core/storage/db";
 import type { MergeWait } from "../../src/core/storage/taskRecordTypes";
 import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { seedProject } from "../../src/core/workspace/seedProject";
@@ -36,6 +35,7 @@ import {
   type MergeWays,
 } from "../../src/shared/batches";
 import type { Said } from "../../src/shared/i18n/said";
+import { freshDatabase } from "./database";
 
 /**
  * The project and host the tests of `Batches` run on (`src/core/batches/`).
@@ -111,13 +111,14 @@ function told(region: string, length?: number): string {
 /**
  * `target` as an app that may close reaches it: once `closed` answers true, each of its
  * functions refuses instead of running. The refusal is a host that no longer answers, the
- * failure a pass ends on without a warning.
+ * failure a pass ends on without a warning. The clock still answers: a closed app does nothing
+ * with the time, and a throw there would be a rejection nobody holds.
  */
 function untilClosed<T extends object>(target: T, closed: () => boolean): T {
   return new Proxy(target, {
     get(object, key) {
       const value = Reflect.get(object, key, object);
-      if (typeof value !== "function") return value;
+      if (typeof value !== "function" || key === "now") return value;
       return (...args: unknown[]) => {
         if (closed()) throw new ForgeError("transient", "The app closed.");
         return Reflect.apply(value, object, args);
@@ -463,6 +464,12 @@ function standInHost(ways: MergeWays) {
   return { host, forge: forge as unknown as Forge };
 }
 
+/**
+ * How a push the time limit cut ended where the project lives: it had landed, it lands once the
+ * app has read the branch without it, or it never lands.
+ */
+export type PushCut = "landed" | "lands-later" | "lost";
+
 export function setup(
   ways: MergeWays = EVERY_WAY,
   /** Whether a crewmate is told to rebuild a change that clashes with the open batch, as the app does. */
@@ -481,10 +488,10 @@ export function setup(
     /** The timer a crewmate's write waits its turn under, which the test moves. */
     schedule?: BatchesOptions["schedule"];
     /** A migrated database the test opened and closes itself, for one that sets up many homes. */
-    db?: ReturnType<typeof openInMemoryDatabase>;
+    db?: ReturnType<typeof freshDatabase>;
   } = {},
 ) {
-  const db = opts.db ?? openInMemoryDatabase();
+  const db = opts.db ?? freshDatabase();
   const repos = new RepoRegistry(db, "/fleet");
   seedProject(db, {
     id: REPO,
@@ -495,9 +502,22 @@ export function setup(
   });
   const { host, forge } = standInHost(ways);
   if (opts.hostWithoutChecks) Object.assign(forge, { hasChecks: false });
+  const branchHead = forge.branchHead?.bind(forge);
+  if (!branchHead) throw new Error("the stand-in host reads branches");
+  forge.branchHead = async (branch) => {
+    const land = landsLater;
+    landsLater = undefined;
+    try {
+      return await branchHead(branch);
+    } finally {
+      land?.();
+    }
+  };
   /** Each task's standing merge approval: the version the captain approved. */
   const approvals = new Map<string, string>();
   const approvedOrigins = new Map<string, string | null>();
+  /** By task and version, the newer version an accepted repair carried its approval to. */
+  const repairs = new Map<string, string>();
   const closedTasks = new Set<string>();
   /** Changes whose branch no longer combines with what is ahead of it. */
   const conflicting = new Set<string>();
@@ -534,6 +554,14 @@ export function setup(
   const lostCredit = new Map<string, CreditPerson[]>();
   /** Whether a push leaves the app and never comes back, as when it stops or the network drops. */
   let pushesStop = false;
+  let pushRefusal: string | undefined;
+  /** How each of the next pushes ends when the time limit cuts it, as `cutPushes` says. */
+  const cuts: PushCut[] = [];
+  /** A cut push the host finishes only once the app has read the branch without it. */
+  let landsLater: (() => void) | undefined;
+  /** The looks for leftover branches waiting for the test to let them go, while `looksHeld`. */
+  const looks: (() => void)[] = [];
+  let looksHeld = false;
   const heard = {
     settled: [] as string[][],
     sentBack: [] as { taskId: string; reason: string }[],
@@ -560,6 +588,12 @@ export function setup(
     notes: [] as Said[],
     taskNotes: [] as { taskId: string; text: string | Said }[],
     pushes: [] as { branch: string; head: string; expected: string | null }[],
+    /** Each push the app sent, landed or not. */
+    pushTries: [] as { branch: string; head: string }[],
+    /** Each look for leftover batch branches: the branches it was told a batch names. */
+    leftoverLooks: [] as string[][],
+    /** Each start the first mate asked for that started no batch, as it hears it. */
+    startFailed: [] as string[],
     /** The held versions each combine was given (`CombineInput.held`). */
     combinedOn: [] as (readonly string[] | undefined)[],
     /** Whether each combine settles a clash only in generated files (`CombineInput.regenerates`). */
@@ -625,6 +659,7 @@ export function setup(
           : approvedOrigins.has(taskId) && approvedOrigins.get(taskId) !== repo.origin
             ? "former-address"
             : true,
+      repairedTo: (taskId, head) => repairs.get(`${taskId}:${head}`),
       live: (taskId) => !closedTasks.has(taskId),
       unmergedBase: (change) => {
         const version = unmergedBases.get(change.taskId);
@@ -778,16 +813,42 @@ export function setup(
           ...(waiting.length ? { waiting } : {}),
         };
       },
+      // Its real git is leftovers.test.ts.
+      leftovers: async (input) => {
+        heard.leftoverLooks.push([...input.named]);
+        if (looksHeld) await new Promise<void>((resolve) => looks.push(resolve));
+        return [];
+      },
+      startFailed: ({ reason }) => heard.startFailed.push(reason),
       push: async (input) => {
+        heard.pushTries.push({ branch: input.branch, head: input.head });
         if (pushesStop) throw new Error("the push did not come back");
+        // As `runGitProcess` rejects a push the host refused.
+        if (pushRefusal !== undefined)
+          throw Object.assign(new Error(`Command failed: git push --quiet\n${pushRefusal}`), {
+            code: 1,
+            stderr: pushRefusal,
+          });
         // The lease: a branch that is not where the app last pushed it is refused.
         if ((host.branches.get(input.branch) ?? null) !== input.expected)
           throw new Error(`stale info: ${input.branch} is not at ${input.expected}`);
-        host.branches.set(input.branch, input.head);
-        heard.pushes.push({
-          branch: input.branch,
-          head: input.head,
-          expected: input.expected,
+        const land = () => {
+          host.branches.set(input.branch, input.head);
+          heard.pushes.push({
+            branch: input.branch,
+            head: input.head,
+            expected: input.expected,
+          });
+        };
+        const cut = cuts.shift();
+        if (!cut) return land();
+        if (cut === "landed") land();
+        if (cut === "lands-later") landsLater = land;
+        // As `runGitProcess` rejects a git the time limit stopped.
+        throw Object.assign(new Error("Command failed: git push --quiet"), {
+          killed: true,
+          signal: "SIGTERM",
+          stderr: "",
         });
       },
       // As git answers it (combine.test.ts): the generated commit written again on the
@@ -840,6 +901,7 @@ export function setup(
     repos,
     heard,
     approvals,
+    repairs,
     closedTasks,
     conflicting,
     clashing,
@@ -860,6 +922,25 @@ export function setup(
     /** Pushes from now on never come back, or come back again. */
     stopPushes(stop: boolean) {
       pushesStop = stop;
+    },
+    /** Every push is refused, git writing `stderr`. */
+    refusePushes(stderr: string) {
+      pushRefusal = stderr;
+    },
+    /** The next pushes are cut at the time limit, each ending as named. */
+    cutPushes(...ends: PushCut[]) {
+      cuts.push(...ends);
+    },
+    /**
+     * The next pass past the hour stays running at its look for leftover branches, as one waiting
+     * on a slow host does, until the answered function lets it go.
+     */
+    holdPasses() {
+      looksHeld = true;
+      return () => {
+        looksHeld = false;
+        for (const go of looks.splice(0)) go();
+      };
     },
     get batches() {
       return app.batches;
@@ -882,6 +963,9 @@ export function setup(
     /** The app closes and opens again: nothing but the saved record and the host carries over. */
     async restart() {
       app.close();
+      // A look the closed app waited on ends with it.
+      looksHeld = false;
+      looks.length = 0;
       app = start();
       await app.batches.sweep();
     },

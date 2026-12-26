@@ -2,7 +2,21 @@
 
 What happens when a crewmate reports.
 Captain call **C7 A, heuristics only** ("Send and End", 2026-09-20), on the scout report `fm3000-s7c-supervision-decision-model-s1`, revisions R4 and R5.
-Code: `src/core/orchestrator/reportSort.ts` (the rule, `sortReport` and `idleTurn`), `src/core/orchestrator/idleLadder.ts` (`IdleLadder`, with its stall card in `idleStallCard.ts` and its dependency steers in `idleDependencySteers.ts` and its timed-wait wake in `jobWakes.ts` and its account holds in `idleAccountHolds.ts`: the one `witnesses(taskId, now)` both readers call, the reconciler, the ladder, the gate, the caps and the ready sweep), and `ReportSorting.sortReport` (`src/core/orchestrator/reportSorting.ts`, called from `CrewTurns` in `crewTurns.ts`), which composes them.
+Code:
+`src/core/orchestrator/reportSort.ts` (the rule,
+`sortReport` and `idleTurn`),
+`src/core/orchestrator/idleLadder.ts` (`IdleLadder`,
+with its stall card in `idleStallCard.ts` and its dependency steers in `idleDependencySteers.ts` and its timed waits in `idleTimedWaits.ts`,
+their wake's words in `jobWakes.ts`,
+and its account holds in `idleAccountHolds.ts`:
+the one `witnesses(taskId, now)` both readers call,
+the reconciler,
+the ladder,
+the gate,
+the caps and the ready sweep),
+and `ReportSorting.sortReport` (`src/core/orchestrator/reportSorting.ts`,
+called from `CrewTurns` in `crewTurns.ts`),
+which composes them.
 Tests: `reportSort.test.ts` (the table), `carefulReview.test.ts` ("Careful work committed with no review open"), `crewTurns.whoseTurn.test.ts` ("the whose-turn rule at the report's call site"), `idleLadder.test.ts`, `idleLadder.waits.test.ts`, `idleLadder.reminders.test.ts` and `idleLadder.served.test.ts` ("the idle ladder"), `core.boot.test.ts` ("the idle ladder across a restart"), `tests/e2e/report-sort.spec.ts`, `tests/e2e/careful-check-back.spec.ts` (a Careful builder's check-back reports, the crew status the first mate reads beside them, and the review its next plain report starts), `tests/e2e/idle-ladder.spec.ts`, `tests/e2e/relayed-decision.spec.ts`, `tests/e2e/sequences.spec.ts`, `tests/e2e/sequences-claude.spec.ts`.
 
 A report is sorted from typed state the host already holds, never by a second model reading its prose.
@@ -210,8 +224,23 @@ Not knowing is kept on the record, as the rule's name, and never makes a report 
 A review task's events go through the review owner, which delivers routine findings and pass handoffs directly and wakes the first mate for decisions, blocked verdicts and failed handoffs: they are never sorted, so they record nothing here either.
 The host returns a builder's changed head, evidence revision or validation state to the same reviewer before the ordinary sort, once per version: a report that names a check-back, or a turn's closing text while a row 3 witness moves, returns nothing at any version, and the next report without one returns the newest version.
 After a findings verdict, a report with nothing changed since that verdict returns too, once per verdict, as the builder's answer at the same version, such as a dispute or a fix only the first mate can route (`Reviews.answerReturn`, INF-9867): a report that names a check-back, or a turn's closing text, while a row 3 witness moves does not, as row 0c's exception reads (a check-back sets the task's at-time gate, so a report naming one never returns), nor one made while the decision is the captain's: that verdict holds an ask-user finding (from the verdict on, so a report landing before the reviewer's card turn is not read early), the reviewer's own question card is up, or the builder's merge card is, or the captain's merge click came after that verdict, or the builder closed, as after the captain's words stop the review and the merge click takes the card down, read from the builder's record as it stands once the host has read the branch for the reviewer, so a click landing during that read counts too (an override alone does not stop the return, since its words may pass only holds the review never touches); its wake says the next decision is the captain's and asks the first mate not to steer the reviewer with it.
-A later report against the same verdict is not returned.
-The report wake says which it was (`returned` on its `review`): returned, returned when a mid-turn relay's turn ends, not returned because an answer against that verdict already went, not returned because that reviewer was already handed this version since its verdict (`again`, which asks the first mate not to steer the reviewer), not returned because the report names a check-back or closes a turn while the builder's work moves (`held`, which says the builder's next report without a check-back hands its newest version over and asks the first mate not to steer the reviewer, at the turn's end and in a mid-turn relay alike), not returned because the next decision is the captain's, which asks the first mate not to steer the reviewer, or not returned; only the spent and plain not-returned outcomes ask the first mate to steer the reviewer when the report carries something it must read.
+A later report against the same verdict is not returned, nor is one the builder wrote before that verdict's findings reached it, which answers none of them.
+The report wake says which it was (`returned` on its `review`):
+returned,
+returned when a mid-turn relay's turn ends,
+not returned because an answer against that verdict already went,
+not returned because that reviewer was already handed this version since its verdict (`again`,
+which asks the first mate not to steer the reviewer),
+not returned because the builder wrote it before that verdict's findings reached it (`early`,
+`Reviews.verdictHeard`,
+which says its next report returns and asks the first mate not to steer the reviewer),
+not returned because the report names a check-back or closes a turn while the builder's work moves (`held`,
+which says the builder's next report without a check-back hands its newest version over and asks the first mate not to steer the reviewer,
+at the turn's end and in a mid-turn relay alike),
+not returned because the next decision is the captain's,
+which asks the first mate not to steer the reviewer,
+or not returned;
+only the spent and plain not-returned outcomes ask the first mate to steer the reviewer when the report carries something it must read.
 A delivered handoff with no other declared work needs no first mate wake; otherwise the report is sorted like any other, at every care (INF-1876).
 Row 0c reads the open review's findings or blocked verdict only when the report was not returned, so the first mate reads the report for a blocker or decision without steering a duplicate review.
 A report that declares a wait on the captain while a card about the task is up, such as its reviewer's question card, skips row 0c and sorts row 1 (INF-5004); a plain report is still re-read, so a builder's dispute the host did not return reaches the first mate.
@@ -345,7 +374,8 @@ That turn stays the ladder's when it also carries a priority notice, or a policy
 A report, a chat message, a restart or a wall-clock jump does not reset it.
 
 **One reconciler, one order.**
-The tick, every idle boundary and the boot sweep call `CrewWatch.reconcileIdle` over every live idle record, with or without a runtime.
+The tick and every idle boundary call `CrewWatch.reconcileIdle` over every live idle record, with or without a runtime.
+The boot sweep runs the same pass a page of tasks per turn of the main thread (`CrewWatch.reconcileIdleInTurns`; both in `src/core/orchestrator/idlePass.ts`).
 A pass writes the idle clocks it starts in one commit as it ends, since no other task's reconcile reads them: the boot sweep after a quit starts one per idle task, and one commit each ran every task-change listener once per task (INF-15928).
 The order is the rule's own:
 
@@ -376,7 +406,16 @@ The order is the rule's own:
    A checks wait is read again on the kept merge's own timer, so the change merges once its checks pass; checks still running when the check watch stops at its bound wake the first mate once for that version instead of the builder (`longChecksWake`).
    The ladder tells a crewmate whose conversation is still open of a line's wait once, in the nudge's place (`merge-line`, `tellMergeLine`); a resting one hears nothing, and no stalled line goes on its crew entry.
    An approval waiting on anything else, a failed check included, is not this witness: its crewmate is nudged and the ladder climbs as for any idle crewmate.
-   Nor is an approval whose version is no longer the task's current one (`keptMergeRests`, `currentVersions`, INF-9867): once the builder's checked-out commit the host read ahead of its push (`unpushed`), or an open review's assignment (the builder's checked-out commit at its last turn), is one no standing approval covers (its approved head or an accepted repair), the wait on that newer version is the crewmate's, so the ladder nudges and climbs as for any idle crewmate and sends no `merge-line` steer.
+   Nor is an approval whose version is no longer the task's current one (`keptMergeRests`,
+   `currentVersions`,
+   INF-9867):
+   once the pushed version the host last read,
+   unless that change merged (INF-18094),
+   the builder's checked-out commit the host read ahead of its push (`unpushed`),
+   or an open review's assignment (the builder's checked-out commit at its last turn),
+   is one no standing approval covers (its approved head or an accepted repair),
+   the wait on that newer version is the crewmate's,
+   so the ladder nudges and climbs as for any idle crewmate and sends no `merge-line` steer.
    A repair assessment names no version here: its repair's own declaration settles the approval.
    A streaming turn never reaches the reconciler; the quiet watchdog owns it, and after twenty quiet minutes it first asks the crewmate's live session whether the turn still works, ending one that no longer does as interrupted so it reaches the reconciler (`docs/helper.md`, "Whether a turn works there").
    For a crewmate on another computer the question goes first and the alert after: the "may be stuck" note and the first mate's quiet wake wait for that computer's answer, and go unless the answer ended the turn here.
@@ -472,7 +511,12 @@ Once the ladder has acted and while the turn is nobody's, `crew_status` carries 
 **Restarts and sleeps.**
 The clock is the saved `idle_since`; a record from before the clock, or one a quit interrupted mid-turn, starts its clock at the first reconcile that sees it.
 A record overdue when the app opens acts at the boot sweep, coalesced with its siblings into one first mate turn (`WAKE_COALESCE_MS`); the rung and count survive, so there is no storm.
-The boot sweep runs on a turn of its own once the timers due as the start finishes have run (`recoverAtBoot`), and the core's start waits for it: with it, the start is one stretch of the main thread that comes near the freeze line on a slow processor (INF-15995, `docs/freeze-recorder.md`).
+The boot sweep runs on turns of its own once the timers due as the start finishes have run (`recoverAtBoot`), and the core's start waits for it.
+On one turn with the start, the two are one stretch of the main thread that comes near the freeze line on a slow processor (INF-15995, `docs/freeze-recorder.md`).
+On a turn of its own, the whole sweep still held the main thread about 0.15 s on a record of 1,600 live tasks (INF-17647).
+So it takes a few started tasks a turn, then the parts the next-move check reads, a page a turn.
+Each page reads its tasks as they stand on its turn, and the check's last turn reads again the parts whose card is up before it takes a card down.
+The rows it reads are read on the database thread first (`docs/task-record.md`, "The kept copy").
 
 **A bound on background jobs as proof of life** (the captain's Q9): a running job counts as moving for `JOB_BOUND_MS` (the turn's own two-hour bound) and no longer.
 Past it, one wake names the job's command (`rule:job-bound`), once per job even across a restart (`docs/inbox.md`, "Once per fact"), and the job stops counting, so the ladder climbs from its first rung.
@@ -490,6 +534,20 @@ While the heavy run that job declared still waits in its computer's line, the jo
 The steer then says so, how long the run has waited in which computer's line and how many runs wait ahead of it.
 It names what the run starts once, its line's `reason` or the disk holding its work (`crewJob`, `jobWakes.ts`).
 It asks the crewmate to stop the job if it no longer needs it, rather than to judge its progress.
+A check-back reported while a card of the task waits on the captain still wakes its crewmate at its time (#1318):
+the gate is one slot and stays the card's,
+so the sweep reads the check-back's time beside it from `delivery.checkBack` and sends the same `timed-wait-over` steer,
+saying the card still waits on the captain and asks nothing of them (`TimedWaits.endCheckBackUnderCard`).
+The card, its gate and the task's Waiting on you stay as they are: a check-back hides no card.
+A card can also leave before that time without starting a turn on the task,
+as the first mate's own card about it does when answered;
+the slot then goes back to the check-back's `at-time` gate (`IdleLadder.syncCaptainGate`),
+so it is a timed wait like any other from then on.
+A check-back's steer goes once,
+whichever gate stands at its time and even across a restart (`checkBackOnce`,
+`docs/inbox.md`,
+"Once per fact"),
+and one that cannot be delivered is tried once per launch.
 A job that ends first, or any other turn, clears it with the rest of the report's declaration.
 A turn that ends with a job running, no `check_back` and no wait on the captain or finished work gets one steer asking for a time, once per job (`check-back-ask`, `CrewTurns.askForCheckBack`).
 It names a waiting run's wait in the same words, in place of how long the job has run.
@@ -522,7 +580,8 @@ The host does not parse a free-text "I am waiting on X until Y".
 
 INF-3846, the captain's ask to find why a workstream paused half way and broke continuity, and to avoid it by design.
 The ladder's rungs read started crewmates; a part of begun work that waits for a start had no reader, so a workstream whose next part was filed on request, or whose started part was parked, stopped with nobody told.
-The check (`NextMove`, `src/core/orchestrator/nextMove.ts`) is the same pass widened to those parts, run at the end of `IdleLadder.reconcileIdle` inside its projection, with no queue, timer or scheduler of its own.
+The check (`NextMove`, `src/core/orchestrator/nextMove.ts`) is the same pass widened to those parts, with no queue, timer or scheduler of its own.
+It runs at the end of `IdleLadder.reconcileIdle` inside its projection, and at the end of the boot sweep on turns of its own.
 Any write clears what the pass read ahead, even one that changes nothing, and the check would then read every open part again row by row.
 So the check reads ahead again just before it runs, which reads only what a write earlier in the pass cleared (INF-16413), and it runs before the pass writes the idle clocks it started (INF-15995).
 Each task's start go is read through an index whose rows are the go lines alone (`task_events_start_go`), never by testing every note and status line of the task.

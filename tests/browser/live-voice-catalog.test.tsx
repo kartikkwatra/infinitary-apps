@@ -110,7 +110,10 @@ test("a Grok subscription alone lists four more providers, each saying what it n
   ]);
   const openai = text('[data-live-voice-source="openai"]');
   expect(openai).toContain("GPT-Live 1.2");
-  expect(openai).toContain(m.settingsLiveVoiceNeedOpenai({ address: OPENAI_VOICE_ADDRESS }));
+  // What it needs is its step's own description, shown on rest (INF-17677, candidate 23).
+  expect((await unlock("openai")).getAttribute("aria-description")).toBe(
+    m.settingsLiveVoiceNeedOpenai({ address: OPENAI_VOICE_ADDRESS }),
+  );
   expect(openai).toContain(m.settingsLiveVoiceWhyOtherPlan());
   expect(text('[data-live-voice-voice="xai/grok-voice-latest"]')).toContain(
     m.settingsLiveVoiceAbout({

@@ -206,6 +206,28 @@ describe("a connection file in Pi's models.json format", () => {
     ]);
   });
 
+  // The usage report names who serves each model: `provider` in a model's own
+  // `infinitary` object, as Settings' provider name field sets it.
+  it("reads a model's provider name, and refuses one that is not text", () => {
+    const reading = read({
+      gateway: {
+        baseUrl: "https://llm-gateway.example.com/anthropic",
+        api: "anthropic-messages",
+        models: [
+          { id: "claude-opus-5-5", infinitary: { provider: " vertex " } },
+          { id: "claude-sonnet-5-5" },
+        ],
+      },
+      numbered: { ...base, models: [{ id: "deepseek-v4", infinitary: { provider: 7 } }] },
+    });
+    expect(reading.connections[0]?.warnings).toEqual([]);
+    expect(reading.connections[0]?.definition?.models).toEqual([
+      { id: "claude-opus-5-5", context: 0, output: 0, input: ["text"], providerName: "vertex" },
+      { id: "claude-sonnet-5-5", context: 0, output: 0, input: ["text"] },
+    ]);
+    expect(reading.connections[1]?.refused).toBe("invalid");
+  });
+
   it("refuses a built-in provider's name, a missing address or protocol, and a malformed entry", () => {
     const reading = read({
       openai: base,

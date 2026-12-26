@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 import type { SqlAnswer } from "@shared/personal/contracts";
 import type { SqlRequest } from "@shared/sql";
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { bundleSqlProcess } from "../../../tests/helpers/sqlProcessBundle";
 import { type AppDatabase, openDatabase } from "../storage/db";
@@ -11,6 +11,10 @@ import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { forkChildProcess } from "./forkChildProcess";
 import { SqlService } from "./sqlService";
+
+// Five times the slowest case's fastest run on the Linux check machine
+// (4.8 s), rounded up (docs/test-cohorts.md, "Budgets").
+vi.setConfig({ testTimeout: 25_000 });
 
 /**
  * The query process for real: the entry bundled as the app bundles it,

@@ -28,7 +28,9 @@ import { type AskRecord, askReceipt, FEEDBACK_FROM_APP_VIA } from "../storage/as
 import { FIRSTMATE_RECIPIENT, INBOX_ATTEMPT_MAX } from "../storage/inboxStore";
 import type { DeliveryNote } from "./answerDelivery";
 import { AnswerDeliveryCheck, cardLookups } from "./answerDeliveryCheck";
+import { callSource } from "./askAttribution";
 import { AskCapture } from "./askCapture";
+import { CommandWaits, commandStore } from "./commandWaits";
 import { DecisionCapture, type ServedInput } from "./decisionCapture";
 import {
   FEEDBACK_RUNBOOK_ID,
@@ -50,8 +52,11 @@ import {
   beginTurn,
   endedTurn,
   type FirstmateTurn,
+  keptTurn,
+  type LateTurn,
   type TurnEnd,
   turnFailureReason,
+  unreadSteerAsks,
 } from "./firstmateTurn";
 
 export type { FirstmateTurn } from "./firstmateTurn";
@@ -260,7 +265,8 @@ export class FirstmateAgent {
     answers: readonly string[] = [],
     scope: "turn" | "named" = "turn",
   ): void {
-    const credited = this.asks.credited(this.turn.read);
+    const late = this.commandWaits.lateTurn();
+    const credited = this.asks.credited((late?.turn ?? this.turn).read);
     const held = answers.filter((id) => this.holdsWords(id));
     const base =
       scope === "named"
@@ -270,7 +276,7 @@ export class FirstmateAgent {
           : this.delivery.typedUnder(under, credited);
     this.delivery.note(entry, [...new Set([...base, ...held])]);
     // The same typed facts choose the reply line (./replyLine).
-    if (!this.running || entry.outcome !== "action") return;
+    if (late || !this.running || entry.outcome !== "action") return;
     this.turn.replyFacts.acted = true;
     // A line in a card's thread names that card, as showing it does.
     if ((entry.kind === "card" || entry.kind === "reply") && entry.ref) {
@@ -282,6 +288,16 @@ export class FirstmateAgent {
   bindAppDispatch(dispatch: CoreDispatch): void {
     this.appDispatch = dispatch;
   }
+
+  /** The commands that outlive the turn that ran them, and the turn each one keeps. */
+  private readonly commandWaits = new CommandWaits<LateTurn>({
+    now: () => this.now(),
+    disposed: () => this.disposed,
+    heldTurn: () => keptTurn(this.turn, this.heldMessages()),
+    asksOf: (params) => this.asks.credited(this.turn.read, callSource(params)),
+    store: () => commandStore(this.options.settings, this.options.inbox),
+    drain: () => void this.drainInbox(),
+  });
 
   /** The capture guarantee: asks open per turn, attached by tools or the host. */
   private readonly asks: AskCapture;
@@ -318,6 +334,7 @@ export class FirstmateAgent {
       running: () => this.running,
       tools: (answerWhole, writingModel, commands) =>
         buildFirstmateTools(this.toolHost(), answerWhole, writingModel, commands),
+      waitingOn: () => this.commandWaits.waitingOn(),
       sequences: () => this.inWords(() => this.context.servedSequences()),
       contextChanged: () => this.context.delivery.reset(),
       sessionOpened: (conversation) => this.context.delivery.attach(conversation),
@@ -329,6 +346,7 @@ export class FirstmateAgent {
     this.asks = new AskCapture(
       options.tasks,
       (taskId, tool) => {
+        if (this.commandWaits.lateTurn()) return;
         this.decisions.noteTask(taskId);
         // Most tools attribute after writing. Crew control attributes BEFORE
         // attempting the action, so those callbacks confirm completion below.
@@ -336,8 +354,9 @@ export class FirstmateAgent {
           this.turn.delivered = true;
         }
       },
-      () => this.turn.sourcesRead.flatMap((read) => (read.turnOrigin ? [read.turnOrigin] : [])),
-      () => this.turn.toldChoices,
+      () =>
+        this.actingTurn().sourcesRead.flatMap((read) => (read.turnOrigin ? [read.turnOrigin] : [])),
+      () => this.actingTurn().toldChoices,
     );
     this.delivery = new AnswerDeliveryCheck({
       tasks: options.tasks,
@@ -356,7 +375,6 @@ export class FirstmateAgent {
     // words still wait on the lane stays open for the turn that reads them.
     const stranded = options.tasks.capture.listOpenAsks().map((ask) => ask.id);
     this.asks.reconcileStranded(this.delivery.waitingOnLane());
-    this.delivery.reconcile(stranded);
     this.takeBacks = new TakeBacks({
       ...options,
       asks: this.asks,
@@ -409,8 +427,8 @@ export class FirstmateAgent {
         this.options.broadcastEvent({ type: "firstmate_emote", emote });
       },
     });
-    this.takeBacks.ended(stranded);
     options.supervisor.setFirstmateHooks({
+      commandOpen: (askId) => this.commandWaits.openFor(askId),
       notifyOp: (wake, origin, ref) => this.notifyOp(wake, origin, ref),
       asksMoved: () => this.checkAnswersSoon(),
       cardPlaced: () => this.delivery.withdrawNotices(),
@@ -463,6 +481,9 @@ export class FirstmateAgent {
       checkQuiet: (now) => this.checkQuiet(now),
       pokeInbox: () => this.pokeInbox(),
     });
+    // After the hooks: `commandOpen` says which messages a lost command's wake still answers.
+    this.delivery.reconcile(stranded);
+    this.takeBacks.ended(stranded);
   }
 
   private witnessAcceptance(): void {
@@ -914,6 +935,7 @@ export class FirstmateAgent {
   }
 
   startDeliveryAtBoot(): void {
+    this.commandWaits.recover();
     this.pokeInbox();
     // Warm the source facts so the captain's first message does not wait for the walk.
     void this.sourceRead.fresh();
@@ -937,9 +959,9 @@ export class FirstmateAgent {
    * The answer check reads how each message stands soon after a change, once
    * for every change meanwhile, so a task's close or a card's answer does not
    * hold the thread for that read too. Mid-turn, the turn's own end reads
-   * every message (`endTurn`), and a quit's next boot reads them again
-   * (`reconcile`). What the check queued goes out with it: a poke for the
-   * same change has come and gone by now, and the next one is the tick's.
+   * what may have moved (`endTurn`), and a quit's next boot reads every
+   * message (`reconcile`). What the check queued goes out with it: a poke for
+   * the same change has come and gone by now, and the next one is the tick's.
    */
   private checkAnswersSoon(): void {
     if (this.running || this.disposed || this.cancelAnswerCheck) return;
@@ -1100,6 +1122,8 @@ export class FirstmateAgent {
 
   /** Read, or accepted as a steer; delivery still waits on the read (docs/task-capture.md). */
   private holdsWords(askId: string): boolean {
+    const late = this.commandWaits.lateTurn();
+    if (late) return late.turn.read.has(askId) || late.messages.includes(askId);
     const steered = this.acceptedSteers.some((steer) => steer.askId === askId);
     return this.running && (this.turn.read.has(askId) || steered);
   }
@@ -1111,6 +1135,8 @@ export class FirstmateAgent {
    * read but not held: its words are not served.
    */
   private heldMessages(): string[] {
+    const late = this.commandWaits.lateTurn();
+    if (late) return [...late.messages];
     if (!this.running) return [];
     const steered = this.acceptedSteers.flatMap((steer) => (steer.askId ? [steer.askId] : []));
     const sent = new Set([...this.delivery.spokenAsks(), ...steered]);
@@ -1152,7 +1178,7 @@ export class FirstmateAgent {
    */
   private besideSources(): string | undefined {
     const messages = this.heldMessages();
-    const reads = this.turn.sourcesRead;
+    const reads = this.actingTurn().sourcesRead;
     return messages.length > 0 && reads.length > 0
       ? messageBesideSourcesRefusal(messages, reads)
       : undefined;
@@ -1173,7 +1199,7 @@ export class FirstmateAgent {
    */
   private authority(lenient = false): ActionAuthority {
     const named = this.asks.actionSource();
-    const reads = this.turn.sourcesRead;
+    const reads = this.actingTurn().sourcesRead;
     const messages = this.heldMessages();
     // A message only this turn holds gives the captain's authority: an
     // earlier one names what the work answers, never who asked it now, so an
@@ -1209,22 +1235,25 @@ export class FirstmateAgent {
 
   /** Accepted mid-turn steers carrying a captain message that the session has not yet marked read. */
   private unreadSteers(): string[] {
-    if (!this.running) return [];
-    const ids: string[] = [];
-    for (const steer of this.acceptedSteers) {
-      if (steer.askId && !this.turn.read.has(steer.askId) && !ids.includes(steer.askId)) {
-        ids.push(steer.askId);
-      }
-    }
-    return ids;
+    if (!this.running || this.commandWaits.lateTurn()) return [];
+    return unreadSteerAsks(this.acceptedSteers, this.turn.read);
+  }
+
+  /** The turn the running code acts in: a late command's own, else the running one. */
+  private actingTurn(): FirstmateTurn {
+    return this.commandWaits.lateTurn()?.turn ?? this.turn;
   }
 
   private toolHost(): FirstmateToolHost {
+    const actingTurn = () => this.actingTurn();
     return {
       options: this.options,
-      turn: this.turn,
+      // Read at each use, so a tool that outlives its turn never writes a later one's.
+      get turn() {
+        return actingTurn();
+      },
       asks: this.asks,
-      decisions: this.decisions,
+      decisions: this.decisions.unless(() => this.commandWaits.lateTurn() !== undefined),
       delivery: this.delivery,
       appDispatch: () => this.appDispatch,
       noteDelivery: (entry, under, answers, scope) =>
@@ -1232,10 +1261,11 @@ export class FirstmateAgent {
       holdsWords: (askId) => this.holdsWords(askId),
       unreadSteers: () => this.unreadSteers(),
       besideSources: () => this.besideSources(),
-      heldSources: () => ({ messages: this.heldMessages(), reads: this.turn.sourcesRead }),
+      heldSources: () => ({ messages: this.heldMessages(), reads: this.actingTurn().sourcesRead }),
       authority: () => this.authority(),
       replyEmote: (emote) => this.replyEmote(emote),
       sessionFile: () => this.sessionFile(),
+      bounded: (tool) => this.commandWaits.bound(tool),
     };
   }
 
@@ -1249,6 +1279,7 @@ export class FirstmateAgent {
    * marked automatic so the Firstmate's own words for the same reply win.
    */
   private replyEmote(emote: HostReplyEmote): void {
+    if (this.commandWaits.lateTurn()) return;
     if (this.authority(true).origin !== "captain-turn") return;
     this.turn.replyFacts.app = AUTOMATIC_EMOTE_WORDS[emote];
     this.options.broadcastEvent({
@@ -1292,7 +1323,9 @@ export class FirstmateAgent {
     images?: Array<{ mimeType: string; data: string }>,
     inboxRows?: { id: number; attempts: number }[],
   ): Promise<void> {
-    return this.inWords(() => this.turnInWords(session, input, thinkingLevel, images, inboxRows));
+    return this.commandWaits.outside(() =>
+      this.inWords(() => this.turnInWords(session, input, thinkingLevel, images, inboxRows)),
+    );
   }
 
   private async turnInWords(

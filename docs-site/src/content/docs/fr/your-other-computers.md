@@ -41,7 +41,7 @@ Un trait relie chaque appareil au centre, et ses mots disent où en est cette co
 - **Connecté**, sur un trait plein.
 - **Connexion en cours**, sur un trait en pointillé.
 - **Hors de portée**, sur un trait interrompu.
-- **Connexion en cours** aussi, sur un trait plein, pendant que cet appareil se connecte à Tailscale.
+- **Authentification**, pendant que cet appareil se connecte à Tailscale.
 - **Sans Tailscale**, en orange, quand cette connexion ne peut pas passer par Tailscale (voir [Tailscale intégré](#built-in-tailscale)).
 
 Un appareil peut en dire plus sous son nom, par exemple **Mise à jour**, **Redémarrage**, **Connecté · pas de nouveau travail** quand il lui faut une mise à jour avant de prendre du nouveau travail, ou **Fenêtre connectée · travail indisponible** tant qu’Infinitary y est ouvert et que son travail n’a pas démarré.
@@ -98,7 +98,7 @@ Une fois qu’un ordinateur a rejoint, ouvrir Infinitary dessus affiche votre se
 Le haut de la fenêtre affiche le nom de cet ordinateur après un point ; laissez le pointeur sur le point, ou atteignez-le avec Tab, pour lire « Contrôle de » suivi de ce nom.
 Vos cartes, vos tâches et votre conversation restent sur l’ordinateur où vit votre second.
 
-Chaque ordinateur garde ses propres Apparence, Clavier et Panneaux.
+Chaque ordinateur garde ses réglages d’apparence, de clavier et de panneaux, ainsi que sa touche de dictée, son interrupteur et son modèle vocal.
 Vos propres thèmes et styles de musique font exception : chaque ordinateur affiche les mêmes, gardés sur l’ordinateur où vit votre second, et chaque ordinateur choisit toujours celui qu’il porte et celui qu’il joue.
 Quand vous demandez à votre second de modifier un de ces réglages depuis un ordinateur, il le lit et le modifie sur cet ordinateur sauf si vous en nommez un autre.
 Les autres sections des Réglages se lisent et se changent sur l’ordinateur où vit votre second.
@@ -151,6 +151,17 @@ Dans toute fenêtre qui contrôle votre second, un ordinateur qui exécute le tr
 
 Aucun interrupteur n’attend un autre.
 Sur l’ordinateur qui fait tourner votre second, désactiver **Fait tourner votre second**, **Peut faire tourner votre second** ou **Peut contrôler votre second** demande d’abord vers quel ordinateur votre second se déplace.
+
+### Les horaires où un ordinateur prend du travail {#the-hours-a-computer-takes-work}
+
+Sous **Peut prendre du travail**, chaque ordinateur qui exécute du travail, y compris celui où vit votre second, indique quand il prend le travail que l’app lui envoie d’elle-même : à toute heure, ou seulement aux horaires que vous lui avez donnés.
+**Modifier les horaires** les ouvre sur place : choisissez les jours, une heure **De** et une heure **À** pour chaque plage horaire, puis appuyez sur **Enregistrer les horaires** ; une fin avant le début passe minuit.
+**À toute heure** les efface.
+Vous pouvez aussi dire à votre second, avec vos propres mots, quand un ordinateur doit prendre du travail, et il fixe les mêmes horaires d’après vos mots.
+
+En dehors de ses horaires, l’app n’envoie aucune nouvelle tâche à cet ordinateur : elle choisit un autre ordinateur, ou la tâche attend et indique quand commencent les horaires du premier ordinateur.
+Le travail déjà là-bas quand ses horaires se terminent se déplace vers un autre ordinateur à la fin de son tour, ou se met en pause jusqu’à ce que les horaires recommencent.
+Une tâche que vous envoyez à un ordinateur par son nom, ou que vous lancez avec **Démarrer maintenant**, part toujours à toute heure et continue d’y tourner jusqu’à ce qu’elle se termine.
 
 ### Ajouter un ordinateur qui ne fait que prendre du travail {#add-a-computer-that-only-takes-work}
 
@@ -225,6 +236,10 @@ La fiche de la tâche montre alors une exécution qui attend son tour, et elle d
 Le désactiver pendant que des exécutions attendent demande d’abord confirmation et indique combien démarrent aussitôt.
 Les exécutions déjà en cours continuent dans les deux cas.
 Après la mise à jour qui l’a ajouté, un ordinateur dont l’équipage avait des exécutions en attente ou en cours l’a gardé activé ; les autres commencent avec lui désactivé.
+
+Quand un autre ordinateur peut prendre ce travail maintenant, il n’attend pas des heures.
+Quand une exécution attend depuis 30 minutes, l’app déplace sa tâche vers un ordinateur qui prend du travail, est dans ses horaires, n’a aucune exécution lourde et a de la place pour elle, sauf si vous avez choisi ou gardé l’ordinateur de la tâche ou si vos consignes disent autre chose.
+Elle se déplace à la fin de son tour, son exécution garde sa place dans la file, et l’**Activité** de la tâche dit combien de temps elle a attendu et où elle est allée.
 
 ## Espace disque sur un ordinateur qui exécute des tâches {#disk-space-on-a-computer-that-runs-work}
 

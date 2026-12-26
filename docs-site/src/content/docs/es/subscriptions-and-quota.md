@@ -218,7 +218,7 @@ Una versión anterior de Infinitary, u otra computadora que aún no se actualiz�
 
 ## Modelos de decisión {#decision-models}
 
-En Configuración → **Inteligencia** → **Modelos** → **Decisiones** eliges el modelo que responde las preguntas de decisión de Infinitary, como qué tipo de trabajo es una tarea.
+En Configuración → **Inteligencia** → **Decisiones** eliges el modelo que responde las preguntas de decisión de Infinitary, como qué tipo de trabajo es una tarea.
 Ahí está cada opción a la vista: **Automático**, tu modelo colocado más barato; **Un modelo específico** de tus modelos colocados; **Jev** de TypeSafe y **Gemini Decision 1** de Google, cada uno con tu propia clave; y los modelos de decisión de **OpenRouter** y **OpenCode Go**, con cuántos ofrece cada uno.
 Una opción que aún no puedes usar dice lo que necesita, como una clave o un inicio de sesión, y su botón empieza ese paso.
 Cuando la opción que guardaste aún no puede responder, la línea de arriba del grupo lo dice y qué modelo responde hasta entonces.
@@ -358,7 +358,7 @@ Consulta [Tus otras computadoras](/es/your-other-computers/).
 ## Uso {#usage}
 
 Configuración → **Uso** muestra cuánto han usado tu primer oficial y tu tripulación, en todos los proyectos.
-Se abre en **$ estimados**; en **Mostrar el uso en** puedes cambiar a **Tokens**.
+Se abre en **$ estimados**; los botones junto a **Wrapped** lo cambian a **Tokens**.
 Elige un **Período** y el tipo de **Trabajo** que quieres contar.
 Los dólares estimados son una guía del valor, no una factura.
 
@@ -427,7 +427,7 @@ Tab llega a cada interruptor y Espacio lo activa o desactiva.
 Cuando una conversación se alarga, tu primer oficial y tu tripulación la resumen y siguen a partir del resumen, para que cada mensaje cueste menos y siga cabiendo en el modelo.
 En **Inteligencia**, **Resumir conversaciones largas a los** fija dónde ocurre.
 
-- **Automático** resume a los 300.000 tokens, o antes si un modelo cobra más a partir de un punto más bajo.
+- **Automático** resume la conversación de un tripulante a los 300.000 tokens, y la de tu primer oficial más tarde cuando su tripulación es grande, hasta los 500.000. Ambas se resumen antes si un modelo cobra más a partir de un punto más bajo.
 - **150.000 tokens**, **200.000 tokens**, **300.000 tokens** o **500.000 tokens** resume en ese número, o en el límite propio del modelo si es menor.
 - **El límite de cada modelo** resume solo cerca del límite propio de cada modelo, que puede ser un millón de tokens.
 

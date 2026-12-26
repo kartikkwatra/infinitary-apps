@@ -53,6 +53,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | call (a voice call with the first mate) | 通话 | Kept apart from 调用, one request an integration sends. |
 | call (one request an integration action sends) | 调用 | “停止了这次调用”. |
 | Can run your first mate, Runs your first mate (a computer's switches) | 可以运行你的大副; 运行你的大副 | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | 取消移动 | The record's button while the move waits. |
 | captain | 船长 | The ship's captain, the word a crew uses. |
 | card | 卡片 | Measure word 张. |
 | certificate | 证书 | Only where the person chooses an organization's CA certificate. |
@@ -66,6 +67,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | command (run in Terminal) | 命令 | The one-time command run in “终端”, macOS's own name for Terminal. |
 | command search | 命令搜索 | |
 | commit | 提交 | GitHub's own Simplified Chinese wording. |
+| Community (the Settings section) | 社区 | |
 | computer | 电脑 | Every computer, Macs, Linux and Windows alike, instead of machine or device type. |
 | concept | 概念 | A Knowledge entry, as on cards. |
 | configuration profile (Mac) | 配置描述文件 | Apple's own Simplified Chinese name, as Settings → General names a policy's place. |
@@ -134,6 +136,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | hold (on a task) | 暂缓 | 暂缓结束 for a hold ending. |
 | holds an override passes (named on a task's Activity) | asking first: 先询问; the open decisions: 未决的决定; the waits: 对其他工作的等待; the open parts: 未完成的部分; the checks: 检查; the delivery proof: 交付证明; the saved story: 已保存的改动说明; the heavy-run line: 繁重运行的排队; the cost limit: 费用上限; a retired hold: 已停用的项目 | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | 钩子 | As Claude Code's Simplified Chinese docs name it; the setting is “钩子”. |
+| hours (a computer's, for work the app sends it on its own) | 时段 | 「接应用自行发给它的工作的时段」; never named by the routing's own name. |
 | How to get it (an ask for a secret) | 获取方法 | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | 中转服务 | |
 | idle (a count under Working) | 空闲 | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -160,6 +163,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | managed settings (Claude Code's) | 托管设置 | The file an administrator gives Claude Code; kept apart from 策略 (Infinitary's own policy). |
 | manifest (a runbook's runbook.json) | 清单文件 | |
 | mark (a place marked on a picture or a page) | 标记 | “标记 {mark}”, “带标记的图片”. |
+| marker (a short string a task carries so later work finds it, such as item:2065) | 标识 | Distinct from 标记, a place marked on a picture, and 标签, a project's tag. |
 | matcher (a Claude Code hook's) | 匹配器 | Claude Code's matcher field. |
 | MCP service (one turned on in a Google Cloud project) | MCP 服务 | “Gmail 的 MCP 服务”; on and off are 开启 and 关闭. |
 | median (Usage, Cost per task) | 中位数 | The middle task of a week's finished tasks; never "average". |
@@ -173,6 +177,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | middle half (Usage, Cost per task) | 中间一半 | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | 模型 | |
 | mount (a FUSE file system's, on Linux) | 挂载 | |
+| Move to a computer (the button on a task's record) | 移到一台电脑 | Opens the picker beside 移到; its confirm button is 移动. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | 不带它移动 | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute (on a call) | 静音 / 取消静音 | The call controls; 已静音 while muted. |
 | Not now | 暂不 | |
@@ -183,6 +188,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 按需 / 困难 / 普通 / 简单, 难度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | 仅此一次 | Gives the secret to one run. |
 | out of reach | 无法联系 | Used instead of offline or disconnected. |
+| Override (a merge card's state where your words pass a hold) | 越过暂缓 | Names what your words do: pass a hold (暂缓). |
 | Overruled (the Wrapped number) | 推翻建议 | |
 | pace (the crew's work, to a budget) | 控制工作节奏 | 按你设定的金额控制工作节奏. |
 | panel | 面板 | |
@@ -261,6 +267,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | standing direction | 长期指引 | 指引 with 长期 for standing. |
 | standing reply (your words kept on a task, which pass its holds) | 有效回复 | |
 | start | 开始 | |
+| Start now (a task's or a card's button) | 立即开始 | Quoted “立即开始” mid-sentence. |
 | starter | 开头语 | The tappable opening phrases on the welcome card. |
 | Startup disk | 启动磁盘 | The system volume, not a user-chosen disk name. |
 | Steer (button) | 引导 |  |
@@ -288,6 +295,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | this computer | 这台电脑 | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | 这台手机; 这台 iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (on a card) | 讨论 | Short and plain, used for a card's replies. |
+| time zone | 时区 | As Settings → Automation names it. |
 | token (a collector's) | 令牌 | What a headers command prints for the collector. |
 | token (a custom API's token command) | 令牌 | Only on that form, where the person chose a command that prints one; model sizes stay "token" as on the usage line. |
 | token (a Discord bot's) | 令牌 | 机器人令牌, as Discord's Chinese pages name it; its Reset Token button stays English. |
@@ -311,5 +319,6 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | workspace (the personal workspace) | 工作区 | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | 许可 | Pairs with the 允许 button; 正在等待许可 for Waiting for a yes, 结束全部许可 for End every yes. |
+| Your asks (the task board view of your messages that started work) | 你的请求 | |
 | your plan's allowance | 你的套餐额度 / 额度 | Used instead of quota, rate limit or usage window. |
 | your project | 你的项目 | |

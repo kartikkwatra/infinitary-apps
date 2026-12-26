@@ -116,8 +116,11 @@ describe("the task graph (task-system P2)", () => {
       // (INF-3709's plan: counts and durations on rest).
       emit();
       await tick();
+      // Each of the strip's own words carries its fact (INF-17000).
+      const finishedAge =
+        /passed<\/span><span class="inf-foot-age"> · <span data-inf-said="[^"]+">6m ago<\/span><\/span>/;
       expect(body()).toContain('<a href="https://github.com/o/r/pull/55">#55</a>');
-      expect(body()).toContain('passed<span class="inf-foot-age"> · 6m ago</span>');
+      expect(body()).toMatch(finishedAge);
       expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
       expect(body()).not.toContain("not read yet");
       expect(cards().filter((card) => card.title === "The smoke test is fixed")).toHaveLength(1);
@@ -129,7 +132,7 @@ describe("the task graph (task-system P2)", () => {
       });
       emit();
       await tick();
-      expect(body()).toContain('passed<span class="inf-foot-age"> · 6m ago</span>');
+      expect(body()).toMatch(finishedAge);
       expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
       expect(body()).not.toContain('data-fact="check-rounds"');
       expect(body()).not.toContain('data-fact="look-rounds"');

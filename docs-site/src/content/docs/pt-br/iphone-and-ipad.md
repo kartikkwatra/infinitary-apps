@@ -14,7 +14,6 @@ Ele precisa do iOS 18 ou posterior.
 ## Como obter {#getting-it}
 
 Baixe o Infinitary para iPhone e iPad na [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-Para experimentar as versões novas antes, [envie um e-mail para help@getinfinitary.com para entrar no TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 
 ## Conectar-se ao seu computador {#join-your-computer}
 

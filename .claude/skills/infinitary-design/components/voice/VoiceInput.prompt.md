@@ -192,15 +192,24 @@ The voice level is 24 px tall and shows one speaker: the captain's bars, which t
 "Connecting…" or "Muted · right ⌥ opens the microphone" stands in its place in `--text-xs --fg-3`; the second names the dictation key and leaves it out where there is none.
 Mute keeps its name, and `aria-pressed` with `--bg-3` and a `--line-2` ring says it is on.
 
-**The words**: what was heard and what the first mate says stand in the last turn's newest round as they come, in its bubble and reply line.
+**The words**: each exchange of a call is one round of the last turn, one bubble and one line, from the first sound to the answer and after the call; nothing swaps when it is recorded.
+The bubble opens with the voice mark alone, its bars following the microphone, and fills as the words arrive.
+Words are `--fg-3` while they may still change or no request took them, and the round's own ink once a request did; words added after a request join the same bubble in `--fg-3`.
+While words arrive a line keeps its newest in sight and fades over 24 px at its start; once settled it shows its start with the usual ellipsis, one cross-fade over `--dur-med`.
+The line shows the first mate's answer, else Working while a request is open, else the voice's words in step with its sound, which stop at the last word heard when the captain cuts in.
+A button pressed by voice has its card row under the bubble that asked for it, 2 px below, in the same round.
 The voice mark, Lucide's `audio-lines` at 11 px in `--fg-3`, stands before words the captain spoke, there and in the conversation, and reads "Said on a call".
 
 **The chip**: while Settings or a maximized card covers the pill, the top bar holds the call in a 26 px pill (`--line-2`, `--glow-accent`): a 7 px dot, the time, four bars that follow whoever speaks, Mute and End at 22 px.
 "Connecting…", "Working…" or "Muted" stands in the bars' place; the dot is `--accent`, `--hot` at work, and hollow in `--idle` while connecting.
 It is never drawn beside the row.
 
+**The chip over other apps**: during a call held in the window, with cards over other apps on, the same chip shows alone at the top centre of the screen while another app is in front, display only: the dot, the time and "Connecting…", "Working…" or "Muted", on `--bg-1` with even padding, and no bars, Mute or End, since it takes no keys or clicks.
+
+**In the card overlay**: the overlay's message box draws the same Call button, row and words; its notice for a missing live voice model keeps Open settings off with a note that it opens the window, and the one for a Mac whose microphone macOS has not asked about has Dismiss alone.
+
 **A call that ended by itself**: one notice under the pill with a ghost Dismiss and one secondary button, such as "The call dropped." and Call again, which is off while a recording runs; a press that takes the notice down while it holds the keyboard leaves the keyboard in the pill.
 
 **Keys**: every control is a Tab stop with the focus ring and is in command search; Esc never ends a call.
 When a control goes away while it holds focus, focus goes to the field, or in the top bar to the control beside the chip.
-**Reduced motion**: the bars rest and the working dot stands at the line's middle; only the time changes.
+**Reduced motion**: the bars rest, the voice mark's among them, a settling line is a cut and the working dot stands at the line's middle; only the time changes.

@@ -1337,30 +1337,42 @@ describe("a practice combine of the changes waiting in line", () => {
       line: [child],
     };
     let scheduled = 0;
+    const asked: string[] = [];
+    let reading: Promise<void> | undefined = Promise.resolve();
     const practice = new BatchPractice({
       options: {
         stackReplay: () => ({
           original: { head: "0".repeat(40), base: "9".repeat(40) },
           steps: [{ head: parent.head, base: "9".repeat(40) }],
         }),
+        approvalsRead: () => reading,
       } as never,
-      approved: (taskId: string) => taskId !== parent.taskId,
+      approved: (taskId: string) => {
+        asked.push(taskId);
+        return taskId !== parent.taskId;
+      },
       record: () => record,
       save: (_id, next) => next,
       stillAt: () => true,
       tellOpen: () => {},
     });
-    const disposition = practice.stackDisposition(
-      repo,
-      child.taskId,
-      child.head,
-      parent.taskId,
-      parent.head,
-      async () => {
-        scheduled++;
-      },
-    );
-    expect(disposition).toBe("wait");
+    const disposition = () =>
+      practice.stackDisposition(
+        repo,
+        child.taskId,
+        child.head,
+        parent.taskId,
+        parent.head,
+        async () => {
+          scheduled++;
+        },
+      );
+    // While a start still reads the approvals' answers ahead (INF-17161), it asks for none of them.
+    expect(disposition()).toBe("wait");
+    expect(asked).toEqual([]);
+    reading = undefined;
+    expect(disposition()).toBe("wait");
+    expect(asked).toContain(parent.taskId);
     expect(scheduled).toBe(0);
   });
 

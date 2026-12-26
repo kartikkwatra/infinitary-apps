@@ -315,6 +315,7 @@ describe("a repository at a commit", () => {
       pass: true,
       kind: "panel",
       id: "git-clock",
+      version: "1.0.0",
     });
     expect(await check({ repository: repo, commit: bad, folder })).toMatchObject({
       pass: false,

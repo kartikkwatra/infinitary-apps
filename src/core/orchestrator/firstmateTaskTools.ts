@@ -14,6 +14,7 @@ import { tagWaitWords } from "../tasks/planChain";
 import { eventStartWait } from "../tasks/queueWait";
 import { addedWaitRefusal } from "../tasks/sideEffectMoment";
 import { TaskGraph, TaskGraphRefusal } from "../tasks/taskGraph";
+import { TaskMarkerRefusal } from "../tasks/taskMarkers";
 import { queryTasksAsync } from "../tasks/taskQuery";
 import { TaskService } from "../tasks/taskService";
 import { TaskTagRefusal } from "../tasks/taskTags";
@@ -823,6 +824,21 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         return now.length > 0
           ? `${record.key}'s tags: ${now.join(", ")}.`
           : `${record.key} carries no tags.`;
+      }),
+    markers: (input) =>
+      asText(() => {
+        const record = resolve(input.task);
+        try {
+          const set = tasks.replaceMarkers(record.id, input.markers, "firstmate");
+          if (set.added.length + set.removed.length > 0) tookEffect(record.id);
+        } catch (caught) {
+          if (caught instanceof TaskMarkerRefusal) return caught.message;
+          throw caught;
+        }
+        const now = tasks.markersOf(record.id);
+        return now.length > 0
+          ? `${record.key}'s markers: ${now.join(", ")}.`
+          : `${record.key} carries no markers.`;
       }),
     override: (input) =>
       asText(() => {

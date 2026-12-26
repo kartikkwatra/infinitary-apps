@@ -176,6 +176,7 @@
   "shellTopBarSettings": "Nastavení",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "Přepis se nepodařil. Psát můžete i tak.",
+  "shellTranscribeGraphicsMemory": "Diktování potřebuje asi 2,5 GB paměti grafické karty, víc, než má tento počítač volné. Psát můžete i tak.",
   "shellUpdateAlpha": "Alfa aktualizace",
   "shellUpdateAvailable": "Je k dispozici aktualizace: {version}",
   "shellUpdateInstall": "Nainstalovat",

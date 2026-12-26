@@ -41,6 +41,19 @@ export function statusFailure(caught: unknown): StatusFailure {
 }
 
 /**
+ * What the host said while it refused a push, from the lines git marks `remote:`, with any
+ * sign-in taken out, or nothing when it said nothing. Git's own error line for such a push
+ * says only that some refs failed, and where to.
+ */
+export function hostSaid(caught: unknown): string {
+  const stderr = (caught as { stderr?: unknown } | undefined)?.stderr;
+  const lines = (typeof stderr === "string" ? stderr : "")
+    .split("\n")
+    .flatMap((line) => /^remote:(.*)/.exec(line.trim())?.[1]?.trim() || []);
+  return keptText(withoutSignIn(lines.join(" ")), SAID_CHARS);
+}
+
+/**
  * Git's own first error line from a failure `runGitProcess` rejected with,
  * cut to `SAID_CHARS` once any sign-in is taken out. With `ownWords`, the
  * failure's own message stands in when git wrote nothing, as when git could

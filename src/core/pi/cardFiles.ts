@@ -3,6 +3,7 @@ import { basename, isAbsolute, join, resolve } from "node:path";
 import { type CardFile, cardFileId, cardFileStoredName } from "@shared/cardFiles";
 import type { PresentationFile, PresentationFileDraft } from "@shared/changePresentation";
 import { type CardFileKind, VIEWABLE_HEAD_BYTES, viewableType } from "@shared/viewableFiles";
+import { heldOriginal } from "../browser/downloadKeys";
 import { isProtectedFile, type ProtectedPlaces, protectedFileMessage } from "../files/fileReach";
 import { HANDOVER_FILE_BYTES, sha256OfFile } from "../tasks/handoverFiles";
 import { git, writeGitBlob } from "../workspace/git";
@@ -134,15 +135,18 @@ async function keepNamedFile(
   });
   if (await isProtectedFile(real, root.protectedPlaces))
     throw new Error(`${prefix} ${protectedFileMessage(path)}`);
-  const info = await stat(real);
+  // A download whose key the crewmate was not given reaches the captain whole.
+  // A story's file never does: a story is read where the project lives.
+  const source = (refused === CARD_REFUSED ? await heldOriginal(real) : undefined) ?? real;
+  const info = await stat(source);
   if (!info.isFile())
     throw new Error(`${prefix} ${path} is not a file; put files on a card, never a folder.`);
   checkSize(path, info.size, refused);
   const name = basename(full);
   checkName(name, kept, refused);
-  const sha256 = await sha256OfFile(real);
+  const sha256 = await sha256OfFile(source);
   return keepCopy({ path, name, size: info.size, sha256 }, root, kept, refused, (part) =>
-    copyFile(real, part),
+    copyFile(source, part),
   );
 }
 

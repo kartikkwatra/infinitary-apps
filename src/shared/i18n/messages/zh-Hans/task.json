@@ -46,6 +46,7 @@
     "other": "{count} 项未通过"
   },
   "taskChecksIncomplete": "读取不完整",
+  "taskChecksMergedOutside": "已在应用之外合并",
   "taskChecksNeedsDecision": "需要决定",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -56,8 +57,10 @@
     "plural": "count",
     "other": "{count} 项中性"
   },
+  "taskChecksNoPullRequest": "还没有拉取请求",
   "taskChecksNone": "没有检查",
   "taskChecksNoneReported": "未报告任何检查",
+  "taskChecksOtherVersion": "未针对这个版本读取",
   "taskChecksOutOfDate": "已过时",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -141,6 +144,8 @@
     "plural": "count",
     "other": "船员留下的 {count} 项，{size}"
   },
+  "taskMarkersAdded": "这个任务加上了标识：{markers}。",
+  "taskMarkersRemoved": "这个任务去掉了标识：{markers}。",
   "taskMoveCrashHeld": "应用在它的回合中意外停止了两次，所以由你的大副决定如何继续。",
   "taskMoveWithFirstmate": "它在你的大副手上。",
   "taskNextMoveCrewStopped": "它的船员在 {ago} 前停止了它并移到待办列表：{why}。它在等待：{until}。在它开始之前，不会有任何内容回到审查。",

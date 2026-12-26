@@ -46,7 +46,6 @@ Cuando un comando pide más memoria por encima de ese límite, Windows se la nie
 ## En iPhone y iPad {#on-iphone-and-ipad}
 
 Consigue Infinitary para iPhone y iPad en el [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-Para probar las versiones nuevas antes, [escribe a help@getinfinitary.com para unirte a TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 Consulta [iPhone y iPad](/es/iphone-and-ipad/) para ver cómo unirte a tu computadora.
 
 ## Lo que necesitas {#what-you-need}

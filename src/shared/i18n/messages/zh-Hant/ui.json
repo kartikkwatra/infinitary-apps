@@ -136,6 +136,14 @@
   "uiTaskFactsPriority": "優先順序",
   "uiTaskFactsProgress": "進度",
   "uiTaskFactsProject": "專案",
+  "uiTaskFactsPullChecksFailed": "檢查未通過",
+  "uiTaskFactsPullChecksMergedOutside": "檢查：已在 Infinitary 之外合併",
+  "uiTaskFactsPullChecksPassed": "檢查已通過",
+  "uiTaskFactsPullChecksRunning": "檢查執行中",
+  "uiTaskFactsPullChecksUnread": "尚未讀取檢查",
+  "uiTaskFactsPullCloses": "合併它會關閉任務",
+  "uiTaskFactsPullMerged": "已合併",
+  "uiTaskFactsPullRequests": "Pull request",
   "uiTaskFactsReadDaysBefore": "選擇前 {days} 天讀取",
   "uiTaskFactsReadHoursBefore": "選擇前 {hours} 小時讀取",
   "uiTaskFactsReadJustBefore": "選擇前剛讀取",
@@ -151,6 +159,11 @@
   "uiTaskPriorityNormal": "普通",
   "uiTaskPriorityUrgent": "緊急",
   "uiTaskResourceRun": "執行",
+  "uiTaskResourceRunAhead": "前面還有 {ahead} 個",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "other": "{processors} 個處理器 · 申報 {memory} GB"
+  },
   "uiTaskResourceRunDisk": "等待磁碟空間 · 閒置 {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -158,18 +171,42 @@
   },
   "uiTaskResourceRunHigh": "高優先順序",
   "uiTaskResourceRunLow": "低優先順序",
+  "uiTaskResourceRunPressure": "記憶體吃緊",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "other": "{computer} 上的命令已結束 · 剩餘 {processes} 個處理程序"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "other": "這台電腦上的命令已結束 · 剩餘 {processes} 個處理程序"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "沒有讀數",
+  "uiTaskResourceRunRunning": "正在 {computer} 上執行",
+  "uiTaskResourceRunRunningHere": "正在這台電腦上執行",
   "uiTaskResourceRunUnavailable": "無法取得 {computer} 上的執行狀態",
+  "uiTaskResourceRunUnavailableHere": "無法取得這台電腦上的執行狀態",
   "uiTaskResourceRunUrgent": "緊急",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "已等待 {minutes} 分鐘"
   },
   "uiTaskResourceRunWaitedUnderMinute": "已等待不到 1 分鐘",
+  "uiTaskResourceRunWaiting": "正在排隊等待在 {computer} 上執行",
+  "uiTaskResourceRunWaitingHere": "正在排隊等待在這台電腦上執行",
   "uiTaskResourceUse": "使用量",
+  "uiTaskResourceUseEmpty": "這項任務沒有執行中的處理程序",
+  "uiTaskResourceUseGigabytes": "記憶體 {memory} GB",
+  "uiTaskResourceUseMegabytes": "記憶體 {memory} MB",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "other": "{processes} 個處理程序"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "other": "{used} 個處理器"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "無法取得處理器使用量",
+  "uiTaskResourceUseUnavailable": "無法取得使用量",
   "uiVoiceAbandon": "放棄",
   "uiVoiceAccept": "接受",
   "uiVoiceHint": "輸入文字，或按住右側 ⌥ 說話",

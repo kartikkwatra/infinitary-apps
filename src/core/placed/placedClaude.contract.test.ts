@@ -3,7 +3,6 @@ import { chmodSync, cpSync, lstatSync, readdirSync, readFileSync } from "node:fs
 import { join, sep } from "node:path";
 import { Type } from "typebox";
 import { afterEach, expect, it, vi } from "vitest";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import { PI_CONTRACT_MODEL, piContractWorld } from "../../../tests/helpers/piContractWorld";
 import { piStubRuntime } from "../../../tests/helpers/piStubRuntime";
 import {
@@ -36,8 +35,6 @@ import type { SessionEvent } from "../session/session";
 import { boundTool } from "../session/tools";
 import { CrewTranscripts } from "../tasks/crewTranscript";
 import { RecordCopy } from "./recordCopy";
-
-keepCrewGroupsOff();
 
 /**
  * A computer from before #1997, whose copy still sends its staged skills

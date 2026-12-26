@@ -6,6 +6,7 @@ import {
   decisionUsesView,
 } from "@shared/decisionUses";
 import { inLanguage } from "@shared/i18n/current";
+import * as m from "@shared/i18n/messages.generated";
 import type { ModelSlotsView } from "@shared/modelSlots";
 import type { RoutingSettings } from "@shared/quota";
 import { reasoningWord } from "@shared/reasoning";
@@ -279,13 +280,9 @@ describe("ModelsSection - where a control sits says how far it reaches", () => {
     expect(html).toContain("Restore saved pins");
     expect(html).not.toContain("data-models-banner");
   });
-
-  it("shows no banner when no model is set to always use", () => {
-    expect(render(slots)).not.toContain("data-models-banner");
-  });
 });
 
-describe("ModelsSection - the decision row names only the model answering", () => {
+describe("ModelsSection - Decisions and Live voice beside Models", () => {
   const slots: ModelSlotsView = {
     models: [
       {
@@ -316,29 +313,42 @@ describe("ModelsSection - the decision row names only the model answering", () =
   });
   const row = (html: string) =>
     html.match(/data-decision-row="answerer"[\s\S]*?data-decisions-list/)?.[0] ?? "";
-  const header = (html: string) => html.match(/fm-subs-disclose-head[\s\S]*?<\/button>/)?.[0] ?? "";
+  const choice = (html: string, id: string) =>
+    html.match(new RegExp(`<button[^>]*data-decision-choice="${id}"[\\s\\S]*?</button>`))?.[0] ??
+    "";
 
-  it("names a pick that is not in use while it is the model answering", () => {
+  // INF-17677, candidate 23: Decisions stands beside Models, so closing Models hides none of it,
+  // and each use says what it does in a few words with what it reads on rest.
+  it("draws Decisions while Models is closed, each use in a few words with what it reads on rest", () => {
+    const html = render(slots, DECISIONS, ROUTING, false, { open: false });
+    expect(html).not.toContain('fm-subs-models-panel" ');
+    expect(html).toContain('data-slot-group="decisions"');
+    const use = html.match(/data-decision-use="tags"[\s\S]*?<\/button>/)?.[0] ?? "";
+    expect(use).toContain("Adds the project&#x27;s tags that fit");
+    expect(html).not.toContain(m.settingsDecisionUseTagsReads());
+  });
+
+  it("names a ready pick on its own choice, with no second line saying who answers", () => {
     const html = render(slots, pinned("ready"));
-    expect(row(html)).toContain("GPT-6 Luna");
-    expect(header(html)).toContain("decisions GPT-6 Luna");
+    expect(choice(html, "specific")).toContain("GPT-6 Luna");
+    expect(choice(html, "specific")).toContain('aria-checked="true"');
+    expect(row(html)).toBe("");
   });
 
   it("says a pick that cannot answer is unavailable and that the cheapest model answers", () => {
     const html = render(slots, pinned("fallback"));
     expect(row(html)).not.toContain("GPT-6 Luna");
     expect(row(html)).toContain("chosen model unavailable · using your cheapest slotted model");
-    expect(header(html)).toContain("decisions auto");
-    expect(header(html)).not.toContain("gpt-6-luna");
+    expect(html).not.toContain("decisions auto");
   });
 
   // The captain's version rule: a controlling computer shows the Uses list
   // only when the home has this version too.
-  it("draws the answerer row alone for a home on an older version", () => {
+  it("draws the choices without Uses for a home on an older version", () => {
     const { approvalVersion: _approval, uses: _uses, ...older } = DECISIONS;
     expect(render(slots, DECISIONS)).toContain('aria-label="Uses"');
     const html = render(slots, older);
-    expect(html).toContain('data-decision-row="answerer"');
+    expect(html).toContain('data-decision-choice="auto"');
     expect(html).not.toContain('aria-label="Uses"');
     expect(html).not.toContain("data-decision-use=");
   });
@@ -348,7 +358,6 @@ describe("ModelsSection - the decision row names only the model answering", () =
     expect(row(html)).not.toContain("GPT-6 Luna");
     expect(row(html)).toContain("chosen model unavailable · decisions go unanswered");
     expect(row(html)).toContain('data-tone="warn"');
-    expect(header(html)).toContain("decisions unanswered");
   });
 });
 

@@ -277,7 +277,10 @@ describe("reopening after a work computer restarts, when the task's model left e
     const from = home.tasks.get(taskId)?.sessionFile as string;
     home.supervisor.placedLetGo(taskId);
 
-    await home.supervisor.sessions.resumeTask(taskId, undefined, { from, changed: "context" });
+    await home.supervisor.sessions.resumeTask(taskId, "lane-resume", undefined, {
+      from,
+      changed: "context",
+    });
     const now = home.tasks.get(taskId)?.sessionFile;
     expect(now).toBeTruthy();
     expect(now).not.toBe(from);
@@ -301,7 +304,7 @@ describe("reopening after a work computer restarts, when the task's model left e
     const requests = api.requests.length;
 
     await expect(
-      home.supervisor.sessions.resumeTask(taskId, undefined, {
+      home.supervisor.sessions.resumeTask(taskId, "lane-resume", undefined, {
         from: from as string,
         changed: "context",
       }),
@@ -321,7 +324,7 @@ describe("reopening after a work computer restarts, when the task's model left e
       passOver: vi.fn(),
     });
     await expect(
-      home.supervisor.sessions.resumeTask(taskId, undefined, {
+      home.supervisor.sessions.resumeTask(taskId, "lane-resume", undefined, {
         from: from as string,
         changed: "context",
       }),
@@ -1547,6 +1550,12 @@ describe("reopening after a work computer restarts, when the task's model left e
     if (!record) throw new Error("no task record");
 
     expect(await home.placed.deleteOutside(record, DUE)).toBe("waiting");
+    // INF-17555: a saved attachment that computer was not asked to remove stays to be tried again.
+    const attachment = "0123456789abcdef-invoice-2214.pdf";
+    expect(await home.placed.deleteOutside(record, DUE, [attachment])).toEqual({
+      visit: "waiting",
+      stays: [attachment],
+    });
     expect(letGo).not.toHaveBeenCalled();
     expect(api.requests.length).toBe(requests);
     checked.open();

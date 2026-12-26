@@ -57,6 +57,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | call (a voice call with the first mate) | Anruf | Masculine; the same word as an integration's "Aufruf" would blur the two, so a voice call is always "Anruf". |
 | call (one request an integration action sends) | Aufruf | Masculine; "{place} hat den Aufruf gestoppt". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Kann deinen ersten Offizier ausführen; Führt deinen ersten Offizier aus | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Umzug abbrechen | The record's button while the move waits. |
 | captain | Kapitän | The usual word a ship's crew uses; masculine default form, see Register. |
 | card | Karte | |
 | certificate | Zertifikat | "CA-Zertifikat" for an organization certificate. |
@@ -70,6 +71,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | collector (an organization's OpenTelemetry collector) | Collector | Masculine ("dein Collector"), as OpenTelemetry's own German docs keep it; "OpenTelemetry-Collector" in full. |
 | command search | Befehlssuche | |
 | commit | Commit | Masculine, as GitHub's German docs say it. |
+| Community (the Settings section) | Community | |
 | computer | Computer | Every computer, never "Rechner" or "Mac" in a sentence. |
 | concept / finding | Begriff / Erkenntnis | As the card references already say |
 | configuration profile (Mac) | Konfigurationsprofil | As macOS German names it; its settings payload is the „Einstellungs-Payload“. |
@@ -138,6 +140,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | hold (on a task) | zurückhalten | "sobald sie nicht mehr zurückgehalten wird" instead of a noun |
 | holds an override passes (named on a task's Activity) | asking first: das Fragen vorher; the open decisions: die offenen Entscheidungen; the waits: das Warten auf andere Arbeit; the open parts: die offenen Teile; the checks: die Überprüfungen; the delivery proof: der Nachweis der Auslieferung; the saved story: die gespeicherte Geschichte; the heavy-run line: die Warteschlange für aufwendige Läufe; the cost limit: die Kostengrenze; a retired hold: ein Halt, den es nicht mehr gibt | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | Hook | Masculine, plural "Hooks", as Claude Code's German docs keep it; the setting is „Hooks“. |
+| hours (a computer's, for work the app sends it on its own) | Zeiten | „die Zeiten, zu denen die App ihm Arbeit schickt“, „Arbeit, die die App von sich aus schickt“; never named by the routing's own name. |
 | How to get it (an ask for a secret) | So bekommst du es | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | Hub | |
 | idle (a count under Working) | im Leerlauf | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -165,6 +168,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | managed settings (Claude Code's) | verwaltete Einstellungen | Plural; "die Datei mit den verwalteten Einstellungen" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | Manifest | Neuter. |
 | mark (a place marked on a picture or a page) | Markierung | "Markierung {mark}", "Bild mit Markierungen". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | Marker | The loanword German developer tools use; masculine, "der Marker", plural "Marker". Distinct from Markierung, a place marked on a picture, and Tag, a project's tag. |
 | matcher (a Claude Code hook's) | Matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | maximieren | "Karte maximieren"; a maximized card is "eine maximierte Karte". |
 | MCP service (one turned on in a Google Cloud project) | MCP-Dienst | Masculine, plural "MCP-Dienste"; "der MCP-Dienst für Gmail", off is "ausgeschaltet". |
@@ -179,6 +183,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | model | Modell | |
 | Models board | Modelltafel | The board of models under Intelligenz in the settings. |
 | mount (a FUSE file system's, on Linux) | Mount | Masculine, plural "Mounts"; the Linux word, kept. |
+| Move to a computer (the button on a task's record) | Auf Computer verschieben | Opens the picker beside Verschieben auf; its confirm button is Verschieben. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Ohne das verschieben | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Nicht jetzt | |
 | note (a comment pointed at part of a card) | Notiz | The queued comment, "2 Notizen senden"; a note card stays "Hinweis". |
@@ -187,6 +192,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | on pace / empty (allowance verdicts) | im Plan / leer | "leer in 2h", "jetzt leer". |
 | Only this time (secrets approval button) | Nur dieses Mal | Gives the secret to one run. |
 | out of reach | außer Reichweite | Replaces offline and unreachable. |
+| Override (a merge card's state where your words pass a hold) | Ausnahme | An exception your words make to a hold; "Überschreibung" reads as replacing data. |
 | Overruled (the Wrapped number) | Überstimmt | The share of decisions where the recommendation was changed. |
 | panel | Panel | Neuter, plural "Panels"; common in German software. |
 | part (of a task) | Teil | Plural "Teile", as in "Alle Teile einklappen". |
@@ -257,6 +263,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | squash (the host's merge method) | Squash | Kept as GitHub's method name; "Squash" on the merge strip's call line. |
 | standing reply (your words kept on a task, which pass its holds) | stehende Antwort | |
 | start | starten | |
+| Start now (a task's or a card's button) | Jetzt starten | Quoted „Jetzt starten“ mid-sentence. |
 | starter | Einstieg | A button that begins a sentence in the message box. |
 | Startup disk | Startvolume | The system volume, not a user-chosen disk name. |
 | Steer (button) | Lenken |  |
@@ -285,6 +292,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | this computer | dieser Computer | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Dieses Telefon; Dieses iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's replies) | Verlauf | |
+| time zone | Zeitzone | As Settings → Automation names it. |
 | token (a Discord bot's) | Token | Neuter, „das Bot-Token“; Discord's own word, as on its Reset Token button. |
 | token (a sign-in token a command prints) | Token | Neuter ("das Token"); only in the custom API form, plural "Tokens" for counted model tokens. |
 | top bar | obere Leiste | |
@@ -307,5 +315,6 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | workspace (the personal one) | Arbeitsbereich | Kept apart from "Arbeitskopie". |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | Zustimmung | „Ja“ alone reads as a button; „zustimmen“ for the verb, „Jede Zustimmung beenden“ for End every yes. |
+| Your asks (the task board view of your messages that started work) | Deine Anfragen | |
 | your plan's allowance | das Kontingent deines Tarifs | "Kontingent" replaces quota, rate limit and usage window. |
 | your project | dein Projekt | |

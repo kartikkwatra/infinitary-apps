@@ -9,9 +9,11 @@ const ONCE_PREFIX = "line-wait:";
 /** The member a line's told choices carry for a run its low disk holds (`LineWaitFacts.disk`). */
 const DISK_MEMBER = "disk";
 
-type Computer = { computerId: string | null; label: string };
+export type Computer = { computerId: string | null; label: string };
 /** A computer a move may go to, `moveTo` the value move_task's computer takes for it. */
 type MoveDestination = Computer & { moveTo: string };
+/** A computer that takes work now, with an empty line and the room its line gives. */
+export type LineDestination = Computer & { room: LoadDemand };
 type TaskRun = LoadRun & { key: string; taskState: "open" | "finished" | "unknown" };
 /**
  * The room the waiting computer's line last compared its first waiting run's ask
@@ -36,14 +38,14 @@ export type LineMoveOffer = {
 export type LineDiskHold = { key: string; ageMs: number; freeBytes: number };
 /**
  * One computer's line with a choice for the first mate: tasks that can move
- * and are not kept, or a run its low disk holds. What runs there and what the
- * captain kept are left out; the first mate reads them on demand.
+ * and are neither kept nor moved by the app itself, or a run its low disk
+ * holds. What runs there and what is left out the first mate reads on demand.
  */
 export type LineWaitFacts = Computer & {
   kind: "line-wait";
   /** The one move card this computer's line keeps (`lineMoveCard`). */
   card?: string;
-  /** Every task in this computer's line that could move and is not kept. */
+  /** Every task in this computer's line that could move and is neither kept nor moved by the app itself. */
   movable?: LineMoveOffer[];
   lineRoom?: LineRoom;
   disk?: LineDiskHold;
@@ -85,6 +87,39 @@ export function lineMoveOffers(facts: LineWaitFacts): LineMoveOffer[] {
   return to.length && facts.run
     ? [{ taskId: facts.run.taskId, key: facts.run.key, ageMs: facts.run.ageMs, to }]
     : [];
+}
+
+/** What decides where a waiting run may go, one rule for the line's notice and the app's own moves. */
+export type LineReach = {
+  snapshot: () => ComputerResourcesView;
+  /** Asks one computer for a new reading, which nothing else does while no crew work goes on, and waits for it. */
+  readNext?: (computerId: string | null) => Promise<unknown>;
+  takesWork: (computerId: string) => boolean;
+  /** Whether a computer's own work hours are open now; none means always (docs/devices.md, "Work hours"). */
+  inHours?: (computerId: string | null) => boolean;
+  /** Those of `computers` whose move checks pass for the task now. */
+  moveDestinations: (taskId: string, computers: Computer[]) => Promise<Computer[]>;
+};
+
+/**
+ * The computers a waiting run could go to now, read by the line's notice and
+ * by the app's own moves (`WaitingMoves`): each takes work, is inside its work
+ * hours, and has a fresh empty line, no pressure that blocks admission and
+ * fresh room.
+ */
+export function lineDestinations(
+  view: ComputerResourcesView,
+  options: Pick<LineReach, "takesWork" | "inHours">,
+): LineDestination[] {
+  return view.computers.flatMap(({ computerId, label, load, reading }) => {
+    if (load?.status !== "fresh" || load.runs.length > 0) return [];
+    if (computerId !== null && !options.takesWork(computerId)) return [];
+    if (options.inHours && !options.inHours(computerId)) return [];
+    if (reading.status !== "fresh" || pressureBlocksAdmission(reading.observation.memory))
+      return [];
+    const room = resourceCapacity(reading);
+    return room ? [{ computerId, label, room }] : [];
+  });
 }
 
 const lineName = (computerId: string | null) => computerId ?? "home";
@@ -136,11 +171,9 @@ export class LineWait {
   private readonly now: () => number;
 
   constructor(
-    private readonly options: {
+    private readonly options: LineReach & {
       task: (taskId: string) => Pick<TaskRun, "key" | "taskState"> | undefined;
-      takesWork: (computerId: string) => boolean;
-      moveDestinations: (taskId: string, computers: Computer[]) => Promise<Computer[]>;
-      /** Whether the captain kept the task on this computer (`WorkShape.line_kept`). */
+      /** Whether the task stays off the offer: kept on this computer (`WorkShape.line_kept`), or moved by the app itself. */
       kept?: (taskId: string, computerId: string | null) => boolean;
       /** What a move of the task asked now would wait for once its waiting runs left the line. */
       waitsFor?: (taskId: string) => string[];
@@ -150,7 +183,6 @@ export class LineWait {
        * after a choice the next wait offers the next id in the series.
        */
       cardId?: (stableId: string) => string;
-      snapshot: () => ComputerResourcesView;
       notify: (wake: TypedWake) => unknown;
       heard: (prefix: string) => string[];
       now?: () => number;
@@ -314,14 +346,7 @@ export class LineWait {
   }
 
   private *waits(view: ComputerResourcesView): Generator<Wait> {
-    const ready = view.computers.flatMap(({ computerId, label, load, reading }) => {
-      if (load?.status !== "fresh" || load.runs.length > 0) return [];
-      if (computerId !== null && !this.options.takesWork(computerId)) return [];
-      if (reading.status !== "fresh" || pressureBlocksAdmission(reading.observation.memory))
-        return [];
-      const room = resourceCapacity(reading);
-      return room ? [{ computerId, label, room }] : [];
-    });
+    const ready = lineDestinations(view, this.options);
     for (const { computerId, label, load } of view.computers) {
       if (load?.status !== "fresh") continue;
       for (const run of load.runs) {

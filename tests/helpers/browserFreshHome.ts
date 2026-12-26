@@ -15,6 +15,7 @@ import { DEFAULT_USAGE_QUERY, USAGE_TASK_PAGE } from "@shared/usage";
 import type { TestProject } from "vitest/node";
 import { absentKeychain } from "../../src/core/host";
 import { type Core, startCore } from "../../src/core/index";
+import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
 import { seedTask } from "../../src/core/tasks/seedTask";
 import type { CrewStory, FreshHomeAnswers, StoryPush } from "./browserProvided";
 
@@ -217,6 +218,8 @@ async function bootAndRead<T>(
       await core.dispose();
       await core.services.workspace.poolSettled();
       await core.services.workspace.deletionsSettled();
+      // An account's catalog refresh still running would put the removed home back.
+      await catalogRefreshesSettled();
     }
     return [answers, played];
   } finally {

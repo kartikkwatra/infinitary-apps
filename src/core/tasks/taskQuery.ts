@@ -3,10 +3,11 @@ import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import type { LiveValidation } from "@shared/liveValidation";
 import type { PlanPart } from "@shared/planParts";
-import type { CaptainAction } from "@shared/requiredActions";
+import { type CaptainAction, stepWayBackWords } from "@shared/requiredActions";
 import { foldForSearch } from "@shared/searchText";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { taskChangeOf } from "@shared/taskFacts";
+import type { TaskListRowKey } from "@shared/taskListRow";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
 import type { TaskTime, TaskTimeSpan } from "@shared/taskTime";
 import { attachmentPath } from "../attachments";
@@ -14,7 +15,8 @@ import { readerTimeline, servedTaskTitle } from "../orchestrator/readerData";
 import type { CardResolution } from "../storage/cardStore";
 import { currentReceipt } from "../storage/changeProjection";
 import type { TaskEvent, TaskEventActor } from "../storage/taskEventStore";
-import type { TaskDelivery, TaskRecord, TaskStatus } from "../storage/taskRecords";
+import type { MarkerMatch } from "../storage/taskMarkerStore";
+import type { TaskDelivery, TaskGate, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskSelection, TaskSelectionInput } from "../storage/taskSelection";
 import type { WindowUsage, WindowUsageInput } from "../storage/windowUsage";
 import type { TagReader } from "../workspace/tagReader";
@@ -24,7 +26,8 @@ import { servedAskLines } from "./readerAskLines";
 import { servedLinkLines } from "./readerLinkLines";
 import type { ReportEntry } from "./reportEntry";
 import { servedHoldWords } from "./servedHold";
-import { gateFacts, liveGate } from "./taskHolds";
+import { stepWayBack } from "./stepWaits";
+import { askingDecision, gateFacts, liveGate } from "./taskHolds";
 import { TaskService } from "./taskService";
 import type { TaskTimeline } from "./taskTimeline";
 import {
@@ -66,6 +69,14 @@ export type TaskQueryInput = {
    * finds every waiting task without a text search over long goals (INF-9156).
    */
   side_effect?: boolean;
+  /**
+   * Only tasks a whole marker finds (docs/task-record.md, "A task's
+   * markers"): tasks carrying it, and tasks a closed task carrying it was
+   * replaced by, through chains. Each row names the markers that found it.
+   */
+  marker?: string;
+  /** As `marker`, for every marker that starts with this prefix. */
+  marker_prefix?: string;
   limit?: number;
   /** Row pagination for a crewmate collecting a complete task list. */
   skip?: number;
@@ -234,6 +245,14 @@ export type TaskQueryRow = {
   project: string;
   /** Its project's tags it carries (docs/task-tags.md), by name. */
   tags?: string[];
+  /** Its own markers (docs/task-record.md, "A task's markers"). By-key only. */
+  markers?: string[];
+  /**
+   * On a list by marker or prefix, the markers that found it, each naming
+   * the key of the task it came from when a closed task's replaced-by link
+   * carried it here.
+   */
+  matching_markers?: { marker: string; from?: string }[];
   priority: number;
   start_policy?: string;
   parent?: string;
@@ -419,10 +438,7 @@ export function builtOnRows(tasks: TaskService, id: string): TaskQueryBuiltOn[] 
  * 15-row list and dropped the middle rows, so a search for every waiting
  * task missed most of them (INF-9156). Everything else is one by-key read away.
  */
-export type TaskListRow = Pick<
-  TaskQueryRow,
-  "key" | "status" | "title" | "waiting" | "hold" | "closed_reason"
->;
+export type TaskListRow = Pick<TaskQueryRow, TaskListRowKey>;
 
 export function taskListRow(row: TaskQueryRow): TaskListRow {
   return {
@@ -432,7 +448,33 @@ export function taskListRow(row: TaskQueryRow): TaskListRow {
     ...(row.waiting ? { waiting: row.waiting } : {}),
     ...(row.hold ? { hold: row.hold } : {}),
     ...(row.closed_reason ? { closed_reason: row.closed_reason } : {}),
+    ...(row.matching_markers ? { matching_markers: row.matching_markers } : {}),
   };
+}
+
+/** The marker find a list asks for, when it asks for one. */
+function markerMatchOf(input: TaskQueryInput): MarkerMatch | undefined {
+  if (input.marker !== undefined) return { marker: input.marker };
+  if (input.marker_prefix !== undefined) return { prefix: input.marker_prefix };
+  return undefined;
+}
+
+/** A list's rows with the markers that found each, when the list is a marker find. */
+function withMatchingMarkers(
+  tasks: TaskService,
+  input: TaskQueryInput,
+  rows: TaskQueryRow[],
+): TaskQueryRow[] {
+  const match = markerMatchOf(input);
+  if (!match || input.key) return rows;
+  const found = tasks.markersFinding(
+    rows.map((row) => row.task_id),
+    match,
+  );
+  return rows.map((row) => {
+    const matching = found.get(row.task_id);
+    return matching ? { ...row, matching_markers: matching } : row;
+  });
 }
 
 export const TASK_QUERY_DEFAULT_LIMIT = 30;
@@ -537,7 +579,7 @@ async function windowRows(
     });
     if (row) rows.push(row);
   }
-  return rows;
+  return step(() => withMatchingMarkers(tasks, input, rows));
 }
 
 async function withFirstTag(
@@ -577,6 +619,8 @@ function listSelection(tasks: TaskService, input: TaskQueryInput): TaskSelection
     text: input.text,
     ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
     ...windowSelection(input),
+    ...(input.marker !== undefined ? { marker: input.marker } : {}),
+    ...(input.marker_prefix !== undefined ? { marker_prefix: input.marker_prefix } : {}),
     snapshot: input.snapshot,
     limit: Math.max(1, Math.min(input.limit ?? TASK_QUERY_DEFAULT_LIMIT, TASK_QUERY_MAX_LIMIT)),
     skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -629,7 +673,7 @@ export function queryTasks(
         ? [windowRow(tasks, record, toRow(tasks, record, projectKeys, repoName), input)]
         : [];
     });
-    return { rows, total: rows.length };
+    return { rows: withMatchingMarkers(tasks, input, rows), total: rows.length };
   }
   const limit = Math.max(
     1,
@@ -655,6 +699,8 @@ export function queryTasks(
         text: input.text,
         ...(input.side_effect !== undefined ? { side_effect: input.side_effect } : {}),
         ...windowSelection(input),
+        ...(input.marker !== undefined ? { marker: input.marker } : {}),
+        ...(input.marker_prefix !== undefined ? { marker_prefix: input.marker_prefix } : {}),
         snapshot: input.snapshot,
         limit,
         skip: Math.max(0, Math.floor(input.skip ?? 0)),
@@ -745,7 +791,7 @@ export function queryTasks(
     matched,
   );
   return {
-    rows,
+    rows: withMatchingMarkers(tasks, input, rows),
     total: selected?.total ?? matched.length,
     ...(selected?.order ? { order: selected.order } : {}),
   };
@@ -822,6 +868,20 @@ function reportRead(entry: ReportEntry): NonNullable<TaskQueryRow["reports"]>[nu
   };
 }
 
+/**
+ * A live captain gate's words in a task read: what it asks the captain, or,
+ * on a step whose card is still held on its waits (`askingDecision`), what
+ * brings that card up, since the step asks nothing until then.
+ */
+function decisionGateWords(tasks: TaskService, record: TaskRecord, gate: TaskGate): string {
+  if (askingDecision(record) !== null) return gate.reason ?? "waiting on you";
+  return (
+    inLanguage(SOURCE_LANGUAGE, () => stepWayBackWords(stepWayBack(tasks.graph, record))) ??
+    // i18n-exempt: served to a model reading the task, not shown to a person
+    "its card comes up once its waits clear"
+  );
+}
+
 function toRow(
   tasks: TaskService,
   record: TaskRecord,
@@ -882,7 +942,7 @@ function toRow(
       : undefined) ??
     (gate
       ? gateFacts(gate).decision !== null
-        ? (gate.reason ?? "waiting on you")
+        ? decisionGateWords(tasks, record, gate)
         : gateFacts(gate).allowance !== null
           ? `quota (${gate.ref ?? "unknown scope"})`
           : "a set time"
@@ -895,6 +955,7 @@ function toRow(
   const builtOnBy = cardBody ? builtOnRows(tasks, record.id) : [];
   const allowed = cardBody ? alreadyAllowed(tasks, record).allowances : [];
   const tags = tasks.tagsOf(record.id).map((tag) => tag.name);
+  const markers = cardBody ? tasks.markersOf(record.id) : [];
   return {
     key: record.key || record.id,
     task_id: record.id,
@@ -927,6 +988,7 @@ function toRow(
       : {}),
     project: projectKeys.get(record.projectId) ?? record.projectId,
     ...(tags.length > 0 ? { tags } : {}),
+    ...(markers.length > 0 ? { markers } : {}),
     priority: record.priority,
     ...(record.status === "open" && record.kind === "work"
       ? { start_policy: record.startPolicy }

@@ -798,7 +798,9 @@ describe("A secret set to Always allowed, used on a computer that runs work", ()
     async () => {
       const h = home();
       await h.settings.put(secret("deploy-key", "Deploy key"));
-      await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      const asked = await h.settings.action({ kind: "always-on", ref: "deploy-key" });
+      if (!asked.question) throw new Error("No question on the secret's row.");
+      await h.settings.action({ kind: "answer", pass: asked.question.confirm.pass });
       const there = workComputer(h, BUILD_MAC);
       const f = await folder();
       const run = f.use("check", ["/bin/sh", "check.sh", "--always"]);

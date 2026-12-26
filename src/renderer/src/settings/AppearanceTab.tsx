@@ -179,9 +179,18 @@ export function AppearanceTab() {
   useEffect(() => {
     useShellStore.getState().refreshAppearance();
   }, []);
+  const themeRow = (
+    <SettingRow
+      id="theme"
+      error={errorFor("theme")}
+      title={m.settingsAppearanceTheme()}
+      description={null}
+      detail={<ThemeTiles />}
+      control={null}
+    />
+  );
   return (
     <div>
-      <SectionLabel>{m.settingsAppearanceHeading()}</SectionLabel>
       {isView(thisMac) && (
         <p
           data-own-look=""
@@ -191,6 +200,7 @@ export function AppearanceTab() {
         </p>
       )}
       <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
+        {themeRow}
         <SettingRow
           id="size"
           error={errorFor("size")}
@@ -335,15 +345,6 @@ export function AppearanceTab() {
             }
           />
         )}
-        {/* The tiles are tall: below the rows above, so they stay on screen in the smallest window. */}
-        <SettingRow
-          id="theme"
-          error={errorFor("theme")}
-          title={m.settingsAppearanceTheme()}
-          description={m.settingsAppearanceThemeDescription()}
-          detail={<ThemeTiles />}
-          control={null}
-        />
         {/* Below the rows above, so they stay on screen in the smallest window. */}
         <FontRows />
         {/* Last, so the rows above stay on screen in the smallest window. */}

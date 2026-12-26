@@ -12,15 +12,13 @@ import type { IntegrationsView } from "@shared/integrations";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import type { ModelCheck } from "@shared/modelCheck";
 import { knownPanels } from "@shared/panelArrangement";
-import type { Appearance, Layout } from "@shared/preferences";
 import type { SecretsView } from "@shared/secrets";
 import type { StandbyViews } from "@shared/standby";
-import type { UpdateStatus } from "@shared/update";
-import { answerKeyReminders, answerWindowAsk } from "@shared/windowAnswer";
 import { WINDOW_ASK_WORDS } from "@shared/windowAsks";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { playSettingsWindow, type WindowSettings } from "../../tests/helpers/windowSettings";
 import { createActionTrail } from "./dispatcher/actionTrail";
 import { type CoreHandlers, createCatalogDispatch } from "./dispatcher/catalogDispatch";
 import { HOME_MOVE_WORDS } from "./homeMove/words";
@@ -1125,6 +1123,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
         moving = false;
         return { ok: true, text: HOME_MOVE_WORDS.cancelling };
       },
+      // Starting a copy is another line on the same request, whose value is the computers.
+      "inf:devices:list": () => core.dispatch("inf:devices:list", []),
       "inf:standby:list": () => copies,
       "inf:standby:name": (deviceId, on) => {
         if (on || !copies.standbys.some((copy) => copy.deviceId === deviceId))
@@ -1223,82 +1223,8 @@ describe("the first mate's Settings actions, driven through the whole core", () 
     }
   });
 
-  /**
-   * The captain's pick on the review (add-window-target): what the first mate
-   * changes of a window's own Settings goes to the window the captain names.
-   * A Mac's window answers the live frame here through the window's own
-   * answer (`answerWindowAsk`), from a look and key reminder of its own, as
-   * `ViewBackend` answers from that Mac's own look.
-   */
-  const playWindow = (
-    deviceId: string,
-    own: {
-      appearance: Appearance;
-      followsCardView?: boolean;
-      layout?: Layout;
-      reminders?: boolean;
-      typingMark?: boolean;
-      update?: UpdateStatus;
-      /** The window's own Settings edit, made after the first mate read its look. */
-      editsAfterRead?: (appearance: Appearance) => Appearance;
-      /** The window's own Settings edit, made after the first mate read its layout. */
-      layoutEditsAfterRead?: (layout: Layout) => Layout;
-    },
-  ) =>
-    vi
-      .spyOn(core.services.workDevices, "liveToView")
-      .mockImplementation((to, channel, payload, change, one) => {
-        const supported =
-          change === "window-asks" || (own.followsCardView && change === "card-view-follows");
-        if (to !== deviceId || channel !== "inf:view:ask" || !supported || !one) return false;
-        void answerWindowAsk(
-          payload,
-          deviceId,
-          async (asked, args) => {
-            if (asked === "inf:settings:appearance:get") return own.appearance;
-            if (asked === "inf:settings:appearance:set") {
-              own.appearance = args[0] as Appearance;
-              return own.appearance;
-            }
-            if (asked === "inf:settings:layout:get" && own.layout) return own.layout;
-            if (asked === "inf:settings:layout:set") {
-              own.layout = args[0] as Layout;
-              return own.layout;
-            }
-            if ((asked === "inf:update:check" || asked === "inf:update:status") && own.update)
-              return own.update;
-            return answerKeyReminders(
-              {
-                current: () => ({
-                  on: own.reminders ?? true,
-                  pressed: {},
-                  typingMark: own.typingMark,
-                }),
-                change: (next) => {
-                  if (typeof next === "boolean") own.reminders = next;
-                  else own.typingMark = next.typingMark;
-                  return { on: own.reminders ?? true, pressed: {}, typingMark: own.typingMark };
-                },
-              },
-              asked,
-              args,
-            );
-          },
-          (id, answer) =>
-            core.dispatch("inf:view:answer", [id, answer], { kind: "captain", view: deviceId }),
-        ).then(() => {
-          // The window's own Settings change something after its look was read.
-          if (own.editsAfterRead) {
-            own.appearance = own.editsAfterRead(own.appearance);
-            own.editsAfterRead = undefined;
-          }
-          if (own.layoutEditsAfterRead && own.layout) {
-            own.layout = own.layoutEditsAfterRead(own.layout);
-            own.layoutEditsAfterRead = undefined;
-          }
-        });
-        return true;
-      });
+  const playWindow = (deviceId: string, own: WindowSettings) =>
+    playSettingsWindow(core, deviceId, own);
 
   // The approved plan's part 1 (panel setting changes from another computer's window): a
   // window's own setting pressed in a panel there changes that window and, as the first
@@ -1405,6 +1331,92 @@ describe("the first mate's Settings actions, driven through the whole core", () 
       window.mockRestore();
       devices.mockRestore();
       await core.dispatch("inf:settings:appearance:set", [home]);
+    }
+  });
+
+  // A window's own setting (docs/view.md): the named first mate action and a panel press each
+  // change only the supplied fields, preserving a concurrent edit to the other one.
+  it("targets dictation at the named or pressing computer, never falling back to this one", async () => {
+    const devices = vi
+      .spyOn(core.services.computers, "list")
+      .mockReturnValue([device({ id: "studio", name: "Studio" })]);
+    const here = await core.dispatch("inf:settings:dictation:get", []);
+    const theirs: Parameters<typeof playWindow>[1] = {
+      appearance: await appearance(),
+      update: await core.dispatch("inf:update:status", []),
+    };
+    const window = playWindow("studio", theirs);
+    const request = (value: Record<string, unknown>) =>
+      tool("app_change").run({
+        action: "dictation",
+        computer: "Studio",
+        value,
+        evidence: "Change dictation on Studio.",
+      });
+    try {
+      expect((await request({ enabled: false })).text).toContain(
+        WINDOW_ASK_WORDS.noWindow("Studio"),
+      );
+      const initial = { enabled: true, key: "AltRight" } as const;
+      for (const via of ["firstmate", "panel"]) {
+        for (const value of [
+          { enabled: false },
+          { key: "ControlRight" },
+          { enabled: false, key: "ControlRight" },
+        ]) {
+          theirs.dictation = initial;
+          theirs.editDictationAfterRead = {
+            enabled: value.enabled !== undefined,
+            key: value.key ? "AltRight" : "ControlRight",
+          };
+          if (via === "firstmate") {
+            const answer = await request(value);
+            expect(JSON.parse(answer.text).current).toEqual({
+              enabled: false,
+              key: "ControlRight",
+            });
+          } else {
+            expect(
+              await panelChange(
+                core.dispatch,
+                () => "Speech",
+                "speech",
+                "dictation",
+                value,
+                { view: "studio" },
+                async () => ({ deviceId: "studio", name: "Studio" }),
+              ),
+            ).toEqual({ ok: true });
+          }
+          expect(theirs.dictation).toEqual({ enabled: false, key: "ControlRight" });
+          expect(await core.dispatch("inf:settings:dictation:get", [])).toEqual(here);
+        }
+      }
+      const state = await tool("app_state").run({ area: "general", computer: "Studio" });
+      expect(JSON.parse(state.text)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            action: "dictation",
+            window: true,
+            current: { enabled: false, key: "ControlRight" },
+          }),
+          expect.objectContaining({
+            action: "voice-model",
+            window: true,
+            current: { ready: false },
+          }),
+        ]),
+      );
+      const download = await tool("app_change").run({
+        action: "voice-model",
+        computer: "Studio",
+        value: {},
+        evidence: "Download the voice model on Studio.",
+      });
+      expect(JSON.parse(download.text).current).toEqual({ requested: true });
+    } finally {
+      window.mockRestore();
+      devices.mockRestore();
     }
   });
 

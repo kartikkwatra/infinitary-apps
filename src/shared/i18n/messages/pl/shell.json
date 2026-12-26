@@ -176,6 +176,7 @@
   "shellTopBarSettings": "Ustawienia",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "Nie udało się tego transkrybować. Nadal możesz pisać.",
+  "shellTranscribeGraphicsMemory": "Dyktowanie potrzebuje około 2,5 GB pamięci karty graficznej, więcej, niż ten komputer ma wolnej. Nadal możesz pisać.",
   "shellUpdateAlpha": "Aktualizacje alfa",
   "shellUpdateAvailable": "Dostępna aktualizacja: {version}",
   "shellUpdateInstall": "Zainstaluj",

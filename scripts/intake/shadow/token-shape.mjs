@@ -1,6 +1,6 @@
 /**
  * Token-shaped strings, which no output of GitHub's intake shadow may hold (docs/outside-intake.md,
- * "On GitHub, in shadow"). A match refuses the whole output before anything stores or prints it, so
+ * "On GitHub"). A match refuses the whole output before anything stores or prints it, so
  * a steered agent cannot carry a sign-in out through a digest, a draft or a verdict.
  */
 

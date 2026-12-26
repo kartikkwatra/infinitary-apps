@@ -62,24 +62,24 @@ function expectSameFolder(copy: string, program: Buffer): void {
 }
 
 describe("cloneOrCopy", () => {
-  it("copies a folder whole, links kept as links, sharing the program's blocks on a Mac", () => {
+  it("copies a folder whole, links kept as links, sharing the program's blocks on a Mac", async () => {
     const dir = scratchDir("infinitary-clone-");
     const program = plantFolder(join(dir, "source"));
 
     cloneOrCopy(join(dir, "source"), join(dir, "copy"));
 
     expectSameFolder(join(dir, "copy"), program);
-    if (isMac) expect(privateBytes(join(dir, "copy", "bin", "tool"))).toBe(0);
+    if (isMac) expect(await privateBytes(join(dir, "copy", "bin", "tool"))).toBe(0);
   });
 
-  it("lands a plain copy when cloning cannot run", () => {
+  it("lands a plain copy when cloning cannot run", async () => {
     const dir = scratchDir("infinitary-clone-");
     const program = plantFolder(join(dir, "source"));
 
     cloneOrCopy(join(dir, "source"), join(dir, "copy"), { cp: "/usr/bin/false" });
 
     expectSameFolder(join(dir, "copy"), program);
-    if (isMac) expect(privateBytes(join(dir, "copy", "bin", "tool"))).toBeGreaterThan(0);
+    if (isMac) expect(await privateBytes(join(dir, "copy", "bin", "tool"))).toBeGreaterThan(0);
   });
 
   it("refuses a target that already exists", () => {
@@ -159,8 +159,8 @@ describe("ensure-bundled-git.ts", () => {
       expectPlacedGit(second, arch, entryFor(arch));
       expect(existsSync(join(cachedTreeDir(entryFor(arch), cacheDir), "bin", "git"))).toBe(true);
       if (isMac) {
-        expect(privateBytes(join(first, `darwin-${arch}`, "bin", "git"))).toBe(0);
-        expect(privateBytes(join(second, `darwin-${arch}`, "bin", "git"))).toBe(0);
+        expect(await privateBytes(join(first, `darwin-${arch}`, "bin", "git"))).toBe(0);
+        expect(await privateBytes(join(second, `darwin-${arch}`, "bin", "git"))).toBe(0);
       }
     }
   });
@@ -215,7 +215,7 @@ describe("copy-ort-assets.mjs", () => {
       expect(readFileSync(join(outDir, file)).equals(readFileSync(join(ortDist(), file)))).toBe(
         true,
       );
-      if (isMac) expect(privateBytes(join(outDir, file))).toBe(0);
+      if (isMac) expect(await privateBytes(join(outDir, file))).toBe(0);
     }
   });
 });
@@ -262,7 +262,7 @@ describe.runIf(isMac)("one unpacked Electron for every working copy", () => {
   }
   const kept = () => join(folder, "home", "Library", "Caches", "infinitary", "electron");
 
-  it("unpacks a version once and clones it into every later copy", () => {
+  it("unpacks a version once and clones it into every later copy", async () => {
     const first = install("first");
     const second = install("second");
     expect([first.unpacked, second.unpacked]).toEqual([true, false]);
@@ -271,8 +271,8 @@ describe.runIf(isMac)("one unpacked Electron for every working copy", () => {
     expect(readlinkSync(join(dirname(second.binary), "current"))).toBe("binary");
     expect(readFileSync(join(second.electronDir, "path.txt"), "utf8")).toBe("app/binary");
     // Every block is shared: with the kept tree, and through it with the other copy.
-    expect(privateBytes(first.binary)).toBe(0);
-    expect(privateBytes(second.binary)).toBe(0);
+    expect(await privateBytes(first.binary)).toBe(0);
+    expect(await privateBytes(second.binary)).toBe(0);
   });
 
   it("gives another version its own tree, and removes one no install used for two weeks", () => {

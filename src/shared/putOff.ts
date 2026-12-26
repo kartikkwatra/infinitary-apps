@@ -7,6 +7,7 @@ import {
   cardAnswerSchema,
 } from "./cardAnswers.ts";
 import { cardNotesSchema } from "./cardNotes.ts";
+import { type StoredReviewModelPick, storedReviewModelPickSchema } from "./reviewModelPick.ts";
 
 /**
  * When a put-off choice comes back (INF-3846 piece 3, docs/card-authoring.md
@@ -34,15 +35,16 @@ export type PutOffUntil = z.infer<typeof putOffUntilSchema>;
  * What the captain left on a card when it was put off, given back when it
  * comes back (INF-13176 part put-off-keeps-picks, docs/card-authoring.md
  * "Not until"): the body's picks by question, the words in the card's own
- * field and its queued notes, as its draft held them
- * (`@shared/cardDrafts`), or a Not until click's sent answers. It lives
- * here rather than beside the draft's own schema because `./cards` reads
- * this module.
+ * field, its queued notes and its review button's model pick, as its draft
+ * held them (`@shared/cardDrafts`), or a Not until click's sent answers and
+ * that model pick. It lives here rather than beside the draft's own schema
+ * because `./cards` reads this module.
  */
 export const keptCardDraftSchema = z.strictObject({
   answers: z.array(cardAnswerSchema).max(CARD_MAX_ANSWERS),
   words: z.string().max(CARD_REPLY_MAX_CHARS).optional(),
   notes: cardNotesSchema.optional(),
+  reviewModel: storedReviewModelPickSchema.optional(),
 });
 export type KeptCardDraft = z.infer<typeof keptCardDraftSchema>;
 
@@ -51,15 +53,18 @@ export type KeptCardDraft = z.infer<typeof keptCardDraftSchema>;
  * the body's answers the captain sent with the click. The field's words
  * (`anything_else`) went to the author with the click, and a skipped
  * question sent only the card's own Default, so neither comes back as a
- * pick. Undefined when nothing is left.
+ * pick. The review button's model pick rides only its own press, so the
+ * click passes it from the card's draft. Undefined when nothing is left.
  */
 export function keptDraftOfAnswers(
   answers: readonly CardAnswer[] | undefined,
+  reviewModel: StoredReviewModelPick | undefined,
 ): KeptCardDraft | undefined {
   const kept = (answers ?? []).filter(
     (answer) => answer.name !== ANYTHING_ELSE_ANSWER && answer.skipped !== true,
   );
-  return kept.length > 0 ? { answers: kept } : undefined;
+  if (kept.length === 0 && !reviewModel) return undefined;
+  return { answers: kept, ...(reviewModel ? { reviewModel } : {}) };
 }
 
 /**

@@ -756,7 +756,10 @@ internal fun CardPage(
     LaunchedEffect(showsBack) { if (showsBack) { readCount = messages.size; faceOffer = offer } }
     val board by session.taskBoard.collectAsState()
     val firstmateBusy by session.firstmateBusy.collectAsState()
-    val working = card.working(firstmateBusy, card.workTaskId?.let { id -> board?.tasks?.firstOrNull { it.id == id }?.activity })
+    val workActivity = card.workTaskId?.let { id -> board?.tasks?.firstOrNull { it.id == id }?.activity }
+    val working = card.working(firstmateBusy, workActivity)
+    val workingBefore = card.workingBeforeThread(workActivity, messages.size)
+    val openers = LocalCardOpeners.current
     val focusManager = LocalFocusManager.current
     // Each side's reply field, and the side whose field takes the caret once it is drawn (true for the back).
     val faceReply = remember { FocusRequester() }
@@ -1405,6 +1408,9 @@ internal fun CardPage(
                     // A card's files, open or past, each with Open, from its latest version (INF-9315 part 1).
                     PhoneCardFile.list(card.value["files"]).takeIf { it.isNotEmpty() }?.let { CardFileRows(session, card.id, it) }
                     if (messages.isNotEmpty()) ThreadCue(messages, working, unread) { turnOver(true) }
+                    else if (workingBefore) WorkingCue {
+                        card.workTaskId?.let { id -> RecordVoiceTabs.asked.value = id to "crewmate"; openers?.task?.invoke(id) }
+                    }
                     ask?.let { SecretAskFields(it, secretValues, enabled, onValue = { field, value -> secretValues = secretValues + (field to value) }, onKeep = { keepSecrets(it) }) }
                     bring?.let { b ->
                         BringRows(b, ticks, bringNote(secrets, card, computer), enabled) { row ->

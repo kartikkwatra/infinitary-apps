@@ -11,6 +11,7 @@ import { keepsOneAccount } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
 import { hostEnv, withTaskShell } from "../hostEnv";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
+import { processRoots } from "../placed/processRoots";
 import { hostPlatform } from "../platform";
 import { stageRunbookSkills } from "../runbooks/runbooks";
 import { modelTurnsErrorMessage, outputCapErrorMessage } from "../session/bounds";
@@ -586,8 +587,14 @@ export class AntigravitySession implements ModelSession {
       if (ownSignInLink) releaseLink(ownSignInLink);
       throw caught;
     }
+    // The program runs a crewmate's commands itself, so its heavy runs are the task's through it.
+    const releaseRoot =
+      acp.pid && this.spec.owner !== FIRSTMATE_SESSION_ID
+        ? processRoots.add(acp.pid, this.spec.owner, true)
+        : undefined;
     acp.onNotification((method, params) => this.onNotification(acp, method, params));
     acp.onExit(() => {
+      releaseRoot?.();
       this.onExit(acp);
       if (ownSignInLink) releaseLink(ownSignInLink);
     });

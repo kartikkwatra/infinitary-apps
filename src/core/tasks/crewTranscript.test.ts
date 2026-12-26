@@ -27,6 +27,7 @@ import {
   CrewTranscripts,
   diffOf,
   entryNote,
+  heldTranscriptRecord,
   inputNote,
 } from "./crewTranscript";
 import { TaskProtocol } from "./taskProtocol";
@@ -1455,7 +1456,7 @@ describe("the Crewmate tab's transcript", () => {
     const file = join(dir, `${SESSION}.jsonl`);
     const typed = steer(1, 20, typedLine(TYPED), "crewmate-tab");
     writeFileSync(file, jsonl([claude.prompt(1, BRIEF), claude.prompt(21, typed.text)]));
-    expect(transcripts.captainSent(task(), [typed], false)).toEqual([TYPED]);
+    expect(transcripts.captainSent(task(), heldTranscriptRecord([typed]), false)).toEqual([TYPED]);
 
     // Other crewmates' transcripts, read as the action gate reads each running one's.
     for (let n = 0; n < 40; n += 1) {
@@ -1465,27 +1466,34 @@ describe("the Crewmate tab's transcript", () => {
       transcripts.of(task(`o${n}`), [], false);
     }
     const read = vi.spyOn(transcripts, "of");
-    expect(transcripts.captainSent(task(), [typed], false)).toEqual([TYPED]);
+    expect(transcripts.captainSent(task(), heldTranscriptRecord([typed]), false)).toEqual([TYPED]);
     expect(read).not.toHaveBeenCalled();
 
-    // The transcript the one read since the last look built: its captain's lines and whether each is queued.
-    const reread = () => {
-      expect(read).toHaveBeenCalledTimes(1);
-      const built = read.mock.results[0]?.value.lines ?? [];
+    // INF-17326: no read since the last look read the conversation whole. The transcript itself,
+    // read after it: its captain's lines and whether each is queued.
+    const reread = (events: TaskEvent[]) => {
+      expect(read).not.toHaveBeenCalled();
+      const { lines } = transcripts.of(task(), events, false);
       read.mockClear();
-      return ofKind(built, "sent").map(({ text, queued }) => ({ text, queued }));
+      return ofKind(lines, "sent").map(({ text, queued }) => ({ text, queued }));
     };
     // A new line the captain sent reads queued from the record alone, then sent once the session holds it.
     const menu = "Put the toggle in the menu bar as well";
     const later = steer(2, 30, typedLine(menu), "crewmate-tab");
-    expect(transcripts.captainSent(task(), [typed, later], false)).toEqual([TYPED, menu]);
-    expect(reread()).toEqual([
+    expect(transcripts.captainSent(task(), heldTranscriptRecord([typed, later]), false)).toEqual([
+      TYPED,
+      menu,
+    ]);
+    expect(reread([typed, later])).toEqual([
       { text: TYPED, queued: false },
       { text: menu, queued: true },
     ]);
     appendFileSync(file, jsonl([claude.prompt(31, later.text)]));
-    expect(transcripts.captainSent(task(), [typed, later], false)).toEqual([TYPED, menu]);
-    expect(reread()).toEqual([
+    expect(transcripts.captainSent(task(), heldTranscriptRecord([typed, later]), false)).toEqual([
+      TYPED,
+      menu,
+    ]);
+    expect(reread([typed, later])).toEqual([
       { text: TYPED, queued: false },
       { text: menu, queued: false },
     ]);

@@ -157,6 +157,23 @@ const CASES: WordsCases<OwnBatchWakeKind> = {
         "[fm-op] no check has started on a batch of the captain's approved changes in project \"meter\" (repo_id p-7a21): #31 (https://github.com/acme/meter/pull/31) at 5f0c2a9e41b7d3c8a6e2f9b0d4c1a7e3b8f6d2c0, carrying MTR-12, MTR-14, has waited 2h since the app pushed it, and nothing counts its empty reading as no checks, so it never merges as it stands. A change's absentChecks declaration covers only its own pushed branch: the batch pull request runs the project's pull request checks. Offer the captain on one card the way that fits what you can find out: 1. if the project's pull requests run no checks, the captain turns off Require pull request checks for it (app_change's project-settings requireChecks false, on their words), and the batch merges at the app's next look; 2. if a change's crewmate holds evidence that the project's pull requests run none, steer it to declare that with check_change absentChecks project true; 3. if the project's pull request checks exist and the host never started them, as in a host outage, stop the batch with app_change's project-batch-control stop once the host runs again, which closes this pull request and puts its changes back in line, then start-now. You hear this once for this version.",
     },
   ],
+  "batch-start-failed": [
+    {
+      // INF-17435: a start-now is answered before its batch forms, so the first mate that asked
+      // for it hears here that it started none, and why.
+      name: "a start-now none of whose changes could go in a batch",
+      wake: {
+        facts: {
+          kind: "batch-start-failed",
+          project: { id: "p-7a21", name: "meter" },
+          reason:
+            "None of the changes in line could go in a batch, so no batch started. Each change's task says why.",
+        },
+      },
+      words:
+        "[fm-op] your start-now started no batch in project \"meter\" (repo_id p-7a21): None of the changes in line could go in a batch, so no batch started. Each change's task says why. The Batches panel shows this too. Every change still approved and in line keeps its place, and the next batch forms from them once the project's gap passed. Ask start-now again only once that reason is gone.",
+    },
+  ],
   "batch-unmerged": [
     {
       // Outside issue #1941: a batch whose checks passed kept failing to merge for hours with

@@ -241,11 +241,30 @@
 
 /* A card narrower than its wide size, dragged so or beside a thread, cannot hold the state and
    joins on one line each beside a readable title, and its frame never scrolls sideways: there
-   they wrap too, and a left-out change's sentences keep a shorter measure. */
+   they wrap too, and a left-out change's sentences keep a shorter measure. The headings, states
+   and join times wrap only between words: without keep-all, Chinese or Japanese may break after
+   any character, so a column as narrow as one character reads down one character per line.
+   Titles and sentences, a left-out change's next step among them, keep the usual breaks, since
+   one written without spaces would otherwise push the table out of the card. Japanese breaks
+   between phrases (入る / タイミング), as its whole headings and join times, such as 入るタイミング,
+   are too wide beside a title on a phone's card; a browser without auto-phrase, such as the
+   iPhone's, keeps keep-all. */
 @container (max-width: 619px) {
   .fm-batches-details-changes .fm-batches-details-state,
   .fm-batches-details-changes .fm-batches-details-joins {
     white-space: normal;
+  }
+
+  .fm-batches-details-changes th,
+  .fm-batches-details-changes .fm-batches-details-state:not(.fm-batches-details-sentence),
+  .fm-batches-details-changes .fm-batches-details-joins {
+    word-break: keep-all;
+  }
+
+  .fm-batches-details-changes th:lang(ja),
+  .fm-batches-details-changes .fm-batches-details-state:not(.fm-batches-details-sentence):lang(ja),
+  .fm-batches-details-changes .fm-batches-details-joins:lang(ja) {
+    word-break: auto-phrase;
   }
 
   .fm-batches-details-changes .fm-batches-details-sentence {
@@ -427,4 +446,5 @@
   color: var(--warn);
   font-size: var(--text-xs);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }

@@ -1,12 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { checkQueuedWords, checkSnapshotState } from "./checkSnapshot";
 import {
   checksDuration,
+  checksDurationSaid,
   checksFinishedAgo,
+  checksFinishedAgoSaid,
+  checksRestSaid,
   checksRestWords,
   checksSpanOf,
   checksSpanWords,
+  queuedInCiForSaid,
+  runningForSaid,
 } from "./checksSpan";
+import { setCurrentLanguage } from "./i18n/current.ts";
+import { formatTime } from "./i18n/format.ts";
+import { englishOf, saidPart, wordSaid } from "./i18n/said.ts";
 
 // The captain's ask (INF-587): the checks cell says how long the checks have
 // been running, or took, rather than when the app last read them. The times
@@ -102,5 +110,54 @@ describe("the checks cell's time", () => {
     );
     expect(checksRestWords(null, read)).toMatch(/^Read \d{1,2}:\d{2}/);
     expect(checksRestWords(null, null)).toBe("");
+  });
+});
+
+// INF-17000: a merge card's strip words these times in the reader's
+// language; their English is what the crew and an English window read.
+describe("the checks cell's time as facts", () => {
+  afterEach(() => setCurrentLanguage("en"));
+  const clock = (at: number) => formatTime(at, { hour: "numeric", minute: "2-digit" });
+
+  it("keeps the English the cell always showed, every unit included", () => {
+    expect(englishOf(checksFinishedAgoSaid(finished, finished + 2 * 3_600_000))).toBe("2h ago");
+    expect(englishOf(checksFinishedAgoSaid(finished, finished + 26 * 3_600_000))).toBe("1d ago");
+    expect(englishOf(runningForSaid(started, started + 65 * 60_000))).toBe("running for 1h 05m");
+    expect(englishOf(queuedInCiForSaid(started, started + 40 * 60_000))).toBe(
+      `${checkQueuedWords()} for 40m`,
+    );
+  });
+
+  it("is worded in the reader's language, its numbers in the reader's own forms", () => {
+    setCurrentLanguage("de");
+    expect(wordSaid(checksFinishedAgoSaid(finished, finished + 5 * 60_000))).toBe("vor 5 Min.");
+    expect(wordSaid(checksFinishedAgoSaid(finished, finished + 20_000))).toBe("gerade eben");
+    expect(wordSaid(runningForSaid(started, started + 15 * 60_000))).toBe("laufend seit 15 Min.");
+    expect(wordSaid(queuedInCiForSaid(started, started + 40 * 60_000))).toBe(
+      "wartet seit 40 Min. in der Warteschlange seiner CI",
+    );
+    expect(wordSaid(checksDurationSaid(65 * 60_000))).toBe("1 Std. 05 Min.");
+    setCurrentLanguage("ja");
+    expect(wordSaid(checksFinishedAgoSaid(finished, finished + 5 * 60_000))).toBe("5分前");
+    expect(wordSaid(checksDurationSaid(40_000))).toBe("1分未満");
+  });
+
+  it("puts the counts, how long the checks took, the start and the last reading on rest", () => {
+    const span = checksSpanOf({ ci: "green", ciStartedAt: started, ciFinishedAt: finished });
+    const counts = saidPart("taskChecksPassedCount", { count: 3 });
+    expect(englishOf(checksRestSaid(span, read, read, counts))).toBe(
+      `3 passed in 3m · started ${clock(started)} · read ${clock(read)}`,
+    );
+    expect(englishOf(checksRestSaid(span, read, read))).toBe(
+      `started ${clock(started)} · read ${clock(read)}`,
+    );
+    expect(englishOf(checksRestSaid(null, read, read, counts))).toBe(
+      `3 passed · read ${clock(read)}`,
+    );
+    expect(englishOf(checksRestSaid(null, read, read))).toBe(`read ${clock(read)}`);
+    setCurrentLanguage("de");
+    expect(wordSaid(checksRestSaid(span, read, read, counts))).toBe(
+      `3 erfolgreich in 3 Min. · gestartet ${clock(started)} · gelesen ${clock(read)}`,
+    );
   });
 });

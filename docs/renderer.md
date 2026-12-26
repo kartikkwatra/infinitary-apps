@@ -455,7 +455,15 @@ as they always did,
 so a view that runs to the window's foot covers no header and F6 lands on none out of sight.
 A task's browser walks the same stage (`requestPlacement`), and a task record, a past card, a panel's card and the conversation take `maximizedPlacement` as a card does.
 The stage's own fold for a Wide or Full card (`WIDE_CARD_ROOM`) is unchanged, so at 1,440px a Full card keeps the panels on the stage while a maximized one folds them.
-The layer then hangs 16px under the top bar instead of centring on `STAGE_TOP`, and sets `--card-max-height` (the window less the top bar, 32px of air and the pager's 40px lane) for everything inside it, so every card's cap (`CARD_MAX_HEIGHT`) and the task browser's page room read it; the shown entry also sets `--card-floor`, which its outer surface's floor (`cardFloor`) reads, so a short card fills the room.
+The layer then hangs 16px under the top bar instead of centring on `STAGE_TOP`,
+and sets `--card-max-height` (the window less the top bar,
+32px of air and the stack's 40px lane whenever the stack draws one,
+for the pager or the view switch,
+`drawsLane` in `design/cards/CardStack.tsx`) for everything inside it,
+so every card's cap (`CARD_MAX_HEIGHT`) and the task browser's page room read it;
+the shown entry also sets `--card-floor`,
+which its outer surface's floor (`cardFloor`) reads,
+so a short card fills the room.
 `html[data-card-maximized]` hides the main message and its notices (`design/styles.css`), which keep their state; the rails stay drawn unless the fold hides them, so F6 and the window's parts reach the open panels.
 A rail lifted above the main message (`data-rail-lifted`) never stands beside a maximized card: the input shares a rail's columns only in a window whose room between the panels is far under 1,040px, where the panels fold.
 A maximized view still covers the side-by-side columns, and the Esc that restores it brings them back.

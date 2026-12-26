@@ -1,15 +1,15 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AxiChannel, type TaskShell } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
-import { JOURNAL_FILE, LoadLine } from "./loadLine";
+import { LoadLine } from "./loadLine";
 
 // Native group cleanup and command polling use the existing two-second cadence.
 vi.setConfig({ testTimeout: 35_000 });
@@ -119,11 +119,7 @@ describe("the native load command with the scheduler off", () => {
       expect(cancelled).toMatchObject({ id: thirdRun.id, state: "running" });
       expect(await third.ended).not.toBe(0);
 
-      const admits = readFileSync(join(dir, JOURNAL_FILE), "utf8")
-        .trim()
-        .split("\n")
-        .map((each) => JSON.parse(each) as { event: string; basis?: string })
-        .filter((entry) => entry.event === "admit");
+      const admits = (await readLoadJournal(dir)).filter((entry) => entry.event === "admit");
       expect(admits.map((entry) => entry.basis)).toEqual([
         "scheduler-off",
         "scheduler-off",

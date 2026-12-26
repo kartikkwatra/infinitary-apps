@@ -46,6 +46,7 @@
     "other": "{count} thất bại"
   },
   "taskChecksIncomplete": "đọc chưa đầy đủ",
+  "taskChecksMergedOutside": "đã gộp bên ngoài ứng dụng",
   "taskChecksNeedsDecision": "cần quyết định",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -56,8 +57,10 @@
     "plural": "count",
     "other": "{count} trung lập"
   },
+  "taskChecksNoPullRequest": "chưa có pull request",
   "taskChecksNone": "không có kiểm tra nào",
   "taskChecksNoneReported": "chưa có báo cáo",
+  "taskChecksOtherVersion": "chưa đọc cho phiên bản này",
   "taskChecksOutOfDate": "đã cũ",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -141,6 +144,8 @@
     "plural": "count",
     "other": "{count} mục mà thủy thủ để lại, {size}"
   },
+  "taskMarkersAdded": "Đã gắn mã đánh dấu cho tác vụ này: {markers}.",
+  "taskMarkersRemoved": "Đã gỡ mã đánh dấu khỏi tác vụ này: {markers}.",
   "taskMoveCrashHeld": "Ứng dụng đã dừng bất ngờ hai lần trong lượt của tác vụ, nên thuyền phó của bạn chọn cách tiếp tục.",
   "taskMoveWithFirstmate": "Tác vụ đang ở chỗ thuyền phó của bạn.",
   "taskNextMoveCrewStopped": "Thủy thủ của tác vụ đã dừng nó {ago} trước và chuyển về Kho chờ: {why}. Đang chờ: {until}, và không có gì quay lại rà soát cho đến khi nó bắt đầu.",

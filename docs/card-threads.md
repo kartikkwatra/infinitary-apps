@@ -87,7 +87,11 @@ A new card's close-out is its next `report`, or its idle (its resumable turn end
 A crewmate's card rules say so, and tell it to report right after a card it raises mid-turn that the captain needs now (INF-8284).
 Showing a card is its arrival too: `show-card` (`inf:cards:show`, `CardService.showOpenCard`) on a new card held off the stage for its close-out, or on a card already on the stage that the stage still draws at an earlier version while its crewmate's edit waits (the captain's choice on INF-8285's review), brings the newest write up at once with its revision lines, recorded as an idle close-out, unless it is a story note waiting for its merge; a card on the stage in a wait of its own, one the captain replied under or a reworked merge card, keeps its wait.
 Two exceptions wait for something other than their crewmate.
-The story note of a task that merges on its own stays in its close-out wait until the merge has a result, and shows once with its merged or close line (INF-2533; `docs/card-authoring.md`, "Work that closed without the captain's click").
+The story note of a task that merges on its own stays in its close-out wait until the merge has a result,
+also while a newer version waits for its standing direction's approval,
+and shows once with its merged or close line (INF-2533;
+`docs/card-authoring.md`,
+"Work that closed without the captain's click").
 A merge card the captain replied under whose change moved to a newer version stays in its close-out wait until that version's checks end ("A reworked merge card" below).
 A card the stage has already shown in its lifecycle - one the captain replied under, put aside, or is reading while its crewmate revises it - waits for its crewmate's idle, so it comes back or redraws once, with the last write, never at a report while its crewmate works on (INF-926; INF-797: "it should come back when the crewmate's turn is finished"), and `show-card` brings a held edit up early only on a card in no wait of its own.
 Cancellation and terminal session failure close the task and retire all its open cards, including hidden replies and pending revisions, without releasing them onto the stage.
@@ -227,6 +231,11 @@ The card service reads it once (`CardService.place`, `cardPlaceOf` in `src/core/
 
 The words come from `cardPlaceWords` (`src/shared/cardPlace.ts`), each led by the place's name.
 The crew's card read (`tasks card`, `CardService.cardRead`) and the first mate's `open_work` card read always carry `place`; the `open_work` index and overview and the context block's `open_cards` carry it only for a card not on the stack, and the `open_work` reads say a row without it is on the stack.
+After a fold,
+a line in `open_card_lines` always carries a `state`:
+the place's name while the card waits on the captain,
+and otherwise who it waits on (`docs/orchestrator-contract.md`,
+"A fold serves a compact context").
 `infinitary-axi card list` lists every open card with a `place` column, each automation card followed by its rows, and ended cards marked; `--place` lists one place.
 `card show` prints the place, and answers for a row's id as for any open card.
 Both read `inf:cards:places`, which carries every card's place and the rows the views' stack leaves out.
@@ -299,6 +308,9 @@ The version the card showed is the offer the stage last showed (`CardStore.lastA
 While held, the stage keeps that version beside its thread, with the host's live facts: Merge off and the line saying why ("A merge card behind its change"), which follows its reason while it holds: commits never pushed under the `tip` hold, then a newer version pushed once the push lands, and the fact strip reading the new version's checks; on a local-only change the line says a newer commit was made.
 A held card the captain put aside stays aside while it is held, whether he put it aside before its author's answer or between later turns, a restart included: the close-out reads the hold before it brings the card back, and saves a card the stage kept aside (`StageHold.aside`) as aside again; only a restart between its author's line and that turn's end brings it back, as above.
 `CardService.recheckHeld` returns the card once nothing holds it - after a record change, after the read, and on every tick - once, unread, with no crewmate turn needed; its `card_raised` event carries `heldFor`, the fact that last held it, and the task's timeline carries one note once the record shows the newer version with its checks watched, never for the crewmate's work or the read alone.
+A record change asks for that recheck in the event loop's next turn, and every change before it runs shares it.
+A recheck can write the record itself, and one that asked for the next in a microtask let nothing else in the app run (#1784).
+Compaction keeps the timeline's note, so a restart, or a long timeline, never writes it again (`docs/task-retention.md`, "What is bounded").
 A reply that changed nothing returns once the crewmate's turn and background jobs end, within one read of the change; one that committed without pushing stays away until the push, or until the `tip` hold's bound (INF-8206, the captain's words on INF-8100: "the card would come back before the card content was even updated, and before the change is actually ready for me to review").
 On a local-only change the same reply stays away until its crewmate shows the revised card at the new commit, or until that bound (#483).
 A wake the lane cannot deliver holds nothing: a held account, a lane stuck at its provider, a computer out of reach or waiting for its update.
@@ -366,6 +378,48 @@ A new merge card the checks refuse while a captain reply waits on one of the tas
 An answer task's author then reports the approval with `needs_firstmate` (contract 4.73), which wakes the first mate to start the builder.
 While the first mate has not acted on that task since, the idle ladder raises the request again, with the card still up (`docs/report-sort.md`, "A request the first mate leaves unanswered is raised again").
 
+### Working before a thread
+
+A crewmate's card nobody wrote under has no thread,
+so no thread row and no latest line can say its crewmate works (INF-16612,
+the captain:
+"because I haven't replied to the card,
+so there's no thread where we show that spinner").
+While the turn of the crewmate that answers such a card starts or runs (`entryCrewmateWorking`'s fact,
+the one the list's dot reads),
+the card shows a working row where a folded thread's latest line sits:
+between the hairline and the reply field,
+or above the buttons on a card with no field,
+such as an ask to keep a secret (`WorkingBeforeThread`).
+It carries the list's still ember dot,
+`working`,
+and what the crewmate does in this turn:
+its Now line once it is no older than the running turn's start,
+the newest working span of the task's time read (`turnDoing`,
+`runningTurnStart` in `useReplyDoing.ts`),
+read live as the thread's working row reads it.
+The row is a button named "Crewmate working, show its conversation"; a click, Enter or Space opens the task's Crewmate tab in front of the card, which Hide returns to.
+It holds no room once the turn ends, unlike the status line (INF-7551): the captain asked that the gap close, so the field moves back up under the hairline.
+One owner places the sign for every card (`cardWorkingSign` in `entryWorking.ts`):
+the thread's own row while the thread is open,
+beside the card or in its place;
+the latest line while it is collapsed with a message;
+otherwise this row,
+and only on a card its crewmate answers.
+A first mate card with no thread shows none: the composer's mark says the first mate works (INF-9455, INF-6365); held cards, past cards and a task's checks or background jobs show none.
+`entryWorking.test.ts` checks every author,
+answerer,
+reply mark,
+activity,
+thread home,
+fold,
+message count and replyable state against that rule,
+and `tests/browser/card-working-before-thread.test.tsx` drives the row through a turn.
+The iPhone,
+iPad and Android apps draw the same row where their latest line sits while the card has no messages - `working`,
+the app's own spinner and a chevron - and a tap opens the task record's Crewmate tab;
+they show no Now line and give the row's room back when the turn ends (`PhoneCard.workingBeforeThread` in both kits).
+
 ## The contract both agents read
 
 `CARD_REPLY` in `src/core/prompts/cardContract.ts` is ONE text, included exactly once by every persona beside `CARD_AUTHORING` (the captain's Q4 B: "this is not just crewmate - firstmate should largely share the same contract").
@@ -420,10 +474,78 @@ A required body made the first mate resend a card only to answer under it, and a
 A required title made a first mate on commands open every sign-off with a reply alone the command refused before it ran, for want of `--title` (INF-15553), and one on typed tools write a title the host threw away.
 Each field's own description says a reply alone leaves it out, and each is short enough to be its placeholder in emit's call template, since that template is all a first mate on commands is served of either rule: body's, once worded past the placeholder's 64 characters, showed as `--body "<body>"`, and a Claude first mate on commands sent the card's body with every sign-off and settle reply, which the host refused (INF-16635).
 A call with no body and no `reply` or no `id` is refused naming the fix, and nothing is shown; so is a call with a body and no title.
-A call with no body that names `reads`, `sql`, `files`, `actions`, `required_actions`, `validation_request`, `holds_place`, `width` or `asks_again` is refused naming them, and nothing is written: the line leaves the card as it is, so they would be dropped with no word, and a card's reads, views, files, buttons, steps and gap request change only with its body (`replyAloneReachRefusal` in `cardTool.ts`, INF-16935, INF-16945, INF-17076 and INF-17102).
-None of the last three could act on a line: `holds_place` brings a card forward only when it arrives, and a line never moves its card; `width` sizes a body the line leaves as it is; and `asks_again` only lets a decision past the repeated-question refusal, while a line asks nothing.
+A call with no body that names `reads`,
+`sql`,
+`files`,
+`actions`,
+`required_actions`,
+`validation_request`,
+`holds_place`,
+`width`,
+`asks_again` or `review_task_id` is refused naming them,
+and nothing is written:
+the line leaves the card as it is,
+so they would be dropped with no word,
+and a card's reads,
+views,
+files,
+buttons,
+steps and gap request change only with its body (`replyAloneReachRefusal` in `cardTool.ts`,
+INF-16935,
+INF-16945,
+INF-17076,
+INF-17102 and INF-17128).
+None of the last four could act on a line:
+`holds_place` brings a card forward only when it arrives,
+and a line never moves its card;
+`width` sizes a body the line leaves as it is;
+`asks_again` only lets a decision past the repeated-question refusal,
+while a line asks nothing;
+and `review_task_id` labels the findings a body relays.
 An empty list names nothing, and neither does `holds_place` false, which every card reads as left out, so a call giving one still writes its line.
-`src/core/pi/cardTool.replyAloneReach.bounded.test.ts` checks it through typed tools, Pi and a command line on every reply alone shape: each of the five lists left out, empty or naming entries, and `validation_request` left out or given, with the last three left out; then each state of `holds_place` (left out, false or true), `width` (left out, wide or full) and `asks_again` (left out or given) with each of the six earlier fields left out or naming entries (12,592 cases a door).
+`src/core/pi/cardTool.replyAloneReach.bounded.test.ts` checks it through typed tools,
+Pi and a command line on every reply alone shape:
+each of the five lists left out,
+empty or naming entries,
+and `validation_request` left out or given,
+with every later field left out;
+then each state of `holds_place` (left out,
+false or true),
+`width` (left out,
+wide or full) and `asks_again` (left out or given) with each of the six earlier fields left out or naming entries;
+then `review_task_id` given with each of those nine left out or named;
+then each state of `task_id`,
+`related` and `answering`,
+with `review_task_id` left out or given (17,104 cases a door).
+`task_id`,
+`related` and `answering` reach the host,
+which knows the card's record:
+a line carries out each one or is refused in words,
+every reason at once,
+with nothing written (`lineNamesRefusal` in `src/core/orchestrator/firstmateLine.ts`,
+INF-17128),
+except an answer mark on someone else's card,
+below.
+`task_id` passes when it names the task the card is already on, and is refused otherwise, since a line never moves its card.
+`related` links the card's record to each task it names,
+as a card's own `related` does,
+and the receipt names what it linked;
+an unknown task is refused,
+and so is any task on a card with no record of its own,
+such as a note of the app's own.
+The tasks the card itself names stay its newest version's, so a line changes neither its place in the stack nor the projects its head shows.
+`answering` passes beside `answers_message`,
+or on the first mate's own card already marked as the answer,
+where it says what is already so;
+on its own card without the mark it is refused naming both ways.
+On someone else's card the line is written and its receipt says the mark did nothing there ("Shared cards", INF-16917).
+A line is not refused for naming what the card already holds, since a model often repeats the card's own task or mark, and the refusal would hold up the captain's answer with nothing wrong.
+`src/core/orchestrator/firstmateLine.bounded.test.ts` checks it on the real host:
+eight cards,
+each state of the three fields,
+and `answers_message` given or left out,
+each under a captain message nobody has answered,
+which only a written line naming it ends (1,044 cases).
 Its closing words land as prose (`recordFirstmateThreadAnswer`) only while the reply still waits and it wrote no line there since the captain's, and they leave the question open.
 A parked idle turn keeps the card on its inbox ref (`captain-turn:card:<id>`); a mid-turn reply rides the existing steer with the about line in context, and since v4.14 the turn's closing words land under it too, because the card now waits for an answer across restarts.
 Closing words written into a card's replies count as the action the answer-delivery check looks for (`docs/task-capture.md`); a reply the turn answered with nothing is retried once, under the same card.
@@ -747,9 +869,29 @@ A required action's words change only through `revise_required_action` (`docs/re
 The app's own cards are not prose anyone revises.
 A choice that carries an effect is checked against its own task, checks and version, so only its author's path changes it, and a saved change story belongs to its own crewmate.
 Each of those still takes a reply in its thread when it has one.
-What a card's script may read and the files it hands the captain are its author's too: a write naming `reads`, `sql` or `files`, a revision or a reply alone, from a crewmate or the first mate, is refused and writes nothing (`reachRefusal` in `cardThreads.ts`).
+What a card's script may read and the files it hands the captain are its author's too:
+a write naming `reads`,
+`sql` or `files`,
+a revision or a reply alone,
+from a crewmate or the first mate,
+is refused and writes nothing (`authorOnlyRefusal` in `cardThreads.ts`).
+So is one naming `holds_place` true or `asks_again` (INF-17157):
+`holds_place` is its author's declaration of how the card takes its place,
+and `asks_again` only passes the refusal of a question its own author repeats.
 Its words name the reads and views the card declares, which stay and which a revised body may use, and send a file for the captain to a card of the writer's own.
-`src/core/orchestrator/sharedCards.test.ts` checks it for three writer and author pairs, both writes, an open and a closed card and every subset of the three fields (96 cases).
+`src/core/orchestrator/sharedCards.test.ts` checks it for three writer and author pairs, both writes, an open and a closed card and every subset of the five fields (384 cases).
+
+A revision keeps the card's own `answering` mark,
+so one naming it on a card without the mark is refused,
+unless its `reply` names the captain's message in `answers_message` and so answers it.
+The tasks a first mate's write names in `related` link to the card's record and its receipt names them,
+as a line's without a body do ("First mate card threads (phase 2)"),
+whether the write revises the card, adds a line or finds it already says that;
+an unknown task, or any on a card with no record, is refused before anything is written.
+`src/core/orchestrator/firstmateLine.bounded.test.ts` checks both on the real host with the two marks above:
+five cards of someone else's,
+a line and each revision with or without `reply` and `answers_message`,
+and each state of the four fields (1,500 cases).
 
 The record keeps who really wrote (migration `addCardContributions`).
 A thread line written by anyone but the card's answerer carries its contributor in `card_messages.contributor_json`: the first mate, or the crewmate by its task, with the host's own label such as "the crewmate on INF-12".

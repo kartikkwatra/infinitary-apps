@@ -15,6 +15,8 @@ import {
 } from "@shared/batches";
 import type { Card } from "@shared/cards";
 import { deliveryFactsOf } from "@shared/deliveryFacts";
+import { inLanguage } from "@shared/i18n/current";
+import { wordedLine } from "@shared/i18n/said";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it } from "vitest";
 import { activityWords, lastLine } from "../../../tests/helpers/activityWords";
@@ -107,6 +109,7 @@ describe("the task's own pull request", () => {
       kind: "pull-request",
       basis: "checked",
       text: `Its own pull request #${PR} is still open`,
+      said: { m: "recordDeliveredOwnPullOpen", a: { change: `#${PR}` } },
     });
   });
 
@@ -140,6 +143,7 @@ describe("the task's own pull request", () => {
       kind: "pull-request",
       basis: "unread",
       text: `Its own pull request #${PR} could not be read`,
+      said: { m: "recordDeliveredOwnPullUnread", a: { change: `#${PR}` } },
     });
   });
 });
@@ -654,7 +658,32 @@ describe("why the work is done", () => {
       kind: "work",
       basis: "checked",
       text: "2 commits not on the main branch and uncommitted edits, saved",
+      said: { m: "recordDeliveredCopyCommitsEdits", a: { count: 2 } },
     });
+  });
+
+  // Intent (INF-17293): the Delivered row reads in the window's language,
+  // while the close's own answer, which an agent reads, stays English and the
+  // words the first mate wrote stay as written.
+  it("saves each delivery fact so a window words it in its own language, the close's answer staying English", async () => {
+    const world = settleWorld();
+    world.live.pull = { ...merged(PR), merged: false, headSha: HEAD };
+    world.live.work = { dirty: true, unlandedCommits: 2 };
+    const closed = await inLanguage("de", () =>
+      world.done.close(TASK, { why: "released", evidence: "Version 1.2.3" }),
+    );
+    expect(closed).toMatchObject({ ok: true });
+    const { facts } = recorded(world);
+    const english = [
+      "2 commits not on the main branch and uncommitted edits, saved",
+      "Release named by the first mate: Version 1.2.3",
+    ];
+    expect(facts.map((fact) => fact.text)).toEqual(english);
+    for (const text of english) expect(closed.text).toContain(text);
+    expect(inLanguage("de", () => facts.map(wordedLine))).toEqual([
+      "2 Commits nicht auf dem Hauptbranch und Änderungen ohne Commit, gespeichert",
+      "Vom ersten Offizier genannte Veröffentlichung: Version 1.2.3",
+    ]);
   });
 
   // The captain on the review finding: "Yes: the task built on it counts as
@@ -696,6 +725,7 @@ describe("why the work is done", () => {
         kind: "work",
         basis: "checked",
         text: "1 commit not on the main branch and uncommitted edits, saved",
+        said: { m: "recordDeliveredCopyCommitsEdits", a: { count: 1 } },
       });
     },
   );

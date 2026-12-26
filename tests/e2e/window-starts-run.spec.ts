@@ -47,6 +47,7 @@ import { writeMockClaudeClient } from "./mockClaudeClient";
 import { mockModelsJson } from "./mockModels";
 import { SPAWN_PROMPT_MARKER, startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
+import { untilWelcomed } from "./replacedPage";
 import {
   HELD_MOVE_TURN_MARKER,
   HELD_MOVE_TURN_REPORT,
@@ -678,7 +679,8 @@ function launcherSwitch(arg: string): boolean {
       "--enable-gpu-benchmarking",
       "--disable-lcd-text",
       "--disable-gpu",
-    ].includes(arg) || /^--(inspect|remote-debugging-port|force-device-scale-factor)=/.test(arg)
+    ].includes(arg) ||
+    /^--(inspect|remote-debugging-port|force-device-scale-factor|host-resolver-rules)=/.test(arg)
   );
 }
 
@@ -888,25 +890,8 @@ test("a computer added by its address while closed lets the run's Start at login
     // Section: this computer's own first mate, in the command its window started, starts at login.
     const own = await launchApp({ userDataDir, homeDir, env });
     opened.push(own);
-    // General reads Start at login only once. Wait for a successful presence read on the
-    // welcomed page: dismissing the startup notice can replace the page during that read.
-    await expect
-      .poll(
-        () =>
-          own.page
-            .evaluate(() =>
-              window.infinitary.presence.get().then(
-                () => true,
-                () => false,
-              ),
-            )
-            .catch((error: Error) => {
-              if (error.message.includes("Execution context was destroyed")) return false;
-              throw error;
-            }),
-        { timeout: 60_000 },
-      )
-      .toBe(true);
+    // General reads Start at login only once, so it opens once the command answers the window.
+    await untilWelcomed(own.page);
     await openGeneral(own);
     const login = settingRow(own.page, "start-at-login").getByRole("switch");
     await expect(login).toBeEnabled();

@@ -1,4 +1,13 @@
 import { sameRequestLink } from "./forge.ts";
+import {
+  englishOf,
+  type Said,
+  type SaidPart,
+  said,
+  saidList,
+  saidPart,
+  saidTally,
+} from "./i18n/said.ts";
 
 /**
  * Where a way names the crewmate's write where the project lives, which
@@ -368,7 +377,7 @@ export function overrideSpan(override: Pick<HoldOverride, "until">): string {
   return override.until === "task" ? "for the rest of this task" : "for this version";
 }
 
-/** The override as its timeline row and the strip cell's title say it: what his words pass, for how long, and his words. */
+/** The override as its timeline row says it: what their words pass, for how long, and their words. */
 export function overrideWords(override: Pick<HoldOverride, "words" | "holds" | "until">): string {
   return `Your words pass ${holdNames(override.holds)} ${overrideSpan(override)}: "${override.words}"`;
 }
@@ -438,9 +447,69 @@ export function overrideTakenBackWords(override: Pick<HoldOverride, "holds">): s
   return `The captain took back their standing override on this task: ${holdNames(override.holds)} hold again, and their earlier words no longer stand in for your consent asks.`;
 }
 
-/** The facts strip's override cell: each hold his words pass; a hold a later version retired keeps its place. */
+/**
+ * Each hold an override can pass, as the captain reads it on the task's
+ * record and a merge card's strip in their own language (INF-7021);
+ * `HOLDS`' names stay the words the crew is served. A kind a later version
+ * retired, still on a saved override, reads as a retired hold.
+ */
+const HOLD_SAID = {
+  "asks-first": "taskHoldAsksFirst",
+  decisions: "taskHoldDecisions",
+  waits: "taskHoldWaits",
+  parts: "taskHoldParts",
+  checks: "taskHoldChecks",
+  proof: "taskHoldProof",
+  story: "taskHoldStory",
+  "load-line": "taskHoldLoadLine",
+  "cost-limit": "taskHoldCostLimit",
+} as const satisfies Record<OverridableHold, string>;
+const RETIRED_HOLD_SAID = "taskHoldRetired";
+
+function holdSaidName(kind: string) {
+  return Object.hasOwn(HOLD_SAID, kind) ? HOLD_SAID[kind as OverridableHold] : RETIRED_HOLD_SAID;
+}
+
+/** The holds an override passes, as one list the record words where it is shown. */
+export function holdsSaid(holds: readonly string[]): SaidPart {
+  const [first = RETIRED_HOLD_SAID, ...rest] = [...new Set(holds.map(holdSaidName))];
+  return saidList([first, ...rest]);
+}
+
+/**
+ * `holdNames` as one list the record words where it is shown, while every
+ * hold is one an override passes now; none for a saved override holding a
+ * hold since retired, whose line `holdNames` words without it.
+ */
+export function holdNamesSaid(holds: readonly string[]): SaidPart | undefined {
+  return holds.length > 0 && holds.every((kind) => Object.hasOwn(HOLD_SAID, kind))
+    ? holdsSaid(holds)
+    : undefined;
+}
+
+/** The facts strip's override cell: each hold their words pass; a hold a later version retired keeps its place. */
+export function overrideCellSaid(holds: readonly string[]): SaidPart {
+  return saidTally(holds.map((kind) => saidPart(holdSaidName(kind))));
+}
+
 export function overrideCellWords(holds: readonly OverridableHold[]): string {
-  return holds.map((kind) => HOLDS[kind]?.name ?? "retired hold").join(" · ");
+  return englishOf(overrideCellSaid(holds));
+}
+
+/**
+ * `overrideWords` as the strip's override cell keeps it for rest, a fact
+ * each window words in its own language; the captain's words stay as they
+ * wrote them. Its list leaves out a retired hold beside one that still
+ * holds, as `holdNames` does.
+ */
+export function overrideRestSaid(override: Pick<HoldOverride, "words" | "holds" | "until">): Said {
+  const known = override.holds.filter((kind) => Object.hasOwn(HOLD_SAID, kind));
+  return said(
+    override.until === "task"
+      ? "recordNoteHostOverrideForTask"
+      : "recordNoteHostOverrideForVersion",
+    { holds: holdsSaid(known.length > 0 ? known : override.holds), words: override.words },
+  );
 }
 
 /**

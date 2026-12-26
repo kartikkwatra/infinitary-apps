@@ -24,6 +24,7 @@ import { type StepRunner, unstepped } from "../freeze/passSteps";
 import type { JobStop } from "../jobs/jobManager";
 import { hostPlatform } from "../platform";
 import type { TaskGithubRuns } from "./githubRuns";
+import { appGroupsOf, type GroupOwners, NEVER_A_TASKS_WHY, neverATasks } from "./groupOwners";
 import { DiskHold, type LineDisk } from "./lineDisk";
 import {
   CALLER_GONE,
@@ -38,6 +39,7 @@ import {
   MOVING_REFUSAL,
 } from "./loadClaims";
 import { ENDED_FILE, EndedRuns, type LineEnded, type LinePeak, lineEndedOf } from "./loadEnded";
+import { LoadFront } from "./loadFront";
 import {
   callerGone,
   type LoadJobs,
@@ -46,14 +48,15 @@ import {
   stopLoadGroup,
 } from "./loadGroup";
 import {
-  appendJournal,
   JOURNAL_FILE,
   type LineJournalEntry,
+  LoadJournal,
   type LoadJournalEntry,
 } from "./loadJournal";
 import { compareInLine, type InLine, round, taskHoldings } from "./loadOrder";
+import { LoadPlaces } from "./loadPlaces";
 import { askOf, moved, raisedReserves, reserveOf } from "./loadReserve";
-import { RESTART_PLACES_FILE, RestartPlaces, rejoinBehind } from "./loadRestartPlaces";
+import { RESTART_PLACES_FILE, RestartPlaces } from "./loadRestartPlaces";
 import {
   CANCEL_GRACE_MS,
   CANCELLED_WHY,
@@ -64,8 +67,10 @@ import {
   type LoadReceipt,
   LoadRunCalls,
   PEAK_WAIT_MS,
+  shownTheTasks,
 } from "./loadRunCalls";
-import { LoadStoreFailure, refusalOf, STOP_WORDS, saveHolds } from "./loadStore";
+import { LoadStoreFailure, messageOf, refusalOf, STOP_WORDS } from "./loadStopped";
+import { saveHolds } from "./loadStore";
 import { awaitsLinux, memoryUsedBytes } from "./memoryUsed";
 import { type ProcessReading, readProcesses } from "./processResources";
 import { processRoots } from "./processRoots";
@@ -80,40 +85,15 @@ import type { FindServers } from "./runPrograms";
 import { RunUse } from "./runUse";
 import { windowsJobs } from "./windowsProcesses";
 
+export { PASSING_WINDOW_MS } from "./loadFront";
 export {
   JOURNAL_FILE,
   JOURNAL_MAX_BYTES,
   type LineJournalEntry,
   type LoadJournalEntry,
 } from "./loadJournal";
+export { KEPT_PLACE_MS, MOVED_PLACE_MS } from "./loadPlaces";
 
-// i18n-exempt: a journal line for reading later, never shown in the window
-const MOVING_WHY = "its task is moving to another computer";
-/**
- * How long a run that fits may start ahead of a bigger run first in line,
- * counted from when that run became first (INF-9271, the captain's 5 minutes).
- * After it nothing passes. Only a run of the first run's own priority whose
- * task holds no more passes it (INF-10591, the captain's "only runs of its own
- * priority pass it"; INF-11418); a first run that a run ranking before it put
- * back, more urgent or of a task holding less, keeps the window time it used.
- * In memory only: a restart never restarts a window.
- */
-export const PASSING_WINDOW_MS = 5 * 60_000;
-/**
- * How long a waiting run whose wrapper or caller ended while the app ran keeps
- * its place, so the same task asking again with the same declaration rejoins
- * where it was, such as after its shell's time limit stopped the wait. In
- * memory only; a run an app restart ended keeps a saved place (`RestartPlaces`).
- */
-export const KEPT_PLACE_MS = 2 * 60_000;
-/**
- * How long a place given back after its task's move ended waits for the task's
- * claim (docs/heavy-runs.md, "A task that moves"). The crewmate is woken as the
- * move ends and asks again in its next turn, which may first wait for its
- * conversation to open and its dependencies to install on another computer.
- * In memory only.
- */
-export const MOVED_PLACE_MS = 30 * 60_000;
 /**
  * How long an admission no verified claim has collected counts as running.
  * Admission saves `running` before any wrapper hears it, and a wrapper that
@@ -131,11 +111,6 @@ export const UNCOLLECTED_MS = 2 * 60_000;
 export const ENDED_KEPT_MS = 2 * 60_000;
 /** An older app's figures of what each command used, which nothing reads. */
 const OLD_RECORDS_FILES = ["records.json", "records.json.new"];
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** A task's own run as its shell finds it: its hold, state and group leader's process number. */
 export type LoadGroup = { id: string; state: "waiting" | "running"; pid: number };
 export type TaskLoad = {
@@ -205,6 +180,7 @@ export class LoadLine {
    * with how many living processes the newest readable table listed in each group.
    */
   private exited = new Map<string, number>();
+  readonly journalLog: LoadJournal;
   private readonly journaledExits = new Set<string>();
   /** Running holds that left the line, kept until `until` so their wrapper can read their peak. */
   private leftRuns: (LoadPeak & {
@@ -217,34 +193,6 @@ export class LoadLine {
    * with the refusal a later claim from one reads.
    */
   private readonly left = new Map<string, string>();
-  /**
-   * Places of waiting runs that left because their group or caller ended, and
-   * places the home gave back after a move (`takePlaces`), until `until` on
-   * this host lifetime's clock: their join time, and their passing window's
-   * start when they had been first in line.
-   */
-  private kept: {
-    taskId: string;
-    demand: LoadDemand;
-    joined?: number;
-    since?: number;
-    until: number;
-    /** The task's stay the home named on a place it gave back (`stay-numbers.md`). */
-    stay?: number;
-  }[] = [];
-  /**
-   * The newest stay of each task this line heard of, from the session host
-   * here (`beganStay`) or a place the home gave back: a place of an earlier
-   * stay is an ended stay's, never taken.
-   */
-  private readonly stays = new Map<string, number>();
-  /**
-   * The home's places given back after a move (`takePlaces`) that the newest
-   * order listed, kept or already taken, so an order sent again gives none twice.
-   */
-  private readonly placesSeen = new Set<string>();
-  /** Places of runs an app restart ended, waiting or running, saved beside the holds (#2120). */
-  private readonly away: RestartPlaces;
   /**
    * Holds restored from the last app lifetime that nothing since showed alive: no verified
    * claim, nor, for a running one, a process table listing its program. One whose group is
@@ -298,19 +246,11 @@ export class LoadLine {
   /** Runs the disk held at the last pass, by their disk's free bytes; each journaled once per hold. */
   private diskHeld = new Map<string, number>();
   /**
-   * The run first in line and when its passing window started, on this host
-   * lifetime's monotonic clock: when it became first, less the window time it
-   * used before a more urgent run put it back.
-   */
-  private front: { id: string; since: number } | undefined;
-  /**
    * Window time used by waiting runs that were first in line and are no longer,
    * because a more urgent run joined ahead of them or their priority fell.
    * Infinity is a window already over, as a restart leaves one.
    */
   private readonly used = new Map<string, number>();
-  /** The restored waiting runs until priorities are known; idle: its task ran nothing then. */
-  private restored: readonly { id: string; taskId: string; idle: boolean }[] | undefined;
   /** What the line had to give when it last compared the run first in line and it did not fit. */
   private room: { id: string; free: LoadDemand; reserve?: LoadDemand } | undefined;
   /**
@@ -329,6 +269,8 @@ export class LoadLine {
   private readonly listeners = new Set<LoadListener>();
   /** Runs that left the line, oldest first, until the home keeps them (`loadEnded.ts`). */
   private readonly unkept: EndedRuns;
+  private readonly front: LoadFront;
+  private readonly places: LoadPlaces;
   private readonly runCalls: LoadRunCalls;
   private readonly claims: LoadClaims;
 
@@ -337,6 +279,8 @@ export class LoadLine {
       stateFile: string;
       processes?: () => Promise<ProcessReading[] | null>;
       groupExists?: (group: number) => boolean;
+      /** What tells whose a process group is; absent, as in a test that starts its runs itself, only group 1 is refused. */
+      owners?: GroupOwners;
       /**
        * Windows starts no group for the wrapper, so the line makes its asking
        * program lead a job (`WindowsJobs.lead`), answering its birth, and finds
@@ -369,6 +313,14 @@ export class LoadLine {
        * with a hundred claims held (INF-17248).
        */
       moving?: () => ReadonlySet<string>;
+      /**
+       * The tasks that closed or are closing: their waiting runs leave the line
+       * and keep no place, and their claims are refused. A running run stays.
+       * Read once a pass, as `moving` is, and asked only whether it holds a
+       * task, since every task that ever closed is in it. A work computer's
+       * order names none.
+       */
+      closing?: () => Pick<ReadonlySet<string>, "has">;
       changed?: () => void;
       now?: () => number;
       /** Wall-clock time for journal lines and join times; admission keeps its monotonic clock. */
@@ -396,8 +348,12 @@ export class LoadLine {
        * answers carry (`CrewMemory.reading`, `WindowsCrew.reading`).
        */
       crew?: () => LoadSnapshot["crew"];
+      /** The programs a Mac's app stopped for opening a device (`CaptureWatch.reading`), which its answers carry. */
+      captureStops?: () => LoadSnapshot["captureStops"];
     },
   ) {
+    const folder = dirname(options.stateFile);
+    this.journalLog = new LoadJournal(options.journalFile ?? join(folder, JOURNAL_FILE));
     try {
       this.held = z.array(heldSchema).parse(JSON.parse(readFileSync(options.stateFile, "utf8")));
     } catch (error) {
@@ -409,9 +365,26 @@ export class LoadLine {
     // A file that cannot be removed only takes space: the line reads none of it.
     for (const file of OLD_RECORDS_FILES)
       void rm(join(dirname(options.stateFile), file), { force: true }).catch(() => {});
-    this.use = new RunUse(options.servers);
-    const places = join(dirname(options.stateFile), RESTART_PLACES_FILE);
-    this.away = new RestartPlaces(places, this.wallNow(), options.closed);
+    this.use = new RunUse(options.servers, options.owners);
+    const saved = join(dirname(options.stateFile), RESTART_PLACES_FILE);
+    this.places = new LoadPlaces({
+      away: new RestartPlaces(saved, this.wallNow(), options.closed),
+      now: () => this.now(),
+      wallNow: () => this.wallNow(),
+      granted: this.granted,
+      unclaimed: this.unclaimed,
+      restoredRunning: this.restoredRunning,
+      used: this.used,
+      windowUsed: (held) => this.front.windowUsed(held),
+    });
+    this.front = new LoadFront({
+      now: () => this.now(),
+      held: () => this.held,
+      used: this.used,
+      priorityOf: (taskId) => this.priorityOf(taskId),
+      priorities: () => this.priorities(),
+      ordered: (priorities) => this.ordered(priorities),
+    });
     this.runCalls = new LoadRunCalls({
       check: () => this.check(),
       now: () => this.now(),
@@ -419,7 +392,8 @@ export class LoadLine {
       commit: (next, why, keep, ending) => this.commit(next, why, keep, ending),
       processes: () => (options.processes ?? readProcesses)(),
       rowsFor: (pid) => this.tableWith(pid),
-      groupExists: (group) => (options.groupExists ?? loadGroupExists)(group),
+      groupLives: (held) => this.groupLives(held),
+      owners: options.owners,
       stopGroup: () => options.stopGroup ?? stopLoadGroup(this.jobs()),
       cancelling: this.cancelling,
       left: this.left,
@@ -433,7 +407,7 @@ export class LoadLine {
       now: () => this.now(),
       wallNow: () => this.wallNow(),
       held: () => this.held,
-      commit: (next, why) => this.commit(next, why),
+      commit: (next, why, keep, ending, moving) => this.commit(next, why, keep, ending, moving),
       journal: (entry) => this.journal(entry),
       admit: () => this.admit(),
       watch: () => this.watch(),
@@ -447,7 +421,6 @@ export class LoadLine {
       keptPlace: (taskId, demand) => this.keptPlace(taskId, demand),
       priorityOf: (taskId) => this.priorityOf(taskId),
       aheadOf: (run) => this.aheadOf(run),
-      leaveForMoves: () => this.leaveForMoves(),
       listeners: this.listeners,
       left: this.left,
       used: this.used,
@@ -458,6 +431,14 @@ export class LoadLine {
       uncollected: this.uncollected,
       asked: this.asked,
     });
+    // Before the first `track`, which would count every program of this user as that hold's task's.
+    const possible = this.held.filter((held) => !neverATasks(held.pid));
+    try {
+      this.commit(possible, NEVER_A_TASKS_WHY, false, null);
+    } catch {
+      // Out where the save fails too, as on a full disk; a later save or open takes it off the disk.
+      this.held = possible;
+    }
     for (const held of this.held) {
       this.track(held);
       if (held.launch) this.verified.set(held.id, this.now());
@@ -480,49 +461,13 @@ export class LoadLine {
         this.held = dated;
       }
     }
-    const running = (taskId: string) =>
-      this.held.some((run) => run.taskId === taskId && run.state === "running");
-    this.restored = this.held
-      .filter((held) => held.state === "waiting")
-      .map((held) => ({ id: held.id, taskId: held.taskId, idle: !running(held.taskId) }));
-    this.spendRestoredWindows();
+    this.front.restore();
     this.watch();
   }
 
-  /**
-   * The priorities this line reads are now its home's: a computer that runs work
-   * ranks every run as normal until its home's first order names them, so the
-   * restart rule runs again with the priorities it names, once.
-   */
+  /** The priorities this line reads are now its home's (`LoadFront.prioritiesArrived`). */
   prioritiesArrived(): void {
-    if (!this.restored) return;
-    this.spendRestoredWindows();
-    this.restored = undefined;
-  }
-
-  /**
-   * Any run that could have been first in line before the restart keeps no
-   * window. Measured memory and exited programs are not saved, so within a
-   * priority that is each task's first waiting run, up to the first of a task
-   * that ran nothing, which held nothing and ranked ahead of every later run.
-   * Picked among every restored run, even one that started or left since, so a
-   * run that only became first after the restart keeps its window.
-   */
-  private spendRestoredWindows(): void {
-    const settled = new Set<number>();
-    const tasks = new Set<string>();
-    for (const { id, taskId, idle } of this.restored ?? []) {
-      const level = this.priorityOf(taskId);
-      if (settled.has(level) || tasks.has(taskId)) continue;
-      tasks.add(taskId);
-      if (idle) settled.add(level);
-      const held = this.held.find((other) => other.id === id);
-      if (held?.state !== "waiting") continue;
-      // markFront keeps the front's window as now less its start, so the front's start moves instead.
-      if (this.front?.id === held.id) this.front = { id: held.id, since: -Infinity };
-      else this.used.set(held.id, Infinity);
-    }
-    this.markFront();
+    this.front.prioritiesArrived();
   }
 
   get active(): boolean {
@@ -531,7 +476,7 @@ export class LoadLine {
 
   /** Whether the line holds a run or a place an app restart ended (the scheduler's update rule). */
   holdsRun(): boolean {
-    return this.held.length > 0 || this.away.any();
+    return this.held.length > 0 || this.places.anyAway();
   }
 
   forTask(taskId: string): TaskLoad {
@@ -630,6 +575,9 @@ export class LoadLine {
     try {
       if (processes) {
         const byPid = new Map(processes.map((row) => [row.pid, row]));
+        const app = appGroupsOf(processes, this.options.owners);
+        const possible = this.held.filter((held) => !neverATasks(held.pid, app));
+        this.commit(possible, NEVER_A_TASKS_WHY, false, null);
         // A group whose every process has exited holds only zombies a parent outside it has
         // not reaped: nothing in it runs, so it has ended, however long that parent lives (#1139).
         const living = new Map<number, number>();
@@ -869,9 +817,10 @@ export class LoadLine {
     };
   }
 
-  private crewReading(): Pick<LoadSnapshot, "crew"> {
+  private crewReading(): Pick<LoadSnapshot, "crew" | "captureStops"> {
     const crew = this.options.crew?.();
-    return crew ? { crew } : {};
+    const captureStops = this.options.captureStops?.();
+    return { ...(crew ? { crew } : {}), ...(captureStops?.length ? { captureStops } : {}) };
   }
 
   /** Stop observing only. Existing groups and their saved holds are untouched. */
@@ -923,25 +872,6 @@ export class LoadLine {
     return (this.options.processes ?? readProcesses)();
   }
 
-  /** Takes every moving task's runs that no wrapper was told to start out of the line. */
-  private leaveForMoves(): void {
-    const moving = this.options.moving?.();
-    if (!moving?.size) return;
-    const leaving = this.held.filter(
-      (held) => !this.granted.has(held.id) && moving.has(held.taskId),
-    );
-    // Only a waiting run keeps its place: an admission no wrapper collected
-    // was never started, and leaves as any other uncollected admission does.
-    if (leaving.length)
-      this.commit(
-        this.held.filter((held) => !leaving.includes(held)),
-        MOVING_WHY,
-        false,
-        undefined,
-        new Set(leaving.filter((held) => held.state === "waiting").map((held) => held.id)),
-      );
-  }
-
   /**
    * Places the home gives back to this line after their task's move ended
    * with the task here (docs/heavy-runs.md, "A task that moves"): each waits
@@ -953,39 +883,7 @@ export class LoadLine {
    * one the order no longer lists is forgotten.
    */
   takePlaces(places: readonly LoadPlace[]): string[] {
-    const listed = new Set(places.map((place) => place.id));
-    for (const id of this.placesSeen) if (!listed.has(id)) this.placesSeen.delete(id);
-    const fresh = places.filter((place) => !this.placesSeen.has(place.id));
-    if (fresh.length === 0) return [...listed];
-    const now = this.now();
-    const wall = this.wallNow();
-    let next = this.held;
-    for (const place of fresh) {
-      this.placesSeen.add(place.id);
-      if (place.stay !== undefined) {
-        // Given back, taken by nothing: an ended stay's run never rejoins.
-        if (place.stay < (this.stays.get(place.taskId) ?? 0)) continue;
-        this.stays.set(place.taskId, place.stay);
-      }
-      const joined = Math.max(0, wall - place.waitedMs);
-      const since = place.windowUsedMs === undefined ? undefined : now - place.windowUsedMs;
-      const rejoined = rejoinBehind(
-        next,
-        { ...place, joined },
-        (held) => !this.granted.has(held.id),
-      );
-      next = rejoined.next;
-      if (rejoined.taken && since !== undefined) this.used.set(rejoined.taken.id, now - since);
-      if (!rejoined.taken)
-        this.kept.push({
-          taskId: place.taskId,
-          demand: place.demand,
-          joined,
-          ...(since === undefined ? {} : { since }),
-          until: now + MOVED_PLACE_MS,
-          ...(place.stay === undefined ? {} : { stay: place.stay }),
-        });
-    }
+    const { listed, next } = this.places.given(places, this.held);
     if (next !== this.held) {
       try {
         this.commit(next);
@@ -995,80 +893,19 @@ export class LoadLine {
       }
       this.notify();
     }
-    return [...listed];
+    return listed;
   }
 
-  /**
-   * The task began `stay` on this computer (docs/helper.md, "A task's
-   * stay"): the places kept for its ended stays go, and a place the home
-   * gives back for one of them later is never taken.
-   */
+  /** The task began `stay` on this computer (`LoadPlaces.beganStay`). */
   beganStay(taskId: string, stay: number): void {
-    if (stay <= (this.stays.get(taskId) ?? 0)) return;
-    this.stays.set(taskId, stay);
-    this.kept = this.kept.filter(
-      (place) => place.taskId !== taskId || place.stay === undefined || place.stay >= stay,
-    );
+    this.places.beganStay(taskId, stay);
   }
 
-  /** Takes the oldest place kept for this task and declaration, in memory or saved (`RestartPlaces`). */
   private keptPlace(
     taskId: string,
     demand: LoadDemand,
   ): { joined?: number; since?: number } | undefined {
-    const now = this.now();
-    this.kept = this.kept.filter((place) => place.until > now);
-    const matching = this.kept.filter(
-      (place) =>
-        place.taskId === taskId &&
-        place.demand.cpu === demand.cpu &&
-        place.demand.memoryBytes === demand.memoryBytes,
-    );
-    const place = matching.sort((a, b) => (a.joined ?? Infinity) - (b.joined ?? Infinity))[0];
-    const away = this.away.oldest(taskId, demand, this.wallNow());
-    if (away && (place?.joined === undefined || away.joined < place.joined)) {
-      this.away.take(away);
-      return {
-        joined: away.joined,
-        ...(away.windowUsedMs === undefined ? {} : { since: now - away.windowUsedMs }),
-      };
-    }
-    if (place) this.kept = this.kept.filter((each) => each !== place);
-    return place;
-  }
-
-  /**
-   * Saves the place of each hold in `leaving` an app restart ended, unless a run
-   * that asked before the line saw its group end takes it at once (`rejoinBehind`).
-   */
-  private keepRestartPlaces(next: Held[], leaving: readonly Held[]): Held[] {
-    const wall = this.wallNow();
-    for (const held of leaving) {
-      const place = {
-        hold: held.id,
-        taskId: held.taskId,
-        demand: held.demand,
-        joined: held.joined ?? wall,
-      };
-      // A run that started could have been first in line, so the restart spends its window too.
-      const windowUsedMs = this.restoredRunning.has(held.id)
-        ? PASSING_WINDOW_MS
-        : this.windowUsed(held);
-      const free = (other: Held) => !this.granted.has(other.id) && !this.unclaimed.has(other.id);
-      const rejoined = rejoinBehind(next, place, free);
-      next = rejoined.next;
-      if (!rejoined.taken)
-        this.away.add({ ...place, ...(windowUsedMs === undefined ? {} : { windowUsedMs }) }, wall);
-      else if (windowUsedMs !== undefined) this.used.set(rejoined.taken.id, windowUsedMs);
-    }
-    return next;
-  }
-
-  /** The passing-window time a waiting run used; a window a restart spent reads as used up. */
-  private windowUsed(held: Held): number | undefined {
-    const used =
-      this.front?.id === held.id ? this.now() - this.front.since : this.used.get(held.id);
-    return used === undefined ? undefined : Math.min(Math.max(0, used), PASSING_WINDOW_MS);
+    return this.places.take(taskId, demand);
   }
 
   private runOf(id: string): LoadRun {
@@ -1165,10 +1002,10 @@ export class LoadLine {
           "refused",
         );
     }
-    this.leaveForMoves();
+    this.claims.leaveForStays();
     // Read once for the whole pass: its commits only take runs out or start them.
     const priorities = this.priorities();
-    this.markFront(priorities);
+    this.front.mark(priorities);
     const remaining = off ? null : this.capacity();
     const outside = this.outsideUsed();
     let running = 0;
@@ -1319,10 +1156,7 @@ export class LoadLine {
           frontTask = held.taskId;
           // A run that becomes first in this pass, because the first started, has the
           // window time it used before a more urgent run put it back, or none.
-          frontPassing =
-            this.front?.id === held.id
-              ? this.now() - this.front.since < PASSING_WINDOW_MS
-              : (this.used.get(held.id) ?? 0) < PASSING_WINDOW_MS;
+          frontPassing = this.front.passing(held.id);
           const passingRule: "window" | "closed" = frontPassing ? "window" : "closed";
           // Uncovered startup charges can push the room below zero; none is free then.
           if (entry.capacity)
@@ -1376,7 +1210,7 @@ export class LoadLine {
       if (!this.granted.has(held.id) && !this.admittedAt.has(held.id))
         this.admittedAt.set(held.id, now);
     }
-    this.markFront(priorities);
+    this.front.mark(priorities);
     this.blocked = blocked;
     this.diskHeld = diskHeld;
     this.room = room;
@@ -1423,28 +1257,6 @@ export class LoadLine {
         why: "no claim collected its admission, so it reserves nothing and waits in its place for its wrapper's next verified claim",
       });
     }
-  }
-
-  /**
-   * A run that became first in line starts its passing window now, less any
-   * window time it used before a more urgent run put it back; a first run put
-   * back keeps the time it used until it is first again, starts or leaves.
-   */
-  private markFront(priorities = this.priorities()): void {
-    const order = this.ordered(priorities);
-    const waiting = new Set(order.map((held) => held.id));
-    for (const id of this.used.keys()) if (!waiting.has(id)) this.used.delete(id);
-    const first = order[0];
-    if (first?.id === this.front?.id) return;
-    const now = this.now();
-    if (this.front && waiting.has(this.front.id))
-      this.used.set(this.front.id, now - this.front.since);
-    if (!first) {
-      this.front = undefined;
-      return;
-    }
-    this.front = { id: first.id, since: now - (this.used.get(first.id) ?? 0) };
-    this.used.delete(first.id);
   }
 
   /** What each task's running runs hold (`taskHoldings`). */
@@ -1505,17 +1317,18 @@ export class LoadLine {
    * instead (`keepRestartPlaces`), waiting or running, unless it was already over (`Held.over`).
    * `moving` names waiting runs that leave for their task's move: the home keeps
    * their place until the move ends, so each ended record carries it (`place`).
+   * A null `ending` is no run of its task's: only the journal keeps it, never the task's Timeline.
    */
   private commit(
     next: Held[],
     why = "its process group ended",
     keep = true,
-    ending?: LoadEnding,
+    ending?: LoadEnding | null,
     moving?: ReadonlySet<string>,
   ): void {
     if (JSON.stringify(next) === JSON.stringify(this.held)) return;
     const now = this.now();
-    this.kept = this.kept.filter((place) => place.until > now);
+    this.places.expire(now);
     const restarted = this.held.filter(
       (held) =>
         keep &&
@@ -1526,7 +1339,7 @@ export class LoadLine {
         !next.some((row) => row.id === held.id),
     );
     // Saved before the holds, so a quit between the writes loses no place (`RestartPlaces.add`).
-    if (restarted.length) next = this.keepRestartPlaces(next, restarted);
+    if (restarted.length) next = this.places.keepRestartPlaces(next, restarted);
     // Persist before a caller can receive a grant. A failed write grants nothing.
     saveHolds(this.options.stateFile, next);
     const ended: LineEnded[] = [];
@@ -1553,20 +1366,7 @@ export class LoadLine {
       this.unclaimed.delete(held.id);
       const waiter = held.state === "waiting" && !restarted.includes(held);
       if (keep && waiter && !held.over && !this.cancelling.has(held.id)) {
-        const usedBefore = this.used.get(held.id);
-        const since =
-          this.front?.id === held.id
-            ? this.front.since
-            : usedBefore === undefined
-              ? undefined
-              : now - usedBefore;
-        this.kept.push({
-          taskId: held.taskId,
-          demand: held.demand,
-          ...(held.joined === undefined ? {} : { joined: held.joined }),
-          ...(since === undefined ? {} : { since }),
-          until: this.now() + KEPT_PLACE_MS,
-        });
+        this.places.keep(held, this.front.since(held.id, now));
       }
       // Whichever pass sees a cancelled run's group end first releases it, and
       // the cancel then finds nothing left to release: the reason stays the cancel.
@@ -1598,9 +1398,10 @@ export class LoadLine {
         ...(usedCpu ? { usedCpu } : {}),
         why: held.state === "waiting" ? `it left the line: ${reason}` : reason,
       });
+      if (ending === null) continue;
       const record = lineEndedOf(held, how, ran, peak, this.wallNow());
       if (moving?.has(held.id)) {
-        const used = this.windowUsed(held);
+        const used = this.front.windowUsed(held);
         record.place = used === undefined ? {} : { windowUsedMs: Math.round(used) };
       }
       ended.push(record);
@@ -1637,13 +1438,26 @@ export class LoadLine {
   }
 
   private journal(entry: Omit<LoadJournalEntry, "at"> | Omit<LineJournalEntry, "at">): void {
-    const file = this.options.journalFile ?? join(dirname(this.options.stateFile), JOURNAL_FILE);
-    appendJournal(file, { at: new Date(this.wallNow()).toISOString(), ...entry });
+    this.journalLog.add({ at: new Date(this.wallNow()).toISOString(), ...entry });
   }
 
   private track(held: Held): void {
     this.jobs()?.adopt(held.pid, held.started);
-    this.roots.set(held.id, processRoots.addGroup(held.pid, held.taskId, held.started));
+    const shown = shownTheTasks(held, this.options.owners);
+    this.roots.set(
+      held.id,
+      shown ? processRoots.addGroup(held.pid, held.taskId, held.started) : () => {},
+    );
+  }
+
+  /**
+   * Whether a run's group still exists. On a Mac and Linux asking is a signal, so a group not
+   * shown to be its task's is not asked: that hold leaves with the first process table that
+   * lists no living program in its group (`observe`). On Windows the question reads a job.
+   */
+  private groupLives(held: Held): boolean {
+    if (hostPlatform() !== "win32" && !shownTheTasks(held, this.options.owners)) return true;
+    return (this.options.groupExists ?? loadGroupExists)(held.pid);
   }
 
   private jobs(): LoadJobs | undefined {
@@ -1655,8 +1469,7 @@ export class LoadLine {
     const pass = () => {
       if (!this.recover()) return;
       try {
-        const exists = this.options.groupExists ?? loadGroupExists;
-        this.commit(this.held.filter((held) => exists(held.pid)));
+        this.commit(this.held.filter((held) => this.groupLives(held)));
         this.admit();
         if (!this.active && this.timer) {
           clearInterval(this.timer);

@@ -327,6 +327,8 @@ export type FollowupInput = {
   offer?: string;
   /** An older reader's word for `offer`, naming one of the built-in offers. */
   startAs?: "reproduce" | "plan";
+  /** Strings later work finds the follow-up by (docs/task-record.md, "A task's markers"). */
+  markers?: string[];
 };
 
 /**
@@ -590,7 +592,7 @@ export type CrewmateToolDelegate = {
    */
   onLintPanel?: (input: { id?: string }) => Promise<string>;
   onPlacePanel?: (input: { id?: string }) => Promise<PanelPlaceResult>;
-  onCapturePanel?: (input: { id: string }) => Promise<PanelCaptureResult>;
+  onCapturePanel?: (input: { id: string }, signal?: AbortSignal) => Promise<PanelCaptureResult>;
   /**
    * The pair where the project lives (git integration PR 1.2), handed to a
    * crewmate whose task ships a change: offer the branch as a proposed

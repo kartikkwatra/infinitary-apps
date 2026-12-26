@@ -224,10 +224,11 @@ function runNode(
 }
 
 /**
- * The list step's scripts (docs/outside-intake.md, "The list"), with every module they import:
- * the seat's copy holds only these files, so a script whose import is missing here cannot start.
+ * The scripts the list seat's shell may run (docs/outside-intake.md, "The list"). seedListFiles
+ * copies these and every other module they import: a script whose import is missing there cannot
+ * start.
  */
-export const LIST_SCRIPTS = ["owed-items.mjs", "in-flight.mjs", "outside.mjs", "rule-text.mjs"] as const;
+export const LIST_SCRIPTS = ["owed-items.mjs", "in-flight.mjs", "outside.mjs", "rule-text.mjs", "sending.mjs", "draft-check.mjs"] as const;
 
 /**
  * Commits the list step's scripts and the page under test on the project's main, and links the
@@ -236,7 +237,13 @@ export const LIST_SCRIPTS = ["owed-items.mjs", "in-flight.mjs", "outside.mjs", "
 export async function seedListFiles(folder: string, page: string): Promise<void> {
   const files: Record<string, string> = {
     ...Object.fromEntries(
-      LIST_SCRIPTS.map((name) => [`scripts/intake/${name}`, readFileSync(new URL(`scripts/intake/${name}`, REPO_ROOT), "utf8")]),
+      [
+        ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
+        "scripts/intake/shadow/newest-artifact.mjs",
+        "scripts/intake/shadow/github.mjs",
+        "scripts/triage-mark.mjs",
+        "scripts/intake-labels.mjs",
+      ].map((path) => [path, readFileSync(new URL(path, REPO_ROOT), "utf8")]),
     ),
     "docs/outside-intake.md": page,
   };

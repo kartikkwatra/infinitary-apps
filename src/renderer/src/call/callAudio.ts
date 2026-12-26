@@ -1,3 +1,4 @@
+import { CALL_TURNS_KEPT } from "@shared/callShare";
 import {
   CALL_AUDIO_IN_RATE,
   CALL_AUDIO_OUT_RATE,
@@ -6,6 +7,7 @@ import {
 } from "@shared/liveVoice";
 import { loudness } from "../voice/callLevels";
 import captureWorkletUrl from "../voice/captureWorklet.js?url";
+import type { Played } from "./callTurns";
 
 /**
  * A call's audio in the window (docs/live-voice.md, "Audio"). The
@@ -212,6 +214,11 @@ export class CallPlayback {
   private samples = new Float32Array(0);
   private next = 0;
   private readonly playing = new Set<AudioBufferSourceNode>();
+  /** The newest replies: where each piece starts in the context's time, how long it is, and when a cut stopped it. */
+  private readonly replies = new Map<
+    string,
+    { pieces: { at: number; seconds: number }[]; cutAt?: number }
+  >();
 
   /**
    * Opens the speakers' side of the call and starts the hum, and answers
@@ -270,7 +277,8 @@ export class CallPlayback {
     return loudness(this.samples);
   }
 
-  play(pcm: string): void {
+  /** Plays a piece of speech; `reply` names the reply it belongs to, whose words follow its sound. */
+  play(pcm: string, reply?: string): void {
     const samples = base64Pcm16(pcm);
     if (samples.length === 0) return;
     const { ctx, through } = this.output();
@@ -282,8 +290,34 @@ export class CallPlayback {
     const at = Math.max(ctx.currentTime, this.next);
     source.start(at);
     this.next = at + buffer.duration;
+    if (reply !== undefined) {
+      const held = this.replies.get(reply) ?? { pieces: [] };
+      held.pieces.push({ at, seconds: buffer.duration });
+      this.replies.set(reply, held);
+      for (const old of [...this.replies.keys()].slice(0, -CALL_TURNS_KEPT))
+        this.replies.delete(old);
+    }
     this.playing.add(source);
     source.onended = () => this.playing.delete(source);
+  }
+
+  /** How much of `reply` was heard and how much of its sound came, in seconds; undefined before any came. */
+  played(reply: string): Played | undefined {
+    const held = this.replies.get(reply);
+    if (!held || !this.ctx) return undefined;
+    const now = Math.min(this.now(this.ctx), held.cutAt ?? Number.POSITIVE_INFINITY);
+    let seconds = 0;
+    let queued = 0;
+    for (const piece of held.pieces) {
+      seconds += Math.min(piece.seconds, Math.max(0, now - piece.at));
+      queued += piece.seconds;
+    }
+    return { seconds, queued };
+  }
+
+  /** The moment of the context's time that the person hears now, which the device plays a little late. */
+  private now(ctx: AudioContext): number {
+    return ctx.currentTime - (ctx.outputLatency || 0);
   }
 
   /** Whether speech is still queued to play. */
@@ -292,6 +326,7 @@ export class CallPlayback {
   }
 
   cut(): void {
+    if (this.ctx) for (const held of this.replies.values()) held.cutAt ??= this.now(this.ctx);
     for (const source of this.playing) source.stop();
     this.playing.clear();
     this.next = 0;

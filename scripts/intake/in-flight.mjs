@@ -1,7 +1,8 @@
 /**
- * Which outside items are already in flight (docs/outside-intake.md, "The list"), from the task
- * record answers the list step saved with `infinitary-task-axi tasks ... > file`. It never prints
- * a goal: a follow-up's goal can quote a stranger.
+ * What the task record says of outside items (docs/outside-intake.md, "The list"): which are
+ * already in flight, which got news from a finished step, and which wait on work of their own; from
+ * the answers the list step saved with `infinitary-task-axi tasks ... > file`. It never prints a
+ * goal: a follow-up's goal can quote a stranger.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,8 +24,13 @@ export const IN_FLIGHT_TITLES = [
 
 /** `--status live`, since an idle task, such as a picks task waiting on its card, is not `open`. */
 const LIST_READ = (title) => `infinitary-task-axi tasks --status live --text "${title}" --limit 100`;
+/** Every issue's waiting task names this section of the method in its goal, as the thank-yous rule relies on. */
+const WAITING_READ = 'infinitary-task-axi tasks --status live --side-effect true --text "When the work ends" --limit 100';
+/** A step on an outside item opens its goal so ("The outside request first"). */
+const NEWS_READ = (since) => `infinitary-task-axi tasks --status closed --text "Outside request (#" --since ${since} --limit 100`;
+const NEWS_GOAL = /^Outside request \(#(\d+)\)/;
 const CLOSED = new Set(["done", "dropped"]);
-const ANSWER_FILE = /^(?:tasks-(?:drafts|asks|picks|send)-\d+|goal-[A-Z][A-Z0-9]*-\d+)$/;
+const ANSWER_FILE = /^(?:tasks-(?:drafts|asks|picks|send|waiting|news)-\d+|goal-[A-Z][A-Z0-9]*-\d+)$/;
 
 /** One saved `infinitary-task-axi tasks` answer, decoded; an unreadable or refused one throws. */
 export function parseTaskAnswer(text, file = "answer") {
@@ -79,29 +85,50 @@ export function itemsLine(goal) {
  * The items in flight from the saved answers, keyed by file name: `tasks-<kind>-<page>` list reads
  * and `goal-<KEY>` goal reads. `reads` names each read still to save, in order; `handCheck` each
  * live task whose goal holds no `Items:` line and names no follow-up that holds one.
+ *
+ * Given `newsSince`, an ISO time, `news` holds each item a step on it closed since then, with when;
+ * a step that merged is left out, since the item hears of it when a release holds the work ("When
+ * the work ends"). Given `waitingTasks`, `waiting` holds each item a live waiting task names in its
+ * title, and `unnamed` the keys of those whose title names none.
  */
-export function inFlightFrom(answers) {
+export function inFlightFrom(answers, { newsSince = null, waitingTasks = false } = {}) {
   const reads = [];
-  const live = new Map();
-  for (const { title, file, takes } of IN_FLIGHT_TITLES) {
-    let command = LIST_READ(title);
+  /** Every saved row of one list read; its first page still to save is asked for. */
+  const rowsFrom = (file, first) => {
+    const rows = [];
+    let command = first;
     for (let page = 1; ; page++) {
       const name = `${file}-${page}`;
       if (!(name in answers)) {
         reads.push({ file: name, command });
-        break;
+        return rows;
       }
       const answer = answers[name];
-      for (const row of rowsOf(answer, name)) {
-        const kind = IN_FLIGHT_TITLES.find((entry) => String(row.title).startsWith(entry.title));
-        if (!kind || CLOSED.has(row.status) || live.has(row.key)) continue;
-        live.set(row.key, { key: row.key, title: row.title, takes: kind.takes });
-      }
-      if (!answer.next) break;
+      rows.push(...rowsOf(answer, name));
+      if (!answer.next) return rows;
       if (!/^[A-Za-z0-9_=-]+$/.test(String(answer.next))) throw new Error(`${name} holds a next page this script cannot name`);
       command = `infinitary-task-axi tasks --next ${answer.next} --limit 100`;
     }
+  };
+  const live = new Map();
+  for (const { title, file } of IN_FLIGHT_TITLES) {
+    for (const row of rowsFrom(file, LIST_READ(title))) {
+      const kind = IN_FLIGHT_TITLES.find((entry) => String(row.title).startsWith(entry.title));
+      if (!kind || CLOSED.has(row.status) || live.has(row.key)) continue;
+      live.set(row.key, { key: row.key, title: row.title, takes: kind.takes });
+    }
   }
+  const waiting = new Set();
+  const unnamed = [];
+  if (waitingTasks) {
+    for (const row of rowsFrom("tasks-waiting", WAITING_READ)) {
+      if (CLOSED.has(row.status)) continue;
+      const numbers = [...String(row.title).matchAll(/#(\d+)\b/g)].map((m) => Number(m[1]));
+      if (numbers.length) for (const n of numbers) waiting.add(n);
+      else unnamed.push(row.key);
+    }
+  }
+  const finished = newsSince === null ? [] : rowsFrom("tasks-news", NEWS_READ(newsSince)).filter((row) => row.closed_reason !== "merged");
 
   const goal = (key) => {
     const name = `goal-${key}`;
@@ -138,8 +165,13 @@ export function inFlightFrom(answers) {
     if (!named) handCheck.push({ key: task.key, title: task.title });
     tasks.push({ key: task.key, title: task.title, items: [...new Set(items)].sort((a, b) => a - b), from });
   }
+  const news = [];
+  for (const row of finished) {
+    const number = Number(goal(row.key)?.match(NEWS_GOAL)?.[1]);
+    if (Number.isInteger(number)) news.push({ number, at: row.updated_at ?? newsSince });
+  }
   const items = [...new Set(tasks.flatMap((task) => task.items))].sort((a, b) => a - b);
-  return { items, tasks, handCheck, reads };
+  return { items, tasks, handCheck, news, waiting: [...waiting].sort((a, b) => a - b), unnamed, reads };
 }
 
 /** Every saved task record answer in `dir`, decoded, by file name. */

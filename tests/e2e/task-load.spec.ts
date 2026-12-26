@@ -2,8 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { HERE } from "../../src/shared/deviceNames";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { loadRunWords } from "../../src/shared/load";
-import { TASK_USE_UNAVAILABLE } from "../../src/shared/resources";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
@@ -89,7 +89,7 @@ test("a declared run waits visibly, starts after readings recover, and releases 
     const row = recordCard(page).locator("[data-task-load]");
     await expect(row).toHaveText(loadRunWords(waiting, HERE.this));
     await expect(recordCard(page).locator("[data-task-resource-use]")).toHaveText(
-      TASK_USE_UNAVAILABLE,
+      m.uiTaskResourceUseUnavailable(),
     );
     await app.app.evaluate(() => {
       const original = (

@@ -25,10 +25,14 @@ import { type HeldContext, readContext } from "../helpers/contextReader";
 import type { ScriptedCall } from "../helpers/scriptedCalls";
 
 export type ProviderContext = {
-  directions?: string;
+  directions?: string | { note: string; rows?: Array<Record<string, unknown>> };
   repos: Array<{ name: string; repo_id: string; lives?: string }>;
   /** Started work: running, idle, paused or held. */
   crew: Array<{ task_id: string; title: string; status: string; model?: string }>;
+  /** After a fold, a project's `delivery` here says its row stands in for the one in repos. */
+  project_scopes?: { projects: Array<{ repo_id: string; name: string; delivery?: string }> };
+  /** After a fold, the quiet rows of crew, one line each. */
+  crew_lines?: Array<{ key: string; title: string; waits_on: string }>;
   /** Unstarted work is a count per project; the tasks query reads it. */
   backlog?: Array<{ project: string; unstarted: number; on_request?: number }>;
   project_filter?: string;
@@ -649,12 +653,22 @@ export function toolCallCount(body: string, name: string): number {
   );
 }
 
-function contextCrew(body: string) {
-  return latestContext(body)?.crew ?? [];
+/** The crew a context holds: whole rows, and after a fold the quiet ones' lines, whose key every task tool takes. */
+function contextCrew(body: string): { task_id: string; title: string }[] {
+  const context = latestContext(body);
+  return [
+    ...(context?.crew ?? []),
+    ...(context?.crew_lines ?? []).map((line) => ({ task_id: line.key, title: line.title })),
+  ];
 }
 
 export function contextRepos(body: string): Array<[name: string, id: string]> {
-  return (latestContext(body)?.repos ?? []).map((repo) => [repo.name, repo.repo_id]);
+  const context = latestContext(body);
+  const whole = context?.repos ?? [];
+  const named = (context?.project_scopes?.projects ?? []).filter(
+    (repo) => repo.delivery !== undefined && !whole.some((row) => row.repo_id === repo.repo_id),
+  );
+  return [...whole, ...named].map((repo) => [repo.name, repo.repo_id]);
 }
 
 /** A started task's id off the context's crew, by a phrase its title holds. */

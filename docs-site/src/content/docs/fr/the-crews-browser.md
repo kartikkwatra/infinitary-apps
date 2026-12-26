@@ -24,9 +24,9 @@ Google refuse la connexion dans un navigateur intégré à une app : une connexi
 Sur un ordinateur géré par votre organisation, son administrateur peut imposer Chrome ou Edge : chaque navigateur démarre alors avec un profil neuf, sous la stratégie de navigateur de l’organisation, et si aucun n’est utilisable, le navigateur ne s’ouvre pas, et l’équipier et l’onglet Navigateur disent pourquoi.
 Sa fenêtre reste réduite, et les images que l’équipier prend de la page ne l’amènent jamais sur votre écran.
 Elle peut apparaître un instant quand un site ouvre une deuxième page, et sous Linux aussi quand le navigateur s’ouvre.
-Rien de ce que demande une page ne s’ouvre dans votre propre navigateur ni dans une autre app.
-Une connexion qui tente d’ouvrir une app de votre ordinateur, comme un authentificateur, est refusée elle aussi.
-Quand vous avez le contrôle, la ligne sous la barre d’adresse le dit : connectez-vous autrement, par exemple avec un code.
+Rien de ce que demande une page ne s’ouvre de lui-même dans votre propre navigateur ni dans une autre app.
+Une connexion qui tente d’atteindre une app de votre ordinateur, comme un authentificateur, est refusée pendant que l’équipier pilote.
+Quand vous avez le contrôle, la ligne au-dessus de la page vous le demande d’abord, ou dit que la page a tenté d’ouvrir une autre app.
 
 Le navigateur d’un équipier peut ouvrir :
 
@@ -89,12 +89,17 @@ Pendant que vous avez le contrôle :
 - vous pouvez saisir ou coller une adresse web dans le champ d’adresse, où un clic ou ⌥⌘L (Ctrl+Alt+L sous Linux et Windows) vous place, puis appuyer sur Entrée pour l’ouvrir ; rien n’enregistre ce que vous y saisissez, si bien qu’un lien de connexion reçu par e-mail n’a jamais à passer par une carte ;
 - un site web qui ne répond pas en https, ou un lien qui mène à du http simple, propose **Ouvrir en http** dans la ligne sous le champ d’adresse ; votre clic ouvre ce site en http jusqu’à ce que vous rendiez le contrôle, le champ indique **Non sécurisé** tant que vous y êtes, et l’équipier n’ouvre toujours les sites web qu’en https ;
 - une page qui demande votre caméra, votre micro, votre presse-papiers ou vos notifications vous le demande sur une ligne au-dessus de la page, avec **Autoriser une fois** et **Pas maintenant**, et Rendre le contrôle reprend ce que vous avez autorisé ;
+- une connexion qui tente d’atteindre une app de cet ordinateur, comme un authentificateur, vous le demande sur la même ligne, avec **Autoriser une fois** et **Pas maintenant** : pour une app qui écoute sur un port, recommencez la connexion après l’avoir autorisée, et pour le lien propre à un authentificateur, comme celui d’Okta Verify ou de Microsoft Authenticator, Autoriser une fois ouvre l’app sur cet ordinateur, où elle peut vous demander de confirmer ; un lien qui exécute une commande, fait une recherche dans l’ordinateur ou ouvre un partage réseau, et tout lien d’app sur un ordinateur qui exécute le travail d’un autre, ne reçoit qu’une ligne disant que la page a tenté d’ouvrir une autre app ; Rendre le contrôle reprend le port autorisé ;
 - une page qui demande un fichier ouvre pour vous le sélecteur de fichiers d’Infinitary.
   Pour une page sur l’ordinateur de votre second, choisissez le fichier sur l’ordinateur que vous utilisez.
 
 Une fois le contrôle rendu, l’équipier jette un œil neuf sur la page.
 Il ne lit pas ce que vous avez tapé dans les champs de la page : ils apparaissent remplis, avec leurs mots masqués.
-Il ne prend une image de la page qu’avec une raison qu’il donne, qui va dans l’Activité de la tâche, et jamais d’une page qui contient ce que vous avez tapé.
+Il ne prend une image de la page qu’avec une raison qu’il donne, qui va dans l’Activité de la tâche, et jamais d’une page qui contient ce que vous avez tapé ou qui affiche une clé, comme une nouvelle clé d’API ou des codes de récupération.
+
+Si la page affiche une nouvelle clé ou un nouveau code, cochez **Masquer cette page à l’équipier** dans la ligne sous l’adresse avant d’appuyer sur **Rendre le contrôle**.
+L’équipier ne lit alors rien de cette page tant qu’il ne l’a pas rechargée, même s’il ouvre une autre page puis y revient.
+La case est décochée chaque fois que vous prenez le contrôle.
 
 ## Désigner un endroit de la page {#point-at-a-place-on-the-page}
 
@@ -193,6 +198,8 @@ Son bouton nomme votre part, comme « Ouvrir le navigateur et payer », à cô
 ## Fichiers et téléchargements {#files-and-downloads}
 
 Un fichier qu’une page télécharge, y compris un fichier que vous téléchargez pendant que vous avez le contrôle, est enregistré avec les éléments de la tâche, et l’Activité de la tâche note chacun.
+Si un tel fichier contient une clé, comme une clé que vous venez de créer pendant que vous aviez le contrôle, l’équipier reçoit une copie où la clé est masquée et place le fichier entier sur une carte pour que vous l’enregistriez.
+Cela concerne les fichiers texte, comme un tableau de clés ou un fichier de réglages, et les fichiers qui ne contiennent que des clés ; Infinitary ne regarde pas à l’intérieur d’un PDF, d’une archive ou d’une image.
 Quand une page demande un fichier, l’équipier ne peut lui donner qu’un fichier de la copie de travail de la tâche.
 Un fichier qu’il n’a pas est à vous de le donner : il vous le demande sur une carte qui vous confie le navigateur.
 

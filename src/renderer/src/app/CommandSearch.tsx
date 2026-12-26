@@ -116,7 +116,7 @@ function SearchPanel({
   const typed = query.trim() !== "";
   const includeCards = only === "cards" || (only === null && typed);
   const includeSettings = only === "settings" || (only === null && typed);
-  const { projectNames } = useProjectFocus();
+  const { projectNames, severalProjects } = useProjectFocus();
   const groupingShown = useCrewGroupingShown();
   useEffect(() => (open && includeCards ? taskKeyIndex.hold() : undefined), [open, includeCards]);
   useSyncExternalStore(taskKeyIndex.subscribe, taskKeyIndex.version, taskKeyIndex.version);
@@ -173,6 +173,7 @@ function SearchPanel({
         tmux: saved.preset === "tmux",
         grouping: groupingShown,
         presence: presenceWatched,
+        severalProjects,
         sectionLabel: (id) => {
           const section = pluginHost.settingsSections.get(id);
           // A section behind a gate (Secrets, Devices) is known only once read; none holds a listed row.

@@ -83,6 +83,10 @@ export class CrewStops {
     this.core.facts.revokeSends(id);
     const behind = this.core.starts.startingBehind(id);
     if (behind && !this.core.tasks.get(taskId)) await behind.catch(() => undefined);
+    // The close door: a cancel asked while a move holds the task's stay waits
+    // for the move to land or stay, then reaches the crewmate where it runs.
+    if (mode === "cancel" && this.core.options.tasks.stays.door(id, "close").kind === "wait")
+      await this.core.options.tasks.stays.enter(id, "close");
     const task = this.core.tasks.get(taskId);
     // A stop or a cancel reaches the crewmate: its spark flies first.
     this.core.steer.announceReach(taskId);
@@ -100,17 +104,26 @@ export class CrewStops {
           note("cancelled-record");
           // A crewmate never cancels: its one interrupt is a review's stop.
           const actor = source.actor === "crewmate" ? "host" : source.actor;
-          this.core.settling.closing.closeRecord(record.id, "cancelled", undefined, actor);
-          this.core.options.broadcastEvent({
-            type: "task_finished",
-            taskId,
-            status: "cancelled",
-            title: record.title,
-          });
-          this.core.facts.broadcastCrewCounts();
-          // As `finish` does: the record may be what a queued row, or an
-          // active task's wait (FI3-250), is waiting on.
-          void this.core.watch.sweepGates(this.core.now());
+          const closed = () => {
+            this.core.options.broadcastEvent({
+              type: "task_finished",
+              taskId,
+              status: "cancelled",
+              title: record.title,
+            });
+            this.core.facts.broadcastCrewCounts();
+            // As `finish` does: the record may be what a queued row, or an
+            // active task's wait (FI3-250), is waiting on.
+            void this.core.watch.sweepGates(this.core.now());
+          };
+          this.core.settling.closing.closeRecord(
+            record.id,
+            "cancelled",
+            undefined,
+            actor,
+            undefined,
+            closed,
+          );
         } else {
           note("no-turn");
         }
@@ -197,8 +210,8 @@ export class CrewStops {
       this.core.settling.approvals.revokeMergeAuthorization(
         taskId,
         source.actor === "captain"
-          ? "the captain interrupted the crewmate"
-          : "the first mate interrupted the crewmate",
+          ? saidPart("recordNoteMergeWhyCaptainInterrupted")
+          : saidPart("recordNoteMergeWhyFirstMateInterrupted"),
       );
     try {
       this.core.options.tasks.turns.recordInterrupt(taskId, {
@@ -275,10 +288,21 @@ export class CrewStops {
       // a sign-in or an allowance from its words (a client exit is a session
       // failure, docs/quota.md "Typed cut-offs").
       const typed = task.session?.controlProfile.failureSignals === "typed" ? {} : undefined;
-      this.core.settling.closing.closeRecord(task.id, status, error, "host", typed);
+      this.core.settling.closing.closeRecord(task.id, status, error, "host", typed, () =>
+        this.tellFinished(task, status, error),
+      );
     } else {
       this.core.options.inbox.purgeTask(task.id);
+      this.tellFinished(task, status, error);
     }
+  }
+
+  /** What follows a crewmate's cancelled or failed end, once its record is closed (`finish`). */
+  private tellFinished(
+    task: TaskRuntime,
+    status: "cancelled" | "failed",
+    error: string | undefined,
+  ): void {
     if (status === "failed") {
       // After the purge and straight to the Firstmate: the task is closed,
       // so a triage wake would be set aside unread (WI-2), and a terminal

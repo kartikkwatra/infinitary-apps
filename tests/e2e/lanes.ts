@@ -124,7 +124,6 @@ export const APPLICATION_SUITES = [
   "login-search-path.spec.ts",
   "model-lists.spec.ts",
   "model-reasoning.spec.ts",
-  "observe-accounting.spec.ts",
   "observe-gate.spec.ts",
   "panel-cards.spec.ts",
   "panel-fractional-height.spec.ts",

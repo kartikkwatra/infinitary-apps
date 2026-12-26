@@ -385,6 +385,10 @@ Quando mais de um lugar define uma chave, o valor mais rígido vence: uma parte 
 Um lugar que define uma chave como `false` nunca reativa o que outro lugar desativou, então a única forma de suspender um ajuste é excluí-lo de todos os lugares que o definem.
 Para `allowedApprovalModes`, um modo continua permitido só quando todo lugar que define a chave o lista, `autoReview` soma as regras de todos os lugares, e `hooks` soma os hooks de todos os lugares.
 
+Em um Mac, uma chave que um perfil para o computador todo e um perfil para uma conta definem ao mesmo tempo é a única exceção.
+O macOS mantém só o valor do computador para essa conta, mesmo que seja menos rígido, e não soma nenhuma lista, então o Infinitary nunca vê o valor da conta.
+Coloque o valor mais rígido no perfil do computador; uma chave que só o perfil da conta define continua valendo para essa conta.
+
 Um lugar que contém uma política mas não pode ser lido por inteiro, como um arquivo que não é JSON válido ou um valor do tipo errado, conta como desativando todas as partes e permite só **Perguntar antes**.
 Os Ajustes o mostram, para você ver qual lugar corrigir.
 
@@ -451,8 +455,11 @@ Quando um perfil ou uma chave do registro já lido uma vez não responde em 10 s
 - Com o acesso remoto desativado, Ajustes → **Dispositivos** diz que sua organização o desativou e não oferece nenhuma forma de parear.
   Os dispositivos pareados continuam listados e se conectam de novo quando a política é suspensa, sem parear outra vez.
   O iPhone ou iPad da pessoa mostra o computador gerenciado como fora de alcance.
+  A primeira abertura oferece só **Este computador** como lugar onde o imediato mora, com a linha da sua organização abaixo (veja [Primeira abertura](/pt-br/first-launch/#on-a-computer-your-organization-manages)).
 - Com só alguns tipos de conexão remota permitidos, Ajustes → **Dispositivos** mostra os tipos que sua organização permite e oferece adicionar só esses.
   O interruptor **Pode controlar seu imediato** ou **Pode aceitar trabalho** de um computador pareado aparece desativado quando o tipo dele fica de fora, com sua organização como motivo.
+  A primeira abertura oferece só as escolhas que esses tipos deixam abertas: **Este computador** sempre, e **Outro computador** e **Um que já está rodando** só quando `computer-windows` é permitido.
+  A linha sobre mudar o imediato depois só aparece quando `work-computers` é permitido.
 - Com o Diagnóstico desativado, a linha dele em Ajustes → **Geral** mostra **Desativado**, com o lugar que o define, no lugar do interruptor.
 - Com os relatórios de uso desativados, a linha deles em Ajustes → **Inteligência** mostra **Desativado** do mesmo jeito, e oferece só **Remover** para uma conexão já salva.
 - Com uma permissão exigida, a linha dela nomeia a regra, e cada permissão em vigor aparece listada com **Encerrar todas as permissões** ao lado.

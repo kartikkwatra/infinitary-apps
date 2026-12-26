@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} n’envoie pas ses modifications par lots, donc rien n’a été fait.",
+  "batchesControlStartCut": "L’hébergeur du projet a mis trop de temps à répondre, donc aucun lot n’a démarré. Les modifications gardent leur place dans la file.",
   "batchesControlStartEmpty": "{project} n’a aucune modification en attente qui puisse entrer dans un lot maintenant, donc aucun lot n’a démarré.",
+  "batchesControlStartNone": "Aucune des modifications en attente n’a pu entrer dans un lot, donc aucun lot n’a démarré. La tâche de chaque modification dit pourquoi.",
   "batchesControlStartOpen": "{project} a déjà {label} ouvert, donc aucun nouveau lot n’a démarré. Le suivant démarre une fois celui-ci terminé.",
   "batchesControlStartOpenPaused": "{project} a déjà {label} ouvert, donc aucun nouveau lot n’a démarré. Les nouveaux lots sont en pause : le suivant attend que vous le démarriez ou que vous les repreniez.",
   "batchesControlStopEnded": "Ce lot n’est plus ouvert à cette version, donc rien n’a été arrêté. Le panneau Lots le montre tel qu’il est maintenant.",
@@ -206,7 +208,11 @@
   "batchesPanelRerunPassed": "relance réussie",
   "batchesPanelResume": "Reprendre",
   "batchesPanelReviewFix": "Examiner le correctif",
+  "batchesPanelStartFailed": "« Démarrer maintenant » n’a pas abouti à {time}. {reason}",
   "batchesPanelStartNow": "Démarrer maintenant",
+  "batchesPanelStarting": "démarrage",
+  "batchesPanelStartingHeading": "Un nouveau lot démarre",
+  "batchesPanelStartingLine": "Le prochain lot démarre, demandé à {time}.",
   "batchesPanelStateChecking": "En vérification depuis {time}",
   "batchesPanelStateCombining": "Nouveau regroupement des modifications sur la branche principale la plus récente",
   "batchesPanelStateMergeFailing": {

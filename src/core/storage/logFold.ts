@@ -15,6 +15,24 @@ export const LOG_LIMIT_FRAMES = 16_000;
 /** Folds in a row at most that writes overtook, so writes that never pause leave the thread to its other work. */
 export const FOLDS_IN_A_ROW = 6;
 
+/**
+ * Has this writer cut the log's file back to `LOG_FOLD_FRAMES` pages, 4 MB at
+ * SQLite's usual page, when it starts over a longer log. SQLite otherwise
+ * keeps the file at the longest the log ever was, through a crash and a
+ * restart too.
+ *
+ * A limit, not a truncating checkpoint: SQLite cuts only what follows the
+ * first commit of the new log, whose every older frame is already in the
+ * database's file, so the cut waits for no reader and for no fold. A
+ * truncating checkpoint holds writers off while it folds and waits for every
+ * reader, and it empties the log at a moment of its own, which `StandbyLogs`
+ * must take for frames lost unread and answer with a new full copy.
+ */
+export function limitLogFile(db: AppDatabase): void {
+  const pageSize = Number(db.pragma("page_size", { simple: true }));
+  db.pragma(`journal_size_limit = ${LOG_FOLD_FRAMES * pageSize}`);
+}
+
 export type LogFoldOptions = {
   /** The clock the looks run on; the app passes the rest clock's. */
   repeat?: Repeat;

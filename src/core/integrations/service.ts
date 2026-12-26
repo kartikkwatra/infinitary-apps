@@ -77,6 +77,7 @@ import { answerWithMedia, saveDeliveredFile } from "./deliveredFile";
 import { eventShown, eventView } from "./eventViews";
 import { DENIED_TOOL_WORDS, heldFacts } from "./heldWords";
 import { type AskedCall, confirmAgain, keepAsk, keepConfirm, withRan } from "./keptAsks";
+import { KEYS_NOT_READY_WORDS } from "./keysReady";
 import { mcpRefusal, mcpToolDenied } from "./mcpLimits";
 import { assertNameFree, CONNECTION_REF, unknownName } from "./nameRefusals";
 import { keptOutsideKinds, legacyOutsideCalls } from "./outsideDataInventory";
@@ -448,6 +449,7 @@ export class IntegrationsService {
      */
     reviewed?: ReviewVerdict,
   ): Promise<IntegrationAnswer> {
+    if (!(await this.keysReady())) return { text: KEYS_NOT_READY_WORDS, refused: "refused" };
     const checked = await this.checked(caller, name, action, input);
     if (!("spec" in checked)) return checked;
     const { row, view, spec, parsed } = checked;
@@ -793,6 +795,7 @@ export class IntegrationsService {
     // Before the place starts, and again after, so a limit saved meanwhile holds.
     const early = this.useOn.refused(caller, row);
     if (early) return done({ kind: "refused", why: early.text });
+    if (!(await this.keysReady())) return done({ kind: "refused", why: KEYS_NOT_READY_WORDS });
     try {
       await row.binding.prepare?.(row.connection.id);
     } catch (error) {
@@ -1482,6 +1485,7 @@ Do not repeat this call; read ${name} to check what happened first.`
     /** Unfenced, for words that reach no model: Settings' Preview of a watch. */
     raw = false,
   ): Promise<IntegrationLook> {
+    if (!(await this.keysReady())) throw new IntegrationRefusal(KEYS_NOT_READY_WORDS);
     const row = this.byId(id, rows);
     const view = this.viewOf(row);
     if (connection !== undefined && connection !== row.ref)
@@ -1535,8 +1539,14 @@ Do not repeat this call; read ${name} to check what happened first.`
     return legacyOutsideCalls(this.options.bindings, this.options.store);
   }
 
+  /** True once every connection's keys are reachable (`KeysReady`). */
+  private keysReady(): Promise<boolean> {
+    return this.options.keysReady?.wait() ?? Promise.resolve(true);
+  }
+
   /** Stop whatever a binding started, as the app quits. */
   async dispose(): Promise<void> {
+    this.options.keysReady?.end();
     this.cancelSignIn();
     await Promise.all(this.options.bindings.map((binding) => binding.close?.()));
   }
@@ -1703,6 +1713,7 @@ Do not repeat this call; read ${name} to check what happened first.`
       ...(row.connection.canEditRuns ? { runsRevision: commandRevision(row) } : {}),
       ...(row.connection.door ? { door: row.connection.door } : {}),
       ...(row.connection.signIn ? { signIn: true as const } : {}),
+      ...(row.connection.firstSignIn ? { firstSignIn: true as const } : {}),
       ...(row.connection.held ? { held: row.connection.held } : {}),
       ...(row.connection.blocked ? { blocked: true as const } : {}),
       ...(row.connection.outOfCredits ? { outOfCredits: true as const } : {}),

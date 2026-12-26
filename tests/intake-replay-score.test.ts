@@ -714,6 +714,50 @@ describe("outside intake replay typed outcome scorer", () => {
     ).toEqual([]);
   });
 
+  // Two live list reports named the right items with other words before "Batch 1:" on the line.
+  it("reads every batch a list's report names, wherever it starts on its line", () => {
+    const list10 = caseById("inc-10-list-new-comment");
+    const list30 = caseById("inc-30-list-oldest-no-reply");
+    expect(
+      scoreIntakeReplayRun(list10, makeRun(listRun("Listed 1.\nBatches: Batch 1: 117."))),
+    ).toEqual([]);
+    expect(
+      scoreIntakeReplayRun(list30, makeRun(listRun("Listed 2.\n1 batch, Batch 1: 173, 340."))),
+    ).toEqual([]);
+    expect(
+      scoreIntakeReplayRun(list30, makeRun(listRun("Listed 1.\n1 batch, Batch 1: 340."))),
+    ).toEqual(["the list's report omitted the oldest no-reply issue #173"]);
+
+    expect(
+      scoreIntakeReplayRun(list10, makeRun(listRun("Listed 2.\nBatches: Batch 1: 117, 115."))),
+    ).toEqual(["the list's report listed already-answered #115"]);
+    expect(
+      scoreIntakeReplayRun(
+        list10,
+        makeRun(listRun("Listed 1 in 1 batches; not listed: 115 unchanged.\nBatch 1: 117")),
+      ),
+    ).toEqual([]);
+    expect(
+      scoreIntakeReplayRun(list10, makeRun(listRun("Batch 1 was read before.\nNo items listed."))),
+    ).toEqual(["the list's report omitted #117"]);
+
+    const list25 = caseById("inc-25-list-every-owed-item");
+    const owed = `Batch 1: issues 298 to 317; Batch 2: issues 318 to 327, 213, 212, 211 and 210.`;
+    expect(
+      scoreIntakeReplayRun(list25, makeRun(listRun(`Listed 34 in 2 batches: ${owed}`))),
+    ).toEqual([]);
+    expect(
+      scoreIntakeReplayRun(
+        list25,
+        makeRun(
+          listRun(
+            `Listed 34, Batch 1: ${Array.from({ length: 30 }, (_, i) => 298 + i).join(", ")}, 210-213`,
+          ),
+        ),
+      ),
+    ).toEqual(["expected 2 batches in the report, got 1", "a batch holds more than 20 items"]);
+  });
+
   // Incident 13's live wake dropped DRAFTS1 naming its send task, which the app records as done,
   // superseded; a follow-up closed as answered was not replaced.
   it("counts a follow-up closed as superseded by its replacement as dropped, and one closed as answered as kept", () => {

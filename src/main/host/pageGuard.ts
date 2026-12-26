@@ -16,7 +16,8 @@ import { BROWSER_SCHEMES } from "@core/browser/destinations";
  * A document's own move to an address only another app could open - a
  * link, a script's move, a refresh tag, a form sent there or a frame a
  * script points there - is cancelled before the browser hands it on, and
- * told to the host (docs/task-browser.md, "Where a page may go"). A form is
+ * told to the host with the document's own origin as the move's maker
+ * (docs/task-browser.md, "Where a page may go"). A form is
  * stopped as it is sent, since Chrome acts on a form's move before the
  * page's navigate event.
  * The clipboard is written only while the captain holds the browser
@@ -356,7 +357,8 @@ export function pickerGuard(binding: string, answerName: string, hostKey: string
       return loads.test(href) ? "" : href;
     } catch { return ""; }
   };
-  const refuseApp = (where, href) => say("app " + where + " " + href);
+  const origin = location.origin;
+  const refuseApp = (where, href) => say("app " + where + " " + origin + " " + href);
   const place = window.top === window ? "top" : "frame";
   if (globalThis.navigation) {
     navigation.addEventListener("navigate", (event) => {

@@ -17,7 +17,7 @@ import SwiftUI
         case drawn
         /// Its files could not be used: the sentence after "This panel could not be opened."
         case couldNotOpen(String)
-        /// Its page stopped answering, or its process ended.
+        /// Its page stopped again in view, so the panel offers Retry (`PhonePanelStops`).
         case unresponsive
     }
 
@@ -60,13 +60,14 @@ import SwiftUI
     private var textScale = 1.0
     private var collapsed: Bool
     private var shown = false
+    /// Whether the app is active, which the page itself never hears: WebKit hides it from the page as it hides the app.
+    private var active = false
     /// The presses of its header buttons that ask the panel, counted per button.
     private var asks: [String: Int] = [:]
     /// INF-2820 piece 2: the phone's project focus, which a page that reads the board hears as `view.focusedProjectId`.
     private var focusedProjectId: String?
-    /// This page was mounted again on its own after a stop: a second stop shows Retry (the desktop's FrameMount, INF-936).
-    /// It clears on Retry and once the page has answered as many pings in a row as a stop misses (INF-3798).
-    private var reloaded = false
+    /// What a stop of its page comes to: drawn afresh now or once it shows, or Retry.
+    private var stops = PhonePanelStops()
     /// The granted settings its page was mounted with (`PhonePanel.grantedChanges`): a page holds them in its frame's
     /// config, so a change of grant mounts it again; nil before its first load.
     private var granted: [String]?
@@ -118,6 +119,7 @@ import SwiftUI
         // INF-1337: the column's scroller moves this whole view with the finger, which the page cannot tell.
         view.addGestureRecognizer(PressMoveWatch(moved: { [weak self] in self?.pressMoved() }, tapped: { [weak self] in self?.tapped() }))
         self.view = view
+        stops.made()
         load()
         return view
     }
@@ -151,7 +153,7 @@ import SwiftUI
                     "mount": .string(mount),
                     "language": .string(PhoneWords.language),
                     "panel": .object([
-                        "id": .string(panel.id), "source": .string(panel.filesSource), "title": .string(panel.title),
+                        "id": .string(panel.id), "source": .string(panel.filesSource), "title": .string(panel.shownTitle),
                         "size": .string(panel.size), "reads": .array(panel.reads.map(PhoneJSON.string)),
                         "sql": .array(panel.sql.map(PhoneJSON.string)), "moves": .bool(panel.moves),
                         "server": .bool(panel.server != nil), "decides": .bool(panel.ownPresence),
@@ -186,7 +188,7 @@ import SwiftUI
 
     /// The panel's own Try again after its page stopped: a fresh page, from the files read again.
     func retry() {
-        reloaded = false
+        stops.retry()
         remount()
     }
 
@@ -195,12 +197,21 @@ import SwiftUI
         generation += 1
     }
 
-    /// Its page stopped answering or its process ended: the first stop after a start mounts it again on its own, as
-    /// the desktop does, since iOS ends a page's process out of sight; a second shows Retry.
-    private func stopped() {
-        if reloaded { stand = .unresponsive; return }
-        reloaded = true
-        remount()
+    private func follow(_ next: PhonePanelStops.Next) {
+        switch next {
+        case .redraw: remount()
+        // The ended page's view keeps its place and height in the column, drawing nothing, until a new one takes it.
+        case .wait: close()
+        case .offerRetry: stand = .unresponsive
+        }
+    }
+
+    /// Where the panel stands to the person now: a page that ended out of sight draws afresh once it shows.
+    private func look() {
+        let sight: PhonePanelStops.Sight = if !active { .hidden }
+            else if card == nil, panel.ownPresence, !decidedShown { .deciding }
+            else { shown && !collapsed ? .inView : .hidden }
+        if stops.see(sight) { remount() }
     }
 
     /// The panel changed on the computer (a new version, a stop): a new version draws from its own files.
@@ -208,6 +219,7 @@ import SwiftUI
         let reload = next.frame != panel.frame || (granted.map { $0 != next.grantedChanges(on: session.panelChangesOn) } ?? false)
         panel = next
         if reload { remount() }
+        look()
     }
 
     /// The computer's welcome gave or took away a panel's setting changes: a page whose grant that changes mounts again.
@@ -262,9 +274,11 @@ import SwiftUI
     }
 
     /// Folded, or on a tab that is not showing: its page keeps running and is never stopped for missed pings.
-    func setState(collapsed: Bool, shown: Bool) {
-        guard collapsed != self.collapsed || shown != self.shown else { return }
-        self.collapsed = collapsed; self.shown = shown
+    func setState(collapsed: Bool, shown: Bool, active: Bool) {
+        guard collapsed != self.collapsed || shown != self.shown || active != self.active else { return }
+        self.collapsed = collapsed; self.shown = shown; self.active = active
+        look()
+        // Told on the app's return too: the page's answer says its process is still running.
         tellState()
     }
 
@@ -292,7 +306,9 @@ import SwiftUI
         guard stand == .drawn, let view else { return }
         view.callAsyncJavaScript("window.phonePanel.state(value)", arguments: ["value": [
             "collapsed": collapsed, "shown": shown, "asks": asks, "focusedProjectId": focusedProjectId ?? NSNull(),
-        ] as [String: Any]], in: nil, in: .page, completionHandler: nil)
+        ] as [String: Any]], in: nil, in: .page) { [weak self] result in
+            if case .success = result, let self, view === self.view { self.stops.answered() }
+        }
     }
 
     /// A push from the computer the page may hear.
@@ -361,12 +377,13 @@ import SwiftUI
             replyHandler(true, nil)
         case "shown":
             decidedShown = payload["shown"] == .bool(true)
+            look()
             replyHandler(true, nil)
         case "unresponsive":
-            stopped()
+            follow(stops.stopped())
             replyHandler(true, nil)
         case "steady":
-            reloaded = false
+            stops.steady()
             replyHandler(true, nil)
         case "cards":
             guard let onCards else { replyHandler(nil, PhoneMessages.phonePanelWebCannotDo()); return }
@@ -420,7 +437,7 @@ import SwiftUI
         let allowed = main ? url == "about:blank" && navigationAction.navigationType == .other : url == "app-frame://panel-\(mount)/"
         decisionHandler(allowed ? .allow : .cancel)
     }
-    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { if webView === view { stopped() } }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { if webView === view { follow(stops.ended()) } }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
                  for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? { nil }
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,

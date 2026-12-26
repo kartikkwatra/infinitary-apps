@@ -56,6 +56,7 @@
     "other": "{count} fallidas"
   },
   "taskChecksIncomplete": "lectura incompleta",
+  "taskChecksMergedOutside": "se fusionó fuera de la app",
   "taskChecksNeedsDecision": "necesita una decisión",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -70,8 +71,10 @@
     "many": "{count} neutras",
     "other": "{count} neutras"
   },
+  "taskChecksNoPullRequest": "aún no hay solicitud de incorporación de cambios",
   "taskChecksNone": "sin comprobaciones",
   "taskChecksNoneReported": "ninguna informada",
+  "taskChecksOtherVersion": "no leídas para esta versión",
   "taskChecksOutOfDate": "desactualizada",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -175,6 +178,8 @@
     "many": "{count} de cosas que dejó su tripulante, {size}",
     "other": "{count} cosas que dejó su tripulante, {size}"
   },
+  "taskMarkersAdded": "Marcadores añadidos a esta tarea: {markers}.",
+  "taskMarkersRemoved": "Marcadores quitados de esta tarea: {markers}.",
   "taskMoveCrashHeld": "La app se cerró de forma inesperada dos veces durante su turno, así que tu primer oficial decide cómo sigue.",
   "taskMoveWithFirstmate": "Está con tu primer oficial.",
   "taskNextMoveCrewStopped": "Su tripulante la detuvo hace {ago} y la movió a Pendientes: {why}. Espera a: {until}, y nada vuelve a revisión hasta que se inicie.",

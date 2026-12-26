@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "업데이트를 이미 설치하고 있어요.",
   "updateCaskFailed": "Homebrew가 Infinitary를 업그레이드하지 못해 아무것도 바뀌지 않았어요. 이유를 보려면 터미널에서 {command}을 실행하세요.",
   "updateChannelNotRecorded": "Infinitary가 업데이트 채널을 기록할 수 없어 아무것도 설치하지 않았습니다.",
+  "updateChecked": "{age} 전에 확인함.",
+  "updateCheckedNow": "방금 확인함.",
   "updateDownloadChecksum": "다운로드가 공개된 체크섬과 일치하지 않아 아무것도 설치하지 않았습니다.",
   "updateDownloadNoWrite": "Infinitary가 {folder}에 쓸 수 없습니다. 홈 폴더처럼 본인 소유의 폴더로 앱을 옮긴 후 다시 시도하세요.",
   "updateDownloadRefused": "다운로드가 시작되지 않았습니다(서버 응답: {status}). 나중에 다시 시도하세요.",

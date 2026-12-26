@@ -1,4 +1,5 @@
 import { takesWork } from "@shared/contractFeatures";
+import { type StayDoorAnswer, StayRefused } from "@shared/stayDoors";
 import type { WorkOrderRequest, WorkOrderResponse } from "@shared/work";
 import {
   DeviceOutOfReachError,
@@ -10,6 +11,17 @@ import {
 } from "../connection/connection";
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { STAY_NUMBERS, stampStay } from "./stays";
+
+/** The channels of the orders a task's working copy takes (src/shared/work.ts). */
+const WORKING_COPY_ORDER = "inf:working-copy:";
+
+/** The task an order's arguments name, when they name one. */
+function orderTask(args: unknown): string | undefined {
+  const first = Array.isArray(args) ? (args[0] as unknown) : undefined;
+  if (typeof first !== "object" || first === null) return undefined;
+  const task = (first as { task?: unknown }).task;
+  return typeof task === "string" ? task : undefined;
+}
 
 /**
  * A working copy there confirms the project's approved address before each
@@ -74,11 +86,14 @@ export class WorkDevices {
   /**
    * `stayFor` is the stay an order about a task to a computer is about
    * (`stays.ts`), named on every order to a computer that lists
-   * `stay-numbers.md`; without it, no order names one.
+   * `stay-numbers.md`; without it, no order names one. `door` is the
+   * working copy door of the task an order names (`working-copy-order`,
+   * docs/helper/stay-holder.md); without it, every order goes.
    */
   constructor(
     private readonly options: {
       stayFor?: (deviceId: string, task: string, landing?: boolean) => number | undefined;
+      door?: (task: string) => StayDoorAnswer;
     } = {},
   ) {}
 
@@ -128,6 +143,12 @@ export class WorkDevices {
     options?: { anyVersion?: boolean; secret?: boolean },
   ): Promise<unknown> {
     if (!this.link) return Promise.reject(new DeviceOutOfReachError());
+    // An order to a task's working copy passes its stay's door: while a
+    // move, a close or a discard holds the stay, only that holder's own go;
+    // once the stay ended, every one goes, as only the close's cleanup is left.
+    const task = channel.startsWith(WORKING_COPY_ORDER) ? orderTask(args) : undefined;
+    const door = task !== undefined ? this.options.door?.(task) : undefined;
+    if (door && door.kind !== "pass") return Promise.reject(new StayRefused(door));
     const stayFor = this.options.stayFor;
     const named =
       stayFor && listsChange(this.versions.get(deviceId)?.changes, STAY_NUMBERS)

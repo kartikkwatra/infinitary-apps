@@ -408,9 +408,10 @@ describe(".github/actions/electron-download", () => {
 // what it is asked, with a stand-in for pnpm that reads its electron-builder
 // arguments and configuration through electron-builder's own and fetches
 // each zip through electron-builder's own Electron download, as its packager
-// does. Each run loads electron-builder twice, about a second a case on a
-// Mac, so the cases carry the rule's budget (docs/test-cohorts.md).
-describe("every package step in the release path", { timeout: 10_000 }, () => {
+// does. Each run loads electron-builder twice, 3.2 s for the slowest case on
+// the Linux check machine, so the cases carry the rule's budget
+// (docs/test-cohorts.md).
+describe("every package step in the release path", { timeout: 20_000 }, () => {
   type Step = { id?: string; name?: string; run?: string; uses?: string };
   const steps = (
     [

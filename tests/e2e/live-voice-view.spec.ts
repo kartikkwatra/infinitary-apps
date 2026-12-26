@@ -6,10 +6,12 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import type { CallLive } from "../../src/shared/liveVoice";
 import { seedGrokVoicePicked } from "../helpers/liveVoiceHome";
 import { scratchDir } from "../helpers/scratchDirs";
+import { DICTATION_KEY, holdPastTheHold, voiceSettled } from "./dictation";
 import { type LaunchedApp, launchApp } from "./launch";
 import { startMockProvider } from "./mockProvider";
 import { promptInput } from "./prompt";
-import { shownCard } from "./stack";
+import { provideSpeech, waitForSpeechCapture } from "./speech";
+import { cardReply, shownCard } from "./stack";
 import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 /**
@@ -22,7 +24,7 @@ import { focusOn, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
  * the first mate's computer alone, which hears this window and knows its card,
  * its words reach this window and not the first mate's own, a second call is
  * refused while one is on, and a connection that drops ends the call at both
- * ends with this window's microphone no longer allowed and its line saying
+ * ends with this window's microphone no longer allowed with dictation off, and its line saying
  * "The call dropped" (the captain's pick when a link drops mid-call: end the
  * call and say so), until a new call starts once the first mate's computer is
  * back.
@@ -109,13 +111,42 @@ test("another computer holds the same call with its own card, and loses it with 
   let air: LaunchedApp | undefined;
   try {
     // No voice address of its own: a call this window opened itself would reach a closed port.
+    const transcript = "Shelter Bay";
     air = await launchApp({
       useAppMediaPermissions: true,
+      voiceTranscript: transcript,
       env: { INFINITARY_DEVICE_NAME: "MacBook Air" },
     });
     const view = air.page;
     const airApp = air.app;
     await joinTo(view, pro.page);
+    // Dictation in every window (docs/composer.md): a hold stays local and writes into the focused reply, never the call.
+    await test.step("dictate a reply on the other computer, then leave only calls allowed to use its microphone", async () => {
+      await expect(shownCard(view, CARDS.harbour)).toBeVisible();
+      await provideSpeech(view);
+      await voiceSettled(view);
+      const reply = cardReply(view);
+      await focusOn(reply.field);
+      await view.keyboard.down(DICTATION_KEY);
+      await waitForSpeechCapture(view);
+      await holdPastTheHold(view);
+      await view.keyboard.up(DICTATION_KEY);
+      await expect(reply.field).toHaveValue(`${transcript} `);
+      await expect(reply.field).toBeFocused();
+      await expect(promptInput(view)).toHaveValue("");
+      expect(voice.urls).toHaveLength(0);
+      await view.evaluate(async () => {
+        const settings = window.infinitary.settings;
+        await settings.setDictation({ ...(await settings.getDictation()), enabled: false });
+      });
+      // The call uses the fake device alone, not the worklet supplying speech for dictation.
+      await view.reload();
+      await expect(shownCard(view, CARDS.harbour)).toBeVisible();
+      expect(await microphoneOpens(view)).toBe(false);
+      expect(
+        (await pro.page.evaluate(() => window.infinitary.settings.getDictation())).enabled,
+      ).toBe(true);
+    });
     await listen(pro.page);
     await listen(view);
 
@@ -168,7 +199,7 @@ test("another computer holds the same call with its own card, and loses it with 
         .toContainEqual(
           expect.objectContaining({ kind: "words", who: "first-mate", text: "Two names fit." }),
         );
-      await runFromSearch(air!.app, view, "cards.next");
+      await runFromSearch(airApp, view, "cards.next");
       await expect(shownCard(view, CARDS.tide)).toBeVisible();
       await expect.poll(() => voice.instructions()).toContain(CARDS.tide);
       expect(voice.instructions()).not.toContain(CARDS.harbour);

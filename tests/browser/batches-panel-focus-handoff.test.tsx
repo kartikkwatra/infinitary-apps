@@ -106,6 +106,11 @@ function formed(read: number): PanelBatchRepo {
   return { ...checking(read, null), line: [], open: { ...open, number: 32 } };
 }
 
+/** The project once Start now was answered, before its batch opened. */
+function starting(): PanelBatchRepo {
+  return { ...stopped(ago(1)), paused: null, starting: ago(1) };
+}
+
 type Asked = {
   action: string;
   value: Record<string, unknown>;
@@ -266,6 +271,38 @@ test("Start now hands the keyboard to the batch it formed when the line still dr
   await draw({ ...stopped(NOW), nextBatchAt: ago(-60) });
   await draw(formed(NOW));
   await expect.poll(focused).toBe("open");
+});
+
+// Intent: the captain's report, "the button turned disabled, but i don't see the batch actually
+// starting": the panel says a saved start is under way, offers no second one, and says why one failed.
+test("Start now shows the batch starting, then hands the keyboard to the batch once it opens", async () => {
+  const { host, draw, answer } = mount();
+  await draw(stopped(NOW));
+  await press("start-now");
+  await answer("start-now", { ok: true });
+  await draw(starting());
+  expect(host.querySelector("[data-batches-starting]")?.textContent).toContain(
+    "The next batch is starting",
+  );
+  expect(stopOf("start-now")).toBeNull();
+  expect(host.querySelector("[data-batches-paused]")).toBeNull();
+  // The keyboard waits inside the panel while the batch forms.
+  expect(focused()).toBe("line");
+  await draw(formed(NOW));
+  await expect.poll(focused).toBe("open");
+});
+
+test("a Start now that failed says why and gives the keyboard back to Start now", async () => {
+  const { host, draw, answer } = mount();
+  const reason = "None of the changes in line could go in a batch, so no batch started.";
+  await draw({ ...stopped(NOW), startFailed: { at: ago(30), reason: "An earlier reason." } });
+  await press("start-now");
+  await answer("start-now", { ok: true });
+  await draw(starting());
+  expect(host.querySelector("[data-batches-start-failed]")).toBeNull();
+  await draw({ ...starting(), starting: undefined, startFailed: { at: NOW, reason } });
+  expect(host.querySelector("[data-batches-start-failed]")?.textContent).toContain(reason);
+  await expect.poll(focused).toBe("start-now");
 });
 
 // Intent: the Android Panels journey's flake (PanelsTabJourney.kt:208, "Resumed, the panel offers

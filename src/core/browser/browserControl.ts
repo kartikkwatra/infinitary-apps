@@ -1,3 +1,4 @@
+import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
 import {
   FRESH_LOOK_WORDS,
@@ -15,6 +16,7 @@ import {
   onAllowedHttp,
   siteNamed,
   siteOf,
+  withoutFragment,
 } from "./browserRecord";
 import { browserCommand } from "./commandWords";
 import { type BrowserAnswer, heldRefusal, refused } from "./crewmateCommands";
@@ -25,6 +27,10 @@ import { signInSite } from "./webSignIns";
 /** How the crewmate's first look after the captain returned its browser opens. */
 export const RETURNED_NOTICE =
   "The captain returned control of this browser: this is a fresh look at the page as it is now, and refs from before are gone.";
+/** The same opening when the captain hid the page, which `HIDDEN_PAGE_WORDS` then says. */
+// i18n-exempt: a command answer served to the crewmate, not shown to a person
+const RETURNED_HIDDEN_NOTICE =
+  "The captain returned control of this browser, and refs from before are gone.";
 
 /**
  * Who holds a task's browser (docs/task-browser.md, "Taking control" and
@@ -218,8 +224,15 @@ export class BrowserControl {
       );
       browser.request = undefined;
       browser.returns += 1;
+      // The newest return decides, after any move of its own to another profile.
+      for (const entry of browser.pages) {
+        entry.hidden = options.hidePage || undefined;
+        const address = withoutFragment(entry.page.url());
+        if (options.hidePage) browser.hiddenAddresses.add(address);
+        else browser.hiddenAddresses.delete(address);
+      }
       this.handBack(taskId, browser, {
-        notice: `${RETURNED_NOTICE}${askedApp ? `\n${askedAppWords(askedApp)}` : ""}${block ? `\n${blockedPageWords(block, heldHttp)}` : ""}${google ? `\n${googleRefusalPageWords()}` : ""}${moved ? `\n${moved}` : ""}`,
+        notice: `${options.hidePage ? RETURNED_HIDDEN_NOTICE : RETURNED_NOTICE}${askedApp ? `\n${askedAppWords(askedApp)}` : ""}${block ? `\n${blockedPageWords(block, heldHttp)}` : ""}${google ? `\n${googleRefusalPageWords()}` : ""}${moved ? `\n${moved}` : ""}`,
         note: said("recordNoteHostBrowserControlReturned"),
         returned: {
           site: siteOf(addressOf(browser, browser.current)),
@@ -268,7 +281,7 @@ export class BrowserControl {
     const pending = browser.notices.notice;
     this.core.handBackBooks(taskId, browser);
     this.forget(browser);
-    browser.did = FRESH_LOOK_WORDS;
+    browser.did = browser.current.hidden ? m.cardBrowserNotRead() : FRESH_LOOK_WORDS;
     browser.freshLook = true;
     browser.notices.notice = pending ? `${pending}\n${back.notice}` : back.notice;
     this.core.touch(taskId, browser);

@@ -148,7 +148,12 @@ describe("a started task's move", () => {
           name: "Office iMac",
           unavailable: "Infinitary on Office iMac cannot take a started task yet. Update it first.",
         },
-        { id: AWAY, name: "Spare MacBook Pro", unavailable: moveOutOfReach("Spare MacBook Pro") },
+        {
+          id: AWAY,
+          name: "Spare MacBook Pro",
+          unavailable: "Spare MacBook Pro is out of reach.",
+          unavailableSaid: { m: "recordMoveOutOfReach", a: { computer: "Spare MacBook Pro" } },
+        },
       ],
     });
     expect(await h.supervisor.moves.moveOptions("nope")).toEqual({
@@ -347,6 +352,8 @@ describe("a started task's move", () => {
     });
     // A move that did not finish shows nothing on the record while its copy goes.
     expect(h.supervisor.moves.computerMoveFacts(h.tasks.get("t1") as TaskRecord)).toEqual({});
+    // A move takes the task's stay at its safe pause, before its work crosses.
+    expect(h.tasks.stays.take("t1", "move")).toBe(true);
     h.tasks.placement.setComputerMove(
       "t1",
       move({ phase: "moving", problem: "the disk is full" }),
@@ -369,6 +376,7 @@ describe("a started task's move", () => {
         messages: "wait",
       },
     });
+    expect(h.tasks.placement.giveStayBack("t1", "move")).toBe(true);
     h.tasks.placement.setComputerMove("t1", move({ phase: "waiting" }), {
       text: "the first mate asked to move it",
       actor: "firstmate",

@@ -35,11 +35,17 @@ function blobs(ids: string[]) {
   return result;
 }
 
-export function* history(ref = snapshot, limit = 4200): Generator<Change> {
+export function* history(
+  ref = snapshot,
+  limit: number | "after-snapshot" = 4200,
+): Generator<Change> {
   if (!/^[a-f0-9]{40}$/.test(ref)) throw Error("Expected a full commit id");
+  const later = limit === "after-snapshot";
+  // A later merge can bring in an old side branch. Require both reachability and a later date.
+  const since = later ? Number(git(["show", "-s", "--format=%ct", snapshot])) : 0;
   const log = git([
     "log",
-    `-${limit}`,
+    ...(later ? [`^${snapshot}`, "--reverse", "--topo-order"] : [`-${limit}`]),
     "--no-merges",
     "--no-renames",
     "--no-ext-diff",
@@ -58,6 +64,7 @@ export function* history(ref = snapshot, limit = 4200): Generator<Change> {
       .map((record) => {
         const [commit, seconds, title, ...fields] = record.split("\0");
         if (!commit || !title || !seconds) throw Error("Incomplete git history");
+        if (Number(seconds) <= since) return undefined;
         if (fields.at(-1) === "") fields.pop();
         const rawEnd = (fields.length / 3) * 2;
         if (!Number.isInteger(rawEnd)) throw Error(`Invalid raw and numstat pairs for ${commit}`);
@@ -90,6 +97,7 @@ export function* history(ref = snapshot, limit = 4200): Generator<Change> {
           files,
         };
       })
+      .filter((c) => c !== undefined)
       .filter((c) => c.files.length > 0 && c.files.length <= 32);
     const ids = batch.flatMap((c) =>
       c.files.flatMap(({ stat, before, after }) => (isTestPath(stat.path) ? [before, after] : [])),

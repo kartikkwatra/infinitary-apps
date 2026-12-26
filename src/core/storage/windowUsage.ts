@@ -1,6 +1,8 @@
 import type { AppDatabase } from "./db";
+import { indexedByBuilt } from "./indexReadiness";
 import { firstRunsOf } from "./runTasks";
 import { prepared } from "./statements";
+import { everyTask } from "./taskInvariants";
 import { FIRSTMATE_USAGE_TASK_ID, PRICED_RECORD } from "./usageDays";
 
 /**
@@ -184,8 +186,8 @@ function projectsOf(db: AppDatabase, ids: readonly string[]): Map<string, string
     db,
     // i18n-exempt: SQL, never shown to a person
     `SELECT t.id, COALESCE(p.key, t.project_id, '') AS project
-     FROM tasks t LEFT JOIN projects p ON p.id = t.project_id
-     WHERE t.id IN (SELECT value FROM json_each(?))`,
+     FROM tasks t ${indexedByBuilt(db, "tasks_lineage")} LEFT JOIN projects p ON p.id = t.project_id
+     WHERE ${everyTask("t.")} AND t.id IN (SELECT value FROM json_each(?))`,
   ).all(JSON.stringify(ids)) as { id: string; project: string }[];
   return new Map(rows.map((row) => [row.id, row.project]));
 }

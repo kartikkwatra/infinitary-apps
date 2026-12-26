@@ -1,3 +1,5 @@
+import * as m from "@shared/i18n/messages.generated";
+import { RecognizerError } from "@shared/voiceRecognizer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { offerDictationField } from "../voice/dictationFields";
 import { voiceController } from "../voice/voiceController";
@@ -155,6 +157,22 @@ describe('a recording that ends (docs/composer.md, "Voice")', () => {
       inputText: "keep this",
       voiceNotice: { kind: "error", message: TRANSCRIBE_FAILED },
     });
+  });
+
+  // #1503: a graphics card too small for the speech model showed only that
+  // the recording could not be transcribed, so nobody could tell why.
+  it("says the graphics card lacks the memory when that is why a recording has no words", async () => {
+    await record();
+
+    state().acceptRecording();
+    transcribed.reject(new RecognizerError("graphics-memory", "graphics-memory"));
+    await settle();
+
+    expect(state()).toMatchObject({
+      transcribing: false,
+      voiceNotice: { kind: "error", message: m.shellTranscribeGraphicsMemory() },
+    });
+    expect(m.shellTranscribeGraphicsMemory()).not.toBe(TRANSCRIBE_FAILED);
   });
 
   it("drops the words of a recording that a newer one replaced", async () => {

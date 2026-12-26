@@ -793,6 +793,9 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     // The rerun of a batch's jobs GitHub never placed, which holds an Actions
     // write token (docs/testing.md, "A job GitHub never placed").
     "unplaced-jobs.yml:rerun",
+    // The end of a merged change's waiting requests, which holds an Actions
+    // write token (docs/testing/ended-requests.md).
+    "ended-requests.yml:end",
     // The Mac placement probe's Linux jobs, which keep the disposable probe
     // on GitHub's own machines and off the project's (docs/testing.md, "A
     // probe of a job GitHub never placed").
@@ -810,6 +813,19 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "intake-shadow.yml:check",
     "intake-shadow.yml:gate",
     "intake-shadow.yml:keep-cursor",
+    // The registry's jobs, which read strangers' submissions, some beside the
+    // review's sign-in or a write token (docs/public-ci.md, "The registry").
+    "registry.yml:check",
+    "registry.yml:reserve",
+    "registry.yml:review",
+    "registry.yml:settle",
+    "registry-upkeep.yml:report",
+    "registry-upkeep.yml:appeal",
+    "registry-upkeep.yml:sweep",
+    "registry-upkeep.yml:gone",
+    "intake-shadow.yml:post",
+    "intake-shadow.yml:hand-off",
+    "intake-handoff.yml:hand-off",
   ];
   // INF-9050 (arm64-build-check): ARM64 Linux package jobs always run on
   // GitHub's free ubuntu-24.04-arm runner, never on x64 LINUX_RUNNER.
@@ -839,6 +855,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "journeys.yml:mark-the-change-proved",
       "ci.yml:cancel-journeys",
       "ci.yml:hold-for-journeys",
+      "ci.yml:hold-for-packages",
+      "linux-packages.yml:mark-the-change-proved",
       "ci.yml:edited-rounds-mark",
     ],
     // The batch's watch polls its run for about 40 minutes, so the project's
@@ -873,6 +891,19 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
       "ci.yml:edited-rounds",
       // The batch's regeneration of the phone's generated files, which installs as the code checks do.
       "batch-checks.yml:regenerate",
+      // INF-17868: the job order stand-ins and their comparison run where the
+      // branch check's jobs do. Their jobs are their source workflows', so
+      // they are read from the generated files.
+      "ci.yml:job-order",
+      ...["release-job-order", "batch-job-order", "job-order-called"].flatMap((name) => {
+        const file = `${name}.generated.yml`;
+        const { jobs } = loadYamlFile(`.github/workflows/${file}`) as {
+          jobs: Record<string, { "runs-on"?: string }>;
+        };
+        return Object.keys(jobs)
+          .filter((id) => jobs[id]?.["runs-on"])
+          .map((id) => `${file}:${id}`);
+      }),
     ],
   };
   const queued = new Set<string>();

@@ -288,6 +288,8 @@ export type GitHubStub = {
   };
   /** The person's repositories `GET /user/repos` lists, newest first. */
   setProjects: (projects: { fullName: string; private?: boolean; updatedAt?: string }[]) => void;
+  /** The projects the person starred, `owner/name`, which `GET /user/starred/{owner}/{name}` answers 204 for. */
+  setStarred: (fullNames: readonly string[]) => void;
   /**
    * Another GitHub account, whose sign-in carries `token` (`device.approve(token)`):
    * `GET /user` answers its login and number, `GET /user/repos` its own projects,

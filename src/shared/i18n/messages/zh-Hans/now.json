@@ -2,9 +2,20 @@
   "nowPanelAllTags": "所有标签",
   "nowPanelBoardAllProjects": "所有项目",
   "nowPanelBoardAnotherTask": "另一个任务",
+  "nowPanelBoardAskDone": "已完成 {done}/{total}",
+  "nowPanelBoardAskFold": {
+    "plural": "count",
+    "other": "{count} 个已完成"
+  },
   "nowPanelBoardAskQueue": "要自动开始吗？{key} 可能会立即开始，并消耗你的套餐额度。",
   "nowPanelBoardAskStart": "现在开始 {key} 吗？这会消耗你的套餐额度；它所等待的内容会先重新确认。",
   "nowPanelBoardAskStartAgain": "再次开始 {key} 吗？它的船员会在同一段对话中继续，并消耗你的套餐额度。",
+  "nowPanelBoardAskedAt": "你的请求 · {when}",
+  "nowPanelBoardAsksHint": "方向键移动 · {enter} 打开",
+  "nowPanelBoardAsksLabel": {
+    "plural": "count",
+    "other": "你的请求，{count} 条消息"
+  },
   "nowPanelBoardBroughtCard": "已把它的合并卡片调到前面。只有卡片自己的按钮能合并。",
   "nowPanelBoardCancel": "取消",
   "nowPanelBoardCannotMove": "这个看板不能把任务移到这里。",
@@ -30,6 +41,7 @@
   "nowPanelBoardEarlierCapped": "搜索只显示最新的匹配。多输入一些编号或标题来缩小范围。",
   "nowPanelBoardEarlierReading": "正在查找更早的任务…",
   "nowPanelBoardEarlierUnavailable": "目前无法获取更早的结果。“已完成 · 7 天”仍会列出本周的任务。",
+  "nowPanelBoardEmptyAsks": "你的消息在看板上都没有工作",
   "nowPanelBoardEmptyBacklog": "待办列表为空",
   "nowPanelBoardEmptyDropped": "本周没有放弃的任务",
   "nowPanelBoardEmptyEarlier": "没有匹配的更早任务",
@@ -105,6 +117,11 @@
   "nowPanelBoardQueueLabel": "加入排队",
   "nowPanelBoardRange": "第 {first}–{last} 个，共 {total} 个",
   "nowPanelBoardReadOnly": "只读",
+  "nowPanelBoardReleaseInApp": "已在你的应用中",
+  "nowPanelBoardReleaseNone": "尚未进入任何版本",
+  "nowPanelBoardReleaseNotInApp": "尚未在你的应用中 · 你运行的是 {version}",
+  "nowPanelBoardReleaseNotOn": "已在你的应用中 · {names} 上还没有",
+  "nowPanelBoardReleaseTag": "包含于 {tag}",
   "nowPanelBoardShowAll": {
     "plural": "count",
     "other": "显示全部 {count} 个"
@@ -119,6 +136,7 @@
   "nowPanelBoardTileVerdict": "大副：{verdict}",
   "nowPanelBoardUnpinDetail": "在任务中重新按状态列出 · 立即生效",
   "nowPanelBoardUnqueueLabel": "移回待办列表",
+  "nowPanelBoardViewAsks": "你的请求",
   "nowPanelBoardViewBacklog": "待办列表",
   "nowPanelBoardViewBoard": "看板",
   "nowPanelBoardViewEarlier": "更早的匹配",

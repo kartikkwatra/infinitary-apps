@@ -249,6 +249,8 @@ export type FirstmateAgentOptions = {
     wokenBy?: string;
     /** A request no accounting reader had a record for, kept for Observe alone (`FmEvent` `observed`). */
     observed?: true;
+    /** The seat's session that made the request, for the usage report (`ModelSession.sessionId`). */
+    sessionId?: string;
   }) => void;
   /**
    * The supervision outcome store's query side (design B): powers the
@@ -296,6 +298,8 @@ export type FirstmateAgentOptions = {
    * id. Absent = app_change answers with the line alone.
    */
   proposeProject?: (value: unknown) => Promise<{ text: string; cardId?: string }>;
+  /** A setting's own card, whose press changes it (`SettingPressCards.propose`). */
+  proposeSetting?: (action: ActionName, value: unknown) => { text: string; cardId: string };
   changeProject?: (
     action: ActionName,
     value: unknown,

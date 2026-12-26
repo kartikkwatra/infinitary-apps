@@ -129,6 +129,12 @@ export type BesideOptions = {
    */
   secretClipboard?: SecretClipboard;
   /**
+   * Lets the first mate's Windows prompt take the front from this program,
+   * and answers the native handle of the window it belongs to
+   * (`window-confirmation-owner.md`); absent or null where none is open.
+   */
+  confirmationWindow?: () => number | null;
+  /**
    * Whether this window installs an update itself, for a first mate that
    * cannot replace the copy with no window (docs/alpha.md, "Saving work
    * before an update"); otherwise the first mate's own updater answers.
@@ -910,6 +916,11 @@ export class BesideWindow {
         };
       } else if (ask.kind === "secret-copy")
         answer = { kind: "secret-copy", written: await this.writeSecretCopy(ask) };
+      else if (ask.kind === "confirmation-window")
+        answer = {
+          kind: "confirmation-window",
+          window: this.options.beside.confirmationWindow?.() ?? null,
+        };
       else answer = { kind: "choose-files", paths: await chooseFiles({ multiple: ask.multiple }) };
     } catch (error) {
       answer = { kind: "failed", message: (error as Error).message };

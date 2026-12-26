@@ -220,6 +220,15 @@ describe("CrewSupervisor", () => {
         await vi.waitFor(() => expect(mergeLabelOf(h)).toBe(MERGE_WORDS["merge-pr"]));
         expect(h.tasks.get(h.taskId)?.delivery).not.toHaveProperty("crewVerdict");
         expect(h.forge.merges).toEqual([]);
+        // The shown card stays an offer of the version it was put up for; one put up at
+        // the new version merges on the click, with nothing it still waits on.
+        await repairTurn(h, async () => {
+          await h.emit("Ready at the new version");
+        });
+        const fresh = h.cards().find((card) => card.title === "Ready at the new version");
+        h.supervisor.cardActions.act(fresh?.id ?? "", "merge");
+        await vi.waitFor(() => expect(h.forge.merges).toEqual(["passed0002"]));
+        expect(h.authorization()?.waiting).toBeUndefined();
       });
 
       // INF-756: with his words passing the checks at the card's version, the

@@ -64,7 +64,8 @@ export class OutsideReads {
 
   /**
    * A pass could not finish this conversation (it was working): the next
-   * sweep reads it again, every file of it, whatever their age.
+   * sweep looks at every file of it, whatever their age, and opens those the
+   * pass did not already find clear (`ClearedFiles`).
    */
   retry(reader: string): void {
     this.note(reader, 0);
@@ -91,15 +92,30 @@ export class OutsideReads {
     this.write();
   }
 
-  /** Every conversation holding an hour whose words were all read by `cutoff`, or a file saved before it. */
-  due(cutoff: number): string[] {
+  /**
+   * A task's files from outside now due: each by its own kind's moment in
+   * `ofKind`, or `cutoff`. A file one kind's delete could not remove is due
+   * at once, however long another kind's words still stay.
+   */
+  dueFiles(
+    reader: string,
+    cutoff: number,
+    ofKind: ReadonlyMap<string, number> = new Map(),
+  ): string[] {
+    return this.filesOf(reader)
+      .filter((entry) => entry.at <= (ofKind.get(entry.label) ?? cutoff))
+      .map((entry) => entry.file);
+  }
+
+  /** Every conversation holding an hour whose words were all read by `cutoff`, or a file now due (`dueFiles`). */
+  due(cutoff: number, ofKind?: ReadonlyMap<string, number>): string[] {
     const readers = new Set(
       Object.entries(this.state.hours)
         .filter(([, hours]) => hours.some((hour) => (hour + 1) * READ_HOUR_MS <= cutoff))
         .map(([reader]) => reader),
     );
-    for (const [reader, files] of Object.entries(this.state.files))
-      if (files.some((entry) => entry.at <= cutoff)) readers.add(reader);
+    for (const reader of Object.keys(this.state.files))
+      if (this.dueFiles(reader, cutoff, ofKind).length > 0) readers.add(reader);
     return [...readers];
   }
 

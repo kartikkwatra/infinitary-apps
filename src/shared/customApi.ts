@@ -290,6 +290,11 @@ export const customModelInputSchema = z.object({
   name: z.string().trim().min(1).max(128).optional(),
   cost: customModelCostSchema.optional(),
   /**
+   * Who serves the model, as the usage report names its provider
+   * (`reportedProviderName`); like the name, never part of its check.
+   */
+  providerName: z.string().trim().min(1).max(64).optional(),
+  /**
    * What a connection file says the model reads. Absent (a typed line), the
    * check tries a picture; without `image`, it sends none and the model stays text-only.
    */
@@ -603,6 +608,18 @@ export type CustomApiAddress = z.infer<typeof customApiAddressSchema>;
 export const CUSTOM_API_PROVIDER_PREFIX = "fm-custom-";
 export function isCustomApiProvider(provider: string): boolean {
   return /^fm-custom-[a-f0-9]{16}$/.test(provider);
+}
+
+/**
+ * The provider the usage report names for a custom model (docs/usage-report.md):
+ * the name the person stated, else the company whose protocol the connection
+ * speaks, never the connection's own `fm-custom-` id.
+ */
+export function reportedProviderName(
+  protocol: z.infer<typeof customProtocolSchema>,
+  stated: string | undefined,
+): string {
+  return stated ?? (protocol === "anthropic-messages" ? "anthropic" : "openai");
 }
 
 export const CUSTOM_READS_PICTURES = "Reads pictures";

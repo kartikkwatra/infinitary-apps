@@ -70,6 +70,7 @@ export type LaneHold =
   | { kind: "model"; cause: ModelWaitCause }
   | { kind: "account"; model?: string; limit?: string }
   | { kind: "update" }
+  /** Its computer, or that computer's catching up with the builder a review reads (`ReviewReads.awaitsBuilder`). */
   | { kind: "out-of-reach" }
   /** Its computer waits for its person's yes (docs/managed-policy.md, "A yes on this computer"). */
   | { kind: "local-yes"; computer: string }
@@ -267,6 +268,11 @@ export type TaskRuntime = {
   /** What `explicitReport` declared about whose turn follows it (FI3-435). */
   explicitDeclared?: ReportDeclaration;
   /**
+   * The review verdict its crewmate knew at its newest report call (`Reviews.verdictHeard`): each
+   * call sets it, and it is read only for a turn that made one, so no turn has to clear it.
+   */
+  explicitHeard?: number;
+  /**
    * The relay this turn already woke the first mate for, when its report
    * was made (INF-3926's finding 2): the request, the report it rode, when,
    * and how many filings and withdrawals the turn had then. The turn's end
@@ -447,6 +453,11 @@ export type TaskRuntime = {
   fold?: FoldToTell;
   /** The fold line steered into the running turn, which a turn's end never hands back as guidance. */
   foldSteer?: string;
+  /**
+   * A fold line went into the running turn after a fold Pi retries, and the
+   * crewmate has made no tool call since (`CrewSessions.hearFold`).
+   */
+  retryFoldSteered?: true;
   /**
    * The conversation a turn was last handed to: on a computer that cannot
    * say it folded, every later turn of it names a fold as possible.

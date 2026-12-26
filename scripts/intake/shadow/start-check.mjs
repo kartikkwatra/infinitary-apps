@@ -1,6 +1,6 @@
 /**
  * Checks, before any batch starts, that Claude Code starts on this machine with each role's own
- * settings (docs/outside-intake.md, "On GitHub, in shadow"). It holds no sign-in, so it spends no
+ * settings (docs/outside-intake.md, "On GitHub"). It holds no sign-in, so it spends no
  * plan allowance: a Claude Code that starts answers that it has no credential.
  */
 

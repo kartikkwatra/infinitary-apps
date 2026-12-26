@@ -2,6 +2,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ComputerResourcesView } from "@shared/resources";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ComputerLoads } from "./computerLoads";
 import { LineStoppedNotice } from "./lineStoppedNotice";
@@ -53,12 +54,8 @@ function pid(index: number): number {
   return row.pid;
 }
 
-function journal(stateFile: string): (LoadJournalEntry | LineJournalEntry)[] {
-  return readFileSync(join(dirname(stateFile), JOURNAL_FILE), "utf8")
-    .trim()
-    .split("\n")
-    .map((text) => JSON.parse(text) as LoadJournalEntry | LineJournalEntry);
-}
+const journal = (stateFile: string) =>
+  readLoadJournal<LoadJournalEntry | LineJournalEntry>(dirname(stateFile));
 
 function line(stateFile: string, changed?: () => void) {
   const made = new LoadLine({
@@ -86,6 +83,8 @@ describe("a heavy-run line whose holds could not be kept (#1536)", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     made.observe(reading, identities);
     await made.forTask("first").claim({ pid: pid(0), demand });
+    // A read-only folder still takes entries into a journal it holds, never a new file.
+    await made.journalLog.written();
     chmodSync(folder, 0o500);
     restores.push(() => chmodSync(folder, 0o700));
     firstRunEnds(made);
@@ -94,10 +93,10 @@ describe("a heavy-run line whose holds could not be kept (#1536)", () => {
       "The computer's load holds could not be kept: the app cannot write its load folder; nothing started.";
     await expect(made.forTask("second").claim({ pid: pid(1), demand })).rejects.toThrow(refusal);
     expect(made.reading().stopped).toEqual({ cause: "not-writable", since: STOPPED_AT });
-    expect(journal(stateFile).find((entry) => entry.event === "stopped")?.why).toMatch(
+    expect((await journal(stateFile)).find((entry) => entry.event === "stopped")?.why).toMatch(
       /^the app cannot write its load folder: EACCES/,
     );
-    expect(journal(stateFile).find((entry) => entry.event === "refuse")?.why).toBe(refusal);
+    expect((await journal(stateFile)).find((entry) => entry.event === "refuse")?.why).toBe(refusal);
 
     chmodSync(folder, 0o700);
     firstRunEnds(made);
@@ -107,7 +106,7 @@ describe("a heavy-run line whose holds could not be kept (#1536)", () => {
     expect(
       JSON.parse(readFileSync(stateFile, "utf8")).map((held: { taskId: string }) => held.taskId),
     ).toEqual(["second"]);
-    expect(journal(stateFile).map((entry) => entry.event)).toContain("resumed");
+    expect((await journal(stateFile)).map((entry) => entry.event)).toContain("resumed");
   });
 
   it("logs a listener's failure after a save and goes on admitting", async () => {

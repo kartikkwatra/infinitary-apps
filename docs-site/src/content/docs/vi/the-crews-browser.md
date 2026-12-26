@@ -24,9 +24,9 @@ Google từ chối đăng nhập trong trình duyệt tích hợp vào ứng d�
 Trên máy tính do tổ chức của bạn quản lý, quản trị viên có thể yêu cầu dùng Chrome hoặc Edge: khi đó mỗi trình duyệt khởi động với một hồ sơ mới theo chính sách trình duyệt của tổ chức, và nếu không dùng được cái nào, trình duyệt không mở, đồng thời thủy thủ và thẻ Trình duyệt cho biết lý do.
 Cửa sổ của nó luôn được thu nhỏ, và việc thủy thủ chụp ảnh trang không bao giờ đưa nó lên màn hình của bạn.
 Nó có thể hiện ra trong chốc lát khi một trang web mở trang thứ hai, và trên Linux cũng vậy khi trình duyệt mở ra.
-Không có gì mà một trang yêu cầu được mở trong trình duyệt của bạn hay trong ứng dụng khác.
-Một lần đăng nhập cố mở ứng dụng trên máy tính của bạn, chẳng hạn ứng dụng xác thực, cũng bị từ chối.
-Khi bạn đang điều khiển, dòng dưới thanh địa chỉ sẽ cho biết: hãy đăng nhập theo cách khác, chẳng hạn bằng mã.
+Không có gì mà một trang yêu cầu tự mở trong trình duyệt của bạn hay trong ứng dụng khác.
+Một lần đăng nhập cố truy cập ứng dụng trên máy tính của bạn, chẳng hạn ứng dụng xác thực, bị từ chối khi thủy thủ đang điều khiển.
+Khi bạn đang điều khiển, dòng phía trên trang sẽ hỏi bạn trước, hoặc cho biết trang đã cố mở ứng dụng khác.
 
 Trình duyệt của một thủy thủ có thể mở:
 
@@ -89,12 +89,17 @@ Khi bạn đang điều khiển:
 - bạn có thể gõ hoặc dán một địa chỉ web vào ô địa chỉ, nơi bạn vào được bằng một cú nhấp hoặc ⌥⌘L (Ctrl+Alt+L trên Linux và Windows), và nhấn Enter để mở; không có gì ghi lại những gì bạn gõ ở đó, nên một liên kết đăng nhập từ email của bạn không bao giờ cần đi qua một thẻ;
 - một trang web không trả lời qua https, hoặc một liên kết dẫn tới http thường, sẽ đưa ra **Mở qua http** ở dòng dưới ô địa chỉ; cú nhấp của bạn mở trang đó qua http cho đến khi bạn trả lại quyền điều khiển, ô địa chỉ ghi **Không bảo mật** trong lúc bạn ở đó, và thủy thủ vẫn chỉ mở trang web qua https;
 - một trang yêu cầu camera, micrô, bộ nhớ tạm hoặc thông báo của bạn sẽ hỏi bạn ở một dòng phía trên trang, với **Cho phép một lần** và **Để sau**, và Trả lại quyền điều khiển sẽ thu hồi những gì bạn đã cho phép;
+- một lần đăng nhập cố truy cập ứng dụng trên máy tính đó, chẳng hạn ứng dụng xác thực, sẽ hỏi bạn ở cùng dòng đó, với **Cho phép một lần** và **Để sau**: nếu ứng dụng lắng nghe trên một cổng, hãy bắt đầu đăng nhập lại sau khi cho phép, còn nếu là liên kết riêng của một ứng dụng xác thực, chẳng hạn của Okta Verify hoặc Microsoft Authenticator, Cho phép một lần sẽ mở ứng dụng trên máy tính đó, nơi nó có thể yêu cầu bạn xác nhận; liên kết chạy một lệnh, tìm kiếm trên máy tính hoặc mở thư mục chia sẻ qua mạng, và mọi liên kết ứng dụng trên máy tính chạy công việc cho máy khác, chỉ có một dòng cho biết trang đã cố mở ứng dụng khác; Trả lại quyền điều khiển sẽ thu hồi cổng bạn đã cho phép;
 - một trang yêu cầu một tệp sẽ mở trình chọn tệp riêng của Infinitary cho bạn.
   Với trang trên máy tính của thuyền phó, hãy chọn tệp trên máy tính bạn đang dùng.
 
 Sau khi bạn trao lại, thủy thủ nhìn lại trang từ đầu.
 Thủy thủ không đọc những gì bạn đã gõ vào các ô của trang: chúng hiển thị là đã điền, với nội dung được ẩn.
-Thủy thủ chỉ chụp ảnh trang khi có lý do mà nó nêu ra, lý do đó được ghi vào Hoạt động của tác vụ, và không bao giờ chụp một trang chứa những gì bạn đã gõ.
+Thủy thủ chỉ chụp ảnh trang khi có lý do mà nó nêu ra, lý do đó được ghi vào Hoạt động của tác vụ, và không bao giờ chụp một trang chứa những gì bạn đã gõ hoặc hiển thị một khóa, chẳng hạn khóa API mới hay mã khôi phục.
+
+Nếu trang hiển thị khóa hoặc mã mới, hãy đánh dấu **Ẩn trang này với thủy thủ** ở dòng dưới địa chỉ trước khi nhấn **Trả lại quyền điều khiển**.
+Khi đó thủy thủ không đọc gì trên trang đó cho đến khi tải lại trang, kể cả khi mở trang khác rồi quay lại.
+Mỗi lần bạn tiếp quản, ô này bắt đầu ở trạng thái chưa đánh dấu.
 
 ## Chỉ vào một chỗ trên trang {#point-at-a-place-on-the-page}
 
@@ -193,6 +198,8 @@ Nút của thẻ nêu phần việc của bạn, chẳng hạn “Mở trình du
 ## Tệp và tải xuống {#files-and-downloads}
 
 Một tệp mà trang tải xuống, kể cả tệp bạn tải xuống khi đang điều khiển, được lưu cùng bằng chứng của tác vụ, và Hoạt động của tác vụ ghi lại từng tệp.
+Nếu một tệp như vậy chứa khóa, chẳng hạn khóa bạn vừa tạo khi đang điều khiển, thủy thủ nhận một bản sao đã ẩn khóa và đặt tệp đầy đủ lên một thẻ để bạn lưu.
+Điều này áp dụng cho các tệp văn bản, như bảng khóa hoặc tệp cài đặt, và các tệp chỉ chứa khóa; Infinitary không xem bên trong tệp PDF, tệp nén hay hình ảnh.
 Khi một trang yêu cầu một tệp, thủy thủ chỉ có thể đưa cho trang một tệp từ bản làm việc của tác vụ.
 Một tệp thủy thủ không có là việc bạn đưa: thủy thủ hỏi bạn trên một thẻ trao trình duyệt cho bạn.
 

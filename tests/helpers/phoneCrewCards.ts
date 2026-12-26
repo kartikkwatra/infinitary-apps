@@ -5,6 +5,7 @@ import { cardReaderUnsafeData } from "@shared/i18n/messages.generated";
 import { type ProjectSetupRowOutcome, SETUP_CARD_WORDS } from "@shared/projectSetup";
 import type { RequiredAction } from "@shared/requiredActions";
 import { APPROVAL_CHOICES, approvalQuestion } from "./googleMcpStandIn";
+import { raiseCompareCard } from "./phoneCompareCard";
 import { raiseLateFontCards, reviseLateFontDecision } from "./phoneLateFontCards";
 import { revisingCardCommand } from "./phoneRevisingCard";
 import { phoneSwipeCommand } from "./phoneSwipeFixture";
@@ -346,6 +347,7 @@ export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>
   "task-files-fixture": (core) => raiseTaskFiles(core, clearPhoneCards),
   "late-font-cards": (core) => raiseLateFontCards(core, clearPhoneCards),
   "late-font-revision": reviseLateFontDecision,
+  "compare-card": (core) => raiseCompareCard(core, clearPhoneCards),
 };
 
 /** Answers the crew-card fixtures and the batch project-setup completion read for the phone home. */

@@ -903,6 +903,190 @@ describe("a board pushed from nothing", () => {
     f.db.close();
   });
 
+  /** Two live tasks crewmates filed from work closed long before the week, which each row names (`foundOn`). */
+  const filedFromOldWork = (f: ReturnType<typeof turnByTurn>, ends: number) => {
+    const day = 24 * 60 * 60 * 1000;
+    const origins = Array.from({ length: ends }, (_, at) => `origin-${at}`);
+    for (const id of origins) {
+      f.tasks.create({ id, title: `Survey ${id}`, prompt: "Survey it", repoId: "r1" });
+      f.tasks.close(id, { status: "done", reason: "answered", actor: "captain" });
+    }
+    f.tick(30 * day);
+    for (const id of ["notes", "changes"])
+      f.tasks.create({ id, title: `Draft the ${id}`, prompt: "Draft it", repoId: "r1" });
+    for (const [at, id] of origins.entries())
+      f.tasks.graph.link(at % 2 ? "changes" : "notes", id, "discovered-from", "crewmate");
+    return origins;
+  };
+
+  // INF-17647: every task at the other end of the shown rows' links was read in one turn.
+  it("reads at most a page of the tasks at the other end of its links on each turn", async () => {
+    const f = turnByTurn({ boardPage: 2 });
+    const origins = filedFromOldWork(f, 5);
+    await f.settle();
+    const getMany = vi.spyOn(f.tasks, "getMany");
+    const read: string[][] = [];
+    try {
+      while (f.turns.length > 0) {
+        getMany.mockClear();
+        f.next();
+        read.push(getMany.mock.calls.flatMap(([ids]) => [...ids]));
+      }
+    } finally {
+      getMany.mockRestore();
+    }
+    const [rows, ...ends] = read.filter((ids) => ids.length > 0);
+    expect(rows).toEqual(["notes", "changes"]);
+    expect(ends.map((ids) => ids.length)).toEqual([2, 2, 1]);
+    expect(ends.flat().toSorted()).toEqual(origins);
+    await f.settle();
+    expect(f.boards()).toEqual([f.fresh()]);
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  it("builds nothing until the rows it reads are read ahead, and then a read and the push get the board", async () => {
+    let ahead = () => {};
+    const f = turnByTurn({
+      readAhead: new Promise<void>((resolve) => {
+        ahead = resolve;
+      }),
+    });
+    f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+    const read = f.protocol.boardRead();
+    await f.settle();
+    expect(f.turns).toEqual([]);
+    expect(f.boards()).toEqual([]);
+    // Written while it waits, so the board carries it too.
+    f.tasks.create({ id: "changes", title: "List the changes", prompt: "List them", repoId: "r1" });
+    ahead();
+    await f.settle();
+    expect(f.turns).toHaveLength(1);
+    while (f.turns.length > 0) {
+      f.next();
+      await f.settle();
+    }
+    expect(await read).toEqual(f.fresh());
+    expect(f.boards()).toEqual([f.fresh()]);
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  // INF-17647's follow-up: a phone push and the stalled batches look, read before the first
+  // board, finished every part at once.
+  it("answers a reader that cannot wait with nothing until every part ran on a turn of its own", async () => {
+    const f = turnByTurn({ boardPage: 2 });
+    for (const id of ["notes", "changes", "summary", "review", "send"])
+      f.tasks.create({ id, title: `Draft the ${id}`, prompt: "Draft it", repoId: "r1" });
+    expect(f.protocol.builtBoard()).toBeUndefined();
+    expect(f.turns).toHaveLength(1);
+    let turns = 0;
+    while (f.turns.length > 0) {
+      expect(f.protocol.builtBoard()).toBeUndefined();
+      expect(f.turns).toHaveLength(1);
+      f.next();
+      turns += 1;
+    }
+    expect(turns).toBeGreaterThan(3);
+    expect(f.protocol.builtBoard()).toEqual(f.fresh());
+    expect(f.turns).toEqual([]);
+    await f.settle();
+    expect(f.boards()).toEqual([f.fresh()]);
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  it("starts the build again for a reader that cannot wait once the rows vanish wholesale", async () => {
+    const f = turnByTurn();
+    f.tasks.create({ id: "notes", title: "Draft the notes", prompt: "Draft them", repoId: "r1" });
+    f.tasks.close("notes", { status: "dropped", reason: "cancelled", actor: "host" });
+    expect(f.protocol.board()).toEqual(f.fresh());
+    f.turns.length = 0;
+    expect(f.protocol.builtBoard()).toEqual(f.fresh());
+    expect(f.turns).toEqual([]);
+    f.tasks.archive.purge();
+    expect(f.protocol.builtBoard()).toBeUndefined();
+    expect(f.turns).toHaveLength(1);
+    while (f.turns.length > 0) f.next();
+    expect(f.protocol.builtBoard()).toEqual(f.fresh());
+    expect(f.protocol.builtBoard()?.tasks).toEqual([]);
+    await f.settle();
+    expect(f.boards().at(-1)).toEqual(f.fresh());
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  // A window that asks for its projects as it opens finished the whole board at once.
+  it("answers a window's projects once every part ran on a turn of its own", async () => {
+    const f = turnByTurn({ boardPage: 2 });
+    for (const id of ["notes", "changes", "summary"])
+      f.tasks.create({ id, title: `Draft the ${id}`, prompt: "Draft it", repoId: "r1" });
+    let answer: TaskBoard["projects"] | undefined;
+    const read = f.protocol.projectsRead().then((projects) => {
+      answer = projects;
+    });
+    await f.settle();
+    let turns = 0;
+    while (f.turns.length > 0) {
+      expect(answer).toBeUndefined();
+      f.next();
+      turns += 1;
+      await Promise.resolve();
+    }
+    await read;
+    expect(turns).toBeGreaterThan(3);
+    expect(answer).toEqual(f.fresh().projects);
+    f.protocol.dispose();
+    f.db.close();
+  });
+
+  // The rule below, for the turns that read the tasks at the other end of the
+  // links: one to three such tasks, a page of one, each write on the first or
+  // the last of them, after each turn.
+  it("pushes the board a fresh read gives, whatever one write does to a linked task between its turns", async () => {
+    const writes: Record<string, (f: ReturnType<typeof turnByTurn>, end: string) => void> = {
+      "the task removed": (f, end) => f.tasks.archive.discardFailedSpawn(end),
+      "its link removed": (f, end) => {
+        for (const link of f.tasks.graph.linksTo(end))
+          f.tasks.graph.unlink(link.fromId, link.toId, link.type, "firstmate");
+      },
+      "a second link to it added": (f, end) => {
+        f.tasks.graph.link("changes", end, "related", "firstmate");
+      },
+      "the task filed from it closed": (f, end) => {
+        const filed = f.tasks.graph.linksTo(end)[0]?.fromId as string;
+        f.tasks.close(filed, { status: "dropped", reason: "cancelled", actor: "captain" });
+      },
+    };
+    const pushed = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const cases = new Map<string, number>();
+    for (const [what, write] of Object.entries(writes))
+      for (let ends = 1; ends <= 3; ends += 1)
+        for (const last of ends > 1 ? [false, true] : [false])
+          for (let after = 0; ; after += 1) {
+            const f = turnByTurn({ boardPage: 1 });
+            try {
+              const origins = filedFromOldWork(f, ends);
+              await pushed();
+              for (let turn = 0; turn < after && f.turns.length > 0; turn += 1) f.next();
+              if (f.turns.length === 0) break;
+              write(f, origins.at(last ? -1 : 0) as string);
+              while (f.turns.length > 0) f.next();
+              await pushed();
+              const name = `${ends} linked, ${what} for the ${last ? "last" : "first"} after turn ${after}`;
+              expect(f.boards(), name).toEqual([f.fresh()]);
+              cases.set(what, (cases.get(what) ?? 0) + 1);
+            } finally {
+              f.protocol.dispose();
+              f.db.close();
+            }
+          }
+    // Two pages read, the links, a page for each linked task, the counts, two pages viewed.
+    const turns = (ends: number) => 2 + 1 + ends + 1 + 2;
+    const each = turns(1) + 2 * turns(2) + 2 * turns(3);
+    expect([...cases.values()]).toEqual(Object.keys(writes).map(() => each));
+  });
+
   // INF-9305's rule, checked on every case up to its bound: a board built
   // from nothing a page per turn, pushed once its last page is in, equals a
   // fresh read of the record, whatever one write lands between two of its

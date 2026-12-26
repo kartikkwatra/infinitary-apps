@@ -9,7 +9,6 @@ import { describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { choiceOver } from "../../../tests/helpers/accountSelectors";
 import { standInCodex } from "../../../tests/helpers/codexAppServer";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import {
   CLAUDE_ACCESS,
   CLAUDE_CLIENT_ROWS,
@@ -40,8 +39,6 @@ import { actualComputerPool } from "../routing/computerPool";
 import { route } from "../routing/routingEngine";
 import { bindHere, noSignInHere } from "./conversations";
 import type { HelperRun } from "./run";
-
-keepCrewGroupsOff();
 
 describe("a computer that runs work signs in to its own subscriptions from its home", () => {
   it("lists what it can sign in to only once its home asks, with no sign-in yet", async () => {

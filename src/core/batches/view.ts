@@ -5,10 +5,13 @@ import {
   type BatchRecord,
   type BatchRepairView,
   batchRepairOf,
+  FINISHED_BATCH_KEPT_MS,
   mergingAt,
+  pauseAfter,
   repairFixesOf,
   repairTrialOf,
 } from "@shared/batches";
+import { wordSaid } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import {
   declarationsOf,
@@ -110,6 +113,12 @@ function repoView(
       : Boolean(open && told.branch === open.branch);
     return stands ? told : undefined;
   };
+  const starting = repo.batchAsks?.waiting.find((ask) => ask.control === "start-now");
+  // As long as a batch that ended shows, so a project with nothing left in line leaves the panel.
+  const failed =
+    repo.batchAsks?.failed && sources.now - repo.batchAsks.failed.at < FINISHED_BATCH_KEPT_MS
+      ? repo.batchAsks.failed
+      : undefined;
   const practiceOnTrial = practice?.trial === true;
   // A stale open batch with no early run to count on: the line waits for that batch. With an
   // early run standing, a change with no reading yet is only not checked yet.
@@ -176,7 +185,16 @@ function repoView(
     place: sources.place(repo) ?? null,
     gap,
     nextBatchAt: nextBatchAt(record, gap ?? undefined) ?? null,
-    paused: record.paused?.at ?? null,
+    paused: pauseAfter(record, repo.batchAsks)?.at ?? null,
+    ...(starting && !open ? { starting: starting.at } : {}),
+    ...(failed
+      ? {
+          startFailed: {
+            at: failed.at,
+            reason: (failed.said && wordSaid(failed.said)) ?? failed.reason,
+          },
+        }
+      : {}),
     ...(practiceOnHeld ? { practiceOnHeld: true } : {}),
     ...(practiceOnTrial ? { practiceOnTrial: true } : {}),
     ...(saved && savedShown ? { practiceAt: saved.at } : {}),

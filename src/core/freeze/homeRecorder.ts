@@ -6,6 +6,7 @@ import type { AppPaths } from "../paths";
 import type { TaskService } from "../tasks/taskService";
 import { FreezeRecorder, freezeWake, infinitaryProject } from "./freezeRecorder";
 import { FreezeTally } from "./freezeTally";
+import type { ProgramMemory } from "./memoryRecorder";
 import type { PassSteps } from "./passSteps";
 import { isFreezeRecorderEnabled } from "./watchdog";
 
@@ -30,6 +31,8 @@ export function startHomeFreezeRecorder(options: {
   notify: (wake: TypedWake) => void;
   /** Whose committed writes each heartbeat counts. */
   tasks: Pick<TaskService, "onChange">;
+  /** Read once each time the Mac's memory pressure turns critical (`./memoryRecorder.ts`). */
+  largestPrograms?: () => Promise<ProgramMemory[] | null>;
 }): FreezeRecorder | null {
   const { host, paths } = options;
   if (
@@ -51,6 +54,7 @@ export function startHomeFreezeRecorder(options: {
     memory: {
       recordPath: paths.memoryRecordPath,
       ...(host.processFootprint ? { footprint: host.processFootprint } : {}),
+      ...(options.largestPrograms ? { largestPrograms: options.largestPrograms } : {}),
     },
     ...(host.windowState ? { windowState: host.windowState } : {}),
     childEnv: hostEnv(),

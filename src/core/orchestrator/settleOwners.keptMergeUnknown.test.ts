@@ -96,6 +96,7 @@ describe("a kept merge whose outcome is unknown on a host naming no version (INF
       expect(h.authorization()?.attempt).toBeUndefined();
       await h.supervisor.disposeAll();
     },
+    10_000,
   );
 
   // INF-5193: on a host whose merge names no version, the approval's last

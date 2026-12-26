@@ -1,4 +1,6 @@
+import { inLanguage } from "@shared/i18n/current";
 import { formatNumber } from "@shared/i18n/format";
+import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import * as m from "@shared/i18n/messages.generated";
 import type { LeftoversReport } from "@shared/leftoverPrograms";
 import { leftoversKept } from "@shared/leftoverPrograms";
@@ -390,13 +392,18 @@ export function pressureLine(
   );
   if (!other) return `${heading} · Task use unavailable`;
   if (!runaway && other.residentBytes > (top?.residentBytes ?? 0))
-    return `${heading} · Programs not linked to open tasks use the most: ${taskResourceWords(other)}`;
+    return `${heading} · Programs not linked to open tasks use the most: ${englishUse(other)}`;
   if (!top) return heading;
   const who = tasks.length === 1 ? top.key : `${top.key} uses the most of ${tasks.length} tasks`;
-  return `${heading} · ${who}: ${taskResourceWords(top)}`;
+  return `${heading} · ${who}: ${englishUse(top)}`;
 }
 
 type ProcessShare = Extract<ProcessResources, { status: "sampled" }>["other"];
+
+/** The line around it is saved in English alone, so the use inside it stays English too. */
+function englishUse(share: ProcessShare): string {
+  return inLanguage(SOURCE_LANGUAGE, () => taskResourceWords(share));
+}
 
 export type PressureTaskShare = Extract<
   ProcessResources,

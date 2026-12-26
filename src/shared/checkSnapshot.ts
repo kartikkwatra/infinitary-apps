@@ -2,7 +2,7 @@ import { z } from "zod";
 import { BATCH_CHECK } from "./batches";
 import type { FactDotState } from "./factDot";
 import * as m from "./i18n/messages.generated.ts";
-import { type SaidPart, saidPart, saidTally } from "./i18n/said.ts";
+import { englishOf, type SaidPart, saidPart, saidTally } from "./i18n/said.ts";
 
 /** Reported check states, shared by the forge reader and every displayed fact. */
 export const checkStateSchema = z.enum([
@@ -526,7 +526,8 @@ export function failedBatch(
   };
 }
 
-export const CHECKS_OTHER_VERSION_WORDS = "not read for this version";
+const CHECKS_OTHER_VERSION_SAID = saidPart("taskChecksOtherVersion");
+export const CHECKS_OTHER_VERSION_WORDS = englishOf(CHECKS_OTHER_VERSION_SAID);
 
 /** A cached reading never describes a different version. */
 export function currentCheckSummary(delivery: {
@@ -538,6 +539,20 @@ export function currentCheckSummary(delivery: {
   if (delivery.headSha && delivery.headSha !== reading.headSha)
     return { overall: "pending", words: CHECKS_OTHER_VERSION_WORDS, dot: "idle" };
   return checkSnapshotSummary(reading);
+}
+
+/**
+ * `currentCheckSummary`'s words as a fact a person's window words in its own
+ * language: the reading's tally, or that it is of another version.
+ */
+export function currentCheckTally(delivery: {
+  checks?: CheckSnapshot;
+  headSha?: string;
+}): SaidPart | undefined {
+  const reading = delivery.checks;
+  if (!reading) return undefined;
+  if (delivery.headSha && delivery.headSha !== reading.headSha) return CHECKS_OTHER_VERSION_SAID;
+  return checkSnapshotTally(reading);
 }
 
 /**

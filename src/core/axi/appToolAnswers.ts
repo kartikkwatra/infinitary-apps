@@ -1,4 +1,5 @@
 import { type ForgeCheckState, isRedCheckState } from "@shared/checkSnapshot";
+import { TASK_LIST_ROW_KEYS } from "@shared/taskListRow";
 import { decode, encode } from "@toon-format/toon";
 
 /**
@@ -40,7 +41,8 @@ type OmittedFieldEntry = {
   role?: string;
 };
 
-const TASK_LIST_ONLY_KEYS = new Set(["key", "status", "title", "waiting", "closed_reason"]);
+/** A list row's fields, from the one owner `taskListRow` writes them by; any other field marks a by-key overview. */
+const TASK_LIST_ONLY_KEYS = new Set<string>(TASK_LIST_ROW_KEYS);
 
 function cardFieldRole(field: "card" | "card_words", offerInCard: boolean): string {
   if (field === "card_words") {
@@ -275,8 +277,8 @@ function shapeTasksList(commandName: string, rawText: string): ShapedAppAnswer |
   const parsed = tryParseJson(jsonSlice);
   if (!parsed.ok || !Array.isArray(parsed.value)) return undefined;
 
-  // taskListRow already emits only the five list fields; keep rows as produced so
-  // nothing unexpected is silently dropped.
+  // taskListRow already emits only the list fields (TASK_LIST_ROW_KEYS); keep rows
+  // as produced so nothing unexpected is silently dropped.
   const rows = parsed.value.filter(isRecord);
 
   if (rows.length === 0) {

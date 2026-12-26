@@ -70,7 +70,7 @@ See [Integrations](/integrations/).
 
 ## Decision models you turn on
 
-Settings → **Intelligence** → **Models** → **Decisions** can let a model you turn on yourself answer Infinitary's decision questions, such as Jev from TypeSafe or Gemini Decision 1 from Google.
+Settings → **Intelligence** → **Decisions** can let a model you turn on yourself answer Infinitary's decision questions, such as Jev from TypeSafe or Gemini Decision 1 from Google.
 Each is off until you paste your own key and accept its approval screen.
 A question can include task details, your replies, nearby conversation and code.
 It goes from your computer to the maker's service with your key: Jev to TypeSafe, and Gemini Decision 1 to Google's Gemini API at `generativelanguage.googleapis.com`.
@@ -85,7 +85,8 @@ Turn it off, or remove it, in the same place.
 
 If your Claude Code settings file or your shell sets up usage reporting for your company, as Claude Code's guide describes, Infinitary sends the usage of all work done here to the same place.
 Claude's work goes as the records Claude Code itself would send there.
-Every other model's work goes under the same names, with its model, provider, tokens, estimated cost, whether your first mate or a crewmate did it, the kind of work and your Claude Code sign-in's email, never your words, task titles or project names.
+Every other model's work goes under the same names, with its model, provider, reasoning level, tokens, estimated cost, whether your first mate or a crewmate did it, the kind of work, the `session.id` and `prompt.id` that group a turn's requests and your Claude Code sign-in's email, never your words, task titles or project names.
+A custom API's model goes under the **Provider name** in its **Name and price**, or else `anthropic` or `openai`, from the API protocol it speaks.
 Settings → **Usage** names where it goes.
 If that place keeps turning your crew's usage away, or cannot be reached, that line says so instead.
 A setup your company's administrator manages for the whole computer reaches Claude Code directly, as it always did, and Infinitary sends every other model's work there too, the same way.
@@ -103,6 +104,7 @@ Settings → **General** names that place under **Set by your organization**, an
 
 A reporting connection you add in Settings → **Intelligence** sends your crew's usage to the monitoring or tracing tool you name, such as Grafana, Datadog or Langfuse, once you save it.
 It sends the same records: timing, models, tokens and estimated cost, whether your first mate or a crewmate did the work and the kind of work, never task titles or project names.
+When **Which tool reads it** is **A tool that reads Claude Code’s own reports**, each request also carries its reasoning level and the `session.id` and `prompt.id` that group a turn's requests.
 Each record also carries your Claude Code sign-in email, when the computer where your first mate lives has one, so the tool can count your work per person.
 Your words go too only if you turn on **Send prompts and replies too**: the prompts your crew gets, its replies and what it gives its tools, with keys and passwords Infinitary recognizes hidden first.
 A company's reporting setup never gets your words.
@@ -131,17 +133,26 @@ It downloads a new version only when you choose to update.
 You can also press **Check for updates** yourself.
 See [Update and remove Infinitary](/update-and-remove/).
 
+## Shared panels and runbooks
+
+Infinitary reads the public list of panels and runbooks people share, one file on GitHub, once a day, and again when you ask to add one.
+The request is the same from every computer: it carries no account, no ID and no count, and nothing about you or your work.
+GitHub sees the internet address it comes from, as any website does.
+When you ask to add one from the list, its files come from its author's public repository on GitHub.
+
 ## Dictation
 
 Dictation turns your voice into words on your computer.
 The first time you use it, it asks before a one-time download of its speech model.
+Even when your first mate runs on another computer, the computer you speak into keeps the audio to itself.
+Each computer has its own dictation key, switch and speech model.
 
 ## Calls with your first mate
 
 A call is the one time your voice leaves your computer.
 While a call you started is on, what you say, the title, words and choices of the card in front of you, and your first mate's spoken replies go to the live voice model you picked, with your own sign-in or key: to xAI for Grok Voice, Google for Gemini, OpenAI for GPT-Live and GPT-Realtime, Amazon for Nova Sonic, or OpenRouter, which passes them on to xAI.
 Picking a model also holds one short test call, which sends fixed words, not your voice.
-Nothing goes until you accept that provider's approval screen in Settings → **Intelligence** → **Models** → **Live voice**.
+Nothing goes until you accept that provider's approval screen in Settings → **Intelligence** → **Live voice**.
 A call from your phone or tablet sends your voice to your computer over the same connection as the rest of its work ([Your other computers and your phone](#your-other-computers-and-your-phone)), and your computer sends it on.
 Infinitary keeps the words heard and said as text on your computer, and never keeps the sound.
 On alpha builds, for a week it also keeps a note of each call's first 20 seconds, to find why a call opens cut off: how loud each tenth of a second was and when each side spoke, with how many words but never the words or the sound.

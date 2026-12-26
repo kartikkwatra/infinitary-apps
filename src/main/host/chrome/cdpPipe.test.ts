@@ -1,3 +1,4 @@
+import { constants } from "node:buffer";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { CdpPipe } from "./cdpPipe";
@@ -49,6 +50,28 @@ describe("Chrome's private pipe", () => {
     expect(await answer).toEqual({ data: "iVBORw0KGgo".repeat(2000) });
     await tick();
     expect(events).toEqual(["Page.loadEventFired@S1", "Target.targetDestroyed@undefined"]);
+  });
+
+  // Intent: a body of any size never stops a task's browser (INF-17844's
+  // ask). A 200 MB upload made an event longer than any text Node can hold,
+  // and nothing Chrome sent after it was ever heard.
+  it("hears an upload past the longest text there is, without its body, and every message after it", async () => {
+    const { pipe, fromChrome } = connected();
+    const events: unknown[] = [];
+    pipe.on((method, params) => events.push([method, params]));
+    const answer = pipe.send("Browser.getVersion");
+    fromChrome.write(
+      '{"method":"Fetch.requestPaused","params":{"requestId":"R","request":{"postData":"',
+    );
+    const piece = Buffer.alloc(1024 * 1024, "A");
+    for (let sent = 0; sent <= constants.MAX_STRING_LENGTH; sent += piece.length) {
+      fromChrome.write(piece);
+    }
+    fromChrome.write('","method":"PUT"}}}\0{"id":1,"result":{"product":"Chrome/159"}}\0');
+    expect(await answer).toEqual({ product: "Chrome/159" });
+    expect(events).toEqual([
+      ["Fetch.requestPaused", { requestId: "R", request: { postData: null, method: "PUT" } }],
+    ]);
   });
 
   it("fails a refused command with Chrome's reason, and every waiting one once Chrome is gone", async () => {

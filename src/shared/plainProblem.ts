@@ -5,7 +5,6 @@ import {
   isAuthFailureMessage,
 } from "./authFailure";
 import { CLAUDE_ACCESS_REFUSED_LINE, type ClaudeAccessSource } from "./claudeAccess";
-import { HERE } from "./deviceNames";
 import { type HoldKind, holdNamedIn } from "./holds";
 import { formatTime } from "./i18n/format";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
@@ -29,7 +28,7 @@ import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said
  */
 
 /** A host the git and forge rules below could not reach, by address or by its answer. */
-const HOST_UNREACHED_LINE = "could not reach the project's host - try again";
+const HOST_UNREACHED_LINE = saidPart("settleProblemHostUnreached");
 
 /**
  * How a forge phrases a host's REST answer (`GitHub answered 409 to PUT
@@ -61,8 +60,20 @@ export function isMergeConflict(error: string | undefined): boolean {
   );
 }
 
+/**
+ * The app command a turn waited on when its time limit cut it, read from the
+ * line `turnTimeoutErrorMessage` (src/core/session/bounds.ts) words. Such a
+ * cut is the app's slowness, never the model running out of time.
+ */
+export function commandWaitedOn(error: string): string | undefined {
+  return /\bTurn timed out after \S+(?: minutes)? waiting on the app command (.+)$/.exec(
+    error,
+  )?.[1];
+}
+
 /** True when the provider error is the grok thinking-runaway class. */
 export function isRunawayProviderError(error: string): boolean {
+  if (commandWaitedOn(error) !== undefined) return false;
   return (
     /max_time_limit/i.test(error) ||
     /internal error during token generation/i.test(error) ||
@@ -89,10 +100,13 @@ type Rule = {
    * language, kept as a fact so a saved line is worded where it is shown
    * (docs/i18n.md, "Saved facts").
    */
-  line: string | SaidPart;
+  line: string | SaidPart | ((error: string) => SaidPart);
   /** The rule reads a cut-off class out of words; a typed failure never uses it. */
   readsClass?: true;
 };
+
+/** A rule whose line is always a catalog message. */
+type WordedRule = Rule & { line: SaidPart };
 
 /**
  * A typed failure: its cut-off class and, for a lost sign-in on Claude
@@ -125,31 +139,31 @@ const ALLOWANCE_LINE = "your plan's allowance ran out - it comes back when it re
  * refusals the local put-in writes itself (`WorkspaceService.landTaskWork`).
  * Keyed on the exact texts those programs print, never on loose words.
  */
-const GIT_RULES: readonly Rule[] = [
+const GIT_RULES: readonly WordedRule[] = [
   // The app's own sign-in where projects live (git integration PR 1.2):
   // the forge seam's words for no sign-in, and a host's REST answers as the
   // REST forges phrase them (`GitHub answered <status> to <request>`).
   {
     test: (error) => /^Not signed in to [^()]+ \([a-z0-9.-]+\)/.test(error),
-    line: `the app is not signed in where the project lives - sign in under Settings, Projects, or keep the project on ${HERE.this}`,
+    line: saidPart("settleProblemNotSignedIn"),
   },
   {
     test: (error) => answered("401").test(error),
-    line: `the project's host did not accept the sign-in on ${HERE.this} - sign in again under Settings, Projects`,
+    line: saidPart("settleProblemSignInAgain"),
   },
   {
     test: (error) => answered("403").test(error),
-    line: "the project's host did not allow it - ask the project's owner for access",
+    line: saidPart("settleProblemHostRefused"),
   },
   {
     test: (error) => answered("404").test(error),
-    line: "the project could not be found where it lives",
+    line: saidPart("settleProblemProjectNotFound"),
   },
   {
     // The merge endpoint's refusal of a change that conflicts with newer
     // work: retrying cannot help, bringing the change up to date does.
     test: isMergeConflict,
-    line: "it conflicts with newer work in the project - its crewmate needs to bring it up to date",
+    line: saidPart("settleProblemConflict"),
   },
   {
     test: (error) =>
@@ -162,11 +176,11 @@ const GIT_RULES: readonly Rule[] = [
       /could not read (?:Username|Password) for '|Authentication failed for '|Permission denied \(publickey\)|gh auth login|HTTP 401: Bad credentials/.test(
         error,
       ),
-    line: `the project's host did not accept the sign-in on ${HERE.this}`,
+    line: saidPart("settleProblemSignInRefused"),
   },
   {
     test: (error) => /remote: Repository not found|Could not resolve to a Repository/.test(error),
-    line: "the project could not be found where it lives",
+    line: saidPart("settleProblemProjectNotFound"),
   },
   {
     test: (error) =>
@@ -177,15 +191,15 @@ const GIT_RULES: readonly Rule[] = [
   },
   {
     test: (error) => /^The repository has uncommitted changes/m.test(error),
-    line: "your project has edits that are not committed yet - commit or set them aside first",
+    line: saidPart("settleProblemUncommittedEdits"),
   },
   {
     test: (error) => /^The repository is on a detached HEAD/m.test(error),
-    line: "your project is not on a named branch - switch to one first",
+    line: saidPart("settleProblemDetachedHead"),
   },
   {
     test: (error) => /hit a conflict; resolve it manually/.test(error),
-    line: "could not bring it up to date - the work and your project changed the same place",
+    line: saidPart("settleProblemLocalConflict"),
   },
   {
     test: (error) =>
@@ -240,6 +254,11 @@ export const MERGE_HOLD_REFUSAL = {
   crewmateWorking: "its crewmate is still working",
   crewmateWorkingWait: "the crewmate is still working; wait for its report or interrupt it first.",
   offerChecking: "The current merge offer is being checked.",
+  /** After whose approval it was, such as "the captain's". */
+  approvalEnded: "merge approval ended",
+  otherVersion: "the pull request is not at the version the approval covers",
+  /** After the name of where the project lives. */
+  namesNoVersion: "merges whatever version the branch is at when it takes the merge",
 } as const;
 
 const opensWith =
@@ -255,13 +274,13 @@ const namesHold =
   };
 
 /** A refusal the boundary already words from the catalog, read back as its message. */
-const wordedBy = (line: SaidPart): Rule => ({
+const wordedBy = (line: SaidPart): WordedRule => ({
   test: (error) => error.startsWith(englishOf(line)),
   line,
 });
 
 /** The specific reasons come first; a refusal none of them opens is named by the hold its sentence ends with. */
-const MERGE_HOLD_RULES: readonly Rule[] = [
+const MERGE_HOLD_RULES: readonly WordedRule[] = [
   {
     test: opensWith(MERGE_HOLD_REFUSAL.captainWait("")),
     line: saidPart("settleHoldCrewmateWaiting"),
@@ -293,6 +312,20 @@ const MERGE_HOLD_RULES: readonly Rule[] = [
     line: saidPart("settleHoldCrewmateWorking"),
   },
   { test: opensWith(MERGE_HOLD_REFUSAL.offerChecking), line: saidPart("settleHoldOfferChecking") },
+  {
+    test: (error) => error.replace(/\.$/, "").endsWith(` ${MERGE_HOLD_REFUSAL.approvalEnded}`),
+    line: saidPart("settleHoldApprovalEnded"),
+  },
+  { test: opensWith(MERGE_HOLD_REFUSAL.otherVersion), line: saidPart("settleHoldMoved") },
+  {
+    test: (error) => error.includes(` ${MERGE_HOLD_REFUSAL.namesNoVersion}, `),
+    line: saidPart("settleHoldFromCard"),
+  },
+  // Why a kept approval no longer covers its task (`KeptApproval.authorizationIdentity`).
+  wordedBy(saidPart("recordNoteMergeWhyNoPullDelivery")),
+  wordedBy(saidPart("recordNoteMergeWhyOtherProject")),
+  wordedBy(saidPart("recordNoteMergeWhyPlaceChanged")),
+  wordedBy(saidPart("recordNoteMergeWhyPullNotTasks")),
   wordedBy(saidPart("mergeDirectionStale")),
   wordedBy(saidPart("settleProjectAddressChanged")),
   { test: namesHold("decisions"), line: saidPart("settleHoldDecision") },
@@ -305,7 +338,7 @@ const MERGE_HOLD_RULES: readonly Rule[] = [
 ];
 
 /** The hold a refused merge's own text names (`SettleOutcome.text`), as a catalog line, or undefined when it names none. */
-export function mergeHoldSaid(text: string): string | SaidPart | undefined {
+export function mergeHoldSaid(text: string): SaidPart | undefined {
   const refusal = text.replace(/^Cannot merge(?: yet)?: /, "");
   return MERGE_HOLD_RULES.find((rule) => rule.test(refusal))?.line;
 }
@@ -321,6 +354,20 @@ const CONVERSATION_FULL_LINE = "the conversation grew too long for the model - t
 const CREW_CONVERSATION_FULL_LINE =
   "the conversation grew too long for the model - it goes on in a new conversation";
 
+/** A failure of the computer or of the work itself, whoever it was talking to. */
+const LOCAL_RULES: readonly WordedRule[] = [
+  {
+    test: (error) => /\bENOENT\b|\bcommand not found\b/i.test(error),
+    line: saidPart("settleProblemMissingHere"),
+  },
+  {
+    test: (error) => /\b(?:AbortError|aborted)\b/i.test(error),
+    line: saidPart("settleProblemStopped"),
+  },
+];
+
+const SETTLE_RULES: readonly WordedRule[] = [...MERGE_HOLD_RULES, ...GIT_RULES, ...LOCAL_RULES];
+
 const RULES: readonly Rule[] = [
   ...MERGE_HOLD_RULES,
   ...GIT_RULES,
@@ -329,6 +376,11 @@ const RULES: readonly Rule[] = [
     test: (error) => isAuthFailureMessage(error) || error.includes("No signed-in model"),
     line: SIGN_IN_LINE,
     readsClass: true,
+  },
+  {
+    test: (error) => commandWaitedOn(error) !== undefined,
+    line: (error) =>
+      saidPart("feedFirstmateWaitedOnCommand", { command: commandWaitedOn(error) ?? "" }),
   },
   { test: isRunawayProviderError, line: "the model ran out of time on its answer - try again" },
   {
@@ -364,14 +416,7 @@ const RULES: readonly Rule[] = [
       ),
     line: "the provider had a problem on its side - try again",
   },
-  {
-    test: (error) => /\bENOENT\b|\bcommand not found\b/i.test(error),
-    line: `something it needed is missing on ${HERE.this}`,
-  },
-  {
-    test: (error) => /\b(?:AbortError|aborted)\b/i.test(error),
-    line: "it was stopped before it finished",
-  },
+  ...LOCAL_RULES,
 ];
 
 /**
@@ -431,7 +476,7 @@ export function answeringAgainSaid(failures: number): Said {
 }
 
 /** The fallback when no known shape matches: plain, and still true. */
-export const PLAIN_PROBLEM_FALLBACK = "something went wrong - try again";
+export const PLAIN_PROBLEM_FALLBACK = englishOf(saidPart("settleProblemUnknown"));
 
 /** Each cut-off class's line. A refusal has no sentence of its own yet. */
 const CUT_OFF_LINES: Record<CutOffClass, string> = {
@@ -466,7 +511,20 @@ export function plainProblemSaid(
   const raw = error?.trim() ?? "";
   if (!raw) return PLAIN_PROBLEM_FALLBACK;
   const rules = typed ? WORD_RULES : RULES;
-  return rules.find((rule) => rule.test(raw))?.line ?? PLAIN_PROBLEM_FALLBACK;
+  const line = rules.find((rule) => rule.test(raw))?.line ?? PLAIN_PROBLEM_FALLBACK;
+  return typeof line === "function" ? line(raw) : line;
+}
+
+/**
+ * What a failed merge, land or discard means, always a catalog line. A
+ * settle talks to git and the project's host, never to a model's provider,
+ * so none of the provider's rules is read: a lost connection is the host's.
+ */
+export function settleProblemSaid(error: string): SaidPart {
+  const raw = error.trim();
+  const line = SETTLE_RULES.find((rule) => rule.test(raw))?.line;
+  if (line) return line;
+  return isConnectionFailure(raw) ? HOST_UNREACHED_LINE : saidPart("settleProblemUnknown");
 }
 
 /**
@@ -556,8 +614,9 @@ export function unretriedProblemSaid(
   if (line === PLAIN_PROBLEM_FALLBACK)
     return saidPart(crewmate ? "feedProblemFirstMateTold" : "feedProblemUnnamed");
   // A named line keeps what happened and drops its ask in the same way.
-  if (typeof line !== "string" || !TRY_AGAIN_ENDING.test(line)) return line;
-  const what = line.replace(TRY_AGAIN_ENDING, "");
+  const english = typeof line === "string" ? line : englishOf(line);
+  if (!TRY_AGAIN_ENDING.test(english)) return line;
+  const what = english.replace(TRY_AGAIN_ENDING, "");
   return crewmate ? saidPart("feedProblemNamedFirstMateTold", { problem: what }) : what;
 }
 

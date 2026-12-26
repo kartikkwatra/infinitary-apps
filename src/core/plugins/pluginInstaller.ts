@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { Card } from "@shared/cards";
 import type { FmEvent } from "@shared/events";
 import { saidLine } from "@shared/i18n/said";
+import type { AddedListing } from "@shared/listings";
 import type { ManagedPolicy } from "@shared/managedPolicy";
 import { type OffPanel, sameOffPanel } from "@shared/personal/panelRemoval";
 import { canonicalCapabilities, type PluginCapabilities } from "@shared/plugins/manifest";
@@ -14,7 +15,12 @@ import type { PersonalStore } from "../personal/personalStore";
 import { checkRunbookFiles } from "../runbooks/runbookFiles";
 import type { Runbooks } from "../runbooks/runbooks";
 import { runbookAddedLine, runbookConsentTitle, runbookRemovedLine } from "../runbooks/words";
-import { panelConsentBody, panelConsentTitle, runbookConsentBody } from "./consentWords";
+import {
+  type ConsentSource,
+  panelConsentBody,
+  panelConsentTitle,
+  runbookConsentBody,
+} from "./consentWords";
 import {
   gitSourceOf,
   judgeSource,
@@ -25,6 +31,8 @@ import {
   sourcePlaceOf,
 } from "./installSources";
 import { checkInstallTree, type InstallableRunbook, type InstallItem } from "./installTree";
+import { goneAtClick, type ListedAdd, listedAdd, notAsListed, notListedWords } from "./listedAdd";
+import type { ListingIndex } from "./listingIndex";
 import type {
   PluginInstallSource,
   PluginRecord,
@@ -66,16 +74,26 @@ import {
  * guidance and the panels together; the record keeps each panel's grants,
  * and the panels show while the runbook is on (docs/runbooks.md, "Panels").
  *
+ * A listed one (docs/personal-panels.md, "Adding a listed one") is named by
+ * its listing's id: the public index says which repository, folder and commit
+ * that is, and from there it is the git add above, held to that one commit at
+ * the fetch and to the index again at the click. Its card shows what the
+ * files reach, as any other's does; the index words nothing on it.
+ *
  * An update of a panel already added asks again only when its
  * capabilities differ from what he agreed to; otherwise it goes straight
  * in with one feed line. `uninstall` is `personalize remove`'s for a panel
  * he added.
  */
 export type PluginInstallRequest = {
-  source: PluginInstallSource;
+  /** `listed`: `spec` is a public listing's id. */
+  source: PluginInstallSource | "listed";
   spec: string;
   action?: "add" | "remove";
 };
+
+/** An add whose place is known: a listed one's is its repository at the listed commit. */
+type PlacedRequest = { source: PluginInstallSource; spec: string; listed?: ListedAdd };
 
 export type PluginCards = {
   raise: (card: Omit<Card, "author" | "priority" | "status" | "createdAt">) => void;
@@ -104,6 +122,8 @@ export type PluginInstallerOptions = {
   /** Whether the one switch has the panels on (A3a); an add while off says so. */
   panelsOn: () => boolean;
   fetch?: PluginFetcher;
+  /** The public list a listed add is resolved by; absent, none is. */
+  listings?: Pick<ListingIndex, "newest" | "still">;
   /**
    * The home's administrator policy, whose `allowedInstallSources` says
    * where an add may come from (docs/managed-policy.md, "Install sources").
@@ -225,6 +245,19 @@ export class PluginInstaller {
         ? "The runbook was removed; the feed line is the answer."
         : "That runbook is not added.";
     }
+    const { source, spec } = request;
+    if (source !== "listed") return this.runPlaced({ source, spec });
+    const listings = this.options.listings;
+    // i18n-exempt: a tool answer the first mate words for the person.
+    if (!listings) return "Not added: this app cannot add a listed panel or runbook.";
+    const listed = await listings.newest(spec.trim());
+    // i18n-exempt: a tool answer the first mate words for the person.
+    if ("why" in listed) return `Not added: ${notListedWords(listed.why, spec.trim())}`;
+    return this.runPlaced(listedAdd(listed));
+  }
+
+  private async runPlaced(request: PlacedRequest): Promise<string> {
+    const { listed } = request;
     // Before anything is fetched: a place the policy does not allow is never reached.
     const judged = await this.judge(request.source, request.spec);
     // i18n-exempt: a tool answer the first mate words for the person.
@@ -234,11 +267,21 @@ export class PluginInstaller {
     try {
       let fetched: Awaited<ReturnType<PluginFetcher>>;
       try {
-        fetched = await this.fetch({ ...request, workDir, ...(registry ? { registry } : {}) });
+        fetched = await this.fetch({
+          source: request.source,
+          spec: request.spec,
+          workDir,
+          ...(listed ? { asCommitted: true } : {}),
+          ...(listed?.added.folder === undefined ? {} : { folder: listed.added.folder }),
+          ...(registry ? { registry } : {}),
+        });
       } catch (error) {
         if (error instanceof PluginSourceError) return `Not added: ${error.message}`;
         return `Not added: could not fetch it (${errorText(error)}).`;
       }
+      if (listed && fetched.pinned !== listed.commit)
+        // i18n-exempt: a tool answer the first mate words for the person.
+        return `Not added: its repository answered with other files than "${listed.added.id}" lists.`;
       const verdict = await checkInstallTree(fetched.dir, fetched.suggestedId, {
         cacheRoot: this.options.checkCacheDir,
         reservedIds: this.options.reservedIds,
@@ -247,6 +290,10 @@ export class PluginInstaller {
       });
       if ("answer" in verdict) return verdict.answer;
       if ("refusal" in verdict) return `Not added: ${verdict.refusal}`;
+      const { version } = verdict.kind === "panel" ? verdict.checked.manifest : verdict.manifest;
+      const other = listed && notAsListed(listed, { id: verdict.id, kind: verdict.kind, version });
+      // i18n-exempt: a tool answer the first mate words for the person.
+      if (other) return `Not added: ${other}`;
       if (verdict.kind === "runbook")
         return await this.stageRunbook(request, fetched, verdict, registry);
       const { id, checked } = verdict;
@@ -255,11 +302,12 @@ export class PluginInstaller {
         source: request.source,
         spec: request.spec.trim(),
         pinned: fetched.pinned,
-        name: checked.manifest.name,
+        name: listed?.added.author ?? checked.manifest.name,
         version: checked.manifest.version,
         title: checked.manifest.title ?? id,
         capabilities: checked.capabilities,
         ...(registry ? { registry } : {}),
+        ...(listed ? { listing: listed.added } : {}),
         stagedAt: Date.now(),
       };
       const stagedDir = join(this.options.stagingDir, id);
@@ -313,31 +361,40 @@ export class PluginInstaller {
    */
   private settledByRecord(
     { kind, id }: InstallItem,
-    request: PluginInstallRequest,
+    request: PlacedRequest,
     fetched: FetchedPlugin,
     registry?: string,
   ): string | undefined {
     const existing = this.options.records.get(id);
+    const { listed } = request;
+    // i18n-exempt: a tool answer the first mate words for the person.
+    if (listed && listedElsewhere(existing, listed))
+      return `Not added: ${notListedWords("moved", id)}`;
     const identity = `${request.source}:${fetched.identity}`;
+    // Two listings are told apart by their repository's number alone: an address can change hands.
+    const sameSource = (record: PluginRecord) =>
+      listed && record.listing
+        ? isOfListing(record.listing, listed)
+        : identityOf(record) === identity;
     if (kind === "runbook") {
-      return (existing?.installedAt &&
-        (existing.kind !== "runbook" || identityOf(existing) !== identity)) ||
+      return (existing?.installedAt && (existing.kind !== "runbook" || !sameSource(existing))) ||
         (existing?.pending && existing.pending.kind !== "runbook")
         ? "Not added: that name was already added from somewhere else; remove it first."
         : undefined;
     }
     if (existing?.kind === "runbook" || existing?.pending?.kind === "runbook")
       return "Not added: that name belongs to a runbook.";
-    const existingIdentity = existing?.installedAt ? identityOf(existing) : null;
-    if (existingIdentity && existingIdentity !== identity) {
-      return `Not added: a panel called "${id}" was already added from ${existing?.spec}; remove it first.`;
+    if (existing?.installedAt && identityOf(existing) && !sameSource(existing)) {
+      return `Not added: a panel called "${id}" was already added from ${existing.spec}; remove it first.`;
     }
     // The same version packed from another registry goes on, so the registry
-    // the policy names is saved and a panel added before it serves again.
+    // the policy names is saved and a panel added before it serves again. So
+    // does one added by its address and now by its listing, which is saved.
     if (
       existing?.installedAt &&
       existing.pinned === fetched.pinned &&
-      existing.registry === (registry ?? null)
+      existing.registry === (registry ?? null) &&
+      (!listed || existing.listing)
     ) {
       return `"${id}" is already added at that version (${existing.version}); nothing changed.`;
     }
@@ -345,11 +402,12 @@ export class PluginInstaller {
   }
 
   private async stageRunbook(
-    request: PluginInstallRequest,
+    request: PlacedRequest,
     fetched: FetchedPlugin,
     { id, manifest, panels: panelGrants }: InstallableRunbook,
     registry?: string,
   ): Promise<string> {
+    const { listed } = request;
     const books = this.options.runbooks;
     if (!books) return "Not added: this app cannot add runbooks.";
     try {
@@ -361,12 +419,13 @@ export class PluginInstaller {
         source: request.source,
         spec: request.spec.trim(),
         pinned: fetched.pinned,
-        name: manifest.author,
+        name: listed?.added.author ?? manifest.author,
         version: manifest.version,
         title: manifest.name,
         capabilities: {},
         ...(panelGrants.length ? { panels } : {}),
         ...(registry ? { registry } : {}),
+        ...(listed ? { listing: listed.added } : {}),
         stagedAt: Date.now(),
       };
       const dir = join(this.options.stagingDir, id);
@@ -379,14 +438,10 @@ export class PluginInstaller {
       this.options.cards.raise({
         id: consentCardId(id),
         title: runbookConsentTitle(manifest.name),
-        meta: `${manifest.author} ${manifest.version}`,
+        meta: `${staged.name} ${manifest.version}`,
         body: runbookConsentBody({
           description: manifest.description,
-          source: {
-            author: manifest.author,
-            spec: staged.spec,
-            folder: request.source === "path",
-          },
+          source: consentSource(staged),
           projects: Boolean(manifest.projects),
           ...(replacement ? { replacement } : {}),
           panels: panelGrants,
@@ -435,6 +490,19 @@ export class PluginInstaller {
         ...saidLine(refusedAtClick(staged.title, judged)),
       });
       return;
+    }
+    const { listing } = staged;
+    if (listing) {
+      // So may the index: what the card showed goes in only while it is still what is listed.
+      const now = await this.options.listings?.still(listing.id, listing.version, staged.pinned);
+      if (!now || "why" in now) {
+        await this.runDecline(id);
+        this.options.broadcast({
+          type: "firstmate_note",
+          ...saidLine(goneAtClick(staged.title, now?.why ?? "unlisted")),
+        });
+        return;
+      }
     }
     if (staged.kind === "runbook") {
       try {
@@ -564,6 +632,44 @@ function identityOf(record: PluginRecord): string | null {
   return `${record.source}:${sourceIdentity(record.source, record.spec, record.pinned)}`;
 }
 
+/**
+ * Whether an item was added by this listing: the same id over the same
+ * repository, by GitHub's number for it, since its address may change.
+ */
+function isOfListing(kept: AddedListing, { added }: ListedAdd): boolean {
+  return kept.id === added.id && kept.repositoryId === added.repositoryId;
+}
+
+/**
+ * Whether an item added by this listing holds other files under the version
+ * the index lists now: a listed version never changes, so the index is wrong.
+ */
+function listedElsewhere(
+  existing: PluginRecord | undefined,
+  { added, commit }: ListedAdd,
+): boolean {
+  return (
+    existing?.listing?.id === added.id &&
+    existing.listing.version === added.version &&
+    existing.pinned !== commit
+  );
+}
+
+function consentSource(staged: StagedPlugin): ConsentSource {
+  const { listing } = staged;
+  if (!listing) return { author: staged.name, spec: staged.spec, folder: staged.source === "path" };
+  const address = staged.spec.slice(0, staged.spec.lastIndexOf("#"));
+  // Its author names the folder, so "%2e%2e" in one is a name, never a way to another page.
+  const folder = listing.folder?.split("/") ?? [];
+  return {
+    author: staged.name,
+    spec: listing.folder ? `${address}/${listing.folder}` : address,
+    folder: false,
+    page: [`${address}/tree/${staged.pinned}`, ...folder.map(encodeURIComponent)].join("/"),
+    listing: { id: listing.id, version: listing.version },
+  };
+}
+
 /** The consent card (A2a): what the panel can do, in the rows a runbook's card uses too. */
 function consentCard(
   id: string,
@@ -572,7 +678,7 @@ function consentCard(
 ): Omit<Card, "author" | "priority" | "status" | "createdAt"> {
   const update = agreed !== null;
   const body = panelConsentBody({
-    source: { author: staged.name, spec: staged.spec, folder: staged.source === "path" },
+    source: consentSource(staged),
     capabilities: staged.capabilities,
     ...(update ? { update: { title: staged.title, version: staged.version } } : {}),
   });

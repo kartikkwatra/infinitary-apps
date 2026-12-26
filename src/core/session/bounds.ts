@@ -54,13 +54,15 @@ export function requestTimeoutErrorMessage(timeoutMs: number): string {
   return `Request timed out after ${timeoutMs}ms`;
 }
 
-/** The failure line a turn reports when the whole-turn backstop cut it. */
-export function turnTimeoutErrorMessage(timeoutMs: number): string {
+/**
+ * The failure line a turn reports when the whole-turn backstop cut it, and
+ * the app command it waited on then: `commandWaitedOn` reads the name back.
+ */
+export function turnTimeoutErrorMessage(timeoutMs: number, waitedOn?: string): string {
   const minutes = timeoutMs / 60_000;
-  if (minutes >= 1 && Number.isInteger(minutes)) {
-    return `Turn timed out after ${minutes} minutes`;
-  }
-  return `Turn timed out after ${timeoutMs}ms`;
+  const limit = minutes >= 1 && Number.isInteger(minutes) ? `${minutes} minutes` : `${timeoutMs}ms`;
+  // i18n-exempt: a failure code `plainProblem` puts in the person's words
+  return `Turn timed out after ${limit}${waitedOn ? ` waiting on the app command ${waitedOn}` : ""}`;
 }
 
 /**
@@ -139,7 +141,7 @@ class Watch {
     if (!this.promptOpen || this.cut) return;
     const { requestTimeoutMs = 0, turnTimeoutMs = 0 } = this.bounds;
     if (turnTimeoutMs > 0 && now - this.promptStartedAt >= turnTimeoutMs) {
-      this.cutWith(turnTimeoutErrorMessage(turnTimeoutMs));
+      this.cutWith(turnTimeoutErrorMessage(turnTimeoutMs, this.bounds.waitingOn?.()));
     } else if (
       requestTimeoutMs > 0 &&
       this.toolsInFlight === 0 &&

@@ -46,6 +46,7 @@
     "other": "{count} 項未通過"
   },
   "taskChecksIncomplete": "讀取不完整",
+  "taskChecksMergedOutside": "已在 Infinitary 之外合併",
   "taskChecksNeedsDecision": "需要決定",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -56,8 +57,10 @@
     "plural": "count",
     "other": "{count} 項中性"
   },
+  "taskChecksNoPullRequest": "還沒有 pull request",
   "taskChecksNone": "沒有檢查",
   "taskChecksNoneReported": "沒有回報任何檢查",
+  "taskChecksOtherVersion": "尚未針對這個版本讀取",
   "taskChecksOutOfDate": "已過時",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -141,6 +144,8 @@
     "plural": "count",
     "other": "船員留下的 {count} 項，{size}"
   },
+  "taskMarkersAdded": "這項任務加上了標識：{markers}。",
+  "taskMarkersRemoved": "這項任務拿掉了標識：{markers}。",
   "taskMoveCrashHeld": "應用程式在它的回合中意外停止了兩次，所以由你的大副決定如何繼續。",
   "taskMoveWithFirstmate": "它在你的大副手上。",
   "taskNextMoveCrewStopped": "它的船員在 {ago} 前停止了它並移到待辦清單：{why}。它在等待：{until}。在它開始之前，不會有任何內容回到審查。",

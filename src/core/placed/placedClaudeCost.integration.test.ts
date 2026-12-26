@@ -11,7 +11,6 @@ import {
   writeAnthropicEvent,
   writeAnthropicToolUse,
 } from "../../../tests/helpers/anthropicDialect";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import {
   placedContractCleanup,
   placedContractWorld,
@@ -37,8 +36,6 @@ import { UsageStore } from "../storage/usageStore";
 import { CrewTranscripts } from "../tasks/crewTranscript";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { WorkspaceService } from "../workspace/workspaceService";
-
-keepCrewGroupsOff();
 
 // Intent: placed Claude spending uses the real helper composition, paired transport,
 // home supervisor/ledger and native Claude client. Only the organization's

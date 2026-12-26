@@ -4,10 +4,12 @@ import type { JoinedHome } from "@core/devices/joinedHome";
 import type { Launcher } from "@core/helper/serviceLifecycle";
 import type { InBackground } from "@core/helper/words";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
-import type { HostNotifications } from "@core/host";
+import type { HostCapabilities, HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
+import type { ComputerDictation } from "@core/storage/computerDictation";
 import type { ClientTailscaleDialer } from "@core/tailscale/clientDialer";
 import type { UpdateChecker } from "@core/update/updateChecker";
+import type { DictationKey } from "@shared/dictation";
 import type { PushChannel } from "@shared/ipc";
 import type { KeySystem } from "@shared/platform";
 import type { WindowKeyReminders } from "@shared/windowAnswer";
@@ -36,7 +38,12 @@ export type HomeMode = {
   shown: { id: string; view: ViewBackend } | null;
 };
 /** A view of one kept first mate, by its id on the list (`FirstMates`), with no core here. */
-export type ViewMode = { kind: "view"; id: string; view: ViewBackend };
+export type ViewMode = {
+  kind: "view";
+  id: string;
+  view: ViewBackend;
+  dictation: ComputerDictation;
+};
 /**
  * The window opened while a command runs this computer's first mate in
  * another program (docs/run.md, "The window opened beside it"): a view of
@@ -56,6 +63,13 @@ export type ShellOptions = {
   policy?: import("@core/policy/managedPolicy").ManagedPolicyOwner;
   joined: JoinedHome;
   chooseBrowserFiles?: import("@core/host").HostTaskBrowser["chooseFiles"];
+  /** The desktop host also serves the local speech model when this computer runs no core. */
+  speech?: {
+    userData: string;
+    key: DictationKey;
+    packaged: boolean;
+    voice: NonNullable<HostCapabilities["voice"]>;
+  };
   /** This computer's key reminder, once the window's profile has one (`./keyReminders.ts`). */
   keyReminders?: () => WindowKeyReminders | null;
   /**

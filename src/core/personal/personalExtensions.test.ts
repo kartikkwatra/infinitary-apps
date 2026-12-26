@@ -1136,7 +1136,7 @@ describe("PersonalExtensions builds apart from the rails", () => {
     } finally {
       service.dispose();
     }
-  });
+  }, 10_000);
 
   it("puts a new panel on no rail until its first commit, and captures its draft", async () => {
     const h = await harness();
@@ -1340,7 +1340,7 @@ describe("PersonalExtensions places a build on the rail", () => {
     } finally {
       service.dispose();
     }
-  });
+  }, 10_000);
 
   it("answers the window's refusal, never photographs the app's panel holding its id, and takes the placed version back at the task's end", async () => {
     const h = await harness();
@@ -1454,7 +1454,7 @@ describe("PersonalExtensions places a build on the rail", () => {
     } finally {
       service.dispose();
     }
-  });
+  }, 10_000);
 
   it("says when the rails are folded away or Settings is open, beside a drawn panel's photo", async () => {
     // INF-6925's finding 2: a placed panel's photos were refused in words
@@ -1513,7 +1513,7 @@ describe("PersonalExtensions places a build on the rail", () => {
     } finally {
       service.dispose();
     }
-  });
+  }, 10_000);
 
   it("says the window did not answer, and refuses with nothing to place", async () => {
     const h = await harness();

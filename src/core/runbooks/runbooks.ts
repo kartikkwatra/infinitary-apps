@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
+import { projectHoldsFile } from "@shared/fileNamePatterns";
 import { HEARTBEAT_RULE_ID, HEARTBEAT_WAKE } from "@shared/heartbeat";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -134,6 +135,7 @@ export const BUILTIN_RUNBOOK_ORDER = [
   "testing",
   "care",
   "naming",
+  "clean-ui",
   "programs",
   "casual-projects",
   "lessons",
@@ -179,6 +181,8 @@ export type RunbookCrewPart = {
   name: string;
   enabled: boolean;
   projects?: string[];
+  /** The file names that bring the runbook to a project (`files`); absent, its crew part needs none. */
+  files?: string[];
   sections: { when?: RunbookSection["when"]; text: string }[];
   skills: string[];
 };
@@ -206,6 +210,7 @@ export class Runbooks {
   /** Watches the personal folder, or its parent until the folder exists. */
   private personalWatch: { watcher: FSWatcher; on: "folder" | "parent" } | undefined;
   private projects: ProjectRunbookSource | undefined;
+  private readonly reaches = new WeakMap<readonly string[], Map<string, boolean>>();
   /** Whether the home's policy lets runbooks from a project's own folder serve (`disableRepositorySkills`). */
   private repositoryAllowed: () => boolean = () => true;
   constructor(
@@ -884,17 +889,58 @@ export class Runbooks {
       sections.map((section) => renderAppToolMentions(this.read(entry, section.file))),
     );
   }
+  /**
+   * The crew sections a review is served for the files its change touches
+   * (`when.changes`), which ride its brief rather than its prompt, since a
+   * later round may touch a file the first did not (docs/review-handoffs.md).
+   */
+  reviewSections(
+    facts: RunbookFacts & { changes: readonly string[] },
+    serving: CrewServing = {},
+  ): string[] {
+    return this.sectionTexts(
+      this.crewEntries(facts, serving).map(({ entry, sections }) => ({
+        entry,
+        sections: sections.filter((section) => section.when?.changes),
+      })),
+    );
+  }
+  /**
+   * Whether a runbook on for the project names `files`, so its file names are
+   * worth reading before `crew`. Answered from the last walk.
+   */
+  asksProjectFiles(project: string, serving: CrewServing = {}): boolean {
+    return this.active(project, true, serving).some(({ manifest }) => manifest.files);
+  }
   /** Each on runbook for the facts with the crew sections they select, in runbook then manifest order. */
   private crewEntries(
     facts: RunbookFacts,
     serving: CrewServing,
   ): { entry: Entry | ProjectEntry; sections: ReturnType<typeof crewSectionsOf> }[] {
-    return this.active(facts.project, false, serving).map((entry) => ({
-      entry,
-      sections: crewSectionsOf(entry.manifest).filter((section) =>
-        runbookMatches(section.when, facts),
-      ),
-    }));
+    return this.active(facts.project, false, serving)
+      .filter(
+        ({ manifest }) =>
+          !manifest.files || this.reachesProject(facts.projectFiles, manifest.files),
+      )
+      .map((entry) => ({
+        entry,
+        sections: crewSectionsOf(entry.manifest).filter((section) =>
+          runbookMatches(section.when, facts),
+        ),
+      }));
+  }
+  /** Whether the project's files bring a runbook naming `patterns`, kept per listing, which is one array per commit. */
+  private reachesProject(
+    files: readonly string[] | undefined,
+    patterns: readonly string[],
+  ): boolean {
+    if (!files) return false;
+    const answers = this.reaches.get(files) ?? new Map<string, boolean>();
+    this.reaches.set(files, answers);
+    const key = patterns.join("\n");
+    const known = answers.get(key) ?? projectHoldsFile(files, patterns);
+    answers.set(key, known);
+    return known;
   }
   crew(
     facts: RunbookFacts,
@@ -931,7 +977,17 @@ export class Runbooks {
     );
     const skills = skillFolders(roots).map(({ name, dir }) => ({ name, files: textFiles(dir) }));
     const served = chosen
-      .filter(({ entry, sections }) => sections.length > 0 || entry.manifest.skills)
+      .filter(
+        ({ entry, sections }) =>
+          sections.length > 0 ||
+          entry.manifest.skills ||
+          // Its section may ride a review's brief in any later round, so the session names it from the start.
+          crewSectionsOf(entry.manifest).some(({ when }) => {
+            if (!when?.changes || facts.kind !== "review") return false;
+            const { changes: _changes, ...rest } = when;
+            return runbookMatches(rest, facts);
+          }),
+      )
       .map(({ entry }) => ({ id: entry.manifest.id, source: entry.source }));
     return {
       text,
@@ -962,6 +1018,7 @@ export class Runbooks {
         id: manifest.id,
         name: manifest.name,
         enabled: fromProject.on && this.repositoryAllowed(),
+        ...(manifest.files ? { files: manifest.files } : {}),
         sections: crewSectionsOf(manifest).map((section) => ({
           ...(section.when ? { when: section.when } : {}),
           text: renderAppToolMentions(this.read(entry, section.file)),
@@ -987,6 +1044,7 @@ export class Runbooks {
       name: manifest.name,
       enabled: states[manifest.id] ?? !manifest.startsOff,
       ...(manifest.projects ? { projects: manifest.projects } : {}),
+      ...(manifest.files ? { files: manifest.files } : {}),
       sections: crewSectionsOf(manifest).map((section) => ({
         ...(section.when ? { when: section.when } : {}),
         text: renderAppToolMentions(this.read(entry, section.file)),

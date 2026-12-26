@@ -555,17 +555,24 @@ function consentAt(
 }
 
 /**
- * Whether an approval covers version `head` of its change: the head it
- * approved, or one a repair it accepted carried it to.
+ * The versions of its change an approval covers, the last first: the head it
+ * approved, and each one a repair it accepted carried it to.
  */
+export function versionsCovered(
+  authorization: Pick<MergeAuthorization, "approvedHead" | "lineage">,
+): string[] {
+  return [
+    authorization.approvedHead,
+    ...authorization.lineage.map((step) => step.toHead),
+  ].reverse();
+}
+
+/** Whether an approval covers version `head` of its change. */
 export function approvalCovers(
   authorization: Pick<MergeAuthorization, "approvedHead" | "lineage">,
   head: string,
 ): boolean {
-  return (
-    authorization.approvedHead === head ||
-    authorization.lineage.some((step) => step.toHead === head)
-  );
+  return versionsCovered(authorization).includes(head);
 }
 
 function ownPlace(record: TaskRecord) {

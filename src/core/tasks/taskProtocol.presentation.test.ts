@@ -1,3 +1,5 @@
+import { DECLINE_ACTION_ID, DECLINE_LABEL } from "@shared/cardLeave";
+import type { Card } from "@shared/cards";
 import { nowGroupOf } from "@shared/nowPanel";
 import { taskMovesOf } from "@shared/taskMoves";
 import {
@@ -6,12 +8,14 @@ import {
   type TaskBoard,
   type TaskBoardDelta,
   type TaskPlace,
+  type TaskView,
   taskBoardSchema,
 } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
 import { describe, expect, it, vi } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { DAY, taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
+import { heldLine } from "../orchestrator/settleCardFacts";
 import { DecisionStore } from "../storage/decisionStore";
 import type { TaskService } from "./taskService";
 
@@ -448,6 +452,101 @@ describe("the task protocol (task-system P3)", () => {
       const record = tasks.get(id);
       expect(record && tasks.graph.flagsOf(record).held, id).toBe(view(id)?.flags.held);
     }
+  });
+
+  // INF-17075: a step whose card waits on other work or a tag, and a merge
+  // card whose Merge waits on its crewmate's newer card, read as Waiting on
+  // you though the captain could do nothing yet.
+  it("lists neither a held merge card nor a step held on other work as waiting on the captain", () => {
+    const { tasks, protocol, cards } = taskProtocolFixture();
+    const workspace = { repoDir: "/fleet/nimbus-api", worktreeDir: "/wt/m", branch: "fm/m" };
+    for (const id of ["held", "ready"]) {
+      tasks.create({ id, title: `Keep kept jobs (${id})`, prompt: "p", repoId: "r1" });
+      tasks.starts.dispatch(id, { workspace, accountId: null, assignee: "crewmate 1" });
+    }
+    const merge = {
+      id: "merge",
+      label: "Merge",
+      default: true,
+      effect: { kind: "merge", after: "close" },
+    } as const;
+    const discard = {
+      id: "discard",
+      label: "Discard",
+      effect: { kind: "settle", mode: "discard" },
+    } as const;
+    const mergeCard = (taskId: string, held: boolean): Card => ({
+      id: `card-${taskId}-merge`,
+      taskId,
+      author: "crewmate",
+      priority: 30,
+      title: "fix(home-move): keep kept jobs on the computer that runs them",
+      meta: "crewmate",
+      body: `${held ? heldLine("pushed", [merge]) : ""}<h3>Why</h3><p>Kept jobs stay listed where they run.</p>`,
+      actions: held ? [discard, { id: DECLINE_ACTION_ID, label: DECLINE_LABEL }] : [merge, discard],
+      status: "ready",
+      createdAt: 1,
+    });
+    cards.push(mergeCard("held", true), mergeCard("ready", false));
+    tasks.placement.setGate("held", { kind: "captain", ref: "card-held-merge" });
+    tasks.placement.setGate("ready", { kind: "captain", ref: "card-ready-merge" });
+    // A step that waits for a prerequisite and a tag, as a release step does.
+    tasks.create({ id: "build", title: "Build the scheduler", prompt: "p", repoId: "r1" });
+    const source = tasks.create({
+      id: "source",
+      title: "Release the scheduler",
+      prompt: "p",
+      repoId: "r1",
+    });
+    tasks.delivery.declareRequiredActions(
+      source.id,
+      {
+        cardId: "card-source",
+        offerId: "offer-source",
+        actions: [
+          {
+            id: "scheduler",
+            target: "your two computers",
+            title: "Set System resource scheduler on your two computers",
+            consequence: "The scheduler stays off.",
+            instructions: ["Open Settings, Computers and turn the scheduler on."],
+            criterion: "Both computers run the scheduler.",
+            prerequisites: ["build"],
+            completion: { kind: "manual", label: "Done" },
+          },
+        ],
+      },
+      true,
+    );
+    const board = protocol.board();
+    const view = (id: string) => board.tasks.find((task) => task.id === id);
+    const step = board.tasks.find((task) => task.requiredAction !== undefined);
+    expect(view("held")).toMatchObject({ waitingCardId: null, flags: { needsYou: false } });
+    expect(view("held")?.waits?.some((wait) => wait.kind === "decision")).toBe(false);
+    expect(nowGroupOf(view("held") as TaskView)).not.toBe("waiting");
+    expect(view("ready")).toMatchObject({
+      waitingCardId: "card-ready-merge",
+      flags: { needsYou: true },
+    });
+    expect(nowGroupOf(view("ready") as TaskView)).toBe("waiting");
+    expect(step).toMatchObject({
+      status: "open",
+      requiredAction: { state: "blocked" },
+      flags: { needsYou: false },
+    });
+    expect(step?.waits?.some((wait) => wait.kind === "decision")).toBe(false);
+    expect(nowGroupOf(step as TaskView)).toBe("queued");
+    expect(board.projects.find((project) => project.key === "NIA")?.counts.waitingOnYou).toBe(1);
+    // The work it waits on merges and its card comes up: now it asks the captain.
+    seedDelivery(tasks, "build", { mergedSha: "a".repeat(40) });
+    tasks.close("build", { status: "done", reason: "merged", actor: "host" });
+    expect(tasks.delivery.presentCaptainAction(step?.id ?? "")?.state).toBe("ready");
+    const up = protocol.board();
+    const shown = up.tasks.find((task) => task.id === step?.id);
+    expect(shown).toMatchObject({ requiredAction: { state: "ready" }, flags: { needsYou: true } });
+    expect(shown?.waits?.some((wait) => wait.kind === "decision")).toBe(true);
+    expect(nowGroupOf(shown as TaskView)).toBe("waiting");
+    expect(up.projects.find((project) => project.key === "NIA")?.counts.waitingOnYou).toBe(2);
   });
 
   it("retains a declared hold without listing a cardless task as waiting on the captain (FI3-702)", () => {

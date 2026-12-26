@@ -358,6 +358,10 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
         invoke("inf:devices:set-ability", deviceId, ability, on),
       setScheduler: (computerId, on, startWaiting) =>
         invoke("inf:devices:set-scheduler", computerId, on, startWaiting),
+      setHours: (target, hours) =>
+        readableRequest("inf:devices:set-hours", () =>
+          invoke("inf:devices:set-hours", target, hours),
+        ),
       keep: (deviceId) => invoke("inf:devices:keep", deviceId),
       updateLater: (deviceId) => invoke("inf:devices:update-later", deviceId),
       restart: (deviceId) => invoke("inf:devices:restart", deviceId),
@@ -488,6 +492,7 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
         invoke("inf:cards:seen-update", cardId, lifecycleId, updateId),
       thread: (cardId) => invoke("inf:cards:thread", cardId),
       drafts: () => invoke("inf:cards:drafts"),
+      reviewModels: (cardId, actionId) => invoke("inf:cards:review-models", cardId, actionId),
       draft: (cardId, change) => invoke("inf:cards:draft", cardId, change),
       past: (cardId) => invoke("inf:cards:past", cardId),
       showPast: (cardId) => invoke("inf:cards:show-past", cardId),
@@ -812,6 +817,12 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       show: (version) => invoke("inf:release-notes:show", version),
       onChange: (listener) => subscribe("inf:release-notes", listener),
     },
+    listings: {
+      get: (fresh = false) => invoke("inf:settings:listings:get", fresh),
+    },
+    star: {
+      get: () => invoke("inf:star:get"),
+    },
     cardLinks: {
       get: () => invoke("inf:card-links:get"),
       card: (cardId) => invoke("inf:card-links:card", cardId),
@@ -895,6 +906,11 @@ export function createApi(ipc: BridgeIpc, files: BridgeFiles): FirstmateApi {
       callMoved: (callId, moveId, moved) => invoke("inf:call:moved", callId, moveId, moved),
       callEnd: (callId) => invoke("inf:call:end", callId),
       onCall: (listener) => subscribe("inf:call:live", listener),
+      sharedCall: () => invoke("inf:call:shared"),
+      onSharedCall: (listener) => subscribe("inf:call:shared", listener),
+      shareCall: (call) => invoke("inf:call:share", call),
+      askCall: (ask) => invoke("inf:call:ask", ask),
+      onCallAsked: (listener) => subscribe("inf:call:asked", listener),
     },
     auth: {
       providers: () => invoke("inf:auth:providers"),

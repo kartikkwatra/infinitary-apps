@@ -80,6 +80,13 @@ export const moveManifestSchema = z.object({
    * side checks each out at the commit the tree names, from where it lives.
    */
   submodules: z.array(z.string().min(1)).optional(),
+  /**
+   * The branches the task created through the packing computer's git
+   * endpoint, by repository (`GitEndpoint.createdBy`): the receiving side's
+   * endpoint lets the task push to and delete them (`carryCreated`). A pack
+   * from a side without it carries none.
+   */
+  created: z.record(z.string().min(1), z.array(z.string().min(1))).optional(),
 });
 export type MoveManifest = z.infer<typeof moveManifestSchema>;
 
@@ -91,7 +98,9 @@ export class UnsupportedWork extends Error {}
  * Refuses a checkout off `branch`, or in the middle of a merge, rebase,
  * cherry-pick, revert or bisect. Files git ignores stay out, except under
  * the paths `keep` names in the working copy, each of which must be there.
- * Answers the manifest and the pack's digest.
+ * `created` is what the manifest names of the branches the task created
+ * through this computer's git endpoint. Answers the manifest and the
+ * pack's digest.
  */
 export async function packWork(
   cwd: string,
@@ -99,6 +108,7 @@ export async function packWork(
   folders: MovedFolders,
   out: string,
   keep: readonly string[] = [],
+  created: Readonly<Record<string, readonly string[]>> = {},
 ): Promise<{ manifest: MoveManifest; pack: { size: number; sha256: string } }> {
   const current = await git(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"]).catch(() => "");
   if (current !== branch)
@@ -180,6 +190,13 @@ export async function packWork(
       unstaged: await digestOf(unstagedFile),
       entries,
       ...(checkedOut.length ? { submodules: checkedOut } : {}),
+      ...(Object.keys(created).length
+        ? {
+            created: Object.fromEntries(
+              Object.entries(created).map(([repo, branches]) => [repo, [...branches]]),
+            ),
+          }
+        : {}),
     };
     await rm(out, { force: true });
     const handle = await open(out, "w", 0o600);

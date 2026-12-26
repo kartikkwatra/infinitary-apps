@@ -169,6 +169,8 @@ And `src/main/awakeHold.windows.integration.test.ts` runs the stay-awake hold in
 It runs `src/main/host/chrome/chromePictures.windows.integration.test.ts`, which takes a task browser's pictures one after another on a fresh page in the machine's own Edge, and in Chrome where it is installed (`docs/task-browser.md`, "Google Chrome as a second engine").
 It runs `src/main/host/taskBrowserPictures.windows.integration.test.ts` too (`docs/task-browser.md`, "The page itself").
 It takes the built-in task browser's pictures in a real Electron, one after another on a fresh page and after a scroll.
+It runs `src/main/host/panelCapture.windows.integration.test.ts` too ([personal panels](personal-panels.md), "Build, live").
+It photographs a docked personal panel in both themes in a real Electron, beside the app's window shown and minimized.
 It runs `src/main/crashFile.windows.integration.test.ts` too, where a run in a real Electron lets go of its crash files and Windows deletes the folder they are in (`docs/crash-file.md`).
 It runs `src/core/placed/loadCancel.windows.integration.test.ts` too, which cancels a heavy run of a native program and one of a Git Bash script by its id through the real launcher under Git Bash and expects each to exit 143 with the ended line ([heavy runs](heavy-runs.md), "Cancelling a run").
 Every job first unpacks Git for Windows' portable build, pinned by its SHA-256, and put it first on their own steps' search path, so the job's bash, git and curl are that release's: the places' own Git 2.45.2 has a curl that refuses a plain download (exit 43), and the fresh machine has no Git.

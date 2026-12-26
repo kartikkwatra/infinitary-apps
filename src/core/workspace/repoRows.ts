@@ -1,4 +1,4 @@
-import type { BatchRecord } from "@shared/batches";
+import { type BatchAsks, type BatchRecord, batchAsksSchema } from "@shared/batches";
 import { contributionRouteSchema } from "@shared/contributions";
 import { decisionCardsOf } from "@shared/decisionCards";
 import { forgeOf, type KnownForgeHost } from "@shared/forge";
@@ -37,6 +37,7 @@ export type Row = HostRow & {
   contribution_json?: string | null;
   /** 1 when a batch record is saved, which `readBatch` (repoBatches.ts) answers. */
   batched: number;
+  batch_asks_json?: string | null;
   no_checks_json?: string | null;
   batch_gap_minutes?: number | null;
   contributor_disclosure?: string | null;
@@ -50,7 +51,7 @@ export type Row = HostRow & {
 // `typeof` reads that from the row's header, where `IS NOT NULL` loads the whole text first.
 // i18n-exempt: a database statement's columns, read by no person
 export const ROW_COLUMNS =
-  "id, name, path, setup_kind, kind, origin, forge_kind, forge_host, delivery, autonomy, rigor, runs_on, placement_requirements_json, scope, contribution_json, typeof(batch_json) = 'text' AS batched, no_checks_json, batch_gap_minutes, contributor_disclosure, file_settings_json, review_gate_json, decision_cards, working_branch, forge_account";
+  "id, name, path, setup_kind, kind, origin, forge_kind, forge_host, delivery, autonomy, rigor, runs_on, placement_requirements_json, scope, contribution_json, typeof(batch_json) = 'text' AS batched, batch_asks_json, no_checks_json, batch_gap_minutes, contributor_disclosure, file_settings_json, review_gate_json, decision_cards, working_branch, forge_account";
 
 export function fromRow(row: Row, batch: { batch?: BatchRecord }): RepoView {
   const contribution = row.contribution_json ? JSON.parse(row.contribution_json) : null;
@@ -78,6 +79,7 @@ export function fromRow(row: Row, batch: { batch?: BatchRecord }): RepoView {
         }
       : {}),
     ...batch,
+    ...(row.batch_asks_json ? batchAsksOf(row.batch_asks_json) : {}),
     ...(row.no_checks_json ? noChecksOf(row.no_checks_json) : {}),
     ...(row.batch_gap_minutes ? { batchGap: row.batch_gap_minutes } : {}),
     ...(row.contributor_disclosure != null
@@ -104,6 +106,16 @@ export function noChecksOf(json: string): { noChecks?: NoChecksRecord } {
   try {
     const parsed = noChecksRecordSchema.safeParse(JSON.parse(json));
     return parsed.success ? { noChecks: parsed.data } : {};
+  } catch {
+    return {};
+  }
+}
+
+/** The saved batch controls; a garbled value reads as none. */
+export function batchAsksOf(json: string): { batchAsks?: BatchAsks } {
+  try {
+    const parsed = batchAsksSchema.safeParse(JSON.parse(json));
+    return parsed.success ? { batchAsks: parsed.data } : {};
   } catch {
     return {};
   }

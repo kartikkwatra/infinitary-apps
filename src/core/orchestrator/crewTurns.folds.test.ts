@@ -84,6 +84,41 @@ describe("a fold inside a running turn", () => {
     expect(folds()).toHaveLength(0);
   });
 
+  // Outside issue #1509: Pi retries an overflow once per input it reads, and
+  // a line steered after each retry fold let a turn that never fits fold
+  // without end.
+  it("steers one line after Pi's retry folds, and tells the next one on the next turn (#1509)", async () => {
+    const { h, crewmate, taskId, folds } = await foldingTask();
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "context_compacted", turn: "goes-on", retry: true });
+    await tick();
+    expect(folds()).toHaveLength(1);
+    crewmate.emit(readOf(folds()[0]?.text ?? ""));
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "context_compacted", turn: "goes-on", retry: true });
+    await tick();
+    expect(folds()).toHaveLength(1);
+    crewmate.finishPrompt();
+    await tick();
+    await h.supervisor.steer.steerCrewmate(taskId, "Report when the meter passes.");
+    await tick();
+    expect(crewmate.promptCalls.at(-1)).toContain(FOLDED);
+  });
+
+  it("steers a retry fold's line again once the crewmate made a tool call since the last (#1509)", async () => {
+    const { crewmate, taskId, folds } = await foldingTask();
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "context_compacted", turn: "goes-on", retry: true });
+    await tick();
+    crewmate.emit(readOf(folds()[0]?.text ?? ""));
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "tool_start", taskId, callId: "c1", toolName: "bash" });
+    crewmate.emit({ type: "request_started" });
+    crewmate.emit({ type: "context_compacted", turn: "goes-on", retry: true });
+    await tick();
+    expect(folds()).toHaveLength(2);
+  });
+
   it("tells the line on the next turn when a request began before the steer was taken and the turn ended without it", async () => {
     const { h, crewmate, taskId, folds } = await foldingTask();
     crewmate.emit({ type: "request_started" });

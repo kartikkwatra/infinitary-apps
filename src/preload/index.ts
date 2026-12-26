@@ -1,3 +1,4 @@
+import { CALL_CHIP_ATTRIBUTE, isCallChipArgv } from "@shared/callShare";
 import { CARD_OVERLAY_ATTRIBUTE, isCardOverlayArgv } from "@shared/cardOverlay";
 import { COMPUTER_LANGUAGES_ATTRIBUTE, computerLanguagesFromArgv } from "@shared/fonts";
 import {
@@ -86,12 +87,15 @@ const computerLocale = localeFromArgv(process.argv);
 const computerLanguages = computerLanguagesFromArgv(process.argv);
 // The card overlay's page draws the stack alone (docs/card-overlay.md).
 const cardOverlay = isCardOverlayArgv(process.argv);
+// The call's chip over other apps draws the chip alone (docs/live-voice/chip-over-other-apps.md).
+const callChip = isCallChipArgv(process.argv);
 const markWindowMaterial = () => {
   document.documentElement?.setAttribute(WINDOW_MATERIAL_ATTRIBUTE, windowMaterial);
   if (platform) document.documentElement?.setAttribute(PLATFORM_ATTRIBUTE, platform);
   if (macVersion !== null)
     document.documentElement?.setAttribute(MAC_VERSION_ATTRIBUTE, String(macVersion));
   if (cardOverlay) document.documentElement?.setAttribute(CARD_OVERLAY_ATTRIBUTE, "");
+  if (callChip) document.documentElement?.setAttribute(CALL_CHIP_ATTRIBUTE, "");
   document.documentElement?.setAttribute("lang", language);
   document.documentElement?.setAttribute("dir", textDirection(language));
   if (computerLocale)

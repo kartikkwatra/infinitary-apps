@@ -569,14 +569,15 @@ data class PhoneTask(
 
     /**
      * The Mac's `nowGroupOf` (src/shared/nowPanel.ts) through its generated table. A note's answer, like a card put
-     * aside, lists under Waiting on you whatever the task's state, as the table's minimized input does.
+     * aside, lists under Waiting on you whatever the task's state, as the table's minimized input does; a step whose
+     * card is still held on its waits lists under Queued.
      */
     val group: PhoneTaskGroup?
         get() = PhoneTaskGroup.reading(
             status = status, work = kind == "work", required = requiredAction != null, waiting = waitingCardId != null,
             starting = startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" || (status == "active" && activity == "starting"),
             onRequest = startPolicy == "on-request", minimized = minimizedCardId != null || answerNoteId != null,
-            backlog = backlogSince != null, handed = firstmate == "handed",
+            backlog = backlogSince != null, handed = firstmate == "handed", held = requiredAction?.let { !stepAsksCaptain(it) } == true,
         )
 
     val state: String
@@ -846,14 +847,15 @@ data class PhoneBoard(
     /**
      * INF-1517: the Mac's `presentTask` rule (src/shared/taskWaiting.ts, docs/task-record.md "Minimized cards in Tasks")
      * for a card put aside: its task lists under Waiting on you, unless the task is active and its author still works or
-     * owes the card an answer. Presentation only; the card stays minimized until a row brings it back.
+     * owes the card an answer, or the card is a merge card whose Merge is held (`PhoneCard.mergeHeld`). Presentation
+     * only; the card stays minimized until a row brings it back.
      */
     fun presenting(cards: List<PhoneCard>): PhoneBoard = copy(tasks = tasks.map { task ->
         val associated = { card: PhoneCard -> card.taskId == task.id || card.id == task.waitingCardId }
         val authorWorking = task.status == "active" && (task.workPosture?.state == "active" ||
             (task.workPosture == null && task.activity == "running") ||
             cards.any { associated(it) && it.awaiting == "answer" })
-        task.copy(minimizedCardId = if (authorWorking) null else cards.firstOrNull { it.minimized && associated(it) }?.id)
+        task.copy(minimizedCardId = if (authorWorking) null else cards.firstOrNull { it.minimized && !it.mergeHeld && associated(it) }?.id)
     })
 
     /**

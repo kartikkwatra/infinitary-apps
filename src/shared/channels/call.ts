@@ -65,13 +65,16 @@ export const callChannels = {
     request: z.tuple([callStartSchema]),
     response: callStartedSchema,
   },
-  /** A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. */
+  /**
+   * A piece of the captain's speech, 16 kHz 16-bit mono as base64; never kept. `heardAt` is when the home heard it, in
+   * ms on the home's own clock, so only the time between two answers means anything (`call-speech-heard-at.md`).
+   */
   "inf:call:audio": {
     effect: "change",
     surface: "core",
     reach: "views",
     request: z.tuple([callIdSchema, callAudioSchema]),
-    response: okSchema,
+    response: okSchema.extend({ heardAt: z.number().optional() }),
   },
   /** The card now in front, or none, which the voice knows from then on. */
   "inf:call:card": {

@@ -257,13 +257,14 @@ public struct PhoneTask: Decodable, Identifiable, Sendable {
     public struct Browser: Decodable, Sendable { public let state: String; public let control: String? }
     public var canSteer: Bool { status == "active" && startedAt != nil }
     /// The Mac's `nowGroupOf` (src/shared/nowPanel.ts) through its generated table. A note's answer, like a card put
-    /// aside, lists under Waiting on you whatever the task's state, as the table's minimized input does.
+    /// aside, lists under Waiting on you whatever the task's state, as the table's minimized input does; a step whose
+    /// card is still held on its waits lists under Queued.
     public var group: PhoneTaskGroup? {
         .reading(status: status, work: kind == "work", required: requiredAction != nil,
                  waiting: waitingCardId != nil,
                  starting: startAttempt?.phase == "preparing" || startAttempt?.phase == "checking" || (status == "active" && activity == "starting"),
                  onRequest: startPolicy == "on-request", minimized: minimizedCardId != nil || answerNoteId != nil,
-                 backlog: backlogSince != nil, handed: firstmate == "handed")
+                 backlog: backlogSince != nil, handed: firstmate == "handed", held: requiredAction.map { !stepAsksCaptain($0) } ?? false)
     }
     public struct StartAttempt: Decodable, Sendable {
         public let phase: String
@@ -498,7 +499,8 @@ public struct PhoneBoard: Decodable, Sendable {
 
     /// INF-1517: the Mac's `presentTask` rule (src/shared/taskWaiting.ts, docs/task-record.md "Minimized cards in
     /// Tasks") for a card put aside: its task lists under Waiting on you, unless the task is active and its author still
-    /// works or owes the card an answer. Presentation only; the card stays minimized until a row brings it back.
+    /// works or owes the card an answer, or the card is a merge card whose Merge is held (`PhoneCard.mergeHeld`).
+    /// Presentation only; the card stays minimized until a row brings it back.
     public func presenting(_ cards: [PhoneCard]) -> PhoneBoard {
         var board = self
         board.tasks = tasks.map { task in
@@ -507,7 +509,7 @@ public struct PhoneBoard: Decodable, Sendable {
                 || (task.workPosture == nil && task.activity == "running")
                 || cards.contains { associated($0) && $0.awaiting == "answer" })
             var shown = task
-            shown.minimizedCardId = authorWorking ? nil : cards.first { $0.minimized && associated($0) }?.id
+            shown.minimizedCardId = authorWorking ? nil : cards.first { $0.minimized && !$0.mergeHeld && associated($0) }?.id
             return shown
         }
         return board

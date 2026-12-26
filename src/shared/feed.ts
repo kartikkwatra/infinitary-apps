@@ -1,6 +1,6 @@
 import { cutText } from "@shared/textCut";
 import { z } from "zod";
-import { deviceJoinedLine, deviceJoinedOnlySaid } from "./deviceJoined";
+import { deviceJoinedSaid } from "./deviceJoined";
 import type { FmEvent } from "./events";
 import {
   englishOf,
@@ -88,7 +88,7 @@ export function reportSummary(text: string, limit = FEED_REPORT_LIMIT): string {
   return sentence.length <= limit ? sentence : cutText(sentence, limit).trimEnd();
 }
 
-/** Event types that can change Activity; also generates the native reader's refresh filter. */
+/** Event types that can change Activity. */
 export const FEED_EVENT_TYPES = [
   "task_event",
   "firstmate_note",
@@ -325,12 +325,10 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
         said("feedProjectRemoved", { who: byWho(event.actor), name: event.name }),
       );
     case "device_joined":
-      if (event.can && !event.again)
-        return line("info", deviceJoinedOnlySaid({ ...event, can: event.can }));
-      return { kind: "info", text: deviceJoinedLine(event) };
+      return line("info", deviceJoinedSaid(event));
     case "device_update":
-      return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
     case "device_setup":
+      return { kind: event.tone, text: event.text, ...(event.said ? { said: event.said } : {}) };
     case "device_connection":
       return { kind: event.tone, text: event.text };
     case "device_left":
@@ -390,3 +388,11 @@ export function feedRunOf(event: FmEvent): { id: string; withdrawn?: boolean } |
 export function changesFeed(event: FmEvent): boolean {
   return (isFeedEvent(event) && writesFeedLine(event)) || feedRunOf(event)?.withdrawn === true;
 }
+
+/**
+ * The contract change whose home stamps each numbered `inf:event` push that
+ * changes Activity with `changesFeed: true`, from `changesFeed`, so a phone
+ * reads Activity again on the stamp and keeps no list of event types
+ * (`src/shared/contract-changes/feed-push-stamp.md`).
+ */
+export const FEED_PUSH_STAMP = "feed-push-stamp";

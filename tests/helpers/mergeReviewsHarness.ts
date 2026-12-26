@@ -18,9 +18,9 @@ import { seedDelivery } from "./taskDelivery";
 
 /**
  * The task on a GitHub project whose pull requests its merge reviews name
- * (src/core/orchestrator/mergeReviews.test.ts and mergeReviews.outside.test.ts):
- * the host it reads them from, and a reviewed fork pull request whose story the
- * crew published.
+ * (src/core/orchestrator/mergeReviews.test.ts and the mergeReviews tests beside
+ * it): the host it reads them from, and a reviewed fork pull request whose story
+ * the crew published.
  */
 export const HEAD = "4f1c2a9e8b7d6c5f4e3d2c1b0a9f8e7d6c5b4a39";
 export const MERGED = "b2e6d0c94a8f7e6d5c4b3a2918f7e6d5c4b3a201";

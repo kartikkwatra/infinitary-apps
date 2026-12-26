@@ -384,6 +384,8 @@ describe("a switch beside a move to another computer", () => {
 
   it("is refused while the task crosses to another computer", async () => {
     const h = await busyTask();
+    // As the app saves it: a move takes the task's stay before its work crosses.
+    expect(h.tasks.stays.take(h.taskId, "move")).toBe(true);
     h.tasks.placement.setComputerMove(h.taskId, move("moving"));
     const asked = await h.supervisor.moves.requestMove(h.taskId, {
       by: "captain",

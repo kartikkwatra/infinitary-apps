@@ -53,6 +53,7 @@ import {
 import { MERGE_CHECKS_HOLD_REASON, standingAuthorization } from "./mergeAuthorization";
 import { guardedSend, mergedReceipt } from "./mergeHostState";
 import { approvalOwner } from "./mergeIssuerWords";
+import { reasonOf } from "./mergeOutcome";
 import { mergedPastRulesLine } from "./settleWords";
 import { mergesInOwnBatch, taskContributesUpstream } from "./workShape";
 
@@ -839,7 +840,7 @@ export class MergeReviews {
       return {
         ok: false,
         text: BATCH_MERGE_WORDS.needsCard,
-        plain: BATCH_MERGE_WORDS.needsCardPlain,
+        ...reasonOf(BATCH_MERGE_WORDS.needsCardSaid),
       };
     const batched =
       review.batch && guard ? await this.merges.outsidePlace(taskId, review, guard) : undefined;

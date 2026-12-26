@@ -192,7 +192,11 @@ The built site's `favicon.svg` is the skill's `assets/app-icon.svg`, copied at b
 - Write for someone who has never opened a terminal, in the project's vocabulary (`docs/vocabulary.md` and the design skill's `copy/Vocabulary.prompt.md`), one sentence per line.
 - Check every claim against the app and the project page that owns the subject.
 - Link to the [public downloads page](https://getinfinitary.com/downloads/) for stable desktop releases, not directly to versioned files or to the private alpha page.
-- Link to the App Store listing for Infinitary on iPhone and iPad (`APP_STORE_PAGE` in `src/shared/sitePages.ts`), offer TestFlight's early versions only by email to `help@getinfinitary.com`, and keep Discord for support, not installation.
+- Link to the App Store listing for Infinitary on iPhone and iPad (`APP_STORE_PAGE` in `src/shared/sitePages.ts`),
+  offer the public no way to join TestFlight,
+  which is kept for internal development,
+  and keep Discord for support,
+  not installation.
 - Link to [infinitary-apps](https://github.com/infinitary-labs/infinitary-apps) when referring to the source; it is the development and release repository.
 - Make no promise the privacy policy and terms do not make.
 - The site loads nothing from another host: no analytics, no web fonts from a service, no embeds.

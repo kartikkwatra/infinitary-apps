@@ -14,7 +14,6 @@ iPhone 和 iPad 上的 Infinitary 会显示你电脑上的大副。
 ## 获取 {#getting-it}
 
 在 [App Store](https://apps.apple.com/app/infinitary/id6838484382) 获取 iPhone 和 iPad 版 Infinitary。
-想提前试用新版本，请[发邮件到 help@getinfinitary.com 加入 TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request)。
 
 ## 加入你的电脑 {#join-your-computer}
 

@@ -1,4 +1,4 @@
-import { RecognizerClient, type RecognizerPlace } from "@shared/voiceRecognizer";
+import { RecognizerClient, RecognizerError, type RecognizerPlace } from "@shared/voiceRecognizer";
 
 /**
  * Where this window's recordings are transcribed (docs/architecture.md
@@ -42,10 +42,12 @@ export async function warmUpWhisper(): Promise<void> {
   await inWindow.warmUp();
 }
 
-/** Transcribes 16kHz mono PCM to text. */
+/** Transcribes 16kHz mono PCM to text; a failure the window words itself is a `RecognizerError` with its reason. */
 export async function transcribeAudio(audio: Float32Array): Promise<string> {
   if ((await recognizerPlace()) === "helper") {
-    return (await window.infinitary.voice.transcribe(audio)).text;
+    const answer = await window.infinitary.voice.transcribe(audio);
+    if ("failure" in answer) throw new RecognizerError(answer.failure, answer.failure);
+    return answer.text;
   }
   return inWindow.transcribe(audio);
 }

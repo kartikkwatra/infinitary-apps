@@ -224,9 +224,20 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         if author == "firstmate" || firstmateAnswers { return firstmateBusy }
         return ["running", "starting"].contains(taskActivity ?? "")
     }
+    /// INF-16612: the working row at the foot of a card its task's crewmate answers, while that crewmate's turn runs and
+    /// nobody has written under the card yet, so no latest line says it works (the Mac's `cardWorkingSign`, which gives a
+    /// first mate card none: the message box's mark says the first mate works).
+    public func workingBeforeThread(taskActivity: String?, messages: Int) -> Bool {
+        guard !isPast, messages == 0, takesReplies else { return false }
+        let firstmateAnswers = author == "firstmate" || value["answeredBy"] == .string("firstmate")
+        return !firstmateAnswers && working(firstmateBusy: false, taskActivity: taskActivity)
+    }
     public var isPast: Bool { value["ending"] != .null }
     /// Minimized on the Mac: still open, but off its stack.
     public var minimized: Bool { value["minimized"] == .bool(true) }
+    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts):
+    /// it asks nothing until its crewmate shows the newer version, so its task never waits on the captain for it.
+    public var mergeHeld: Bool { value["body"].text?.contains(PhoneContract.mergeHeldMark) == true }
     /// The evidence actor may be "frame"; name that frame's author, never the captain. The chosen button's label
     /// reads as the card's buttons do (`label(of:)`), in the phone's language when the card saved its fact.
     /// Keep the stored ending untouched and reuse the shared owner's words after this typed projection.

@@ -31,7 +31,8 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 
 ## 更改按鍵 {#change-a-key}
 
-在 **設定** 的 **鍵盤** 下，每個指令都有 **錄製**、**移除** 和 **重設**。
+在 **設定** 的 **鍵盤** 下，每個指令都有 **錄製**，⋯ 選單裡有 **移除** 和 **重設**。
+沒有按鍵的指令收在清單下方，按下後才會顯示。
 按 **錄製**，再按下你想要的按鍵，然後按 Enter 儲存。
 如果另一個指令已經在用這些按鍵，Infinitary 會在任何變更之前告訴你是哪一個。
 
@@ -45,6 +46,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 卡片下方的訊息框可以傳訊息給大副；沒有等待中的卡片時，按鍵只會打開這個訊息框。它會帶著你留在 Infinitary 視窗裡的文字打開，沒有送出的文字會回到視窗。
 設定會拒絕 macOS 自身快速鍵使用的按鍵，例如截圖按鍵。也請選擇其他 App 都沒有使用的按鍵：兩個 App 使用同一個按鍵時，只有最後設定它的 App 能收到。
 在 Windows 上，設定會拒絕 Windows 自身使用的按鍵（例如 Alt+Tab）或其他 App 已經使用的按鍵。在獨佔全螢幕的遊戲上方，按鍵不會打開任何內容：請把遊戲設為無邊框或視窗模式。
+通話中，<kbd>⌃⇧M</kbd>（Windows 上為 <kbd>Ctrl+Shift+M</kbd>）或你在下方選擇的按鍵可在任何 App 中將通話靜音及取消靜音。你也可以從訊息框撥打通話：這樣的通話會在卡片消失時結束。
 
 ## 每個指令和它的按鍵 {#every-command-and-its-keys}
 
@@ -67,6 +69,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 按下第二個選項 | <kbd>⌘2</kbd> | <kbd>Ctrl+2</kbd> |
 | 按下第三個選項 | <kbd>⌘3</kbd> | <kbd>Ctrl+3</kbd> |
 | 按下第四個選項 | <kbd>⌘4</kbd> | <kbd>Ctrl+4</kbd> |
+| 為這張卡片的審查選擇模型 | <kbd>⌥⌘2</kbd> | <kbd>Ctrl+Alt+2</kbd> |
 | 前往視窗的下一個部分 | <kbd>⌃W W</kbd> 沒在打字時, <kbd>F6</kbd> | <kbd>F6</kbd> |
 | 前往視窗的上一個部分 | <kbd>⌃W P</kbd> 沒在打字時, <kbd>⇧F6</kbd> | <kbd>Shift+F6</kbd> |
 | 前往視窗左側的部分 | <kbd>⌃W H</kbd> 沒在打字時, <kbd>⌃H</kbd> 沒在打字時 | — |
@@ -138,6 +141,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 在任務看板中搜尋 | — | — |
 | 顯示待辦清單 | — | — |
 | 顯示已完成的任務 | — | — |
+| 顯示你的請求 | — | — |
 | 顯示已放棄的任務 | — | — |
 | 收合所有部分 | — | — |
 | 展開所有部分 | — | — |
@@ -161,6 +165,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 撤回你的上一則訊息 | — | — |
 | 開啟作業手冊 | — | — |
 | 開啟你的作業手冊資料夾 | — | — |
+| 開啟社群 | — | — |
 | 開啟用量 | — | — |
 | 開啟自動化 | — | — |
 | 開啟整合 | — | — |
@@ -217,6 +222,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 按下第二個選項 | <kbd>⌘2</kbd> | <kbd>Ctrl+2</kbd> |
 | 按下第三個選項 | <kbd>⌘3</kbd> | <kbd>Ctrl+3</kbd> |
 | 按下第四個選項 | <kbd>⌘4</kbd> | <kbd>Ctrl+4</kbd> |
+| 為這張卡片的審查選擇模型 | <kbd>⌥⌘2</kbd> | <kbd>Ctrl+Alt+2</kbd> |
 | 前往視窗的下一個部分 | <kbd>⌃X O</kbd>, <kbd>F6</kbd> | <kbd>Ctrl+X O</kbd> 沒在打字時, <kbd>F6</kbd> |
 | 前往視窗的上一個部分 | <kbd>⇧F6</kbd> | <kbd>Shift+F6</kbd> |
 | 前往視窗左側的部分 | — | — |
@@ -288,6 +294,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 在任務看板中搜尋 | — | — |
 | 顯示待辦清單 | — | — |
 | 顯示已完成的任務 | — | — |
+| 顯示你的請求 | — | — |
 | 顯示已放棄的任務 | — | — |
 | 收合所有部分 | — | — |
 | 展開所有部分 | — | — |
@@ -311,6 +318,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 撤回你的上一則訊息 | — | — |
 | 開啟作業手冊 | — | — |
 | 開啟你的作業手冊資料夾 | — | — |
+| 開啟社群 | — | — |
 | 開啟用量 | — | — |
 | 開啟自動化 | — | — |
 | 開啟整合 | — | — |
@@ -367,6 +375,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 按下第二個選項 | <kbd>⌘2</kbd> | <kbd>Ctrl+2</kbd> |
 | 按下第三個選項 | <kbd>⌘3</kbd> | <kbd>Ctrl+3</kbd> |
 | 按下第四個選項 | <kbd>⌘4</kbd> | <kbd>Ctrl+4</kbd> |
+| 為這張卡片的審查選擇模型 | <kbd>⌥⌘2</kbd> | <kbd>Ctrl+Alt+2</kbd> |
 | 前往視窗的下一個部分 | <kbd>F6</kbd> | <kbd>F6</kbd> |
 | 前往視窗的上一個部分 | <kbd>⇧F6</kbd> | <kbd>Shift+F6</kbd> |
 | 前往視窗左側的部分 | <kbd>⌘K ⌘←</kbd> | <kbd>Ctrl+K Ctrl+←</kbd> |
@@ -438,6 +447,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 在任務看板中搜尋 | — | — |
 | 顯示待辦清單 | — | — |
 | 顯示已完成的任務 | — | — |
+| 顯示你的請求 | — | — |
 | 顯示已放棄的任務 | — | — |
 | 收合所有部分 | — | — |
 | 展開所有部分 | — | — |
@@ -461,6 +471,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 撤回你的上一則訊息 | — | — |
 | 開啟作業手冊 | — | — |
 | 開啟你的作業手冊資料夾 | — | — |
+| 開啟社群 | — | — |
 | 開啟用量 | — | — |
 | 開啟自動化 | — | — |
 | 開啟整合 | — | — |
@@ -517,6 +528,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 按下第二個選項 | <kbd>⌘2</kbd> | <kbd>Ctrl+2</kbd> |
 | 按下第三個選項 | <kbd>⌘3</kbd> | <kbd>Ctrl+3</kbd> |
 | 按下第四個選項 | <kbd>⌘4</kbd> | <kbd>Ctrl+4</kbd> |
+| 為這張卡片的審查選擇模型 | <kbd>⌥⌘2</kbd> | <kbd>Ctrl+Alt+2</kbd> |
 | 前往視窗的下一個部分 | <kbd>⌃W W</kbd> 沒在打字時, <kbd>⌃B O</kbd>, <kbd>F6</kbd> | <kbd>Ctrl+B O</kbd>, <kbd>F6</kbd> |
 | 前往視窗的上一個部分 | <kbd>⌃W P</kbd> 沒在打字時, <kbd>⇧F6</kbd> | <kbd>Shift+F6</kbd> |
 | 前往視窗左側的部分 | <kbd>⌃W H</kbd> 沒在打字時, <kbd>⌃H</kbd> 沒在打字時, <kbd>⌃B ←</kbd> | <kbd>Ctrl+B ←</kbd> |
@@ -588,6 +600,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 在任務看板中搜尋 | — | — |
 | 顯示待辦清單 | — | — |
 | 顯示已完成的任務 | — | — |
+| 顯示你的請求 | — | — |
 | 顯示已放棄的任務 | — | — |
 | 收合所有部分 | — | — |
 | 展開所有部分 | — | — |
@@ -611,6 +624,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 撤回你的上一則訊息 | — | — |
 | 開啟作業手冊 | — | — |
 | 開啟你的作業手冊資料夾 | — | — |
+| 開啟社群 | — | — |
 | 開啟用量 | — | — |
 | 開啟自動化 | — | — |
 | 開啟整合 | — | — |
@@ -667,6 +681,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 按下第二個選項 | <kbd>⌘2</kbd> | <kbd>Ctrl+2</kbd> |
 | 按下第三個選項 | <kbd>⌘3</kbd> | <kbd>Ctrl+3</kbd> |
 | 按下第四個選項 | <kbd>⌘4</kbd> | <kbd>Ctrl+4</kbd> |
+| 為這張卡片的審查選擇模型 | <kbd>⌥⌘2</kbd> | <kbd>Ctrl+Alt+2</kbd> |
 | 前往視窗的下一個部分 | <kbd>F6</kbd> | <kbd>F6</kbd> |
 | 前往視窗的上一個部分 | <kbd>⇧F6</kbd> | <kbd>Shift+F6</kbd> |
 | 前往視窗左側的部分 | — | — |
@@ -738,6 +753,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 在任務看板中搜尋 | — | — |
 | 顯示待辦清單 | — | — |
 | 顯示已完成的任務 | — | — |
+| 顯示你的請求 | — | — |
 | 顯示已放棄的任務 | — | — |
 | 收合所有部分 | — | — |
 | 展開所有部分 | — | — |
@@ -761,6 +777,7 @@ Infinitary 內建幾組按鍵，稱為配置：Vim、Emacs、VS Code、Tmux、Le
 | 撤回你的上一則訊息 | — | — |
 | 開啟作業手冊 | — | — |
 | 開啟你的作業手冊資料夾 | — | — |
+| 開啟社群 | — | — |
 | 開啟用量 | — | — |
 | 開啟自動化 | — | — |
 | 開啟整合 | — | — |

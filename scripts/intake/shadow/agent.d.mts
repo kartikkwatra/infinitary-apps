@@ -6,18 +6,19 @@ export const AGENT_TIMEOUT_MS: number;
 export function methodSections(markdown: string, titles: string[]): string;
 export function systemPrompt(role: string, options?: { method?: string }): string;
 export function readFence(cwd: string): string[];
-export function settingsFor(role: string, cwd: string): {
+export function settingsFor(role: string | { model: string; tools: readonly string[] }, cwd: string): {
   permissions: { defaultMode: string; allow: string[]; deny: string[] };
   switchModelsOnFlag: boolean;
   disableAllHooks: boolean;
 };
-export function claudeArgs(role: string, files: { settingsFile: string; promptFile: string }): string[];
+export function claudeArgs(role: string | { model: string; tools: readonly string[] }, files: { settingsFile: string; promptFile: string; stream?: boolean }): string[];
 export function uncountedAttempt(attempts: { listAttempt?: string; runAttempt?: string }): string | null;
 export function claudeEnv(options: { token?: string; home: string; path?: string }): Record<string, string>;
 export type AgentResult = {
   refused?: string[];
   error?: string;
   limited?: boolean;
+  flagged?: boolean;
   answer?: unknown;
   tokens?: { input: number; output: number; cacheRead: number; cacheWrite: number };
   turns?: number | null;

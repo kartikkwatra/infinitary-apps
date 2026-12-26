@@ -2,7 +2,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { FOOTPRINT_WAIT_MS, MemoryRecorder, memorySplit, readMemoryRecord } from "./memoryRecorder";
+import {
+  FOOTPRINT_WAIT_MS,
+  MEMORY_READING_MS,
+  MemoryRecorder,
+  memorySplit,
+  readMemoryRecord,
+} from "./memoryRecorder";
 
 // INF-2392: the main process held 9 GB, 6.6 GB of it native and cold, and an
 // outside reading could not tell retained native objects from buffers
@@ -79,6 +85,99 @@ describe("the freeze recorder's memory reading", () => {
     expect(lines.at(-1)?.at).toBe(new Date(Date.UTC(2026, 10, 3, 12, 39)).toISOString());
     // Oldest first, with no torn lines.
     expect(readFileSync(recordPath, "utf8").trim().split("\n")).toHaveLength(lines.length);
+  });
+
+  // INF-17278 could not say which programs took the memory before macOS paused
+  // the server, since the record kept only totals. Its approved plan, piece 1:
+  // "When pressure first reads critical, memory.jsonl also keeps the ten
+  // largest programs by name, size and task".
+  describe("as memory pressure turns critical", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    });
+
+    const programs = [
+      { name: "com.apple.Virtua", footprintBytes: 17_179_869_184, task: "INF-17277" },
+      { name: "esbuild", footprintBytes: 4_418_699_264 },
+    ];
+    const at = (pressure: "normal" | "warn" | "critical") => ({
+      readAt: "2026-12-24T07:26:27.000Z",
+      pressure,
+    });
+
+    it("takes a line naming the largest programs at the first critical reading, and none while it stays critical", async () => {
+      const recordPath = join(scratchDir("infinitary-memory-critical-"), "memory.jsonl");
+      const recorder = new MemoryRecorder({ recordPath, largestPrograms: async () => programs });
+      for (const pressure of ["normal", "warn", "critical", "critical"] as const)
+        recorder.heardSystem(at(pressure));
+      // The five-minute reading, which waits behind the one the pressure asked for.
+      await recorder.read();
+      expect(readMemoryRecord(recordPath).map((line) => line.largestPrograms)).toEqual([
+        programs,
+        undefined,
+      ]);
+    });
+
+    it("names them again for a later critical stretch, but not for pressure that flaps within five minutes", async () => {
+      const recordPath = join(scratchDir("infinitary-memory-flaps-"), "memory.jsonl");
+      const recorder = new MemoryRecorder({ recordPath, largestPrograms: async () => programs });
+      let now = 1_000;
+      vi.spyOn(performance, "now").mockImplementation(() => now);
+      recorder.heardSystem(at("critical"));
+      now += MEMORY_READING_MS - 1;
+      recorder.heardSystem(at("warn"));
+      recorder.heardSystem(at("critical"));
+      await recorder.read();
+      expect(readMemoryRecord(recordPath).filter((line) => line.largestPrograms)).toHaveLength(1);
+      now += 1;
+      // Critical all along is no new stretch, however long it lasts.
+      recorder.heardSystem(at("critical"));
+      await recorder.read();
+      expect(readMemoryRecord(recordPath).filter((line) => line.largestPrograms)).toHaveLength(1);
+      recorder.heardSystem(at("warn"));
+      recorder.heardSystem(at("critical"));
+      await recorder.read();
+      expect(readMemoryRecord(recordPath).filter((line) => line.largestPrograms)).toHaveLength(2);
+    });
+
+    it("keeps the line when the programs cannot be read", async () => {
+      const recordPath = join(scratchDir("infinitary-memory-unnamed-"), "memory.jsonl");
+      const recorder = new MemoryRecorder({
+        recordPath,
+        system: () => at("critical"),
+        largestPrograms: () => Promise.reject(new Error("top did not answer")),
+      });
+      recorder.heardSystem(at("critical"));
+      await recorder.read();
+      // The line the pressure asked for, then the one this test did.
+      expect(
+        readMemoryRecord(recordPath).map((line) => [line.system?.pressure, line.largestPrograms]),
+      ).toEqual([
+        ["critical", undefined],
+        ["critical", undefined],
+      ]);
+    });
+
+    // INF-17473, for this read too: "keep memory readings coming when one
+    // footprint read never answers".
+    it("keeps the line and the next reading when the programs never answer", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const recordPath = join(scratchDir("infinitary-memory-unanswering-"), "memory.jsonl");
+      const recorder = new MemoryRecorder({
+        recordPath,
+        system: () => at("critical"),
+        largestPrograms: () => new Promise(() => {}),
+      });
+      recorder.heardSystem(at("critical"));
+      const next = recorder.read();
+      await vi.advanceTimersByTimeAsync(FOOTPRINT_WAIT_MS);
+      await next;
+      expect(readMemoryRecord(recordPath).map((line) => line.largestPrograms)).toEqual([
+        undefined,
+        undefined,
+      ]);
+    });
   });
 
   // INF-16197: a merge batch's Linux run failed the alpha boot test's removal

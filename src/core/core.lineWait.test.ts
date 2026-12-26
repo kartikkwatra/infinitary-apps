@@ -28,8 +28,11 @@ it("serves one heavy-run wait and bounds the same hold from its admission once i
   const provider = await startMockProvider();
   const clock = { now: Date.parse("2026-11-30T05:59:00Z") };
   const clockSpy = vi.spyOn(Date, "now").mockImplementation(() => clock.now);
+  // The crewmate's shell, the load wrapper it runs and the run's own group.
   const rows =
-    processResources.processesFromPs("  119 1 119 0:01.46 6320 Tue Oct 27 11:03:36 2026") ?? [];
+    processResources.processesFromPs(`  117 1 117 0:00.02 1984 Tue Oct 27 11:03:35 2026
+  118 117 117 0:00.03 3100 Tue Oct 27 11:03:35 2026
+  119 118 119 0:01.46 6320 Tue Oct 27 11:03:36 2026`) ?? [];
   const processSpy = vi.spyOn(processResources, "readProcesses").mockResolvedValue(rows);
   const kill = process.kill.bind(process);
   const groupSpy = vi
@@ -134,6 +137,7 @@ it("serves one heavy-run wait and bounds the same hold from its admission once i
     });
     // The line waits only with the System resource scheduler on, off by default (docs/heavy-runs.md).
     expect(await core.services.loadScheduler.set(null, true)).toEqual({ ok: true });
+    core.services.shellGroups.add(117, task.id);
     const claim = await core.services.loadLine
       .forTask(task.id)
       .claim({ pid: 119, demand: { cpu: 4, memoryBytes: 8 * 1024 ** 3 } });
@@ -158,7 +162,7 @@ it("serves one heavy-run wait and bounds the same hold from its admission once i
     const served = "with a heavy run waiting over 30 minutes in the line can move";
     await waitFor(() => segments(served).length === 1, 20_000);
     expect(segments(served)[0]).toContain(
-      "Call move_task only on the captain's ask, with the destination's moveTo as computer and from_card line-move-home; for each task their choice keeps here, call move_task with stay_from line-move-home.",
+      "Call infinitary-task-axi move only on the captain's ask, with the destination's moveTo as computer and from_card line-move-home; for each task their choice keeps here, call infinitary-task-axi move with stay_from line-move-home.",
     );
     const facts = JSON.parse(segments(served)[0]?.split("\nFacts: ")[1] ?? "null");
     // INF-16813 part quiet-line-wakes: the wake names what can move, never the run it rode on,

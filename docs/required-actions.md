@@ -115,7 +115,23 @@ The step's gate waits with no time and the event's words while its card is held,
 A merge card's, a step filed now or the first mate's step takes `waits_for` too, whatever else it waits on: filing it holds its gate with the event's words, and the ready sweep watches for the event once the write that filed it is done (`HoldRules.watchDeclaredSteps`).
 
 A cleared wait only raises the step's card: a step never starts a crewmate.
-While it waits the step stays under Waiting on you in Tasks.
+While a wait holds its card,
+nothing asks the captain yet,
+so the step lists under Queued in Tasks,
+with what brings its card up,
+and moves to Waiting on you once its card is up (`stepAsksCaptain`,
+`nowGroupOf`,
+`taskStatusOf`);
+the project's waiting count,
+the crew's beacon,
+the widget and both phone apps read the same,
+the phones through their generated group table.
+Its own captain gate still holds it,
+but no reader counts that gate as asking until the card is up (`askingDecision`):
+the record names no decision wait and no attention,
+and the first mate's index lists the step as open,
+not waiting on you,
+while its task read names what brings the card up.
 
 ## A step's moment
 
@@ -285,7 +301,16 @@ The captain's Not now and Decline are never refused.
 
 A wait recorded after Not now ends the deferral, a link as a tag or an event already does (`holdRequiredAction`), so the line below never names a wait that would not bring the card back; an outstanding local or SSH run keeps its deferral until its result.
 After Not now, the step's timeline gets the app's own line saying what brings its card back, or that nothing is set to and Show the card puts it up again (`TaskDeliveries.deferCaptainAction`).
-The task's row says the same beside Waiting on you (`requiredAction.wayBack`, `taskStatusOf`), on the desktop and both phone apps: "Its card comes up once a tag matching … holds its work", "… after …" an event, "… once this work is done: …", or "Put off · nothing is set to bring its card back"; an older home sends no way back and keeps "Waiting for prerequisites".
+The task's row says the same (`requiredAction.wayBack`,
+`taskStatusOf`),
+on the desktop and both phone apps:
+beside Queued while a wait holds its card,
+"Its card comes up once a tag matching … holds its work",
+"… after …" an event or "… once this work is done:
+…",
+and beside Waiting on you once put off with nothing set,
+"Put off · nothing is set to bring its card back";
+an older home sends no way back and keeps "Waiting for prerequisites".
 The wait clears to the same card: no second step and no automation rule.
 
 ## Correcting the words

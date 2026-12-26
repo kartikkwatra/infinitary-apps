@@ -6,12 +6,13 @@ import {
   CLAUDE_FOLDERS,
   CLAUDE_PREFIX,
   DATABASE_SIDECARS,
+  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
 } from "../homeMove/record";
 import { hostEnv } from "../hostEnv";
 
-/** Where the record lies, as the thread walks it: `listRecord`'s own roots, passed in so they are written once. */
+/** Where the record lies, as the thread walks it: `listRecord`'s own roots but what only a move carries, passed in so they are written once. */
 export type RecordPlaces = {
   userData: string;
   roots: readonly string[];
@@ -24,7 +25,7 @@ export type RecordPlaces = {
 export function recordPlaces(userData: string, claudeDir: string | null): RecordPlaces {
   return {
     userData,
-    roots: RECORD_ROOTS,
+    roots: RECORD_ROOTS.filter((root) => !MOVE_ONLY_ROOTS.includes(root)),
     claude: claudeDir
       ? CLAUDE_FOLDERS.map((folder, index) => ({
           dir: path.join(

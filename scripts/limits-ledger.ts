@@ -25,6 +25,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "a longer command is listed as Not run, shown cut; the person moves it into a script the command names",
     ),
   },
+  // A folder read macOS holds for a person's answer on a Mac nobody sits at may
+  // never answer (docs/macos-privacy.md, "A folder the first mate asks about").
+  "src/core/workspace/heldReads.ts": {
+    FOLDER_READ_LIMIT_MS: physical(
+      "a folder still being read is left out and named in the answer, which says macOS is most likely asking on that Mac's screen; someone answers there, on Screen Sharing or with Full Disk Access, and the first mate asks again",
+    ),
+  },
   // Test counts are read from both versions of each changed test file inside
   // the merge question's 20-second deadline (docs/decision-models.md, "merge").
   "src/core/workspace/changeFileStats.ts": {
@@ -243,6 +250,13 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
       "refused before anything is sent, naming 50 MB, OpenAI's bound on one request's input; the crewmate names fewer or smaller pictures",
     ),
   },
+  // The captain's pick on INF-17701's plan card: 250,000 tokens of room, "never under 300,000 or over 500,000".
+  "src/core/session/compaction.ts": {
+    FIRSTMATE_SUMMARY_CEILING_TOKENS: {
+      rests: "consent",
+      way: "past it the first mate summarizes and carries on from the summary; the person picks another point, or each model's own limit, in Settings",
+    },
+  },
   // The captain's bound for a report's asks, "like 4000 chars", on INF-8592's audit card.
   "src/core/tasks/reportEntry.ts": {
     DELIVERED_ASK_LIMIT: {
@@ -308,6 +322,12 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     CLAUDE_COST_REPORT_BODY_MAX: physical("a local export over 1 MiB is refused; terminal usage accounting remains available"),
     CLAUDE_FORWARD_BODY_MAX: physical(
       "a batch over the collector's default 20 MiB request limit is refused; terminal usage accounting remains available",
+    ),
+  },
+  // The whole public list is held in memory and kept on disk; it is one static file GitHub serves.
+  "src/core/plugins/listingIndex.ts": {
+    INDEX_BYTES_CAP: physical(
+      "the read stops past 16 MiB, about forty thousand listings, and counts as out of reach; the last reading is kept, and a list that outgrows it moves to an index in parts",
     ),
   },
   "src/core/tailscale/tailscaleService.ts": {
@@ -443,6 +463,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/browser/pageNotices.ts": {
     NOTICE_MAX: physical("clipped with an ellipsis; the rest of the notice is not kept"),
   },
+  "src/core/browser/siteAsks.ts": {
+    REACH_QUEUE_MAX: physical(
+      "a page's call past it is not tried; the page's next call to that port is tried",
+    ),
+  },
   "src/core/browser/window.ts": {
     FOLD_MIN: physical("a repeat folds to a pointer naming the line of its first copy"),
     CONTEXT_MAX: physical("three lines show above instead; a window from a line reads more"),
@@ -560,6 +585,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ),
   },
   "src/core/freeze/freezeTally.ts": {
+    SUMMARY_LOCATIONS_MAX: physical(
+      "the locations with the least time drop from the summary so its saved text stays small; those with the most are kept, and it gives how many dropped with their stalls and time",
+    ),
     SAMPLED_STALLS_MAX: physical(
       "the shortest sampled stalls drop so the tally on disk stays small; the unfinished and longest are kept, and the record keeps each one's line",
     ),
@@ -875,6 +903,19 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     PLUGIN_FILE_CAP: physical("install refused in words naming both caps; ship a smaller panel"),
     PLUGIN_BYTES_CAP: physical("install refused in words naming both caps; ship a smaller panel"),
   },
+  // A stop crosses in the load reading (`captureStopSchema`), and a held
+  // program is frozen while its task is looked for (docs/macos-privacy.md).
+  "src/core/privacy/captureWatch.ts": {
+    CAPTURE_STOPS_MAX: physical(
+      "one reading carries the newest 50 stops; an older one the home has not read yet goes untold, its program ended all the same",
+    ),
+    NAMING_LIMIT_MS: physical(
+      "a program held paused for three seconds with no task found is stopped all the same, and its line goes to the general Activity",
+    ),
+    PROGRAM_NAME_MAX: physical(
+      "a program's file name past 200 characters is cut on the task's line; the program is stopped the same way",
+    ),
+  },
   "src/core/program/programRunner.ts": {
     PROGRAM_PARTS_CAP: physical("a call past it waits until one of the program's open parts closes"),
   },
@@ -1007,6 +1048,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
   "src/core/tasks/crewActions.ts": {
     ACTION_TEXT_MAX: physical("clipped with an ellipsis; the session file keeps the whole call"),
     FOLLOWED_MAX: physical("the least recently read file is let go and read again from the start"),
+  },
+  "src/core/tasks/captainPrompts.ts": {
+    PROMPTS_KEPT_MAX: physical("the least recently read session's prompts are let go and read again from its file at its next read"),
   },
   "src/core/tasks/crewTranscript.ts": {
     CAPTAIN_SENT_MAX: physical("the least recently read task's captain's words are let go and read again from its transcript at its next read"),
@@ -1399,6 +1443,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     FRAME_FIND_TEXT_MAX: physical("none yet: a page's words past the bound are not read, so a match there is not found"),
     FRAME_PICTURE_ALT_MAX: physical("none yet: the image message is dropped; the picture does not open"),
     FRAME_PICTURE_WHERE_MAX: physical("clipped by the bridge to fit the viewer's header; the card body keeps the whole header"),
+    // INF-16998: the captain's approved plan sets a Before and After pair at most 480 px tall.
+    FRAME_COMPARE_MAX_HEIGHT: {
+      rests: "consent",
+      way: "none needed: a taller pair is drawn smaller at one scale, and the viewer shows each picture whole",
+    },
     FRAME_EXPAND_STATE_MAX: physical("inf.expand returns false and posts nothing; the part opens its still picture"),
     FRAME_DEMO_SRC_MAX: record("none needed: every name the host serves fits; others are dropped"),
     FRAME_DEMO_CAPTION_MAX: physical("clipped for the player; the card body keeps the whole caption"),

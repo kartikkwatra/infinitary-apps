@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listingSchema } from "./listings";
+import { listingSchema, readListingIndex } from "./listings";
 
 /**
  * What a listing in the public registry must hold (the approved registry plan: an id, its kind, name, one line, the
@@ -76,5 +76,35 @@ describe("a registry listing", () => {
   ])("refuses %s", (_, change, path) => {
     const { error } = listingSchema.safeParse({ ...LISTING, ...change });
     expect(error?.issues.map((issue) => issue.path.join("."))).toEqual([path]);
+  });
+});
+
+// "With unknown schema versions ignored", and one listing no app version should hide the rest by.
+describe("the index", () => {
+  const other = { ...LISTING, id: "paris-clock" };
+
+  it.each([
+    ["every listing it can read", [LISTING, other], ["tokyo-clock", "paris-clock"]],
+    [
+      "the others beside one written a later way",
+      [{ ...LISTING, stars: 5 }, other],
+      ["paris-clock"],
+    ],
+    [
+      "neither of two that claim one id",
+      [LISTING, { ...LISTING, name: "Clock" }, other],
+      ["paris-clock"],
+    ],
+    ["none", [], []],
+  ])("holds %s", (_, listings, ids) => {
+    expect(readListingIndex({ version: 1, listings })?.map((one) => one.id)).toEqual(ids);
+  });
+
+  it.each([
+    ["a later version", { version: 2, listings: [LISTING] }],
+    ["no list", { version: 1 }],
+    ["not JSON", undefined],
+  ])("is not read as %s", (_, index) => {
+    expect(readListingIndex(index)).toBeNull();
   });
 });

@@ -21,7 +21,8 @@ export const KEY_FORMATS = {
   gitlab: /\bglpat-[A-Za-z0-9_-]+/g,
   // An Atlassian API token, Bitbucket's sign-in.
   atlassian: /\bATATT[A-Za-z0-9_=-]+/g,
-  privateKey: /-----BEGIN [A-Z ]+PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+PRIVATE KEY-----/g,
+  // The type is optional: PKCS #8, which cloud consoles and openssl genpkey write, names none.
+  privateKey: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
   awsKeyId: /\bAKIA[0-9A-Z]{16}\b/g,
   slack: /\bxox[abprs]-[A-Za-z0-9-]+/g,
   // Google's OAuth client secret, which a person may bring to the Google

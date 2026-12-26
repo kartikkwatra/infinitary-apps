@@ -110,7 +110,7 @@ The seat preset sets one (`firstmateContractStamp` in `src/core/orchestrator/sea
 The crewmate preset sets one too (`crewmateContractStamp` in `src/core/orchestrator/crewSession.ts`: the version `crewmate`, the sha of the prompt exactly as served, the tool surface's sha, `tools`, each tool's own sha, and `build`, the app builds that wrote them when known), so a Claude crewmate's conversation starts over when an upgrade changed what it was started under (`docs/claude-client.md`).
 The backend adds `instructions_sha` when captain-served instructions are on the session (`docs/sequences.md`) and writes the stamp in its own dialect, again whenever any field changes, never when it is the session's newest one already:
 
-- **Pi**: an `fm-contract` custom entry in the session JSONL, `{version, prompt_sha, instructions_sha?, tools_sha}` (`src/core/pi/session.ts`).
+- **Pi**: an `fm-contract` custom entry in the session JSONL, `{version, prompt_sha, instructions_sha?, tools_sha}` (`recordContract`, `src/core/pi/rollingSession.ts`).
   The dispatch extractor carries `version`, `prompt_sha` and `instructions_sha` into its records, not `tools_sha` (`docs/dispatch-extractor.md`).
 - **Claude**: a `contract` line in the record's sidecar, the same fields (below).
 

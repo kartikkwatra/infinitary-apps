@@ -3,6 +3,7 @@ import { join } from "node:path";
 import type { FmEvent } from "@shared/events";
 import { BUILTIN_SURFACES } from "@shared/surfaces";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
+import type { Ticker } from "../orchestrator/ticker";
 import type { AppPaths } from "../paths";
 import { bindPanelRemoval, type PanelRemovalParts } from "../personal/panelRemoval";
 import type { PersonalExtensions } from "../personal/personalExtensions";
@@ -15,6 +16,7 @@ import {
   type ProjectRunbooks,
 } from "../projectFiles/projectRunbooks";
 import type { Runbooks } from "../runbooks/runbooks";
+import { ListingIndex } from "./listingIndex";
 import { PluginInstaller } from "./pluginInstaller";
 import type { PluginRecords } from "./pluginRecords";
 
@@ -34,6 +36,8 @@ export async function startHomePlugins({
   personal,
   preferences,
   tasks,
+  ticker,
+  listingsUrl,
 }: {
   pluginRecords: PluginRecords;
   runbooks: Runbooks;
@@ -57,12 +61,21 @@ export async function startHomePlugins({
   >;
   preferences: Pick<ShellPreferencesService, "get" | "clearPanel">;
   tasks: PanelRemovalParts["tasks"];
+  ticker: Pick<Ticker, "register" | "now">;
+  /** The stand-in public list an unpackaged run names (`StandIns.listingsUrl`). */
+  listingsUrl?: string;
 }) {
+  const listings = new ListingIndex({
+    file: paths.listingsFile,
+    ...(listingsUrl ? { url: listingsUrl } : {}),
+    now: ticker.now,
+  });
   // Install by talking (Phase A, A2a): the installer stages a plugin and
   // asks on the host's consent card; the supervisor routes the captain's
   // click on it (a host effect only his click on the card's controls runs).
   const pluginInstaller = new PluginInstaller({
     records: pluginRecords,
+    listings,
     ...(pluginRecords.policy ? { policy: pluginRecords.policy } : {}),
     runbooks,
     pluginsDir: paths.pluginsDir,
@@ -128,7 +141,11 @@ export async function startHomePlugins({
           : void pluginInstaller.decline(id),
   });
   await pluginInstaller.reconcile();
+  // Hourly, so a computer that slept or was offline reads within the hour; the reader itself asks once a day.
+  void listings.refreshDaily();
+  ticker.register("listed-items", 60 * 60 * 1000, () => listings.refreshDaily());
   return {
+    listings,
     pluginInstaller,
     removeRunbook: (id: string) =>
       pluginInstaller.install({ source: "path", spec: id, action: "remove" }),

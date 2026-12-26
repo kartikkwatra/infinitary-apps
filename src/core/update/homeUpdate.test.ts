@@ -2,8 +2,9 @@ import * as m from "@shared/i18n/messages.generated";
 import type { UpdateInstallOptions, UpdateInstallResult, UpdateStatus } from "@shared/update";
 import { UPDATE_PROBLEMS } from "@shared/updateWords";
 import { describe, expect, it, vi } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { createHomeUpdates, type UpdatingWindow } from "./homeUpdate";
-import type { UpdateChecker } from "./updateChecker";
+import { createInstalledUpdateChecker, type UpdateChecker } from "./updateChecker";
 
 // INF-4012's direction 1, which the captain chose with "1 and 2 together": a paired phone or Mac
 // sees the first mate's computer's update and presses Update or Update later. It offers only what
@@ -107,6 +108,35 @@ describe("the first mate's computer's update, as a paired view sees it", () => {
       stops,
     });
     expect(await nothingKnown.status()).toMatchObject({ step: "current", offered: null });
+  });
+
+  it("says why a computer whose copy is unconfirmed offers nothing, never that it is up to date (#1605)", async () => {
+    const unconfirmed = createInstalledUpdateChecker({
+      app: {
+        version: "0.7.2-alpha.577",
+        packaged: true,
+        userDataDir: scratchDir("infinitary-home-update-unconfirmed-"),
+        platform: "darwin",
+      },
+      macDriver: {
+        installation: { kind: "unknown" },
+        check: async () => ({
+          version: "0.7.2-alpha.590",
+          releaseUrl: "https://example.invalid/590",
+        }),
+        checkVersion: async (version) => ({ version, releaseUrl: "https://example.invalid" }),
+        download: async () => {},
+        install: async () => {},
+      },
+      openExternal: () => {},
+    });
+    const home = createHomeUpdates({ updates: unconfirmed, stops });
+    expect(await home.status()).toMatchObject({
+      step: "elsewhere",
+      offered: null,
+      problem: UPDATE_PROBLEMS.unknownInstallation,
+    });
+    expect(await home.install("the phone")).toMatchObject({ step: "elsewhere", offered: null });
   });
 
   it("starts nothing when nothing newer is offered", async () => {

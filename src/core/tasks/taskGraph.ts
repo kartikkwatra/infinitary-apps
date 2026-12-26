@@ -5,11 +5,12 @@ import { READER_HOLD } from "@shared/sql";
 import { taskStatusSchema } from "@shared/tasks";
 import { seatTool } from "../axi/appToolWords";
 import { readerWroteTitle } from "../orchestrator/readerData";
-import { approvalCovers } from "../storage/changeProjection";
+import { versionsCovered } from "../storage/changeProjection";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { ClosedBlocker, TaskLink, TaskLinkType } from "../storage/taskLinkStore";
 import type { MergeAuthorization, TaskRecord, TaskStatus } from "../storage/taskRecords";
 import type { TaskReference, TaskReferenceKind } from "../storage/taskReferenceStore";
+import type { ApprovedVersion } from "../workspace/stackedBase";
 import { holdingWaits } from "./holdingWaits";
 import { type FirstmateGo, gateAfterEventWait } from "./queueWait";
 import { projectShares, type UntaggedWaits } from "./tagProjects";
@@ -34,6 +35,16 @@ type AnswerMove = { waiter: TaskRecord; from: TaskRecord; to: TaskRecord[] };
  */
 const APPROVED_TO_MERGE: ReadonlySet<string> = new Set(["standing", "consumed"]);
 const APPROVED_CANDIDATES = Symbol("approved candidates");
+
+/** The versions a task's approvals to merge cover in a project, the newest of each approval first. */
+function approvedVersions(top: MergeAuthorization | undefined, repoId: string): ApprovedVersion[] {
+  return [top, ...(top?.queued ?? [])].flatMap((approval) => {
+    if (!approval || !APPROVED_TO_MERGE.has(approval.status) || approval.target.repoId !== repoId)
+      return [];
+    const landed = approval.receipt?.sha;
+    return versionsCovered(approval).map((head) => ({ head, ...(landed ? { landed } : {}) }));
+  });
+}
 
 function statusesWhere(holds: (blocker: Pick<TaskRecord, "status">) => boolean): TaskStatus[] {
   return taskStatusSchema.options.filter((status) => holds({ status }));
@@ -875,25 +886,42 @@ export class TaskGraph {
    * approval its merge spent counts too, since a squash merge never puts
    * the approved version on the default branch.
    */
-  approvedAmong(record: Pick<TaskRecord, "id" | "repoId">, commits: readonly string[]): string[] {
+  approvedAmong(
+    record: Pick<TaskRecord, "id" | "repoId">,
+    commits: readonly string[],
+  ): ApprovedVersion[] {
     const { repoId } = record;
     if (!repoId) return [];
-    const approved = new Set<string>();
+    const approved = new Map<string, ApprovedVersion>();
     for (const { taskId, head } of this.writer.store.changes.recordedAt(repoId, commits)) {
       if (taskId === record.id || approved.has(head)) continue;
       const top = this.tasks.get(taskId)?.delivery?.mergeAuthorization;
-      if (
-        [top, ...(top?.queued ?? [])].some(
-          (approval) =>
-            approval !== undefined &&
-            APPROVED_TO_MERGE.has(approval.status) &&
-            approval.target.repoId === repoId &&
-            approvalCovers(approval, head),
-        )
-      )
-        approved.add(head);
+      const version = approvedVersions(top, repoId).find((each) => each.head === head);
+      if (version) approved.set(head, version);
     }
-    return commits.filter((commit) => approved.has(commit));
+    return commits.flatMap((commit) => approved.get(commit) ?? []);
+  }
+
+  /**
+   * The versions merge approvals of other tasks cover in this task's project,
+   * live work's first, then those that closed since this task began, the last
+   * closed first; at most `limit`. A rebase gives the approved work under a
+   * change new ids, so no commit names it (`approvedAmong`): git looks for
+   * each of these among the replayed commits (`stackedBase`).
+   */
+  approvedBeside(
+    record: Pick<TaskRecord, "id" | "repoId" | "createdAt" | "startedAt">,
+    limit: number,
+  ): ApprovedVersion[] {
+    const { repoId } = record;
+    if (!repoId) return [];
+    return this.writer.store.delivery
+      .approvalsOf(repoId, record.startedAt ?? record.createdAt, limit)
+      .filter(({ taskId }) => taskId !== record.id)
+      .flatMap(({ approval }) =>
+        approvedVersions(JSON.parse(approval) as MergeAuthorization, repoId),
+      )
+      .slice(0, limit);
   }
 
   /**

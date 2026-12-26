@@ -121,6 +121,8 @@ export type WindowFacts = {
   taskMove?: boolean;
   /** The shown task record's Model value opens its model menu. */
   taskSwitchModel?: boolean;
+  /** The shown card's Critique or Review carefully draws its model menu's chevron. */
+  cardsReviewModel?: boolean;
   /** The shown record offers Close as done (INF-3169's plan, piece 3). */
   taskCloseDone?: boolean;
   /**
@@ -490,6 +492,8 @@ const REFUSALS: Readonly<
     facts.taskMove ? null : m.refuseShowAStartedTaskThatCanMove(),
   "task.switch-model": (_s, facts) =>
     facts.taskSwitchModel ? null : m.refuseShowAStartedTaskThatCanSwitchModel(),
+  "cards.review-model": (_s, facts) =>
+    facts.cardsReviewModel ? null : m.refuseShowACardWithAModelMenu(),
   "task.close-done": (_s, facts) =>
     facts.taskCloseDone ? null : m.refuseShowAStartedTasksRecordFirst(),
   "task.edit-tags": (_s, facts) =>
@@ -575,6 +579,7 @@ const REFUSALS: Readonly<
         ? null
         : m.refuseNoMessageToRevert(),
   "settings.runbooks": () => null,
+  "settings.community": () => null,
   "runbooks.open-folder": (s) =>
     isView(s.thisMac) && !s.thisMac.homeSettings
       ? m.refuseRunbooksFolderOn({ computer: s.thisMac.name })

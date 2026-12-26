@@ -6,6 +6,7 @@ import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import type { AppPaths } from "../paths";
 import type { PlacedSessions } from "../placed/placedSessions";
+import type { PageKeys } from "./bringSource";
 import { appCommandFolders } from "./commandFolders";
 import { SIGNED_SECRET_REMOVALS } from "./fromAWindow";
 import { hostSecretsInstall, startSecrets } from "./wiring";
@@ -30,6 +31,7 @@ export function startHomeSecrets({
   devices,
   broadcastEvent,
   alwaysOff,
+  pageKeys,
 }: {
   host: Pick<HostCapabilities, "secrets" | "app">;
   paths: Pick<AppPaths, "userData" | "worktreesDir">;
@@ -45,6 +47,7 @@ export function startHomeSecrets({
   broadcastEvent: (event: FmEvent) => void;
   /** The home's own policy turns Always allowed off (`SecretsSettingsOptions.alwaysOff`). */
   alwaysOff: () => boolean;
+  pageKeys: () => PageKeys | undefined;
 }) {
   const approvingComputer = (id: string) => {
     const device = deviceById(id);
@@ -59,6 +62,7 @@ export function startHomeSecrets({
     placedCopyFolder: (computer, task) => placed.copyFolder(computer, task),
     beforeUse: beforeAct,
     alwaysOff,
+    pageKeys,
     supervisor,
     tasks,
     emit,

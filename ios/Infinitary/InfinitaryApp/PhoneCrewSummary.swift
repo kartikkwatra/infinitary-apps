@@ -243,46 +243,44 @@ struct PhoneCrewSummary: View {
     // MARK: The footer (TaskFactRows' summary strip)
 
     /// INF-2528, the captain's direction B: one row that never wraps - the model with its intelligence badge, then the
-    /// change with its checks as one state and its time (`#813 running for 11m`); a long model name gives way first,
-    /// down to its label's width, then a long branch name, each ending in an ellipsis, as on the Mac; the badge and the
-    /// checks keep their width. A priority other than normal and a review's verdict take a second row, the record's
-    /// Priority word first. Reasoning, its footnote, the check counts, a
+    /// change with its checks as one state and its time (`#813 running for 11m`). `PhoneFooterRow` says what gives way,
+    /// and in which order; the badge and a pull request's number never do. A priority other than normal and a review's
+    /// verdict take a second row, the record's Priority word first. Reasoning, its footnote, the check counts, a
     /// refusal's reason and when the checks finished are the task record's.
     private func strip(_ facts: PhoneTaskFacts, now: Double) -> some View {
         let change = facts.delivery?.change, checks = facts.delivery?.checks
         return VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             if facts.model != nil || change != nil || checks != nil {
-                HStack(alignment: .top, spacing: PhoneTheme.space4) {
+                let numbered = change?.pullRequest == true
+                PhoneFooterRow(numbered: numbered) {
                     if let model = facts.model {
-                        cell(PhoneMessages.uiTaskFactsModel()) {
-                            HStack(spacing: PhoneTheme.space2) {
-                                // The name gives way no narrower than its label, as on the Mac: a hidden copy of the
-                                // label holds that width.
-                                ZStack(alignment: .leading) {
-                                    PhoneFactLabel(text: PhoneMessages.uiTaskFactsModel()).fixedSize().hidden().accessibilityHidden(true)
-                                    Text(model).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-model")
-                                }
-                                if let tier = facts.tier { PhoneSlotBadge(slot: tier).fixedSize() }
-                            }
-                        }.layoutPriority(0)
+                        PhoneFactLabel(text: PhoneMessages.uiTaskFactsModel()).fixedSize().layoutValue(key: PhoneFooterRole.self, value: .modelLabel)
+                        // The hidden ellipsis holds the least width the name is cut to: in less, a letter is drawn in part.
+                        ZStack(alignment: .leading) {
+                            Text("…").fixedSize().hidden().accessibilityHidden(true)
+                            Text(model).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-model")
+                        }.layoutValue(key: PhoneFooterRole.self, value: .model)
+                        if let tier = facts.tier {
+                            PhoneSlotBadge(slot: tier).fixedSize().layoutValue(key: PhoneFooterRole.self, value: .badge)
+                        }
                     }
                     if change != nil || checks != nil {
-                        cell(change?.noun ?? PhoneMessages.uiTaskFactsChecks()) {
-                            HStack(spacing: PhoneTheme.space2) {
-                                if let change {
-                                    Text(change.label ?? change.noun).lineLimit(1).truncationMode(.tail)
-                                        .accessibilityIdentifier("crew-summary-change")
-                                }
-                                if let checks {
-                                    HStack(spacing: 4) {
-                                        PhoneFactDot(state: checks.dot)
-                                        Text(checks.stateWords(now: now)).lineLimit(1).accessibilityIdentifier("crew-summary-checks")
-                                    }.fixedSize()
-                                }
+                        PhoneFactLabel(text: change?.noun ?? PhoneMessages.uiTaskFactsChecks()).lineLimit(1).truncationMode(.tail)
+                            .layoutValue(key: PhoneFooterRole.self, value: .changeLabel)
+                        HStack(spacing: PhoneTheme.space2) {
+                            if let change {
+                                Text(change.label ?? change.noun).lineLimit(1).truncationMode(.tail)
+                                    .fixedSize(horizontal: numbered, vertical: false)
+                                    .accessibilityIdentifier("crew-summary-change")
                             }
-                        }.layoutPriority(1)
+                            if let checks {
+                                HStack(spacing: 4) {
+                                    PhoneFactDot(state: checks.dot)
+                                    Text(checks.stateWords(now: now)).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-checks")
+                                }.fixedSize(horizontal: !numbered, vertical: false)
+                            }
+                        }.layoutValue(key: PhoneFooterRole.self, value: .change)
                     }
-                    Spacer(minLength: 0)
                 }
             }
             if facts.priority != nil || facts.delivery?.review != nil {
@@ -306,10 +304,72 @@ struct PhoneCrewSummary: View {
     }
 
     private func cell(_ label: String, @ViewBuilder value: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: PhoneFooterRow.belowLabel) {
             PhoneFactLabel(text: label).fixedSize()
             value()
         }
+    }
+}
+
+enum PhoneFooterRole: LayoutValueKey {
+    static let defaultValue: Part? = nil
+    enum Part { case modelLabel, model, badge, changeLabel, change }
+}
+
+/// The footer's first row: the model's cell, then the change's, each its label over its value and as wide as its own
+/// words while both fit. Where they do not, the model's name gives way first, down to its label's width. A branch's name
+/// gives way next. A pull request's number never does (INF-17238): the change's label ends in an ellipsis over its value,
+/// then the model's name goes on down to its ellipsis alone, and only then do the checks' words end in one.
+/// `ModelThenChange` (CrewSummary.kt) is Android's.
+struct PhoneFooterRow: Layout {
+    static let belowLabel: CGFloat = 5
+    let numbered: Bool
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(room: proposal.width ?? .infinity, subviews).map(\.frame)
+        return CGSize(width: frames.map(\.maxX).max() ?? 0, height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        // The room it was measured in, not `bounds`: worked out again from its own rounded sum, a whole word could be cut.
+        for (view, frame) in frames(room: proposal.width ?? .infinity, subviews) {
+            view.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(room: CGFloat, _ subviews: Subviews) -> [(view: LayoutSubview, frame: CGRect)] {
+        func part(_ part: PhoneFooterRole.Part) -> LayoutSubview? { subviews.first { $0[PhoneFooterRole.self] == part } }
+        func whole(_ which: PhoneFooterRole.Part) -> CGFloat { part(which)?.sizeThatFits(.unspecified).width ?? 0 }
+        let gap = PhoneTheme.space4, beforeBadge = PhoneTheme.space2
+        let hasModel = part(.model) != nil, hasChange = part(.change) != nil
+        let name = whole(.model), label = whole(.modelLabel)
+        let ellipsis = part(.model)?.sizeThatFits(.init(width: 0, height: nil)).width ?? 0
+        let badge = part(.badge) == nil ? 0 : beforeBadge + whole(.badge)
+        func modelCell(_ kept: CGFloat) -> CGFloat { max(label, min(name, kept) + badge) }
+        func besideModel(_ kept: CGFloat) -> CGFloat { hasModel ? room - gap - modelCell(kept) : room }
+        let value = whole(.change), free = besideModel(label)
+        let change = max(0, min(max(whole(.changeLabel), value), numbered ? max(free, min(value, besideModel(ellipsis))) : free))
+        let left = hasChange ? room - gap - change : room
+        let kept = modelCell(name) <= left ? name : max(0, left - badge)
+
+        var placed: [(view: LayoutSubview, frame: CGRect)] = []
+        /// One cell from `x`: its label, then its value's parts from the leading edge, centred on their line.
+        func cell(_ x: CGFloat, label: (PhoneFooterRole.Part, CGFloat), values: [(PhoneFooterRole.Part, CGFloat)]) {
+            func sized(_ item: (PhoneFooterRole.Part, CGFloat)) -> (LayoutSubview, CGSize)? {
+                part(item.0).map { ($0, CGSize(width: item.1, height: $0.sizeThatFits(.init(width: item.1, height: nil)).height)) }
+            }
+            let head = sized(label), line = values.compactMap(sized)
+            if let head { placed.append((head.0, CGRect(origin: CGPoint(x: x, y: 0), size: head.1))) }
+            let top = (head?.1.height ?? 0) + Self.belowLabel, height = line.map(\.1.height).max() ?? 0
+            var next = x
+            for (view, size) in line {
+                placed.append((view, CGRect(origin: CGPoint(x: next, y: top + (height - size.height) / 2), size: size)))
+                next += size.width + beforeBadge
+            }
+        }
+        if hasModel { cell(0, label: (.modelLabel, label), values: [(.model, kept), (.badge, whole(.badge))]) }
+        if hasChange { cell(hasModel ? max(label, kept + badge) + gap : 0, label: (.changeLabel, min(whole(.changeLabel), change)), values: [(.change, min(value, change))]) }
+        return placed
     }
 }
 
@@ -515,12 +575,15 @@ struct PhoneSlotBadge: View {
 
 /// The plan on the line (PlanDots): one dot per item with its short label under it, the line filled in behind the
 /// finished dots. Past eight dots the labels stagger above and below.
-private struct PhonePlanDots: View {
+struct PhonePlanDots: View {
     let nodes: [PhoneTaskFacts.PlanNode]
+    /// A row of labels grows with their type, `PhoneFont.label`, so they stay clear of the dots and of the footer's line
+    /// at every text size (INF-17262).
+    @ScaledMetric(relativeTo: .caption2) private var labelRow: CGFloat = 15
 
     var body: some View {
         let stagger = nodes.count > 8
-        let markY: CGFloat = stagger ? 15 : 0
+        let markY = stagger ? labelRow : 0
         GeometryReader { geometry in
             let column = geometry.size.width / CGFloat(max(1, nodes.count))
             ZStack(alignment: .topLeading) {
@@ -539,13 +602,13 @@ private struct PhonePlanDots: View {
                     Text(node.short).font(PhoneFont.label).lineLimit(1).truncationMode(.tail)
                         .foregroundStyle(node.state == "current" ? PhoneTheme.text : node.state == "done" ? PhoneTheme.secondary : PhoneTheme.muted)
                         .fontWeight(node.state == "current" ? .medium : .regular)
-                        .frame(width: room, height: 15, alignment: align)
+                        .frame(width: room, height: labelRow, alignment: align)
                         .position(x: align == .leading ? center - column / 2 + room / 2 : align == .trailing ? center + column / 2 - room / 2 : center,
-                                  y: above ? 7.5 : markY + 12 + 7.5)
+                                  y: above ? labelRow / 2 : markY + 12 + labelRow / 2)
                 }
             }
         }
-        .frame(height: markY + 12 + 15)
+        .frame(height: markY + 12 + labelRow)
         .accessibilityElement(children: .ignore).accessibilityIdentifier("crew-summary-plan-dots")
     }
 }

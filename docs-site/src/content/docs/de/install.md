@@ -46,7 +46,6 @@ Fordert ein Befehl über dieses Limit hinaus mehr Speicher an, lehnt Windows das
 ## Auf iPhone und iPad {#on-iphone-and-ipad}
 
 Hol dir Infinitary für iPhone und iPad im [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-Um neue Versionen früher auszuprobieren, [schreib eine E-Mail an help@getinfinitary.com, um bei TestFlight mitzumachen](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 Unter [iPhone und iPad](/de/iphone-and-ipad/) steht, wie du dich mit deinem Computer verbindest.
 
 ## Was du brauchst {#what-you-need}

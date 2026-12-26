@@ -27,6 +27,14 @@ The task is named by its own title; a request no task made names only when.
 A request timestamp is never called proof that a value was used.
 A reference appears only when another secret has the same name and place; the row never shows a saved version or a raw timestamp.
 Opening a row offers Copy value, Replace, Forget and that secret's saved decisions, Copy value first.
+Above them, Crew use sits at the row's start with `GroupedPills` at its end: Asks you and Always allowed, both in sight, the chosen one lit.
+The muted warning, "Any program your crew runs can use this key, on any of your computers, with no card.
+What receives it can keep or send it.
+Choose this only for a key with a spending cap at its provider.", shows under them only while Always allowed is chosen.
+Pressing Always allowed turns Crew use into the question, "Set Map tiles to Always allowed, so any program the crew runs can use it without asking you.", with that warning and "Your computer asks you to confirm.", then a small secondary Not now, which has focus, and a small danger Always allow.
+Pressing Asks you asks the same way, with "Ask before Map tiles is used?", Keep Always allowed and Ask each time.
+Where the choice cannot change, both pills stay, `off`, and their note says why.
+While an administrator's policy turns Always allowed off, a secret saved at it keeps that pill lit and shows no warning, since each use asks.
 Copy value asks for fresh system confirmation on each press, then puts the value on this computer's clipboard; it never shows the value on the page.
 In a paired window it is off unless the window is an enrolled Mac with Touch ID and its home supports signed copy; Use history then names the Mac.
 Where this computer cannot confirm, it is off, with a note saying so.
@@ -48,6 +56,7 @@ The form asks for a name, the masked value and an optional place, and never for 
 The value field is `SecretField`, a password input with no reveal button, autocomplete or clipboard action (Copy value on the saved row is the only way a value comes back out); submission clears the field before awaiting the response.
 It keeps the line breaks of a pasted multi-line value, such as a private key, each shown as one more dot.
 The form labels every field, explains that the value stays hidden, and keeps Cancel beside Save.
+Add ends its fields with the same Crew use choice, starting at Asks you; the warning comes and goes with Always allowed, before anything is saved.
 Opening focuses Name; closing returns focus after the saved list has rendered, to the original control or Add secret if a renamed row no longer matches the search.
 Nothing shows an existing value, prefix or encoded substitute; Copy value puts it on the clipboard and never on the page.
 

@@ -77,11 +77,12 @@ test("Call with no voice picked keeps focus on the first voice to pick once the 
   (call.element() as HTMLElement).focus();
   await userEvent.keyboard("{Enter}");
 
-  const choice = page.getByRole("region", { name: m.settingsModelsHeading() }).getByRole("radio", {
-    name: m.settingsLiveVoiceLine({ model: GROK.name, provider: "Grok" }),
-    exact: true,
-  });
+  const choice = page
+    .getByRole("region", { name: m.settingsLiveVoiceHeading() })
+    .getByRole("radio", {
+      name: m.settingsLiveVoiceLine({ model: GROK.name, provider: "Grok" }),
+      exact: true,
+    });
   await expect.element(choice).toHaveFocus();
-  expect(choice.element().closest("#fm-subs-models-panel")).not.toBeNull();
   expect(bridge.requests("inf:call:start")).toHaveLength(1);
 });

@@ -105,7 +105,7 @@ private fun PanelSection(model: PanelsModel, panel: PhonePanel, page: PanelPage,
         // shows only while its body does (`headerButtons`).
         Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                panel.title.uppercase(), style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                panel.shownTitle.uppercase(), style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = fold).padding(vertical = 16.dp)
                     .testTag("panel-header-${panel.id}").semantics { stateDescription = if (folded) "folded" else "open" },
             )
@@ -170,6 +170,7 @@ internal fun PanelView(page: PanelPage, tag: String, modifier: Modifier, measure
     val dark = LocalDark.current
     val colorTheme = LocalColorTheme.current
     val scale = PhoneTextSize.scale(LocalConfiguration.current.fontScale)
+    if (page.waiting) { Spacer(modifier); return }
     PanelPageView(
         page, page.generation, modifier.testTag(tag), measuresAgain,
         make = { context -> page.makeView(context, dark, colorTheme, scale).also { (it.parent as? ViewGroup)?.removeView(it) } },
@@ -240,7 +241,7 @@ private fun PanelStatusMark(model: PanelsModel, panel: PhonePanel) {
         // A menu is a window of its own, so it says again that its tags are its views' names.
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
             Column(
-                Modifier.width(320.dp).padding(PhoneTheme.space4).semantics { contentDescription = PhoneMessages.`panelMarkDetails`(panel.title) },
+                Modifier.width(320.dp).padding(PhoneTheme.space4).semantics { contentDescription = PhoneMessages.`panelMarkDetails`(panel.shownTitle) },
                 verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4),
             ) {
                 for (section in sections) {

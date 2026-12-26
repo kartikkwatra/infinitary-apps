@@ -6,6 +6,7 @@ import {
   type FseventsdReading,
   type MachineShare,
   type ProcessResources,
+  RESOURCE_MAX_AGE_MS,
   RESOURCE_MAX_SAMPLE_MS,
   RESOURCE_SAMPLE_MS,
   type ResourceMemory,
@@ -80,6 +81,8 @@ export class ResourceSampler {
   private lastProcesses: ProcessReading[] | null = null;
   private processWindow: ProcessWindow | undefined;
   private cpuWindow: CpuWindow | undefined;
+  /** The last memory reading's owners, and when its programs were listed. */
+  private owned: { owners: ReadonlyMap<number, string>; at: number } | undefined;
   private baseline:
     | {
         cpus: CpuInfo[];
@@ -183,6 +186,25 @@ export class ResourceSampler {
       return { processes, owners };
     });
     return { epoch: this.epoch, sequence, disk };
+  }
+
+  /**
+   * The open task each program belongs to, by its key, machines included as
+   * the memory reading counts them (`withMachines`). It answers from the last
+   * reading's owners and takes a reading only when none is recent: it is asked
+   * as memory runs out, when listing every program again may not finish in time.
+   */
+  async programTasks(): Promise<Map<number, string>> {
+    const recent = () => {
+      const at = (this.options.now ?? (() => performance.now()))();
+      return this.owned && at - this.owned.at <= RESOURCE_MAX_AGE_MS
+        ? this.owned.owners
+        : undefined;
+    };
+    if (!recent())
+      await this.read(undefined, this.daemonWatched ? undefined : { fseventsd: false });
+    const keys = new Map(this.diskTasks().map(({ taskId, key }) => [taskId, key ?? taskId]));
+    return new Map([...(recent() ?? [])].map(([pid, taskId]) => [pid, keys.get(taskId) ?? taskId]));
   }
 
   /**
@@ -355,6 +377,7 @@ export class ResourceSampler {
         firstProcesses && lastProcesses
           ? await this.withMachines(lastProcesses, diskAndProcessOwners, diskTasks, lastPass?.names)
           : undefined;
+      if (memoryOwners) this.owned = { owners: memoryOwners.owners, at };
       const sampled =
         firstProcesses && lastProcesses && memoryOwners
           ? processResources(firstProcesses, lastProcesses, memoryOwners.owners, processMs, firstAt)

@@ -886,6 +886,12 @@ jobs:
     needs: [resolve, notes, phone]
     if: ${{ !cancelled() && needs.resolve.result == 'success' && needs.notes.result == 'success' && needs.phone.result == 'success' }}
     name: ${{ format('{0} · Linux packages', needs.resolve.outputs.trigger) }}
+    # GitHub refuses the whole release at startup unless the call grants what
+    # each called job asks, mark-the-change-proved's included, though a release
+    # never runs that job.
+    permissions:
+      contents: read
+      statuses: write
     uses: ./.github/workflows/linux-packages.yml
     with:
       trigger: ${{ needs.resolve.outputs.trigger }}

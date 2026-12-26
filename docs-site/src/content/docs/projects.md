@@ -17,9 +17,9 @@ You can add a project in two ways.
   When your ask names work to do, the setup card leads with that work, folds the suggested settings into one line, and starts when you press **Start**.
   When there is no work to start yet, the card names the project and its settings, and nothing is added until you press **Add project**.
 - **Add it yourself.**
-  Open **Settings → Projects** and use the **Add project** row at the foot of the list.
+  Open **Settings → Projects** and press **Add project** at the foot of the list.
 
-The **Add project** row has four buttons:
+**Add project** opens a row of four buttons:
 
 1. **Folder on this computer** adds a folder you already have on the computer where your first mate lives.
    On a computer that controls your first mate, it names that computer, such as **Folder on Mac mini**, and takes the folder's path there.
@@ -86,7 +86,7 @@ This changes neither your sign-in nor past commits.
 ## Several repositories in one project
 
 A project starts with one repository and can hold more.
-Its page lists them under **Repositories**, with a tab for each.
+Its page has a tab for each, then **Whole project** for what they share.
 
 You can add a repository to a project in two ways.
 

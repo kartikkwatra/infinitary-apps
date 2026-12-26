@@ -1,8 +1,10 @@
 import type { Card } from "@shared/cards";
 import { ENDED_CLOSE_LABEL } from "@shared/endedCard";
-import { describe, expect, it } from "vitest";
+import { FIRST_CREWMATE_NOTE } from "@shared/firstCrewmateNote";
+import { describe, expect, it, vi } from "vitest";
 import { setup } from "../../../tests/helpers/cardServiceHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
+import { CardNotifier } from "../notifications";
 import type { TaskDelivery } from "../storage/taskRecords";
 import { seedTask } from "../tasks/seedTask";
 import type { CardService } from "./cardService";
@@ -427,5 +429,35 @@ describe("a card the captain's reply asks to see later", () => {
       putsOff: f.inTwoHours(),
     });
     expect(refused.text).toMatch(/^Nothing was written: puts_off goes only on your own card/);
+  });
+
+  // #656's plan quiets only the arrival of Infinitary's own notes: one the
+  // person asked to see again later is their request, so its return notifies.
+  it("#656 notifies when Infinitary's own note comes back at the moment the captain asked for", () => {
+    const f = fixture();
+    const show = vi.fn();
+    const notifier = new CardNotifier({ enabled: () => true, focused: () => false, show });
+    const observe = () => {
+      f.cards.flushBroadcast();
+      notifier.observe(f.pushes.at(-1) ?? []);
+    };
+    observe();
+    const id = f.cards.addRecordedFirstmateNote(FIRST_CREWMATE_NOTE, () => {});
+    observe();
+    const asked = f.cards.addMessage(id, "captain", "show me this tomorrow").id;
+    observe();
+    f.cards.threads.putOffFromFirstmate({
+      cardId: id,
+      text: "I will bring it back tomorrow.",
+      answersMessage: asked,
+      putsOff: { kind: "date", at: f.clock.t + 24 * HOUR },
+    });
+    observe();
+    expect(f.cards.putOffs.kept(id)).toBeDefined();
+    expect(show).not.toHaveBeenCalled();
+    f.clock.t += 24 * HOUR;
+    expect(f.cards.putOffs.raiseCard(id)).toBe(true);
+    observe();
+    expect(show.mock.calls.map(([notice]) => [notice.cardId, notice.kind])).toEqual([[id, "card"]]);
   });
 });

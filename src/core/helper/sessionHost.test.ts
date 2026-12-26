@@ -893,6 +893,34 @@ describe("a conversation held on a computer that runs work", () => {
     expect(roster.tasks.find((entry) => entry.task === TASK)?.open).not.toBe(true);
   });
 
+  // INF-17555: a saved attachment that cannot be removed "is tried again later". A home from before
+  // the answer named one takes any answer for a removal, so it hears the failure itself.
+  it("names a saved attachment that stays, and refuses the order of a home that would take it for removed", async () => {
+    const file = "0123456789abcdef-invoice-2214.pdf";
+    const order = async (homeChanges: readonly string[]) => {
+      const at = await placed({ homeChanges });
+      const { temp } = placedTaskFolders(join(at.dataDir, "tasks"), TASK);
+      // Stands in on every system for a file another program holds open: a folder with something in it is not removed.
+      mkdirSync(join(temp, "handover", file), { recursive: true });
+      writeFileSync(join(temp, "handover", file, "held"), "made-up bytes");
+      return at.order("inf:session:delete-outside", [
+        {
+          orderId: "outside:1",
+          task: TASK,
+          kinds: [{ label: "google-data", until: 1, note: "Deleted." }],
+          legacy: [],
+          files: [file],
+        },
+      ]);
+    };
+    expect(await order(["outside-files-stay"])).toEqual({
+      status: "unchanged",
+      files: [],
+      stays: [file],
+    });
+    await expect(order([])).rejects.toThrow(file);
+  });
+
   // Intent: INF-311's accepted whole-call deadline includes waiting for prior events.
   it.each(["inf:work:report", "inf:work:events"])(
     "ends the whole tool call after 24 days while waiting on %s (INF-312)",

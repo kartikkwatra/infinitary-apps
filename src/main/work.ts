@@ -24,6 +24,7 @@ import { askNotification } from "./host/askNotification";
 import { createAxiProcessSpawner } from "./host/axiProcess";
 import { diskDiscovery } from "./host/diskDiscovery";
 import { hostProbes } from "./host/hostProbes";
+import { keepServerUnpaused } from "./host/macPauseMark";
 import { nativeStandbyLock } from "./host/nativeSecrets";
 import { createSetAsideProcessSpawner } from "./host/setAsideProcess";
 import { createTaskBrowserHost } from "./host/taskBrowser";
@@ -228,6 +229,8 @@ export function runWorkMode(args: readonly string[], mainDir: string): void {
   // instead (`requestRunStop`, @core/helper/windowsTask), as `<app> run` is asked.
   if (hostPlatform() === "win32" && args[0] === "run")
     watchRunStop(place.dataDir, new Date(), () => stop());
+
+  if (args[0] === "run") keepServerUnpaused(app.whenReady());
 
   const isolated = !app.isPackaged && Boolean(settingFrom(process.env, "HELPER_DATA_DIR")?.trim());
   // A run a test isolated reads nobody's presence, as an isolated app does.

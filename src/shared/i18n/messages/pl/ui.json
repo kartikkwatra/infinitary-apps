@@ -154,6 +154,14 @@
   "uiTaskFactsPriority": "Priorytet",
   "uiTaskFactsProgress": "Postęp",
   "uiTaskFactsProject": "Projekt",
+  "uiTaskFactsPullChecksFailed": "kontrole niezaliczone",
+  "uiTaskFactsPullChecksMergedOutside": "kontrole: scalono poza aplikacją",
+  "uiTaskFactsPullChecksPassed": "kontrole zaliczone",
+  "uiTaskFactsPullChecksRunning": "kontrole trwają",
+  "uiTaskFactsPullChecksUnread": "kontroli jeszcze nie odczytano",
+  "uiTaskFactsPullCloses": "jego scalenie zamyka zadanie",
+  "uiTaskFactsPullMerged": "scalony",
+  "uiTaskFactsPullRequests": "Pull requesty",
   "uiTaskFactsReadDaysBefore": "odczyt {days} d wcześniej",
   "uiTaskFactsReadHoursBefore": "odczyt {hours} godz. wcześniej",
   "uiTaskFactsReadJustBefore": "odczyt tuż przedtem",
@@ -169,6 +177,14 @@
   "uiTaskPriorityNormal": "Zwykły",
   "uiTaskPriorityUrgent": "Pilny",
   "uiTaskResourceRun": "Uruchomienie",
+  "uiTaskResourceRunAhead": "przed nim: {ahead}",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "one": "{processors} procesor · zadeklarowano {memory} GB",
+    "few": "{processors} procesory · zadeklarowano {memory} GB",
+    "many": "{processors} procesorów · zadeklarowano {memory} GB",
+    "other": "{processors} procesora · zadeklarowano {memory} GB"
+  },
   "uiTaskResourceRunDisk": "czeka na miejsce na dysku · wolne: {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -179,6 +195,7 @@
   },
   "uiTaskResourceRunHigh": "wysoki priorytet",
   "uiTaskResourceRunLow": "niski priorytet",
+  "uiTaskResourceRunPressure": "obciążenie pamięci",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "one": "Program zakończył się na komputerze {computer} · pozostał {processes} proces",
@@ -186,7 +203,18 @@
     "many": "Program zakończył się na komputerze {computer} · pozostało {processes} procesów",
     "other": "Program zakończył się na komputerze {computer} · pozostało {processes} procesu"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "one": "Program zakończył się na tym komputerze · pozostał {processes} proces",
+    "few": "Program zakończył się na tym komputerze · pozostały {processes} procesy",
+    "many": "Program zakończył się na tym komputerze · pozostało {processes} procesów",
+    "other": "Program zakończył się na tym komputerze · pozostało {processes} procesu"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "brak odczytów",
+  "uiTaskResourceRunRunning": "Działa na komputerze {computer}",
+  "uiTaskResourceRunRunningHere": "Działa na tym komputerze",
   "uiTaskResourceRunUnavailable": "Stan uruchomienia niedostępny na komputerze {computer}",
+  "uiTaskResourceRunUnavailableHere": "Stan uruchomienia niedostępny na tym komputerze",
   "uiTaskResourceRunUrgent": "pilne",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
@@ -196,7 +224,28 @@
     "other": "czekało {minutes} minuty"
   },
   "uiTaskResourceRunWaitedUnderMinute": "czekało niecałą minutę",
+  "uiTaskResourceRunWaiting": "Czeka w kolejce na uruchomienie na komputerze {computer}",
+  "uiTaskResourceRunWaitingHere": "Czeka w kolejce na uruchomienie na tym komputerze",
   "uiTaskResourceUse": "Użycie",
+  "uiTaskResourceUseEmpty": "Brak uruchomionych procesów tego zadania",
+  "uiTaskResourceUseGigabytes": "{memory} GB w pamięci",
+  "uiTaskResourceUseMegabytes": "{memory} MB w pamięci",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "one": "{processes} proces",
+    "few": "{processes} procesy",
+    "many": "{processes} procesów",
+    "other": "{processes} procesu"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "one": "{used} procesor",
+    "few": "{used} procesory",
+    "many": "{used} procesorów",
+    "other": "{used} procesora"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "Użycie procesora niedostępne",
+  "uiTaskResourceUseUnavailable": "Użycie niedostępne",
   "uiVoiceAbandon": "Porzuć",
   "uiVoiceAccept": "Zaakceptuj",
   "uiVoiceHint": "pisz albo naciśnij lub przytrzymaj prawy ⌥, żeby mówić",

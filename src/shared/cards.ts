@@ -47,9 +47,25 @@ export {
   splitSettleFacts,
 } from "./settleFacts.ts";
 
-/** Eligibility uses the shown version, never the pending durable head. */
+/**
+ * Whether a card asks the captain something now, so its task lists under
+ * Waiting on you: a card with choices whose author owes no reply and whose
+ * Merge the host does not hold behind its change (`mergeHeldOn`). Eligibility
+ * uses the shown version, never the pending durable head.
+ */
 export function isReadyDecision(card: Card): boolean {
-  return !card.awaiting && card.actions.length > 0;
+  return !card.awaiting && card.actions.length > 0 && !mergeHeldOn(card);
+}
+
+/**
+ * Whether the host holds a merge card's Merge behind its change
+ * (`MERGE_HELD_MARK`, INF-4031): a newer version, a conflict or unpushed
+ * commits. Its crewmate's next card brings the Merge back, so until then
+ * the card waits on the crew and asks the captain nothing, though Discard
+ * stays. Only the host writes the mark (`withoutHeldMark`).
+ */
+export function mergeHeldOn(card: { body?: string }): boolean {
+  return card.body?.includes(MERGE_HELD_MARK) === true;
 }
 
 /**
@@ -745,6 +761,17 @@ export const cardSchema = z.strictObject({
    * it by an earlier version loses it on restore (`withHostAnswerer`).
    */
   replies: z.literal(false).optional(),
+  /**
+   * True on a note Infinitary wrote from its own copy rather than about the
+   * person's work (`cards.app_note`): the startup note and the first
+   * crewmate's note, which `CardService.addRecordedFirstmateNote` alone
+   * marks. Its arrival makes no notification on any surface, though an answer
+   * to a reply under it does (`CardNotifier`, #656). A note put off until
+   * later comes back without the mark, so its return notifies
+   * (`CardService.putOffs`).
+   * No emitted card can carry it, since `buildEmittedCard` names its fields.
+   */
+  appNote: z.literal(true).optional(),
   /**
    * Who answers a reply under a card whose author cannot (`cards.answered_by`,
    * read through `cardAnswerer`): "crewmate" on the app's own card for a

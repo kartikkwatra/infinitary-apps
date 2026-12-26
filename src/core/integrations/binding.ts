@@ -242,6 +242,8 @@ export type IntegrationConnection = {
   door?: IntegrationDoorView;
   /** It signs in in the person's browser, and can be signed in again (`IntegrationView.signIn`). */
   signIn?: true;
+  /** It asked for a sign-in it has never had (`IntegrationView.firstSignIn`). */
+  firstSignIn?: true;
   /** What holds it unstarted, for Settings (`IntegrationView.held`). */
   held?: IntegrationView["held"];
   /** The administrator's `allowedMcpServers` does not allow it, so it never starts (`IntegrationView.blocked`). */

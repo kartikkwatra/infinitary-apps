@@ -33,6 +33,7 @@ export const PLACEMENT_FIELDS = [
   "computer_move",
   "line_kept",
   "hours_watch",
+  "wait_move",
   "line_places",
   "model_switch",
   "effort_switch",

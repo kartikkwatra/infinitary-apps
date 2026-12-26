@@ -116,6 +116,12 @@ export type ComputerAnswer = {
   direction?: string;
   /** What the directions said of each computer, for its Devices row. */
   directed?: { computerId: string | null; says: DirectedSays }[];
+  /**
+   * Every answer the pick rests on was given: none unsure, missing or failed.
+   * A start reads such an answer as the usual rules'; work already running is
+   * moved only on a sure one.
+   */
+  sure?: true;
 };
 
 /**
@@ -749,13 +755,15 @@ export async function askComputerChoice(
     signal,
   );
   const pick = ask.read(answers);
-  if (version !== SIGNALS_VERSION) return { ...none, pick };
+  const sure = answersSure(input.computers, version, answers) ? { sure: true as const } : {};
+  if (version !== SIGNALS_VERSION) return { ...none, pick, ...sure };
   const direction = readBecause(answers, directionsThatFit(input.directions).kept);
   const answer: ComputerAnswer = {
     pick: undefined,
     depends: readDepends(answers),
     ...(direction ? { direction } : {}),
     directed: readDirected(input.computers, answers),
+    ...sure,
   };
   if (!pick) return answer;
   // Answers are keyed by each computer's short name, which depends on the
@@ -781,6 +789,23 @@ export async function askComputerChoice(
       },
     },
   };
+}
+
+/** Whether every answer a pick rests on was given (`ComputerAnswer.sure`). */
+function answersSure(
+  computers: readonly ComputerChoiceComputer[],
+  version: QuestionVersion,
+  answers: Record<string, DecisionAnswer | undefined>,
+): boolean {
+  const given = (id: string) => answers[id]?.outcome === "answered";
+  if (version === SIGNALS_VERSION)
+    return shortNames(computers).every((name) => given(`can${name}`) && given(`dir${name}`));
+  if (!given("computer")) return false;
+  const at = computerChoiceOptions(computers).findIndex(
+    (each) => each.id === answers.computer?.value,
+  );
+  const named = computers[at];
+  return named === undefined || named.status === "room" || given("ifNotNow");
 }
 
 /**

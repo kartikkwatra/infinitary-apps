@@ -98,7 +98,7 @@ Sobald ein Computer beigetreten ist, zeigt Infinitary dort deinen ersten Offizie
 Oben im Fenster steht der Name dieses Computers hinter einem Punkt; bleib mit dem Zeiger auf dem Punkt, oder erreiche ihn mit Tab, um zu lesen, dass dieser Computer gesteuert wird.
 Deine Karten, Aufgaben und Unterhaltung bleiben auf dem Computer, auf dem dein erster Offizier lebt.
 
-Jeder Computer behält sein eigenes Erscheinungsbild, seine eigene Tastatur und seine eigenen Panels.
+Jeder Computer behält seine Einstellungen für Erscheinungsbild, Tastatur und Panels sowie seine Diktattaste, seinen Diktatschalter und sein eigenes Sprachmodell.
 Deine eigenen Designs und Musikstile sind die Ausnahme: Jeder Computer zeigt dieselben, gespeichert auf dem Computer, auf dem dein erster Offizier lebt, und jeder Computer wählt weiterhin selbst, welches Design er trägt und welchen Stil er spielt.
 Wenn du deinen ersten Offizier von einem Computer aus bittest, eine dieser Einstellungen zu ändern, liest und ändert er sie auf diesem Computer, sofern du keinen anderen nennst.
 Die anderen Bereiche der Einstellungen werden auf dem Computer gelesen und geändert, auf dem dein erster Offizier lebt.
@@ -151,6 +151,17 @@ In jedem Fenster, das deinen ersten Offizier steuert, hat ein Computer, der Arbe
 
 Kein Schalter wartet auf einen anderen.
 Auf dem Computer, der deinen ersten Offizier ausführt, fragt das Ausschalten von **Führt deinen ersten Offizier aus**, **Kann deinen ersten Offizier ausführen** oder **Kann deinen ersten Offizier steuern** zuerst, auf welchen Computer dein erster Offizier umzieht.
+
+### Die Zeiten, zu denen ein Computer Arbeit übernimmt {#the-hours-a-computer-takes-work}
+
+Unter **Kann Arbeit übernehmen** sagt jeder Computer, der Arbeit ausführt, auch der, auf dem dein erster Offizier lebt, wann er Arbeit übernimmt, die die App ihm von sich aus schickt: jederzeit oder nur zu den Zeiten, die du ihm gegeben hast.
+**Zeiten ändern** öffnet sie an Ort und Stelle: Wähl die Tage, für jeden Zeitraum eine Uhrzeit bei **Von** und bei **Bis**, und drück **Zeiten speichern**; ein Ende vor dem Beginn reicht über Mitternacht hinaus.
+**Jederzeit** löscht sie.
+Du kannst deinem ersten Offizier auch in deinen eigenen Worten sagen, wann ein Computer Arbeit übernehmen soll, und er legt dieselben Zeiten nach deinen Worten fest.
+
+Außerhalb seiner Zeiten schickt die App diesem Computer keine neue Aufgabe: Sie wählt einen anderen Computer, oder die Aufgabe wartet und sagt, wann die Zeiten des ersten Computers beginnen.
+Arbeit, die schon dort ist, wenn seine Zeiten enden, zieht am Ende ihres Durchgangs auf einen anderen Computer um oder pausiert, bis die Zeiten wieder beginnen.
+Eine Aufgabe, die du einem Computer namentlich schickst oder mit **Jetzt starten** startest, läuft weiterhin jederzeit los und läuft dort weiter, bis sie fertig ist.
 
 ### Einen Computer hinzufügen, der nur Arbeit übernimmt {#add-a-computer-that-only-takes-work}
 
@@ -226,6 +237,10 @@ Wenn du ihn ausschaltest, während Läufe warten, wirst du zuerst gefragt und er
 Läufe, die schon laufen, laufen in beiden Fällen weiter.
 Nach dem Update, das ihn eingeführt hat, blieb er auf jedem Computer an, dessen Crew Läufe wartend oder laufend hatte; die anderen beginnen mit ausgeschaltetem Planer.
 
+Kann ein anderer Computer diese Arbeit jetzt übernehmen, wartet sie nicht stundenlang.
+Wenn ein Lauf 30 Minuten gewartet hat, verschiebt die App seine Aufgabe auf einen Computer, der Arbeit übernimmt, innerhalb seiner Zeiten ist, keinen aufwendigen Lauf ausführt und Platz dafür hat, außer du hast den Computer der Aufgabe gewählt oder behalten oder deine Vorgaben sagen etwas anderes.
+Sie zieht am Ende ihres Zugs um, ihr Lauf behält seinen Platz in der Warteschlange, und unter **Aktivität** der Aufgabe steht, wie lange er gewartet hat und wohin sie umgezogen ist.
+
 ## Speicherplatz auf einem Computer, der Aufgaben ausführt {#disk-space-on-a-computer-that-runs-work}
 
 Die Aktivität warnt einmal, wenn ein Datenträger voraussichtlich innerhalb von zwei Stunden voll ist oder weniger als 20 GiB frei hat, auch wenn die Crew gerade nicht arbeitet.
@@ -240,15 +255,15 @@ Das Crewmitglied kann das Programm beenden oder fortsetzen. Infinitary setzt es 
 ## Eine Aufgabe auf einen anderen Computer verschieben {#move-a-task-to-another-computer}
 
 Eine gestartete Aufgabe kann auf einen anderen Computer wechseln, der Arbeit ausführt.
-Öffne ihr Protokoll und drück **Auf einen Computer verschieben**, dann wähl, wohin sie geht.
+Öffne ihr Protokoll und drück **Auf Computer verschieben**, dann wähl, wohin sie geht.
 Sie behält ihr Kürzel, ihren Branch, ihre Dateien und ihr Protokoll.
-Die Aufgabe zieht um, sobald ihr Crewmitglied beendet hat, was es gerade tut; bis dahin kannst du **Verschieben abbrechen** drücken.
+Die Aufgabe zieht um, sobald ihr Crewmitglied beendet hat, was es gerade tut; bis dahin kannst du **Umzug abbrechen** drücken.
 
-Ist der Computer, auf dem eine Aufgabe läuft, ausgeschaltet oder außer Reichweite, funktioniert **Auf einen Computer verschieben** trotzdem.
+Ist der Computer, auf dem eine Aufgabe läuft, ausgeschaltet oder außer Reichweite, funktioniert **Auf Computer verschieben** trotzdem.
 Die Aufgabe macht dann mit dem neuesten Commit weiter, den der Computer, auf dem dein erster Offizier lebt, von dort zurückgeholt hat.
 Bevor du sie verschiebst, nennt eine Zeile unter den Computern diesen Commit, sagt, wie lange es her ist, dass er geholt wurde, und zählt auf, was auf dem anderen Computer zurückbleibt: Commits nach diesem, nicht committete Änderungen, Dateien, die git nicht verfolgt, und die Dateien in den Aufgabenordnern dort.
 Drück **Ohne das verschieben**, um mit derselben Aufgabe, ihren Karten und ihrem Branch auf dem Computer weiterzumachen, den du auswählst, in einer neuen Unterhaltung, die erfährt, was fehlen kann.
-Ein Verschieben, das auf sein Crewmitglied wartete, als jener Computer außer Reichweite geriet, bietet **Ohne das verschieben** neben **Verschieben abbrechen** an, und ebenso eines, dessen Computer verbunden bleibt, aber seit 15 Minuten nichts beantwortet.
+Ein Umzug, der auf das Crewmitglied der Aufgabe wartete, als jener Computer außer Reichweite geriet, bietet **Ohne das verschieben** neben **Umzug abbrechen** an, und ebenso einer, dessen Computer verbunden bleibt, aber seit 15 Minuten nichts beantwortet.
 Ist der andere Computer wieder da, hört er auf, an der Aufgabe zu arbeiten, und sichert seine nicht zusammengeführte Arbeit auf dem Computer, auf dem dein erster Offizier lebt.
 
 ## Dateien auf einem anderen Computer {#files-on-another-computer}

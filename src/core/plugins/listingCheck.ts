@@ -24,7 +24,7 @@ export type ListingSource =
 export type ListingRefusal = { why: string; file?: string; fix?: string };
 
 export type ListingVerdict =
-  | { pass: true; kind: "panel" | "runbook"; id: string }
+  | { pass: true; kind: "panel" | "runbook"; id: string; version: string }
   | { pass: false; refusals: ListingRefusal[] };
 
 export async function checkListing(
@@ -68,7 +68,8 @@ async function judge(
   const kind = files.some((file) => file.path === "runbook.json") ? "runbook" : "panel";
   refusals.push(...scanForListing(files, kind).map((found) => said(found, fetched.dir)));
   if (refusals.length > 0 || "refusal" in verdict) return { pass: false, refusals };
-  return { pass: true, kind: verdict.kind, id: verdict.id };
+  const { version } = verdict.kind === "panel" ? verdict.checked.manifest : verdict.manifest;
+  return { pass: true, kind: verdict.kind, id: verdict.id, version };
 }
 
 function fetchOf(source: ListingSource) {
@@ -81,6 +82,7 @@ function fetchOf(source: ListingSource) {
   return {
     source: "git" as const,
     spec: `${repository}#${commit}`,
+    asCommitted: true,
     ...(folder === undefined ? {} : { folder }),
   };
 }
@@ -90,7 +92,8 @@ function said({ refusal, plain, file, fix }: TreeRefusal, dir: string): ListingR
   return { why: (plain ?? refusal).replaceAll(`${dir}${sep}`, ""), file, fix };
 }
 
-async function treeFiles(dir: string) {
+/** Every file under `dir`, by its path in it, in order. */
+export async function treeFiles(dir: string) {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true });
   const paths = entries
     .filter((entry) => entry.isFile())

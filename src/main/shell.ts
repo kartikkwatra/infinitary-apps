@@ -2,14 +2,26 @@ import type { BrowserViewer } from "@core/browser/browserViews";
 import { dialHome } from "@core/devices/dial";
 import { FirstMates, OWN, PRIMARY, runsWorkFor } from "@core/devices/firstMates";
 import { reachShown } from "@core/devices/reachAnother";
+import {
+  dictationHandlers,
+  dispatchDictation,
+  isDictationChannel,
+} from "@core/dispatcher/dictationHandlers";
 import { homeDialOptions } from "@core/helper/route";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
 import type { Core } from "@core/index";
+import { ComputerDictation } from "@core/storage/computerDictation";
 import { COMPUTER, HERE } from "@shared/deviceNames";
 import type { JoinOutcome, TakeOverOffer, ThisMac } from "@shared/devices";
+import { DEFAULT_DICTATION } from "@shared/dictation";
 import type { FirstMateReach, FirstMatesView, ShowFirstMateAnswer } from "@shared/firstMates";
-import type { CoreInvokeChannel, InvokeResponse, PushChannel } from "@shared/ipc";
+import {
+  type CoreInvokeChannel,
+  type InvokeResponse,
+  type PushChannel,
+  parseInvokeRequest,
+} from "@shared/ipc";
 import type { JoinAtAnswer, JoinAtOptions } from "@shared/joinByAddress";
 import { REMOTE_ACCESS_DISABLED, remoteRefusal } from "@shared/managedPolicy";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
@@ -236,14 +248,14 @@ export class Shell {
     if (!list.own) {
       const joined = this.options.joined.read();
       if (joined) this.workGrant.follow(joined);
-      this.becomeView(list.shown);
+      await this.becomeView(list.shown);
       this.openLinks();
       return;
     }
     const fromWork = this.options.headless ? null : this.workGrant.open();
     if (fromWork) {
       this.workGrant.follow(fromWork);
-      this.becomeView(PRIMARY);
+      await this.becomeView(PRIMARY);
       this.openLinks();
       return;
     }
@@ -466,8 +478,22 @@ export class Shell {
   ): Promise<InvokeResponse<C>> {
     const mode = this.mode;
     if (!mode) throw new Error("Infinitary is still starting.");
-    // Another first mate shown: its requests go over its link, but for this
-    // computer's one look and the own list it shows, which its own first mate keeps.
+    // Dictation never follows the shown link. A local core, even one beside a
+    // command, already serves this computer's choice, model and progress.
+    const speech = isDictationChannel(channel);
+    if (speech && mode.kind === "view") {
+      const host = this.options.speech;
+      return dispatchDictation(
+        dictationHandlers(
+          mode.dictation,
+          host?.voice,
+          host ?? { packaged: true },
+          this.options.broadcast,
+        ),
+        channel,
+        rawArgs,
+      ) as Promise<InvokeResponse<C>>;
+    }
     const shown = mode.kind === "view" ? null : mode.shown;
     // A panel reads the look as the window draws it, and asks the shown one only the rest.
     if (shown && channel === "inf:settings:current")
@@ -476,7 +502,8 @@ export class Shell {
         (rest) => shown.view.dispatch("inf:settings:current", [rest], viewer),
         (look) => this.dispatch(look, [], viewer),
       )) as InvokeResponse<C>;
-    if (shown && !WINDOW_LOOK.has(channel)) return shown.view.dispatch(channel, rawArgs, viewer);
+    if (shown && !speech && !WINDOW_LOOK.has(channel))
+      return shown.view.dispatch(channel, rawArgs, viewer);
     if (shown && channel === "inf:shell:preferences")
       return this.preferences.get() as InvokeResponse<C>;
     if (mode.kind === "home")
@@ -573,7 +600,7 @@ export class Shell {
       await this.switchTo(async () => {
         this.dropLink(id);
         if (next === OWN) await this.tailscale.stopView().then(() => this.home.becomeHomeAgain());
-        else this.becomeView(next);
+        else await this.becomeView(next);
       });
       return;
     }
@@ -626,7 +653,7 @@ export class Shell {
       return this.switchTo(async () => {
         await new Promise<void>((resolve) => setImmediate(resolve));
         const before = mode.view;
-        this.becomeView(id);
+        await this.becomeView(id);
         this.toBackground(before);
       });
     return Promise.resolve();
@@ -832,12 +859,12 @@ export class Shell {
     return mode.view.takeOver();
   }
 
-  /** Whether the window may hear the microphone: voice stays on the Mac where Firstmate lives. */
+  /** Only this computer's switch can grant microphone access for dictation. */
   dictationEnabled(): boolean {
-    if (this.showsAnother()) return false;
-    if (this.mode?.kind === "beside") return this.mode.beside.dictationEnabled();
-    const core = this.core();
-    return core ? core.services.settings.getDictation().enabled : false;
+    const mode = this.mode;
+    if (!mode) return false;
+    if (mode.kind === "beside") return mode.beside.dictationEnabled();
+    return (mode.kind === "view" ? mode.dictation : mode.core.services.dictation).choice.enabled;
   }
 
   /**
@@ -1144,6 +1171,16 @@ export class Shell {
         if (primary) void this.checkWork();
       },
       ...(this.options.keyReminders ? { keyReminders: this.options.keyReminders } : {}),
+      dictation: async (channel, args) => {
+        if (channel !== "inf:voice:ensure-model") return this.dispatch(channel, args);
+        // The weight download can outlast the window answer wait. Acknowledge
+        // its start; only a status read can confirm readiness.
+        const request = parseInvokeRequest(channel, args);
+        void this.dispatch(channel, request).catch((error: unknown) =>
+          console.warn(`[voice] Download requested by the first mate failed: ${String(error)}`),
+        );
+        return { ok: true };
+      },
       nobodyHere: () => !this.inFront && this.unsent.size === 0,
       wordsLeft: () => this.unsent.size > 0,
       phoneActed: () => this.attendance?.phoneActed(),
@@ -1164,7 +1201,18 @@ export class Shell {
   }
 
   /** The window as a view of one kept first mate, on a computer with no first mate of its own. */
-  private becomeView(id: string = PRIMARY, carriedOn?: { at: number; from: ViewBackend }): void {
+  private async becomeView(
+    id: string = PRIMARY,
+    carriedOn?: { at: number; from: ViewBackend },
+  ): Promise<void> {
+    const speech = this.options.speech;
+    const dictation =
+      this.mode?.kind === "view"
+        ? this.mode.dictation
+        : await ComputerDictation.open(
+            speech?.userData ?? this.options.joined.folder(),
+            speech?.key ?? DEFAULT_DICTATION.key,
+          );
     if (this.remoteOff()) {
       void this.home.becomeHomeAgain().catch((error: unknown) => console.warn(String(error)));
       return;
@@ -1174,7 +1222,7 @@ export class Shell {
       view = this.makeView(id, { carriedOn });
       this.links.set(id, view);
     } else view = this.linkFor(id);
-    this.mode = { kind: "view", id, view };
+    this.mode = { kind: "view", id, view, dictation };
     this.tailscale.startView(this.options.broadcast);
     this.workChecks = {
       view: id === PRIMARY ? view : null,
@@ -1284,7 +1332,7 @@ export class Shell {
       // and catch up at the new connection's welcome, which also asks their
       // watches of tasks' browsers again.
       await this.switchTo(async () => {
-        this.becomeView(PRIMARY, { at, from: mode.view });
+        await this.becomeView(PRIMARY, { at, from: mode.view });
         mode.view.dispose();
       }, true);
       return;
@@ -1308,7 +1356,7 @@ export class Shell {
         .catch((error: unknown) =>
           console.warn(`[shell] the first mate here did not stop cleanly: ${String(error)}`),
         );
-      this.becomeView();
+      await this.becomeView();
       this.openLinks();
     });
   }

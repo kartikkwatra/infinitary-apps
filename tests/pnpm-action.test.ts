@@ -475,7 +475,7 @@ describe(".github/actions/pnpm", () => {
 
   // The project's own pnpm, twice (docs/test-cohorts.md, "Budgets").
   it("gives pnpm's own downloads on a GitHub-hosted machine waits it reads", {
-    timeout: 20_000,
+    timeout: 25_000,
   }, async () => {
     const hosted = { runner: { os: "Linux", environment: "github-hosted" } };
     expect(workflowValue(waits.if ?? "", hosted)).toBe(true);

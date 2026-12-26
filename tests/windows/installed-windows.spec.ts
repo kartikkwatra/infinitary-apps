@@ -1063,7 +1063,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       keep("work-task-after-crash.json", JSON.stringify(runTask(label), null, 2));
 
       // The home removes it: the run forgets the grant and takes its task away.
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1135,7 +1135,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
           cannot: "windows-hello",
         });
 
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1245,7 +1245,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       await expect.poll(() => home.reached, { timeout: 120_000 }).toContain(device?.id);
       if (evidence) screenshot(join(evidence, "address-joined.png"));
 
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1474,6 +1474,11 @@ async function standInHome(
     reached,
     enrolls,
     connection,
+    // Losing its last computer, a home with no local door gives the goodbye 2 seconds and stops
+    // listening. One blocking Task Scheduler reading here, in the home's own process, took 2.6
+    // (batch run 51742255954), and the PC's run never heard. A farewell keeps the home
+    // listening, so a run that missed the goodbye hears it as it dials again.
+    remove: (deviceId: string) => pairing.remove(deviceId, { farewell: true }),
     close: async () => {
       await connection.close();
       pairing.dispose();

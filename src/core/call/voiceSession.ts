@@ -568,6 +568,8 @@ export async function openRealtimeVoice(input: {
    * sends pieces, which join here, and Grok sends the whole each time.
    */
   const writing = new Map<string, string>();
+  /** Turns the provider took whose words it has not finished. */
+  const unwritten = new Set<string>();
   const send = (message: unknown) => {
     if (!closed && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
   };
@@ -643,6 +645,7 @@ export async function openRealtimeVoice(input: {
         }
         const sofar = item === undefined ? undefined : writing.get(item);
         const wrote = item !== undefined && writing.delete(item);
+        const taken = item !== undefined && unwritten.delete(item);
         // A failed transcription keeps the words written out before it.
         const text =
           message.type === "conversation.item.input_audio_transcription.failed"
@@ -650,14 +653,17 @@ export async function openRealtimeVoice(input: {
             : typeof message.transcript === "string"
               ? message.transcript
               : "";
-        // A turn whose words were shown as they came but came to nothing still
-        // ends, so none of them stay waiting to settle.
-        if (text || wrote) input.events.heard(text, item);
+        // A turn that was taken, or whose words were shown as they came, still
+        // ends when it came to nothing, so nothing of it stays waiting to settle.
+        if (text || wrote || taken) input.events.heard(text, item);
         break;
       }
-      case "input_audio_buffer.committed":
-        input.events.taken?.(itemOf(message));
+      case "input_audio_buffer.committed": {
+        const item = itemOf(message);
+        if (item) unwritten.add(item);
+        input.events.taken?.(item);
         break;
+      }
       case "input_audio_buffer.speech_started":
         // The provider cuts its own response; what the window still plays is cut here.
         if (responding || Date.now() - lastAudio < 15_000) input.events.cut();

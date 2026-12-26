@@ -46,7 +46,6 @@ Infinitary لـ Windows إصدار تجريبي.
 ## على iPhone وiPad {#on-iphone-and-ipad}
 
 احصل على Infinitary لـ iPhone وiPad من [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-لتجربة الإصدارات الجديدة مبكرًا، [راسل help@getinfinitary.com للانضمام إلى TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 انظر [iPhone وiPad](/ar/iphone-and-ipad/) لتعرف كيف تنضم إلى حاسوبك.
 
 ## ما تحتاج إليه {#what-you-need}

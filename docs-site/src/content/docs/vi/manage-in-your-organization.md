@@ -385,6 +385,10 @@ Khi có nhiều nơi cùng đặt một khóa, giá trị nghiêm ngặt nhất 
 Một nơi đặt khóa thành `false` không bao giờ bật lại những gì nơi khác đã tắt, nên cách duy nhất để gỡ một cài đặt là xóa nó khỏi mọi nơi đặt nó.
 Với `allowedApprovalModes`, một chế độ chỉ còn được phép khi mọi nơi đặt khóa này đều liệt kê nó, `autoReview` kết hợp quy tắc của mọi nơi, và `hooks` kết hợp hook của mọi nơi.
 
+Trên máy Mac, ngoại lệ duy nhất là một khóa được cả hồ sơ cho toàn máy tính lẫn hồ sơ cho một tài khoản cùng đặt.
+macOS chỉ giữ giá trị của máy tính cho tài khoản đó, kể cả khi nó lỏng hơn, và không kết hợp danh sách nào, nên Infinitary không bao giờ thấy giá trị của tài khoản.
+Hãy đặt giá trị nghiêm ngặt hơn trong hồ sơ của máy tính; một khóa chỉ hồ sơ của tài khoản đặt vẫn áp dụng cho tài khoản đó.
+
 Một nơi có chứa chính sách nhưng không đọc được trọn vẹn, chẳng hạn một tệp không phải JSON hợp lệ hay một giá trị sai kiểu, được tính là tắt mọi phần và chỉ cho phép **Hỏi trước**.
 Cài đặt nêu tên nơi đó, để bạn thấy cần sửa ở đâu.
 
@@ -451,8 +455,11 @@ Khi một hồ sơ hoặc khóa registry đã đọc được một lần không
 - Khi quyền truy cập từ xa bị tắt, Cài đặt → **Thiết bị** cho biết tổ chức của bạn đã tắt nó, và không có cách nào để ghép nối.
   Các thiết bị đã ghép nối vẫn được liệt kê, và kết nối lại khi chính sách được gỡ, không cần ghép nối lại.
   iPhone hoặc iPad của người dùng hiển thị máy tính được quản lý là ngoài tầm với.
+  Lần mở đầu tiên chỉ đưa ra **Máy tính này** làm nơi thuyền phó hoạt động, với dòng của tổ chức bạn bên dưới (xem [Lần mở đầu tiên](/vi/first-launch/#on-a-computer-your-organization-manages)).
 - Khi chỉ một số loại kết nối từ xa được cho phép, Cài đặt → **Thiết bị** nêu tên các loại mà tổ chức của bạn cho phép và chỉ cho thêm những loại đó.
   Công tắc **Có thể điều khiển thuyền phó của bạn** hoặc **Có thể nhận công việc** của máy tính đã ghép nối hiển thị là tắt khi loại của nó bị bỏ ra ngoài, với lý do là tổ chức của bạn.
+  Lần mở đầu tiên chỉ đưa ra những lựa chọn mà các loại đó cho phép: **Máy tính này** luôn có, còn **Máy tính khác** và **Máy đang chạy sẵn** chỉ có khi `computer-windows` được cho phép.
+  Dòng nói về việc chuyển thuyền phó sau này chỉ hiện khi `work-computers` được cho phép.
 - Khi Chẩn đoán bị tắt, hàng của nó trong Cài đặt → **Chung** hiển thị **Tắt**, cùng nơi đặt nó, thay cho công tắc.
 - Khi báo cáo mức sử dụng bị tắt, hàng của nó trong Cài đặt → **Trí tuệ** cũng hiển thị **Tắt** như vậy, và chỉ còn **Gỡ bỏ** cho kết nối đã lưu.
 - Khi bắt buộc phải có sự đồng ý, hàng của nó nêu quy tắc, và mỗi sự đồng ý còn hiệu lực được liệt kê với **Kết thúc mọi sự đồng ý** bên cạnh.

@@ -51,6 +51,11 @@ export type AskEndingHost = {
    * reply it is waiting on.
    */
   pendingReply?: (cardId: string) => number | undefined;
+  /**
+   * Whether a command the first mate ran for the message still runs outside
+   * its turn, or its answer waits unread on the lane. Absent, none does.
+   */
+  commandOpen?: (askId: string) => boolean;
 };
 
 /** One message's thread: the message and the work it caused. */
@@ -68,6 +73,8 @@ export type AskThread = {
   tied?: ReadonlySet<string>;
   /** The response requests the first mate asked for the message, by task. */
   requests?: readonly { taskId: string; requestId: string }[];
+  /** The cards whose choice filed work of the thread (`askCoverage`'s `anchors`). */
+  anchors?: ReadonlySet<string>;
 };
 
 /**
@@ -139,6 +146,7 @@ export function askEndingOf(
   requestOpen?: (requestId: string) => "pending" | "unread" | undefined,
   answeredOn?: (requestId: string) => string | undefined,
   pendingReply?: (cardId: string) => number | undefined,
+  commandOpen?: (askId: string) => boolean,
 ): AskEnding {
   return new AskEnding({
     tasks,
@@ -149,6 +157,7 @@ export function askEndingOf(
     ...(requestOpen ? { requestOpen } : {}),
     ...(answeredOn ? { answeredOn } : {}),
     ...(pendingReply ? { pendingReply } : {}),
+    ...(commandOpen ? { commandOpen } : {}),
   });
 }
 
@@ -161,8 +170,7 @@ export class AskEnding {
   }
 
   private withCoverage(ask: AskRecord): AskThread {
-    const { work, acted, joined, tied, requests } = this.host.tasks.capture.askCoverage([ask.id]);
-    return { ask, work, acted, joined, tied, requests };
+    return { ask, ...this.host.tasks.capture.askCoverage([ask.id]) };
   }
 
   /**
@@ -180,6 +188,23 @@ export class AskEnding {
     return this.host.tasks.readProjection(() => {
       this.host.tasks.capture.readThreadsAhead(asks.map((ask) => ask.id));
       return asks.map((ask) => this.withCoverage(ask));
+    });
+  }
+
+  /**
+   * Each message's own work (`ownWork`), read in one projection with one
+   * read-ahead for them all: Your asks reads the followed messages' a slice
+   * at a time, as the open work list reads each open one's.
+   */
+  ownWorkOf(askIds: readonly string[]): Map<string, TaskCoverageFields[]> {
+    return this.host.tasks.readProjection(() => {
+      const own = new Map<string, TaskCoverageFields[]>();
+      this.host.tasks.capture.readThreadsAhead(askIds);
+      for (const id of askIds) {
+        const ask = this.host.tasks.capture.getAsk(id);
+        if (ask) own.set(id, this.ownWork(this.withCoverage(ask)));
+      }
+      return own;
     });
   }
 
@@ -253,9 +278,10 @@ export class AskEnding {
    * work, or one the first mate showed for its message.
    */
   candidate(thread: AskThread, card: Card): boolean {
-    return (
-      this.about(thread, card) && (this.shownFor(thread.ask).has(card.id) || answersByShape(card))
-    );
+    if (this.shownFor(thread.ask).has(card.id)) return true;
+    // The shape is read off the card; the task of a card that names none is a
+    // lookup, so few cards of the whole stack may reach it.
+    return answersByShape(card) && this.ofWork(thread, card);
   }
 
   /**
@@ -264,7 +290,10 @@ export class AskEnding {
    * task, so it is never about a thread that does not reach that task.
    */
   private about(thread: AskThread, card: Card): boolean {
-    if (this.shownFor(thread.ask).has(card.id)) return true;
+    return this.shownFor(thread.ask).has(card.id) || this.ofWork(thread, card);
+  }
+
+  private ofWork(thread: AskThread, card: Card): boolean {
     const taskId = this.cardTask(card);
     return taskId !== undefined && thread.work.some((task) => task.id === taskId);
   }
@@ -375,7 +404,7 @@ export class AskEnding {
     const { ask } = thread;
     if (ask.answeredAt !== null) return { kind: "answered", cardId: ask.answerCardId };
     if (ask.delivery === "unresolved") return { kind: "unanswered" };
-    const live = this.live(thread);
+    const live = this.live(thread) || this.host.commandOpen?.(ask.id) === true;
     const accepted = this.acceptance(thread);
     if (accepted && !live) return { kind: "accepted", cardId: accepted };
     if (live) return { kind: "working" };
@@ -409,6 +438,22 @@ export class AskEnding {
     if (spoken && !this.ownWork(thread).some((task) => task.startedAt !== null))
       return { kind: "accepted", cardId: null };
     return { kind: "missing" };
+  }
+
+  /**
+   * Whether a thread read earlier, given its message as saved now, is still
+   * `working` or `waiting`: its work runs on, or the card it waited on is up
+   * and can still answer it. False says only that the thread must be read
+   * again, never how it stands.
+   */
+  stillWaits(thread: AskThread, cardId: string | undefined): boolean {
+    if (thread.ask.answeredAt !== null || thread.ask.delivery === "unresolved") return false;
+    if (this.live(thread)) return true;
+    if (cardId === undefined || this.acceptance(thread)) return false;
+    for (const card of this.host.openCards())
+      if (card.id === cardId)
+        return this.candidate(thread, card) && this.host.shownAt(card) >= thread.ask.at;
+    return false;
   }
 
   /** The card whose thread holds the newest answer to a request asked for the message. */

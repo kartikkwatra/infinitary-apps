@@ -222,6 +222,16 @@
   margin-inline-end: var(--space-1);
   font-family: var(--font-ui);
 }
+/* A crewmate's words read in their own direction (INF-17855): in Arabic an
+   English line keeps its first word and ends in its full stop or ellipsis, as
+   on the phones. Each line still begins at the side the app's language reads
+   from (Chromium has no unprefixed match-parent). */
+.fm-task-facts:dir(ltr) [dir="auto"] {
+  text-align: left; /* physical: the panel's own side, which start would read from the words' direction */
+}
+.fm-task-facts:dir(rtl) [dir="auto"] {
+  text-align: right; /* physical: the panel's own side, which start would read from the words' direction */
+}
 .fm-task-facts :is(.title, .note, .reason) {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -370,10 +380,13 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fm-task-facts .plan .current::before {
+/* The dot after the count, not before the item: the item's words may read the
+   other way from the app's language, and a dot of their own would go with them. */
+.fm-task-facts .plan .count:has(+ .current)::after {
   content: "·";
-  margin-inline-end: var(--space-2);
-  color: var(--fg-3);
+  margin-inline-start: var(--space-2);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
 }
 .fm-task-facts .plan-dots {
   display: flex;
@@ -393,12 +406,15 @@
 .fm-task-facts .plan-dots[data-stagger] .dot {
   grid-template-rows: 15px 12px 15px;
 }
-/* The line, one segment per dot from the dot before it; filled in behind a finished dot. */
+/* The line, one segment per dot from the dot before it, darker after a finished
+   dot. Each segment stops at the edges of the 12px marks on either side, as the
+   phones draw it: a mark covers only the segment painted before it, so one
+   reaching a dot's center showed through the next mark (INF-17889). */
 .fm-task-facts .plan-dots .dot::before {
   content: "";
   position: absolute;
-  inset-inline-start: -50%;
-  inset-inline-end: 50%;
+  inset-inline-start: calc(-50% + 6px);
+  inset-inline-end: calc(50% + 6px);
   top: 5.5px;
   border-top: 1px solid var(--line-2);
 }

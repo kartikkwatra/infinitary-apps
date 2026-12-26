@@ -447,7 +447,7 @@ describe("a slow pass", () => {
     await slow;
     expect(warn.mock.calls).toEqual([
       [
-        "[batches] repo-meter: a pass took 61.0s: read 0.0s, rebuilt 0.0s, follow 61.0s, standing 0.0s, combine 0.0s, excluded 0.0s, line 0.0s, practice 0.0s",
+        "[batches] repo-meter: a pass took 61.0s: read 0.0s, asks 0.0s, rebuilt 0.0s, follow 61.0s, standing 0.0s, combine 0.0s, excluded 0.0s, line 0.0s, practice 0.0s, leftovers 0.0s",
       ],
     ]);
   });

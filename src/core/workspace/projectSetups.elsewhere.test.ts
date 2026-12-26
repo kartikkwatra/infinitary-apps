@@ -57,6 +57,9 @@ describe("a proposed folder on another computer", () => {
       tell: () => undefined,
       broadcast: () => undefined,
       home,
+      // Past FIND_ELSEWHERE_MS: a case that jumps the fake clock past that wait would otherwise
+      // also pass the folder-read limit before the scratch folder's real read is in.
+      folderReadLimitMs: 60_000,
     });
     setups.bindFolders({
       at: (id) => ({
@@ -147,11 +150,13 @@ describe("a proposed folder on another computer", () => {
     vi.useFakeTimers();
     try {
       const home = scratchDir("infinitary-setup-home-");
-      const { setups } = proposer(home, { find: () => new Promise<string[]>(() => {}) });
+      const { setups, asked } = proposer(home, { find: () => new Promise<string[]>(() => {}) });
       const refused = setups.propose({ kind: "adopt", path: "~/code/bakery" }).then(
         () => "",
         (error: Error) => error.message,
       );
+      // The folder check reads the disk first, so the search starts only once that read is in.
+      await vi.waitFor(() => expect(asked).toEqual(["bakery"]));
       await vi.advanceTimersByTimeAsync(FIND_ELSEWHERE_MS);
       const refusal = await refused;
       expect(refusal).toContain(

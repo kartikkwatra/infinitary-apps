@@ -1,5 +1,4 @@
 import { type AbilityChoice, type DeviceAbility, grantOf } from "@shared/deviceAbilities";
-import { HERE } from "@shared/deviceNames";
 import {
   type DeviceAddresses,
   type DeviceInvite,
@@ -15,7 +14,7 @@ import { phoneAppStores } from "@shared/sitePages";
 import { TAILSCALE_CONSOLE_DNS_URL, type TailscaleStatus } from "@shared/tailscale";
 import { Fragment, useEffect, useId, useRef, useState } from "react";
 import { Button, focusWithRing, Switch } from "../design";
-import { useHereAs, useSaidAs } from "../devices/useFirstMatePlace";
+import { useFirstMateName, useHereAs, useSaidAs } from "../devices/useFirstMatePlace";
 import type { DevicesTabViewProps, LinkPanel, PhoneStep } from "./devicesState";
 import {
   type DevicePanelMake,
@@ -93,13 +92,12 @@ export function WaysSection({
   homePlace,
 }: DevicesTabViewProps) {
   const here = useHereAs();
+  const firstMateName = useFirstMateName();
   if (!addresses) return null;
   const local = addresses.addresses.filter((entry) => entry.network === "local");
   const priv = addresses.addresses.filter((entry) => entry.network === "private");
   const tailscaleRunning = tailscale?.enabled === true && tailscale.state === "running";
   const none = local.length === 0 && priv.length === 0 && !tailscaleRunning;
-  const herePlace = here(HERE.this);
-  const fromView = herePlace !== HERE.this;
   const tailscaleRow = tailscale ? (
     <TailscaleWayRow
       tailscale={tailscale}
@@ -107,16 +105,20 @@ export function WaysSection({
       onToggle={onToggleTailscale}
       onLogout={onLogoutTailscale}
       onOpenExternal={onOpenExternal}
-      standing={tailnets ? tailnetStanding(tailnets.home, homePlace ?? herePlace) : undefined}
-      {...(fromView
+      standing={
+        tailnets
+          ? tailnetStanding(tailnets.home, homePlace ?? firstMateName ?? m.placeThisComputer())
+          : undefined
+      }
+      {...(firstMateName
         ? {
-            title: m.settingsDevicesTailscaleOnPlace({ place: herePlace }),
-            switchLabel: m.settingsDevicesTailscaleSwitchOnPlace({ place: herePlace }),
-            offSummary: m.settingsDevicesTailscaleOffPlace({ place: herePlace }),
-            needsLoginSummary: m.settingsDevicesTailscaleNeedsLoginPlace({ place: herePlace }),
-            waitingSummary: m.settingsDevicesTailscaleSignInWaitingPlace({ place: herePlace }),
+            title: m.settingsDevicesTailscaleOnPlace({ place: firstMateName }),
+            switchLabel: m.settingsDevicesTailscaleSwitchOnPlace({ place: firstMateName }),
+            offSummary: m.settingsDevicesTailscaleOffPlace({ place: firstMateName }),
+            needsLoginSummary: m.settingsDevicesTailscaleNeedsLoginPlace({ place: firstMateName }),
+            waitingSummary: m.settingsDevicesTailscaleSignInWaitingPlace({ place: firstMateName }),
             unreachableSummary: m.settingsDevicesTailscaleSignInUnreachablePlace({
-              place: herePlace,
+              place: firstMateName,
             }),
           }
         : {})}
@@ -167,10 +169,9 @@ export function WaysSection({
             description={here(WAYS_WORDS.noNetwork)}
             control={
               <span className="fm-devices-address">
-                {/* Named only from a view; here it is one worded phrase, never English glued in. */}
-                {here(HERE.this) === HERE.this
-                  ? m.settingsDevicesAddressOnlyHere()
-                  : m.settingsDevicesAddressOnly({ place: here(HERE.this) })}
+                {firstMateName
+                  ? m.settingsDevicesAddressOnly({ place: firstMateName })
+                  : m.settingsDevicesAddressOnlyHere()}
               </span>
             }
           />

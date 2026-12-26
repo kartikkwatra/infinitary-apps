@@ -455,7 +455,7 @@ object PhoneRecord {
             // i18n-exempt: the change's kind, not shown; the closed line words it
             val noun = if (pullRequest) "pull request" else "branch"
             return ClosedLine(ClosedLine.Lead.merged(pullRequest, facts?.ci == "green"), at,
-                label?.let { PhoneTaskFacts.Change(noun, it, facts?.prUrl) })
+                label?.let { PhoneTaskFacts.Change(noun, it, facts?.prUrl, pullRequest) })
         }
         // Work another task carries on closed done: its words say where that work stands.
         val note = task.closing?.note

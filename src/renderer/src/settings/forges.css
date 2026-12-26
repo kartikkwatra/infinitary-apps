@@ -303,3 +303,19 @@
 .fm-forges-browser-problem {
   color: var(--danger);
 }
+
+/* One computer with nothing signed in needs no name or line of its own. */
+.fm-forges-group[data-quiet]:only-of-type,
+.fm-forges-group[data-quiet]:only-of-type > .fm-forges-add,
+.fm-private-sites-head + .fm-forges-add {
+  border-top: 0;
+}
+.fm-forges-group[data-quiet]:only-of-type > .fm-forges-group-head {
+  display: none;
+}
+.fm-forges-group[data-quiet]:only-of-type > .fm-forges-add,
+.fm-private-sites-head + .fm-forges-add,
+.fm-private-sites-head + .fm-private-sites-foot {
+  padding-top: 0;
+  padding-bottom: 14px;
+}

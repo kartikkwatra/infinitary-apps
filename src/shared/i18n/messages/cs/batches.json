@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "Projekt {project} neposílá změny v dávkách, takže se nic nestalo.",
+  "batchesControlStartCut": "Hostitel projektu příliš dlouho neodpovídal, takže se žádná dávka nespustila. Změny si drží své místo ve frontě.",
   "batchesControlStartEmpty": "Projekt {project} nemá žádnou čekající změnu, která by teď mohla jít do dávky, takže se žádná dávka nespustila.",
+  "batchesControlStartNone": "Žádná z čekajících změn nemohla jít do dávky, takže se žádná dávka nespustila. Proč, uvádí úkol každé změny.",
   "batchesControlStartOpen": "Projekt {project} už má otevřenou dávku {label}, takže se nová dávka nespustila. Další se spustí, až tahle skončí.",
   "batchesControlStartOpenPaused": "Projekt {project} už má otevřenou dávku {label}, takže se nová dávka nespustila. Nové dávky jsou pozastavené, takže další počká, dokud ji nespustíte nebo nové dávky neobnovíte.",
   "batchesControlStopEnded": "Tato dávka už v této verzi není otevřená, takže se nic nezastavilo. Panel Dávky ji ukazuje v aktuálním stavu.",
@@ -220,7 +222,11 @@
   "batchesPanelRerunPassed": "opakování prošlo",
   "batchesPanelResume": "Obnovit",
   "batchesPanelReviewFix": "Posoudit úpravu",
+  "batchesPanelStartFailed": "„Spustit hned“ v {time} se nepovedlo. {reason}",
   "batchesPanelStartNow": "Spustit hned",
+  "batchesPanelStarting": "spouští se",
+  "batchesPanelStartingHeading": "Spouští se nová dávka",
+  "batchesPanelStartingLine": "Spouští se další dávka, vyžádaná v {time}.",
   "batchesPanelStateChecking": "Kontroly běží od {time}",
   "batchesPanelStateCombining": "Změny se znovu spojují na nejnovější hlavní větvi",
   "batchesPanelStateMergeFailing": {

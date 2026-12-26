@@ -62,6 +62,8 @@ export type PluginFetchRequest = {
   workDir: string;
   /** For git, the folder of the repository that holds the files; its name is then the id. */
   folder?: string;
+  /** For git, the files as committed, whatever this computer's git settings do to a checkout: what a listing's one commit means. */
+  asCommitted?: boolean;
   /**
    * The registry an npm pack must name, which an administrator's install
    * sources chose: given on the command line for the package's scope and
@@ -85,7 +87,7 @@ export const fetchPluginSource: PluginFetcher = async (request) => {
     case "path":
       return fetchFolder(spec, dest);
     case "git":
-      return fetchGit(spec, request.workDir, dest, request.folder);
+      return fetchGit(spec, request.workDir, dest, request);
     case "npm":
       return fetchNpm(spec, request.workDir, dest, request.registry);
   }
@@ -136,7 +138,7 @@ async function fetchGit(
   spec: string,
   workDir: string,
   dest: string,
-  folder?: string,
+  { folder, asCommitted }: Pick<PluginFetchRequest, "folder" | "asCommitted">,
 ): Promise<FetchedPlugin> {
   const hash = spec.lastIndexOf("#");
   const address = hash > 0 ? spec.slice(0, hash) : spec;
@@ -149,13 +151,24 @@ async function fetchGit(
   }
   const clone = join(workDir, "clone");
   try {
-    await git(workDir, ["clone", "--quiet", "--no-recurse-submodules", "--", address, clone], {
-      timeoutMs: FETCH_TIMEOUT_MS,
-    });
-    if (ref) {
+    await git(
+      workDir,
+      [
+        "clone",
+        "--quiet",
+        "--no-recurse-submodules",
+        ...(asCommitted ? ["--no-checkout"] : []),
+        "--",
+        address,
+        clone,
+      ],
+      { timeoutMs: FETCH_TIMEOUT_MS },
+    );
+    if (asCommitted) await checkOutAsCommitted(clone);
+    if (ref || asCommitted) {
       await git(
         clone,
-        ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", ref],
+        ["-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", ref || "HEAD"],
         {
           timeoutMs: FETCH_TIMEOUT_MS,
         },
@@ -179,6 +192,19 @@ async function fetchGit(
     suggestedId: name.replace(/\.git$/, ""),
     identity: address,
   };
+}
+
+/**
+ * Has a clone's checkout write each file's own bytes. Line endings
+ * (`core.autocrlf`, Git for Windows' default) and the filters, idents and
+ * encodings a `.gitattributes` names are all attributes of a path, and the
+ * repository's own `info/attributes` outranks every other place they are set.
+ */
+async function checkOutAsCommitted(clone: string): Promise<void> {
+  const info = join(clone, ".git", "info");
+  await mkdir(info, { recursive: true });
+  // i18n-exempt: git attributes, read by git alone.
+  await writeFile(join(info, "attributes"), "* -text !eol !filter !ident !working-tree-encoding\n");
 }
 
 /**

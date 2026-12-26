@@ -9,6 +9,7 @@ import {
   checkPair,
   fixtures,
   flips,
+  model,
   sha,
   splits,
   targets,
@@ -45,7 +46,7 @@ function freeze(dir: string, pairs: Pair[]) {
   const manifest = {
     snapshot,
     cutoff,
-    model: "claude-opus-5-5",
+    model,
     merge: "merge14",
     reading: "reading11",
     tokens: spent(),
@@ -69,13 +70,16 @@ function freeze(dir: string, pairs: Pair[]) {
       };
     }),
   };
+  saveManifest(manifestPath, manifest);
+  return manifest;
+}
+function saveManifest(path: string, manifest: unknown) {
   const formatted = execFileSync(
     process.execPath,
-    ["node_modules/@biomejs/biome/bin/biome", "format", `--stdin-file-path=${manifestPath}`],
+    ["node_modules/@biomejs/biome/bin/biome", "format", `--stdin-file-path=${path}`],
     { env: hostEnv(), input: JSON.stringify(manifest, null, 2), encoding: "utf8" },
   );
-  save(manifestPath, formatted);
-  return manifest;
+  save(path, formatted);
 }
 function serialize(selected: Pair[]) {
   return selected
@@ -128,6 +132,19 @@ export async function main([command, path]: string[]) {
     })
   )
     throw Error("Development only");
+  if (command === "e4b-label" || command === "e4b-rebuild" || command === "e4b-inspect") {
+    if (!path && command !== "e4b-inspect")
+      throw Error("Name an existing output directory outside git");
+    const { fresh } = await import("./fresh");
+    await fresh(
+      command,
+      path ? external(path) : "",
+      JSON.parse(readFileSync(manifestPath, "utf8")),
+      save,
+      saveManifest,
+    );
+    return;
+  }
   const pairs = candidates();
   pairs.forEach(checkPair);
   for (const split of splits)
@@ -144,7 +161,7 @@ export async function main([command, path]: string[]) {
     if (existsSync(manifestPath)) throw Error("Labels already frozen");
     const gate = JSON.parse(readFileSync(join(dir, "teacher-recheck.json"), "utf8")).metrics;
     if (
-      gate.model !== "claude-opus-5-5" ||
+      gate.model !== model ||
       gate.cases !== 99 ||
       gate.failed !== 0 ||
       gate.wrongMerges !== 0 ||
@@ -163,5 +180,5 @@ export async function main([command, path]: string[]) {
     );
     return;
   }
-  throw Error("Use inspect, label, freeze or rebuild");
+  throw Error("Use inspect, label, freeze, rebuild, e4b-inspect, e4b-label or e4b-rebuild");
 }

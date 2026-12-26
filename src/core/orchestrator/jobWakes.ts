@@ -8,10 +8,12 @@ import { liveGates } from "../tasks/taskHolds";
  * kind's words, are in `wakes.ts`.
  */
 
+import { CAPTURE_DEVICES } from "@shared/captureDevices";
 import { LOAD_COMMAND, type LoadRun } from "@shared/load";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { JOB_ID } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
+import type { CaptureStopFacts } from "../placed/captureStopNotices";
 import type { CrewMemoryFacts } from "../placed/crewMemoryNotices";
 import type { QuietRunFacts } from "../placed/quietRun";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -28,6 +30,7 @@ export type JobFacts =
    * stopped one of them, on a Linux computer (#480); the app stopped nothing.
    */
   | CrewMemoryFacts
+  | CaptureStopFacts
   | {
       /** A background job ran past its bound and no longer counts as the task moving. */
       kind: "job-bound";
@@ -69,6 +72,11 @@ export type JobFacts =
        * (INF-1244): its command, already capped, and how long it has run.
        */
       job?: { command: string; runMs: number; jobId?: string; waiting?: RunWaitFacts };
+      /**
+       * A check-back that came due under a captain gate (#1318): the card
+       * that still waits on the captain, by its title when it is up.
+       */
+      captainCard?: { title?: string };
     }
   | {
       /**
@@ -165,12 +173,14 @@ export function timedWaitOver(
   job?: CrewJob,
   now?: number,
   event?: string,
+  captainCard?: { title?: string },
 ): TypedWake {
   return {
     facts: {
       kind: "timed-wait-over",
       ...(gate.reason ? { reason: gate.reason } : {}),
       ...(event !== undefined ? { event } : {}),
+      ...(captainCard ? { captainCard } : {}),
       ...(job && now !== undefined
         ? {
             job: {
@@ -183,6 +193,11 @@ export function timedWaitOver(
         : {}),
     },
   };
+}
+
+/** The name a check-back's steer goes out once for, whatever gate stands at its time: the check-back. */
+export function checkBackOnce(taskId: string, back: { at: number }): string {
+  return `check-back:${taskId}:${back.at}`;
 }
 
 /** The name the job bound's wake goes out once for: the job. */
@@ -392,14 +407,25 @@ export const JOB_WORDS: KindWords<JobFacts> = {
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     facts.event !== undefined
       ? `The event this task was waiting for came${facts.reason ? ` (${facts.reason})` : ""}:\n${facts.event}\nCarry on from where you stopped.`
-      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} ${facts.job.waiting ? `If you no longer need it, ${stopWords(facts.job.jobId)}; otherwise report again with check_back for your next look.` : `Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.`}` : ""} Carry on from where you stopped.`,
+      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} ${facts.job.waiting ? `If you no longer need it, ${stopWords(facts.job.jobId)}; otherwise report again with check_back for your next look.` : `Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.`}` : ""}${facts.captainCard ? ` ${captainCardWords(facts.captainCard)}` : ""} Carry on from where you stopped.`,
   "check-back-ask": (facts) =>
     // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     `Your turn ended while your ${jobWords(facts)} ${facts.waiting ? "Nothing tells you when it starts." : `Nothing tells you if it stalls until it ends or runs for ${formatDurationShort(facts.boundMs)}.`} Report again with check_back: how many minutes until you look at it again, and what you wait for. The app wakes you then with the job's facts. If you are not waiting on it, say so in that report.`,
   "job-exit": (facts) => renderJobExit(facts),
   "heavy-run-quiet": (facts) => renderQuietRun(facts),
   "crew-memory": (facts) => renderCrewMemory(facts),
+  "capture-stopped": (facts) => renderCaptureStop(facts),
 };
+
+/** A check-back's steer under a captain gate: what still waits on them, and that this time asks them nothing. */
+function captainCardWords(card: { title?: string }): string {
+  // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+  const waits = card.title
+    ? `The card "${card.title}" is still up and waits on the captain`
+    : "The task still waits on the captain";
+  // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+  return `${waits}: this wake is your own check-back, not their answer, and asks nothing of them, so put no new question to them about what still waits.`;
+}
 
 const gigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
@@ -425,6 +451,15 @@ function renderCrewMemory(facts: CrewMemoryFacts): string {
     facts.program === undefined ? "one of your programs" : `your program \`${facts.program}\``;
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   return `The system stopped ${which} on ${facts.label} when memory ran out: it last used ${gigabytes(facts.memoryBytes)}, under the ${ceiling}. Your other programs and the app keep running, and whatever started it sees it killed by a signal (status 137 in a shell). Decide whether to run it again with less running beside it or with a smaller job, and say what you did in your next report. The app stopped nothing itself.`;
+}
+
+/** A program the app stopped for opening a device or asking macOS for it, as its crewmate hears it. */
+function renderCaptureStop(facts: CaptureStopFacts): string {
+  const { words } = CAPTURE_DEVICES[facts.device];
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  const which = facts.program ? `your program \`${facts.program}\`` : "one of your programs";
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  return `The app stopped ${which} on ${facts.label} because it opened the ${words} or asked macOS for it. A person allowed the app itself to use the ${words}, never a task's program, and macOS cannot tell the two apart. Whatever started it sees it killed by a signal (status 137 in a shell). Do not run it again as it is: the app stops it each time. Use a recorded file instead, or in Chromium its made-up ${words} (\`--use-fake-device-for-media-stream\`), which the app lets go on, and if the work truly needs the ${words}, say so in your report. Say what was stopped in your next report.`;
 }
 
 /** A quiet heavy run as its crewmate hears it: what it holds, how long, and how many wait. */

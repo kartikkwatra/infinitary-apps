@@ -26,6 +26,8 @@ export type FileReport = {
   listed: Record<string, string[]>;
   /** The files each module read while it loaded, which only the first test file to load it sees. */
   loads: Record<string, string[]>;
+  /** The files each module read only because a module being loaded called it. */
+  calls?: Record<string, string[]>;
   /** The test listed every test file (unitFiles), as the unit chooser and the gate tests do. */
   listsTests?: boolean;
 };
@@ -36,6 +38,12 @@ export type ReadLedger = {
   tests: Record<string, { reads: string[]; lists: string[]; listsTests?: true }>;
   /** The files a module read while it loaded, credited to the module. */
   loads: Record<string, string[]>;
+  /**
+   * The files a module read only when a module being loaded called it. The caller has the credit,
+   * so these choose nothing for a test the ledger names. A test no run records, such as every
+   * integration test, may call the same function unseen, so for it they count as loads.
+   */
+  calls?: Record<string, string[]>;
   /** The entries each listed folder had, so a file not among them is new. */
   listed: Record<string, string[]>;
 };
@@ -58,6 +66,7 @@ export function ledgerFromReports(
 ): ReadLedger {
   const tests: ReadLedger["tests"] = {};
   const loads = new Map<string, Set<string>>();
+  const calls = new Map<string, Set<string>>();
   const listed = new Map<string, Set<string>>();
   const addAll = (map: Map<string, Set<string>>, key: string, values: readonly string[]) => {
     const set = map.get(key) ?? new Set<string>();
@@ -73,6 +82,7 @@ export function ledgerFromReports(
       ...(known?.listsTests || report.listsTests ? { listsTests: true as const } : {}),
     };
     for (const [module, files] of Object.entries(report.loads)) addAll(loads, module, files);
+    for (const [module, files] of Object.entries(report.calls ?? {})) addAll(calls, module, files);
     for (const [folder, names] of Object.entries(report.listed)) addAll(listed, folder, names);
   }
   let carried = 0;
@@ -82,15 +92,22 @@ export function ledgerFromReports(
     carried++;
     for (const folder of kept.lists) addAll(listed, folder, earlier?.listed[folder] ?? []);
   }
-  if (carried > 0)
+  if (carried > 0) {
+    // Read before the carried entries go in: a module this run saw only called keeps no earlier
+    // load, which a recorder that credited called modules may have written.
+    const seen = new Set([...loads.keys(), ...calls.keys()]);
     for (const [module, files] of Object.entries(earlier?.loads ?? {}))
-      if (!loads.has(module) && exists(module)) addAll(loads, module, files);
+      if (!seen.has(module)) addAll(loads, module, files);
+    for (const [module, files] of Object.entries(earlier?.calls ?? {}))
+      if (!seen.has(module)) addAll(calls, module, files);
+  }
   const ordered = <T>(entries: Iterable<[string, T]>): Record<string, T> =>
     Object.fromEntries([...entries].sort(([a], [b]) => (a < b ? -1 : 1)));
   return {
     testFiles: [...testFiles].sort(),
     tests: ordered(Object.entries(tests)),
     loads: ordered([...loads].filter(([module]) => exists(module)).map(([k, v]) => [k, sorted(v)])),
+    calls: ordered([...calls].filter(([module]) => exists(module)).map(([k, v]) => [k, sorted(v)])),
     listed: ordered([...listed].map(([k, v]) => [k, sorted(v)])),
   };
 }
@@ -102,7 +119,7 @@ export function serializeLedger(ledger: ReadLedger): string {
       .map(([key, value]) => `    ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
       .join(",\n");
   const names = ledger.testFiles.map((file) => `    ${JSON.stringify(file)}`).join(",\n");
-  return `{\n  "testFiles": [\n${names}\n  ],\n  "tests": {\n${section(ledger.tests)}\n  },\n  "loads": {\n${section(ledger.loads)}\n  },\n  "listed": {\n${section(ledger.listed)}\n  }\n}\n`;
+  return `{\n  "testFiles": [\n${names}\n  ],\n  "tests": {\n${section(ledger.tests)}\n  },\n  "loads": {\n${section(ledger.loads)}\n  },\n  "calls": {\n${section(ledger.calls ?? {})}\n  },\n  "listed": {\n${section(ledger.listed)}\n  }\n}\n`;
 }
 
 const cache = new Map<string, { stamp: string; ledger: ReadLedger | undefined }>();
@@ -133,16 +150,19 @@ export const WIDE_READER = 1000;
 export function ledgerReach(
   ledger: ReadLedger,
   changed: ReadonlySet<string>,
-): { tests: Set<string>; modules: Set<string> } {
+): { tests: Set<string>; modules: Set<string>; called: Set<string> } {
   const tests = new Set<string>();
   for (const [test, { reads }] of Object.entries(ledger.tests)) {
     const wide = reads.length > WIDE_READER;
     if (reads.some((file) => changed.has(file) && !(wide && CODE_FILE.test(file)))) tests.add(test);
   }
-  const modules = new Set<string>();
-  for (const [module, files] of Object.entries(ledger.loads))
-    if (files.some((file) => changed.has(file))) modules.add(module);
-  return { tests, modules };
+  const holding = (credits: Record<string, string[]>) =>
+    new Set(
+      Object.entries(credits)
+        .filter(([, files]) => files.some((file) => changed.has(file)))
+        .map(([module]) => module),
+    );
+  return { tests, modules: holding(ledger.loads), called: holding(ledger.calls ?? {}) };
 }
 
 /**

@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import type { Card, CardAnswer } from "@shared/cards";
@@ -49,7 +48,8 @@ import type { CoreDispatch } from "../dispatcher";
 import { renderSignInRefusal, SignInRequiredError } from "../forge";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { WakeFacts } from "../orchestrator/wakes";
-import { type LocatedProject, locateProject } from "./projectLocator";
+import { HELD, heldFoldersWords, pathKindWithin } from "./heldReads";
+import { type Located, type LocatedProject, locateProject } from "./projectLocator";
 import type { RepoRegistry } from "./repoRegistry";
 
 /**
@@ -78,6 +78,8 @@ export type ProjectSetupsOptions = {
   broadcast: (event: FmEvent) => void;
   /** The folder a relative or `~` path reads from; os.homedir() unless a test names one. */
   home?: string;
+  /** How long the folder check waits on a read macOS may hold for a person; `FOLDER_READ_LIMIT_MS` unless a test names one. */
+  folderReadLimitMs?: number;
   /**
    * How many runbooks a folder's own `.infinitary/runbooks/` brings at its
    * default branch (docs/project-files.md, "Runbooks"), which arrive off;
@@ -217,7 +219,10 @@ export class ProjectSetups {
   private async checkSpec(spec: RepoSetupSpec, home: string): Promise<RepoSetupCheck> {
     if (spec.kind !== "adopt") return this.options.repos.check(spec);
     if (spec.computer === undefined) {
-      if (!isFolder(spec.path)) throw new Error(await this.missingFolder(spec.path, home));
+      const limitMs = this.options.folderReadLimitMs;
+      const kind = await pathKindWithin(spec.path, limitMs);
+      if (kind === HELD) throw new Error(heldFoldersWords([spec.path], limitMs));
+      if (kind !== "folder") throw new Error(await this.missingFolder(spec.path, home));
       return this.options.repos.check(spec);
     }
     const computer = spec.computer;
@@ -820,7 +825,9 @@ export class ProjectSetups {
       .list()
       .map((repo) => ({ id: repo.id, name: repo.name, path: repo.path }));
     const elsewhere = await this.foundOn(this.folderComputers?.reachable() ?? [], basename(path));
-    return missingFolderWords(path, locateProject(basename(path), { managed, home }), elsewhere);
+    const limitMs = this.options.folderReadLimitMs;
+    const located = await locateProject(basename(path), { managed, home, limitMs });
+    return missingFolderWords(path, located, elsewhere);
   }
 
   private broadcastAddFailure(name: string, text: string): void {
@@ -906,6 +913,17 @@ const elsewhereWords = (found: readonly FoundElsewhere[]): string[] => [
 // i18n-exempt: a tool answer served to the first mate, not shown to a person
 const missingFolderWords = (
   path: string,
+  { found, held }: Located,
+  elsewhere: readonly FoundElsewhere[],
+): string =>
+  [
+    missingFolderLines(path, found, elsewhere),
+    ...(held.length > 0 ? [heldFoldersWords(held)] : []),
+  ].join("\n");
+
+// i18n-exempt: a tool answer served to the first mate, not shown to a person
+const missingFolderLines = (
+  path: string,
   found: readonly LocatedProject[],
   elsewhere: readonly FoundElsewhere[],
 ): string =>
@@ -925,14 +943,6 @@ const missingFolderWords = (
         ...(elsewhere.length > 0 ? elsewhereWords(elsewhere) : []),
         `Ask the captain on one decision card: offer each folder they may have meant as an action, and ${CHOOSE_FOLDER_WORDS}. Propose the folder they choose with project-setup.`,
       ].join("\n");
-
-function isFolder(path: string): boolean {
-  try {
-    return statSync(path).isDirectory();
-  } catch {
-    return false;
-  }
-}
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

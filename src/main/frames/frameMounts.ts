@@ -246,8 +246,10 @@ export class FrameMountRegistry {
     if (request.kind === "card") {
       ({ html, scripts } = guardFrameScripts(html));
     } else {
+      // A Windows checkout can bundle this script with CRLF endings, and the browser hashes a script's text only
+      // after its parser has made each CRLF or lone CR an LF, so any other bytes would pin a hash it refuses (#1539).
       templateScript = request.template.script
-        ? guardScript("classic", request.template.script)
+        ? guardScript("classic", request.template.script.replace(/\r\n?/g, "\n"))
         : undefined;
       scripts = templateScript ? [templateScript] : [];
     }

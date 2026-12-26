@@ -18,6 +18,10 @@ import SwiftUI
     private(set) var folded: Set<String>
     /// Whether the column is on the screen: a panel that is not runs on, out of sight, and is never stopped for it.
     var visible = false { didSet { if visible != oldValue { tellStates() } } }
+    /// Whether the app is active, and whether Home shows its card: a page that ends while its panel or card is out of
+    /// sight is drawn afresh once it shows (`PhonePanelStops`).
+    var active = false { didSet { if active != oldValue { tellStates() } } }
+    var homeVisible = false { didSet { if homeVisible != oldValue { tellStates() } } }
     /// INF-2820 piece 2: the phone's project focus, which every page hears in its view as a Mac window's panels do. A
     /// panel set to other projects leaves the column under it (`PhonePanelOrder.offForFocus`) and its page runs on out of
     /// sight, as a folded one's does, so All projects brings it back in its place with its fold.
@@ -173,9 +177,8 @@ import SwiftUI
         if let host = cardHosts[entryID] { return host }
         guard let entry = cards.entry(entryID), let panel = all.first(where: { $0.id == entry.panel && $0.frame != nil }) else { return nil }
         let host = makeHost(panel, card: entry)
-        // A card's page runs while it shows on Home; it never folds.
-        host.setState(collapsed: false, shown: true)
         cardHosts[entryID] = host
+        tellStates()
         return host
     }
 
@@ -315,7 +318,9 @@ import SwiftUI
     }
 
     private func tellStates() {
-        for (id, host) in hosts { host.setState(collapsed: folded.contains(id), shown: visible && !offForFocus(id)) }
+        for (id, host) in hosts { host.setState(collapsed: folded.contains(id), shown: visible && !offForFocus(id), active: active) }
+        // A card's page runs while it shows on Home; it never folds.
+        for host in cardHosts.values { host.setState(collapsed: false, shown: homeVisible, active: active) }
     }
 
     /// A button in a panel's status mark, sent once as the desktop's details send it: Retry lifts a stop, Update panel
@@ -386,7 +391,7 @@ private struct PhonePanelSection: View {
             HStack(alignment: .center, spacing: 0) {
                 // The mark sits on the title's line, between the title and the fold's room, in both header states.
                 Button(action: fold) {
-                    Text(panel.title.uppercased()).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
+                    Text(panel.shownTitle.uppercased()).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
                         .frame(minHeight: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

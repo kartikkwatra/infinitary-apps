@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Button } from "../design";
+import { Button, useRestLabel } from "../design";
+import { ROW_GAP, SETTINGS_QUIET_TEXT, SectionLabel } from "./settingRows";
+import "./supportedChoices.css";
 
 /**
  * The rows of a list of every supported choice, ready or locked
@@ -62,7 +64,9 @@ export function ChoiceRow({
           whiteSpace: "normal",
           lineHeight: 1.4,
           flexShrink: 1,
-          width: "100%",
+          // The ghost button's own padding and border, taken back so its ring starts where the box's words do.
+          marginInlineStart: "calc(-1 * var(--space-3) - 1px)",
+          width: "calc(100% + var(--space-3) + 1px)",
         }}
       >
         <span style={{ display: "flex", alignItems: "flex-start", gap: 10, minWidth: 0 }}>
@@ -120,9 +124,18 @@ export function ChoiceProvider({
   data: Record<string, string>;
   children: ReactNode;
 }) {
+  // Nothing here can be picked yet: its one choice says the provider and the step itself.
+  if (tone === "muted")
+    return (
+      <section aria-label={`${name}, ${state}`} className="fm-choices-locked" {...data}>
+        <span className="fm-choices-provider">{name}</span>
+        {children}
+      </section>
+    );
   return (
     <section
       aria-label={name}
+      className="fm-choices-wide"
       {...data}
       style={{
         display: "flex",
@@ -170,31 +183,71 @@ export function LockedChoice({
   data: Record<string, string>;
 }) {
   return (
-    <div
-      {...data}
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 10,
-        paddingInlineStart: 30,
-        paddingBlock: 4,
-        minWidth: 0,
-      }}
-    >
+    <div {...data} className="fm-choices-locked-row">
       <span style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-        <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>{names}</span>
-        <span style={CHOICE_NOTE_STYLE}>{need}</span>
+        <span style={CHOICE_NOTE_STYLE}>{names}</span>
+        {/* With no button to rest on, what it needs has no other place to show. */}
+        {!act && <span style={CHOICE_NOTE_STYLE}>{need}</span>}
         {warnings.map((line) => (
           <span key={line} style={{ ...CHOICE_NOTE_STYLE, color: "var(--warn)" }}>
             {line}
           </span>
         ))}
       </span>
-      {act && (
-        <Button variant="secondary" size="sm" {...act.data} onClick={act.onPress}>
-          {act.label}
-        </Button>
-      )}
+      {act && <UnlockButton need={need} act={act} />}
     </div>
+  );
+}
+
+/** A locked choice's one step; what the choice needs shows on rest and is its description. */
+function UnlockButton({
+  need,
+  act,
+}: {
+  need: string;
+  act: { label: string; data: Record<string, string>; onPress: () => void };
+}) {
+  const rest = useRestLabel(need, { fact: true });
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-description={need}
+      {...act.data}
+      {...rest}
+      onClick={act.onPress}
+    >
+      {act.label}
+    </Button>
+  );
+}
+
+/** A setting with a list of supported choices: a section of its own, as Web search is. */
+export function ChoiceSection({
+  group,
+  heading,
+  intro,
+  children,
+}: {
+  group: string;
+  heading: string;
+  intro: string;
+  children: ReactNode;
+}) {
+  return (
+    <section data-slot-group={group} aria-label={heading}>
+      <SectionLabel>{heading}</SectionLabel>
+      <p
+        style={{
+          margin: 0,
+          marginBottom: ROW_GAP,
+          fontSize: "var(--text-sm)",
+          color: SETTINGS_QUIET_TEXT,
+        }}
+      >
+        {intro}
+      </p>
+      <div className="fm-choices-box">{children}</div>
+    </section>
   );
 }

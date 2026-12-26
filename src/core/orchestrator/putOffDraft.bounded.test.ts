@@ -2,19 +2,23 @@
  * Rule (INF-13176's approved plan, part put-off-keeps-picks; #578 asked that
  * a put-off card come back "keeping the answers they had started"): a card
  * put off and raised again under a new opening reads back exactly the picks,
- * field words and queued notes the captain had left on it, whatever the app's
+ * field words, queued notes and review button's model pick ("The pick stays
+ * with the card's unsent answers", INF-17040's approved plan, part
+ * review-model-menu) the captain had left on it, whatever the app's
  * own Recommend defaults pick on the new opening, which keeps only the
  * questions the captain had not answered.
  *
  * A bounded check on the drafts' real writer (`CardDrafts.kept`, the
  * resolve's trigger, `CardDrafts.giveBack`) over a real card store: every
  * subset of two questions answered (one a pick, one written in), the field's
- * words empty, blank or written, no note or one, and the app picking on the
- * new opening nothing, the first question or the second - 72 cases.
+ * words empty, blank or written, no note or one, no model picked, one named
+ * or a level, and the app picking on the new opening nothing, the first
+ * question or the second - 216 cases.
  */
 import type { CardNote } from "@shared/cardNotes";
 import type { Card } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
+import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 import { describe, expect, it } from "vitest";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
@@ -53,6 +57,16 @@ const APP_PICKS: Record<string, FrameAnswer> = {
 const ANSWER_SETS: FrameAnswer[][] = [[], [DAY], [SIZE], [DAY, SIZE]];
 const WORD_CASES = ["", "   ", "Check the translations are in first"];
 const NOTE_CASES: CardNote[][] = [[], [NOTE]];
+const MODEL_CASES: (StoredReviewModelPick | undefined)[] = [
+  undefined,
+  {
+    actionId: "critique",
+    pick: { model: "openai/gpt-6.2-sol" },
+    name: "GPT-6.2 Sol",
+    level: "high",
+  },
+  { actionId: "critique", pick: { level: "medium" } },
+];
 const APP_CASES: (keyof typeof APP_PICKS | undefined)[] = [undefined, "day", "size"];
 
 const byName = (answers: readonly FrameAnswer[]) =>
@@ -68,10 +82,19 @@ describe("a put-off card's draft read back after it comes back", () => {
     for (const answers of ANSWER_SETS)
       for (const words of WORD_CASES)
         for (const notes of NOTE_CASES)
-          for (const app of APP_CASES) {
+          for (const [reviewModel, app] of MODEL_CASES.flatMap((model) =>
+            APP_CASES.map((app) => [model, app] as const),
+          )) {
             const id = `${CARD.id}-${cases}`;
             cards.upsert({ ...CARD, id, lifecycleId: "opening-1" });
-            drafts.change(id, { since: 0, lifecycle: "opening-1", answers, words, notes });
+            drafts.change(id, {
+              since: 0,
+              lifecycle: "opening-1",
+              answers,
+              words,
+              notes,
+              ...(reviewModel ? { reviewModel } : {}),
+            });
 
             const kept = drafts.kept(id);
             cards.resolve(id, "later");
@@ -89,14 +112,16 @@ describe("a put-off card's draft read back after it comes back", () => {
               answers: answers.map((a) => a.name),
               words,
               notes,
+              reviewModel,
               app,
             });
             expect(back.lifecycle, label).toBe("opening-2");
             expect(byName(back.answers), label).toEqual(byName([...answers, ...appKept]));
             expect(back.words, label).toBe(words.trim() ? words : "");
             expect(back.notes, label).toEqual(notes);
+            expect(back.reviewModel, label).toEqual(reviewModel);
             cases += 1;
           }
-    expect(cases).toBe(72);
+    expect(cases).toBe(216);
   });
 });

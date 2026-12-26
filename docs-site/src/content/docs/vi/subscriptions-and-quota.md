@@ -218,7 +218,7 @@ Một phiên bản Infinitary cũ hơn, hoặc một máy tính khác chưa cậ
 
 ## Mô hình quyết định {#decision-models}
 
-Trong Cài đặt → **Trí tuệ** → **Mô hình** → **Quyết định**, bạn chọn mô hình trả lời các câu hỏi quyết định của Infinitary, chẳng hạn một nhiệm vụ là loại công việc gì.
+Trong Cài đặt → **Trí tuệ** → **Quyết định**, bạn chọn mô hình trả lời các câu hỏi quyết định của Infinitary, chẳng hạn một nhiệm vụ là loại công việc gì.
 Ở đó mọi lựa chọn đều hiện ra: **Tự động**, mô hình đã xếp rẻ nhất của bạn; **Một mô hình cụ thể** trong các mô hình đã xếp của bạn; **Jev** của TypeSafe và **Gemini Decision 1** của Google, mỗi cái dùng khóa riêng của bạn; và các mô hình quyết định của **OpenRouter** và **OpenCode Go**, kèm số lượng mỗi bên cung cấp.
 Một lựa chọn bạn chưa dùng được sẽ nói nó cần gì, chẳng hạn một khóa hay một lần đăng nhập, và nút của nó bắt đầu bước đó.
 Khi lựa chọn bạn đã lưu chưa thể trả lời, dòng ở đầu nhóm sẽ nói vậy và mô hình nào trả lời cho đến lúc đó.
@@ -358,7 +358,7 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
 ## Sử dụng {#usage}
 
 Cài đặt → **Sử dụng** cho thấy thuyền phó và thủy thủ đoàn đã dùng bao nhiêu, trên mọi dự án.
-Mục này mở ở chế độ **$ ước tính**; dưới **Hiển thị sử dụng theo** bạn có thể chuyển sang **Token**.
+Mục này mở ở chế độ **$ ước tính**; các nút bên cạnh **Wrapped** chuyển sang **Token**.
 Chọn một **Khoảng thời gian** và loại **Công việc** cần tính.
 Số đô la ước tính là chỉ dẫn về giá trị, không phải hóa đơn.
 
@@ -427,7 +427,7 @@ Tab tới từng công tắc, và Space bật hoặc tắt nó.
 Khi một cuộc trò chuyện trở nên dài, thuyền phó và thủy thủ đoàn tóm tắt nó và tiếp tục từ bản tóm tắt, để mỗi tin nhắn tốn ít chi phí hơn mà vẫn vừa với mô hình.
 Dưới **Trí tuệ**, **Tóm tắt cuộc trò chuyện dài ở mốc** đặt nơi việc này diễn ra.
 
-- **Tự động** tóm tắt ở mốc 300.000 token, hoặc sớm hơn khi một mô hình tính phí cao hơn sau một ngưỡng thấp hơn.
+- **Tự động** tóm tắt cuộc trò chuyện của thủy thủ ở mốc 300.000 token, còn của thuyền phó thì muộn hơn khi thủy thủ đoàn đông, tối đa 500.000. Cả hai tóm tắt sớm hơn khi một mô hình tính phí cao hơn sau một ngưỡng thấp hơn.
 - **150.000 token**, **200.000 token**, **300.000 token** hoặc **500.000 token** tóm tắt ở con số đó, hoặc ở giới hạn riêng của mô hình khi giới hạn đó nhỏ hơn.
 - **Giới hạn của từng mô hình** chỉ tóm tắt khi gần chạm giới hạn riêng của từng mô hình, có thể lên tới một triệu token.
 

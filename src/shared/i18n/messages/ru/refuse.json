@@ -44,6 +44,7 @@
   "refuseShowABrowserPageYouControlFirst": "Сначала покажите страницу браузера, которой вы управляете",
   "refuseShowABrowserWithControlAvailableFirst": "Сначала покажите браузер, которым можно управлять",
   "refuseShowACardBesideABrowserPageFirst": "Сначала покажите карточку рядом со страницей браузера",
+  "refuseShowACardWithAModelMenu": "Сначала покажите «Критика» на карточке плана или «Проверить тщательно» на карточке слияния",
   "refuseShowAStartedTaskThatCanMove": "Сначала покажите запущенную задачу, которую можно перенести на другой компьютер",
   "refuseShowAStartedTaskThatCanSwitchModel": "Сначала покажите сведения запущенной задачи, которая может сменить модель",
   "refuseShowAStartedTasksRecordFirst": "Сначала покажите журнал запущенной задачи",

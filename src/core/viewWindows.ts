@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { invokeContract, parseInvokeRequest } from "@shared/ipc";
 import {
+  isWindowDictation,
   WINDOW_ASK_LIVE,
   WINDOW_ASK_WORDS,
   WINDOW_VALUE_OF,
@@ -12,12 +13,13 @@ import {
   windowAskSchema,
 } from "@shared/windowAsks";
 import type { FilePicker } from "./browser/captainFiles";
-import { LOCAL_CLIENT } from "./connection/connection";
+import { LOCAL_CLIENT } from "./connection/connectionTypes";
 import { contractChange } from "./connection/contractChanges";
 import type { CoreActor } from "./dispatcher";
 
 /** A window answers asks (`window-asks.md`). */
 export const WINDOW_ASKS = contractChange("window-asks");
+export const WINDOW_DICTATION = contractChange("window-dictation");
 
 const BROWSER_FILES = contractChange("prompts-reach-you");
 
@@ -43,7 +45,7 @@ type Waiting = {
  * The windows the home asks (docs/view.md, "What the first mate asks of a
  * window"): one ask goes to one computer's window as a live frame, and that
  * window's own answer, by the ask's id, resolves it. The first mate asks look,
- * layout, update and key reminder channels; the home's Devices also asks the
+ * layout, dictation, update and key reminder channels; the home's Devices also asks the
  * local built-in Tailscale channels (`inf:devices:local-tailscale:*`), and
  * a held browser asks its controller for a file selection. The id
  * goes to one connection alone, so only that connection can answer it. A
@@ -103,7 +105,7 @@ export class ViewWindows {
         window.deviceId,
         WINDOW_ASK_LIVE,
         asked,
-        options.change ?? WINDOW_ASKS,
+        options.change ?? (isWindowDictation(channel) ? WINDOW_DICTATION : WINDOW_ASKS),
       )
     ) {
       this.waiting.delete(asked.id);

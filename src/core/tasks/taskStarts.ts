@@ -1016,8 +1016,11 @@ export class TaskStarts {
   private stayOn(id: string, on: string | null): void {
     const execution = this.writer.store.execution;
     if (!execution.exists()) return;
-    const { stay, stayOn } = execution.get(id);
+    const { stay, stayOn, stayState } = execution.get(id);
     if (stay === 0 || stayOn !== on) execution.advanceStay(id, on);
+    // A start of a task whose stay ended with its close opens that stay
+    // again where its conversation and copy still are.
+    else if (stayState === "ended") execution.setStayState(id, "open", null);
   }
 
   dispatch(id: string, input: DispatchInput): void {

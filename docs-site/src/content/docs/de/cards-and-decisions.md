@@ -120,6 +120,9 @@ Um den Verlauf wieder in die Karte einzuklappen, drück ⌘\ (Ctrl+\ unter Linux
 Die Karte bleibt an ihrem Platz, während ihr Verfasser an deiner Antwort arbeitet.
 Ein Crewmitglied zeichnet seine Karte einmal neu, wenn es fertig ist.
 
+Bevor jemand unter der Karte eines Crewmitglieds antwortet, steht über ihrem Feld eine Zeile **arbeitet**, solange das Crewmitglied arbeitet, mit dem, was es gerade tut.
+Drück diese Zeile, um die Unterhaltung des Crewmitglieds zu sehen.
+
 Wenn deine Worte im Verlauf entscheiden, was eine Entscheidungskarte fragt, kann ihr Verfasser seine Antwort so markieren, dass sie die Karte erledigt.
 Die Wahlmöglichkeiten der Karte verschwinden, und sie bleibt vor dir, markiert mit „Durch deine Antwort entschieden“, dem Entschiedenen und einem **Schließen**.
 Deine Worte bleiben als Antwort der Karte erhalten, sodass dieselbe Frage nicht noch einmal gestellt wird.
@@ -226,7 +229,7 @@ Sie funktioniert genauso in einer früheren Karte, in [der ganzen Unterhaltung](
 
 ## Links in einer Karte {#links-in-a-card}
 
-Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, antippst oder auf ihr Enter drückst.
+Eine Webadresse in einer Karte öffnet sich in deinem Standardbrowser, wenn du sie anklickst, mit der mittleren Maustaste anklickst, antippst oder auf ihr Enter drückst.
 Das gilt auch für eine Adresse, die ein Crewmitglied als einfachen Text geschrieben hat, etwa in einem Schritt, der eine Anmeldeseite nennt, auf deinem Computer und auf deinem iPhone oder iPad.
 Das betrifft Adressen, die mit https:// beginnen, und http://-Adressen auf deinem eigenen Computer.
 Eine lange Adresse bricht innerhalb der Karte um.
@@ -253,7 +256,9 @@ Wenn eine Änderung bereit ist, bringt ihr Crewmitglied eine Karte zum Zusammenf
 Sie erzählt die Geschichte der Änderung: warum, was sich geändert hat und was geprüft wurde.
 
 **Bilder Vorher und Nachher.**
-Jeder Bildschirm, den die Änderung berührt, zeigt nebeneinander, wie er vorher aussah und wie er nachher aussieht.
+Jeder Bildschirm, den die Änderung berührt, erscheint als ein Bild, das eine Linie teilt: Vorher links, Nachher rechts.
+Bewege den Zeiger darüber oder ziehe mit dem Finger seitlich, und die Linie folgt; mit der Tastatur bewegen die Pfeiltasten sie.
+**Nebeneinander** über einem Bild zeigt Vorher und Nachher dieses Bildschirms stattdessen nebeneinander.
 Ein neuer Bildschirm zeigt nur Nachher.
 Klick auf ein Bild, um es größer zu sehen und um [auf eine Stelle darin zu zeigen](#pointing-at-a-picture).
 In der großen Ansicht gehen die Pfeiltasten oder die Pfeile an ihren Seiten durch alle Bilder der Karte, sodass Vorher und Nachher eines Bildschirms nur eine Taste auseinanderliegen.
@@ -295,6 +300,10 @@ Die Karte kommt zurück, sobald die Kritik da ist und der Planer darauf geantwor
 Eine Kritik-Zeile am Ende der Karte, direkt über ihren Knöpfen, sagt, wie es um die Kritik steht: Sie zählt die Befunde nach Ernst, und der Planer überarbeitet dieselbe Karte: Er ändert den Plan, wo er zustimmt, fragt dich, wo nur deine Wahl entscheidet, und nimmt die Befunde zusammengeklappt in die Karte auf.
 Nachdem sich der Plan geändert hat, heißt der Knopf **Erneut kritisieren**.
 Automatisch entscheiden und Wischen drücken ihn nie.
+
+**Kritik** und **Sorgfältig prüfen** haben neben ihren Worten je einen kleinen Pfeil, der das Modell wählt, das prüft.
+**Auto**, die Voreinstellung, lässt die App wie bisher wählen; eine Stufe oder ein Modell, das du wählst, steht im Knopf, etwa **Kritik mit Grok 5 Heavy**, und startet nichts, bis du den Knopf drückst.
+Wähl wieder **Auto** oder drück Entf auf dem Pfeil, um die Wahl zu löschen.
 
 ## Dinge, die nur du tun kannst {#things-only-you-can-do}
 

@@ -178,6 +178,8 @@ export type FirstmateHooks = {
   checkQuiet?: (now: number) => void;
   /** A durable-inbox delivery poke for the firstmate lane, on the shared tick. */
   pokeInbox?: () => void;
+  /** Whether a command run for this captain's message still runs, or its answer waits unread. */
+  commandOpen?: (askId: string) => boolean;
   /**
    * A captain's message's work closed or the captain answered a card: the
    * first mate's answer check reads how each message stands, once it is
@@ -383,6 +385,8 @@ export type CrewSupervisorOptions = {
     models: import("../placed/computerChoice").ComputerChoiceModels;
     directions(repoId: string): readonly string[];
     computers(): readonly import("../placed/hoursEnd").HoursEndComputer[];
+    /** The hours a computer takes work the app places, null for this one; undefined, any time. */
+    hoursOf(computerId: string | null): import("@shared/workHours").WorkHours | undefined;
     /** The wall clock and the person's zone; absent, `Date.now` and the local zone. */
     clock?: { now(): number; zone(): string };
   };
@@ -521,6 +525,15 @@ export type CrewSupervisorOptions = {
    */
   commitName?: (cwd: string, taskId: string) => Promise<CommitName>;
   workspace: WorkspaceService;
+  /**
+   * This computer's git endpoint's list of the branches each task created
+   * through it, which a move carries both ways (docs/forge.md, "Crew git
+   * through the app"). Absent, as in tests with no endpoint, a move carries none.
+   */
+  gitCreated?: Pick<
+    import("../forge/gitEndpoint/gitEndpoint").GitEndpoint,
+    "createdBy" | "carryCreated"
+  >;
   repos: RepoRegistry;
   /**
    * The account a project records on its host, as a wait for its sign-in
@@ -644,6 +657,8 @@ export type CrewSupervisorOptions = {
     requestStartedAt?: number;
     /** The quiet look whose turn made it (`TaskRuntime.quietLook`). */
     quietLook?: number;
+    /** The task's session that made the request, for the usage report (`ModelSession.sessionId`). */
+    sessionId?: string;
   }) => void;
   paths: AppPaths;
   /**
@@ -700,8 +715,11 @@ export type CrewSupervisorOptions = {
     taskId: string,
   ) => { jobId: string; command: string; startedAt: number } | undefined;
   oldestLineJob?: (taskId: string, now: number) => BoundJob | undefined;
-  /** Kills a task's background jobs when the task ends (R2). */
-  killJobs?: (taskId: string) => void;
+  /**
+   * Kills a task's background jobs when the task ends (R2), and with
+   * `inLimit` its commands still inside their limit too (`JobManager.killForOwner`).
+   */
+  killJobs?: (taskId: string, also?: { inLimit: true }) => void;
   /**
    * The purge's hold on each folder a session it let go of may still write
    * into, kept across a quit for the next start (docs/task-retention.md).
@@ -1062,10 +1080,11 @@ export type CrewSupervisorOptions = {
         turn?: (taskId: string, running: boolean) => void;
         /** The task's browser shows a page this computer serves with no saved start for it. */
         unstarted?: (taskId: string) => boolean;
-        /** The captain's click on a request card's saved sign-in. */
+        /** The captain's click on a request card's saved sign-in, by the site its button offered. */
         grantSavedSignIn?: (
           taskId: string,
           handle: TaskBrowserHandle,
+          offered: string,
         ) => Promise<TaskBrowserCommandResult>;
       }
     | undefined;
@@ -1141,5 +1160,8 @@ export type PersonalLiveDelegate = {
   wrote: (taskId: string, path: string) => void;
   lint: (input: { id?: string }) => Promise<string>;
   place: (input: { id?: string; taskId: string }) => Promise<PanelPlaceResult>;
-  capture: (input: { id: string; taskId: string }) => Promise<PanelCaptureResult>;
+  capture: (
+    input: { id: string; taskId: string },
+    signal?: AbortSignal,
+  ) => Promise<PanelCaptureResult>;
 };

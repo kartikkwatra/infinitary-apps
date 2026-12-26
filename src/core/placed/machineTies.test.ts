@@ -314,7 +314,7 @@ describe("a memory reading counts a task's machine as that task's", () => {
     dir = undefined;
   });
 
-  async function read(stops: string[]) {
+  async function sampling(stops: string[]) {
     vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
     dir = mkdtempSync(join(tmpdir(), "inf-machine-ties-"));
     const root = join(dir, "018aeb98");
@@ -345,6 +345,7 @@ describe("a memory reading counts a task's machine as that task's", () => {
     });
     let clock = 0;
     let reads = 0;
+    let listings = 0;
     const sampler = new ResourceSampler({
       memory: () => ({ totalBytes: 24 * 1024 ** 3, freeBytes: 1024 ** 3, availableBytes: 0 }),
       cpus: () => [
@@ -354,7 +355,10 @@ describe("a memory reading counts a task's machine as that task's", () => {
           times: { user: ++reads, nice: 0, sys: 1, idle: 1, irq: 0 },
         },
       ],
-      processes: async () => pass(clock),
+      processes: async () => {
+        listings += 1;
+        return pass(clock);
+      },
       machines: async () =>
         new Map([
           [70624, PROOF_VM],
@@ -378,6 +382,11 @@ describe("a memory reading counts a task's machine as that task's", () => {
         clock += ms;
       },
     });
+    return { sampler, listings: () => listings };
+  }
+
+  async function read(stops: string[]) {
+    const { sampler } = await sampling(stops);
     const observation = await sampler.read();
     sampler.dispose();
     if (observation.status !== "sampled" || observation.processes?.status !== "sampled")
@@ -397,6 +406,20 @@ describe("a memory reading counts a task's machine as that task's", () => {
       }),
     ]);
     expect(processes.other).toMatchObject({ processCount: 1, residentBytes: 2.2 * 1024 ** 3 });
+  });
+
+  // INF-17278's approved plan, piece 1: the memory record names each of the
+  // largest programs' task, and a virtual Mac is often the largest. It is asked
+  // as memory runs out, so a recent reading's owners answer it (INF-17884's review).
+  it("gives the proof machine INF-1361's key and the builder none, listing no programs again after a reading", async () => {
+    const { sampler, listings } = await sampling([
+      "container stop infinitary-systemd-proof; container rm infinitary-systemd-proof; container system stop",
+    ]);
+    expect(await sampler.programTasks()).toEqual(new Map([[70624, "INF-1361"]]));
+    const listed = listings();
+    expect(await sampler.programTasks()).toEqual(new Map([[70624, "INF-1361"]]));
+    expect(listings()).toBe(listed);
+    sampler.dispose();
   });
 
   it("leaves both unclaimed when the task's stop names neither", async () => {

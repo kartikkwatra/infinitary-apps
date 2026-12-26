@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { GCProfiler } from "node:v8";
 import type { Worker } from "node:worker_threads";
 import { forgeOf } from "@shared/forge";
@@ -5,8 +6,9 @@ import { type SourceIdentity, sourceIdentitySchema } from "@shared/selfSource";
 import { z } from "zod";
 import releaseConfig from "../../../packaging/release-source.json" with { type: "json" };
 import type { TypedWake } from "../orchestrator/wakes";
+import { unpackedAsarPath } from "../plainFs";
 import type { VersionSummary } from "./freezeTally";
-import { MemoryRecorder } from "./memoryRecorder";
+import { MemoryRecorder, type ProgramMemory } from "./memoryRecorder";
 import type { PassSteps, RunEnded, StepMark } from "./passSteps";
 import { type SystemMemory, systemMemorySchema } from "./systemMemory";
 import { takeWatchdog } from "./watchdog";
@@ -181,6 +183,24 @@ const gcSchema = z.object({
 });
 export type GcReading = z.infer<typeof gcSchema>;
 
+/**
+ * How long the main thread was ready to run and had no processor
+ * (`./readyTime.ts`): `ms` of the `overMs` it was read in, from `samples`
+ * readings, all inside the stall. The readings start once the stall is
+ * noticed, so `overMs` is shorter than `wallMs`. With no such time the line
+ * says why, never zero: `system`, this system gives no such reading;
+ * `failed`, it should have and did not; `missed`, fewer than two readings
+ * fell inside the stall.
+ */
+const readySchema = z.union([
+  z.object({
+    ms: z.number().int().nonnegative(),
+    overMs: z.number().int().nonnegative(),
+    samples: z.number().int().min(2),
+  }),
+  z.object({ unavailable: z.enum(["system", "failed", "missed"]) }),
+]);
+
 const frameSchema = z.object({
   name: z.string(),
   file: z.string(),
@@ -247,9 +267,11 @@ export const freezeLineSchema = z.object({
   paging: pagingSchema.optional(),
   // Optional for old records.
   waits: waitsSchema.optional(),
+  // Optional for old records only.
+  ready: readySchema.optional(),
   // Optional for old records and stalls with no collection in them.
   gc: gcSchema.optional(),
-  // Optional for old records, hosts the watchdog cannot read, and stalls before its first reading.
+  // Optional for old records, hosts with no such reading, and stalls before the first one.
   system: systemMemorySchema.optional(),
   // Optional for old records and hosts where scheduling/load readings are unavailable.
   scheduling: schedulingSchema.optional(),
@@ -351,13 +373,28 @@ export const TALLY_WRITE_MS = 60_000;
 const WRITERS_END_WAIT_MS = 2_000;
 
 /**
+ * koffi's entry for the ready thread: a thread cannot load a native module
+ * from inside app.asar, so it takes the unpacked copy. None where the recorder
+ * runs without its packages: that costs a Mac's lines their ready time, which
+ * then reads as `failed`, and never the recorder.
+ */
+function koffiEntry(): string | undefined {
+  try {
+    const resolved = createRequire(import.meta.url).resolve("koffi");
+    return unpackedAsarPath(resolved) ?? resolved;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * The recorder's main-thread half: it takes the watchdog (`./watchdog.ts`),
  * which the app's entry armed before the app's code loaded, hands it the
  * record, beats every `HEARTBEAT_MS` with the main thread's own processor
  * time, and hands each recorded line to `onFreeze`. With `tally`, it counts
  * this run and each stall in the per-version tally, has its thread write it every
- * `TALLY_WRITE_MS` and on stop, and once the watchdog has recovered the
- * previous runs' unfinished stalls hands every earlier version's summary
+ * `TALLY_WRITE_MS` and on stop, and once the record's thread has recovered
+ * the previous runs' unfinished stalls hands every earlier version's summary
  * to `onVersionsEnded` (INF-3044). A watchdog that fails
  * stops the recorder and never the app. With `memory`, it also keeps the
  * memory reading (`./memoryRecorder.ts`), which needs no watchdog.
@@ -378,7 +415,7 @@ export class FreezeRecorder {
    * app's build.
    */
   private probeSink = 1;
-  /** The watchdog's newest reading of the whole computer's memory, for the memory record. */
+  /** The newest reading of the whole computer's memory (./systemReader.ts), for the memory record. */
   private system: SystemMemory | undefined;
 
   constructor(
@@ -396,8 +433,12 @@ export class FreezeRecorder {
        * and the work unsettled, and each pass's timing goes to `recordPath`.
        */
       steps?: { source: Pick<PassSteps, "listen">; recordPath: string };
-      memory?: { recordPath: string; footprint?: () => Promise<number | null> };
-      /** The environment of the watchdog's system memory reading (`hostEnv()`). */
+      memory?: {
+        recordPath: string;
+        footprint?: () => Promise<number | null>;
+        largestPrograms?: () => Promise<ProgramMemory[] | null>;
+      };
+      /** The environment of the programs the watchdog's threads start (`hostEnv()`). */
       childEnv?: NodeJS.ProcessEnv;
       /** Monotonic counter of committed task writes, read on each heartbeat to count writes per stall. */
       taskWrites?: () => number;
@@ -408,6 +449,9 @@ export class FreezeRecorder {
           recordPath: options.memory.recordPath,
           ...(options.build ? { build: options.build } : {}),
           ...(options.memory.footprint ? { footprint: options.memory.footprint } : {}),
+          ...(options.memory.largestPrograms
+            ? { largestPrograms: options.memory.largestPrograms }
+            : {}),
           system: () => this.system,
         })
       : undefined;
@@ -440,7 +484,7 @@ export class FreezeRecorder {
     }
     this.worker = worker;
     worker.on("message", (message: unknown) => {
-      // The watchdog has handed over every unfinished stall of earlier runs.
+      // Every unfinished stall of earlier runs has been handed over.
       if (message && typeof message === "object" && "recovered" in message) {
         tally?.flush();
         versionsEnded();
@@ -449,7 +493,9 @@ export class FreezeRecorder {
       // A stall's line carries a reading too, as `system`; a reading alone comes as `systemReading`.
       if (message && typeof message === "object" && "systemReading" in message) {
         const system = systemMemorySchema.safeParse(message.systemReading);
-        if (system.success) this.system = system.data;
+        if (!system.success) return;
+        this.system = system.data;
+        this.memory?.heardSystem(system.data);
         return;
       }
       // A native sample named only after its stall's line had been handed over.
@@ -482,6 +528,7 @@ export class FreezeRecorder {
         passMaxLines: PASS_RECORD_MAX_LINES,
         childEnv: this.options.childEnv,
         beatClock,
+        koffiPath: koffiEntry(),
       },
     });
     // The watchdog hears each mark, for a stall it sees while it lasts. The
@@ -628,7 +675,8 @@ export class FreezeRecorder {
 
   /**
    * Stops every part, and resolves once each of its writers has ended: the
-   * memory reading being written, the tally's thread and the watchdog's.
+   * memory reading being written, the tally's thread, and the watchdog's
+   * with the threads it started.
    * Nothing the recorder started writes its records after that, unless the
    * system still held a thread in a file call at `WRITERS_END_WAIT_MS`.
    */

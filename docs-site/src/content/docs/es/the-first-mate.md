@@ -95,7 +95,7 @@ Una tarjeta que pides por su título pasa al frente esté donde esté, aunque la
 En una llamada desde el ordenador, pide ver las tarjetas en una lista o en una pila, o ver la conversación. Si las vistas están una al lado de la otra, el foco del teclado pasa a la columna que pidas.
 Funciona con todos los modelos de voz en directo salvo GPT-Live, que solo habla.
 
-Primero elige un modelo de voz en vivo en Configuración → **Inteligencia** → **Modelos** → **Voz en vivo**.
+Primero elige un modelo de voz en vivo en Configuración → **Inteligencia** → **Voz en vivo**.
 Ahí aparecen todos los proveedores con los que Infinitary puede mantener una llamada, hayas iniciado sesión en ellos o no:
 
 - **Grok**: Grok Voice, con una suscripción de Grok. Una clave de API de Grok no lo incluye.
@@ -122,6 +122,7 @@ Mientras dura la llamada:
 Para colgar, presiona **Colgar** o ⌥⌘C otra vez; Esc nunca termina una llamada.
 Si una llamada se corta o no puede empezar, una línea bajo el cuadro de mensaje dice por qué, con un botón para lo que puedes hacer a continuación.
 Pulsa **Descartar** para quitar la línea.
+Con **Mostrar tarjetas sobre otras apps** activado en Ajustes → Teclado, también puedes llamar desde el cuadro de mensajes bajo las tarjetas, incluso sobre un juego a pantalla completa. Esa llamada termina cuando las tarjetas se van. Una llamada desde la ventana de Infinitary sigue, y una pequeña etiqueta en la parte superior de la pantalla la muestra mientras otra app está delante. Durante una llamada, ⌃⇧M (Ctrl+Mayús+M en Windows) silencia y reactiva el micrófono desde cualquier app.
 Las apps de iPhone, iPad y Android llaman a tu primer oficial de la misma forma, a través de tu computadora ([iPhone y iPad](/es/iphone-and-ipad/#talk-to-your-first-mate)).
 Qué envía una llamada, y a quién, está en [Lo que sale de tu computadora](/es/what-leaves-your-computer/#calls-with-your-first-mate).
 

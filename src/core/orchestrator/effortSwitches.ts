@@ -351,6 +351,7 @@ export class EffortSwitches {
       const accountId = runtime?.accountId ?? record.accountId ?? undefined;
       const resumed = await host.resumeTask(
         taskId,
+        "switch-reopen",
         asked.model && asked.thinkingLevel
           ? {
               model: asked.model,

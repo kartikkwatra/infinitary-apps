@@ -21,6 +21,7 @@ import {
 } from "../../personal/FramedPanelBody";
 import { AppearanceTab } from "../../settings/AppearanceTab";
 import { AutomationTab } from "../../settings/AutomationTab";
+import { CommunityTab } from "../../settings/CommunityTab";
 import { DevicesTab } from "../../settings/DevicesTab";
 import { GeneralTab } from "../../settings/GeneralTab";
 import { IntegrationsTab } from "../../settings/IntegrationsTab";
@@ -181,6 +182,8 @@ export const builtinBindings: PluginBindings = {
           .then((result) => result.shown)
           .catch(() => false),
     },
+    // Links alone, so any first mate's computer can show them; one too old to read the star leaves the ask.
+    community: { Component: CommunityTab, onAView: true, onAnOlderFirstMate: true },
     observe: {
       frame: observeTemplate,
       // Main already gates the IPC; a failure to ask reads as "off".

@@ -47,7 +47,7 @@ export type UnresolvedRange = z.infer<typeof unresolvedRangeSchema>;
 export const starAskRecordSchema = z.object({
   /** When each note that carried the ask was delivered, oldest first. */
   shownAt: z.array(z.number()),
-  /** When the person opened the project's page from a note; null until then. */
+  /** When the person first opened the project's page from the app; null until then. */
   openedAt: z.number().nullable(),
   /** The last answer the person's github.com sign-in gave, and when it was read; null until one. */
   star: z.object({ starred: z.boolean(), readAt: z.number() }).nullable(),
@@ -61,6 +61,8 @@ export const STAR_PAGE_URL = `https://github.com/${STAR_PROJECT}`;
 /** The project's account on X, which a note that lists changes closes on. */
 export const X_HANDLE = "@getinfinitary";
 export const X_PAGE_URL = "https://x.com/getinfinitary";
+/** The invite to the project's Discord server. */
+export const DISCORD_INVITE_URL = "https://discord.gg/Wsy2NpnZDu";
 export const STAR_ASKS_MAX = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const STAR_ASK_SPACING_MS = 30 * DAY_MS;
@@ -101,6 +103,10 @@ export const UNKNOWN_RELEASE_TRACKING: ReleaseTrackingRecord = {
   deliveries: {},
   unresolved: [],
 };
+
+/** What Settings' Community tab shows of the star: whether the person's github.com sign-in last showed one. */
+export const starViewSchema = z.object({ starred: z.boolean() });
+export type StarView = z.infer<typeof starViewSchema>;
 
 /**
  * "stable 0.1.27", "alpha 0.1.28-alpha.3": one name for each, in a sentence.

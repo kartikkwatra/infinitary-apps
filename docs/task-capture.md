@@ -47,7 +47,13 @@ An answer given while the first mate handles a crewmate's report saves that repo
      Putting it away retains the open card and its Tasks row; Show the card brings it back (cards/tasks/agents P0; migration 28 closed every park row and logged it in `park_row_backfill`).
    - `emit_card` note without `task_id` files a `question` task born `done/answered` with the body as outcome; the captain's message attaches to it.
      Revising the card in place revises the same row.
-   - `related` on either card names the tasks it mentions, by id or key; the host links the card's record to each with a `related` edge (`linkRelated` in `firstmateTools.ts`), so each task's record shows the answer, and refuses an unknown one.
+   - `related` on either card names the tasks it mentions,
+     by id or key;
+     the host links the card's record to each with a `related` edge (`linkRelated` in `firstmateLine.ts`),
+     so each task's record shows the answer,
+     and refuses an unknown one.
+     A line written under a card with no body links the same way (`docs/card-threads.md`, "First mate card threads (phase 2)"),
+     and so does a write on someone else's card ("Shared cards" there).
    - The operate tools that still file through `filingOperations` in `firstmateTools.ts` are `schedule_prompt`, `record_knowledge` (`docs/knowledge.md`), `flag_missed_escalation`, `flag_duplicate`, `personalize` and `install_plugin` (`setup_repo` and `unregister_repo` are retired); each files an `operation` task `done/settled` with the tool result as outcome, in the repo's project or Scratch.
 3. At turn end (`AskCapture.endTurn`) every open ask the backend read closes, apart from one whose words wait on the lane for a retry.
    One nothing attached goes to the hinted task, else becomes a standalone `question` task in Scratch titled by the ask's first sentence with the turn's closing text as outcome; either way `attached_via = host:fallback`.
@@ -64,7 +70,9 @@ An answer given while the first mate handles a crewmate's report saves that repo
    Their tool calls still write the task-side records.
 
 Turn scope is the asks whose inputs the backend witnessed with `input_read`: Pi when the user message enters context, Claude at its acknowledgement.
-Pi shrinks a picture past the model's size (2000 pixels a side by default) and adds a line saying so after the message's words, so its read names the words the input was given with whenever the served words are those plus only such lines (`givenWords` in `src/core/pi/session.ts`): a message with a phone screenshot is read like any other.
+Pi shrinks a picture past the model's size (2000 pixels a side by default) and adds a line saying so after the message's words,
+so its read names the words the input was given with whenever the served words are those plus only such lines (`givenWords` in `src/core/pi/rollingSession.ts`):
+a message with a phone screenshot is read like any other.
 A captain steer opens its ask immediately, but an in-flight action keeps its selected source even when the steer is read.
 New actions can name any message this turn has read, or any open one a finished reply has read; unrelated operational actions select no message rather than inheriting the turn's captain words.
 An unread ask stays open without a task attachment or reply from the earlier turn, and its parked captain turn supplies its own read witness later.
@@ -127,7 +135,8 @@ The check runs at the turn's end, after reply capture and the first mate's close
    Older messages with no retained picture copies keep their text-only retry.
    It never quotes closing words, refusal text or an error, and the host's own record for it files no crewmate task.
    The message ends `unresolved`.
-5. A card that can answer the message, offered on the stage after its notice, takes the notice back (`AnswerDeliveryCheck.withdrawNotices`, run whenever a card goes up, is revised or leaves its close-out hold, on every sweep, and on a take back): the message is `covered` again and waits on that card.
+5. A card that can answer the message, offered on the stage after its notice, takes the notice back: the message is `covered` again and waits on that card.
+   `AnswerDeliveryCheck.withdrawNotices` does so whenever a card goes up, is revised or leaves its close-out hold, at every turn's end and sweep, and on a take back.
    A notice for a message the captain took back ("Taking back a message" below) comes down for good.
    A crewmate's card still held for its close-out takes nothing back until it reaches the stage, since the captain sees neither until then.
    While its notice is up the first mate may still name the message on work, so that work's card can be the one.
@@ -136,6 +145,18 @@ The check runs at the turn's end, after reply capture and the first mate's close
    Putting a decision aside keeps its answering offer available and does not withdraw it.
    Every message has its own one retry and its own notice: a newer message about the same work never shares an older message's.
    A notice the captain answered, with Ask again or Leave it, is gone, and its message stays ended.
+
+After the messages a turn read, its end checks the other covered messages (`AnswerDeliveryCheck.readOpen`).
+An accepted answer becomes final, and a message whose work ended with no answer gets its retry.
+It reads the threads of only those that may have moved, since the end holds the main thread and few messages move between two turns.
+`WaitingThreads` (`src/core/orchestrator/waitingThreads.ts`) keeps the last reading's thread in memory for each message it found waiting, and that thread may only say that its message still waits.
+It says so while none of its tasks was written since and no card whose choice filed its work was raised on a task again.
+Its own work must also still run, a request asked for it still be open, or the card it waited on still be up and able to answer it.
+Every other message is read again in full, and nothing is ever finalized, retried or noticed from a kept thread.
+Work can leave a thread or end only by one of those writes, and work that joined since only makes its message wait longer.
+So the end leaves every message, retry and notice as a reading of all of them would.
+The boot reads every open message (`AnswerDeliveryCheck.sweep`), which also refreshes the kept threads.
+So does the check soon after a close or a card's answer while no first mate turn runs (`FirstmateAgent.checkAnswersSoon`).
 
 Boot reconciles from the saved facts: a message stranded mid-turn is judged as uncovered, a retrying message whose wake was served is judged now, and a message whose parked words are still on the lane waits for them; the once-name and the fixed card id rule out a second retry or notice.
 Operational wakes and card clicks open no message and are never checked.
@@ -178,6 +199,9 @@ One module owns the walk (`src/core/tasks/askThreads.ts`, `AskThreads`): the thr
   An answer a message still waits on is served in a turn of its own, as the one retry is, never batched with other wakes and never carried on a captain's turn (`AnswerDeliveryCheck.waitingOn`), so nothing else in that turn counts toward the message.
   A captain's message sent while that turn runs waits on the lane for a turn of its own, as during the retry (`AnswerDeliveryCheck.servedAlone`), and parked captain words are served before a waiting answer.
   The turn that reads the answer (a `requested-response` wake) reads the message too (`AnswerDeliveryCheck.adopt`): a follow-up asked or work started in it stays the message's, a card shown in it is shown for the message, and the message is judged when that turn ends, so an answer written only as closing words gets the one retry below.
+  A command run for the message that outlived its turn is such a wait too (`AskEndingHost.commandOpen`):
+  the message reads as working while the command runs or its answer waits unread,
+  and the turn that reads the `command-answered` wake reads the message.
   Several messages asked of one long task each wait on their own requests and end on their own answers; the messages one steer names share its one request, and the turn that reads its answer reads every one of them.
   A crewmate that answers with `reply`'s `response` writes its answer as a line in an open card's thread, where the captain reads it: the message is then accepted on that card (`AskEnding` reads `InboxStore.answeredLine`), and the `requested-response` wake names the line and tells the first mate not to write it again; a closed card's dated clarification does neither for that response, so the message keeps its relay sentence and the one retry.
   The first mate's own clarification ends nothing unless it names the captain's newest message on that card: that line is the message's reply (`noteTyped` records `kind: reply`), so the retry the wake asks for can land.
@@ -257,9 +281,29 @@ A card speaks only for its own task: the close line or merge line is written onl
 - Otherwise the app's one closing note goes up, marked as the answer.
 - Work no message of the captain's covers, such as work the fleet started, puts up a note only when it merged or released and nothing of the task is on the stack.
 
-Open-thread reads list every followed, unended message in one query (`TaskService.capture.openThreadAsks`), each message decoded once; each call reads current storage, with no retained thread cache.
-The first mate's turn facts list the open messages (`open_asks`), one per row: each one's id, when it was sent, how it stands and the work that still runs for it, newest first and bounded like the task list, with a notice still up counted as unanswered; a later turn carries only the rows that changed and the ids that left, the note beside them (`open_asks_note`) says how they read, and `open_asks_unlisted` says how many older ones are not listed, so a count that moves sends that line alone; `open_work` lists every one, one per row, with its words.
-They never repeat the captain's words, which are in its conversation.
+Open-thread reads list every followed, unended message in one query (`TaskService.capture.openThreadAsks`), each message decoded once.
+Each call reads current storage, and only the turn's end keeps threads between two readings ("Answer delivery" above).
+The first mate's turn facts list the open messages (`open_asks`),
+one per row:
+each one's id,
+when it was sent,
+how it stands and the work that still runs for it,
+newest first and at most `OPEN_ASKS_LISTED` of them,
+with a notice still up counted as unanswered;
+a later turn carries only the rows that changed and the ids that left,
+the note beside them (`open_asks_note`) says how they read,
+and `open_asks_unlisted` says how many older ones are not listed,
+so a count that moves sends that line alone;
+`open_work` lists every one,
+one per row,
+with its words.
+These rows never repeat the captain's words, which are in its conversation.
+After a fold the facts list every open message until the next whole context,
+since the fold's summary may have lost the older ones' words:
+`open_ask_lines` gives each one's id,
+how its words begin and how it stands,
+and a message that changes comes as its row (`docs/orchestrator-contract.md`,
+"A fold serves a compact context").
 
 ## Taking back a message
 

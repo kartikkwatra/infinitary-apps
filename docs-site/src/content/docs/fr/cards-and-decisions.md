@@ -120,6 +120,9 @@ Pour replier le fil dans la carte, appuyez sur ⌘\ (Ctrl+\ sous Linux et Window
 La carte reste à sa place pendant que son auteur traite votre réponse.
 Un équipier redessine sa carte une seule fois, quand il a terminé.
 
+Avant que quiconque réponde sous la carte d’un équipier, une ligne **en cours** s’affiche au-dessus de son champ tant que cet équipier travaille, avec ce qu’il fait en ce moment.
+Appuie sur cette ligne pour voir la conversation de l’équipier.
+
 Quand vos mots dans le fil décident de ce que demande une carte de décision, son auteur peut marquer sa réponse comme réglant la carte.
 Les choix de la carte disparaissent, et elle reste devant vous, marquée « Réglée par votre réponse », avec ce qui a été décidé et un seul **Fermer**.
 Vos mots sont gardés comme réponse de la carte, si bien que la même question n’est pas reposée.
@@ -226,7 +229,7 @@ Elle marche de la même façon dans une carte passée, dans [toute la conversati
 
 ## Liens dans une carte {#links-in-a-card}
 
-Une adresse web dans une carte s’ouvre dans votre navigateur par défaut quand vous cliquez dessus, la touchez ou appuyez sur Entrée.
+Une adresse web dans une carte s’ouvre dans votre navigateur par défaut quand vous cliquez dessus, cliquez dessus avec le bouton du milieu, la touchez ou appuyez sur Entrée.
 Cela vaut aussi pour une adresse qu’un membre d’équipage a écrite en texte simple, comme une étape qui dit d’ouvrir une page de connexion, sur votre ordinateur et sur votre iPhone ou iPad.
 Cela concerne les adresses qui commencent par https://, et les adresses http:// de votre propre ordinateur.
 Une longue adresse passe à la ligne dans la carte.
@@ -253,7 +256,9 @@ Quand un changement est prêt, son équipier apporte une carte de fusion.
 Elle raconte le récit du changement : pourquoi, ce qui a changé et ce qui a été vérifié.
 
 **Images Avant et Après.**
-Chaque écran que touche le changement montre son aspect avant et son aspect après, côte à côte.
+Chaque écran que touche le changement s’affiche en une seule image partagée par une ligne, Avant à gauche et Après à droite.
+Déplace le pointeur dessus, ou fais-la glisser de côté avec un doigt, et la ligne suit ; au clavier, les flèches la déplacent.
+**Côte à côte**, au-dessus d’une image, montre plutôt l’Avant et l’Après de cet écran l’un à côté de l’autre.
 Un nouvel écran ne montre que Après.
 Cliquez sur une image pour l’agrandir, et pour [désigner un endroit dessus](#pointing-at-a-picture).
 Dans la grande vue, les touches fléchées ou les flèches sur ses côtés parcourent toutes les images de la carte : l’Avant et l’Après d’un écran ne sont qu’à une touche l’un de l’autre.
@@ -295,6 +300,10 @@ La carte revient une fois la critique arrivée et le planificateur y a répondu,
 Une ligne Critique en bas de la carte, juste au-dessus de ses boutons, dit où en est la critique : elle compte ses remarques selon leur gravité, et le planificateur révise la même carte : il change le plan là où il est d’accord, te demande là où seul ton choix tranche, et replie les remarques dans la carte.
 Une fois le plan changé, le bouton devient **Critiquer à nouveau**.
 Décider automatiquement et le balayage ne l’appuient jamais.
+
+**Critiquer** et **Revoir minutieusement** ont chacun une petite flèche à côté de leurs mots qui choisit le modèle qui fait la revue.
+**Auto**, le réglage par défaut, laisse l’app choisir comme avant ; un niveau ou un modèle que tu choisis s’affiche dans le bouton, comme **Critiquer avec Grok 5 Heavy**, et ne lance rien tant que tu n’appuies pas sur le bouton.
+Choisis de nouveau **Auto**, ou appuie sur Suppr sur la flèche, pour l’effacer.
 
 ## Ce que vous seul pouvez faire {#things-only-you-can-do}
 

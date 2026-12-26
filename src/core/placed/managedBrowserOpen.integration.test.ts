@@ -244,7 +244,7 @@ it("routes a cold resume to a new shell before delivering its first prompt", asy
     });
   });
   await at.inReach(task);
-  const { session } = await at.home().supervisor.sessions.resumeTask(task);
+  const { session } = await at.home().supervisor.sessions.resumeTask(task, "lane-resume");
   if (!session) throw new Error("The home did not accept the replacement conversation.");
   expect(grants().browserRevocation()?.token).toBe("legacy-revocation");
   await expect(session.steer("Also check the heading.")).rejects.toBeInstanceOf(NotOpenThere);

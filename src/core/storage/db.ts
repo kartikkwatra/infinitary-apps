@@ -2,7 +2,11 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Database from "better-sqlite3";
-import { repairForeignHomePaths, repairMovedTaskFolders } from "../folderMove/taskFolders";
+import {
+  repairForeignHomePaths,
+  repairMovedTaskFolders,
+  repairMovedTaskFoldersOffThread,
+} from "../folderMove/taskFolders";
 import {
   addCardAfterMerge,
   addCardAnswerer,
@@ -13,7 +17,9 @@ import {
 } from "./cardMigrations";
 import { addOriginalCaptainText } from "./correctionMigrations";
 import { addCrewResponses } from "./inboxMigrations";
+import { limitLogFile } from "./logFold";
 import { migrateChanges } from "./migrateChanges";
+import { addCardAppNote } from "./migration-steps/card-app-note";
 import { addCardRowEndings } from "./migration-steps/card-row-endings";
 import {
   addHousekeepingIndexes,
@@ -92,6 +98,7 @@ export const CARD_AFTER_MERGE_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardAfte
 export const CARD_FILES_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardFiles) + 1;
 export const CARD_LIVE_READS_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardLiveReads) + 1;
 export const CARD_ROW_ENDINGS_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardRowEndings) + 1;
+export const CARD_APP_NOTE_MIGRATION_VERSION = MIGRATIONS.indexOf(addCardAppNote) + 1;
 export const PLUGIN_KIND_MIGRATION_VERSION = MIGRATIONS.indexOf(addPluginKind) + 1;
 
 /** Named boundaries keep upgrade fixtures tied to their migration, not the newest release. */
@@ -195,6 +202,8 @@ export type OpenDatabaseOptions = {
    * (INF-9443, INF-9464).
    */
   deferQueryIndexes?: boolean;
+  /** Leave a moved home's task folders to `openDatabaseForStart`, which repairs them off this thread. */
+  deferFolderRepair?: boolean;
 };
 
 /**
@@ -211,22 +220,41 @@ export function openCheckedDatabase(
   mkdirSync(userDataDir, { recursive: true });
   const db = new Database(join(userDataDir, "firstmate.db"));
   db.pragma("journal_mode = WAL");
+  limitLogFile(db);
   db.pragma("foreign_keys = ON");
   // Keep hot housekeeping pages in SQLite instead of repeatedly copying
-  // them through the small default cache. Negative units are KiB (32 MiB),
+  // them through the small default cache. Negative units are KiB (128 MiB),
   // an advisory cache target, not a preallocation or a bound on the database.
-  db.pragma("cache_size = -32768");
+  // 128 MiB keeps a busy minute's pages after macOS drops them from its file
+  // cache under memory pressure; 32 and 64 MiB reread several times more from
+  // disk then, and larger sizes saved no more reads.
+  db.pragma("cache_size = -131072");
   registerViewFunctions(db);
   registerTaskSearch(db);
   migrate(db, throughVersion, options?.deferQueryIndexes === true);
   // A home that already moved still names the older folder on a task held
-  // elsewhere. The rewrite is idempotent, and a folder with no move record
+  // elsewhere. Each move is repaired once, and a folder with no move record
   // is left alone (folderMove/taskFolders.ts).
-  repairMovedTaskFolders(userDataDir, db);
+  if (!options?.deferFolderRepair) repairMovedTaskFolders(userDataDir, db);
   // A home moved from another kind of computer before the arrive read its paths in their own
   // form still names the old data folder (#1550). Idempotent (folderMove/taskFolders.ts).
   repairForeignHomePaths(userDataDir, db);
   recordPersistedFormat(userDataDir);
+  return db;
+}
+
+/**
+ * `openCheckedDatabase` for the first mate's start, whose window and phone
+ * wait on this thread: the optional query indexes are built once the core
+ * runs, and a moved home's task folders are repaired on the database thread,
+ * before the caller can read a task.
+ */
+export async function openDatabaseForStart(userDataDir: string): Promise<AppDatabase> {
+  const db = openCheckedDatabase(userDataDir, undefined, {
+    deferQueryIndexes: true,
+    deferFolderRepair: true,
+  });
+  await repairMovedTaskFoldersOffThread(userDataDir, db);
   return db;
 }
 

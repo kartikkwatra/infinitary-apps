@@ -1,5 +1,6 @@
-import { type Card, isReadyDecision } from "@shared/cards";
+import { type Card, isReadyDecision, mergeHeldOn } from "@shared/cards";
 import type { Slot } from "@shared/modelSlots";
+import { waitsOnCaptain } from "@shared/nowPanel";
 import { captainActionResult } from "@shared/requiredActions";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import type { ProjectTagView } from "@shared/tags";
@@ -27,7 +28,7 @@ import { holdingWaits, waitsSince } from "./holdingWaits";
 import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { savedStartNotice } from "./roomRetry";
 import { stepWayBack } from "./stepWaits";
-import { liveGate, liveGates, taskHolds } from "./taskHolds";
+import { askingDecision, liveGate, liveGates, taskHolds } from "./taskHolds";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
 import { type TaskWaitFacts, taskWaitsOf } from "./taskWaits";
@@ -181,6 +182,9 @@ export function graphOf(
       awayCards.set(card.taskId, card.id);
       continue;
     }
+    // A merge card whose Merge is held waits on its crewmate's next card, so
+    // it neither asks the captain nor stands for the gate's card (`mergeHeldOn`).
+    if (mergeHeldOn(card)) continue;
     openCardIds.add(card.id);
     if (card.actions.length > 0 && card.taskId) durableDecisions.add(card.taskId);
   }
@@ -324,7 +328,7 @@ export function viewOf(
       captainWait ||
       graph.durableDecisions.has(record.id) ||
       gateCard !== null ||
-      (open && decision !== null) ||
+      (open && askingDecision(record) !== null) ||
       deadBlocker);
   const filing = crewFilingStateOf(record, crewFilingOrigin(record, graph) !== undefined, () =>
     options.tasks.starts.stoppedByCaptain(record),
@@ -454,8 +458,7 @@ function countedAs(record: TaskRecord, view: TaskView, cutoff: number): (keyof C
     return record.status === "done" && (record.closedAt ?? 0) >= cutoff ? ["doneRecent"] : [];
   const as: (keyof Counts)[] = [record.status === "open" ? "open" : "active"];
   if (view.flags.needsYou) as.push("needsYou");
-  if (view.answerNoteId || view.waitingCardId || (view.requiredAction && view.status === "open"))
-    as.push("waitingOnYou");
+  if (waitsOnCaptain(view)) as.push("waitingOnYou");
   return as;
 }
 

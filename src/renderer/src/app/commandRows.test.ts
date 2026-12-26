@@ -152,6 +152,12 @@ describe("command search's list", () => {
       { id: "cards.choice-3", label: "Press the third choice", keys: "⌘3", refusal: null },
       { id: "cards.choice-4", label: "Press the fourth choice", keys: "⌘4", refusal: null },
       {
+        id: "cards.review-model",
+        label: "Choose a model for this card's review",
+        keys: "⌥⌘2",
+        refusal: null,
+      },
+      {
         id: "cards.previous",
         label: "Show the previous card",
         keys: "⇧⌘[",
@@ -254,6 +260,7 @@ describe("command search's list", () => {
       ["cards.choice-2", "⌘2"],
       ["cards.choice-3", "⌘3"],
       ["cards.choice-4", "⌘4"],
+      ["cards.review-model", "⌥⌘2"],
       ["cards.previous", "⇧⌘["],
       ["cards.next", "⌘J"],
       ["cards.next-new", "⌥⇧⌘]"],

@@ -102,6 +102,13 @@ export type PairedDevices = {
   /** Whether a device admitted earlier is still paired. */
   holds(deviceId: string): boolean;
   /**
+   * A removed computer's work heard it on its connection: it answered for
+   * its `unpaired` frame (`removal-notice`) or closed after reading it, or
+   * echoed the `unpaired` close. The
+   * farewell kept for it is forgotten, so nothing waits on its next dial.
+   */
+  heardRemoval?(deviceId: string): void;
+  /**
    * Whether a paired device may control this first mate now: its Can control
    * your first mate is on (docs/devices.md, "What a computer can do"). Asked
    * at each window's welcome and each of its requests.

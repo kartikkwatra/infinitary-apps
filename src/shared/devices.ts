@@ -17,6 +17,7 @@ import { SOURCE_LANGUAGE } from "./i18n/languages.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { phoneTailscaleSchema } from "./tailscale";
 import { updateLetGoSchema, updateWorkSchema } from "./update";
+import { workHoursSchema } from "./workHours";
 import { deviceWorkSetupSchema } from "./workSetup";
 
 export { dialAddressSchema, splitDialAddress, typedDialAddress } from "./dialAddress";
@@ -693,6 +694,12 @@ export const deviceViewSchema = z.strictObject({
    */
   abilities: deviceAbilitiesSchema.optional(),
   /**
+   * The hours it takes work the app places on its own (docs/devices.md,
+   * "Work hours"); absent is any time. A view that does not list
+   * `computer-work-hours` is sent the row without it.
+   */
+  workHours: workHoursSchema.optional(),
+  /**
    * The macOS user a computer that runs work runs as, as it said when it
    * joined; absent for a view.
    */
@@ -1175,6 +1182,8 @@ export const ownComputerNamesSchema = z.strictObject({
   awake: awakeLineSchema.optional(),
   /** Whether the first mate's computer's System resource scheduler is on (`load-scheduler.md`). */
   scheduler: z.boolean().optional(),
+  /** The hours this computer takes work the app places on its own (`computer-work-hours.md`); absent is any time. */
+  workHours: workHoursSchema.optional(),
 });
 export type OwnComputerNames = z.infer<typeof ownComputerNamesSchema>;
 
@@ -1214,14 +1223,29 @@ export function deviceNamed(
   );
 }
 
+/** Which Infinitary a computer on another version has, beside this computer's. */
+function otherVersionLine({ app, than }: DeviceOtherVersion): string {
+  if (app) {
+    if (than === "older") return m.settingsDevicesVersionHasOlder({ version: app });
+    if (than === "newer") return m.settingsDevicesVersionHasNewer({ version: app });
+    return m.settingsDevicesVersionHasOther({ version: app });
+  }
+  if (than === "older") return m.settingsDevicesVersionOlder();
+  if (than === "newer") return m.settingsDevicesVersionNewer();
+  return m.settingsDevicesVersionOther();
+}
+
 function appVersionLine(device: { system?: DeviceSystem | undefined }, version: DeviceAppVersion) {
+  const app = version.app;
   if (isPhone(device))
-    return version.app ? `Its app has version ${version.app}.` : "Its app did not say its version.";
-  if (!version.app) return "Its app has an older Infinitary, too old to say its version.";
-  if (version.same) return `Its app has Infinitary ${version.app}, as ${HERE.this} does.`;
-  if (version.than)
-    return `Its app has Infinitary ${version.app}, ${version.than} than ${HERE.this}'s.`;
-  return `Its app has Infinitary ${version.app}.`;
+    return app
+      ? m.settingsDevicesVersionAppPhone({ version: app })
+      : m.settingsDevicesVersionAppPhoneUnsaid();
+  if (!app) return m.settingsDevicesVersionAppTooOld();
+  if (version.same) return m.settingsDevicesVersionAppSame({ version: app });
+  if (version.than === "older") return m.settingsDevicesVersionAppOlder({ version: app });
+  if (version.than === "newer") return m.settingsDevicesVersionAppNewer({ version: app });
+  return m.settingsDevicesVersionApp({ version: app });
 }
 
 /**
@@ -1262,17 +1286,10 @@ export const deviceWords = {
       const has = m.devicesSourceOtherBuild({ commit: shortCommit(other.source.commit) });
       return other.takesWork ? has : `${has} ${m.devicesSourceNoWorkUntilMatched()}`;
     }
-    const has =
-      other.app && other.than
-        ? `Has Infinitary ${other.app}, ${other.than} than ${HERE.this}'s.`
-        : other.app
-          ? `Has Infinitary ${other.app}, another version than ${HERE.this}'s.`
-          : other.than
-            ? `Has ${other.than === "older" ? "an older" : "a newer"} Infinitary than ${HERE.this}.`
-            : `Has another version of Infinitary than ${HERE.this}.`;
-    const said = other.takesWork ? has : `${has} It takes no new work until it is updated.`;
+    const has = otherVersionLine(other);
+    const said = other.takesWork ? has : `${has} ${m.settingsDevicesVersionNoWork()}`;
     // One no home can update is updated by an install there.
-    if (itself) return `${said} Install the newer Infinitary on that computer.`;
+    if (itself) return `${said} ${m.settingsDevicesVersionInstallThere()}`;
     // Match on one too old for the update order makes the command to run
     // there instead, whatever installed it: the routes below are the order's.
     if (other.updateBy !== "connection") return said;
@@ -1295,7 +1312,7 @@ export const deviceWords = {
     const work = device.workVersion;
     const lines: string[] = [];
     if (app) lines.push(appVersionLine(device, app));
-    if (work) lines.push(`Its work runs Infinitary ${work}, as ${HERE.this} does.`);
+    if (work) lines.push(m.settingsDevicesVersionWorkSame({ version: work }));
     return lines.length > 0 ? lines.join(" ") : null;
   },
 
@@ -1331,15 +1348,13 @@ export const deviceWords = {
  * and a phone's, scanned as its code or pasted there.
  */
 export const LINK_SAY = {
-  computer: [
-    `Your first mate stays on ${HERE.this}. Your other ${COMPUTER.one} will show it and can run work for it.`,
-    `Paste this link into Infinitary on your other ${COMPUTER.one}, at its first launch.`,
-  ],
-  phone: [
-    `Your first mate stays on ${HERE.this}. Your phone shows its cards and Activity.`,
-    "Scan the code inside Infinitary on your phone, or paste this link there.",
-  ],
-} as const;
+  get computer() {
+    return [m.settingsDevicesLinkStays(), m.settingsDevicesLinkPaste()] as const;
+  },
+  get phone() {
+    return [m.settingsDevicesLinkStaysPhone(), m.settingsDevicesLinkScan()] as const;
+  },
+};
 
 /** The phone panel describes the invitation's actual order, never inferred reachability. */
 export function phoneRouteWords(link: string): string {
@@ -1350,8 +1365,8 @@ export function phoneRouteWords(link: string): string {
     octets[0] === 100 &&
     (octets[1] ?? 0) >= 64 &&
     (octets[1] ?? 0) <= 127
-    ? "This link prefers your private network, with local addresses as fallbacks. Both devices need access to that network."
-    : "Only local addresses are available. Your phone needs to share this computer’s network.";
+    ? m.settingsDevicesLinkRoutePrivate()
+    : m.settingsDevicesLinkRouteLocal();
 }
 
 /** Latest controller fact wins; otherwise retain the joining computer's reported startup capability. */

@@ -95,7 +95,7 @@ Um cartão que você pede pelo título vem para a frente onde quer que esteja, m
 Em uma chamada pelo computador, peça para ver os cartões em lista ou em pilha, ou para ver a conversa. Se as visualizações estiverem lado a lado, o foco do teclado vai para a coluna que você pedir.
 Isso funciona com todo modelo de voz ao vivo, menos o GPT-Live, que só conversa.
 
-Primeiro escolha um modelo de voz ao vivo em Ajustes → **Inteligência** → **Modelos** → **Voz ao vivo**.
+Primeiro escolha um modelo de voz ao vivo em Ajustes → **Inteligência** → **Voz ao vivo**.
 A lista mostra todos os provedores pelos quais o Infinitary consegue manter uma ligação, tenha você feito login neles ou não:
 
 - **Grok**: o Grok Voice, com uma assinatura do Grok. Uma chave de API do Grok não o inclui.
@@ -122,6 +122,7 @@ Durante a ligação:
 Pressione **Encerrar ligação**, ou ⌥⌘C de novo, para desligar; Esc nunca encerra uma ligação.
 Se uma ligação cair ou não conseguir começar, uma linha abaixo da caixa de mensagem diz o porquê, com um botão para o que fazer em seguida.
 Toque em **Dispensar** para tirar a linha.
+Com **Mostrar cartões sobre outros apps** ligado em Ajustes → Teclado, você também pode ligar pela caixa de mensagem sob os cartões, até sobre um jogo em tela cheia. Essa chamada termina quando os cartões somem. Uma chamada da janela do Infinitary continua, e um pequeno selo no topo da tela a mostra enquanto outro app está na frente. Durante uma chamada, ⌃⇧M (Ctrl+Shift+M no Windows) silencia e reativa o microfone de qualquer app.
 Os apps de iPhone, iPad e Android ligam para o seu imediato do mesmo jeito, pelo seu computador ([iPhone e iPad](/pt-br/iphone-and-ipad/#talk-to-your-first-mate)).
 O que uma ligação envia, e para quem, está em [O que sai do seu computador](/pt-br/what-leaves-your-computer/#calls-with-your-first-mate).
 

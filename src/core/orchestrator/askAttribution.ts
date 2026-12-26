@@ -75,9 +75,16 @@ const FILING_TOOLS = new Set(["spawn_crewmate", "create_task"]);
 // The tools whose ask_id may list every message the work answers.
 const WORK_TOOLS = new Set([...FILING_TOOLS, "steer_crewmate"]);
 
+// The ids origin takes, short enough for a call template, which shows a description past
+// TEMPLATE_PLACEHOLDER_MAX as the bare field name: shown `--origin "<origin>"`, a Pi first mate named
+// the card the captain had replied under and was refused (INF-16711).
+// i18n-exempt: a tool field's label served to the first mate
+const ORIGIN_IDS = "Automation id, clicked card's id or reporting task key";
+
 // i18n-exempt: a tool description served to the first mate
 const ORIGIN = Type.Optional(
   Type.String({
+    title: ORIGIN_IDS,
     description:
       "When this turn read several automation runs, card choices or crewmate reports, or one beside a captain message: the one answered, by automation id, card id or reporting task key, in place of a message. A card choice captain_resolutions lists counts too, when this work answers it. A reply under a card is the captain's message, not a card choice.",
   }),
@@ -215,7 +222,7 @@ const BOTH_NAMED =
 // action may name the run, click or report whose authority it acts on.
 // i18n-exempt: a tool description served to the first mate
 const ORIGIN_AS_CREATE_TASK = Type.Optional(
-  Type.String({ description: "As create_task's origin." }),
+  Type.String({ title: ORIGIN_IDS, description: "As create_task's origin." }),
 );
 
 // Distribute over the tool union so each name keeps its own argument schema.

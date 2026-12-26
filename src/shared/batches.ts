@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formatTime, servedDateTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { type Said, said, saidSchema } from "./i18n/said.ts";
 
 /**
  * Batches of your own (docs/forge.md, "Batches of your own"): one person's
@@ -92,11 +93,14 @@ export const batchChangeSchema = z.object({
   /**
    * The open batch's version this change was rebuilt on while that batch
    * ran (docs/forge.md, "A change rebuilt on an open batch"), and the
-   * changes, by task and approved version, that version carries. It goes
-   * behind those changes, carried as its own difference from `head`,
-   * never whole; once any of them is neither ahead of it at that version nor
-   * merged at it, that difference still goes while it combines, and the
-   * change is left out for its crewmate to rebuild only when it clashes.
+   * changes, by task and approved version, that version carries in commit
+   * order. It goes behind the other changes among them, carried as its own
+   * difference from `head`, never whole; once any of those is neither ahead
+   * of it at that version nor merged at it, that difference still goes while
+   * it combines, and the change is left out for its crewmate to rebuild when
+   * it clashes. This change's own earlier version may be among them: it never
+   * waits for that one, whose files in `head` go with it (`ownWork`,
+   * `src/core/batches/ownEarlier.ts`).
    */
   onBatch: z
     .object({
@@ -374,7 +378,8 @@ export const openBatchSchema = z.object({
    * `members` (`keptBatchVersions`, `src/core/batches/branchVersions.ts`). A change approved on
    * one that did not carry it is read from it when its repair is declared after the batch is
    * combined again (docs/delivery-rigor.md, "Repairs"). A new batch, on a branch of its own,
-   * starts without it; an older app drops it on its next save.
+   * starts without it, and the record keeps these versions as ended ones (`endedVersions`); an
+   * older app drops it on its next save.
    */
   earlier: z
     .array(
@@ -640,6 +645,43 @@ export const batchCheckedSchema = z.object({
 });
 export type BatchChecked = z.infer<typeof batchCheckedSchema>;
 
+/**
+ * A combined batch from just before its push until the app knows how that push ended
+ * (docs/forge.md, "A push that is cut"): the branch, the version and what the combine carried, so
+ * a push cut at its time limit, or by the app closing, is read back and carried on, or sent
+ * again, instead of combined again. An older app drops it and combines again.
+ */
+export const batchPushingSchema = z.object({
+  branch: z.string(),
+  origin: z.string().nullable(),
+  head: z.string(),
+  base: z.string(),
+  /** The version the branch had where the project lives, or null for a new branch. */
+  expected: z.string().nullable(),
+  /** When it was combined (epoch ms), which the project's batch gap counts from. */
+  at: z.number(),
+  /** The open batch combined again, rather than a new batch from the line. */
+  again: z.literal(true).optional(),
+  members: z.array(batchMemberSchema),
+  /** Each change the combine left out, with why, as `Combined.leftOut` (src/core/batches/combine.ts). */
+  leftOut: z.array(
+    z.object({
+      change: batchChangeSchema,
+      reason: z.string(),
+      ahead: z.string().optional(),
+      clash: z.literal(true).optional(),
+      stackFrom: z.string().optional(),
+      stackMain: z.object({ branch: z.string(), head: z.string() }).optional(),
+      stackLanded: z.literal(true).optional(),
+      alone: z.literal(true).optional(),
+      behind: z.literal(true).optional(),
+      stacked: z.literal(true).optional(),
+    }),
+  ),
+  waiting: z.array(batchChangeSchema).optional(),
+});
+export type BatchPushing = z.infer<typeof batchPushingSchema>;
+
 const batchRecordShape = z.object({
   line: z.array(batchChangeSchema),
   open: openBatchSchema.optional(),
@@ -653,6 +695,21 @@ const batchRecordShape = z.object({
    * batch while a declared fix is outstanding.
    */
   repairSet: batchRepairSetSchema.optional(),
+  /**
+   * What each held version the record still names carried, in commit order: one
+   * in `repairSet.held` or verified for a fix (`heldBase`, `fixes[].base`). A fix
+   * built on it takes its own earlier version's files from there, also once that
+   * batch ended (docs/forge.md, "A held batch"). `Batches.save` alone writes it;
+   * an older app drops it on its next save.
+   */
+  heldCarried: z
+    .array(
+      z.object({
+        head: z.string(),
+        members: z.array(z.object({ taskId: z.string(), head: z.string() })),
+      }),
+    )
+    .optional(),
   /** Legacy read-only field mapped into `repairSet` on read. */
   fixes: z.array(z.string()).optional(),
   /** Every send-back of an open task's change, oldest first (`BatchSendBack`). */
@@ -677,6 +734,19 @@ const batchRecordShape = z.object({
   paused: z.object({ at: z.number() }).optional(),
   /** The batches that ended within `FINISHED_BATCH_KEPT_MS`, oldest first. */
   finished: z.array(finishedBatchSchema).optional(),
+  /**
+   * Each version the branch of a batch that has ended carried, its own and its early runs'
+   * (`openBatchVersions`, `src/core/batches/branchVersions.ts`), the first ended first: `at` is
+   * when that batch merged, closed or moved to another branch, and each stays for
+   * `ENDED_VERSIONS_KEPT_MS` after it. `tasks` are those whose change it carried at a version
+   * that had not merged by then: it is never such a change's base, since that change's own files
+   * are already in it. A change approved on one is read from it when its repair is declared
+   * after that end (docs/delivery-rigor.md, "Repairs"). An older app drops the list on its next
+   * save.
+   */
+  endedVersions: z
+    .array(z.object({ head: z.string(), at: z.number(), tasks: z.array(z.string()) }))
+    .optional(),
   /**
    * The last open batch version each task's crewmate was told to rebuild
    * its change on (docs/forge.md, "A change rebuilt on an open batch"), at
@@ -709,6 +779,7 @@ const batchRecordShape = z.object({
   practiced: z.array(z.string()).optional(),
   /** The last finished check of the line, replaced by the next. An older app ignores it. */
   checked: batchCheckedSchema.optional(),
+  pushing: batchPushingSchema.optional(),
 });
 /**
  * An interface, not an alias, with the schema typed by it, so the IPC contract that embeds a
@@ -940,6 +1011,48 @@ export const batchControlSchema = z.discriminatedUnion("control", [
 export type BatchControl = z.infer<typeof batchControlSchema>;
 export const BATCH_CONTROLS = ["start-now", "pause", "resume", "stop"] as const;
 
+/** A control saved until a turn at the project's batches carries it out; Stop is answered by its own turn. */
+export const batchAskSchema = z.object({
+  control: z.enum(["start-now", "pause", "resume"]),
+  /** When it was asked (epoch ms): a pause counts from it. */
+  at: z.number(),
+  /** The first mate asked, so it hears of a start that fails. */
+  wake: z.literal(true).optional(),
+});
+export type BatchAsk = z.infer<typeof batchAskSchema>;
+
+/**
+ * A project's saved batch controls (docs/forge.md, "Batch controls"), kept apart from
+ * `BatchRecord`: a pass saves the record it read whole, so a press written there while it runs
+ * would be lost. An older app ignores them.
+ */
+export const batchAsksSchema = z.object({
+  /** In the order they were asked. */
+  waiting: z.array(batchAskSchema),
+  /** The last Start now that started no batch, until a batch opens or a control is asked again. */
+  failed: z
+    .object({
+      at: z.number(),
+      /** Why, in English, or as the host or git said it. */
+      reason: z.string(),
+      /** The app's own words for why, which a view says in the captain's language. */
+      said: saidSchema.optional(),
+    })
+    .optional(),
+});
+export type BatchAsks = z.infer<typeof batchAsksSchema>;
+
+/** The pause as it stands once every waiting ask is carried out: what every reader shows. */
+export function pauseAfter(
+  record: Pick<BatchRecord, "paused"> | undefined,
+  asks: BatchAsks | undefined,
+): BatchRecord["paused"] {
+  let paused = record?.paused;
+  for (const ask of asks?.waiting ?? [])
+    paused = ask.control === "pause" ? (paused ?? { at: ask.at }) : undefined;
+  return paused;
+}
+
 /**
  * When the project's next batch may form under its gap (epoch ms), or
  * undefined when one may form at once: no gap, or no batch formed yet.
@@ -984,7 +1097,7 @@ export type BatchStatus = {
   /**
    * When the next batch starts, epoch ms, while the change waits in line under
    * the project's batch gap: a person's card words this time in their own form
-   * (`waitingUntilWords`).
+   * (`waitingUntilSaid`).
    */
   startsAt?: number;
 };
@@ -1080,6 +1193,14 @@ export function waitingUntilWords(startsAt: number, reader: "served" | "shown"):
   return BATCH_STATUS_WORDS.waitingUntil(
     reader === "served" ? servedDateTime(startsAt, TIME_OF_DAY) : formatTime(startsAt, TIME_OF_DAY),
   );
+}
+
+/**
+ * The same wait as a person's merge card says it: a fact each window words
+ * in its own language, the time in its own form.
+ */
+export function waitingUntilSaid(startsAt: number): Said {
+  return said("settleBatchWaitingUntil", { time: { time: startsAt } });
 }
 
 /**
@@ -1269,6 +1390,10 @@ export const batchesViewSchema = z.object({
        * as `head` and `stopped` below: a home from before batch controls sends none.
        */
       paused: z.number().nullable().optional(),
+      /** Since when a Start now waits for its batch to open; absent with none, and from an older home. */
+      starting: z.number().optional(),
+      /** The last Start now, when it started no batch, and why. */
+      startFailed: z.object({ at: z.number(), reason: z.string() }).optional(),
       /** Waiting-line practice ran against a verified snapshot of the currently held batch. */
       practiceOnHeld: z.boolean().optional(),
       /**

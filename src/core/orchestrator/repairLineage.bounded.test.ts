@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { type BatchRecord, EMPTY_BATCH_RECORD } from "@shared/batches";
-import { describe, expect, it, vi } from "vitest";
+import { type BatchMember, type BatchRecord, EMPTY_BATCH_RECORD } from "@shared/batches";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import { keptBatchVersions } from "../batches/branchVersions";
-import { builtOnBatch, enqueue } from "../batches/line";
+import { keptBatchVersions, withBatchVersions } from "../batches/branchVersions";
+import { builtOnBatch, combined, enqueue, merged, release, reopened } from "../batches/line";
 import { openInMemoryDatabase } from "../storage/db";
 import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import { seedTask } from "../tasks/seedTask";
@@ -33,21 +33,25 @@ import { declareMergeRepair } from "./mergeAuthorization";
  * in with it, so its paths count as the approved version's own. While the batch
  * is open, a version that carried the change itself is not that base even once
  * the change left the batch, since its own files are already in it (the
- * independent review of INF-17016).
+ * independent review of INF-17016). Both hold once the batch has ended, by a
+ * merge, a close, a stop or a move to another branch, except that a version of
+ * the change that merged with the batch hides nothing, its files being on the
+ * default branch (INF-17264).
  *
  * A bounded check: every approved base below, by every new base, by every
  * repair, by every set of declared paths from the seven a case can touch, runs
- * the host's own path from the record to the verdict - `keptBatchVersions`
- * from the record as it stood at approval to the record once its batch was
- * combined again, `approvedBaseCandidates` and `stackedOnVersions` over the
+ * the host's own path from the record to the verdict - the record's writer
+ * (`withBatchVersions`, `keptBatchVersions` alone while the batch is open) from
+ * the record as it stood at approval to the record once its batch was combined
+ * again or ended, `approvedBaseCandidates` and `stackedOnVersions` over the
  * task and batch records, `lineageFacts` over real git and
  * `declareMergeRepair`. The expected verdict is worked out from the files each
  * case's commits wrote, never from the code's own reading.
  */
 
 // Integration budget (docs/test-cohorts.md): real git, one lineage read per
-// case and 234 cases in one test, so the budget is the whole sweep's.
-vi.setConfig({ testTimeout: 260_000 });
+// case and 18 cases to a test, one test per approved base.
+vi.setConfig({ testTimeout: 55_000, hookTimeout: 55_000 });
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -114,7 +118,32 @@ const BASES = [
   "dropped",
   "carrying",
 ] as const;
-type Base = (typeof BASES)[number];
+/**
+ * Where the approved head was built, on a batch that has ended since, no tell
+ * having named the version to its crewmate:
+ * - batch-merged: on the version that merged, whose change the merge wrote to the
+ *   default branch as a new commit.
+ * - batch-closed: on a held batch's early run, before its pull request was closed
+ *   unmerged and its changes formed the next batch.
+ * - batch-stopped: on the open batch's version while it held, before the batch was
+ *   combined again and then stopped.
+ * - batch-moved: on the version whose changes were combined again on another branch.
+ * - closed-left: on the open batch's version that carried the change's own first
+ *   commit, as `left` above, before the batch closed unmerged.
+ * - merged-own: on the version that merged carrying the change's own earlier
+ *   version, a file the approved one does not touch.
+ */
+const ENDED = [
+  "batch-merged",
+  "batch-closed",
+  "batch-stopped",
+  "batch-moved",
+  "closed-left",
+  "merged-own",
+] as const;
+type Base = (typeof BASES | typeof ENDED)[number];
+const isEnded = (base: Base): base is (typeof ENDED)[number] =>
+  (ENDED as readonly Base[]).includes(base);
 /**
  * The approved change's paths: its own files and the other work that goes in
  * with it - another task's file where that work has no approval of its own, and
@@ -134,10 +163,18 @@ const APPROVED: Record<Base, readonly string[]> = {
   unapproved: [...OWN, "part.ts"],
   dropped: [...OWN, "part.ts"],
   carrying: [...OWN, "part.ts"],
+  "batch-merged": OWN,
+  "batch-closed": OWN,
+  "batch-stopped": OWN,
+  "batch-moved": OWN,
+  "closed-left": [...OWN, "batch.ts"],
+  "merged-own": OWN,
 };
 /**
  * Where the repaired change sits: the newer default branch, a batch formed
- * again on it carrying the same other change and one more, a newer part.
+ * again on it carrying the same other change and one more, a newer part. Once
+ * the batch merged, the default branch carries its changes and each of the
+ * others is built on that.
  */
 const NEW_BASES = ["main", "batch", "part"] as const;
 /** What the repair did on the new base, and the files that leaves the repaired change touching. */
@@ -187,26 +224,47 @@ function project() {
     batch: at(newMain, "batch.ts", "batch2.ts"),
     part: at(newMain, "part.ts"),
   };
+  // A rebase merge writes each of the batch's commits again on the default branch.
+  const landed = (...commits: string[]) => {
+    run(repo, "checkout", "--detach", newMain);
+    run(repo, "cherry-pick", ...commits);
+    const main = run(repo, "rev-parse", "HEAD");
+    return { main, batch: at(main, "batch2.ts"), part: at(main, "part.ts") };
+  };
+  const withOwn = at(batch, "own0.ts");
+  const mergedBases = { "batch-merged": landed(batch), "merged-own": landed(batch, withOwn) };
   const ownOn = (base: string) => {
     const first = at(base, "own.ts");
     return { first, head: at(first, "own2.ts") };
   };
+  // Bases that differ only in what the record says share one approved change, so each of its
+  // repairs is made once (`repaired`).
+  const onBatch = ownOn(batch);
+  const onEarly = ownOn(early);
+  const onLeft = ownOn(at(start, "batch.ts"));
+  const onPart = ownOn(part);
   const first = at(start, "own.ts");
   const partOnOwn = at(first, "part.ts");
   const own: Record<Base, { first: string; head: string }> = {
     main: ownOn(start),
-    batch: ownOn(batch),
-    stale: ownOn(batch),
-    part: ownOn(part),
-    fix: ownOn(batch),
-    earlier: ownOn(batch),
-    run: ownOn(early),
-    left: ownOn(at(start, "batch.ts")),
+    batch: onBatch,
+    stale: onBatch,
+    part: onPart,
+    fix: onBatch,
+    earlier: onBatch,
+    run: onEarly,
+    left: onLeft,
     moved: ownOn(partOnBatch),
-    merged: ownOn(part),
-    unapproved: ownOn(part),
-    dropped: ownOn(part),
+    merged: onPart,
+    unapproved: onPart,
+    dropped: onPart,
     carrying: { first, head: at(partOnOwn, "own2.ts") },
+    "batch-merged": onBatch,
+    "batch-closed": onEarly,
+    "batch-stopped": onBatch,
+    "batch-moved": onBatch,
+    "closed-left": onLeft,
+    "merged-own": ownOn(withOwn),
   };
   return {
     repo,
@@ -222,7 +280,10 @@ function project() {
     stray,
     newMain,
     newBases,
+    mergedBases,
+    withOwn,
     own,
+    repairs: new Map<string, string>(),
   };
 }
 
@@ -234,7 +295,10 @@ function repaired(
   onto: string,
   repair: Repair,
 ) {
-  const { repo } = facts;
+  const { repo, repairs } = facts;
+  const key = `${approved.head} ${onto} ${repair}`;
+  const made = repairs.get(key);
+  if (made) return made;
   run(repo, "checkout", "--detach", onto);
   if (repair !== "drop") run(repo, "cherry-pick", approved.first);
   run(repo, "cherry-pick", approved.head);
@@ -242,7 +306,9 @@ function repaired(
   if (repair === "touch-other") commit(repo, "other.ts", "export const other = 2;\n");
   if (repair === "touch-part") commit(repo, "part.ts", "// part.ts by the repair\n");
   if (repair === "edit-own") commit(repo, "own.ts", "export const own = 2;\n");
-  return run(repo, "rev-parse", "HEAD");
+  const head = run(repo, "rev-parse", "HEAD");
+  repairs.set(key, head);
+  return head;
 }
 
 const member = (taskId: string, head: string, commit = head) => ({
@@ -256,13 +322,11 @@ const member = (taskId: string, head: string, commit = head) => ({
 });
 
 /**
- * The record once the batch `own` was approved on, while it held, was combined
- * again on the newer default branch with one more change and `own`'s crewmate
- * was told to rebuild on it, saved over the record as it stood at approval,
- * as every write is. For `run`, its crewmate had been told to rebuild on the
- * held version and built on the early run instead, which the combine dropped.
+ * The held batch as it stood when `own` was approved on it, with the early run
+ * its fix's crewmate started. For `run`, `own`'s crewmate had been told to
+ * rebuild on the held version.
  */
-function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
+function heldBatch(facts: Project, base: "earlier" | "run" | "batch-closed"): BatchRecord {
   const { repo, batch, early, fix } = facts;
   const other = [{ taskId: "other", head: batch }];
   const branch = "infinitary/batch";
@@ -277,7 +341,7 @@ function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
     ],
     at: 4,
   };
-  const held: BatchRecord = {
+  return {
     ...EMPTY_BATCH_RECORD,
     open: {
       head: batch,
@@ -291,7 +355,7 @@ function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
       held: [batch],
       members: other,
       sentBack: [],
-      fixes: [{ taskId: "repair", base: batch, ...(base === "run" ? { trial } : {}) }],
+      fixes: [{ taskId: "repair", base: batch, ...(base === "earlier" ? {} : { trial }) }],
     },
     ...(base === "run"
       ? {
@@ -301,6 +365,20 @@ function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
         }
       : {}),
   };
+}
+
+/**
+ * The record once the batch `own` was approved on, while it held, was combined
+ * again on the newer default branch with one more change and `own`'s crewmate
+ * was told to rebuild on it, saved over the record as it stood at approval,
+ * as every write is. For `run`, its crewmate had been told to rebuild on the
+ * held version and built on the early run instead, which the combine dropped.
+ */
+function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
+  const { repo, batch } = facts;
+  const other = [{ taskId: "other", head: batch }];
+  const branch = "infinitary/batch";
+  const held = heldBatch(facts, base);
   const formed = facts.newBases.batch;
   const again: BatchRecord = {
     ...EMPTY_BATCH_RECORD,
@@ -334,9 +412,9 @@ function combinedAgain(facts: Project, base: "earlier" | "run"): BatchRecord {
  * approved again at a version built on that batch's, and the batch was combined again without
  * it: each write goes through the record's writer, and the line's mark is the app's own.
  */
-function leftItsBatch(facts: Project): BatchRecord {
+function leftItsBatch(facts: Project, base: "left" | "closed-left"): BatchRecord {
   const { batch, newBases } = facts;
-  const { first: carried, head } = facts.own.left;
+  const { first: carried, head } = facts.own[base];
   const open = {
     head: carried,
     base: facts.start,
@@ -363,11 +441,68 @@ function leftItsBatch(facts: Project): BatchRecord {
   });
 }
 
+/**
+ * The record once the batch `own` was approved on ended, through the app's own
+ * step for that end and the record's writer.
+ */
+function endedBatch(facts: Project, base: (typeof ENDED)[number]): BatchRecord {
+  const { batch, newBases, withOwn } = facts;
+  const at = 10;
+  const other = member("other", batch);
+  const open = {
+    head: batch,
+    base: facts.start,
+    branch: "infinitary/batch",
+    since: 2,
+    number: 31,
+    members: [other],
+  };
+  /**
+   * The next batch, on a branch of its own and with `own` still in line, through the app's own
+   * steps for a combine, saved over the record the end left.
+   */
+  const next = (record: BatchRecord): BatchRecord =>
+    withBatchVersions(
+      record,
+      combined(
+        release(record),
+        {
+          head: newBases.batch,
+          base: facts.newMain,
+          members: [other, member("other2", newBases.batch)],
+          leftOut: [],
+        },
+        { branch: "infinitary/next", at: at + 1 },
+      ),
+      at + 1,
+    );
+  const closed = (record: BatchRecord, stopped?: true) =>
+    withBatchVersions(record, reopened(record, at, stopped), at);
+  const merge = (members: BatchMember[], head: string) => {
+    const formed: BatchRecord = { ...EMPTY_BATCH_RECORD, open: { ...open, head, members } };
+    return withBatchVersions(formed, merged(formed, new Map(), at), at);
+  };
+  switch (base) {
+    case "batch-merged":
+      return merge([other], batch);
+    case "merged-own":
+      return merge([other, member("own", withOwn)], withOwn);
+    case "batch-closed":
+      return next(closed(heldBatch(facts, base)));
+    case "batch-stopped":
+      return closed(combinedAgain(facts, "earlier"), true);
+    case "batch-moved":
+      return next({ ...EMPTY_BATCH_RECORD, open });
+    case "closed-left":
+      return next(closed(leftItsBatch(facts, base)));
+  }
+}
+
 /** The batch record each approved base leaves for the task `own`. */
 function batchRecord(facts: Project, base: Base): BatchRecord {
   const other = [{ taskId: "other", head: facts.batch }];
   if (base === "earlier" || base === "run") return combinedAgain(facts, base);
-  if (base === "left") return leftItsBatch(facts);
+  if (base === "left") return leftItsBatch(facts, base);
   if (base === "moved") {
     return {
       ...EMPTY_BATCH_RECORD,
@@ -398,6 +533,7 @@ function batchRecord(facts: Project, base: Base): BatchRecord {
       ],
     };
   }
+  if (isEnded(base)) return endedBatch(facts, base);
   if (base === "stale") {
     const carrying = [{ taskId: "own", head: facts.own.stale.first }, ...other];
     return {
@@ -506,14 +642,22 @@ function subsets(paths: readonly string[]): string[][] {
   );
 }
 
-describe("a repair declared none, read from the approved version's own base", () => {
-  it("is accepted exactly when every path the two changes do not share is declared, in every bounded case", async () => {
-    const facts = project();
-    const declarations = subsets(PATHS);
-    const wrong: string[] = [];
-    let accepted = 0;
-    let cases = 0;
-    for (const base of BASES) {
+let facts: Project;
+beforeAll(() => {
+  facts = project();
+});
+
+describe.each<[string, readonly Base[]]>([
+  ["the default branch, another task's version or an open batch", BASES],
+  ["a batch that has since ended", ENDED],
+])("a repair declared none, read from the approved version's own base on %s", (_where, bases) => {
+  it.each(bases)(
+    "is accepted exactly when every path the two changes do not share is declared, in every bounded case: %s",
+    async (base) => {
+      const declarations = subsets(PATHS);
+      const wrong: string[] = [];
+      let accepted = 0;
+      let cases = 0;
       const db = openInMemoryDatabase();
       const tasks = new TaskService({ db, now: () => 1_000, strict: true });
       seedProject(db, {
@@ -553,13 +697,14 @@ describe("a repair declared none, read from the approved version's own base", ()
         get: () => ({ batch: record }),
       });
       const approved = facts.own[base];
-      const approvedPaths = APPROVED[base];
+      const newBases =
+        base === "batch-merged" || base === "merged-own" ? facts.mergedBases[base] : facts.newBases;
       const swept = NEW_BASES.flatMap((newBase) =>
         (Object.keys(REPAIRS) as Repair[]).map((repair) => ({
           newBase,
           repair,
           // One working tree makes each repaired version, so they are made in turn.
-          toHead: repaired(facts, approved, facts.newBases[newBase], repair),
+          toHead: repaired(facts, approved, newBases[newBase], repair),
         })),
       );
       const reads = await Promise.all(
@@ -568,14 +713,14 @@ describe("a repair declared none, read from the approved version's own base", ()
             approvedHead: approved.head,
             fromHead: approved.head,
             toHead,
-            newBase: facts.newBases[newBase],
+            newBase: newBases[newBase],
             ...(builtOn.length ? { builtOn } : {}),
             stackedOn: await stackedOnVersions(
               tasks,
               own,
               facts.repo,
               approved.head,
-              facts.newBases[newBase],
+              newBases[newBase],
             ),
           }),
         ),
@@ -586,8 +731,8 @@ describe("a repair declared none, read from the approved version's own base", ()
         cases++;
         const touched: readonly string[] = REPAIRS[repair];
         const differ = [
-          ...touched.filter((path) => !approvedPaths.includes(path)),
-          ...approvedPaths.filter((path) => !touched.includes(path)),
+          ...touched.filter((path) => !APPROVED[base].includes(path)),
+          ...APPROVED[base].filter((path) => !touched.includes(path)),
         ];
         for (const declared of declarations) {
           seedDelivery(tasks, own.id, { mergeAuthorization: authorization(approved.head) });
@@ -597,7 +742,7 @@ describe("a repair declared none, read from the approved version's own base", ()
             {
               fromHead: approved.head,
               toHead,
-              newBase: facts.newBases[newBase],
+              newBase: newBases[newBase],
               impact: "none",
               changedPaths: declared,
               evidence: "rebuilt the change on the newer base",
@@ -611,15 +756,15 @@ describe("a repair declared none, read from the approved version's own base", ()
           if (got) accepted++;
           if (got !== expected) {
             wrong.push(
-              `${base} base, ${newBase} new base, ${repair}, declared [${declared.join(", ")}]: expected ${expected ? "accepted" : "refused"}, got ${answer.text}`,
+              `${newBase} new base, ${repair}, declared [${declared.join(", ")}]: expected ${expected ? "accepted" : "refused"}, got ${answer.text}`,
             );
           }
         }
       }
-    }
-    expect(cases).toBe(BASES.length * NEW_BASES.length * Object.keys(REPAIRS).length);
-    // The good outcome happens: every pure replay and own-file edit, declared with no path, among them.
-    expect(accepted).toBeGreaterThan(0);
-    expect(wrong.slice(0, 5)).toEqual([]);
-  });
+      expect(cases).toBe(NEW_BASES.length * Object.keys(REPAIRS).length);
+      // The good outcome happens: every pure replay and own-file edit, declared with no path, among them.
+      expect(accepted).toBeGreaterThan(0);
+      expect(wrong.slice(0, 5)).toEqual([]);
+    },
+  );
 });

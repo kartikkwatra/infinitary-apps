@@ -1,13 +1,15 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
   appendFileSync,
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   writeFileSync,
 } from "node:fs";
-import { appendFile } from "node:fs/promises";
+import { appendFile, open, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { GOOGLE_DATA_KEPT, NOTICE_ACCEPTED } from "@shared/integrations";
 import { fencedAnswer, fencedSpans, GOOGLE_DATA_FENCE } from "@shared/outsideData";
@@ -49,6 +51,8 @@ import type { OutsideDue, PlacedOutsideVisit } from "./savedOutsideData";
 
 // Every node:fs call still runs; a test reads which synchronous writes the app made.
 vi.mock("node:fs", { spy: true });
+// And which files it opened to read.
+vi.mock("node:fs/promises", { spy: true });
 
 /** An agent's reason, which every call to Google carries (docs/integrations.md, "The rules"). */
 const CALL_REASON = "Find the invoice the captain asked about.";
@@ -410,6 +414,83 @@ describe("words from outside in saved conversations", () => {
     expect(w.reads.filesOf("task-1")).toEqual([]);
   });
 
+  // INF-17555: "When a saved attachment in a task's own hand-over folder cannot be removed, that
+  // conversation's due Google words still go, the file is tried again later".
+  // Stands in on every system for a file another program holds open: a folder with something in it is not removed.
+  const holdOpen = (file: string) => {
+    rmSync(file);
+    mkdirSync(file);
+    writeFileSync(join(file, "held"), "made-up bytes");
+  };
+  const letGoOf = (file: string) => {
+    rmSync(file, { recursive: true });
+    writeFileSync(file, "made-up bytes");
+  };
+
+  it("go while a saved attachment cannot be removed, which is tried again without reading the conversation again", async () => {
+    const w = await world();
+    w.append(w.piFile, w.piTurn("call-1", await w.crewReads("task-1")));
+    const attachment = await w.crewSaves("task-1", randomBytes(4_096));
+    holdOpen(attachment);
+    w.clock.now += 31 * DAY;
+    await w.saved.sweep();
+    expect(readFileSync(w.piFile, "utf8")).not.toContain("Payment is due by Nov 4");
+    expect(w.reads.filesOf("task-1")).toHaveLength(1);
+
+    const listed = w.listings.count;
+    w.clock.now += 60_000;
+    await w.saved.sweep();
+    expect(w.listings.count).toBe(listed);
+    expect(w.reads.filesOf("task-1")).toHaveLength(1);
+
+    letGoOf(attachment);
+    w.clock.now += 60_000;
+    await w.saved.sweep();
+    expect(existsSync(attachment)).toBe(false);
+    expect(w.reads.filesOf("task-1")).toEqual([]);
+    expect(w.listings.count).toBe(listed);
+  });
+
+  it("go on Google's own delete while a saved attachment cannot be removed, which goes at the first sweep that can", async () => {
+    const w = await world();
+    w.append(w.piFile, w.piTurn("call-1", await w.crewReads("task-1")));
+    const attachment = await w.crewSaves("task-1", randomBytes(4_096));
+    holdOpen(attachment);
+    // Counted as one that follows, since its attachment is still there.
+    expect(await w.saved.deleteNow(GOOGLE_DATA_FENCE)).toEqual({ conversations: 0, waiting: 1 });
+    expect(readFileSync(w.piFile, "utf8")).not.toContain("Payment is due by Nov 4");
+
+    letGoOf(attachment);
+    w.clock.now += 60_000;
+    await w.saved.sweep();
+    expect(existsSync(attachment)).toBe(false);
+    expect(w.reads.filesOf("task-1")).toEqual([]);
+  });
+
+  // INF-17555: "a task whose computer is no longer listed is not read again every minute for a
+  // saved file nobody can remove".
+  it("go once from the copy of a computer no longer on the list, whose saved attachment brings no later sweep back", async () => {
+    const w = await world();
+    seedTask(w.tasks, {
+      id: "task-3",
+      title: "File the invoice there",
+      status: "cancelled",
+      deviceId: "875ece86-3e09-4c54-a108-15fafad9b31b",
+    });
+    const copy = join(crewmateSessionsDir(w.paths, "task-3"), "s1.jsonl");
+    w.append(copy, w.piTurn("call-1", await w.crewReads("task-3")));
+    await w.crewSaves("task-3", randomBytes(1_024));
+    w.clock.now += 31 * DAY;
+    await w.saved.sweep();
+    expect(readFileSync(copy, "utf8")).not.toContain("Payment is due by Nov 4");
+
+    const listed = w.listings.count;
+    w.clock.now += 60_000;
+    await w.saved.sweep();
+    expect(w.listings.count).toBe(listed);
+    expect(w.placed.calls).toHaveLength(1);
+  });
+
   it("name a due attachment to the computer that runs its task, and keep it listed until that computer took the order", async () => {
     const w = await world();
     seedTask(w.tasks, {
@@ -446,6 +527,68 @@ describe("words from outside in saved conversations", () => {
     await w.saved.sweep();
     expect(readFileSync(w.piFile, "utf8")).not.toContain("Payment is due by Nov 4");
     expect(w.released).toEqual(["task-1"]);
+  });
+
+  // Windows holds a file with no permission bits to take away.
+  it.skipIf(process.platform === "win32")(
+    "wait in a file that could not be read while the conversation's others go, and go once it can be",
+    async () => {
+      const w = await world();
+      const locked = join(dirname(w.piFile), "2026-09-20T15-00-00-000Z_00a09ddd.jsonl");
+      w.append(w.piFile, w.piTurn("call-1", await w.crewReads("task-1")));
+      w.append(locked, w.piTurn("call-2", await w.crewReads("task-1")));
+      chmodSync(locked, 0o000);
+      w.clock.now += 31 * DAY;
+      expect(await w.saved.deleteNow()).toEqual({ conversations: 0, waiting: 1 });
+      chmodSync(locked, 0o600);
+      expect(readFileSync(w.piFile, "utf8")).not.toContain("Payment is due by Nov 4");
+      expect(readFileSync(locked, "utf8")).toContain("Payment is due by Nov 4");
+
+      w.clock.now += 60_000;
+      await w.saved.sweep();
+      expect(readFileSync(locked, "utf8")).not.toContain("Payment is due by Nov 4");
+    },
+  );
+
+  it("go from a line cut short with more of the conversation written after it", async () => {
+    const w = await world();
+    const turn = w.piTurn("call-1", await w.crewReads("task-1"));
+    // Pi ends a cut last line with a newline when it opens the conversation again, and writes on after it.
+    w.append(w.piFile, turn.slice(0, turn.indexOf("by Nov 4")));
+    w.append(w.piFile, w.piTurn("call-2", "nothing new", "git status"));
+    const [call, cut, ...later] = readFileSync(w.piFile, "utf8").split("\n");
+    expect(cut).toContain("Payment is due");
+
+    w.clock.now += 31 * DAY;
+    await w.saved.sweep();
+    const [first, cleaned, ...rest] = readFileSync(w.piFile, "utf8").split("\n");
+    expect(cleaned).not.toContain("Lena Ortiz");
+    expect(cleaned).toContain(NOTE);
+    expect([first, ...rest]).toEqual([call, ...later]);
+  });
+
+  it("go from a last line cut short in the copy of a computer no longer on the list, and stay in one still being written here", async () => {
+    const w = await world();
+    seedTask(w.tasks, {
+      id: "task-3",
+      title: "File the invoice there",
+      status: "cancelled",
+      deviceId: "875ece86-3e09-4c54-a108-15fafad9b31b",
+    });
+    const copy = join(crewmateSessionsDir(w.paths, "task-3"), "s1.jsonl");
+    for (const [task, file] of [
+      ["task-3", copy],
+      ["task-1", w.piFile],
+    ] as const) {
+      const turn = w.piTurn("call-1", await w.crewReads(task));
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, turn.slice(0, turn.indexOf("by Nov 4")));
+    }
+    w.clock.now += 31 * DAY;
+    await w.saved.sweep();
+    expect(readFileSync(copy, "utf8")).not.toContain("Payment is due");
+    expect(readFileSync(copy, "utf8")).toContain(NOTE);
+    expect(readFileSync(w.piFile, "utf8")).toContain("Payment is due");
   });
 
   it("keep what a crewmate wrote after the pass read its conversation, and still replace what is due", async () => {
@@ -670,6 +813,44 @@ describe("words from outside in saved conversations", () => {
     await w.saved.sweep();
     expect(readFileSync(firstmateFile, "utf8")).not.toContain(LENA.subject);
     expect(readFileSync(firstmateFile, "utf8")).toContain(NOTE);
+  });
+
+  // INF-17642: "a retry for a busy conversation reads only what is due". A
+  // first mate's record runs to gigabytes, and each minute's retry read all of it.
+  it("read only what is due once the turn that held a conversation off the last sweep ended", async () => {
+    const w = await world();
+    const read = await w.service.call(
+      { kind: "firstmate" },
+      "Google",
+      "read_message",
+      { id: w.google.deliver(LENA) },
+      CALL_REASON,
+    );
+    const due = join(w.paths.firstmateSessionsDir, "2026-09-20T16-09-00-000Z_9c1d.jsonl");
+    const clear = join(w.paths.firstmateSessionsDir, "2026-09-21T10-30-00-000Z_4b7e.jsonl");
+    w.append(due, w.piTurn("call-1", read.text));
+    w.append(clear, w.piTurn("call-2", "Invoices/October/2214.pdf", "ls Invoices/October"));
+    // Only words due in the live conversation's own file make a sweep wait for its turn.
+    w.firstmate.sessionFile = due;
+    /** Which of the two a sweep read. */
+    const readBySweep = async () => {
+      const calls = [open, readFile].map((call) => vi.mocked(call));
+      for (const call of calls) call.mockClear();
+      await w.saved.sweep();
+      const paths = new Set(calls.flatMap((call) => call.mock.calls.map(([path]) => String(path))));
+      return [due, clear].filter((file) => paths.has(file));
+    };
+
+    w.clock.now += 31 * DAY;
+    w.holding.add(FIRSTMATE_READER);
+    expect(await readBySweep()).toEqual([due, clear]);
+    expect(readFileSync(due, "utf8")).toContain(LENA.subject);
+
+    w.holding.delete(FIRSTMATE_READER);
+    w.clock.now += 60_000;
+    expect(await readBySweep()).toEqual([due]);
+    expect(readFileSync(due, "utf8")).not.toContain(LENA.subject);
+    expect(readFileSync(due, "utf8")).toContain(NOTE);
   });
 
   it("scrubs a first mate transcript in another login’s project folder", async () => {

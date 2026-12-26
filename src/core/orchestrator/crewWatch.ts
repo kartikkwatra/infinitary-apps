@@ -97,6 +97,8 @@ export class CrewWatch {
   private sweepingInbox = false;
   /** Serializes the hand-merge reads: a pass of git reads must not overlap itself. */
   private readingLands = false;
+  /** Deliveries a start's job ends wait in until their last page is told (`holdJobDeliveries`). */
+  private heldDeliveries: (() => void)[] | undefined;
   private readonly checkWatch: CheckWatcher | undefined;
   /** Wakes baseline waits when that check's own run on the branch work goes into passes. */
   private readonly mainCheckWake: MainCheckWatcher | undefined;
@@ -402,7 +404,7 @@ export class CrewWatch {
       if (lane.row !== null && this.core.facts.keptToTimeline(taskId, lane.row)) return "kept";
       this.afterMoveLooks(taskId, () => {
         void this.core.sessions
-          .resumeTask(taskId)
+          .resumeTask(taskId, "lane-resume")
           .then((resumed) => this.core.turns.deliverPendingToTask(resumed))
           .catch(() => {
             // The row is durable; the tick sweep retries the resume.
@@ -423,12 +425,34 @@ export class CrewWatch {
   }
 
   /**
+   * Holds the deliveries `deliverJobResult` starts until the answer is
+   * called, which starts each in the order it came. A start tells the last
+   * run's job ends a page per turn (`JobEnds.recoverInTurns`): delivered at
+   * once, a crewmate's conversation would open and begin its turn with the
+   * first pages' ends while its later ones wait for another turn, and a
+   * turn would begin before the start's carry-on check reads which tasks
+   * carry on.
+   */
+  holdJobDeliveries(): () => void {
+    const held: (() => void)[] = [];
+    this.heldDeliveries = held;
+    return () => {
+      if (this.heldDeliveries === held) this.heldDeliveries = undefined;
+      for (const deliver of held) deliver();
+    };
+  }
+
+  /**
    * A move waiting for its safe pause looks before a job's exit is delivered,
    * as at a turn's end (`afterTurn`): a heavy run its line refused for the
    * move must not wake the crewmate to run it again on the computer it leaves.
    * The exit waits on the lane and reaches the crewmate on its new computer.
    */
   private afterMoveLooks(taskId: string, deliver: () => void): void {
+    if (this.heldDeliveries) {
+      this.heldDeliveries.push(() => this.afterMoveLooks(taskId, deliver));
+      return;
+    }
     if (this.core.options.tasks.get(taskId)?.shape?.computer_move?.phase === "waiting")
       void this.core.moves.runComputerMove(taskId, deliver);
     else deliver();
@@ -594,6 +618,7 @@ export class CrewWatch {
     // Words that wait for a yes at its computer go again at this sweep;
     // after Not now they wait for a Start.
     this.core.facts.sweptYesWait(taskId);
+    this.core.reviewSwept(taskId);
     if (
       this.core.restarts.observing(taskId) &&
       this.core.facts.laneHeld(taskId) &&
@@ -603,7 +628,8 @@ export class CrewWatch {
         taskId,
         "waiting",
         this.core.updates.updateWait(taskId) ??
-          (this.core.facts.outOfReach(taskId)
+          (this.core.facts.outOfReach(taskId) ||
+          this.core.facts.laneHold(taskId)?.kind === "out-of-reach"
             ? "its computer is out of reach or still catching up"
             : this.core.updates.waitsForUpdateThere(taskId)
               ? "its computer must be updated first"
@@ -689,7 +715,9 @@ export class CrewWatch {
     // `CrewSteer.handOverEnded` serves them, so a stop while it opens leaves them for Start.
     if (backlog) {
       try {
-        this.core.turns.deliverPendingToTask(await this.core.sessions.resumeTask(taskId));
+        this.core.turns.deliverPendingToTask(
+          await this.core.sessions.resumeTask(taskId, "lane-resume"),
+        );
       } catch {
         // The rows are durable; the next sweep, a send or Start delivers them.
       }
@@ -699,7 +727,7 @@ export class CrewWatch {
     if (pictures.blocked) return;
     const ids = this.core.turns.deliverRows(taskId, due);
     try {
-      const resumed = await this.core.sessions.resumeTask(taskId);
+      const resumed = await this.core.sessions.resumeTask(taskId, "lane-resume");
       const served = this.core.sessions.withStandingNow(taskId, due);
       void this.core.turns.runTurn(resumed, laneTurnText(served), ids, pictures.images, {
         rows: served,
@@ -1197,6 +1225,11 @@ export class CrewWatch {
   /** The idle reconciler over every live idle record (docs/report-sort.md; idleLadder.ts). */
   reconcileIdle(now: number): void {
     this.core.ladder.reconcileIdle(now);
+  }
+
+  /** The start's sweep: the same pass, a page of tasks per turn of the main thread. */
+  reconcileIdleInTurns(now: () => number, nextTurn: () => Promise<void>): Promise<void> {
+    return this.core.ladder.reconcileIdleInTurns(now, nextTurn);
   }
 
   /**

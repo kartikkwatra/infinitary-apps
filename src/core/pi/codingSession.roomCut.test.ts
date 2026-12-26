@@ -218,7 +218,7 @@ it("drops a crewmate's reply cut for lack of room when Pi's summary makes room a
     [false, CATALOG?.maxTokens],
   ]);
   expect(failures(events)).toEqual([]);
-  expect(events).toContainEqual({ type: "context_compacted", turn: "goes-on" });
+  expect(events).toContainEqual({ type: "context_compacted", turn: "goes-on", retry: true });
   expect(closings(events)).toEqual([FULL]);
 });
 

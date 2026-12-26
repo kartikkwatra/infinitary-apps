@@ -21,7 +21,7 @@ The migration history guard refuses a build that predates the new column before 
 
 `createServices` first calls `assertSavedDataCompatible` in `src/core/storage/db.ts`, before overflow initialization, shell probes, account vault warming, database writes, launch/crash counters, agents or derived views.
 `openDatabase` also guards its own writable boundary, protecting other callers.
-`createServices` opens through `openCheckedDatabase`, which skips that second guard: nothing writes the folder between its first check and the open, so a start reads the history once.
+`createServices` opens through `openDatabaseForStart`, which skips that second guard: nothing writes the folder between its first check and the open, so a start reads the history once.
 
 The guard checks `saved-data-format.json` and the database migration history.
 Every recorded migration must be an integer in this build's embedded migration list.
@@ -123,7 +123,7 @@ The move runs in this order, and writes its record, `folder-move.json`, before e
 6. It rewrites the app's own paths in the copy, only where a whole value is a path into the older folder, by either name of it (as the app named it, and as the disk resolves it): the projects' and tasks' folders, a Pi crewmate's session file and the settings' JSON in the database, `work/installed.json` and `work/left.json`, links whose target is absolute, and git's links between working copies and repositories in the folder.
    A task held on another computer keeps its conversation file, which names that computer's file.
    Its project folder and working copy name this Mac's, and the move rewrites them with every other task's.
-   A home that already moved, and so still names the older folder on those rows, is repaired the next time it opens, from the move's record.
+   A home that already moved, and so still names the older folder on those rows, is repaired once, the next time it opens, from the move's record (`docs/saved-data/moved-folder-repair.md`).
    A home moved from another kind of computer before the arrive read the old home's paths in their own form, such as a Windows home on Linux, still names the old data folder on its personal workspace, its tasks' working copies and its settings; it is repaired the next time it opens, from the old data folder its personal workspace's record names (`repairForeignHomePaths`).
    Projects that landed in a folder named after their whole old path keep that folder, which their records already name.
    That computer's own move leaves its conversation naming the older folder until the next turn there ends, and the computer names its new folder in its place each time the home opens the conversation there (`docs/helper.md`, "Holding a conversation").
@@ -1422,7 +1422,13 @@ The format revision therefore stays at 1.
 
 ## A kept job its task's close decides
 
-A job a task left running on a computer that runs work while still open, as after a move off it, is saved in `kept/jobs.json` beside the task folders with the optional `untilClose: true` (`KeptJobs`, `src/core/tasks/keptJobs.ts`, its one writer; docs/leftover-programs.md, "A job the captain asked to keep").
+A job a task left running on a computer that runs work while still open,
+as after a move off it,
+is saved in `kept/jobs.json` beside the task folders with the optional `untilClose: true` (`KeptJobs`,
+`src/core/tasks/keptJobs.ts`,
+its one writer while a first mate runs;
+docs/leftover-programs.md,
+"A job the captain asked to keep").
 The task's close takes the field off, hands the job to the task that carries its work on, or removes the job; a job saved before it has none and reads as before.
 An older build's schema strips the field on read, so it lists the job under Kept running as any kept job, its Remove still works, and its task's close leaves it running; its next write of the file drops the field.
 The format revision stays at 1.

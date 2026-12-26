@@ -28,6 +28,7 @@ import {
 } from "@core/tailscale/privateNetwork";
 import { AppFollowsHome } from "@core/update/appFollowsHome";
 import type { UpdateChecker } from "@core/update/updateChecker";
+import { WINDOW_DICTATION } from "@core/viewWindows";
 import {
   APP_FOLLOW_HOME_FIRST,
   APP_FOLLOWS_HOME,
@@ -70,10 +71,17 @@ import {
   answerKeyReminders,
   answerLocalTailscale,
   answerWindowAsk,
+  asksLocalTailscale,
   isLocalTailscaleWindowChannel,
   type WindowKeyReminders,
 } from "@shared/windowAnswer";
-import { WINDOW_ASK_LIVE, WINDOW_ONLY_CHANNELS, windowAskSchema } from "@shared/windowAsks";
+import {
+  isWindowDictation,
+  WINDOW_ASK_LIVE,
+  WINDOW_ASK_WORDS,
+  WINDOW_ONLY_CHANNELS,
+  type WindowDictationChannel,
+} from "@shared/windowAsks";
 import {
   type DeviceWorkSetup,
   deviceWorkSetupSchema,
@@ -152,8 +160,8 @@ const SECRETS_PAGE: ReadonlySet<CoreInvokeChannel> = new Set<CoreInvokeChannel>(
  *   every window here: the other Mac sends this connection its pictures, and
  *   each goes to the windows that watch that task (docs/view.md, "A task's
  *   browser on a view").
- * - Everything else stays on the other Mac - a Secrets use's rehearsal,
- *   voice, panels and Observe - and is refused here without being sent.
+ * - The shell answers dictation here. A Secrets use's rehearsal, panels and
+ *   Observe are refused here without being sent.
  *
  * Only the pushes a view shows reach the window; the other Mac's own look
  * is never one of them. A change asked while that Mac is out of reach is
@@ -225,6 +233,8 @@ type Link = Pick<HomeLink, "start" | "invoke" | "state" | "leave" | "close"> &
 
 export type ViewBackendOptions = ViewNetworkOptions & {
   joined: JoinedHome;
+  /** The shell answers on this computer, including while its own core is running. */
+  dictation?: (channel: WindowDictationChannel, args: unknown[]) => Promise<unknown>;
   /**
    * Where this computer's own look is kept, when not beside `joined`: one
    * look for every first mate a computer with several keeps (docs/view.md,
@@ -658,7 +668,11 @@ export class ViewBackend {
           void answerWindowAsk(
             payload,
             options.record.grant.deviceId,
-            (asked, args) => {
+            async (asked, args) => {
+              if (isWindowDictation(asked)) {
+                if (!options.dictation) throw new Error(WINDOW_ASK_WORDS.notAsked);
+                return options.dictation(asked, [...args]);
+              }
               if (isLocalTailscaleWindowChannel(asked))
                 return answerLocalTailscale(options.localTailscale, asked, args);
               if (asked === "inf:devices:secret-recovery")
@@ -839,6 +853,9 @@ export class ViewBackend {
       ...(listsChange(state.homeChanges, PICTURE_SETS) ? { pictureSets: true as const } : {}),
       ...(listsChange(state.homeChanges, ANY_FILES) ? { anyFiles: true as const } : {}),
       ...(listsChange(state.homeChanges, PANEL_SETTINGS) ? { panelSettings: true as const } : {}),
+      ...(listsChange(state.homeChanges, WINDOW_DICTATION)
+        ? { windowDictation: true as const }
+        : {}),
       ...(listsChange(state.homeChanges, FILE_REFERENCES) ? { fileReferences: true as const } : {}),
       ...(listsChange(state.homeChanges, SIGN_IN_ATTEMPTS)
         ? { signInAttempts: true as const }
@@ -1333,9 +1350,4 @@ function readOnly(state: HomeLinkState): "newer-there" | "older-there" | null {
   if (!state.access || !state.homeVersion) return null;
   const side = sideToUpdate(state.access, PROTOCOL_VERSION, state.homeVersion);
   return side === "home" ? "older-there" : side === "this" ? "newer-there" : null;
-}
-
-function asksLocalTailscale(payload: unknown): boolean {
-  const asked = windowAskSchema.safeParse(payload);
-  return asked.success && isLocalTailscaleWindowChannel(asked.data.channel);
 }

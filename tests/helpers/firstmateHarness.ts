@@ -22,6 +22,7 @@ import {
   type FirstmateTurnOutcome,
 } from "../../src/core/orchestrator/firstmateAgent";
 import type { Flagship } from "../../src/core/orchestrator/flagship";
+import type { SettingPressCards } from "../../src/core/orchestrator/settingPressCards";
 import { appPathsFor } from "../../src/core/paths";
 import { piToolsOf } from "../../src/core/pi/toolSpec";
 import type { ModelRuntime } from "../../src/core/pi/types";
@@ -394,6 +395,8 @@ export function setup(
     machines?: CrewMachines;
     /** The captain's integrations, over this setup's supervisor (docs/integrations.md). */
     integrations?: (supervisor: CrewSupervisor) => IntegrationsService;
+    /** The cards whose press changes a setting, over this setup's supervisor. */
+    settingPress?: (supervisor: CrewSupervisor) => Pick<SettingPressCards, "propose">;
     /** The home's system, whose words an offered card and a served line follow; a Mac's unless named. */
     platform?: string;
   } = {},
@@ -475,6 +478,7 @@ export function setup(
   mkdirSync(personalWorkspaceDir, { recursive: true });
   const removedPersonal: string[] = [];
   const turns: FirstmateTurnOutcome[] = [];
+  const settingPress = options.settingPress?.(supervisor);
   const agent = createTrackedAgent(
     {
       paths,
@@ -521,6 +525,9 @@ export function setup(
       ...(options.forges ? { forges: options.forges } : {}),
       ...(options.platform ? { platform: options.platform } : {}),
       ...(options.integrations ? { integrations: options.integrations(supervisor) } : {}),
+      ...(settingPress
+        ? { proposeSetting: (action, value) => settingPress.propose(action, value) }
+        : {}),
       flagDuplicate: (input) => supervisor.flagDuplicate(input),
       broadcastEvent: (event) => events.push(event),
       selfSourceDir,

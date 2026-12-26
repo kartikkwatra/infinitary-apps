@@ -432,13 +432,14 @@ describe('a page downloads a file (docs/task-browser.md, "A download")', () => {
     await browser.navigate({ url: "http://localhost:5173/" });
     const handle = { session: h.browsers.session, generation: 1 };
     await h.browsers.takeControl("t1", handle);
-    const path = hostSaves(
+    hostSaves(
       h.pages[0] as FakePage,
       "https://bank.example/statement",
       "statement-october.pdf",
       "%PDF-1.4 statement",
     );
     await h.browsers.returnControl("t1", handle);
+    const path = join(h.evidence, "t1", "downloads", "statement-october.pdf");
     expect((await browser.inspect({})).text).toContain(`- ${path} (`);
   });
 

@@ -94,7 +94,8 @@ export function deriveWorkPosture(record: TaskRecord, gather: () => PostureFacts
   // still counts as moving work (the captain: "waits on a clock should count").
   if (facts.timedWait && Number.isFinite(record.gate?.until))
     return { state: "active", reason: "timed-wait" };
-  if (facts.decisionCardOpen || facts.captainGateOwed) return { state: "idle", reason: "captain" };
+  if ((facts.decisionCardOpen && !facts.mergeHeldOnly) || facts.captainGateOwed)
+    return { state: "idle", reason: "captain" };
   if (maintainers) return { state: "idle", reason: "checks", maintainers: true };
   const putOff = facts.putOffWait;
   if (putOff?.kind === "word") return { state: "idle", reason: "captain", putOff: "word" };

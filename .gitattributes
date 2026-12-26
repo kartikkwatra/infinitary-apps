@@ -26,6 +26,8 @@ docs-site/fingerprints/**/*.generated.json linguist-generated
 src/core/prompts/wording.generated.json linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map.html linguist-generated
 resources/runbooks/architecture/skills/advanced-architecture/parts/map-page.html linguist-generated
+# The stand-ins of release.yml and batch-checks.yml (docs/testing/job-order.md).
+.github/workflows/*.generated.yml linguist-generated
 
 # wsl.yml runs this script in Linux from its checkout on Windows, where git
 # can write the CRLF line endings bash refuses.

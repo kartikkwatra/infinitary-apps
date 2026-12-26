@@ -43,6 +43,7 @@ import { GENERATE_IMAGE_TOOL } from "./generateImageTool";
 import { READER_USE_INTEGRATION_TOOL, readerIntegrationsToolFor } from "./integrationTools";
 import { capturePanelToolFor, LINT_PANEL_TOOL, placePanelToolFor } from "./panelTools";
 import { SQL_TOOL } from "./sqlTool";
+import { MARKERS_PARAM } from "./taskMarkerTools";
 import { SHORT_TITLE_DESCRIPTION, TASKS_QUERY_TOOL } from "./taskTools";
 import { keepValidationEvidence } from "./validationEvidence";
 import { WEB_READ_TOOL } from "./webReadTool";
@@ -196,7 +197,10 @@ export function fileFollowupToolFor(mode?: AppToolWordsMode) {
     parameters: Type.Object({
       title: Type.String({ description: "Short sentence-case title (max 64 chars)" }),
       short_title: Type.Optional(Type.String({ description: SHORT_TITLE_DESCRIPTION })),
-      goal: Type.String({ description: "One sentence: what done looks like" }),
+      goal: Type.String({
+        description:
+          "What done looks like: one sentence, then any lines a procedure you follow puts in the goal",
+      }),
       why: Type.String({
         description:
           "What you found, in plain words: the evidence on the current main line, what it breaks and for whom, and what you are unsure of",
@@ -220,6 +224,7 @@ export function fileFollowupToolFor(mode?: AppToolWordsMode) {
           description: "Older word for offer: reproduce or plan.",
         }),
       ),
+      markers: Type.Optional(MARKERS_PARAM),
     }),
     bind: ({ onFollowup }) =>
       onFollowup &&
@@ -238,6 +243,7 @@ export function fileFollowupToolFor(mode?: AppToolWordsMode) {
               ...(params.issue !== undefined ? { issue: params.issue } : {}),
               ...(params.offer ? { offer: params.offer } : {}),
               ...(params.start_as ? { startAs: params.start_as } : {}),
+              ...(params.markers !== undefined ? { markers: params.markers } : {}),
             },
           ],
           signal,
@@ -375,7 +381,7 @@ export function reportToolFor(mode?: AppToolWordsMode) {
           },
           {
             description:
-              "Minutes until you look again, and what you wait for: a job of yours still running, or time alone. The app wakes you then; never start a background sleep to wait.",
+              "Minutes until you look again, and what you wait for: a job of yours still running, or time alone. The app wakes you then; never start a background sleep to wait. It wakes you even while your card waits on the captain: a check-back hides no card.",
           },
         ),
       ),
@@ -733,8 +739,8 @@ function buildCrewmateTools(mode: AppToolWordsMode) {
     KNOWLEDGE_TOOL,
     RECORD_KNOWLEDGE_TOOL,
     LINT_PANEL_TOOL,
-    placePanelToolFor(mode),
-    capturePanelToolFor(mode),
+    placePanelToolFor(),
+    capturePanelToolFor(),
     showMergeCardToolFor(mode),
     prepareChangeToolFor(mode),
     openChangeToolFor(mode),

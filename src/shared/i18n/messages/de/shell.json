@@ -170,6 +170,7 @@
   "shellTopBarSettings": "Einstellungen",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "Das konnte nicht umgewandelt werden. Du kannst trotzdem tippen.",
+  "shellTranscribeGraphicsMemory": "Das Diktat braucht etwa 2,5 GB Grafikkartenspeicher, mehr als dieser Computer frei hat. Du kannst trotzdem tippen.",
   "shellUpdateAlpha": "Alpha-Updates",
   "shellUpdateAvailable": "Update verfügbar: {version}",
   "shellUpdateInstall": "Installieren",

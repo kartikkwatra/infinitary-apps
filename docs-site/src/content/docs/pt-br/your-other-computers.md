@@ -98,7 +98,7 @@ Depois que um computador entra, abrir o Infinitary nele mostra seu imediato.
 O topo da janela mostra o nome daquele computador depois de um ponto; deixe o ponteiro sobre o ponto, ou chegue até ele com Tab, para ler “Controlando” e esse nome.
 Seus cartões, tarefas e conversa ficam no computador onde seu imediato mora.
 
-Cada computador mantém sua própria Aparência, seu Teclado e seus Painéis.
+Cada computador mantém seus ajustes de Aparência, Teclado e Painéis, além da tecla de ditado, do botão para ativá-lo e do modelo de fala próprios.
 Seus próprios temas e estilos de música são a exceção: todos os computadores mostram os mesmos, guardados no computador onde seu imediato vive, e cada computador continua escolhendo qual usa e qual toca.
 Quando você pede ao seu imediato para mudar um desses ajustes a partir de um computador, ele lê e muda nesse computador, a menos que você cite outro.
 As outras seções dos Ajustes são lidas e alteradas no computador onde seu imediato mora.
@@ -151,6 +151,17 @@ Em qualquer janela que controla seu imediato, um computador que roda trabalho te
 
 Nenhum interruptor espera por outro.
 No computador que executa seu imediato, desativar **Executa seu imediato**, **Pode executar seu imediato** ou **Pode controlar seu imediato** pergunta antes para qual computador seu imediato se muda.
+
+### O horário em que um computador aceita trabalho {#the-hours-a-computer-takes-work}
+
+Em **Pode aceitar trabalho**, cada computador que roda trabalho, incluindo aquele onde seu imediato mora, diz quando aceita o trabalho que o app envia para ele por conta própria: a qualquer hora, ou só no horário que você deu a ele.
+**Alterar horário** abre o horário ali mesmo: escolha os dias, uma hora em **De** e outra em **Até** para cada horário, e pressione **Salvar horário**; um fim antes do início passa da meia-noite.
+**A qualquer hora** limpa o horário.
+Você também pode dizer ao seu imediato, com suas próprias palavras, quando um computador deve aceitar trabalho, e ele define o mesmo horário a partir das suas palavras.
+
+Fora do horário dele, o app não envia nenhuma tarefa nova para esse computador: ele escolhe outro computador, ou a tarefa espera e diz quando o horário do primeiro computador começa.
+O trabalho que já está lá quando o horário dele termina se muda para outro computador no fim do seu turno, ou pausa até o horário começar de novo.
+Uma tarefa que você envia para um computador pelo nome, ou que começa com **Começar agora**, continua saindo a qualquer hora e segue rodando ali até terminar.
 
 ### Adicione um computador que só aceita trabalho {#add-a-computer-that-only-takes-work}
 
@@ -225,6 +236,10 @@ O registro da tarefa então mostra uma execução que aguarda a vez, e ela come�
 Desativá-lo enquanto há execuções esperando pede confirmação primeiro e diz quantas começam na hora.
 As execuções já em andamento continuam de qualquer forma.
 Depois da atualização que o trouxe, um computador cuja tripulação tinha execuções esperando ou rodando o manteve ativado; os outros começam com ele desativado.
+
+Quando outro computador pode pegar esse trabalho agora, ele não espera por horas.
+Quando uma execução já esperou 30 minutos, o app passa a tarefa dela para um computador que aceita trabalho, está dentro do seu horário, não tem nenhuma execução pesada e tem espaço para ela, a menos que você tenha escolhido ou mantido o computador da tarefa ou que suas diretrizes digam outra coisa.
+Ela se muda no fim do turno, sua execução mantém o lugar na fila, e a **Atividade** da tarefa diz quanto tempo ela esperou e para onde foi.
 
 ## Espaço em disco em um computador que executa tarefas {#disk-space-on-a-computer-that-runs-work}
 

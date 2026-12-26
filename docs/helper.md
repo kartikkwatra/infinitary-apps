@@ -808,7 +808,17 @@ A slow computer cannot hold another computer's completed reading back.
 The renderer shares one upstream push subscription and freezes each pushed value before fanning it out to its local readers.
 Read-catalog subscribers renew demand every five seconds; those requests return the shared cache rather than starting their own loops.
 The last screen demand expires after fifteen seconds.
-Without a screen asking, only crew work keeps samples going (`crewAtWork`): a crewmate's turn or background work on any computer, the same work staying awake follows (`crewWorkDevices`), a run this computer's heavy-run line holds or an ended run it holds that the home has not kept, or a work computer in reach that has had no order since it was last heard from, whose line's last answer lists a run or carried ended runs, or whose move order still waits for its answer (`ComputerLoads.keepsAsking`), since the rounds are that line's only orders and readings, the first order after a contact collects runs that ended while it was away, and the next order names the ended runs the home kept.
+Without a screen asking,
+only crew work keeps samples going (`crewAtWork`):
+a crewmate's turn or background work on any computer,
+the same work staying awake follows (`crewWorkDevices`),
+a run this computer's heavy-run line holds or an ended run it holds that the home has not kept,
+or a work computer in reach that has had no order since it was last heard from,
+whose line's last answer lists a run or carried ended runs,
+or whose move order still waits for its answer (`ComputerLoads.keepsAsking`),
+since only the rounds and a Mac's one-minute reading (`docs/helper/a-mac-at-rest.md`) order and read that line,
+the first order after a contact collects runs that ended while it was away,
+and the next order names the ended runs the home kept.
 A task that only waits on the captain, a review or a check keeps nothing going, so an app at rest with a card up starts no sampling programs every two seconds; a turn's start and end are task writes, so the feed hears both at once.
 Automatic placement asks with `readCurrent`, which renews demand and, when no round is running, as at rest, starts one and waits for it, so a start at rest still reads fresh numbers; while a round is already running it waits for that round instead.
 Memory warnings read every completed round, every four seconds while only a Use cell asks, and on a Mac the host's one-minute clock also reads each Mac in reach for them, so a warning at rest arrives within a minute.
@@ -824,7 +834,7 @@ These readings are observations only, never a scheduling commitment, a physical-
 The optional `processes` observation carries the process count and each task’s processor equivalents, resident bytes and process count, plus everything else as `other`.
 An absent field is an older computer; `unknown` is a failed process-table read, never zero use.
 Process identifiers, arguments, paths, usernames and environments never cross the connection.
-`ProcessRoots` owns explicit process roots registered by every shell job, including a synchronous one, and every coding Claude client.
+`ProcessRoots` owns explicit process roots registered by every shell job, including a synchronous one, every coding Claude client and every Antigravity crewmate's program.
 `ProcessAttribution` walks parent links and registered groups, retaining observed ownership across reparenting only while the process birth stamp is unchanged.
 Each process contributes once; a nested explicit root owns its subtree.
 A process outside those trees belongs to the open task whose working copy or temporary folder it, or the nearest process above it, works in (`src/core/placed/workingFolders.ts`), so a test program a task's shell left behind, reparented out of its tree, still counts as that task's.
@@ -1050,14 +1060,29 @@ The home's `CrewSupervisor` delegates adoption, reopen and lane recovery to `Cre
 - **Words from outside.**
   The home asks `inf:session:delete-outside` when the Google content a conversation here read is past its days, or the captain deletes it (`docs/task-retention.md`, "Words from outside"); a home asks only a computer on the current contract major.
   The order names each kind's label, the moment its words read by then are due, and the note that takes their place, so this computer holds none of the home's rules.
-  Its `files` names the files from outside, such as a saved Gmail attachment, due in the task's hand-over folder here, which this computer removes first, whatever the conversation is doing.
+  Its `files` names the files from outside,
+  such as a saved Gmail attachment,
+  due in the task's hand-over folder here,
+  which this computer removes first,
+  whatever the conversation is doing;
+  one that stays is named in the answer (`docs/helper/outside-files-that-stay.md`).
   It reads the conversation's record and this Mac's own Claude client's files for it (`claudeConfigDir`), and answers `waiting` while a turn runs, the conversation opens or carries on by itself, or its client runs work of its own.
   A conversation open here is let go of first, so its files have no writer and nothing of them stays in memory, and its due files are written again through a temporary file and one rename, as the home's pass writes them: each replacement is written beside its file with this computer's other work let in between, and renamed into place while the file is still the size and change time it was read at (`writeDue`).
-  A file written again in each of the pass's three tries keeps its words, and the answer is `waiting`, so the home asks again on a later pass.
-  It reads every file of the conversation whole, since only the home keeps when each was last read, and it does not check again after letting go, as the home's own pass does, because this computer answers a task's orders one at a time, so no open reaches the conversation while the pass runs.
+  A file it could not read, or one written again in each of the pass's three tries, keeps its words while the others go, and the answer is `waiting`, so the home asks again on a later pass.
+  It reads every file of the conversation,
+  whatever its age,
+  since only the home keeps when each was last read,
+  and it does not check again after letting go,
+  as the home's own pass does,
+  because this computer answers a task's orders one at a time,
+  so no open reaches the conversation while the pass runs.
   A home that asks `holdReopen` (`reattach-only-open.md`) opens it again itself, routed first: this computer answers `reopen` and opens nothing.
   A computer without that change opens it again by itself with what the home opened it with, from its record (`state`); its home lets go of its own session for that conversation before it asks, reads no `state` from the answer, and the next words open the conversation through an ordinary open, checked as new (`PlacedSessions.deleteOutside`).
-  The home asks neither while an open of that conversation there is still unanswered, or answered but not yet accepted by the home's check, so no conversation it lets go of reaches this Mac afterwards; it asks again on a later pass.
+  The home asks for a conversation's words neither while an open of that conversation there is still unanswered,
+  or answered but not yet accepted by the home's check,
+  so no conversation it lets go of reaches this Mac afterwards;
+  it asks again on a later pass,
+  and an order for saved files alone goes even then (`docs/helper/outside-files-that-stay.md`).
   From its ask until the reopen it asks settles, the home sends no open and no words for that conversation, and an answer that never arrives is treated as a let-go, so the home opens it again routed; words it gave back meanwhile go once that open settles.
   The conversation an older computer opens again by itself is marked refused at the home (`refuseHeld`), so even a roster that names it open is never reattached to, and the next words route as for a new conversation.
   Its answer names each file it changed under the record's folder, which the home copies whole; nothing is remembered, since asked again it finds nothing left to replace.
@@ -1424,7 +1449,7 @@ The ordinary source-card and hand-over destinations are unchanged.
 ## Runs on
 
 A project's Runs on says where its next task starts: Automatic, this computer, or a computer that runs work (design skill `components/devices/RunsOn`).
-An explicit computer stays the captain's choice; Automatic chooses separately for each new task and never moves started work.
+An explicit computer stays the captain's choice; Automatic chooses separately for each new task, and moves started work only as "Moving a started task" says.
 
 - **The setting.**
   `repos.runs_on` (migration 64) holds the computer's device id, or null for this Mac, written only by `RepoRegistry.setRunsOn`, and `RepoView.runsOn` carries it.
@@ -1654,7 +1679,10 @@ The line that quotes the direction is a saved fact, worded in the reader's langu
 A quote holds a long direction's opening, up to 160 characters (`directionQuote`).
 Settings -> Devices quotes it on each computer's row, from the newest answer that named a direction: that the direction sends work there, keeps work off it, or keeps new work off it for now (`inf:computers:directions`); the line goes once that direction is revised or retired, or, for an answer read from the clock or from someone's use, once its quarter hour ends.
 A native decision model keeps the two questions, which read no time and no presence, so with it, or with the use off, the hours in a direction reach only the first mate.
-`readsHours` is that fact: the start wakes tell the first mate to leave a direction about where or when to Automatic only while it holds (`startWakes.ts`), and while it does not, a line under the directions in its context says to apply one itself (`AUTOMATIC_READS_NO_HOURS` in `firstmateContext.ts`).
+`readsHours` is that fact:
+the start wakes tell the first mate to leave a direction about where or when to Automatic only while it holds (`startWakes.ts`),
+and while it does not,
+a line under the directions in its context says to apply one about where itself (`AUTOMATIC_READS_NO_HOURS` in `firstmateContext.ts`).
 
 Ordinary capacity waits are Activity lines, not cards or captain gates.
 A wait names the check that refused it (`placementWait`).
@@ -1725,7 +1753,7 @@ The first mate sets it only from the captain's words, never by judging, and only
   The task then starts where it now runs, routed among that place's own subscriptions, and is never routed or held for the computer it left.
   Whatever Automatic chose, a computer or this Mac, still counts as Automatic, so its own choice never starts it over.
   From that check to the claim nothing waits, and once claimed the task has started, so a move is refused.
-  A started task stays where it started unless the captain moves it (below, "Moving a started task"), or the hours a standing direction gives its computer end (below, "When the hours in a direction end").
+  A started task stays where it started unless the captain or the app moves it (below, "Moving a started task").
   Start again and a stronger-model retry carry the ask to the new task, as they carry `autonomy_ask` (`workShape`).
 - **Refusals, in plain words.**
   `TaskPlacement.runsOnRefusal` refuses a started task, one with a conversation, a branch or a crewmate ("has started, so it finishes where it started, on Mac mini."), a task whose Automatic choice stands because its start is under way or its preparation began ("keeps the computer its last start chose, so it starts on Mac mini."), the personal workspace, a review, and a device id that is not a computer that runs work on the list; `update_task` then changes nothing, and `spawn_crewmate` starts nothing ("Nothing was spawned.").
@@ -1748,7 +1776,7 @@ The first mate sets it only from the captain's words, never by judging, and only
 
 The captain can move a started task to another computer that runs work, or to this computer, and it keeps its key, branch, files and record (INF-1713's plan, which the captain narrowed to moving only).
 It moves when the captain asks: the record's Move to a computer, the `task.move-computer` command that presses it, or the first mate's `move_task` on the captain's words.
-The app asks a move itself only when the hours a standing direction gives a computer end (below, "When the hours in a direction end"); nothing moves work on its own to balance load or to fail over.
+The app asks one itself only when a computer's hours end ("When the hours in a direction end") or a heavy run waits too long ([Declared heavy runs](heavy-runs.md), "Waiting work that moves").
 
 - **What may move.**
   Started work with a working copy of its own moves; the personal workspace, work in a project's own folder and an independent review do not (`ComputerMoveEligibility.moveBlocker`).
@@ -1770,7 +1798,10 @@ The app asks a move itself only when the hours a standing direction gives a comp
   At each turn's end the move looks before any waiting message (`afterTurn`), so once nothing else stops it, it starts at that pause rather than behind a new turn.
   A move held only because a computer it names was not in reach or not caught up goes on as soon as that computer is back and caught up (`PlacedSessions.release`, `placedCaughtUp`), not at the next shared tick.
   A background job that ends while the crewmate is idle is looked at the same way (`CrewWatch.deliverJobResult`): the move goes first when it can, and the job's exit waits for the task to open on the new computer.
-  The lane is held (`moveHoldsLane`, read by `CrewFacts.laneHold`) from the move's rehearsal at the pause, through the work crossing, until the new conversation is open there and its dependencies are installed, and steers and job results wait on it.
+  The lane is held (`CrewFacts.laneHold`) while the move holds the task's stay,
+  from the move's rehearsal at the pause through the work crossing ([A stay's holder](helper/stay-holder.md)),
+  and after the commit until the new conversation is open there and its dependencies are installed (`moveHoldsLane`),
+  and steers and job results wait on it.
   The record's footer says what the move still waits for, an open review by what it waits for in turn: its live validation read when it passed the code with the proof still owed, or the first mate's answer when its last report asked for one (`ComputerMoveEligibility.reviewWaits`); and, from the same rule (`ComputerMoveView.messages`), that the crewmate keeps working meanwhile or that messages wait until it is open there; a move off a computer out of reach says neither (`TaskView.computerMove`, `computerMoveLine`), and Cancel move, or `move_task` with `cancel`, ends the ask until the work starts crossing.
   A cancel the computer it stays on has not confirmed yet is kept as `WorkShape.move_cancel` (`MoveCancel`), and the footer says the task stays there and its messages wait until that computer confirms the cancel (`ComputerMoveView.cancelling`).
   A move the first mate asks from the captain's choice on a card names that card (`move_task`'s `from_card`, kept as `ComputerMove.card`); its cancel by the first mate then needs `why`, which the app writes in that card's thread as the first mate's line ([Card threads](card-threads.md), "The settle hand-off, with no classifier").
@@ -1787,8 +1818,13 @@ The app asks a move itself only when the hours a standing direction gives a comp
   The landing keeps its own checks: a rehearsal that passed and a landing that still fails ends as below, "A move that does not finish".
 - **The work crossing** (`TaskMoves.runComputerMove`, phase `moving`).
   The crewmate's conversation is let go, never closed, so a move that does not finish reopens it where it was.
-  While the work crosses off that computer, what it says of the task, such as its model client's end on the let-go, never reopens the conversation there (`CrewSupervisor.adoptPlaced`): it waits on that computer and is refused once the move commits.
-  An account switch waits too: while the work crosses, `TaskMoves.switchAccount` refuses, so it never opens the conversation again on the computer the move leaves, and a run-out switch is tried again at the next sync.
+  The move holds the task's stay from just before the conversation is let go ([A stay's holder](helper/stay-holder.md)),
+  so while the work crosses,
+  what that computer says of the task,
+  such as its model client's end on the let-go,
+  never reopens the conversation there (`CrewSupervisor.adoptPlaced`):
+  it waits on that computer and is refused once the move commits.
+  An account, model or effort switch is refused at its door too, so it never opens the conversation again on the computer the move leaves, and a run-out switch is tried again at the next sync.
   The work is packed where the task runs (`src/core/workspace/workMove.ts`): the branch's commits cross as a git bundle, and one pack carries what is staged and what is not, as two binary patches against the commit the checkout is at, the files git does not track and does not ignore, the ignored files the move names to keep, and the task's evidence, card bodies, source cards, sessions and handed files.
   A file git ignores stays behind and goes with the old copy unless the ask names it in `keep` (`move_task`), as paths inside the working copy; a kept path that is not there, or that leaves the working copy or passes through a link, refuses the pack.
   No commit is made to carry them, a checkout off its branch or in a merge, rebase, cherry-pick, revert or bisect is refused, as is one with changes inside a submodule, which git's trees cannot check, or a submodule at a commit none of its remotes holds, or submodules git cannot list, and a link is kept as a link.
@@ -1820,7 +1856,14 @@ The app asks a move itself only when the hours a standing direction gives a comp
 - **A move that does not finish.**
   A failure before the commit, or a quit while the work crossed, ends the move: the task stays where it was with its work and conversation, and its timeline and the feed say why ("its move to Mac mini did not finish: …").
   What the move made on the destination is removed (phase `undoing`), tried again while that computer is out of reach, and the lane's held work goes on where the task runs.
-  As the move ends, before that removal, and also when a cancel counts, the crewmate is woken once, saying the move did not finish or was called off and that the task stays where it was, with each heavy run that kept its place in line, whose places go back to that computer's line (`MovedPlaces`).
+  As the move ends,
+  before that removal,
+  and also when a cancel counts,
+  the crewmate is woken once,
+  saying the move did not finish or was called off and that the task stays where it was,
+  with each heavy run that kept its place in line,
+  whose places go back to that computer's line (`MovedPlaces`),
+  all read from the move's one ending ([A move's one ending](helper/move-ending.md)).
   A task branch there with no folder beside it stays, since it may hold work that never moved, such as a branch the move refused to replace; the leftover rule saves its unmerged work here before it goes (above, "Leftovers").
   The first mate hears it once as a typed fact (`computer-move-unfinished`, with the task, both computers, the reason, who asked and the card it was asked on), and answers in that card's thread, or tells the captain where they asked when no card names it.
 
@@ -1864,12 +1907,13 @@ The typecheck fails on a record field about a stay that no row names, and on a f
 | Ignored files the ask names in keep | **Crosses**: carried in the pack, as the ask's keep names them | **Crosses**: carried in the pack, as the ask's keep names them | **Stays behind**: keep cannot name files on a computer out of reach, so the ask refuses it |
 | Other files git ignores, such as build output | **Ends, told**: they go with the old working copy, removed once the new conversation opened | **Ends, told**: they go with the old working copy, removed once the new conversation opened | **Stays behind**: they stay in the working copy kept there |
 | Installed dependencies | **Made again**: installed again where it lands before its first turn there | **Made again**: installed again where it lands before its first turn there | **Made again**: installed again where it lands before its first turn there |
+| Branches the task created through the computer's git endpoint | **Crosses**: carried in the pack's manifest, so the task may still push to and delete them where it lands | **Crosses**: carried in the pack's manifest, so the task may still push to and delete them where it lands | **Stays behind**: nothing on a computer out of reach can be read; where it lands, a push to one of them is refused until the task opens its change from it |
 | Task folders: evidence, card bodies, source cards, conversations, handed files | **Crosses**: carried in the pack, every file in them | **Crosses**: carried in the pack, every file in them | **Stays behind**: only what the first mate's computer held of them crosses; what was written there stays with the copy kept there |
 | Temporary folder and other files in the task's folder | **Ends, told**: the task's folder there is removed with the old copy; only handed files cross | **Stays behind**: the task's folder on the first mate's computer stays as its record's folder; its temporary folder goes at the task's close | **Stays behind**: they stay in the task's folder kept there |
 | Conversation | **Made again**: a new conversation opens there, told it moved; the earlier one's transcript crosses with the task folders | **Made again**: a new conversation opens there, told it moved; the earlier one's transcript crosses with the task folders | **Made again**: a new conversation opens there, told what stayed behind; the earlier one closes there once that computer is back |
 | The conversation's orders, outbox, state and command key there | **Made again**: the new conversation keeps its own; the old ones go with the task's folder there | **Made again**: the new conversation keeps its own there | **Made again**: the new conversation keeps its own there; the old ones stay with the copy kept there |
 | The first mate's computer's place in that computer's events | **Made again**: the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start | **Made again**: the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start | **Made again**: the place kept of the stay the commit ended is set aside at its next read, so the new conversation counts from its start |
-| The task's stay | **Made again**: the move's commit begins the task's next stay where it lands; an order, event or report of the stay that ended is refused or dropped | **Made again**: the move's commit begins the task's next stay where it lands; an order, event or report of the stay that ended is refused or dropped | **Made again**: the move's commit begins the task's next stay where it lands; an order, event or report of the stay that ended is refused or dropped |
+| The task's stay | **Made again**: the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped | **Made again**: the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped | **Made again**: the move takes the stay at its pause and its commit begins the task's next open stay where it lands, or gives the same one back open when the work did not cross; an order, event or report of the stay that ended is refused or dropped |
 | Model account | **Made again**: bound to an account of the destination that serves the task's model | **Made again**: bound to an account of the destination that serves the task's model | **Made again**: bound to an account of the destination that serves the task's model |
 | The crewmate's turn under way | **Waits**: its crewmate's current turn ends | **Waits**: its crewmate's current turn ends | **Ends, told**: nothing on a computer out of reach can be waited for; a turn still running there ends when its conversation closes once that computer is back |
 | Running commands and heavy runs | **Waits**: the commands it started finish | **Waits**: the commands it started finish | **Ends, told**: nothing on a computer out of reach can be waited for; what still runs there ends when its conversation closes once that computer is back |
@@ -1881,18 +1925,21 @@ The typecheck fails on a record field about a stay that no row names, and on a f
 | The task browser's page | **Waits**: its browser is closed | **Waits**: its browser is closed | **Ends, told**: nothing on a computer out of reach can be waited for; its page closes there once that computer is back |
 | The task browser's stopped page and signed-in sites | **Stays behind**: each computer keeps its own browser sign-ins, and nothing of them crosses (docs/task-browser.md) | **Stays behind**: each computer keeps its own browser sign-ins, and nothing of them crosses (docs/task-browser.md) | **Stays behind**: each computer keeps its own browser sign-ins, and nothing of them crosses (docs/task-browser.md) |
 | Card pictures staged for the first mate's computer | **Made again**: the first mate's computer holds every picture a card showed; the destination stages its own | **Made again**: the first mate's computer keeps them in the task's folder; the destination stages its own | **Made again**: the first mate's computer holds every picture a card showed; the destination stages its own |
-| The move's own record | **Made again**: the commit names the destination once, and the move's record goes when the old copy is retired | **Made again**: the commit names the destination once, and the move's record goes when the old copy is retired | **Made again**: the commit names the destination once, and the move's record goes once the new conversation opens |
+| The move's own record | **Made again**: the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes when the old copy is retired | **Made again**: the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes when the old copy is retired | **Made again**: the commit names the destination once, the step that ends the move writes its one ending, and the move's record goes once the new conversation opens |
 | The commit the first mate's computer holds of the task | **Made again**: cleared at the commit; the next turn's end where it lands brings the branch home again | **Made again**: cleared at the commit; the next turn's end where it lands brings the branch home again | **Made again**: cleared at the commit; the next turn's end where it lands brings the branch home again |
 | Copies kept on a computer the task left while out of reach | **Stays behind**: each stays listed until the task moves back to that computer or closes | **Stays behind**: each stays listed until the task moves back to that computer or closes | **Crosses**: the commit adds the copy it leaves there |
 | A switch to another model waiting for the turn's end | **Waits**: its switch to another model ends | **Waits**: its switch to another model ends | **Crosses**: nothing on a computer out of reach can be waited for; the switch waits on the task's record and goes on where the task lands |
 | A change of reasoning effort waiting for the turn's end | **Crosses**: the task's own effort took the change at once; the first open where the task lands opens at it and spends the waiting change | **Crosses**: the task's own effort took the change at once; the first open where the task lands opens at it and spends the waiting change | **Crosses**: the task's own effort took the change at once; the first open where the task lands opens at it and spends the waiting change |
-| The captain's keep in line, and the hours a direction gives the computer | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move asked for the hours keeps its watch |
+| The captain's keep in line, and the hours a direction gives the computer | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold | **Stays behind**: each names the computer it was given for, so it no longer applies where the task lands; a move the app asked keeps its hours watch but not Start now's hold |
+| What the app's moves for a wait in line remember | **Crosses**: when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer | **Crosses**: when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer | **Crosses**: when the app last asked, the room that run declares and when it landed are read where the task lands; a stay the captain chose names one computer |
 <!-- move-crossing:end -->
 
 ### When the hours in a direction end
 
 Work already on a computer follows the standing directions after it starts, as the captain chose on INF-14670's plan: "Move at its turn's end; pause if no computer may take it" (`src/core/placed/hoursEnd.ts`).
-Only a task whose start answer depended on the time or on someone using a computer is watched: Automatic keeps that on the record when it starts the task (`WorkShape.hours_watch`), and Start now keeps nothing.
+Only a task whose start answer depended on the time or on someone using a computer is watched:
+Automatic keeps that on the record when it starts the task (`WorkShape.hours_watch`),
+and Start now adds only that the captain pressed it (`startNow`).
 While `readsHours` holds, each computer running watched work is asked about once per local quarter hour, all its watched tasks in one call (`hoursEndAsk`), the first time right after Infinitary starts, so a night it was closed across is caught up at once; a computer out of reach is asked once it is back.
 The call reads the same facts as the start question: the directions that apply to any of those tasks' projects, each task's title, goal, project, what it delivers and the names of the directions that apply to its own project, the local time and weekday, and on each computer's line whether someone is using it now.
 For each task it asks whether the directions named for it let it stay on the computer it runs on now, what they say about each other computer now, what work already running there does once kept off (move, pause, finish there, or nothing said), and which direction decided.
@@ -1906,7 +1953,7 @@ A paused task comes back at the first answer that lets it stay, once a direction
 A task whose computer the captain named, on the task, its parent or its project, one the captain kept there (`WorkShape.line_kept`), one the captain moved, or one whose move for the hours was cancelled (Cancel move, or `move_task` with `cancel`), is never asked about, moved or paused again, and one paused comes back.
 Activity says each step, quoting the direction that decided, in every catalog language, and the phone apps word the same saved fact: the move asked, the move done, the pause and the return; the return once the use is off writes no line.
 A move asked this way that does not finish wakes the first mate with `computer-move-unfinished`, which says the app asks again at the next quarter hour.
-A move ignores the destination's room, as a captain's move does.
+A move for the hours ignores the destination's room, as a captain's move does; a move for a wait reads it, and either is read against its rule again before it lands (`AppMoveCheck`).
 
 ### Moving a task off a computer that is out of reach
 
@@ -1921,7 +1968,16 @@ Nothing moves on its own, and a move between two computers in reach is unchanged
 - **Saying what stays behind.**
   A computer is out of reach for a move when it is not being updated and answers nothing: it is not in reach, it is in reach but refused this contact's roster read, as a computer stuck halfway through stopping refuses every order while its link stays up (`PlacedSessions.refusingSince`), or it has been catching up for 15 minutes (`ComputerMoveEligibility.isAway`, `ANSWER_BOUND`); the record still offers Move to a computer.
   A roster read it answers ends the refusal, and so does a new contact.
-  The picker says, in one line under the computers, which commit the task continues from, how long ago this computer brought it, and what stays behind: later commits, edits not committed, files git does not track and the files in its task folders there (`MoveOptions.leftBehind`, `leftBehindLine`); its button reads Move without it.
+  The picker says,
+  in one line under the computers,
+  which commit the task continues from,
+  how long ago this computer brought it,
+  and what stays behind:
+  later commits,
+  edits not committed,
+  files git does not track and the files in its task folders there (`MoveOptions.leftBehind`,
+  `leftBehindSaid`);
+  its button reads Move without it.
   `move_task` without `leave_behind` refuses with the same line, and with it moves; the first mate passes it only on the captain's yes to that line.
   A move waiting for a safe pause whose computer goes out of reach offers the same choice: its footer adds the line and a Move without it button beside Cancel move (`ComputerMoveView.leftBehind`), and the ask replaces the waiting one.
   A `leave_behind` ask off a computer in reach reads its roster first, waiting at most 10 seconds (`PlacedSessions.answers`), so one that refuses is out of reach for that ask; one that answers, or has not answered by then, moves with everything.

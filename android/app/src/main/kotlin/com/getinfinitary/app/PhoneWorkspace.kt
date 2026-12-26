@@ -72,6 +72,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -285,6 +286,10 @@ fun PhoneWorkspace(
     val context = LocalContext.current
     val panels = remember(session) { PanelsModel(session, context) }
     DisposableEffect(panels) { onDispose { panels.release() } }
+    LifecycleResumeEffect(panels) {
+        panels.active = true
+        onPauseOrDispose { panels.active = false }
+    }
     // The captain's glass answer: frost while the scene keeps Full or Light, the solid panel at Lean.
     val frosted = rememberFrost() && PhoneGpu.bodiesFit(bodies.values + panels.pageHeights.map { (it * density.density).toInt() }, largest) && scene.kept.value.frosts
     val servesPanels by session.servesPanels.collectAsState()
@@ -533,6 +538,7 @@ fun PhoneWorkspace(
         }
         SideEffect {
             wideWindow = wide
+            panels.homeVisible = wide || shown == PhoneTab.Home
             panels.visible = if (wide) rail == PhoneTab.Panels && record == null && !folded && !maximized else shown == PhoneTab.Panels
         }
         val overScene = sceneRecord?.takeIf { !wide && shown == PhoneTab.Home }

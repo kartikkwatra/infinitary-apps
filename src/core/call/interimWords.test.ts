@@ -225,6 +225,21 @@ describe("GPT-Realtime", () => {
     expect(heard).toEqual([["", "item-1"]]);
   });
 
+  it("ends a turn the provider took and wrote nothing for", async () => {
+    // INF-17918's review: left waiting, its bubble stood empty for the rest of the call.
+    await open(OPENAI_REALTIME);
+    standIn.replays([
+      { type: "input_audio_buffer.committed", item_id: "item-1" },
+      {
+        type: "conversation.item.input_audio_transcription.completed",
+        item_id: "item-1",
+        transcript: "",
+      },
+    ]);
+    await settles();
+    expect(heard).toEqual([["", "item-1"]]);
+  });
+
   it("settles a turn whose transcription failed on the words written out before it", async () => {
     // INF-16755's review: a failed transcription sends no completed words.
     await open(OPENAI_REALTIME);

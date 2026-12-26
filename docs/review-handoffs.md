@@ -6,10 +6,31 @@ What the review judges, its verdict and its rounds are `docs/delivery-rigor.md` 
 
 ## The whole assignment
 
-A reviewer conversation that starts - the review's first turn, a renewed conversation and a restart after the context overflowed (`docs/claude-client.md`) - reads its whole assignment once (`reviewBriefParts`, `src/core/orchestrator/reviewBrief.ts`): the user's words, the goal, the constraints and delivery note the review was started with, the review instructions and scope, the changed-file checklist, the verdict rules, the review history, the live-validation rules, the push condition and the assigned record, the kept proof files, the builder's newest report, its evidence folder, the merge card the captain read, the steps handed to the captain, the delivery and any repair.
+A reviewer conversation that starts - the review's first turn,
+a renewed conversation and a restart after the context overflowed (`docs/claude-client.md`) - reads its whole assignment once (`reviewBriefParts`,
+`src/core/orchestrator/reviewBrief.ts`):
+the user's words,
+the goal,
+the constraints and delivery note the review was started with,
+the review instructions and scope,
+the changed-file checklist,
+the runbook sections for the files the change touches,
+the verdict rules,
+the review history,
+the live-validation rules,
+the push condition and the assigned record,
+the kept proof files,
+the builder's newest report,
+its evidence folder,
+the merge card the captain read,
+the steps handed to the captain,
+the delivery and any repair.
 
 The constraints and delivery note the review was started with, such as an ask the first mate passed beside `review_of`, are a part of their own after the goal, each constraint in the words a builder's brief gives it (`constraintText`, `src/core/orchestrator/briefLines.ts`), since the review's own goal replaces the one it was started with.
 A review started with neither serves no such part.
+
+The runbook sections are the crew sections whose `when` names `changes` that match the checklist (`docs/runbooks.md`, "Reach by file names"), read again each round.
+A review whose change matches none, and a proof read, serves no such part.
 
 The served live-validation record leaves out earlier scenario revisions and every review but the newest, and counts what it left out.
 
@@ -31,7 +52,14 @@ A later turn whose assignment changed is served only the difference (`renderRevi
 3. When the head moved, the commits and paths since the read head, newest first, up to 50 commits and 300 paths with the counts beyond them.
    A branch rewritten since the read, such as by bringing it up to date, is said as rewritten with the `git range-diff` that lines the two versions up; a range the host could not read is said with the `git log` and `git diff` that read it.
    Then the checklist's count at the new head and the paths that entered or left it.
-4. Each other part whose words changed, whole: the constraints and delivery note, the scope, the verdict line, the history entries decided since the read (the whole history again when an earlier entry changed), and so on.
+4. Each other part whose words changed,
+   whole:
+   the constraints and delivery note,
+   the scope,
+   the runbook sections for the files the change touches,
+   the verdict line,
+   the history entries decided since the read (the whole history again when an earlier entry changed),
+   and so on.
 5. The live-validation entries changed since the read's state revision, by id: each new or reworded scenario, run, permission or newest review whole, and each one gone by name.
 6. The builder's newest report when it changed since the read, or a line saying the host handoff in the same turn carries it.
 7. What it left out as unchanged, and the `tasks` query on the builder's record that reads its reports and earlier entries.

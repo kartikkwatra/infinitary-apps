@@ -4,12 +4,9 @@ import { deviceLabel } from "@shared/devices";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bundle, HOME_APP, stops, world } from "../../../tests/helpers/computerUpdateWorld";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import { macRelease } from "../../../tests/helpers/macRelease";
 import type { DeviceUpdateEvent } from "./computers";
 import { RemoteLoginRefusedError } from "./remoteLogin";
-
-keepCrewGroupsOff();
 
 // Integration budget (docs/test-cohorts.md): on a Mac, a download from a local
 // HTTPS release with curl, shasum, ditto and a stand-in codesign, the slowest

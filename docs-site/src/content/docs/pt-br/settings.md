@@ -18,8 +18,8 @@ Palavras como caixa de entrada, tema ou gastos encontram o ajuste mesmo quando o
 <img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="A busca de comandos depois de digitar inbox: um grupo Ajustes mostra Comando do Infinitary, com a seção dele, Integrações, na linha de baixo. Acima aparece um comando da janela cujas palavras incluem inbox." width="600" height="300" />
 <img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="A busca de comandos depois de digitar inbox: um grupo Ajustes mostra Comando do Infinitary, com a seção dele, Integrações, na linha de baixo. Acima aparece um comando da janela cujas palavras incluem inbox." width="600" height="300" />
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Ajustes abertos em Geral: as seções à esquerda, de Geral a Dispositivos com Observar abaixo, e as linhas Abrir ao fazer login, Mostrar no Dock, avisos, Ditado, Seus painéis, Manter os arquivos de trabalho de uma tarefa fechada, Excluir dados das tarefas e Redefinir o Infinitary. O campo Encontrar um ajuste fica acima das seções, e a linha das ações da tripulação fica abaixo da linha de avisos." width="1280" height="866" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="Ajustes abertos em Geral: as seções à esquerda, de Geral a Dispositivos com Observar abaixo, e as linhas Abrir ao fazer login, Mostrar no Dock, avisos, Ditado, Seus painéis, Manter os arquivos de trabalho de uma tarefa fechada, Excluir dados das tarefas e Redefinir o Infinitary. O campo Encontrar um ajuste fica acima das seções, e a linha das ações da tripulação fica abaixo da linha de avisos." width="1280" height="866" />
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="Ajustes abertos em Geral: as seções à esquerda em três grupos, de Geral a Observar, com o campo Encontrar um ajuste acima delas, e ao lado os ajustes de Geral em linhas curtas." width="1280" height="920" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="Ajustes abertos em Geral: as seções à esquerda em três grupos, de Geral a Observar, com o campo Encontrar um ajuste acima delas, e ao lado os ajustes de Geral em linhas curtas." width="1280" height="920" />
 
 ## As seções {#the-sections}
 
@@ -37,6 +37,7 @@ Palavras como caixa de entrada, tema ou gastos encontram o ajuste mesmo quando o
 | **Integrações** | Seus logins do GitHub, do GitLab e do Bitbucket, serviços que você conecta, como o Google, e o que cada um pode fazer sem perguntar a você | [Integrações](/pt-br/integrations/) |
 | **Segredos** | Valores que sua tripulação usa mas nunca vê, e os sites em que você fez login no navegador de uma tarefa | [Segredos](/pt-br/secrets/) |
 | **Dispositivos** | Seus outros computadores e celulares, e como eles encontram o computador onde seu imediato mora | [Seus outros computadores](/pt-br/your-other-computers/), [iPhone e iPad](/pt-br/iphone-and-ipad/) |
+| **Comunidade** | O projeto no GitHub, no Discord e no X | [Abaixo](#community) |
 
 Em um computador que controla seu imediato de outro lugar, Aparência, Teclado e Painéis pertencem a esse computador, e as outras seções ao computador em que seu imediato vive.
 Veja [Seus outros computadores](/pt-br/your-other-computers/).
@@ -47,6 +48,7 @@ Veja [Seus outros computadores](/pt-br/your-other-computers/).
 - **Mostrar no Dock**, no Mac, esconde o ícone do Dock quando está desligado, e a janela continua.
 - **Avisar quando meu imediato precisar de mim** manda um aviso discreto para decisões e relatórios enquanto a janela está em segundo plano.
   Vale só para seus computadores: celulares e tablets seguem os próprios ajustes de notificação.
+  As notas do próprio Infinitary, como as novidades depois de uma atualização, nunca mandam aviso em nenhum aparelho quando chegam; a resposta ao que você escrever embaixo de uma delas manda.
 - **Mostrar dados pessoais** fica desligado desde o início, então e-mails, endereços de rede e chaves aparecem como barras cinza, e você pode compartilhar, gravar ou transmitir a tela sem mostrá-los.
   Aponte para uma barra para ver o que ela oculta e clique nela, ou pressione Return sobre ela, para mostrá-la; Esc a oculta de novo.
   ⌥⌘S (Ctrl+Alt+S no Linux e no Windows) liga ou desliga a chave.
@@ -109,6 +111,7 @@ Com **Seus painéis** desativado, a lista aparece abaixo do interruptor em **Aju
 - **Véu da janela**, no Mac, define quanto da cor do tema cobre o fundo desfocado.
   40% é o padrão, o que mantém o texto legível sobre uma área de trabalho clara.
 - **Tema** é **Escuro**, **Claro** ou um de treze temas com o nome que o autor deu, como **Dracula**, **Catppuccin Mocha** ou **Rosé Pine Dawn**.
+  A linha mostra alguns deles; pressione **Mostrar todos os 15 temas** para ver os demais.
   A escolha muda na hora as cores da janela, dos cartões e dos painéis, e as setas do teclado passam de uma opção para outra.
   Para ter um tema seu, descreva-o ao seu imediato, como "um terminal verde antigo": ele salva o tema em **Seus** e o aplica na hora, e o Infinitary mantém todas as cores fáceis de ler.
   **Descrever o seu** começa essa mensagem, e **Remover** apaga o tema seu que está em uso.
@@ -165,3 +168,14 @@ Um manual é uma orientação escrita que seu imediato e sua tripulação seguem
 
 [O que você pode pedir](/pt-br/what-you-can-ask-for/) mostra alguns dos trabalhos que os manuais incluídos orientam, como aulas e projetos pequenos por diversão.
 Veja [Manuais](/pt-br/runbooks/).
+
+## Comunidade {#community}
+
+Comunidade reúne os lugares onde se encontra quem usa o Infinitary.
+Cada botão abre uma página no seu navegador.
+
+- **Infinitary no GitHub** abre a página do projeto, onde você mesmo pode dar a estrela.
+  O Infinitary nunca dá estrelas por você.
+  Se você entrou no GitHub pelo Infinitary, ele pergunta ao GitHub, no máximo uma vez por dia, se você deu uma estrela ao projeto, e avisa aqui quando for o caso.
+- **Discord** abre um convite para o Discord do projeto, para perguntas e o que as pessoas criam.
+- **X** abre a conta do projeto no X, para novidades e novas versões.

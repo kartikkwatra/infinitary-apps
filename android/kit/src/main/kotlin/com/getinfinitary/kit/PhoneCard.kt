@@ -117,6 +117,13 @@ class PhoneCard private constructor(val value: JsonObject) {
         }
     val minimized: Boolean get() = value["minimized"].flag
 
+    /**
+     * A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts) and
+     * the iPhone's `mergeHeld`: it asks nothing until its crewmate shows the newer version, so its task never waits on the
+     * captain for it.
+     */
+    val mergeHeld: Boolean get() = value["body"].text?.contains(PhoneContract.mergeHeldMark) == true
+
     /** The panel card this row entry stands for, or null for one of the computer's cards. */
     val panelEntryId: String? get() = if (value["panelCard"] is JsonObject) id else null
 
@@ -195,6 +202,19 @@ class PhoneCard private constructor(val value: JsonObject) {
         val firstmateAnswers = value["replies"] != JsonPrimitive(false) && value["answeredBy"].text == "firstmate"
         if (author == "firstmate" || firstmateAnswers) return firstmateBusy
         return taskActivity == "running" || taskActivity == "starting"
+    }
+
+    /**
+     * INF-16612: the working row at the foot of a card its task's crewmate answers, while that crewmate's turn runs and
+     * nobody has written under the card yet, so no latest line says it works, as the iPhone's
+     * `workingBeforeThread(taskActivity:messages:)` and the Mac's `cardWorkingSign` read it. A first mate card shows none:
+     * the message box's mark says the first mate works.
+     */
+    fun workingBeforeThread(taskActivity: String?, messages: Int): Boolean {
+        if (isPast || messages != 0 || value["replies"] == JsonPrimitive(false) || taskId == null) return false
+        if (author == "firstmate" || value["answeredBy"].text == "firstmate") return false
+        val crewmateAnswers = author == "crewmate" || value["answeredBy"].text == "crewmate"
+        return crewmateAnswers && working(firstmateBusy = false, taskActivity = taskActivity)
     }
 
     /** The task whose activity says whether its author works: none for the first mate's own card (INF-2714). */

@@ -1,6 +1,6 @@
 /**
- * The intake shadow's step that fetches the day's ledger and the list's cursor, run for real
- * (docs/outside-intake.md, "On GitHub, in shadow"): the workflow's own shell, against GitHub's own
+ * The steps that fetch the day's ledger, the list's cursor and the previous hand-off, run for real
+ * (docs/outside-intake.md, "On GitHub" and "The hand-off"): the workflow's own shell, against GitHub's own
  * list of 2026-12-24 and its own artifact files. The intent is INF-17291: a run that read a ledger
  * GitHub listed above a newer one counted its batches from the older; and INF-17319: any run can
  * upload an artifact by these names, an outside pull request's included.
@@ -15,9 +15,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { type ListedRun, OUTSIDE_RUN, OWN_RUN } from "./helpers/intakeArtifacts";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
 
-const { jobs } = loadYamlFile(".github/workflows/intake-shadow.yml") as {
-  jobs: Record<string, { steps: { run?: string }[] }>;
-};
+type Workflow = { jobs: Record<string, { steps: { run?: string }[] }> };
+const { jobs } = loadYamlFile(".github/workflows/intake-shadow.yml") as Workflow;
+const handoffJobs = (loadYamlFile(".github/workflows/intake-handoff.yml") as Workflow).jobs;
 const REPOSITORY = "infinitary-labs/infinitary-apps";
 
 const artifact = (id: number, created_at: string, run: number) => ({
@@ -43,6 +43,11 @@ const LISTED = {
 // Those runs, by id. The newest ledger's run failed, and the batches it started still count.
 const FAILED: ListedRun = { ...OWN_RUN, event: "issues", conclusion: "failure" };
 const OPENED: ListedRun = { ...OWN_RUN, event: "issues" };
+const HANDOFF_RUN: ListedRun = {
+  ...OWN_RUN,
+  path: ".github/workflows/intake-handoff.yml",
+  event: "workflow_dispatch",
+};
 const RUNS: Record<number, ListedRun> = {
   51539737629: OPENED,
   51539745952: OPENED,
@@ -51,6 +56,9 @@ const RUNS: Record<number, ListedRun> = {
   51542565612: FAILED,
   51543115996: FAILED,
   51544172370: FAILED,
+  // Two hand-off runs: 51541000001 was started again after 51541000002 had finished.
+  51541000001: HANDOFF_RUN,
+  51541000002: HANDOFF_RUN,
   // An outside pull request at its most alike: from its fork's main, with its own copy of this workflow.
   51492174363: { ...OUTSIDE_RUN, path: OWN_RUN.path, head_branch: "main" },
 };
@@ -67,8 +75,15 @@ afterEach(() => {
   while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
 });
 
-/** Runs the step's own shell, with GitHub answering `listed` and handing out only `FILES`. */
-function fetchStep(listed: Record<string, object[]>) {
+/** The shell of the one step that asks for the newest artifact whose name starts with `name`. */
+const stepOf = (job: Workflow["jobs"][string], name: string) =>
+  job.steps.find((s) => s.run?.includes("newest-artifact.mjs") && s.run.includes(name))!.run!;
+
+/** Runs `step`'s own shell, with GitHub answering `listed` and handing out only `FILES`. */
+function fetchStep(
+  listed: Record<string, object[]>,
+  step = stepOf(jobs.list!, "intake-shadow-$kind"),
+) {
   const temp = mkdtempSync(join(tmpdir(), "intake-newest-"));
   dirs.push(temp);
   const github = join(temp, "github.mjs");
@@ -89,9 +104,8 @@ globalThis.fetch = async (url) => {
     `#!/bin/sh\nid="\${2#repos/${REPOSITORY}/actions/artifacts/}"\nexec cat "${temp}/\${id%/zip}"\n`,
     { mode: 0o755 },
   );
-  const step = jobs.list!.steps.find((s) => s.run?.includes("intake-shadow-$kind"));
   // A pipe from Node is a socket, on which bash reads the person's rc file and drops this PATH.
-  const ran = spawnSync("bash", ["--norc", "-e", "-c", step!.run!], {
+  const ran = spawnSync("bash", ["--norc", "-e", "-c", step], {
     encoding: "utf8",
     env: {
       PATH: [temp, dirname(process.execPath), process.env.PATH].join(delimiter),
@@ -102,7 +116,13 @@ globalThis.fetch = async (url) => {
   });
   const kept = (file: string) =>
     existsSync(join(temp, file)) ? JSON.parse(readFileSync(join(temp, file), "utf8")) : null;
-  return { ran, ledger: kept("ledger-in/ledger.json"), cursor: kept("cursor-in/cursor.json") };
+  return {
+    ran,
+    ledger: kept("ledger-in/ledger.json"),
+    cursor: kept("cursor-in/cursor.json"),
+    // The hand-off's file stands in for its list: the zip is a cursor GitHub really gave.
+    previous: kept("previous/cursor.json"),
+  };
 }
 
 describe("the list step's ledger and cursor", { timeout: 20_000 }, () => {
@@ -139,5 +159,22 @@ describe("the list step's ledger and cursor", { timeout: 20_000 }, () => {
     });
     expect(alone.ran.status).toBe(0);
     expect([alone.ledger, alone.cursor]).toEqual([null, null]);
+  });
+});
+
+describe("the hand-off step's previous list", { timeout: 20_000 }, () => {
+  const step = stepOf(handoffJobs["hand-off"]!, "intake-handoff");
+  const older = artifact(17748971689, "2026-12-24T07:52:20Z", 51541000002);
+  const newer = artifact(17748559947, "2026-12-24T07:55:40Z", 51541000001);
+
+  // Intent: an issue keeps its digest while it waits (docs/outside-intake.md, "The hand-off").
+  it("is the newest its own workflow made, and none before the first", () => {
+    const planted = artifact(17750914297, "2026-12-24T08:28:26Z", 51540246865);
+    const { ran, previous } = fetchStep({ "intake-handoff": [planted, older, newer] }, step);
+    expect(ran.stderr).toContain("intake-handoff: 17748559947");
+    expect(ran.status).toBe(0);
+    expect(previous).toEqual({ day: "2026-12-23", since: null, read: {} });
+    const none = fetchStep({ "intake-handoff": [] }, step);
+    expect([none.ran.status, none.previous]).toEqual([0, null]);
   });
 });

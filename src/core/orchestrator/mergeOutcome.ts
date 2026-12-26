@@ -1,4 +1,4 @@
-import type { Said, SaidPart } from "@shared/i18n/said";
+import { englishOf, type Said, type SaidPart, saidPart } from "@shared/i18n/said";
 import type { SkippedRule } from "@shared/mergeReview";
 import type { MergeResult } from "../storage/mergeReceipt";
 import type { SettleRefusal } from "../tasks/taskGraph";
@@ -24,7 +24,11 @@ export type PrOutcome = {
   textSaid?: Said;
   problem?: string;
   plain?: string;
-  /** `plain` as a fact, worded where it is shown; `plain` is its English (docs/i18n.md, "Saved facts"). */
+  /**
+   * The reason as a fact, worded where it is shown (docs/i18n.md, "Saved
+   * facts"). `plain`, where set, is its English, or for a batch's own reasons
+   * the fuller English the agents read.
+   */
   plainSaid?: SaidPart;
   /** The merge was refused because current readiness was not established (no sign-in or forge failure). */
   notGreen?: boolean;
@@ -176,6 +180,22 @@ export type MergeGuard = {
   markUnconfirmed?: () => void;
   beforeDispatch: (head: string, mark?: boolean) => string | undefined;
 };
+
+/** A refusal's reason for its Activity line: the fact, and its English for a reader that words nothing. */
+export function reasonOf(plainSaid: SaidPart): { plain: string; plainSaid: SaidPart } {
+  return { plain: englishOf(plainSaid), plainSaid };
+}
+
+/** A merge the captain's newer words hold (`MergeGuard.held`), which its crewmate has not answered yet. */
+export function guidanceOutcome(held: string): PrOutcome {
+  return {
+    ok: false,
+    // i18n-exempt: served to the crewmate in the merge answer, stays English
+    text: `Cannot merge yet: ${held}.`,
+    plainSaid: saidPart("settleHoldGuidance"),
+    stop: "guidance",
+  };
+}
 
 export function withdrawnOutcome(why: string | SettleRefusal): PrOutcome {
   const message = typeof why === "string" ? why : why.text;

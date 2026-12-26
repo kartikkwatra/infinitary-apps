@@ -64,6 +64,12 @@ const isolatedUnit = [
   "src/core/tasks/keptJobs.reads.test.ts",
   "src/core/userBin.keptLookup.test.ts",
   "src/core/forge/signInStore.test.ts",
+  "src/core/standby/wal.test.ts",
+  // Names the files a read opens on and off the main thread by autospying node:fs
+  // and node:fs/promises, whose spies stay on Node's own fs objects.
+  "src/core/tasks/crewTranscript.readAhead.test.ts",
+  // Holds one folder's read by autospying node:fs/promises, whose spies stay on Node's own fs objects.
+  "src/core/workspace/heldReads.test.ts",
   // Autospies node:fs, whose spies stay on Node's own fs objects for the rest
   // of a shared worker and leave its read streams unopened (tests/helpers/pureProject.ts).
   "src/core/integrations/savedOutsideData.test.ts",
@@ -82,6 +88,9 @@ const isolatedUnit = [
   // Draws change ids in falling order by mocking node:crypto, which a shared
   // worker may already hold through another file's import.
   "src/core/storage/changeStore.ownFirst.test.ts",
+  // Stands in for node:fs and node:net under the display claim, which a shared worker may already
+  // hold with the computer's own /tmp through work.test.ts's import.
+  "src/main/ownDisplay.bounded.test.ts",
   // Stands in for a sandbox probe that passes by mocking node:child_process,
   // which a shared worker may already hold through packageCopy's other importers.
   "src/core/helper/packageCopy.test.ts",
@@ -100,6 +109,9 @@ const isolatedUnit = [
   // Holds a memory reading's append by mocking node:fs/promises, which a
   // shared worker may already hold through the freeze recorder's importers.
   "src/core/freeze/memoryRecorder.stop.test.ts",
+  // Holds and refuses the heavy-run journal's writes by mocking node:fs/promises,
+  // which a shared worker may already hold through loadLine.ts's other importers.
+  "src/core/placed/loadJournal.bounded.test.ts",
   // Holds each kept answer's sync to disk by mocking node:fs, which a shared
   // worker may already hold through appendLog.ts's other importers.
   "src/core/placed/placedLedger.test.ts",
@@ -194,6 +206,7 @@ const isolatedUnit = [
   // a fresh one, or a later file's stores outlive its scratch cleanup.
   "src/core/pi/customApiAccounts.test.ts",
   "src/core/pi/customApiAccountsContext.test.ts",
+  "src/core/orchestrator/crewTurns.smallWindow.test.ts",
   "src/core/pi/customApiFileAccounts.test.ts",
   "src/core/pi/customApiHomeAccounts.test.ts",
   "src/core/pi/customApiHomeChecks.test.ts",
@@ -202,6 +215,7 @@ const isolatedUnit = [
   "src/core/pi/customApiParallelChecks.test.ts",
   "src/core/pi/customApiRefusedProfileOwner.test.ts",
   "src/core/pi/customApiThinkingReplaySession.test.ts",
+  "src/core/pi/customApiUsageFacts.test.ts",
   "src/core/pi/customApiCompactedThinking.test.ts",
   "src/core/pi/customApiPolicy.test.ts",
   "src/core/pi/customApiProtocol.test.ts",

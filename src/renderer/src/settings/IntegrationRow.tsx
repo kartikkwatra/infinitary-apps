@@ -105,9 +105,11 @@ function integrationRowView(
         : null,
     };
   }
-  // A server whose sign-in ended signs in again from its row.
+  // A server whose sign-in ended, or that asked for its first, signs in from its row.
   if (integration.signIn && integration.health === "needs_reauth") {
-    const signedOut = m.integrationsMcpNeedsSignIn();
+    const signedOut = integration.firstSignIn
+      ? m.integrationsMcpNeedsFirstSignIn()
+      : m.integrationsMcpNeedsSignIn();
     return {
       tone: "danger",
       label: signedOut,
@@ -170,6 +172,9 @@ export function IntegrationRow({
   useOn?: { projects: readonly UseOnProject[]; onOpen: () => void } | undefined;
 }) {
   const row = integrationRowView(integration, way);
+  const signInWords = integration.firstSignIn
+    ? m.settingsIntegrationsSignIn()
+    : m.settingsIntegrationsSignInAgain();
   const menu = useRef<HTMLSpanElement>(null);
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: the pointer's way to open the row; the arrow at its end is the keyboard's.
@@ -264,7 +269,7 @@ export function IntegrationRow({
             pendingLabel={m.settingsIntegrationsStarting()}
             onClick={onSignIn}
           >
-            {m.settingsIntegrationsSignInAgain()}
+            {signInWords}
           </Button>
         )}
       </span>
@@ -292,7 +297,7 @@ export function IntegrationRow({
               : []),
             { separator: true },
             ...(integration.kind === "mcp" && integration.signIn
-              ? [{ id: "sign-in", label: m.settingsIntegrationsSignInAgain(), onSelect: onSignIn }]
+              ? [{ id: "sign-in", label: signInWords, onSelect: onSignIn }]
               : []),
             { id: "check", label: m.settingsIntegrationsCheckNow(), onSelect: onCheck },
             ...(onEditCommand

@@ -257,18 +257,23 @@ export function recordValidation(
       const checkApprovals: string[] = [];
       for (const scenario of state.scenarios) {
         const observation = run.observations.find((item) => item.scenario === scenario.id);
-        // A carried observation ran under the approval its own run recorded.
+        // A carried observation keeps whatever approval its own run recorded.
         if (
           !scenario.resources ||
           observation?.result === "untested" ||
           observation?.carriedFrom !== undefined
         )
           continue;
+        // INF-17655: a failure is recorded whatever approval stands: refused,
+        // it could only be recorded as untested, and an accepted gap would
+        // stand over a failure already seen. One no approval covers names
+        // none, which is how the reviewer sees it.
+        const failed = observation?.result === "fail";
         const approval =
           checkApproval(state, scenario, context.allowances) ??
-          effectRunApproval(state, scenario, run.head);
-        if (!approval) fail(unapprovedCheckRun(state, scenario, run.head));
-        checkApprovals.push(approval.request.id);
+          effectRunApproval(state, scenario, run.head, failed);
+        if (approval) checkApprovals.push(approval.request.id);
+        else if (!failed) fail(unapprovedCheckRun(state, scenario, run.head));
       }
       // INF-1824: an accepted gap ends only when its check runs and fails.
       for (const permission of state.permissions) {
@@ -468,7 +473,10 @@ export function recordValidation(
       }
       if (request.kind === "gap") {
         if (acceptedGap(state, scenario.id))
-          fail("You already accepted this check's gap, and it stays accepted; do not ask again.");
+          fail(
+            // i18n-exempt: served only to the crewmate as its report tool's refusal
+            `The captain already accepted the gap for the check ${scenario.id}, and it stays accepted at later versions; do not ask again. If the check is seen to fail at this version, record a run with its result fail and the kept evidence, whatever approval its resources have: that ends the gap.`,
+          );
         if (request.planned) {
           const problem = plannedGapProblem(scenario);
           if (problem) fail(problem);
@@ -675,15 +683,21 @@ function runBackedBy(state: LiveValidation, permission: ValidationPermission) {
  * well. It covers that one run: a later run carries its observation. The
  * action's consent was checked when it started (`effect-state`), so a kept
  * yes taken back after it ran does not undo it.
+ *
+ * A failure also takes an action whose outcome is not recorded yet: left
+ * unnamed, that one run could back a second live observation once its
+ * outcome is recorded.
  */
 function effectRunApproval(
   state: LiveValidation,
   scenario: ValidationScenario,
   head: string,
+  failed: boolean,
 ): ValidationPermission | undefined {
+  const ran = failed ? ["started", "unknown", "succeeded", "failed"] : ["succeeded", "failed"];
   return checkEffects(state, scenario, head).find(
     (permission) =>
-      (permission.state === "succeeded" || permission.state === "failed") &&
+      ran.includes(permission.state) &&
       sameCheckReach(permission.scenario, scenario) &&
       !runBackedBy(state, permission),
   );

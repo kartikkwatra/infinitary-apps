@@ -478,6 +478,7 @@ export class CrewTurns {
     task.lastTurnTooLong = undefined;
     task.lastTurnRefused = undefined;
     task.lastTurnServerReason = undefined;
+    task.retryFoldSteered = undefined;
     task.heardRows = undefined;
     task.lastEventAt = this.core.now();
     task.clientLetGo = undefined;
@@ -1252,6 +1253,10 @@ export class CrewTurns {
       void commitLiveTurn(this.core, task, report || "ongoing work turn", personal);
       return;
     }
+    // Closing words are written now, after every steer the turn read; the rows it left unread are
+    // back on the lane, and no later turn has taken them yet.
+    const heard = closingText ? this.core.reviews.verdictHeard(task.id) : task.explicitHeard;
+    const acts = { filed, withdrawn, relayed, closingText, heard };
     const saved =
       report &&
       !turnError &&
@@ -1373,15 +1378,10 @@ export class CrewTurns {
       void saved.then((committed) => {
         const record = this.core.options.tasks.get(task.id);
         if (committed && record && !TaskService.isClosed(record))
-          this.sorting.sortReport(
-            task,
-            report,
-            { filed, withdrawn, relayed, closingText },
-            declared,
-          );
+          this.sorting.sortReport(task, report, acts, declared);
       });
     } else if (report) {
-      this.sorting.sortReport(task, report, { filed, withdrawn, relayed, closingText }, declared);
+      this.sorting.sortReport(task, report, acts, declared);
     }
     if (!turnError && !options.interrupted && !paused && !quiet)
       this.askForCheckBack(task, declared);

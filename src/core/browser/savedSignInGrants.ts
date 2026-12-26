@@ -1,4 +1,5 @@
 import { HERE } from "@shared/deviceNames";
+import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import {
   type OfferedSignIn,
@@ -21,6 +22,7 @@ import {
 import { browserCommand } from "./commandWords";
 import {
   cookiesOfSite,
+  coversSite,
   namesPage,
   type SignedInSite,
   sameSignInSite,
@@ -188,6 +190,16 @@ export class SavedSignInGrants {
   private find(browser: Browser, site: string): SignedInSite | undefined {
     try {
       return this.core.options.signIns?.find(site, siteOf(browser.firstUrl));
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The entry a card's button named, while this computer keeps it and it still covers the page at `site`. */
+  private offeredEntry(offered: string, site: string): SignedInSite | undefined {
+    try {
+      const record = this.core.options.signIns?.get(offered);
+      return record && coversSite(record, site) ? record : undefined;
     } catch {
       return undefined;
     }
@@ -361,7 +373,9 @@ export class SavedSignInGrants {
   async openForSignIn(taskId: string, browser: Browser): Promise<void> {
     const url = addressOf(browser, browser.current);
     if (!isWebAddress(url) || browser.captains || !this.core.options.signIns) return;
-    if (!(await this.move(taskId, browser, true, url))) {
+    const moved = await this.move(taskId, browser, true, url);
+    // A stop ends the move too, and says nothing of the kept profile.
+    if (!moved && this.core.browsers.get(taskId) === browser) {
       this.core.options.note?.(taskId, said("recordNoteHostBrowserKeptProfileFailed"));
     }
   }
@@ -407,8 +421,15 @@ export class SavedSignInGrants {
    * to its crewmate, woken once to take a fresh look. It grants the task
    * that site, never authority to spend. Refused in words unless that
    * browser still waits for the captain on a site the computer keeps.
+   * `offered` is the entry the card's button named: a page that moved or a
+   * sign-in kept since never puts another in its place. A home without
+   * `saved-sign-in-offered` names none, and gets the page's own.
    */
-  async grant(taskId: string, handle: TaskBrowserHandle): Promise<TaskBrowserCommandResult> {
+  async grant(
+    taskId: string,
+    handle: TaskBrowserHandle,
+    offered?: string,
+  ): Promise<TaskBrowserCommandResult> {
     const browser = this.core.browsers.get(taskId);
     if (!browser || !this.core.isHandled(browser, handle)) {
       return {
@@ -422,7 +443,10 @@ export class SavedSignInGrants {
       }
       const address = addressOf(browser, browser.current);
       const site = siteOf(address);
-      const record = this.find(browser, site);
+      const record =
+        offered === undefined ? this.find(browser, site) : this.offeredEntry(offered, site);
+      if (!record && offered !== undefined)
+        return { ok: false, text: m.cardBrowserSignInChanged() };
       if (!record) return { ok: false, text: `No sign-in for ${site} is kept on ${HERE.this}.` };
       const request = browser.request;
       const after = request?.after;

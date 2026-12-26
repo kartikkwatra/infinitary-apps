@@ -3,6 +3,7 @@ import { fillShownBodies } from "../cards/draftFill";
 import { changesOff, isView } from "../devices/viewWords";
 import { ReadRound, windowReads } from "../plugins/reads/oneTime";
 import { type DraftBase, type DraftLocal, DraftSync, withDraftAnswers } from "./draftSync";
+import { homeTakesReviewModels } from "./reviewModelPicks";
 import { withoutKey } from "./stack";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 import { forgetTaken, markTaken } from "./takenDrafts";
@@ -45,6 +46,9 @@ const localOf = (state: ShellState, cardId: string): DraftLocal => ({
   answers: state.cardAnswers[cardId]?.answers ?? null,
   words: state.replyDrafts[cardId] ?? null,
   notes: state.replyNotes[cardId] ?? null,
+  reviewModel: homeTakesReviewModels(state.thisMac)
+    ? (state.reviewModelPicks[cardId] ?? null)
+    : undefined,
 });
 
 /**
@@ -108,6 +112,14 @@ export function startCardDrafts(
                 : withoutKey(s.replyNotes, cardId),
             }
           : {}),
+        // A window whose home reads no pick draws no menu, so it keeps none.
+        ...(parts.reviewModel !== undefined && homeTakesReviewModels(s.thisMac)
+          ? {
+              reviewModelPicks: parts.reviewModel
+                ? { ...s.reviewModelPicks, [cardId]: parts.reviewModel }
+                : withoutKey(s.reviewModelPicks, cardId),
+            }
+          : {}),
       }));
     },
     send: (cardId, change) => send(cardId, change),
@@ -150,6 +162,7 @@ export function startCardDrafts(
         ...Object.keys(s.cardAnswers),
         ...Object.keys(s.replyDrafts),
         ...Object.keys(s.replyNotes),
+        ...Object.keys(s.reviewModelPicks),
       ]);
     } catch {
       // Out of reach: read again at the next welcome.
@@ -191,11 +204,14 @@ export function startCardDrafts(
       ...Object.keys(previous.replyDrafts),
       ...Object.keys(state.replyNotes),
       ...Object.keys(previous.replyNotes),
+      ...Object.keys(state.reviewModelPicks),
+      ...Object.keys(previous.reviewModelPicks),
     ])) {
       if (
         state.cardAnswers[cardId] === previous.cardAnswers[cardId] &&
         state.replyDrafts[cardId] === previous.replyDrafts[cardId] &&
-        state.replyNotes[cardId] === previous.replyNotes[cardId]
+        state.replyNotes[cardId] === previous.replyNotes[cardId] &&
+        state.reviewModelPicks[cardId] === previous.reviewModelPicks[cardId]
       )
         continue;
       sync.changed(cardId, localOf(previous, cardId), localOf(state, cardId));
@@ -232,6 +248,7 @@ export function startCardDrafts(
           cardAnswers: anew.reduce((left, id) => withoutKey(left, id), s.cardAnswers),
           replyDrafts: anew.reduce((left, id) => withoutKey(left, id), s.replyDrafts),
           replyNotes: anew.reduce((left, id) => withoutKey(left, id), s.replyNotes),
+          reviewModelPicks: anew.reduce((left, id) => withoutKey(left, id), s.reviewModelPicks),
         }));
       // A card or opening the stack now holds may have a draft this window
       // heard before it knew the card, or never read.

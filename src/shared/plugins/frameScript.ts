@@ -2,6 +2,7 @@ import { CARD_QUESTION_LABEL_MAX, CARD_QUESTIONS_MAX_BYTES, CARD_WRITTEN_MAX } f
 import { OWN_SPELLING, SPELLINGS } from "../codeNames";
 import { TYPING_CONTROL_SELECTOR } from "../keyboardOffer";
 import { KNOWLEDGE_ID_IN_TEXT } from "../knowledge";
+import { COMPOSER_COUNT_FROM } from "../limitBand";
 import {
   FRAME_LINK_HREF_MAX,
   LOCALHOST_SUFFIX,
@@ -13,6 +14,7 @@ import {
 import { TASK_KEY_IN_TEXT } from "../taskKeys";
 import { FRAME_BRIDGE_VERSION, FRAME_LOG_NAME_MAX } from "./bridge";
 import { FRAME_ANNOTATION_SCRIPT } from "./frameAnnotationScript";
+import { FRAME_COMPARE_SCRIPT } from "./frameCompareScript";
 import { FRAME_COPY_SCRIPT } from "./frameCopyScript";
 import { FRAME_EXPAND_SCRIPT } from "./frameExpandScript";
 import { FRAME_FIND_SCRIPT } from "./frameFindScript";
@@ -143,7 +145,9 @@ import { READ_VALUE_DECODER } from "./readTransfer";
  *
  * The bridge's own drawing of a card body's pictures - a picture's Tab
  * stop, a demo's Play button, a diagram as a picture - is
- * `FRAME_PICTURE_SCRIPT` (./framePictureScript.ts).
+ * `FRAME_PICTURE_SCRIPT` (./framePictureScript.ts), and a Before and After
+ * pair drawn as one picture split by a line is `FRAME_COMPARE_SCRIPT`
+ * (./frameCompareScript.ts).
  *
  * A card body's TASK KEYS and KNOWLEDGE REFERENCES are the bridge's to link
  * once the host names them (`tasks`, `entries`): `FRAME_LINK_SCRIPT`
@@ -219,6 +223,7 @@ export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var LABEL_MAX = ${CARD_QUESTION_LABEL_MAX};
   var QUESTIONS_MAX_BYTES = ${CARD_QUESTIONS_MAX_BYTES};
   var WRITTEN_MAX = ${CARD_WRITTEN_MAX};
+  var WRITTEN_COUNT_FROM = ${Math.ceil(COMPOSER_COUNT_FROM * CARD_WRITTEN_MAX)};
   ${FRAME_ANNOTATION_SCRIPT}
   ${FRAME_FIND_SCRIPT}
   ${FRAME_VISUAL_SCRIPT}
@@ -238,7 +243,7 @@ export const FRAME_BRIDGE_SCRIPT = `${CLASSIC_WEBRTC_GUARD}(function () {
   var documentId = Date.now().toString(36) + Math.random().toString(36).slice(2);
   var capped = new WeakSet();
   var theme = document.documentElement.getAttribute("data-theme") || "dark";
-  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), current: null };
+  var form = { on: false, locked: false, fill: null, filling: false, applying: false, staged: {}, appliers: {}, waiting: {}, unshown: {}, touched: {}, first: new WeakMap(), last: "", steps: undefined, fields: new WeakMap(), counts: new WeakMap(), current: null };
   var KEY_IN_TEXT = new RegExp(${JSON.stringify(`${TASK_KEY_IN_TEXT}|${KNOWLEDGE_ID_IN_TEXT}`)}, "g");
   var UNLINKED = "a, button, summary, input, select, option, textarea, script, style, svg, [role=button], [data-inf-action], [data-inf-draft], [contenteditable]";
   var ADDRESS_IN_TEXT = new RegExp(${JSON.stringify(URL_IN_TEXT)}, "gi");
@@ -756,7 +761,7 @@ ${FRAME_EXPAND_SCRIPT}${FRAME_SOUND_SCRIPT}
       `window.${spelling}Action = function (id) { fm.action(id).catch(function () {}); };`,
   ).join(" ")}
 ${FRAME_PICTURE_SCRIPT}
-${FRAME_PRESS_SCRIPT}
+${FRAME_COMPARE_SCRIPT}${FRAME_PRESS_SCRIPT}
 ${FRAME_COPY_SCRIPT}  var pressed = { ends: [], x: 0, y: 0, mouse: false, drag: null };
   function selectionEnds(selection) {
     return [selection.anchorNode, selection.anchorOffset, selection.focusNode, selection.focusOffset];
@@ -898,6 +903,21 @@ ${FRAME_COPY_SCRIPT}  var pressed = { ends: [], x: 0, y: 0, mouse: false, drag: 
       if (more >= 0) openPicture(groupPictures(target)[more]);
     }
   });
+  // A middle press fires auxclick, never click, and the sandbox (no allow-popups) blocks the browser's
+  // own new tab, so without this a middle click on a web link does nothing (#1623). Only a web link
+  // opens this way; the controls the click handler takes first keep their own press.
+  document.addEventListener("auxclick", function (event) {
+    if (event.button !== 1) return;
+    var target = event.target;
+    if (!target || !target.closest || target.closest("[data-inf-action], [data-inf-draft], [data-inf-log]")
+      || keyLink(target) || entryLink(target)) return;
+    var link = target.closest("a[href]");
+    if (!link) return;
+    event.preventDefault();
+    var href = link.getAttribute("href") || "";
+    if (href.length > ADDRESS_MAX) return;
+    post({ type: "link", href: href });
+  });
 ${FRAME_FORM_SCRIPT}
   var lastReported = "";
   var resizeQueued = false;
@@ -1017,4 +1037,4 @@ ${FRAME_KEYBOARD_SCRIPT}
  * to the script moves it: re-pin it in the same change, or
  * frameBridgeHash.test.ts fails and every frame's CSP blocks the script.
  */
-export const FRAME_BRIDGE_SHA256 = "sha256-GkRyrgj16CizZD3L0mo4pal2yb2o3cM+bN4GVFMGv8M=";
+export const FRAME_BRIDGE_SHA256 = "sha256-7WnYBnsJlf4vRCoxCTfGykd+8UPSJxG9rMmV/l4E/ro=";

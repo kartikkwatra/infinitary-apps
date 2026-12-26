@@ -21,7 +21,6 @@ import { appPathsFor } from "../paths";
 import type { AccountVault } from "../pi/accountVault";
 import { PiAccountBackend } from "../pi/piAccountBackend";
 import { PiAuthService } from "../pi/piAuth";
-import { standInProviders } from "../pi/providerAddress";
 import { quotaEntryForPiProvider } from "../quota/auth";
 import { stampSnapshot } from "../quota/creditsSwitch";
 import { createQuotaHttp, type QuotaHttp } from "../quota/http";
@@ -163,8 +162,6 @@ export async function startComputerAccounts(
   const accountsDir = join(options.dataDir, "accounts");
   const baseDir = join(options.dataDir, "pi-base");
   const standIns = readStandIns(options.packaged ?? false, process.env);
-  // Before the first Pi runtime here, as the home does (`createServices`).
-  standInProviders(standIns.providerOrigin);
   const base = await PiAuthService.create({
     authDir: baseDir,
     authPath: join(baseDir, "auth.json"),

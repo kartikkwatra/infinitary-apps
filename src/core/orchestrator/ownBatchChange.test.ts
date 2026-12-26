@@ -358,6 +358,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: BATCH_MERGE_WORDS.needsCard,
       plain: "it joins its batch from its merge card",
+      plainSaid: { m: "settleHoldBatchNeedsCard" },
     });
     expect(at.line()).toEqual([]);
     expect(at.open()).toBeUndefined();
@@ -740,6 +741,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Approved and in the batch being opened: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with that batch once its checks pass, as one commit of its own.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
     await at.pass();
@@ -768,6 +770,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Approved and in line: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with this project's next batch, as one commit of its own.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
   });
@@ -859,6 +862,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet - ${BATCH_WAITING_WORDS}: the change is in batch #31, whose checks have not passed yet.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
     // Its own check reading carries its place in the batch, kept on the task for the merge card.
@@ -1023,6 +1027,7 @@ describe("the merge of a change that joins a batch", () => {
     ).toEqual({
       ok: false,
       text: "Cannot merge yet: the captain's newer words wait for the crewmate's declaration.",
+      plainSaid: { m: "settleHoldGuidance" },
       stop: "guidance",
     });
     expect(
@@ -1064,6 +1069,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge: the change was left out of its batch because ${LEFT_OUT_WORDS.conflict}.`,
       plain: LEFT_OUT_WORDS.conflict,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "conflict",
     });
   });
@@ -1089,6 +1095,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet: the change was left out of its batch because ${reason}. Nothing can be done yet, since the branch work goes into does not hold that change; the merge goes on once that batch merges or that change leaves it.`,
       plain: reason,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "queue",
     });
   });
@@ -1127,6 +1134,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet: the change was left out of its batch because ${reason}. Its crewmate was told to rebuild it on its batch's version ${on} (branch ${branch}) and declare that push with check_change conflictRepair, giving ${on} as newBase; the rebuilt version then goes in line behind that batch's changes and those already waiting, for the next batch.`,
       plain: reason,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "queue",
     });
   });
@@ -1143,6 +1151,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: "Cannot merge yet - the checks of its batch, #31, failed: unit-tests. Its crewmate reads them there and repairs the change in a new version.",
       plain: "the checks of its batch failed",
+      plainSaid: { m: "settleHoldBatchChecksFailed" },
       notGreen: true,
       stop: "checks",
     });
@@ -1191,6 +1200,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet - the change was sent back from its batch #31: ${reason} Its crewmate repairs it in a new version.`,
       plain: "it was sent back from its batch",
+      plainSaid: { m: "settleHoldBatchSentBack" },
       notGreen: true,
       stop: "checks",
     });

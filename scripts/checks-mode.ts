@@ -27,7 +27,7 @@ const DISPATCHES = "POST /repos/{owner}/{repo}/actions/workflows";
  */
 const PULL_REQUEST_CHECKS =
   "push your branch: its check \"Branch push · Code checks (Linux)\" (ci.yml's code-checks job) runs it, and that run is the push's proof. " +
-  `A branch no push checks, or one built on a batch's or practice version, whose check runs only pnpm check of its code checks, starts ci.yml on itself once that check has ended, since the request cancels a running one: ${DISPATCHES}/ci.yml/dispatches with {"ref":"<branch>"}.`;
+  `A branch no push checks, or one built on a batch's or practice version, whose check runs only the release notes check and pnpm check of its code checks, starts ci.yml on itself once that check has ended, since the request cancels a running one: ${DISPATCHES}/ci.yml/dispatches with {"ref":"<branch>"}.`;
 const ROUTES: Record<HeavyCheck, { name: string; route: string }> = {
   journeys: {
     name: "A committed journey",

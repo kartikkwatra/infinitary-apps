@@ -7,7 +7,8 @@ import {
   runNotStarted,
 } from "./checkSnapshot";
 import { formatTime } from "./i18n/format.ts";
-import { feedRelativeAge } from "./relativeAge";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said.ts";
+import { relativeAge } from "./relativeAge";
 import type { RunChecks, TaskDeliveryView } from "./tasks";
 
 /**
@@ -91,11 +92,22 @@ export function runChecksSpanOf(run: RunChecks): ChecksSpan | null {
   return { startedAt, finishedAt, joint: run.state === "passed" ? "in" : "after" };
 }
 
-export function checksDuration(ms: number): string {
+/**
+ * How long checks ran, in whole minutes, as a fact each reader words in its
+ * own language: `under 1m`, `15m`, `1h 05m`.
+ */
+export function checksDurationSaid(ms: number): SaidPart {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  if (minutes < 1) return "under 1m";
-  if (minutes < 60) return `${minutes}m`;
-  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  if (minutes < 1) return saidPart("settleDurationUnderMinute");
+  if (minutes < 60) return saidPart("settleDurationMinutes", { count: minutes });
+  return saidPart("settleDurationHours", {
+    count: Math.floor(minutes / 60),
+    minutes: String(minutes % 60).padStart(2, "0"),
+  });
+}
+
+export function checksDuration(ms: number): string {
+  return englishOf(checksDurationSaid(ms));
 }
 
 /** The span alone, `after 9m`: a narrow row cuts the state's words and keeps this whole. */
@@ -108,12 +120,30 @@ export function checksSpanWords(words: string, span: ChecksSpan, now: number): s
 }
 
 /**
- * How long ago finished checks finished, after their duration in the
- * checks cell: `5m ago`, or `just now` within the minute.
+ * How long ago finished checks finished, as a fact each reader words in its
+ * own language: `5m ago`, `2h ago`, `1d ago`, or `just now` within the minute.
  */
+export function checksFinishedAgoSaid(finishedAt: number, now: number): SaidPart {
+  const age = relativeAge(finishedAt, Math.max(now, finishedAt));
+  if (age.unit === "now") return saidPart("settleAgoJustNow");
+  return saidPart(AGO[age.unit], { count: age.count });
+}
+
+const AGO = { m: "settleAgoMinutes", h: "settleAgoHours", d: "settleAgoDays" } as const;
+
+/** `checksFinishedAgoSaid` in English, for a reader that keeps one language. */
 export function checksFinishedAgo(finishedAt: number, now: number): string {
-  const age = feedRelativeAge(finishedAt, Math.max(now, finishedAt));
-  return age === "now" ? "just now" : `${age} ago`;
+  return englishOf(checksFinishedAgoSaid(finishedAt, now));
+}
+
+/** Running checks, or a run still going, with how long they have run: `running for 15m`. */
+export function runningForSaid(since: number, now: number): Said {
+  return said("settleRunningFor", { duration: checksDurationSaid(now - since) });
+}
+
+/** A run its CI has not started, with how long it has waited: `waiting in its CI's queue for 40m`. */
+export function queuedInCiForSaid(since: number, now: number): Said {
+  return said("settleChecksQueuedFor", { duration: checksDurationSaid(now - since) });
 }
 
 function clock(at: number): string {
@@ -123,9 +153,9 @@ function clock(at: number): string {
 /**
  * What the checks' words show on rest: when the first check started and
  * when the app last read them, `Started 9:01 PM · read 9:13 PM`; either part
- * left out where it is unknown. `lead` goes first: what a merge card's
- * status line keeps for rest, the counts and how long the checks took,
- * `3 skipped · 1 passed in 7m · started 9:01 PM · read 9:13 PM`.
+ * left out where it is unknown. `lead` goes first: the counts and how long
+ * the checks took, `3 skipped · 1 passed in 7m · started 9:01 PM · read 9:13 PM`,
+ * as a merge card's Checks state says them in English (`checksRestSaid`).
  */
 export function checksRestWords(
   span: ChecksSpan | null,
@@ -138,4 +168,39 @@ export function checksRestWords(
     ...(readAt !== null ? [`read ${clock(readAt)}`] : []),
   ].join(" · ");
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const REST_SPANNED = {
+  for: "settleChecksRestFor",
+  in: "settleChecksRestIn",
+  after: "settleChecksRestAfter",
+} as const;
+
+/**
+ * What a merge card's Checks state keeps for rest, as a fact each reader
+ * words in its own language: the counts and how long the checks took when
+ * the open words do not say them already (`counts`), when the first check
+ * started and when the app last read them,
+ * `3 skipped · 1 passed in 7m · started 9:01 PM · read 9:13 PM`. Its first
+ * letter is drawn a capital where it is shown (`saidSentence`).
+ */
+export function checksRestSaid(
+  span: ChecksSpan | null,
+  readAt: number,
+  now: number,
+  counts?: SaidPart,
+): Said {
+  const read = { time: readAt };
+  if (!span)
+    return counts
+      ? said("settleChecksRestCounts", { counts, read })
+      : said("settleChecksRestRead", { read });
+  const started = { time: span.startedAt };
+  if (!counts) return said("settleChecksRestStarted", { started, read });
+  return said(REST_SPANNED[span.joint], {
+    counts,
+    duration: checksDurationSaid((span.finishedAt ?? now) - span.startedAt),
+    started,
+    read,
+  });
 }

@@ -85,9 +85,10 @@ test.each(setupGroups())(
   },
 );
 
-test("the browser project's setups both reach src/shared/devices.ts", async () => {
+// With no module both setups reach, the check above passes having compared nothing.
+test("the browser project's setups both reach src/shared/loadCommand.ts", async () => {
   const [, setups] = setupGroups().find(([name]) => name === "browser") as [string, string[]];
-  const devices = resolve(root, "src/shared/devices.ts");
+  const loadCommand = resolve(root, "src/shared/loadCommand.ts");
   const reaching = [];
   for (const setup of setups) {
     const graph = await staticImports({
@@ -95,7 +96,7 @@ test("the browser project's setups both reach src/shared/devices.ts", async () =
       alias: vitestConfig.resolve?.alias,
       root,
     });
-    if (graph.has(devices)) reaching.push(setup);
+    if (graph.has(loadCommand)) reaching.push(setup);
   }
   expect(reaching.length).toBeGreaterThan(1);
 });

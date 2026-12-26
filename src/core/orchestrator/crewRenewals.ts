@@ -245,7 +245,7 @@ export class CrewRenewals {
       this.core.tasks.delete(taskId);
     }
     try {
-      const resumed = await this.core.sessions.resumeTask(taskId, undefined, {
+      const resumed = await this.core.sessions.resumeTask(taskId, "renewal", undefined, {
         from,
         changed: full ? "context" : crashed ? "crashed" : "refused",
       });
@@ -396,7 +396,7 @@ export class CrewRenewals {
     this.core.tasks.delete(task.id);
     try {
       if (!from) throw new Error("its earlier conversation is not on its record");
-      const resumed = await this.core.sessions.resumeTask(task.id, undefined, {
+      const resumed = await this.core.sessions.resumeTask(task.id, "renewal", undefined, {
         from,
         changed: "context",
       });

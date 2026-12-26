@@ -60,6 +60,35 @@ function coerceLikePi(schema: JsonSchema, value: unknown): unknown {
   return value;
 }
 
+/**
+ * A tool's parameters without their `title` labels. A label names a field in a command's call
+ * template, where the description is too long to show; a session given the schema reads the
+ * description, so the label only spends its fixed context. A parameter named `title` is a key of
+ * `properties` and stays. A schema with no label is returned as it is, and one that changes keeps
+ * TypeBox's non-enumerable marks, which its validator reads.
+ */
+function untitled(schema: unknown, names = false): unknown {
+  if (schema === null || typeof schema !== "object") return schema;
+  const fields = Object.getOwnPropertyDescriptors(schema);
+  let changed = false;
+  for (const [key, field] of Object.entries(fields)) {
+    if (!field.enumerable) continue;
+    if (!names && key === "title" && typeof field.value === "string") {
+      delete fields[key];
+      changed = true;
+      continue;
+    }
+    const value = untitled(field.value, !names && key === "properties");
+    if (value !== field.value) {
+      field.value = value;
+      changed = true;
+    }
+  }
+  if (!changed) return schema;
+  const copy = Array.isArray(schema) ? [] : Object.create(Object.getPrototypeOf(schema));
+  return Object.defineProperties(copy, fields);
+}
+
 export function piToolOf(tool: BoundTool): ToolDefinition {
   const piSchemaTool: Tool = {
     name: tool.name,
@@ -72,7 +101,7 @@ export function piToolOf(tool: BoundTool): ToolDefinition {
     name: tool.name,
     label: tool.label,
     description: tool.description,
-    parameters: tool.parameters,
+    parameters: untitled(tool.parameters) as ToolDefinition["parameters"],
     prepareArguments: (args) => {
       // Pi passes `{}` for unreadable or non-object JSON while keeping the
       // parse reason in `toolCall.argumentsError`, which this hook cannot see.

@@ -70,7 +70,7 @@ Veja [Integrações](/pt-br/integrations/).
 
 ## Os modelos de decisão que você ativa {#decision-models-you-turn-on}
 
-Em Ajustes → **Inteligência** → **Modelos** → **Decisões**, um modelo que você mesmo ativa pode responder às perguntas de decisão do Infinitary, como o Jev da TypeSafe ou o Gemini Decision 1 do Google.
+Em Ajustes → **Inteligência** → **Decisões**, um modelo que você mesmo ativa pode responder às perguntas de decisão do Infinitary, como o Jev da TypeSafe ou o Gemini Decision 1 do Google.
 Cada um fica desativado até você colar a sua própria chave e aceitar a tela de aprovação dele.
 Uma pergunta pode incluir detalhes de tarefas, suas respostas, a conversa ao redor e código.
 Ela vai do seu computador para o serviço do fabricante com a sua chave: o Jev para a TypeSafe e o Gemini Decision 1 para a API Gemini do Google, em `generativelanguage.googleapis.com`.
@@ -85,7 +85,8 @@ Desative-o ou remova-o no mesmo lugar.
 
 Se o seu arquivo de ajustes do Claude Code ou o seu shell configura relatórios de uso para a sua empresa, como o guia do Claude Code descreve, o Infinitary envia o uso de todo o trabalho feito aqui para o mesmo lugar.
 O trabalho do Claude vai como os registros que o próprio Claude Code enviaria para lá.
-O trabalho de qualquer outro modelo vai com os mesmos nomes, com o modelo, o provedor, os tokens, o custo estimado, se o seu imediato ou um tripulante o fez, o tipo de trabalho e o e-mail do seu login do Claude Code, nunca as suas palavras, os títulos das tarefas nem os nomes dos projetos.
+O trabalho de qualquer outro modelo vai com os mesmos nomes, com o modelo, o provedor, o nível de raciocínio, os tokens, o custo estimado, se o seu imediato ou um tripulante o fez, o tipo de trabalho, o `session.id` e o `prompt.id` que agrupam as solicitações de um turno e o e-mail do seu login do Claude Code, nunca as suas palavras, os títulos das tarefas nem os nomes dos projetos.
+Para o modelo de uma API personalizada, o provedor é o que estiver em **Nome do provedor**, dentro de **Nome e preço**, ou então `anthropic` ou `openai`, conforme o protocolo de API.
 Ajustes → **Uso** diz para onde ele vai.
 Se esse lugar continuar recusando o uso da sua tripulação, ou não puder ser alcançado, essa linha diz isso no lugar.
 Uma configuração que o administrador da sua empresa gerencia para o computador inteiro chega ao Claude Code diretamente, como sempre, e o Infinitary também envia para lá o trabalho de qualquer outro modelo, do mesmo jeito.
@@ -103,6 +104,7 @@ Ajustes → **Geral** mostra esse lugar em **Definido pela sua organização**, 
 
 Uma conexão de relatórios que você adiciona em Ajustes → **Inteligência** envia o uso da sua tripulação para a ferramenta de monitoramento ou rastreamento que você indicar, como Grafana, Datadog ou Langfuse, assim que você salva.
 Ela envia os mesmos registros: tempos, modelos, tokens e custo estimado, se o trabalho foi do seu imediato ou de um tripulante e o tipo de trabalho, nunca títulos de tarefas ou nomes de projetos.
+Quando **Qual ferramenta o lê** é **Uma ferramenta que lê os relatórios do próprio Claude Code**, cada solicitação leva também o nível de raciocínio e o `session.id` e o `prompt.id` que agrupam as solicitações de um turno.
 Cada registro leva também o e-mail do seu login no Claude Code, quando o computador onde seu imediato mora tem um, para que a ferramenta conte o seu trabalho por pessoa.
 Suas palavras só vão junto se você ligar **Enviar também prompts e respostas**: os prompts que sua tripulação recebe, as respostas dela e o que ela passa às ferramentas, com as chaves e senhas que o Infinitary reconhece ocultadas antes.
 A configuração de relatórios de uma empresa nunca recebe suas palavras.
@@ -131,17 +133,26 @@ Ele só baixa uma nova versão quando você escolhe atualizar.
 Você também pode pressionar **Verificar atualizações** por conta própria.
 Veja [Atualizar e remover o Infinitary](/pt-br/update-and-remove/).
 
+## Painéis e manuais compartilhados {#shared-panels-and-runbooks}
+
+O Infinitary lê uma vez por dia a lista pública de painéis e manuais que as pessoas compartilham, um único arquivo no GitHub, e lê de novo quando você pede para adicionar um.
+A solicitação é igual em todos os computadores: não leva conta, ID nem contagem, nem nada sobre você ou seu trabalho.
+O GitHub vê o endereço de internet de onde ela vem, como qualquer site.
+Quando você pede para adicionar um da lista, os arquivos vêm do repositório público do autor no GitHub.
+
 ## Ditado {#dictation}
 
 O Ditado transforma sua voz em palavras no seu computador.
 Na primeira vez que você o usa, ele pergunta antes de baixar, uma única vez, o modelo de fala dele.
+Mesmo quando o imediato roda em outro computador, o áudio não sai do computador em que você dita.
+Cada computador tem sua própria tecla de ditado, seu próprio botão para ativá-lo e seu próprio modelo de fala.
 
 ## Ligações com o seu imediato {#calls-with-your-first-mate}
 
 Uma ligação é a única vez em que a sua voz sai do seu computador.
 Durante uma ligação que você iniciou, o que você diz, o título, o texto e as opções do cartão à sua frente e as respostas faladas do seu imediato vão para o modelo de voz ao vivo que você escolheu, com o seu próprio login ou chave: para a xAI no Grok Voice, o Google no Gemini, a OpenAI no GPT-Live e no GPT-Realtime, a Amazon no Nova Sonic, ou o OpenRouter, que os repassa à xAI.
 Escolher um modelo também faz uma breve ligação de teste, que envia palavras fixas, não a sua voz.
-Nada vai até você aceitar a tela de aprovação desse provedor em Ajustes → **Inteligência** → **Modelos** → **Voz ao vivo**.
+Nada vai até você aceitar a tela de aprovação desse provedor em Ajustes → **Inteligência** → **Voz ao vivo**.
 Uma ligação do seu celular ou tablet envia a sua voz ao seu computador pela mesma conexão que o resto do trabalho dele ([Seus outros computadores e seu celular](#your-other-computers-and-your-phone)), e o seu computador a repassa.
 O Infinitary guarda as palavras ouvidas e ditas como texto no seu computador e nunca guarda o som.
 Nas versões alfa, ele também guarda por uma semana uma nota dos primeiros 20 segundos de cada ligação, para descobrir por que uma ligação começa cortada: quão alto foi cada décimo de segundo e quando cada lado falou, com quantas palavras, mas nunca as palavras nem o som.

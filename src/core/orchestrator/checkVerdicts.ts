@@ -6,7 +6,7 @@ import {
   isRedCheckState,
   type MainCheckEvidence,
 } from "@shared/checkSnapshot";
-import { checksFinishedAgo } from "@shared/checksSpan";
+import { checksFinishedAgoSaid } from "@shared/checksSpan";
 import { englishOf, type Said, said, saidMark } from "@shared/i18n/said";
 import { escapeCardText } from "./cardText";
 
@@ -40,8 +40,15 @@ export const CHECK_FAILS_ON_MAIN_WORDS = englishOf(CHECK_FAILS_ON_MAIN_SAID);
  * captain: "make it very clear to the user what the failure is, and why it
  * is outside of the change").
  */
+export function failsOnMainSaid(main: { sha: string; at: number }, now: number): Said {
+  return said("settleVerdictMainLine", {
+    head: main.sha.slice(0, 7),
+    age: checksFinishedAgoSaid(main.at, now),
+  });
+}
+
 export function failsOnMainSentence(main: { sha: string; at: number }, now: number): string {
-  return `Main's newest run of this check failed too, at ${main.sha.slice(0, 7)}, read ${checksFinishedAgo(main.at, now)}, so the failure is outside this change; the app watches main's run of it.`;
+  return englishOf(failsOnMainSaid(main, now));
 }
 
 /**
@@ -118,7 +125,11 @@ export function checkVerdicts(
       // The host's fact stays in the open under the check, whatever the
       // crewmate's verdict says, so the two never hide each other.
       const fact = main
-        ? `<p class="inf-check-outside" data-check-outside="${escapeCardText(check)}">${escapeCardText(failsOnMainSentence(main, now))}</p>`
+        ? saidMark(
+            failsOnMainSaid(main, now),
+            "p",
+            `class="inf-check-outside" data-check-outside="${escapeCardText(check)}"`,
+          )
         : "";
       if (!diagnosis)
         return `<p class="inf-check-verdict" data-check-verdict>${summary}</p>${fact}`;

@@ -17,9 +17,9 @@ Vous pouvez ajouter un projet de deux façons.
   Lorsque votre demande nomme un travail à faire, la carte de configuration met ce travail en tête, replie les réglages suggérés sur une ligne et démarre lorsque vous appuyez sur **Démarrer**.
   Lorsqu’il n’y a pas encore de travail à lancer, la carte nomme le projet et ses réglages, et rien n’est ajouté tant que vous n’appuyez pas sur **Ajouter un projet**.
 - **Ajoutez-le vous-même.**
-  Ouvrez **Réglages → Projets** et utilisez la ligne **Ajouter un projet** au pied de la liste.
+  Ouvrez **Réglages → Projets** et appuyez sur **Ajouter un projet** au pied de la liste.
 
-La ligne **Ajouter un projet** a quatre boutons :
+**Ajouter un projet** ouvre une ligne de quatre boutons :
 
 1. **Dossier sur cet ordinateur** ajoute un dossier que vous avez déjà sur l’ordinateur où vit votre second.
    Sur un ordinateur qui contrôle votre second, l’option nomme l’ordinateur de votre second, comme **Dossier sur Mac mini**, et prend le chemin du dossier là-bas.
@@ -86,7 +86,7 @@ Votre connexion et les commits précédents ne changent pas.
 ## Plusieurs dépôts dans un même projet {#several-repositories-in-one-project}
 
 Un projet commence avec un seul dépôt et peut en contenir d’autres.
-Sa page les liste sous **Dépôts**, avec un onglet pour chacun.
+Sa page a un onglet pour chacun, puis **Projet entier** pour ce qu’ils partagent.
 
 Vous pouvez ajouter un dépôt à un projet de deux façons.
 

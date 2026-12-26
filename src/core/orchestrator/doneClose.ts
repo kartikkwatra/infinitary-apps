@@ -1,7 +1,12 @@
 import type { BatchRecord } from "@shared/batches";
-import type { DeliveryFact, DoneWhy } from "@shared/deliveryFacts";
+import type {
+  DeliveryFact,
+  DeliveryFactBasis,
+  DeliveryFactKind,
+  DoneWhy,
+} from "@shared/deliveryFacts";
 import { overridePasses, softHoldWords } from "@shared/holds";
-import { said, saidPartSchema } from "@shared/i18n/said";
+import { type Said, said, saidLine, saidPartSchema } from "@shared/i18n/said";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { seatTool, seatWords } from "../axi/appToolWords";
@@ -138,8 +143,14 @@ function ownOpenWords(record: TaskRecord, number: number, upstream: boolean): st
     : `its own pull request ${name} is still open. Its merge card merges it: steer its crewmate with ${seatTool("steer_crewmate")} to show it. ${carried}`;
 }
 
-function count(n: number, one: string): string {
-  return `${n} ${one}${n === 1 ? "" : "s"}`;
+/** What the task's working copy holds, which the close saves. */
+function copySaid(work: { dirty: boolean; unlandedCommits: number }): Said {
+  const count = work.unlandedCommits;
+  if (count > 0)
+    return work.dirty
+      ? said("recordDeliveredCopyCommitsEdits", { count })
+      : said("recordDeliveredCopyCommits", { count });
+  return work.dirty ? said("recordDeliveredCopyEdits") : said("recordDeliveredCopyClean");
 }
 
 /**
@@ -472,6 +483,8 @@ export class DoneClose {
     evidence: string | undefined,
   ): Promise<ReadFacts> {
     const facts: DeliveryFact[] = [];
+    const add = (kind: DeliveryFactKind, basis: DeliveryFactBasis, fact: Said) =>
+      facts.push({ kind, basis, ...saidLine(fact) });
     const read: ReadFacts = {
       facts,
       ownOpen: [],
@@ -487,22 +500,19 @@ export class DoneClose {
           : undefined;
     if (namedPull !== undefined) {
       const pull = await this.readPull(record, namedPull);
-      const name = changeName(record, namedPull);
-      if (!pull)
-        facts.push({
-          kind: "pull-request",
-          basis: "unread",
-          text: `Pull request ${name} could not be read`,
-        });
+      const change = changeName(record, namedPull);
+      if (!pull) add("pull-request", "unread", said("recordDeliveredPullUnread", { change }));
       else if (pull.merged) {
         read.merged = { pull };
-        facts.push({ kind: "pull-request", basis: "checked", text: `Pull request ${name} merged` });
+        add("pull-request", "checked", said("recordDeliveredPullMerged", { change }));
       } else
-        facts.push({
-          kind: "pull-request",
-          basis: "checked",
-          text: `Pull request ${name} is ${pull.state === "open" ? "open" : "closed"}, not merged`,
-        });
+        add(
+          "pull-request",
+          "checked",
+          pull.state === "open"
+            ? said("recordDeliveredPullOpen", { change })
+            : said("recordDeliveredPullClosed", { change }),
+        );
     }
     if (named && "commit" in named) {
       const repoDir =
@@ -510,18 +520,17 @@ export class DoneClose {
       const on = await this.host.workspace
         .commitOnMain(repoDir ?? "", named.commit, record.id)
         .catch(() => null);
-      const short = named.commit.slice(0, 12);
-      if (on === null)
-        facts.push({ kind: "commit", basis: "unread", text: `Commit ${short} could not be found` });
+      const commit = named.commit.slice(0, 12);
+      if (on === null) add("commit", "unread", said("recordDeliveredCommitNotFound", { commit }));
       else {
         if (on) read.merged = { commit: named.commit };
-        facts.push({
-          kind: "commit",
-          basis: "checked",
-          text: on
-            ? `Commit ${short} is on the main branch`
-            : `Commit ${short} is not on the main branch`,
-        });
+        add(
+          "commit",
+          "checked",
+          on
+            ? said("recordDeliveredCommitOnMain", { commit })
+            : said("recordDeliveredCommitNotOnMain", { commit }),
+        );
       }
     }
     // The task's own pull requests: left open, and the record says so.
@@ -531,30 +540,21 @@ export class DoneClose {
     })) {
       if (number === namedPull) continue;
       const pull = await this.readPull(record, number);
-      const name = changeName(record, number);
+      const change = changeName(record, number);
       if (!pull) {
-        facts.push({
-          kind: "pull-request",
-          basis: "unread",
-          text: `Its own pull request ${name} could not be read`,
-        });
+        add("pull-request", "unread", said("recordDeliveredOwnPullUnread", { change }));
       } else if (pull.merged) {
         read.merged ??= { pull };
-        facts.push({
-          kind: "pull-request",
-          basis: "checked",
-          text: `Its own pull request ${name} merged`,
-        });
+        add("pull-request", "checked", said("recordDeliveredOwnPullMerged", { change }));
       } else if (pull.state === "open") {
         read.ownOpen.push(number);
-        facts.push({
-          kind: "pull-request",
-          basis: "checked",
-          text:
-            why === "carried_on"
-              ? `Its own pull request ${name} was open`
-              : `Its own pull request ${name} is still open`,
-        });
+        add(
+          "pull-request",
+          "checked",
+          why === "carried_on"
+            ? said("recordDeliveredOwnPullWasOpen", { change })
+            : said("recordDeliveredOwnPullOpen", { change }),
+        );
       }
     }
     // The working copy: what it holds is saved by the close.
@@ -571,57 +571,46 @@ export class DoneClose {
       read.work = work;
       read.held = work ? await ownWork(record, work, this.host.placed) : work;
       // No copy there now (undefined) says nothing: no save, and no reading to call clean.
-      if (work === null)
-        facts.push({ kind: "work", basis: "unread", text: "Its working copy could not be read" });
-      else if (work && (work.dirty || work.unlandedCommits > 0)) {
-        const held = [
-          work.unlandedCommits > 0
-            ? `${count(work.unlandedCommits, "commit")} not on the main branch`
-            : "",
-          work.dirty ? "uncommitted edits" : "",
-        ].filter(Boolean);
-        facts.push({ kind: "work", basis: "checked", text: `${held.join(" and ")}, saved` });
-      } else if (work)
-        facts.push({ kind: "work", basis: "checked", text: "Its working copy holds no change" });
+      if (work === null) add("work", "unread", said("recordDeliveredCopyUnread"));
+      else if (work) add("work", "checked", copySaid(work));
     }
     if (carrier)
-      facts.push({
-        kind: "carrier",
-        basis: "checked",
-        text: `Carried on by ${carrier.key || carrier.id}`,
-      });
+      add("carrier", "checked", said("feedCarriedOnBy", { key: carrier.key || carrier.id }));
     if (why === "answered") {
       const on = this.answerCarrier(record);
-      facts.push(
+      add(
+        "answer",
+        "checked",
         on
-          ? {
-              kind: "answer",
-              basis: "checked",
-              text: `Its answer carries on in ${on.task.key || on.task.id} "${on.task.title}"`,
-            }
+          ? said("recordDeliveredAnswerCarriesOn", {
+              key: on.task.key || on.task.id,
+              title: on.task.title,
+            })
           : record.outcome?.trim()
-            ? { kind: "answer", basis: "checked", text: "Its crewmate reported the answer" }
-            : { kind: "answer", basis: "checked", text: "Its crewmate reported no answer" },
+            ? said("recordDeliveredAnswerReported")
+            : said("recordDeliveredAnswerNone"),
       );
     }
     if (evidence)
-      facts.push({
-        kind: "evidence",
-        basis: "stated",
-        text:
-          why === "released"
-            ? `Release named by the first mate: ${evidence}`
-            : `Result named by the first mate: ${evidence}`,
-      });
+      add(
+        "evidence",
+        "stated",
+        why === "released"
+          ? said("recordDeliveredRelease", { evidence })
+          : said("recordDeliveredResult", { evidence }),
+      );
     const parts = this.host.tasks.graph
       .openChildren(record.id)
       .filter((child) => !TaskService.isDeliveryChild(child));
     if (parts.length > 0)
-      facts.push({
-        kind: "parts",
-        basis: "checked",
-        text: `Open ${parts.length === 1 ? "part" : "parts"} ${parts.map((part) => part.key || part.id).join(", ")} stay${parts.length === 1 ? "s" : ""} planned`,
-      });
+      add(
+        "parts",
+        "checked",
+        said("recordDeliveredPartsPlanned", {
+          count: parts.length,
+          keys: parts.map((part) => part.key || part.id).join(", "),
+        }),
+      );
     return read;
   }
 

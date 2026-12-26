@@ -484,6 +484,12 @@ export const integrationViewSchema = z
      */
     signIn: z.literal(true).optional(),
     /**
+     * With `signIn`: it has never signed in here, and a request it refused
+     * for want of a key asked for its first sign-in, so its row says Sign in
+     * rather than Sign in again (#1613); absent otherwise.
+     */
+    firstSignIn: z.literal(true).optional(),
+    /**
      * Listed but never started, and why: `loopback-policy`, an MCP server on
      * this computer at an address the administrator's `restrictLoopbackMcp`
      * refuses (docs/managed-policy.md). Absent on a row that may start.
@@ -822,9 +828,6 @@ export const INTEGRATIONS_WORDS = {
   get intro() {
     return m.settingsIntegrationsIntro();
   },
-  get quiet() {
-    return m.settingsIntegrationsQuiet();
-  },
   open: "Open Integrations",
   /** The section at the tab's foot that deletes what the crew read (the captain: a "Data" section at the bottom). */
   get data() {
@@ -896,12 +899,13 @@ export const INBOX_WORDS = {
   get intro() {
     return m.settingsIntegrationsCommandIntro({ computer: m.placeThisComputer() });
   },
-  get off() {
-    return m.settingsIntegrationsCommandOff();
-  },
   /** Switched off after it was on: the notes and the key are kept. */
   get offKept() {
     return m.settingsIntegrationsCommandOffKept();
+  },
+  /** Said once it is on, when a note can arrive. */
+  get reach() {
+    return m.settingsIntegrationsCommandReach();
   },
   toggle: "Infinitary command on",
   exampleNote:

@@ -137,7 +137,8 @@ interface PhoneCallLink {
     /** `none`, `ready` or `unavailable`: the live voice model picked on the home. */
     suspend fun liveVoiceState(): String
     suspend fun startCall(card: String?): PhoneCallStarted
-    suspend fun sendSpeech(callId: String, pcm: ByteArray)
+    /** Gives when the home heard the piece, in ms on the home's own clock (`call-speech-heard-at`); null from an older home. */
+    suspend fun sendSpeech(callId: String, pcm: ByteArray): Double?
     suspend fun showOnCall(callId: String, card: String?)
     /** Where the phone plays the voice now (`inf:call:output`); a home without `call-output` is told nothing. */
     suspend fun tellOutput(callId: String, output: PhoneCallOutput)
@@ -224,6 +225,60 @@ class PhoneSpeechGate {
         /** How loud one stretch of samples is, scaled into a lively 0 to 1 as the Mac's is. */
         fun loudness(samples: FloatArray): Double =
             if (samples.isEmpty()) 0.0 else min(1.0, sqrt(samples.sumOf { it.toDouble() * it } / samples.size) * 4)
+    }
+}
+
+/**
+ * The speech that left the phone and has no answer from the home yet. Past its limit new speech is dropped rather than
+ * heard late (docs/live-voice/phone-speech.md).
+ *
+ * Answers come in order behind whatever the home is sending. So while none comes, the phone cannot tell a stalled upload
+ * from a long board that holds back only the answers, and speech keeps leaving for some seconds more. An answer says when
+ * the home heard its piece. Speech heard late shows an upload slower than speech: more of it would only be heard later
+ * still.
+ */
+internal class PhoneSpeechOnItsWay {
+    private var unanswered = 0
+    /** The pieces that may still leave past the two seconds. */
+    private var more = PATIENCE
+    /**
+     * The least time a piece took to be heard. The phone's clock and the home's share only their pace, so a piece's time
+     * means something only beside this one.
+     */
+    private var quickest = Double.POSITIVE_INFINITY
+
+    /** Whether the next piece may leave; one that does is on its way. */
+    fun leaves(): Boolean {
+        if (unanswered >= PIECES) {
+            if (more == 0) return false
+            more -= 1
+        }
+        unanswered += 1
+        return true
+    }
+
+    /**
+     * The home answered a piece, or the piece failed. `took` is when the home heard it on the home's clock, less when it
+     * left on the phone's, in ms; null from a home that does not say.
+     */
+    fun answered(took: Double? = null) {
+        unanswered -= 1
+        if (took != null) quickest = min(quickest, took)
+        val heardOnTime = took != null && took - quickest < 1000
+        when {
+            // Well under the two seconds, or an upload just slower than speech would earn the six again at every answer.
+            heardOnTime || unanswered < PIECES / 2 -> more = PATIENCE
+            // As many more as left while no answer came, two seconds at most and never past the six: a stall that ends
+            // catches up in them, and an upload that was only ever slow gets next to none.
+            unanswered >= PIECES -> more = minOf(more, PIECES, PATIENCE - more)
+        }
+    }
+
+    private companion object {
+        /** Two seconds of speech. */
+        const val PIECES = 20
+        /** Six seconds more, while no answer comes. The longest wait traced on a real call took 3.2 s of them. */
+        const val PATIENCE = 60
     }
 }
 
@@ -318,8 +373,7 @@ class PhoneCall internal constructor(
         var sound = false
         /** Speech that came before the loudspeaker was open. */
         val early = mutableListOf<ByteArray>()
-        /** Pieces of speech sent that the home has not answered. */
-        var unanswered = 0
+        val onItsWay = PhoneSpeechOnItsWay()
         /** Where the voice played as the home was last told. */
         var output: PhoneCallOutput? = null
         /** The newest move's run: moves run one after another, in the order the voice made them. */
@@ -470,11 +524,11 @@ class PhoneCall internal constructor(
         val id = call.id
         if (call.over || !call.sound || id == null) return
         val piece = gate.hear(samples) ?: return
-        if (call.unanswered >= UNANSWERED_PIECES) return
-        call.unanswered += 1
+        if (!call.onItsWay.leaves()) return
+        val left = now()
         scope.launch {
-            answered { link.sendSpeech(id, piece) }
-            call.unanswered -= 1
+            val heard = answered { link.sendSpeech(id, piece) }
+            call.onItsWay.answered(heard?.let { it - left })
         }
     }
 
@@ -515,9 +569,6 @@ class PhoneCall internal constructor(
     private fun caption(change: PhoneCallCaptions.() -> Unit) { captions.change(); show { copy(caption = captions.shown) } }
 
     companion object {
-        /** Past two seconds of speech the home has not answered, new speech is dropped rather than heard late. */
-        private const val UNANSWERED_PIECES = 20
-
         /** How long a call has run, as its timer reads: 0:07, 12:40, 1:02:09. */
         fun length(ms: Long): String {
             val whole = maxOf(0, ms / 1000)
@@ -551,9 +602,8 @@ internal class PhoneSessionCallLink(
         val answer = ask(PhoneRequest.`callStart`, listOf(asked), false)
         return PhoneCallStarted(answer["started"].flag, answer["callId"].text, answer["reason"].text)
     }
-    override suspend fun sendSpeech(callId: String, pcm: ByteArray) {
-        ask(PhoneRequest.`callAudio`, listOf(JsonPrimitive(callId), JsonPrimitive(Base64.getEncoder().encodeToString(pcm))), false)
-    }
+    override suspend fun sendSpeech(callId: String, pcm: ByteArray): Double? =
+        ask(PhoneRequest.`callAudio`, listOf(JsonPrimitive(callId), JsonPrimitive(Base64.getEncoder().encodeToString(pcm))), false)["heardAt"].numeric
     override suspend fun showOnCall(callId: String, card: String?) {
         ask(PhoneRequest.`callCard`, listOf(JsonPrimitive(callId), card?.let(::JsonPrimitive) ?: JsonNull), true)
     }

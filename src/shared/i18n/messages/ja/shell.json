@@ -167,6 +167,7 @@
   "shellTopBarSettings": "設定",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "文字に起こせませんでした。入力はできます。",
+  "shellTranscribeGraphicsMemory": "音声入力にはグラフィックカードのメモリが約 2.5 GB 必要ですが、このコンピューターの空きでは足りません。入力はできます。",
   "shellUpdateAlpha": "アルファ版のアップデート",
   "shellUpdateAvailable": "アップデートがあります：{version}",
   "shellUpdateInstall": "インストール",

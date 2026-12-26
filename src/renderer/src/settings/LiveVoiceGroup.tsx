@@ -28,10 +28,10 @@ import { ConsentDialog } from "../design/core/ConsentDialog";
 import { arrivalOf } from "./accountArrival";
 import { MODELS_WORDS } from "./modelsWords";
 import {
-  CHOICE_LABEL_STYLE,
   CHOICE_NOTE_STYLE,
   ChoiceProvider,
   ChoiceRow,
+  ChoiceSection,
   LockedChoice,
 } from "./SupportedChoices";
 
@@ -42,7 +42,6 @@ const GEMINI_KEYS_URL = "aistudio.google.com/apikey";
 // i18n-exempt: a product's own name
 const OPENAI_CONNECTION_NAME = "OpenAI";
 
-const LABEL_STYLE = CHOICE_LABEL_STYLE;
 const NOTE_STYLE = CHOICE_NOTE_STYLE;
 
 /** Where a locked source's sign-in starts: its provider's Add account in Intelligence. */
@@ -256,25 +255,13 @@ export function LiveVoiceGroup({
   );
 
   const shell = (children: React.ReactNode) => (
-    <div
-      data-slot-group="live-voice"
-      style={{
-        background: "var(--bg-2)",
-        border: "1px solid var(--line-1)",
-        borderRadius: "var(--radius-m)",
-        padding: "10px 12px",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        minWidth: 0,
-      }}
+    <ChoiceSection
+      group="live-voice"
+      heading={m.settingsLiveVoiceHeading()}
+      intro={m.settingsLiveVoiceSubtitle()}
     >
-      <div style={{ display: "flex", alignItems: "baseline", gap: 10, minWidth: 0 }}>
-        <span style={LABEL_STYLE}>{m.settingsLiveVoiceHeading()}</span>
-        <span style={{ ...NOTE_STYLE, minWidth: 0, flex: 1 }}>{m.settingsLiveVoiceSubtitle()}</span>
-      </div>
       {children}
-    </div>
+    </ChoiceSection>
   );
 
   if (!callsShown)
@@ -389,7 +376,7 @@ export function LiveVoiceGroup({
         role="radiogroup"
         aria-label={m.settingsLiveVoiceHeading()}
         data-live-voice-list=""
-        style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}
+        className="fm-choices-list"
       >
         <ChoiceRow
           checked={!view.pick}

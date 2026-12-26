@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import Database from "better-sqlite3";
 import type { AppDatabase } from "../../src/core/storage/db";
-import { LOG_FOLD_FRAMES } from "../../src/core/storage/logFold";
+import { LOG_FOLD_FRAMES, limitLogFile } from "../../src/core/storage/logFold";
 import { type FoldedLog, type LogFolding, sqliteThread } from "../../src/core/storage/sqliteThread";
 import { scratchDir } from "./scratchDirs";
 
@@ -25,6 +25,7 @@ export function loggedDatabase(): {
   const db = new Database(join(scratchDir("infinitary-held-log-"), "record.db"));
   db.pragma(`page_size = ${LOG_PAGE}`);
   db.pragma("journal_mode = WAL");
+  limitLogFile(db);
   db.pragma("synchronous = NORMAL");
   db.exec("CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)");
   const insert = db.prepare("INSERT INTO notes (text) VALUES (?)");

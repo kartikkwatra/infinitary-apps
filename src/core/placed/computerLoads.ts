@@ -267,15 +267,16 @@ export class ComputerLoads {
   }
 
   /**
-   * Whether a line still needs the feed's rounds, which are its only orders
-   * and readings: a work computer in reach that has had no order since it was
-   * last heard from, whose last answer lists a run or carried ended runs, or
-   * whose move's order still waits for its answer (`confirm`), or ended runs
-   * on this computer's line the home has not kept. Without them a run waiting
-   * there is never admitted, its reading goes stale, and an ended run is
-   * never kept or keeps being sent. The home builds this reader before the
-   * feed and contact listeners run in the order they subscribed, so a
-   * contact counts here by the time the feed hears it.
+   * Whether a line still needs the feed's rounds: a work computer in reach
+   * that has had no order since it was last heard from, whose last answer
+   * lists a run or carried ended runs, or whose move's order still waits for
+   * its answer (`confirm`), or ended runs on this computer's line the home
+   * has not kept. At rest a line gets no other order, or on a Mac one a
+   * minute (`ComputerResourceFeed.readAtRest`), so without the rounds a run
+   * waiting there is admitted late or never, its reading goes stale, and an
+   * ended run is not kept or keeps being sent. The home builds this reader
+   * before the feed and contact listeners run in the order they subscribed,
+   * so a contact counts here by the time the feed hears it.
    */
   keepsAsking(): boolean {
     const asks = (computerId: string) =>
@@ -302,7 +303,8 @@ export class ComputerLoads {
   }
 
   /**
-   * Called by the existing two-second resource feed, not a second sampling loop.
+   * Called by the resource feed's two-second rounds and, for a Mac at rest,
+   * its once-a-minute reading, never by a sampling loop of its own.
    * Resolves true once this order's reply is kept.
    */
   async refresh(computerId: string | null, now = false): Promise<boolean> {

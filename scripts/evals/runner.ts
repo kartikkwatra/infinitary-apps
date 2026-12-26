@@ -60,6 +60,7 @@ import { type CompareCase, type MeteredPhase, checkCompareRoles, comparedSignIn,
 import { COMPARE_CLIENT_CHANGED, COMPARE_LIMITS } from "./claudeCodeCompareScore.ts";
 import { infinitaryClaudeQuery, plainClaudeQuery, refusePlainAccount, stoppableClient } from "./claudeCodeCompareClient.ts";
 import { BackgroundWork } from "./backgroundWork.ts";
+import { query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { sumUsage, type TokenUsage, tokenUsage, turnUsage } from "./usage.ts";
 
 export const hash = (value: unknown): string =>
@@ -244,7 +245,10 @@ export type Options = {
   /** Tools unless named: the arm every case's host is prepared in. */
   arm?: ToolArm;
 };
-/** Where a seat's sessions open; a paired seat's also stops its client (`stoppableClient`). */
+/**
+ * Where a seat's sessions open, and what stops a Claude seat's client (`stoppableClient`) when a
+ * limit comes while it waits for background work.
+ */
 export type SeatConnection = { factory: SessionFactory; binding: SessionBinding; stop?: () => void };
 export type Deps = {
   module?: EvaluationModule;
@@ -367,6 +371,7 @@ const CASE_CUTS = new Set([
   "case call limit",
   "input token limit",
   "trial time limit",
+  "case time limit",
 ]);
 /**
  * The provider's own failures, which a case runs again on: a failed turn the runner did not cut, and
@@ -1288,7 +1293,8 @@ export async function runEvaluation(
                 },
               },
             });
-            if (comparison) background = new BackgroundWork(session);
+            // A whole task waits for its builder's background work as a paired trial does.
+            if (comparison || workspace) background = new BackgroundWork(session);
             unsubscribe = session.subscribe((event) => {
               background?.observe(event);
               if (event.type === "turn_end") turnUsages.push(turnUsage(event.usage));
@@ -1339,10 +1345,14 @@ export async function runEvaluation(
             const images = (host as WorkspaceHost).promptImages;
             if (!clientEnded) {
               startedTurn = Date.now();
+              // The client's own turn clock stops between turns, so a whole task's limit spans its waits.
               const timer = phase ? setTimeout(() => {
                 bounded ??= "trial time limit";
                 abort("Evaluation trial time limit reached");
-              }, phase.remainingMs) : undefined;
+              }, phase.remainingMs) : workspace && !comparison ? setTimeout(() => {
+                if (!bounded && !endedAtStory) cut("case time limit");
+                abort("Evaluation case time limit reached");
+              }, workspace.caseMs) : undefined;
               try {
                 await session.prompt(host.prompt, images?.length ? images : undefined);
                 // A client left with its work would take one more paid turn when that work ends.
@@ -1609,11 +1619,11 @@ export function claudeConnection(
   plain = false,
   comparison = false,
 ): SeatConnection {
-  const seat = plain || comparison ? stoppableClient(plain ? plainClaudeQuery : infinitaryClaudeQuery) : undefined;
+  const seat = stoppableClient(plain ? plainClaudeQuery : comparison ? infinitaryClaudeQuery : sdkQuery);
   return {
-    factory: createClaudeSessionFactory({ configDir: folder, clock, env, ...(seat ? { query: seat.query } : {}), ...(comparison ? { log: () => {} } : {}) }),
+    factory: createClaudeSessionFactory({ configDir: folder, clock, env, query: seat.query, ...(comparison ? { log: () => {} } : {}) }),
     binding: { backend: "claude", accountId: role.accountId },
-    ...(seat ? { stop: seat.stop } : {}),
+    stop: seat.stop,
   };
 }
 

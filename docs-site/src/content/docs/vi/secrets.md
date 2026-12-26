@@ -7,8 +7,8 @@ Bí mật giữ các mật khẩu và khóa mà thủy thủ đoàn của bạn 
 Một thủy thủ dùng một bí mật theo tên của nó, và chỉ sau khi bạn cho phép lần dùng đó.
 Mỗi giá trị đi thẳng vào Bí mật trên máy tính của bạn: cả thuyền phó lẫn thủy thủ đoàn đều không nhận được nó, và nó luôn được ẩn trừ khi chính bạn sao chép.
 
-<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Cài đặt, mục Bí mật: ba bí mật được bảo vệ, khóa thư của bản tin cho Production, mật khẩu cơ sở dữ liệu cửa hàng cho Staging và khóa dịch vụ thời tiết cho Personal, chưa cái nào được dùng, hàng mật khẩu cơ sở dữ liệu cửa hàng đang mở với Sao chép giá trị, Thay thế và Quên, cùng Tìm bí mật, Thêm bí mật, Chuyển từ công cụ khác và Quyền truy cập, lịch sử &amp; khôi phục, và một danh sách Trang đã đăng nhập trống bên dưới." width="1164" height="596" />
-<img class="picture-light" src="/pictures/secrets-light.webp" alt="Cài đặt, mục Bí mật: ba bí mật được bảo vệ, khóa thư của bản tin cho Production, mật khẩu cơ sở dữ liệu cửa hàng cho Staging và khóa dịch vụ thời tiết cho Personal, chưa cái nào được dùng, hàng mật khẩu cơ sở dữ liệu cửa hàng đang mở với Sao chép giá trị, Thay thế và Quên, cùng Tìm bí mật, Thêm bí mật, Chuyển từ công cụ khác và Quyền truy cập, lịch sử &amp; khôi phục, và một danh sách Trang đã đăng nhập trống bên dưới." width="1164" height="596" />
+<img class="picture-dark" src="/pictures/secrets-dark.webp" alt="Cài đặt, mục Bí mật: ba bí mật được bảo vệ, khóa thư của bản tin cho Production, mật khẩu cơ sở dữ liệu cửa hàng cho Staging và khóa dịch vụ thời tiết cho Personal, chưa cái nào được dùng, hàng mật khẩu cơ sở dữ liệu cửa hàng đang mở với Quyền dùng của thủy thủ đoàn, trong đó Hỏi bạn được chọn bên cạnh Luôn cho phép, và với Sao chép giá trị, Thay thế và Quên, cùng Tìm bí mật, Thêm bí mật, Chuyển từ công cụ khác và Quyền truy cập, lịch sử &amp; khôi phục, và một danh sách Trang đã đăng nhập trống bên dưới." width="1186" height="667" />
+<img class="picture-light" src="/pictures/secrets-light.webp" alt="Cài đặt, mục Bí mật: ba bí mật được bảo vệ, khóa thư của bản tin cho Production, mật khẩu cơ sở dữ liệu cửa hàng cho Staging và khóa dịch vụ thời tiết cho Personal, chưa cái nào được dùng, hàng mật khẩu cơ sở dữ liệu cửa hàng đang mở với Quyền dùng của thủy thủ đoàn, trong đó Hỏi bạn được chọn bên cạnh Luôn cho phép, và với Sao chép giá trị, Thay thế và Quên, cùng Tìm bí mật, Thêm bí mật, Chuyển từ công cụ khác và Quyền truy cập, lịch sử &amp; khôi phục, và một danh sách Trang đã đăng nhập trống bên dưới." width="1186" height="667" />
 
 ## Nơi giữ các bí mật của bạn {#where-your-secrets-live}
 
@@ -148,9 +148,9 @@ Một bí mật ở **Luôn cho phép** được mọi chương trình thủy th
 Nó hợp với một khóa mà nhà cung cấp giới hạn số tiền có thể tiêu, chẳng hạn khóa API có hạn mức sử dụng, khi việc duyệt từng lần dùng chỉ làm bạn chậm lại.
 Bên nhận nó có thể giữ lại hoặc gửi đi, nên chỉ chọn điều này cho khóa có hạn mức chi tiêu ở nhà cung cấp.
 
-Mở dòng của bí mật trong Cài đặt → **Bí mật** và bấm **Hỏi bạn** để chuyển sang **Luôn cho phép**; máy tính của bạn yêu cầu bạn xác nhận.
-Dòng đó sau đó hiện “Luôn cho phép” trước lần dùng gần nhất.
-Bấm **Luôn cho phép** để chuyển lại: dòng đó hỏi “Hỏi trước khi dùng?”, rồi máy tính của bạn yêu cầu bạn xác nhận.
+Mở dòng của bí mật trong Cài đặt → **Bí mật** và bấm **Luôn cho phép** bên cạnh **Quyền dùng của thủy thủ đoàn**: dòng đó nói rõ rủi ro, và khi bạn chọn **Luôn cho phép** lần nữa, máy tính của bạn yêu cầu bạn xác nhận.
+Dòng đó sau đó hiện “Luôn cho phép” trước lần dùng gần nhất và giữ cảnh báo ấy dưới lựa chọn.
+Bấm **Hỏi bạn** để chuyển lại: dòng đó hỏi “Hỏi trước khi dùng?”, rồi máy tính của bạn yêu cầu bạn xác nhận.
 Trên máy Mac hoặc PC Windows đã liên kết và thiết lập để duyệt việc dùng bí mật, bạn cũng có thể bật hoặc tắt tùy chọn này, gỡ bỏ quyết định đã lưu hoặc ngừng duyệt.
 
 Một lần dùng có nhiều bí mật chỉ chạy mà không cần thẻ khi mọi bí mật đều ở Luôn cho phép.
@@ -198,6 +198,19 @@ Thẻ vẫn xuất hiện trên máy tính nơi thuyền phó của bạn đang 
 Khi bạn chọn **Đưa vào Bí mật**, máy tính đó chạy lệnh và chỉ gửi những bí mật bạn đã đánh dấu, một lần, qua kết nối giữa các máy tính của bạn.
 **Đọc tệp** gửi mọi giá trị trong tệp một lần, để thẻ có thể liệt kê tên của chúng, và Bí mật vẫn chỉ giữ những gì bạn đánh dấu.
 Khi lệnh đó cần một khóa mà Bí mật đang giữ, bạn xác nhận theo cùng cách đó, và Infinitary gửi khóa đến máy tính đó chỉ cho đúng một lần chạy ấy.
+
+## Chuyển khóa từ một trang web {#move-a-key-from-a-website}
+
+Khi bạn tạo khóa mới trên một trang web trong trình duyệt của tác vụ, thủy thủ thấy rằng trang đang hiện một khóa, không bao giờ thấy chính khóa đó.
+Thủy thủ có thể đưa ra một thẻ chuyển khóa vào Bí mật, nên bạn không phải sao chép gì.
+
+1. Đọc thẻ: thẻ nêu trang web, trang, những chữ bên cạnh khóa, tên để giữ và lý do.
+2. Chọn **Đưa vào Bí mật**, hoặc **Không đưa vào**.
+
+Khi bạn chọn, Infinitary đọc lại khóa từ trang và không giữ gì nếu trang đã thay đổi.
+Thủy thủ nhận được tên của khóa, không bao giờ nhận được khóa.
+Chữ được gõ vào trang, chẳng hạn số thẻ, mã hoặc mật khẩu, không bao giờ được chuyển theo cách này.
+Khi trang web chỉ đưa khóa qua nút Sao chép riêng của nó hoặc trong một ô nhập chữ, thủy thủ sẽ nhờ bạn trên một thẻ dán khóa vào Bí mật.
 
 ## Khóa cho các tích hợp của bạn {#keys-for-your-integrations}
 

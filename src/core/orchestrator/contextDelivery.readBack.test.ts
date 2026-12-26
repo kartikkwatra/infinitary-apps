@@ -1,7 +1,12 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { type HeldContext, readContext } from "../../../tests/helpers/contextReader";
-import { ContextDelivery, type ContextSection, DELIVERY_COMPLETE } from "./contextDelivery";
+import {
+  ContextDelivery,
+  type ContextSection,
+  DELIVERY_COMPACT,
+  DELIVERY_COMPLETE,
+} from "./contextDelivery";
 
 /**
  * INF-16819 (part 3 of INF-16813's plan): the rule the complete context's
@@ -230,6 +235,114 @@ describe("a reader of the delivery rule gets the crew back (bounded check)", () 
     const states = rows.map((row) => [row]);
     const { cases, failures } = check(states, ["t1"]);
     expect(cases).toBe(states.length ** 3 * 4);
+    expect(failures).toEqual([]);
+  });
+});
+
+/**
+ * INF-16820, the approved plan's part 4: after a fold an idle task's full row
+ * "arrives whole on its first change after the fold". The rule, for every
+ * row: a reader of the compact context holds each task either whole or as its
+ * line, and it holds only the line exactly while nothing that decides the row
+ * has changed since the fold; the row that changed comes whole, once.
+ *
+ * Bounded: one task, seven states (closed, running or idle, two report times,
+ * with and without a hold), every order of a state before the fold, one an
+ * input was built with before the fold and read after it (or no such input),
+ * one at the fold, and one after it.
+ */
+describe("a reader of the compact context after a fold gets the crew back (bounded check)", () => {
+  const KEY = "MET-7";
+  const LINED = { ...SHAPE, lines: { crew: "crew_lines" }, lineIds: { crew: "key" } };
+  const quiet = (row: Row) => row?.status === "idle";
+  const lined = (state: Row): Record<string, ContextSection> => {
+    const crew = section([state], ["t1"]);
+    if (crew.kind !== "rows") throw new Error("crew is rows");
+    return {
+      crew: {
+        ...crew,
+        lines: "crew_lines",
+        lineId: "key",
+        rows: crew.rows.map((row) => ({
+          ...row,
+          ...(quiet(state) ? { line: { key: KEY, title: "Fix the gauge" } } : {}),
+        })),
+      },
+    };
+  };
+  const send = (delivery: ContextDelivery, state: Row) => {
+    const { payload, complete, offer } = delivery.render(lined(state));
+    const words = delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE;
+    const body = JSON.stringify({ delivery: complete ? words : "changes", ...payload });
+    delivery.offer(body, offer);
+    delivery.expect(body);
+    return {
+      payload,
+      read: (held: HeldContext): HeldContext => {
+        delivery.read(sha(body));
+        return readContext(held, JSON.parse(body), LINED);
+      },
+    };
+  };
+
+  it("holds each task whole or, until its first change, as its line, for every order of four states", () => {
+    const states: Row[] = [undefined];
+    for (const status of ["running", "idle"])
+      for (const reported_at of TIMES) {
+        states.push({ key: KEY, status, reported_at });
+      }
+    states.push({
+      key: KEY,
+      status: "idle",
+      reported_at: TIMES[0] as string,
+      hold: "the captain's yes",
+    });
+    states.push({
+      key: KEY,
+      status: "running",
+      reported_at: TIMES[0] as string,
+      hold: "the captain's yes",
+    });
+    let cases = 0;
+    const failures: string[] = [];
+    for (const before of states)
+      for (const queued of [...states, null])
+        for (const atFold of states)
+          for (const after of states) {
+            const delivery = new ContextDelivery();
+            let held = send(delivery, before).read({});
+            const stale = queued === null ? undefined : send(delivery, queued);
+            delivery.reset("compact");
+            held = send(delivery, atFold).read({});
+            if (stale) held = stale.read(held);
+            held = send(delivery, after).read(held);
+            // A field only the stale input gave leaves in the input after the row (`readBack`'s rule).
+            if (stale) held = send(delivery, after).read(held);
+            const row = crewOf(held).get("t1");
+            const line = ((held.crew_lines as unknown[] | undefined) ?? []).length > 0;
+            const now = after ? { task_id: "t1", ...after } : undefined;
+            const decidedNow = decided(now);
+            const lineStands =
+              quiet(atFold) &&
+              decidedNow === decided(atFold ? { task_id: "t1", ...atFold } : undefined);
+            const right = stale
+              ? // A line beside part of a row is neither: its reader holds the stale part as the task.
+                decided(row) === decidedNow || (line && !row && lineStands)
+              : lineStands
+                ? line && !row
+                : !line &&
+                  // Whole at the fold or at its change: every field, its times included.
+                  (quiet(atFold) || !atFold
+                    ? sorted(row) === sorted(now)
+                    : decided(row) === decidedNow);
+            const again = Object.keys(send(delivery, after).payload);
+            if ((!right || again.length > 0) && failures.length < 3)
+              failures.push(
+                `${JSON.stringify({ before, queued, atFold, after })}: row ${JSON.stringify(row)}, line ${line}, sent again ${again}`,
+              );
+            cases += 1;
+          }
+    expect(cases).toBe(states.length ** 3 * (states.length + 1));
     expect(failures).toEqual([]);
   });
 });

@@ -78,6 +78,7 @@ export function startHomePlacedSessions({
         .list()
         .filter((device) => deviceRunsWork(device.kind))
         .map((device) => device.id),
+    knowsComputers: () => devices.knowsComputers(),
     devicePlace: (deviceId) => devices.placeOf(deviceId),
     projectName: (repoId) => repos.get(repoId)?.name,
     // A placed task's branch and kept work come into its project's own

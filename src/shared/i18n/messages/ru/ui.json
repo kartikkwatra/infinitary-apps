@@ -154,6 +154,14 @@
   "uiTaskFactsPriority": "Приоритет",
   "uiTaskFactsProgress": "Прогресс",
   "uiTaskFactsProject": "Проект",
+  "uiTaskFactsPullChecksFailed": "проверки не пройдены",
+  "uiTaskFactsPullChecksMergedOutside": "проверки: слито вне приложения",
+  "uiTaskFactsPullChecksPassed": "проверки пройдены",
+  "uiTaskFactsPullChecksRunning": "проверки выполняются",
+  "uiTaskFactsPullChecksUnread": "проверки ещё не прочитаны",
+  "uiTaskFactsPullCloses": "его слияние закроет задачу",
+  "uiTaskFactsPullMerged": "слит",
+  "uiTaskFactsPullRequests": "Пул-реквесты",
   "uiTaskFactsReadDaysBefore": "данные за {days} д до выбора",
   "uiTaskFactsReadHoursBefore": "данные за {hours} ч до выбора",
   "uiTaskFactsReadJustBefore": "данные прямо перед выбором",
@@ -169,6 +177,14 @@
   "uiTaskPriorityNormal": "Обычный",
   "uiTaskPriorityUrgent": "Срочно",
   "uiTaskResourceRun": "Запуск",
+  "uiTaskResourceRunAhead": "впереди: {ahead}",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "one": "{processors} процессор · заявлено {memory} ГБ",
+    "few": "{processors} процессора · заявлено {memory} ГБ",
+    "many": "{processors} процессоров · заявлено {memory} ГБ",
+    "other": "{processors} процессора · заявлено {memory} ГБ"
+  },
   "uiTaskResourceRunDisk": "ждёт места на диске · свободно: {space} ГБ",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -179,6 +195,7 @@
   },
   "uiTaskResourceRunHigh": "высокий приоритет",
   "uiTaskResourceRunLow": "низкий приоритет",
+  "uiTaskResourceRunPressure": "нехватка памяти",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "one": "Программа завершилась на компьютере {computer} · остался {processes} процесс",
@@ -186,7 +203,18 @@
     "many": "Программа завершилась на компьютере {computer} · осталось {processes} процессов",
     "other": "Программа завершилась на компьютере {computer} · осталось {processes} процесса"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "one": "Программа завершилась на этом компьютере · остался {processes} процесс",
+    "few": "Программа завершилась на этом компьютере · осталось {processes} процесса",
+    "many": "Программа завершилась на этом компьютере · осталось {processes} процессов",
+    "other": "Программа завершилась на этом компьютере · осталось {processes} процесса"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "показания недоступны",
+  "uiTaskResourceRunRunning": "Выполняется на компьютере {computer}",
+  "uiTaskResourceRunRunningHere": "Выполняется на этом компьютере",
   "uiTaskResourceRunUnavailable": "Состояние запуска недоступно на компьютере {computer}",
+  "uiTaskResourceRunUnavailableHere": "Состояние запуска недоступно на этом компьютере",
   "uiTaskResourceRunUrgent": "срочно",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
@@ -196,7 +224,28 @@
     "other": "ожидание: {minutes} минуты"
   },
   "uiTaskResourceRunWaitedUnderMinute": "ожидание: меньше минуты",
+  "uiTaskResourceRunWaiting": "В очереди на запуск на компьютере {computer}",
+  "uiTaskResourceRunWaitingHere": "В очереди на запуск на этом компьютере",
   "uiTaskResourceUse": "Потребление",
+  "uiTaskResourceUseEmpty": "Для этой задачи нет запущенных процессов",
+  "uiTaskResourceUseGigabytes": "{memory} ГБ в памяти",
+  "uiTaskResourceUseMegabytes": "{memory} МБ в памяти",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "one": "{processes} процесс",
+    "few": "{processes} процесса",
+    "many": "{processes} процессов",
+    "other": "{processes} процесса"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "one": "{used} процессор",
+    "few": "{used} процессора",
+    "many": "{used} процессоров",
+    "other": "{used} процессора"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "Нагрузка на процессор недоступна",
+  "uiTaskResourceUseUnavailable": "Данные о потреблении недоступны",
   "uiVoiceAbandon": "Отменить",
   "uiVoiceAccept": "Принять",
   "uiVoiceHint": "введите текст или нажмите либо удерживайте правый ⌥, чтобы говорить",

@@ -9,7 +9,9 @@ import { AskGrants, type ProtocolPage, protocolCommands, protocolState } from ".
  * document around the frame, by a layout from before the frame appeared, and
  * only the release to the frame. The rule: a press goes out only once the
  * browser sends the pointer to the frame that is under it, and never waits
- * for a frame that is elsewhere, or behind something.
+ * for a frame that is elsewhere, or behind something. It holds for the
+ * captain's own press too (INF-17519): on a hosted Mac, 29 of 223 of those
+ * into a frame that had just appeared were lost.
  *
  * The browser is a stand-in that sends the pointer to the page's own
  * document for as many moves as a case says, then to the document under it.
@@ -101,19 +103,21 @@ async function framed(under: Doc, stale: number, covered = false) {
   return { page: protocolCommands(shared, state), pressed, asked };
 }
 
-/**
- * Presses a point and lets `ms` pass. It never waits on the click itself: the
- * test's clock is stopped, its own time limit's too, so a click that never
- * came back would hang the run instead of failing it.
- */
-async function press(
-  page: ReturnType<typeof protocolCommands>,
-  point: { x: number; y: number },
-  ms: number,
-): Promise<void> {
-  void page.click(point);
-  await vi.advanceTimersByTimeAsync(ms);
-}
+type Page = ReturnType<typeof protocolCommands>;
+const PRESSES: Record<string, (page: Page, point: { x: number; y: number }) => void> = {
+  "a crewmate's click": (page, point) => void page.click(point),
+  "the captain's press": (page, point) => {
+    for (const type of ["move", "down", "up"] as const)
+      void page.input({
+        kind: "pointer",
+        type,
+        ...point,
+        button: type === "move" ? "none" : "left",
+        clickCount: type === "move" ? 0 : 1,
+        modifiers: 0,
+      });
+  },
+};
 
 const PLACES: { under: Doc; point: { x: number; y: number } }[] = [
   { under: "page", point: { x: 450, y: 400 } },
@@ -122,7 +126,17 @@ const PLACES: { under: Doc; point: { x: number; y: number } }[] = [
   { under: "beside", point: { x: 550, y: 50 } },
 ];
 
-describe("a press on a page with frames from other sites", () => {
+describe.each(Object.keys(PRESSES))("%s on a page with frames from other sites", (who) => {
+  /**
+   * Presses a point and lets `ms` pass. It never waits on the press itself:
+   * the test's clock is stopped, its own time limit's too, so a press that
+   * never came back would hang the run instead of failing it.
+   */
+  const press = async (page: Page, point: { x: number; y: number }, ms: number): Promise<void> => {
+    PRESSES[who]?.(page, point);
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+
   it.each(PLACES)(
     "lands in $under, however late the browser sends the pointer there",
     async ({ under, point }) => {

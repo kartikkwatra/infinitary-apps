@@ -99,6 +99,9 @@ You can ask for a panel of your own.
 Tell your first mate what it should show, such as "Make me a panel that shows the weather in Tokyo".
 A crewmate builds it from the app's own parts, so it looks like the rest of Infinitary.
 
+Someone may have made it already: ask your first mate to look through the panels people share.
+The card for one of those names its author's GitHub account and what the panel reads, and nothing is added until you press **Add it**.
+
 After your crew has finished three tasks, an empty **Create your own panel** box appears at the top of the left rail.
 Click it to start the ask in the message box.
 Click its **Hide** to put it away for good.

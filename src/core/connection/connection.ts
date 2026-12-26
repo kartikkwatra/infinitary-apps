@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Server as NetServer, Socket } from "node:net";
 import type { Duplex } from "node:stream";
+import type { CardDraft } from "@shared/cardDrafts";
 import {
   channelIn,
   FIRST_SPELLING,
@@ -41,6 +42,7 @@ import {
   isPhoneSystem,
 } from "@shared/devices";
 import { type FmEvent, isStreamedEvent } from "@shared/events";
+import { changesFeed } from "@shared/feed";
 import { HOME_MOVED_LIVE } from "@shared/homeMove";
 import {
   type CoreInvokeChannel,
@@ -71,6 +73,7 @@ import { isLoopback, listenAddresses, listenOn } from "./addresses";
 import {
   CARD_ANSWER_SKIPPED,
   CARD_ANSWERED_BY_CREWMATE,
+  CARD_APP_NOTE,
   CARD_ASKED_REPLIED,
   CARD_DRAFTS_CHANGE,
   CARD_FILE_KIND,
@@ -124,6 +127,7 @@ import { answerPair } from "./pairRequest";
 import { phoneNamedPush } from "./phoneNamed";
 import { socketRoute } from "./remoteRoute";
 import { readBody } from "./requestBody";
+import { draftFor } from "./reviewModelDraftCompatibility";
 import {
   TERMINAL_STEP,
   type TerminalStepReads,
@@ -596,7 +600,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     // that read them.
     const sendUnnumbered = (
       channel: string,
-      payload: unknown,
+      sent: unknown,
       how: (client: Client) => Unnumbered,
     ) => {
       for (const client of clients) {
@@ -604,6 +608,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         const mode = how(client);
         if (mode === "none") continue;
         const spelled = channelIn(channel, client.spelling);
+        const payload =
+          channel === DRAFTS_CHANNEL ? draftFor(sent as CardDraft, client.changes) : sent;
         if (mode === "live") {
           send(client, JSON.stringify({ t: "live", channel: spelled, payload }), "live");
           continue;
@@ -639,15 +645,20 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         // Kept for catch-up only while something is paired: with nothing
         // paired only the local door's clients, on this computer, dial, and
         // one that dropped reads everything again (docs/connection.md).
+        // The phones read Activity again on this stamp alone (`feed-push-stamp.md`).
+        const stamp =
+          channel === "inf:event" && changesFeed(payload as FmEvent)
+            ? ({ changesFeed: true } as const)
+            : {};
         const entry = journal.record(
-          (seq) => JSON.stringify({ t: "push", seq, channel, payload }),
+          (seq) => JSON.stringify({ t: "push", seq, channel, payload, ...stamp }),
           channel,
           devices.any(),
         );
         // A whole list pushed is what a reload would read of it now.
         const read = WHOLE_LIST_READS[channel];
         if (read) reloadWeights.set(read, entry.bytes);
-        const terminalSteps = terminalStepFrames(entry, { payload });
+        const terminalSteps = terminalStepFrames(entry, { payload, ...stamp });
         const encoded = encodedOnce();
         for (const client of clients)
           if (client.welcomed && client.role === "view")
@@ -847,6 +858,8 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
         modelEffort:
           isPhoneSystem(hello.system) || listsChange(hello.changes, FIRSTMATE_CARD_EFFORT),
         askedReplied: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_ASKED_REPLIED),
+        // An older desktop reads a card strictly; a phone ignores the mark.
+        appNote: isPhoneSystem(hello.system) || listsChange(hello.changes, CARD_APP_NOTE),
       };
       client.sharedCards =
         isPhoneSystem(hello.system) || readsSharedCards(hello.protocolVersion, hello.changes);
@@ -1072,6 +1085,7 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
           autoSavedResets: false,
           runCard: false,
           openWrapped: false,
+          settingPress: false,
         },
         streamed: "none",
         readings: "none",
@@ -1478,6 +1492,12 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
     if (code === CONNECTION_CLOSE.behind)
       onProblem(`cut ${whoIs(client)} as behind: ${behindWords(client)}`);
     client.closing = true;
+    // The work run is what removes what Infinitary set up on a computer, so
+    // only its hearing ends the wait for its next dial.
+    const heard =
+      code === CONNECTION_CLOSE.unpaired && client.role === "work"
+        ? () => devices.heardRemoval?.(client.device.id)
+        : undefined;
     const notice = controlOff.noticeFor(code, listsChange(client.changes, REMOVAL_NOTICE_CHANGE));
     if (notice && client.welcomed && client.ws.readyState === WebSocket.OPEN) {
       // A phone's socket loses a close that arrives while its own send is
@@ -1485,14 +1505,24 @@ export function startConnection(options: ConnectionOptions): HomeConnection {
       // a lost connection; a frame ahead of the close it always reads. So it
       // is told first, and the close waits for it to close itself.
       client.out.last(JSON.stringify({ t: notice }));
+      // A computer's link closes with no code on reading the frame, often
+      // before it answers for it; its other closes name a code.
+      if (heard)
+        client.ws.once(
+          "close",
+          (closed: number) => (closed === 1005 || closed === code) && heard(),
+        );
       client.out.whenAnswered((answered) => {
         if (!answered) return;
+        heard?.();
         const late = setTimeout(() => client.ws.close(code, reason), removalGraceMs);
         late.unref();
         client.ws.once("close", () => clearTimeout(late));
       });
       return;
     }
+    // A close frame echoed back is heard; a lost one closes as 1006.
+    if (heard) client.ws.once("close", (echoed: number) => echoed === code && heard());
     client.ws.close(code, reason);
   }
 

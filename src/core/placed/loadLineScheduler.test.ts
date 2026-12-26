@@ -1,11 +1,12 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { runTaskAxiCli } from "../axi/cli";
 import { loadAxi, SCHEDULER_OFF_HELP } from "../axi/loadCommands";
-import { JOURNAL_FILE, LoadLine } from "./loadLine";
+import { LoadLine } from "./loadLine";
 import { RESTART_PLACES_FILE } from "./loadRestartPlaces";
 import { type ProcessReading, processesFromPs } from "./processResources";
 import { SCHEDULER_FILE, SchedulerSwitches } from "./schedulerSwitches";
@@ -70,11 +71,7 @@ function setup(scheduler: { on: boolean }) {
     clock.now += 1_000;
     return line.forTask(task).claim({ pid, demand: { cpu, memoryBytes } });
   };
-  const journal = () =>
-    readFileSync(join(folder, JOURNAL_FILE), "utf8")
-      .trim()
-      .split("\n")
-      .map((each) => JSON.parse(each) as Record<string, unknown>);
+  const journal = () => readLoadJournal(folder);
   return { line, claim, journal, rows, clock, folder };
 }
 
@@ -88,7 +85,7 @@ describe("a line whose scheduler is off", () => {
     expect([unread.state, huge.state]).toEqual(["running", "running"]);
     expect(unread.id).toBeTruthy();
     expect(huge).not.toHaveProperty("large");
-    const admits = journal().filter((entry) => entry.event === "admit");
+    const admits = (await journal()).filter((entry) => entry.event === "admit");
     expect(admits.map((entry) => [entry.taskId, entry.basis])).toEqual([
       ["A", "scheduler-off"],
       ["B", "scheduler-off"],

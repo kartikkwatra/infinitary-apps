@@ -1,28 +1,29 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { changesWithout } from "../../src/core/connection/contractChanges";
 import { joinHome } from "../../src/core/helper/join";
 import type { Card } from "../../src/shared/cards";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { connectClient } from "../helpers/connectionClient";
+import { type ConnectionClient, connectClient } from "../helpers/connectionClient";
 import { scratchDir } from "../helpers/scratchDirs";
 import { abilitySwitch, BUILDER } from "./deviceFixtures";
 import { handoverCard, offeredCard } from "./handoverCards";
 import { askFirstmate } from "./lastTurn";
-import { type LaunchedApp, launchApp } from "./launch";
+import { builtAppDir, type LaunchedApp, launchApp } from "./launch";
 import { APP_CATALOG_PROMPT_MARKER } from "./mockProvider";
 import { pressKey } from "./windowKeys";
 
 /**
  * The handover rule for older computers (INF-5326) still holds when one side
- * cannot show copy controls. With support on both sides, the same keyboard
+ * cannot show the move controls. With support on both sides, the same keyboard
  * press opens the chosen row and leaves the decision to its switches.
  */
 for (const older of [true, false]) {
   test(
     older
-      ? "a copy card stays up on an older pairing, even when an older window sends the click"
-      : "a controlling window opens the copy card at both switches without turning either on",
+      ? "a move card stays up on an older pairing, even when an older window sends the click"
+      : "a controlling window opens the move card at both switches without turning either on",
     async () => {
       test.setTimeout(120_000);
       const pro = await launchApp({
@@ -34,24 +35,36 @@ for (const older of [true, false]) {
         },
       });
       let air: LaunchedApp | undefined;
+      let work: ConnectionClient | undefined;
       try {
-        const work = await pro.page.evaluate(() =>
+        const workLink = await pro.page.evaluate(() =>
           window.infinitary.devices.invite({ kind: "work" }),
         );
         const joined = await joinHome({
-          text: work.link,
+          text: workLink.link,
           dataDir: join(scratchDir("infinitary-home-only-work-"), "work"),
           io: { say: () => {}, ask: async () => "yes" },
           device: { name: "Mac mini", user: BUILDER },
           timeoutMs: 5_000,
         });
         if (!joined.ok) throw new Error(joined.reason);
+        // A move is offered only to a computer in reach on the home's own version.
+        work = await connectClient(joined.grant, {
+          as: "work",
+          appVersion: JSON.parse(readFileSync(join(builtAppDir(), "package.json"), "utf8")).version,
+        });
         const value = { deviceId: joined.grant.deviceId };
-        const devices = await pro.page.evaluate(() => window.infinitary.devices.list());
-        const offer = offeredCard("standby-keep", value, devices, { standbys: [] });
+        const listed = () => pro.page.evaluate(() => window.infinitary.devices.list());
+        await expect
+          .poll(
+            async () => (await listed()).find((device) => device.id === value.deviceId)?.inReach,
+          )
+          .toBe(true);
+        const devices = await listed();
+        const offer = offeredCard("home-move", value, devices);
         await askFirstmate(
           pro.page,
-          APP_CATALOG_PROMPT_MARKER + JSON.stringify({ action: "standby-keep", value }),
+          APP_CATALOG_PROMPT_MARKER + JSON.stringify({ action: "home-move", value }),
         );
         await handoverCard(pro.page, offer);
         const invite = await pro.page.evaluate(() =>
@@ -127,6 +140,7 @@ for (const older of [true, false]) {
           await handoverCard(pro.page, offer);
         });
       } finally {
+        await work?.close();
         await air?.close();
         await pro.close();
       }

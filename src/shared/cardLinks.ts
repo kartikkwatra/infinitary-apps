@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Card } from "./cards";
+import { CHANGE_SETTING_OP } from "./settingPress";
 import { SHARED_NAME_MAX } from "./share/sharedCard";
 
 /**
@@ -219,6 +220,7 @@ const UNSHAREABLE_HOST_OPS: ReadonlySet<string> = new Set([
   "add-project",
   "apply-project-change",
   "turn-on-event-screen",
+  CHANGE_SETTING_OP,
   "confirm-required-action",
   "answer-run-card",
 ]);

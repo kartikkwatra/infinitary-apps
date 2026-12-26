@@ -47,6 +47,10 @@ An optional `crew.when` narrows the crew section using arrays of known facts: `k
 Each provided selector must match; omit selectors for unrestricted reach.
 An empty array matches nothing.
 An optional top-level `projects` array restricts the whole runbook, including skills, to those project ids.
+An optional top-level `files` array of file name patterns, such as `["*.sql", "migrations/**"]`, restricts the crew sections and skills to projects that hold a matching file; a project of ten files or fewer always counts, and files under `docs`, `tests`, `testdata`, `fixtures`, `vendor`, `third_party`, `node_modules` and `.github` never do.
+A crew section for reviewers may name `changes` in its `when`, patterns of the same kind, such as `"when": { "kind": ["review"], "changes": ["*.sql"] }`: a review is then served it only while the change it reads touches a matching file.
+A pattern matches in any folder; `*` stays inside one name, `**` stands for any number of folders, and none starts or ends with a slash.
+Use them when the guidance is about one kind of file, so other projects and reviews pay nothing for it.
 Never narrow the reach when the captain asked for every crewmate.
 A runbook may also name a `parts` folder for HTML parts and pictures.
 Use only plain Markdown, text, JSON, HTML, CSS and picture files, with no symbolic links, executable source or paths outside the runbook; the one exception is a panel folder listed in `panels`, below, which holds a panel's own source.

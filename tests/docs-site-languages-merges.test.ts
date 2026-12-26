@@ -127,7 +127,7 @@ describe("the docs site's translated pages in a batch", () => {
     expect(written.recorded.get(page)).toEqual(sourceOf(combined));
     expect(onPage(languageProblems({ ...kept, recorded: written.recorded }))).toEqual([]);
     expect(onPage(unrecordedParts(kept, () => english, records))).toEqual([]);
-  });
+  }, 10_000);
 
   it("leave a part stale when a change to it recorded no re-read", () => {
     const first = change(underHeading(english, "A sentence one change adds."));

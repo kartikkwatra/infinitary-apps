@@ -188,7 +188,10 @@ The count keeps its whole line beside the choices, which go on to the next line 
 From one question a person can reach, the count is a stepper as on the iPhone (`docs/keyboard.md`, "Moving between a card's questions"): a tap on it goes to the next question with no answer, from two questions an arrow before it goes to the previous question and one after it to the next, each going round past either end, and the card's scroller brings the question to the middle of its view, or to its top when the question is taller, as it does for the body's own Enter or Shift+Enter.
 A preview's staged settings, which a person cannot step to, show only the words.
 A choice, a note's button, a reply and Put aside are shown at the tap, as on the iPhone: the card leaves the row before the computer answers, and a refusal brings it back with the computer's words in the change notice.
-One tapped while the computer is out of reach comes back with the session's changes-off words, which say nothing will be sent later, as on the iPhone (`PhoneSession.shown`), never the join screen's.
+One tapped while the computer is out of reach comes back with the session's changes-off words,
+which say nothing will be sent later,
+as on the iPhone (`PhoneSessionTapChanges.shown`),
+never the join screen's.
 A scroll still in progress takes the next press to stop itself, and a swipe that moves nothing leaves one behind for a frame or two: the card's fling at its edge, then the row's pager settling the leftover speed.
 The minus hears a press its card or the row took that way as its own tap once the finger lifts where it pressed (`tapThroughScroll`), so a tap on it right after a swipe still puts the card aside or shows the refusal.
 A change runs on the session's own scope, so a card that leaves at the tap still hears its outcome.
@@ -437,7 +440,24 @@ A card revised, answered or removed while its viewer shows finishes the viewer a
 
 ### Panels
 
-The captain's panels show on a fourth tab, Panels, by the iPhone's rules (`docs/ios.md`, "Panels"): the same panels in the same order, the computer's own panels with Tasks and Activity left out, the header row with its title in capitals, owner word (a project's panel's project), status mark with Allow for a project's panel asking for more, header buttons and fold kept per computer, a self-deciding panel counted once it says it shows, the tab leaving with its last panel, and a panel's own cards on Home after the computer's (`PanelsModel`, `PanelsColumn`; the kit's `PhonePanels`, `PhonePanelCards`).
+The captain's panels show on a fourth tab,
+Panels,
+by the iPhone's rules (`docs/ios.md`,
+"Panels"):
+the same panels in the same order,
+the computer's own panels with Tasks and Activity left out,
+the header row with its title in capitals,
+an app panel's in the app's language (`PhonePanel.shownTitle`) with its header buttons' names and the titles of the cards they put up (`PhonePanelWords.appHeaderLabel`,
+`appCardTitle`),
+owner word (a project's panel's project),
+status mark with Allow for a project's panel asking for more,
+header buttons and fold kept per computer,
+a self-deciding panel counted once it says it shows,
+the tab leaving with its last panel,
+and a panel's own cards on Home after the computer's (`PanelsModel`,
+`PanelsColumn`;
+the kit's `PhonePanels`,
+`PhonePanelCards`).
 Each panel is one System WebView (`PanelPage`) holding the trusted parent page that runs only the generated `PanelHost.generated.js`, which frames the panel's own code in a sandboxed frame at its own host.
 A System WebView frame at a custom scheme runs no module script, so Android serves each host the iPhone names `app-frame://<host>/` at `https://<host>.appassets.androidplatform.net/` instead, through the WebView's request interception and never the network; the page is told that site and maps the panel's addresses, its import map, pins and frame policy there.
 Every other address answers not found, the WebView reads no file and no content address, and only the panel's own frame may navigate, to its own host.
@@ -449,7 +469,7 @@ A page hears only the pushes an iPhone's page hears (`PhonePanelRequest.pagePush
 Only the height-capped Share preview keeps the default scroll bars.
 Their clients serve or refuse requests locally, so Safe Browsing is off.
 Only panels ask for their own hardware layer: a tall card body can exceed the largest texture.
-Every WebView of the app shares one renderer process, and every page's client claims its end (`WebRenderer`), so a renderer Android ends never ends the app: a panel's page is drawn afresh as a page that stopped answering is, and card bodies and pictures are drawn afresh at once.
+Every WebView of the app shares one renderer process, and every page's client claims its end (`WebRenderer`), so a renderer Android ends never ends the app: card bodies and pictures are drawn afresh at once, and a panel's page follows the iPhone's rule (`docs/ios.md`, "Panels"; `PhonePanelStops`): out of sight or while the app is away it waits uncounted and draws afresh when it next shows, and in view it draws afresh once before it offers Retry.
 A panel as tall as its drawing counts toward the GPU's limit on the frost as a card body does ("Floating surfaces").
 A panel's taps point at the phone's own things as on the iPhone, so `openSettings` opens About for `general`, Appearance, Integrations while the computer's Google row shows, the computer's page for `devices`, and the computer's own Projects, Intelligence (`subscriptions`), Runbooks, Usage and Automation, by the desktop's section ids (`PhoneSettingsPlace`).
 An item opens an automation's own page in Automation or a project's in Projects, and any other item, a kept job's included, is ignored; one of the computer's pages opened before Settings read it waits for its answer.

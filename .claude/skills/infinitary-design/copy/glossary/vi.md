@@ -56,6 +56,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | call (a voice call with the first mate) | cuộc gọi | Kept apart from "lệnh gọi", one request an integration sends. |
 | call (one request an integration action sends) | lệnh gọi | "{place} đã dừng lệnh gọi". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Có thể chạy thuyền phó của bạn; Chạy thuyền phó của bạn | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Hủy chuyển | The record's button while the move waits. |
 | captain | thuyền trưởng | The word a ship's crew uses; lowercase mid-sentence ("Chào mừng đến với Infinitary, thuyền trưởng."). |
 | card | thẻ | |
 | Chat (card button) | Trò chuyện | A verb, as buttons are ("nhấn **Trò chuyện**"); pages name it as the button shows. |
@@ -68,6 +69,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | collector (an organization's OpenTelemetry collector) | bộ thu thập | "bộ thu thập OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | tìm kiếm lệnh | |
 | commit | commit | Standard in Vietnamese Git and GitHub usage. |
+| Community (the Settings section) | Cộng đồng | |
 | computer | máy tính | For every computer, Mac, Linux or Windows alike. |
 | concept / finding | khái niệm / phát hiện | "phát hiện" keeps the card's "Phát hiện {id}". |
 | configuration profile (Mac) | hồ sơ cấu hình | As macOS and the app's policy row name it; its settings payload is the "phần cài đặt". |
@@ -140,6 +142,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | hold (on a task) | tạm giữ | "đang tạm giữ", "khi hết tạm giữ". |
 | holds an override passes (named on a task's Activity) | asking first: hỏi trước; the open decisions: các quyết định đang mở; the waits: các mục đang chờ; the open parts: các phần đang mở; the checks: các kiểm tra; the delivery proof: bằng chứng bàn giao; the saved story: bản mô tả đã lưu; the heavy-run line: hàng chờ tác vụ nặng; the cost limit: giới hạn chi phí; a retired hold: một mục tạm giữ không còn dùng | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Kept in English, as Claude Code's Vietnamese docs and Vietnamese developers say it; the setting is "Hook". |
+| hours (a computer's, for work the app sends it on its own) | khung giờ | "khung giờ nhận công việc ứng dụng tự gửi cho nó"; never named by the routing's own name. |
 | How to get it (an ask for a secret) | Cách lấy | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | hub | |
 | idle (a count under Working) | đang nghỉ | The tasks under Working whose row mark is not the ember working mark. |
@@ -168,6 +171,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | managed settings (Claude Code's) | cài đặt được quản lý | "tệp cài đặt được quản lý". |
 | manifest (a runbook's runbook.json) | tệp kê khai | |
 | mark (a place marked on a picture or a page) | dấu đánh dấu | "dấu {mark}", "Ảnh đã đánh dấu". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | mã đánh dấu | A short code a task carries; distinct from nhãn, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Claude Code's own field name, kept. |
 | MCP service (one turned on in a Google Cloud project) | dịch vụ MCP | "dịch vụ MCP cho Gmail"; off is "tắt", turn on is "bật". |
 | median (Usage, Cost per task) | trung vị | The middle task of a week's finished tasks; never "trung bình" (average). |
@@ -179,6 +183,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | middle half (Usage, Cost per task) | nửa giữa | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | mô hình | |
 | mount (a FUSE file system's, on Linux) | điểm gắn kết | |
+| Move to a computer (the button on a task's record) | Chuyển sang một máy tính | Opens the picker beside Chuyển sang; its confirm button is Chuyển. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Chuyển mà không có phần đó | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Mute / Unmute / End call (a call's controls) | Tắt tiếng / Bật tiếng / Kết thúc cuộc gọi | The buttons a call shows by the message box. |
 | Not now | Để sau | |
@@ -188,6 +193,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | Theo yêu cầu / Khó / Thường / Đơn giản, Độ khó | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Chỉ lần này | Gives the secret to one run. |
 | out of reach | ngoài tầm với | Never "ngoại tuyến" or "mất kết nối". |
+| Override (a merge card's state where your words pass a hold) | Ngoại lệ | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Đã điều chỉnh | |
 | pace (the crew's work, to a budget) | điều chỉnh nhịp làm việc | "điều chỉnh nhịp làm việc theo số tiền bạn chọn". |
 | pair / paired (a device) | ghép nối / đã ghép nối | "thiết bị đã ghép nối", "không cần ghép nối lại". |
@@ -275,6 +281,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | standing direction | chỉ dẫn cố định | As the card's "Có, và đặt làm chỉ dẫn cố định". |
 | standing reply (your words kept on a task, which pass its holds) | phản hồi cố định | |
 | start | bắt đầu / khởi chạy | "Đã khởi chạy", "Bắt đầu dự án mới". |
+| Start now (a task's or a card's button) | Bắt đầu ngay | As the batches panel and the Now panel's board say it; the card says "Khởi chạy ngay". |
 | starter | gợi ý mở đầu | A sentence start the person finishes. |
 | Startup disk | Ổ đĩa khởi động | The system volume, not a user-chosen disk name. |
 | Steer (button) | Điều hướng | |
@@ -304,6 +311,7 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | This phone, This iPad (the phone's Settings side) | Điện thoại này; iPad này | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's) | chuỗi trao đổi | "chuỗi trao đổi của thẻ". |
 | ticket (an outside work item) | phiếu | |
+| time zone | múi giờ | As Settings → Automation names it. |
 | token (a custom API's sign-in token) | mã thông báo | "Lệnh lấy mã thông báo"; billable model tokens stay "token". |
 | token (a Discord bot's) | token | Kept as token, since the person copies it with Discord's Reset Token button. |
 | token, OAuth, credential (never said) | đăng nhập, khóa | "token" appears only for billable model tokens, as English "tokens" does. |
@@ -331,5 +339,6 @@ Vietnamese does not inflect nouns for plural, so every plural message gives only
 | worktree (never said) | bản sao làm việc | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | sự đồng ý | "đồng ý" for the verb; "Kết thúc mọi sự đồng ý" for End every yes. |
+| Your asks (the task board view of your messages that started work) | Yêu cầu của bạn | |
 | your plan's allowance | hạn mức gói của bạn | Avoids "hạn ngạch" (quota) and "giới hạn tốc độ" (rate limit). |
 | your project | dự án của bạn | |

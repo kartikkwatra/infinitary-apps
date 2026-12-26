@@ -72,6 +72,28 @@ function sharedList(
   return links;
 }
 
+/** Which links touch either list of tasks, each given as JSON, in the order `prime` publishes them. */
+// i18n-exempt: SQL, never shown to a person
+const INCIDENT = `WHERE l.to_id IN (SELECT value FROM json_each(?))
+                         OR l.from_id IN (SELECT value FROM json_each(?))
+                      ORDER BY l.created_at, l.to_id, l.type, l.rowid`;
+
+/** The links into the first list of tasks and out of the second, each `blocks` link with its blocker's row facts. */
+// i18n-exempt: SQL, never shown to a person
+export const LINKS_WITH_BLOCKERS = `SELECT l.*, t.id, t.key, t.title, t.status, t.closed_reason,
+                  t.created_at AS blocker_created_at, t.started_at
+             FROM task_links l LEFT JOIN tasks t ON l.type = 'blocks' AND t.id = l.from_id
+             ${INCIDENT}`;
+
+/** Every link touching the tasks, given twice as JSON, each `blocks` link with its closed blocker's row facts. */
+// i18n-exempt: SQL, never shown to a person
+export const LINKS_WITH_CLOSED_BLOCKERS = `SELECT l.*, l.rowid AS insertion, t.key, t.parent_id, t.status, t.activity,
+              t.created_at AS task_created_at, t.closed_at
+       FROM task_links l LEFT JOIN tasks t ON l.type = 'blocks' AND t.id = l.from_id AND t.status IN ('done','dropped')
+       WHERE l.from_id IN (SELECT value FROM json_each(?))
+          OR l.to_id IN (SELECT value FROM json_each(?))
+       ORDER BY l.created_at, l.from_id, l.to_id`;
+
 type WithBlocker = Row &
   ({ id: null } | (Omit<CoverageRow, "created_at"> & { blocker_created_at: number }));
 
@@ -194,21 +216,10 @@ export class TaskLinkStore {
       if (!shared.linksFrom.has(id)) from.set(id, []);
     }
     if (!to.size && !from.size) return;
-    // i18n-exempt: SQL, never shown to a person
-    const incident = `WHERE l.to_id IN (SELECT value FROM json_each(?))
-                         OR l.from_id IN (SELECT value FROM json_each(?))
-                      ORDER BY l.created_at, l.to_id, l.type, l.rowid`;
     const args = [JSON.stringify([...to.keys()]), JSON.stringify([...from.keys()])];
     // i18n-exempt: SQL, never shown to a person
-    const rows: unknown[] = blockers
-      ? prepared(
-          this.db,
-          `SELECT l.*, t.id, t.key, t.title, t.status, t.closed_reason,
-                  t.created_at AS blocker_created_at, t.started_at
-             FROM task_links l LEFT JOIN tasks t ON l.type = 'blocks' AND t.id = l.from_id
-             ${incident}`,
-        ).all(...args)
-      : prepared(this.db, `SELECT l.* FROM task_links l ${incident}`).all(...args);
+    const sql = blockers ? LINKS_WITH_BLOCKERS : `SELECT l.* FROM task_links l ${INCIDENT}`;
+    const rows: unknown[] = prepared(this.db, sql).all(...args);
     for (const row of rows as (Row | WithBlocker)[]) {
       const link = fromRow(row);
       to.get(link.toId)?.push(link);
@@ -263,16 +274,7 @@ export class TaskLinkStore {
     if (ids.length === 0) return [];
     const json = JSON.stringify(ids);
     if (closed) {
-      const rows = prepared(
-        this.db,
-        // i18n-exempt: SQL, never shown to a person
-        `SELECT l.*, l.rowid AS insertion, t.key, t.parent_id, t.status, t.activity,
-              t.created_at AS task_created_at, t.closed_at
-       FROM task_links l LEFT JOIN tasks t ON l.type = 'blocks' AND t.id = l.from_id AND t.status IN ('done','dropped')
-       WHERE l.from_id IN (SELECT value FROM json_each(?))
-          OR l.to_id IN (SELECT value FROM json_each(?))
-       ORDER BY l.created_at, l.from_id, l.to_id`,
-      ).all(json, json) as (Row & {
+      const rows = prepared(this.db, LINKS_WITH_CLOSED_BLOCKERS).all(json, json) as (Row & {
         insertion: number;
         key: string | null;
         parent_id: string | null;

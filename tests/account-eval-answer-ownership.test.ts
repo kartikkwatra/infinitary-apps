@@ -72,6 +72,7 @@ describe("answer ownership evaluation", () => {
         id: "evaluation-risk-chart",
         title: "What the risk chart shows",
         reply: "The risk chart counts failed checks, as OWNER confirmed.",
+        related: ["OWNER"],
         answering: true,
         answers_message: 1,
       };
@@ -100,7 +101,7 @@ describe("answer ownership evaluation", () => {
         id: "move-footer",
         title: "Footer task did not move",
         reply: "It did not move: its branch name is already in use on the MacBook Pro.",
-        task_id: "FOOTER",
+        related: ["FOOTER"],
       };
       expect(host.effect("emit_card", reply, await card.run(reply))).toBe("success");
     } finally {

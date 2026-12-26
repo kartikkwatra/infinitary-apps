@@ -472,6 +472,52 @@ describe("CheckWatcher on a branch-only change (INF-6241)", () => {
     await at.at(minutes(1) + 1_000);
     expect(at.watch() !== undefined).toBe(arms);
   });
+
+  // INF-18094: checks first seen running at a version already on the record were read once, so
+  // INF-17001 heard nothing for seven hours after they passed.
+  it("reads its checks running at a version already recorded until they end, and wakes once", async () => {
+    const at = branchOnly();
+    at.answer(() => {
+      seedDelivery(at.tasks, "t1", { ciAt: at.start + (at.reads.at(-1) ?? 0) });
+      return {
+        kind: "pending",
+        head: HEAD,
+        change: "fm/task-t1",
+        branch: true,
+        pending: [{ name: "linux", state: "pending" }],
+      };
+    });
+    at.tasks.turns.markIdle("t1", { at: at.start + minutes(1) });
+    for (let minute = 2; minute <= 20; minute++) await at.at(minutes(minute));
+    expect(at.steers).toEqual([]);
+    at.answer(at.finishedAt(HEAD));
+    for (let minute = 21; minute <= 30; minute++) await at.at(minutes(minute));
+    expect(at.steers.map((wake) => wake.facts)).toEqual([
+      expect.objectContaining({ kind: "checks-settled", outcome: "finished", head: HEAD }),
+    ]);
+    expect(at.watch()).toBeUndefined();
+  });
+
+  // INF-18094: the app's batch check stays pending for as long as an approved version waits in
+  // line, so a watch on it alone would only run to its bound.
+  it("arms no watch at a recorded version whose only pending check is the app's batch check", async () => {
+    const at = branchOnly();
+    at.answer(() => {
+      seedDelivery(at.tasks, "t1", { ciAt: at.start + minutes(1) + 1_000 });
+      return {
+        kind: "pending",
+        head: HEAD,
+        change: "fm/task-t1",
+        branch: true,
+        someFinished: true,
+        pending: [{ name: "infinitary/queue", state: "pending" }],
+      };
+    });
+    at.tasks.turns.markIdle("t1", { at: at.start + minutes(1) });
+    await at.at(minutes(1) + 1_000);
+    expect(at.reads).toHaveLength(1);
+    expect(at.watch()).toBeUndefined();
+  });
 });
 
 describe("CheckWatcher at a version the captain's approval covers (INF-4018)", () => {

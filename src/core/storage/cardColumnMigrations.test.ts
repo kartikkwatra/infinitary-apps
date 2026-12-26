@@ -7,6 +7,7 @@ import {
   columnNames,
   REVERSE_AFTER_MERGE,
   REVERSE_ANSWERED_BY,
+  REVERSE_APP_NOTE,
   REVERSE_CARD_FILES,
   REVERSE_CARD_LIVE_READS,
   REVERSE_CARD_ROW_ENDINGS,
@@ -29,6 +30,7 @@ import type { AppDatabase } from "./db";
 import {
   CARD_AFTER_MERGE_MIGRATION_VERSION,
   CARD_ANSWERER_MIGRATION_VERSION,
+  CARD_APP_NOTE_MIGRATION_VERSION,
   CARD_FILES_MIGRATION_VERSION,
   CARD_LIVE_READS_MIGRATION_VERSION,
   CARD_ROW_ENDINGS_MIGRATION_VERSION,
@@ -533,6 +535,25 @@ const CARD_COLUMNS: CardColumnCase[] = [
     },
     reverse: REVERSE_CARD_ROW_ENDINGS,
     rows: 1,
+  },
+  // #656: the startup note and the first crewmate's note keep their mark
+  // across a restart; every older card reads unmarked and notifies as before.
+  {
+    it: "#656 upgrades existing cards with no mark, keeps an app note's across reopen and reverses without losing it",
+    from: CARD_APP_NOTE_MIGRATION_VERSION - 1,
+    added: "app_note",
+    card: OLDER_FIRSTMATE_CARD,
+    id: "legacy",
+    legacy: (old) => expect(old).not.toHaveProperty("appNote"),
+    write: (old, store) =>
+      store.upsert({ ...old, title: "What's new in stable 9.9.9", appNote: true }),
+    readBack: (store, old) => {
+      expect(store.get(old.id)?.appNote).toBe(true);
+      store.upsert(old);
+      expect(store.get(old.id)).not.toHaveProperty("appNote");
+    },
+    reverse: REVERSE_APP_NOTE,
+    rows: "older card",
   },
 ];
 

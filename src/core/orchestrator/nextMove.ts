@@ -85,6 +85,19 @@ type Standing = {
  */
 type LastPart = { record: TaskRecord; parent: TaskRecord; since: number; closed: ClosedParts };
 
+/** A part the check asks about: the card that asks the captain, and the pass's step for it. */
+type Asked = { card: string; act: () => void };
+
+/** How many parts the start's sweep reads on one turn of the main thread. */
+const WAITING_PAGE = 100;
+
+/** Live work only a start moves: open on request, or started and back in the backlog. */
+function waitsForStart(record: TaskRecord): boolean {
+  return record.status === "open"
+    ? record.startPolicy === "on-request"
+    : record.status === "active" && record.backlogSince != null;
+}
+
 export class NextMove {
   /**
    * `settleMs` is how long a part stands before the first mate hears: the
@@ -101,37 +114,78 @@ export class NextMove {
 
   /** One pass over every live part that waits for a start; runs inside the ladder's projection. */
   reconcile(now: number): void {
-    const tasks = this.host.tasks;
     const pass = ownerPass();
-    const standing = new Set<string>();
-    const last = new Set<string>();
-    const candidates = [
-      ...tasks.listOpen().filter((record) => record.startPolicy === "on-request"),
-      ...tasks.listActive().filter((record) => record.backlogSince != null),
-    ];
-    for (const record of candidates) {
-      const found = this.standing(record, pass, now);
-      if (found) {
-        standing.add(record.id);
-        this.act(found, now);
-        continue;
-      }
-      const left = this.lastPart(record, pass, now);
-      if (!left) continue;
-      last.add(record.id);
-      this.tellLastPart(left, now);
+    const asked = new Set<string>();
+    for (const record of this.waiting()) {
+      const found = this.read(record, pass, now);
+      if (!found) continue;
+      asked.add(found.card);
+      found.act();
     }
-    for (const card of [...this.host.openCards()]) {
-      if (!card.taskId) continue;
-      const still =
-        card.id === nextMoveCardId(card.taskId)
-          ? standing
-          : card.id === lastPartCardId(card.taskId)
-            ? last
-            : undefined;
-      if (!still || still.has(card.taskId) || this.host.answerOwed(card.id)) continue;
-      this.host.withdrawCard(card.id, "moved");
+    this.withdrawMoved(asked);
+  }
+
+  /**
+   * The same pass for the start's sweep, a page of parts on each turn of the
+   * main thread (`IdleLadder.reconcileIdleInTurns`). Work moves between two
+   * turns, so each page reads its parts as they stand then, and the last turn
+   * reads again the parts whose card is up before it takes a card down.
+   */
+  async reconcileInTurns(now: () => number, nextTurn: () => Promise<void>): Promise<void> {
+    const tasks = this.host.tasks;
+    const parts = this.waiting().map((record) => record.id);
+    for (let from = 0; from < parts.length; from += WAITING_PAGE) {
+      await nextTurn();
+      const page = parts.slice(from, from + WAITING_PAGE);
+      const at = now();
+      tasks.readProjection(() => {
+        tasks.readAhead(page);
+        const pass = ownerPass();
+        for (const id of page) this.readNow(id, pass, at)?.act();
+      });
     }
+    await nextTurn();
+    const at = now();
+    tasks.readProjection(() => {
+      const pass = ownerPass();
+      const asked = this.ownCards().flatMap(({ taskId }) => this.readNow(taskId, pass, at) ?? []);
+      this.withdrawMoved(new Set(asked.map((found) => found.card)));
+    });
+  }
+
+  /** The live parts that wait for a start: open on request, or started and back in the backlog. */
+  private waiting(): TaskRecord[] {
+    const { tasks } = this.host;
+    return [...tasks.listOpen(), ...tasks.listActive()].filter(waitsForStart);
+  }
+
+  private readNow(id: string, pass: OwnerPass, now: number): Asked | undefined {
+    const record = this.host.tasks.get(id);
+    return record && waitsForStart(record) ? this.read(record, pass, now) : undefined;
+  }
+
+  /** Whether the part stands still, or is the last one the captain stopped, and what then follows. */
+  private read(record: TaskRecord, pass: OwnerPass, now: number): Asked | undefined {
+    const standing = this.standing(record, pass, now);
+    if (standing) return { card: nextMoveCardId(record.id), act: () => this.act(standing, now) };
+    const last = this.lastPart(record, pass, now);
+    if (last) return { card: lastPartCardId(record.id), act: () => this.tellLastPart(last, now) };
+    return undefined;
+  }
+
+  /** This check's own cards on the captain's stack, each with its part. */
+  private ownCards(): { id: string; taskId: string }[] {
+    return [...this.host.openCards()].flatMap(({ id, taskId }) =>
+      taskId && (id === nextMoveCardId(taskId) || id === lastPartCardId(taskId))
+        ? [{ id, taskId }]
+        : [],
+    );
+  }
+
+  /** Takes down each of its cards that this pass no longer asks (`asked`), as its part moved. */
+  private withdrawMoved(asked: ReadonlySet<string>): void {
+    for (const { id } of this.ownCards())
+      if (!asked.has(id) && !this.host.answerOwed(id)) this.host.withdrawCard(id, "moved");
   }
 
   /** The part's standing state, or nothing when it moves, the captain holds it or it is not begun. */

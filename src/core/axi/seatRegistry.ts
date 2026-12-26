@@ -209,7 +209,7 @@ export const SEAT_COMMANDS = [
     state: "app_state",
     change: "app_change",
     personalize: "personalize",
-    "install-plugin": "install_plugin",
+    "install-plugin": { tool: "install_plugin", shows: ["from"] },
     locate: "locate_project",
     schedule: "schedule_prompt",
     "cancel-schedule": "cancel_schedule",

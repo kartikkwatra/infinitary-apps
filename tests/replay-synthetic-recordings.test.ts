@@ -105,7 +105,9 @@ function recording(sessionDir: string[], lines: Line[], tables: Record<string, u
   return recordings([{ dir: sessionDir, lines }], tables);
 }
 
-describe("recorded task card retirements", () => {
+// Five times the slowest case's fastest run on the Linux check machine
+// (1.9 s), rounded up (docs/test-cohorts.md, "Budgets").
+describe("recorded task card retirements", { timeout: 10_000 }, () => {
   const TASK = "c0ffee99";
   const CARD = "card-fm-1-c0ffee";
   const TITLE = "The task is settled";

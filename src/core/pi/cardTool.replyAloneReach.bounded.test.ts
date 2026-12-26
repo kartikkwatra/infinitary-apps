@@ -9,27 +9,34 @@ import { piToolOf } from "./toolSpec";
 
 /**
  * The rule, from INF-16935 (filed from INF-16754's report) for reads, sql and files, from
- * INF-16945 for actions, from INF-17076 for required_actions and validation_request, and from
- * INF-17102 for holds_place, width and asks_again: a first mate emit_card with no body that names
- * reads, sql, files, actions, required_actions, validation_request, holds_place, width or
- * asks_again is refused in words naming them and writes nothing, instead of writing only the
- * thread line and dropping them with no word. One that names none still writes its line as before.
+ * INF-16945 for actions, from INF-17076 for required_actions and validation_request, from
+ * INF-17102 for holds_place, width and asks_again, and from INF-17128 for the rest: a first mate
+ * emit_card with no body that names reads, sql, files, actions, required_actions,
+ * validation_request, holds_place, width, asks_again or review_task_id is refused in words naming
+ * them and writes nothing, instead of writing only the thread line and dropping them with no word.
+ * One that names none writes its line, and hands the host the task_id, related and answering it
+ * names, which the host carries out, refuses or says did nothing (`firstmateLine.bounded.test.ts`).
  *
- * A bounded check: each of reads, sql, files, actions and required_actions left out, given as an
- * empty list or naming entries, and validation_request left out or given (486 combinations), with
- * holds_place, width and asks_again left out; then holds_place left out, false or true, width left
- * out, wide or full, and asks_again left out or given (17 combinations past all three left out),
- * with each of the six earlier fields left out or naming entries (64 combinations). Each is sent
+ * A bounded check of four sets. Each of reads, sql, files, actions and required_actions left out,
+ * given as an empty list or naming entries, and validation_request left out or given (486
+ * combinations), with every later field left out. Then holds_place left out, false or true, width
+ * left out, wide or full, and asks_again left out or given (17 combinations past all three left
+ * out), with each of the six earlier fields left out or naming entries (64). Then review_task_id
+ * given, with each of those nine fields left out or named (512). Then task_id left out, blank or
+ * given, related left out, empty or naming tasks, and answering left out, false or true (26
+ * combinations past all three left out), with review_task_id left out or given. Each is sent
  * on every reply alone shape - answers_message or not, and no mark, signs_off, settles or
  * puts_off - through each door a first mate calls emit_card by: the shared argument check Claude,
  * Antigravity and commands run, Pi's own, and a command line. A command line's repeated list flag
- * cannot give an empty list, so there an empty reads, sql or files is left out; actions and
- * required_actions are one JSON flag each, which gives an empty list as `[]`.
+ * cannot give an empty list, so there an empty reads, sql, files or related is left out; actions
+ * and required_actions are one JSON flag each, which gives an empty list as `[]`.
  */
 
 type Reach = "absent" | "empty" | "named";
 type HoldsPlace = "absent" | "false" | "true";
 type Width = "absent" | "wide" | "full";
+type TaskId = "absent" | "blank" | "named";
+type Answering = "absent" | "false" | "true";
 type Mark = "none" | "signs_off" | "settles" | "puts_off";
 type Case = {
   reads: Reach;
@@ -41,6 +48,10 @@ type Case = {
   holdsPlace: HoldsPlace;
   width: Width;
   asksAgain: boolean;
+  reviewTaskId: boolean;
+  taskId: TaskId;
+  related: Reach;
+  answering: Answering;
   answersMessage: boolean;
   mark: Mark;
 };
@@ -85,14 +96,25 @@ const VALIDATION_REQUEST = {
 };
 /** A deliberate re-ask of the first mate's decision, as INF-6523 part 4's refusal asks for one. */
 const ASKS_AGAIN = { card: "card-fm-crew-proof-1", why: "The builder changed the words since." };
+const REVIEW_TASK_ID = "a1000001";
+const TASK_ID = "a1000002";
+const RELATED = ["INF-1", "INF-2"];
 
 type Earlier = Pick<
   Case,
   "reads" | "sql" | "files" | "actions" | "requiredActions" | "validationRequest"
 >;
 type Later = Pick<Case, "holdsPlace" | "width" | "asksAgain">;
+/** The fields the host reads against the card, with the one refused beside them. */
+type Named = Pick<Case, "reviewTaskId" | "taskId" | "related" | "answering">;
 
 const LEFT_OUT: Later = { holdsPlace: "absent", width: "absent", asksAgain: false };
+const NAMES_NONE: Named = {
+  reviewTaskId: false,
+  taskId: "absent",
+  related: "absent",
+  answering: "absent",
+};
 
 /** Each state of the six earlier fields whose lists take `reach`. */
 function earlierStates(reach: readonly Reach[]): Earlier[] {
@@ -118,17 +140,43 @@ function laterStates(): Later[] {
   return out;
 }
 
-/**
- * Every state of the six earlier fields with the later three left out (486), then every state of
- * the later three (17 besides all left out) with each earlier field left out or naming entries
- * (64), each on all eight reply alone shapes.
- */
+/** Each state of task_id, related and answering but the one that leaves all three out. */
+function namedStates(): Named[] {
+  const out: Named[] = [];
+  for (const taskId of ["absent", "blank", "named"] as const)
+    for (const related of ["absent", "empty", "named"] as const)
+      for (const answering of ["absent", "false", "true"] as const)
+        for (const reviewTaskId of [true, false])
+          if (taskId !== "absent" || related !== "absent" || answering !== "absent")
+            out.push({ reviewTaskId, taskId, related, answering });
+  return out;
+}
+
+/** The four sets the check's own words name, each on all eight reply alone shapes. */
 function cases(): Case[] {
+  const leftOut = {
+    ...LEFT_OUT,
+    ...(earlierStates(["absent"]).find((state) => !state.validationRequest) as Earlier),
+  };
+  const eitherLater = laterStates()
+    .filter((later) => later.holdsPlace !== "false" && later.width !== "full")
+    .concat(LEFT_OUT);
   const fields = [
-    ...earlierStates(["absent", "empty", "named"]).map((earlier) => ({ ...earlier, ...LEFT_OUT })),
-    ...earlierStates(["absent", "named"]).flatMap((earlier) =>
-      laterStates().map((later) => ({ ...earlier, ...later })),
-    ),
+    ...earlierStates(["absent", "empty", "named"]).map((earlier) => ({
+      ...earlier,
+      ...LEFT_OUT,
+      ...NAMES_NONE,
+    })),
+    ...earlierStates(["absent", "named"]).flatMap((earlier) => [
+      ...laterStates().map((later) => ({ ...earlier, ...later, ...NAMES_NONE })),
+      ...eitherLater.map((later) => ({
+        ...earlier,
+        ...later,
+        ...NAMES_NONE,
+        reviewTaskId: true,
+      })),
+    ]),
+    ...namedStates().map((named) => ({ ...leftOut, ...named })),
   ];
   return fields.flatMap((state) =>
     [true, false].flatMap((answersMessage) =>
@@ -152,6 +200,7 @@ function argsOf(c: Case): Record<string, unknown> {
   const files = listOf(c.files, FILES);
   const actions = listOf(c.actions, ACTIONS);
   const requiredActions = listOf(c.requiredActions, REQUIRED_ACTIONS);
+  const related = listOf(c.related, RELATED);
   return {
     id: CARD_ID,
     reply: REPLY,
@@ -164,6 +213,10 @@ function argsOf(c: Case): Record<string, unknown> {
     ...(c.holdsPlace === "absent" ? {} : { holds_place: c.holdsPlace === "true" }),
     ...(c.width === "absent" ? {} : { width: c.width }),
     ...(c.asksAgain ? { asks_again: ASKS_AGAIN } : {}),
+    ...(c.reviewTaskId ? { review_task_id: REVIEW_TASK_ID } : {}),
+    ...(c.taskId === "absent" ? {} : { task_id: c.taskId === "blank" ? " " : TASK_ID }),
+    ...(related ? { related } : {}),
+    ...(c.answering === "absent" ? {} : { answering: c.answering === "true" }),
     ...(c.answersMessage ? { answers_message: ASKED } : {}),
     ...(c.mark === "signs_off" ? { signs_off: true } : {}),
     ...(c.mark === "settles" ? { settles: SETTLED } : {}),
@@ -194,6 +247,11 @@ function lineOf(c: Case): string {
     ...(c.holdsPlace === "false" ? ["--no-holds-place"] : []),
     ...(c.width === "absent" ? [] : ["--width", c.width]),
     ...(c.asksAgain ? ["--asks-again", bashQuote(JSON.stringify(ASKS_AGAIN))] : []),
+    ...(c.reviewTaskId ? ["--review-task-id", REVIEW_TASK_ID] : []),
+    ...(c.taskId === "absent" ? [] : ["--task-id", c.taskId === "blank" ? "' '" : TASK_ID]),
+    ...repeated("--related", c.related, RELATED),
+    ...(c.answering === "true" ? ["--answering"] : []),
+    ...(c.answering === "false" ? ["--no-answering"] : []),
     ...(c.answersMessage ? ["--answers-message", String(ASKED)] : []),
     ...(c.mark === "signs_off" ? ["--signs-off"] : []),
     ...(c.mark === "settles" ? ["--settles", bashQuote(SETTLED)] : []),
@@ -213,6 +271,7 @@ function namedOf(c: Case): string[] {
     ...(c.holdsPlace === "true" ? ["holds_place"] : []),
     ...(c.width === "absent" ? [] : ["width"]),
     ...(c.asksAgain ? ["asks_again"] : []),
+    ...(c.reviewTaskId ? ["review_task_id"] : []),
   ];
 }
 
@@ -276,9 +335,9 @@ async function outcome(
 
 describe("the first mate's emit_card without a body", () => {
   for (const [name, door] of Object.entries(DOORS)) {
-    it(`refuses reads, sql, files, actions, required_actions, validation_request, holds_place, width or asks_again in words and writes its line when it names none, through ${name}`, async () => {
+    it(`refuses reads, sql, files, actions, required_actions, validation_request, holds_place, width, asks_again or review_task_id in words, and writes its line with the task_id, related and answering it names otherwise, through ${name}`, async () => {
       const all = cases();
-      expect(all).toHaveLength(12592);
+      expect(all).toHaveLength((486 + 17 * 64 + 512 + 26 * 2) * 8);
       const host = firstmateEmitCard();
       const call = door(host.tool);
       for (const c of all) {
@@ -302,6 +361,9 @@ describe("the first mate's emit_card without a body", () => {
                 ...(c.mark === "signs_off" ? { signsOff: true } : {}),
                 ...(c.mark === "settles" ? { settles: SETTLED } : {}),
                 ...(c.mark === "puts_off" ? { putsOff: { kind: "date", at: PUT_OFF_AT } } : {}),
+                ...(c.taskId === "named" ? { taskId: TASK_ID } : {}),
+                ...(c.related === "named" ? { relatedTaskIds: RELATED } : {}),
+                ...(c.answering === "true" ? { answering: true } : {}),
               },
             ],
           ]);

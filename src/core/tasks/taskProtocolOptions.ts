@@ -180,6 +180,12 @@ export type TaskProtocolOptions = {
    * (`TaskProtocol.push`, `TaskProtocol.boardRead`).
    */
   sendTurn?: (run: () => void) => () => void;
+  /**
+   * Settles once the rows the start's first board reads are in memory
+   * (`startReadsAhead`): a board built from nothing waits for it, so none of
+   * its parts waits for the disk.
+   */
+  readAhead?: Promise<void>;
   /** How many rows a board from nothing reads or views on one turn (`BOARD_PAGE_ROWS` by default). */
   boardPage?: number;
 };

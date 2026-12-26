@@ -8,6 +8,7 @@ import {
 } from "@shared/workSecrets";
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { hostEnv } from "../hostEnv";
+import { SECRET_BRING_WORDS } from "../secrets/commandWords";
 import { SecretUsesThere } from "./secretUses";
 import type { SessionHostAsks } from "./sessionHostAsks";
 import type { Held } from "./sessionHostHeld";
@@ -20,6 +21,8 @@ const SECRET_ASK_HOW = contractChange("secret-ask-how");
 const SECRET_ASK_STATUS = contractChange("secret-ask-status");
 /** A home that hands a bring's kept keys to its program here (`secret-bring-uses-elsewhere.md`). */
 const SECRET_BRING_USES_ELSEWHERE = contractChange("secret-bring-uses-elsewhere");
+/** A home that takes a key this task's own browser shows (`secret-bring-pages.md`). */
+const SECRET_BRING_PAGES = contractChange("secret-bring-pages");
 /** A home that reads how many files a Secrets run left to be removed (`secret-run-files.md`). */
 const SECRET_RUN_FILES = contractChange("secret-run-files");
 /** A home that meets the earlier keys of a program run in place (`secret-first-run-in-place.md`). */
@@ -39,7 +42,10 @@ export class SessionHostSecrets {
   private readonly secretUses = new Map<string, SecretUsesThere>();
 
   constructor(
-    private readonly options: Pick<SessionHostOptions, "tasks" | "commandFolders" | "homeChanges">,
+    private readonly options: Pick<
+      SessionHostOptions,
+      "tasks" | "commandFolders" | "homeChanges" | "commands"
+    >,
     private readonly host: SecretsHost,
   ) {}
 
@@ -110,6 +116,12 @@ export class SessionHostSecrets {
             )
         : undefined,
       listsChange(this.options.homeChanges?.() ?? null, SECRET_BRING_USES_ELSEWHERE),
+      () =>
+        listsChange(this.options.homeChanges?.() ?? null, SECRET_BRING_PAGES)
+          ? (this.options.commands?.pageKeys?.forTask(held.task) ?? {
+              refused: SECRET_BRING_WORDS.pagesNotHere,
+            })
+          : { refused: SECRET_BRING_WORDS.pagesNotThere },
     );
     return uses;
   }

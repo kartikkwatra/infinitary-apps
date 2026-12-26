@@ -71,6 +71,7 @@
     "other": "فشلت: {count}"
   },
   "taskChecksIncomplete": "القراءة غير مكتملة",
+  "taskChecksMergedOutside": "دُمج خارج التطبيق",
   "taskChecksNeedsDecision": "يحتاج إلى قرار",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -91,8 +92,10 @@
     "many": "محايد: {count}",
     "other": "محايد: {count}"
   },
+  "taskChecksNoPullRequest": "لا يوجد طلب سحب بعد",
   "taskChecksNone": "لا فحوصات",
   "taskChecksNoneReported": "لم يُبلَّغ عن شيء",
+  "taskChecksOtherVersion": "لم تُقرأ لهذه النسخة",
   "taskChecksOutOfDate": "قديم",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -226,6 +229,8 @@
     "many": "{count} شيئًا تركه فرد الطاقم، {size}",
     "other": "{count} شيء تركه فرد الطاقم، {size}"
   },
+  "taskMarkersAdded": "أُضيفت علامات إلى هذه المهمة: {markers}.",
+  "taskMarkersRemoved": "أُزيلت علامات عن هذه المهمة: {markers}.",
   "taskMoveCrashHeld": "توقّف التطبيق فجأة مرتين أثناء دورها، لذا يختار نائب القبطان كيف تستمر.",
   "taskMoveWithFirstmate": "إنها مع نائب القبطان.",
   "taskNextMoveCrewStopped": "أوقفها فرد الطاقم قبل {ago} ونقلها إلى المهام المؤجلة: {why}. تنتظر: {until}، ولا يعود شيء إلى المراجعة حتى تبدأ.",

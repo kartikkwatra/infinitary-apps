@@ -33,11 +33,24 @@ import { CAPTAIN_RECORD as LONG } from "./e2e/captainSizedRecord";
 import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
+import { lineGrowth, measureBatches } from "./helpers/scaleBatches";
 import { measureLogins, measureTracker } from "./helpers/scaleOutside";
 import { measureProjects } from "./helpers/scaleProjects";
 import { growth, liveDebt, scaleMeter } from "./helpers/scaleWork";
 import { scratchDir } from "./helpers/scratchDirs";
 import { seedOutsideCensus } from "./helpers/statementCheck";
+
+const gitProcesses = vi.hoisted(() => ({ started: 0 }));
+vi.mock("@core/workspace/gitProcess", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@core/workspace/gitProcess")>();
+  return {
+    ...real,
+    runGitProcess: (...args: Parameters<typeof real.runGitProcess>) => {
+      gitProcesses.started += 1;
+      return real.runGitProcess(...args);
+    },
+  };
+});
 
 // B1: repeat the same triggers on independently seeded records so the first
 // refill belongs to the trigger that paid for it, never to a warm-up run.
@@ -93,6 +106,20 @@ it("bounds repeated work per shown row as closed history and live work grow inde
     history: {},
     live: {},
   });
+});
+
+// INF-17854's approved part "batch tests at real size": the batch code's work grows no faster
+// than the line waiting behind a held batch, and a crewmate's write starts within one pass.
+it("keeps the batch code's work within the line's growth, with a crewmate's write one pass away", async () => {
+  // Git runs as real processes, whose time limits need real timers.
+  vi.useRealTimers();
+  const shorter = await measureBatches(15, () => gitProcesses.started);
+  const longer = await measureBatches(60, () => gitProcesses.started);
+  console.info("scale batches", JSON.stringify([shorter, longer]));
+  expect({
+    passesAheadOfCrewWrite: [shorter.passesAheadOfCrewWrite, longer.passesAheadOfCrewWrite],
+    growth: lineGrowth(shorter, longer),
+  }).toEqual({ passesAheadOfCrewWrite: [0, 0], growth: {} });
 });
 
 async function sample(large: boolean, closed: number) {

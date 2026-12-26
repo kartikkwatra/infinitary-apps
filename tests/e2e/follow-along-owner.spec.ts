@@ -9,6 +9,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { endCommands, run, runEnv } from "./commandRun";
 import { GITHUB_STUB_KEY, type GitHubStub, seedGitHubSignIn, startGitHubStub } from "./githubStub";
 import { type LaunchedApp, launchApp } from "./launch";
+import { unlessReplaced, untilWelcomed } from "./replacedPage";
 import {
   afterStandIn,
   type ServiceManagerStandIn,
@@ -76,33 +77,12 @@ const alive = (pid: number) => {
   }
 };
 
-/**
- * Waits until the window beside a command is welcomed by it, which takes seconds on a busy runner.
- * The window starts over when its command changes, and a read during that reload loses its page:
- * expect.poll fails at once on a read that throws, so a lost page reads as not welcomed yet.
- */
-async function welcomed(page: Page): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page
-          .evaluate(() =>
-            window.infinitary.devices.list().then(
-              () => true,
-              () => false,
-            ),
-          )
-          .catch(() => false),
-      { timeout: 60_000 },
-    )
-    .toBe(true);
-}
-
 /** What the window's role is now, or null while it starts over. */
 function roleOf(page: Page): Promise<string | null> {
-  return page
-    .evaluate(() => window.infinitary.devices.thisMac().then((mac) => mac.role))
-    .catch(() => null);
+  return unlessReplaced(
+    page.evaluate(() => window.infinitary.devices.thisMac().then((mac) => mac.role)),
+    null,
+  );
 }
 
 test("a window follows along beside the command its agent started, and never stops one started by hand", async () => {
@@ -149,7 +129,7 @@ test("a window follows along beside the command its agent started, and never sto
           INFINITARY_DEVICE_NAME: "Mac mini",
         },
       });
-      await welcomed(air.page);
+      await untilWelcomed(air.page);
       // Beside a command it did not start, the window keeps no starter: it neither follows nor joins.
       expect(await air.page.evaluate(() => window.infinitary.devices.followAdded())).toEqual({
         followed: false,
@@ -182,7 +162,7 @@ test("a window follows along beside the command its agent started, and never sto
         },
       });
       const { page } = air;
-      await welcomed(page);
+      await untilWelcomed(page);
       const owned = commandPid(userDataDir);
       expect(standIn.runs(LABEL)).toEqual([owned]);
       // The command the window started ends cleanly, as Stop ends it, so its agent starts no other.
@@ -192,7 +172,7 @@ test("a window follows along beside the command its agent started, and never sto
       await byHand.started();
       const replaced = commandPid(userDataDir);
       expect(replaced).toBe(byHand.child.pid);
-      await welcomed(page);
+      await untilWelcomed(page);
       await addedByAddress(join(userDataDir, "work"));
       // The window still holds its starter, but this run is not the one it owns: it neither
       // follows along nor offers a join, either of which would stop the run started by hand.
@@ -224,7 +204,7 @@ test("a window follows along beside the command its agent started, and never sto
         ...namedWork(userDataDir),
       };
       air = await launchApp({ userDataDir, homeDir, env });
-      await welcomed(air.page);
+      await untilWelcomed(air.page);
       const owned = commandPid(userDataDir);
       expect(standIn.runs(LABEL)).toEqual([owned]);
       // The window quits alone; its command keeps running.
@@ -272,7 +252,7 @@ test("a window follows along beside the command its agent started, and never sto
         },
       });
       const { page } = air;
-      await welcomed(page);
+      await untilWelcomed(page);
       const first = commandPid(userDataDir);
       expect(standIn.runs(LABEL)).toEqual([first]);
       // The window names this run when it follows along; just before the job's stop takes effect,

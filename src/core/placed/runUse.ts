@@ -1,5 +1,6 @@
+import type { GroupOwners } from "./groupOwners";
 import { addReading, round } from "./loadOrder";
-import type { Held } from "./loadRunCalls";
+import { type Held, shownTheTasks } from "./loadRunCalls";
 import { memoryOf, type ProcessReading } from "./processResources";
 import { nextQuietStretch, type QuietStretch } from "./quietStretch";
 import { type FindServers, RunPrograms } from "./runPrograms";
@@ -32,14 +33,17 @@ export class RunUse {
   private lastCpu: { at: number; ms: Map<string, number> } | undefined;
   private readonly programs: RunPrograms;
 
-  constructor(servers?: FindServers) {
+  constructor(
+    servers?: FindServers,
+    private readonly owners?: GroupOwners,
+  ) {
     this.programs = new RunPrograms(servers);
   }
 
   /** Reads one table, or null when the sample came with none, which leaves no memory figure. */
   read(
     processes: ProcessReading[] | null,
-    held: readonly Held[],
+    every: readonly Held[],
     at: number,
     skip: { exited: ReadonlyMap<string, number>; uncollected: ReadonlySet<string> },
   ): void {
@@ -47,6 +51,7 @@ export class RunUse {
     this.left = 0;
     this.measured = processes !== null;
     if (!processes) return;
+    const held = every.filter((run) => shownTheTasks(run, this.owners));
     // Resident memory is a reading of this table alone; processor use needs a window.
     const programs = this.programs.read(processes, held, at);
     const counted = new Map<string, ProcessReading[]>();

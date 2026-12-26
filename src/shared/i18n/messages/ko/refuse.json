@@ -41,6 +41,7 @@
   "refuseShowABrowserPageYouControlFirst": "먼저 제어 중인 브라우저 페이지를 표시하세요",
   "refuseShowABrowserWithControlAvailableFirst": "제어할 수 있는 브라우저를 먼저 표시하세요",
   "refuseShowACardBesideABrowserPageFirst": "먼저 브라우저 페이지 옆에 카드를 표시하세요",
+  "refuseShowACardWithAModelMenu": "먼저 계획 카드의 비평이나 병합 카드의 신중히 검토를 표시하세요",
   "refuseShowAStartedTaskThatCanMove": "다른 컴퓨터로 옮길 수 있는 시작된 작업을 먼저 표시하세요",
   "refuseShowAStartedTaskThatCanSwitchModel": "모델을 전환할 수 있는 시작된 작업의 정보를 먼저 표시하세요",
   "refuseShowAStartedTasksRecordFirst": "시작된 작업의 기록을 먼저 표시하세요",

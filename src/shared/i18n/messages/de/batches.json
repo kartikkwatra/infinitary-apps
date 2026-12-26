@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} schickt seine Änderungen nicht in Bündeln, also wurde nichts getan.",
+  "batchesControlStartCut": "Der Host des Projekts hat zu lange nicht geantwortet, also wurde kein Bündel gestartet. Die Änderungen behalten ihren Platz in der Warteschlange.",
   "batchesControlStartEmpty": "{project} hat keine wartende Änderung, die jetzt in ein Bündel kann, also wurde kein Bündel gestartet.",
+  "batchesControlStartNone": "Keine der wartenden Änderungen konnte in ein Bündel, also wurde kein Bündel gestartet. Die Aufgabe jeder Änderung nennt den Grund.",
   "batchesControlStartOpen": "{project} hat {label} schon offen, also wurde kein neues Bündel gestartet. Das nächste startet, sobald es endet.",
   "batchesControlStartOpenPaused": "{project} hat {label} schon offen, also wurde kein neues Bündel gestartet. Neue Bündel sind pausiert, also wartet das nächste, bis du es startest oder sie fortsetzt.",
   "batchesControlStopEnded": "Dieses Bündel ist in dieser Version nicht mehr offen, also wurde nichts gestoppt. Das Bündel-Panel zeigt es, wie es jetzt ist.",
@@ -192,7 +194,11 @@
   "batchesPanelRerunPassed": "Wiederholung bestanden",
   "batchesPanelResume": "Fortsetzen",
   "batchesPanelReviewFix": "Korrektur prüfen",
+  "batchesPanelStartFailed": "„Jetzt starten“ um {time} hat nicht geklappt. {reason}",
   "batchesPanelStartNow": "Jetzt starten",
+  "batchesPanelStarting": "startet",
+  "batchesPanelStartingHeading": "Ein neues Bündel startet",
+  "batchesPanelStartingLine": "Das nächste Bündel startet, angefordert um {time}.",
   "batchesPanelStateChecking": "Wird seit {time} überprüft",
   "batchesPanelStateCombining": "Die Änderungen werden auf dem neuesten Hauptbranch neu zusammengestellt",
   "batchesPanelStateMergeFailing": {

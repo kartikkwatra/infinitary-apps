@@ -54,6 +54,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | call (a voice call with the first mate) | appel | Masculine; "raccrocher" to end it; the same word as an integration's call, told apart by context. |
 | call (one request an integration action sends) | appel | Masculine; "{place} a arrêté l’appel". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Peut faire tourner votre second ; Fait tourner votre second | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Annuler le déplacement | The record's button while the move waits. |
 | captain | capitaine | The word a ship's crew uses; masculine default form, lowercase mid-sentence ("Bienvenue à bord d’Infinitary, capitaine"). |
 | card | carte | Feminine. |
 | Chat (card button) | Discuter | A verb, as buttons are; pages name it as the button shows. |
@@ -65,10 +66,11 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | collector (an organization's OpenTelemetry collector) | collecteur | Masculine; "OpenTelemetry Collector" stays as written when it names the product. |
 | command search | recherche de commandes | |
 | commit | commit | GitHub's French docs keep "commit"; masculine ("le commit"). |
+| Community (the Settings section) | Communauté | |
 | computer | ordinateur | For every computer, Mac, Linux or Windows alike. |
 | concept / finding | concept / constat | "constat" keeps the card's "Constat {id}". |
 | configuration profile (Mac) | profil de configuration | As the app's Set by your organization rows name it. |
-| connection (to a server) | connexion | The same word as sign-in; the sentence tells them apart. Feminine, so its status agrees: "Prête", "Vérifiée"; "En pause" for paused. |
+| connection (to a server) | connexion | The same word as sign-in; the sentence tells them apart, and a label with no sentence around it says "Authentification" for signing in, beside "Connexion en cours" for connecting. Feminine, so its status agrees: "Prête", "Vérifiée"; "En pause" for paused. |
 | connection file | fichier de connexions | The file in Pi's models.json format that Settings → Intelligence reads custom connections from. |
 | conversation | conversation | Never "session" or "transcription" for a crewmate's notes. |
 | cost limit | plafond de coût | A project's estimated-dollar cap; "plafond" keeps it apart from the plan's allowance. |
@@ -133,6 +135,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | hold (on a task) | retenue | "elle est retenue", "à la fin de sa retenue"; as in "la retient" for a merge. |
 | holds an override passes (named on a task's Activity) | asking first: la demande préalable; the open decisions: les décisions ouvertes; the waits: les attentes; the open parts: les parties ouvertes; the checks: les vérifications; the delivery proof: la preuve de livraison; the saved story: le récit enregistré; the heavy-run line: la file des exécutions lourdes; the cost limit: le plafond de coût; a retired hold: une retenue qui n’existe plus | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooks", as Claude Code's French docs keep it; the setting is « Hooks ». |
+| hours (a computer's, for work the app sends it on its own) | horaires | « les horaires où il prend le travail que l’app lui envoie d’elle-même »; one set of hours is a « plage horaire ». |
 | How to get it (an ask for a secret) | Comment l’obtenir | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | hub | |
 | idle (a count under Working) | au repos | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks. |
@@ -162,6 +165,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | managed settings (Claude Code's) | réglages gérés | The file an administrator places for Claude Code, as "Settings" is "Réglages". |
 | manifest (a runbook's runbook.json) | manifeste | Masculine. |
 | mark (a place marked on a picture or a page) | repère | Masculine: "repère {mark}", "Image avec ses repères". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marqueur | Masculine, plural « marqueurs ». Distinct from étiquette, a project's tag. |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | agrandir | "Agrandir la carte"; a maximized card is "une carte agrandie". |
 | MCP service (one turned on in a Google Cloud project) | service MCP | "le service MCP pour Gmail", which avoids eliding before Agenda; off is "désactivé", turn on is "activer". |
@@ -174,6 +178,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | middle half (Usage, Cost per task) | moitié centrale | The band between the quarter and three-quarter marks of a week's tasks. |
 | model | modèle | |
 | mount (a FUSE file system's, on Linux) | montage | "limite de montages" for FUSE's limit. |
+| Move to a computer (the button on a task's record) | Déplacer vers un ordinateur | Opens the picker beside Déplacer vers; its confirm button is Déplacer. |
 | Move without it (a task's move, when the computer it runs on is out of reach) | Déplacer sans cela | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Pas maintenant | |
 | note (a comment pointed at part of a card) | note | The queued comment, feminine: "Non envoyée", "Envoyer 2 notes". |
@@ -182,6 +187,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | À la demande / Difficile / Normale / Simple, Difficulté | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
 | Only this time (secrets approval button) | Seulement cette fois | Gives the secret to one run. |
 | out of reach | hors de portée | Never "hors ligne" or "déconnecté". |
+| Override (a merge card's state where your words pass a hold) | Dérogation | The formal word for an exception to a rule; "exception" reads as an error. |
 | Overruled (the Wrapped number) | Corrigées | |
 | panel | panneau | |
 | part (of a task) | partie | Feminine: "toutes les parties". |
@@ -258,6 +264,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | standing reply (your words kept on a task, which pass its holds) | réponse permanente | Feminine. |
 | start | démarrer | "Démarrée", "Démarrer un nouveau projet". |
+| Start now (a task's or a card's button) | Démarrer maintenant |  |
 | starter | amorce | A sentence start the person finishes ("appuyez sur une amorce"). |
 | Startup disk | Disque de démarrage | The system volume, not a user-chosen disk name. |
 | Steer (button) | Orienter |  |
@@ -282,6 +289,7 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | this computer | cet ordinateur | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). |
 | This phone, This iPad (the phone's Settings side) | Ce téléphone; Cet iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's) | fil | |
+| time zone | fuseau horaire | As Settings → Automation names it. |
 | token (a custom API's sign-in token) | jeton | "Commande de jeton"; the same word as billable model tokens. |
 | token (a Discord bot's) | jeton | « le jeton du bot », the person copies it with Discord's Reset Token button, which stays English. |
 | token, OAuth, credential (never said) | connexion, clé | "jetons" appears only for billable model tokens, as English "tokens" does. |
@@ -308,5 +316,6 @@ A no-break space sits between a number and its unit or the percent sign ("1,6 Go
 | worktree (never said) | copie de travail | |
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | yes (a person's yes at a computer before another device drives it) | accord | « donner son accord » for the verb; pairs with the Autoriser button; « Retirer tous les accords » for End every yes. |
+| Your asks (the task board view of your messages that started work) | Vos demandes | |
 | your plan's allowance | l’allocation de votre forfait | "Revérifier l’allocation"; "quota" only as a search word. |
 | your project | votre projet | |

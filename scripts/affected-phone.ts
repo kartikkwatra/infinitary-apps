@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { PHONE_MESSAGES_PATH } from "./generate-messages.ts";
 import { HOST_MODULES, hostCodeReach } from "./phone-card-modules.ts";
 import { PACKAGE_TEST_FIXTURES, PART_OWNERS, phoneFileOwners } from "./phone-part-owners.ts";
+import { commentOnly } from "./source-comments.ts";
 import { before, changedMessages, changedSides, diffHunks, hostCalls, hostLines, quietLine } from "./words-diff.ts";
 import {
   dealPhonePasses, devicePartNames, PHONE_DEVICES, PHONE_JOURNEY, PHONE_PART_TIMES, PHONE_PARTS, type PhoneDealtJob, type PhoneDevice,
@@ -1475,6 +1476,17 @@ function main(): void {
         console.error(`Phone version ${sinceCommit} could not be read; comparing the whole change with ${base.base}.`);
       }
     }
+    // INF-17036: a Swift or Kotlin file whose whole change since the merge point touches only comments builds the same
+    // app and tests, so it is no phone input; an unreadable side keeps it.
+    let quiet: string[] = [];
+    if (paths) {
+      try {
+        const point = git(["merge-base", base.base, values.head]).trim();
+        const show = (commit: string, path: string) => { try { return git(["show", `${commit}:${path}`]); } catch { return undefined; } };
+        quiet = paths.filter((path) => commentOnly(path, show(point, path), show(values.head, path)));
+        paths = paths.filter((path) => !quiet.includes(path));
+      } catch { /* With no merge point read, every changed file counts. */ }
+    }
     // The test files the comparison counts, so a narrowed comparison reads no other test file's edits.
     const macTests = PHONE_PARTS.flatMap((part) => "mac" in part && part.mac ? [suiteFile(part)!] : []);
     const testSpec = since ? since.files.filter((path) => path.startsWith(UI_TESTS) || hostedTest(path)) : [UI_TESTS, APP_TESTS, ...macTests];
@@ -1540,9 +1552,9 @@ function main(): void {
           : placeParts(reach, partTimes(values.times ? readFile(values.times) : undefined), { virtualMac });
       }
     }
-    return { paths, since, decision, placement, alone, packageTests };
+    return { paths, quiet, since, decision, placement, alone, packageTests };
   };
-  const { paths, since, decision, placement, alone, packageTests } = choose(values.since);
+  const { paths, quiet, since, decision, placement, alone, packageTests } = choose(values.since);
   // Fix 2 of the phone queue review (the captain's "a request after a failed one keeps the parts that passed, when
   // edits since reach none of them"): an affected request after the branch's newest request failed leaves out each pass
   // that request passed or kept whose part the change's own edits since its version reach none of. A record or
@@ -1597,7 +1609,7 @@ function main(): void {
   // A request that stops at its first failed pass stops its other jobs too.
   console.log(`stop_early=${requestStopsEarly(selection)}`);
   console.log(`small=${smallPhoneCheck(jobs)}`);
-  if (values.placement) writeFileSync(values.placement, `${JSON.stringify({ run, base: base.base, ...(base.ignored ? { ignoredBase: base.ignored } : {}), ...(onBatch.batch ? { batch: onBatch.batch } : {}), ...(since ? { since: since.commit, ...(since.batch ? { sinceBatch: since.batch } : {}), ownEdits: since.files } : {}), ...(failed ? { failed: { commit: failed.commit, reachedSince: failed.reached, kept: failed.kept.map(phonePassName) } } : {}), inputs: decision.reasons, ...(packageOnly ? { packageTests } : {}), parts: placement, coverage: kept, iphoneOnly, screens, repeats }, null, 2)}\n`);
+  if (values.placement) writeFileSync(values.placement, `${JSON.stringify({ run, base: base.base, ...(base.ignored ? { ignoredBase: base.ignored } : {}), ...(onBatch.batch ? { batch: onBatch.batch } : {}), ...(since ? { since: since.commit, ...(since.batch ? { sinceBatch: since.batch } : {}), ownEdits: since.files } : {}), ...(failed ? { failed: { commit: failed.commit, reachedSince: failed.reached, kept: failed.kept.map(phonePassName) } } : {}), inputs: decision.reasons, ...(quiet.length ? { commentOnly: quiet } : {}), ...(packageOnly ? { packageTests } : {}), parts: placement, coverage: kept, iphoneOnly, screens, repeats }, null, 2)}\n`);
   const row = (each: Placement) =>
     `- ${each.kept ? "Runs" : "Left"}: ${each.part}, distance ${each.distance}, ${each.minutes === undefined ? "no time" : `${each.minutes.toFixed(1)} minutes`}: ${each.reason}; ${each.why}`;
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
@@ -1606,7 +1618,8 @@ function main(): void {
       ...(onBatch.batch ? [`This branch is built on the batch version ${onBatch.batch}, so the change is read from it; each of the batch's other changes ran its own phone check.`, ""] : []),
       ...(since ? [`Only the change's own edits since its last pass at ${since.commit}${since.batch ? `, read from the batch version ${since.batch} it was built on,` : ""} count; the earlier pass stays the proof for every other part. Edited since: ${since.files.join(", ") || "nothing"}.`, ""] : []),
       ...(failed ? [`The branch's newest request failed at ${failed.commit}. The change's own edits since then reach ${failed.reached.join(", ") || "no part"}; its passes of the other parts stay their proof and run again only when their part is reached. Kept: ${failed.kept.map(phonePassName).join(", ") || "none"}.`, ""] : []),
-      ...(decision.run ? decision.reasons.map((reason) => `- ${reason}`) : ["No phone input the gate uses changed beyond the contract version number."]),
+      ...(quiet.length ? [`These files change only comments, so they reach no part: ${quiet.join(", ")}.`, ""] : []),
+      ...(decision.run ? decision.reasons.map((reason) => `- ${reason}`) : ["No phone input the gate uses changed beyond the contract version number and comments."]),
       ...(packageOnly ? ["", `The change's phone inputs are package test fixtures and generated files that reach no part, so one job runs ${packageTests.join(", ")} alone on a phone Mac, with no app build or simulator.`] : []),
       "", `Ordinary coverage: ${kept.join(" ") || "none"}; complete live selection: ${repeats.full}.`,
       `On the iPhone only: ${iphoneOnly.join(" ") || "none"}.`,

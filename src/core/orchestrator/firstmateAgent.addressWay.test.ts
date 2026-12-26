@@ -25,6 +25,8 @@ describe("FirstmateAgent: the way to add a computer", () => {
       // Each value the general area reads, as the app answers it with nothing set up yet.
       const nothingYet: Record<string, unknown> = {
         "inf:devices:list": [],
+        // This computer with no hours of its own and no other computer, as the app answers it.
+        "inf:devices:hours": { devices: [] },
         "inf:voice:status": { modelReady: false },
         "inf:release-notes:list": { notes: [] },
         "inf:knowledge:directions": { state: "ready", rows: [] },

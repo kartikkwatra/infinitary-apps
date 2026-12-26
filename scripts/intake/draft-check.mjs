@@ -54,6 +54,14 @@ function extractBlockquoteAfter(sectionText, marker) {
  * docs/outside-intake.md so the page remains their single home.
  */
 export function readMethodTemplates(pagePath = DEFAULT_PAGE_PATH) {
+  // The posting job asks once for each item it reads, and the page does not change under a process.
+  if (pagePath === DEFAULT_PAGE_PATH) return (defaultTemplates ??= templatesFrom(pagePath));
+  return templatesFrom(pagePath);
+}
+
+let defaultTemplates;
+
+function templatesFrom(pagePath) {
   const markdown = readFileSync(pagePath, "utf8");
   const sectionIdx = markdown.indexOf("### The thank-you send task");
   if (sectionIdx < 0) throw new Error("docs/outside-intake.md has no '### The thank-you send task' section");

@@ -46,7 +46,6 @@ Khi một lệnh xin thêm bộ nhớ vượt giới hạn đó, Windows từ ch
 ## Trên iPhone và iPad {#on-iphone-and-ipad}
 
 Tải Infinitary cho iPhone và iPad trên [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-Để dùng thử sớm các phiên bản mới, [gửi thư đến help@getinfinitary.com để tham gia TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 Xem [iPhone và iPad](/vi/iphone-and-ipad/) để biết cách tham gia máy tính của bạn.
 
 ## Những gì bạn cần {#what-you-need}

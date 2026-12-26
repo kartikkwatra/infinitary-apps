@@ -171,6 +171,21 @@ export class ComputerResourceFeed {
   }
 
   /**
+   * One reading of each named computer that neither asks for nor extends any
+   * demand, its load line's answer included: what a computer at rest keeps for
+   * the home, such as a program it stopped, comes in no other way.
+   */
+  async readAtRest(computerIds: readonly (string | null)[]): Promise<ComputerResourcesView> {
+    await Promise.all(
+      computerIds.flatMap((computerId) => [
+        this.options.resources.refresh(computerId),
+        this.options.refreshLoad?.(computerId),
+      ]),
+    );
+    return this.snapshot();
+  }
+
+  /**
    * Runs just before this feed asks for new readings, so whatever a listener
    * notes there happened before every sample those readings carry.
    */

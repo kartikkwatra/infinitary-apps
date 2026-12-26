@@ -99,10 +99,6 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     "Deletes every kept working file for good, on the captain's Remove in Settings → General",
   ],
-  "inf:automation:kept-forget": [
-    "destructive",
-    "Takes a kept job whose remove did not finish off the list on the captain's click in Settings, running nothing",
-  ],
   "inf:settings:usage-connection:save": [
     "credential",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
@@ -122,11 +118,6 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "destructive",
     // i18n-exempt: an inventory reason the channel parity test reads, never shown
     "Stops reporting and forgets the connection's kept headers on the captain's click in Settings",
-  ],
-  "inf:devices:set-scheduler": [
-    "consent",
-    // i18n-exempt: an inventory reason the channel parity test reads, never shown
-    "Turns a computer's System resource scheduler on the captain's click in Settings -> Devices; turning it off while runs wait starts them only on the captain's answer to the question there",
   ],
   "inf:devices:tailscale:logout": [
     "consent",
@@ -451,6 +442,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
   "inf:settings:sharing:report": [
     "other-computer",
     "A paired phone sending the report the person read and pressed Send on; not an app setting",
+  ],
+  "inf:star:opened": [
+    "not-a-setting",
+    "The stamp main keeps when the person opens the project's page; nothing is set",
   ],
   "inf:app:first-run:crew-word": ["not-a-setting", "First-run view stamp"],
   "inf:plugins:fetch": ["crew-only", "Panel internal operation"],
@@ -985,6 +980,14 @@ export const HOST_ACTION_EXCEPTIONS: Partial<Record<HostInvokeChannel, ActionExc
   "inf:overlay:pointer": [
     "window",
     "Whether the pointer is over the overlay's card, so clicks elsewhere reach the app behind it",
+  ],
+  "inf:call:share": [
+    "window",
+    "The page holding a call telling this program's other pages how it stands, so each draws it",
+  ],
+  "inf:call:ask": [
+    "window",
+    "A page asking the page that holds the call to mute, end it or know the card it shows, and the holder passing a voice move or browser hand-off to the page whose card is in front",
   ],
   "inf:overlay:shape": [
     "window",

@@ -75,6 +75,7 @@ export function startHomeAutomaticPlacement({
     forgeSignIns: () => forgeSignIns.view().signIns,
     knownForgeHosts: () => forgeSignIns.knownHosts(),
     homeName,
+    hoursOf: (computerId) => homeDevices.pairing.hours.of(computerId),
     chooser,
   });
   return { placement, directed: chooser.directed };

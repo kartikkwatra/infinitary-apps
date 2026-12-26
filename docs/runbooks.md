@@ -42,6 +42,7 @@ Delivery judgment,
 Testing rules,
 Rigor levels,
 Commit and PR naming,
+Clean UI,
 Programs,
 Casual projects,
 Lessons,
@@ -65,7 +66,12 @@ No procedure is refused for exceeding the core budget.
 ## Reading a runbook's crew part
 
 The first mate is served only first-mate sections, so it reads a runbook's crew part on request before saying what that runbook has crewmates do.
-`app_state`'s named read `runbooks.crew` (`src/core/pi/appReads.ts`) answers one runbook, by id or name and whether it is on or off, through `Runbooks.crewPart`: each crew section's text with the selector that serves it, its projects list when it has one, and its skills' names.
+`app_state`'s named read `runbooks.crew` (`src/core/pi/appReads.ts`) answers one runbook,
+by id or name and whether it is on or off,
+through `Runbooks.crewPart`:
+each crew section's text with the selector that serves it,
+its projects list and its `files` patterns when it has them,
+and its skills' names.
 The `app_state` description says the reads include it; the read changes nothing and joins no context a turn builds.
 `src/core/runbooks/crewPart.test.ts` holds it.
 
@@ -89,7 +95,11 @@ It brings no wake or choice, which a manifest may not declare; the panels it lis
 
 ## Adding and removing
 
-Ask the first mate to add a runbook from a full folder path, a git address (optionally pinned with `#ref`) or an npm package.
+Ask the first mate to add a runbook from a full folder path,
+a git address (optionally pinned with `#ref`),
+an npm package,
+or the public list of shared ones by its listing (`docs/personal-panels.md`,
+"Adding a listed one").
 `PluginInstaller` uses the existing source fetcher, plain-file copy and source pin, staging records and host consent effects.
 A top-level `runbook.json` chooses guidance admission rather than panel compilation; `PluginRecords` owns both kinds in the same table and installed folder root.
 Existing saved records remain panels.
@@ -221,13 +231,65 @@ The host keeps the rest of the row: its title, goal and why as the reader wrote 
 
 ## Typed crew reach
 
-A crew section's manifest selectors match only the kind, project or personal place, delivery, care, backend, project id, whether the task is a side-effect task (`sideEffect`, `shape.side_effect`, `docs/task-graph.md`) and whether it is an unsafe data reader (`reader`, `shape.unsafe_data_reader`, `docs/agents-reach.md`) already known at dispatch.
+A crew section's manifest selectors match only the kind,
+project or personal place,
+delivery,
+care,
+backend,
+project id,
+whether the task is a side-effect task (`sideEffect`,
+`shape.side_effect`,
+`docs/task-graph.md`) and whether it is an unsafe data reader (`reader`,
+`shape.unsafe_data_reader`,
+`docs/agents-reach.md`),
+all known at dispatch,
+and,
+for a review,
+the files its change touches (`changes`,
+"Reach by file names" below),
+read each round.
 Each supplied selector must match; an omitted selector is unrestricted, and an empty selector matches nothing.
 The kinds selected by the testing runbook are data: plan, reproduce, implement, fix and chore on a project.
 Research, retrieval, review and the personal workspace receive none of that section.
 A runbook's optional projects list restricts its crew reach by project id.
 Its skills remain available on demand throughout that reach, independently of the narrower crew-section selectors.
 A manifest with several crew sections serves each one whose selector the facts match, in manifest order, so one runbook says one thing at Quick and another at Careful.
+
+### Reach by file names
+
+A runbook about one kind of file costs nothing where there is none, through two optional fields that hold patterns of file names (`src/shared/fileNamePatterns.ts`).
+Both work the same in a built-in, a copy, a personal, an added and a project's own runbook, and `runbooks.crew` shows them.
+
+A manifest's `files` narrows the runbook's whole crew part, skills included, to tasks whose project tracks a matching file.
+A match under a folder named `docs`,
+`tests`,
+`testdata`,
+`fixtures`,
+`vendor`,
+`third_party`,
+`node_modules` or `.github` does not count,
+and a project of ten files or fewer counts as holding any,
+since a new project may not have made its first such file yet.
+The names are the ones committed where the project's work starts,
+in its own copy at the home with nothing fetched (`WorkspaceService.projectFileNames`),
+kept until that commit moves;
+they are read as a crewmate opens and as a review's brief is built,
+and only while a runbook that is on for the project names `files`.
+A task with no project, and one whose names cannot be read, is served nothing from such a runbook.
+In a project of several repositories, the task's own repository decides.
+A wake the runbook asks for (`wakes`) is told only to a crewmate the runbook reaches.
+`files` does not narrow a first-mate guide, card sections or offers.
+
+A crew section's `when` may name `changes`, and the section then reaches only a review, while the change it reads touches a matching file in any folder.
+It never joins a prompt: it is a part of the review's brief (`changeSections`, `docs/review-handoffs.md`), read again each round, so a later round that first touches such a file carries it.
+Its other selectors see what every review has: kind `review`, its place and project, no delivery, no care, and no backend.
+The runbook's `files` still applies, by the project's committed files and not by the change's, so a change that adds the first screen to a larger project is reviewed without it.
+A round that no longer serves a section an earlier one did says that it no longer applies.
+A review reads the switches at each round, while its skills are the ones its conversation opened with.
+
+A pattern matches at any depth: `*.css` finds `web/site.css`, and `res/**/*.xml` finds `app/res/values/a.xml`.
+`*` and `?` stay inside one name, `**` stands for any number of folders, and case counts.
+A pattern that starts or ends with a slash, or holds a backslash, `.` or `..` as a name, makes the runbook unreadable; an empty list matches nothing.
 
 The first mate declares the kind on spawn or create, and the task records `firstmate:declared` as its source.
 A declaration uses the existing answer/change kind branches from INF-1441; the read-only fact still decides what the task delivers.
@@ -254,6 +316,18 @@ Lessons holds its first-mate section and the lesson skill with its tested card p
 Its guide points to the workspace-owned `personal-panel/parts/lesson/` template; executable panel source is not inside the runbook's guidance skill.
 It declares ongoing work and a requested intelligence rather than a special task kind.
 Testing rules supplies only its selected crew sections: the six words on tests to plan, reproduce, implement, fix and chore tasks on a project, and a review section (`review.md`, selected by `kind: review`) that makes a test the change adds or edits, or any test in a test file it edits, a finding when it cannot fail - its expected value computed by the code under test, its assertion on what a stand-in was set to return, or no assertion at all - and a new or edited test the builder did not show failing once a finding too; a project's own rule on tests wins over it.
+Clean UI holds what keeps a screen clean, and has no first-mate part.
+Its `clean-ui` skill holds 19 practices,
+each with the fault to look for,
+for a crewmate or a reviewer whose work changes what a person sees;
+the user's words and the project's own design rules win over it.
+Its `files` lists the file types screens are made of,
+so a project without them is served nothing ("Reach by file names");
+a terminal program's drawn menus and a lone HTML page not named `index.html` are not recognized.
+Its review section (`review.md`,
+selected by `kind: review` and `changes`) sends a reviewer to the skill when the change touches a file that draws a screen,
+makes each fault the change adds or worsens a finding even where the brief says to skip styling,
+and returns small ones to the builder as fixes.
 Rigor levels holds what each of the three care names asks (`resources/runbooks/care`): the host records Quick, Default and Careful as typed facts and selects by them, and holds nothing else on a name.
 Its Default section, served at Default and Careful, carries the procedure before a pull request, the evidence-first validation, the five report headings and which code comments to write (only a decision record, never a tautology, an excuse or a stale comment); its Quick section says nothing beyond the project's gate and green checks is required; its Careful section points at the `careful-change` skill, which holds the independent review's order - commit, report, no push or card until the review passed - the care notice for work already built and the live validation contract; and its first-mate guide says when to commission the review, how to relay findings and when to steer the push and the card.
 Its review section (`review.md`, selected by `kind: review`) reaches every independent review, which carries no care of its own: it makes a useless comment the change adds, edits or makes untrue a finding, and an excuse comment's shortcut the finding; a project's own rule on comments wins over it.
@@ -362,6 +436,10 @@ The panel-building runbook was not selected, so those skills and the design skil
 
 `src/core/runbooks/runbooks.test.ts` drives real bundle manifests, persisted switches, typed reach, naming and staged skill parts, reading each first-mate guide the way the first mate does, through the index.
 `src/core/prompts/firstmateGuides.test.ts` holds that every guide the index names, the `firstmate.guide` read answers whole, under every switch setting it checks, and that an on copy answers for the built-in it replaces.
+`src/shared/fileNamePatterns.test.ts` checks every short pattern against every short path,
+and `src/core/runbooks/reachByFiles.test.ts` that Clean UI changes nothing any task of a project without screens is served,
+whatever its facts;
+`src/core/orchestrator/runbookFilesReach.git.test.ts` holds both through a crewmate's real start and a review's rounds.
 `tests/e2e/runbooks.spec.ts` switches Common workflows by keyboard, relaunches, and asks the first mate to turn it back on through the shared catalog, reading the guide index line the served instructions gain and lose; it also finds every runbook that starts off listed and off.
 `tests/browser/architecture-map.test.ts` draws the shipped map part, filled with this project's own map files and two comparisons from its history, in a card's frame with its code put in place of its reference as the window does, and refuses overlapping boxes and labels at every level and machine, in both themes; it also checks the map's keys, a two-row footer at most 80 pixels tall at a desktop card's width and 100 at a phone's, that a plain scroll over the map is the card's while a pinch or ⌘-scroll zooms it, that Full screen, F and a tap on a touch screen send the whole drawing to the picture viewer where the host offers no full screen, and otherwise ask for the live map at the card's place, comparison and choice, that the full-screen copy opens at that state, fills its window, moves on a plain scroll, a finger or a pinch, says where it goes and leaves Escape to the app, that the card's map goes where the copy was left, that the arrows under the drawing step through each change and wrap with the full list under More, that a click anywhere inside a dashed box chooses it, a packed data block, and the change view's tags and counts, including a removed state machine, outside boxes, a removed outside box's links, switching comparisons and a card that opens at a removed machine or part, that the map gives its card no answer to send, and that a double-click goes in without selecting a box's words, and that a data block naming its file draws the same map from the bridge's answer and lists a problem when the file cannot be read.
 `src/core/runbooks/mapPart.test.ts` holds the filled map part, and the part naming its data file once the host keeps it, to the card body limit and a crewmate card's checks, and `tests/e2e/architecture-map.spec.ts` drives a map card whose data is a kept file in the window by keys: into a state machine, back out, and through a comparison.

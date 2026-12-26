@@ -46,7 +46,6 @@ Infinitary는 선원들의 명령을 앱과 데스크톱이 쓸 공간을 남겨
 ## iPhone과 iPad에서 {#on-iphone-and-ipad}
 
 iPhone과 iPad용 Infinitary는 [App Store](https://apps.apple.com/app/infinitary/id6838484382)에서 받을 수 있어요.
-새 버전을 먼저 써 보려면 [help@getinfinitary.com으로 메일을 보내 TestFlight에 참여하세요](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 컴퓨터에 연결하는 방법은 [iPhone과 iPad](/ko/iphone-and-ipad/)를 보세요.
 
 ## 필요한 것 {#what-you-need}

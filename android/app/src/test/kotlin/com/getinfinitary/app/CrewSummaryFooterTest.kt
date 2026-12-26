@@ -38,6 +38,9 @@ import org.robolectric.annotation.GraphicsMode
  * Portuguese (Brazil), Spanish and Polish. As on the iPhone and the Mac, the change keeps its number whole beside its
  * checks' state, and the model's name gives way first, no narrower than its label, then a long branch name; in every
  * language the catalog has.
+ *
+ * INF-17238: that floor still cut #612 beside failed checks in Russian and German. A pull request's number is never what
+ * gives way: the model's name goes on past its label's width, and the checks' own words end in an ellipsis after that.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,6 +57,27 @@ class CrewSummaryFooterTest(language: String) : PhoneScreenFixture() {
         summary(row("waiting for your merge"))
         assertEquals("#612", words("crew-summary-change"))
         assertEquals(mapOf("#612" to WHOLE, "the checks" to WHOLE), mapOf("#612" to whole("crew-summary-change"), "the checks" to whole("crew-summary-checks")))
+    }
+
+    @Test fun theNumberStaysWholeBesideFailedChecksAndTheirTime() {
+        summary(row("waiting for its checks"))
+        assertEquals("#612", words("crew-summary-change"))
+        assertEquals(mapOf("#612" to WHOLE, "the checks" to WHOLE), mapOf("#612" to whole("crew-summary-change"), "the checks" to whole("crew-summary-checks")))
+    }
+
+    // Checks the computer may not read, the recorded state with the longest words: in Spanish they and #612 are wider
+    // than the whole row.
+    @Test fun theNumberStaysWholeBesideWordsTheRowCannotHold() {
+        summary(row("paused for access"))
+        assertEquals("#612", words("crew-summary-change"))
+        val checks = laid(node("crew-summary-checks"))
+        assertEquals(
+            mapOf("#612" to WHOLE, "the checks end in an ellipsis where cut" to true),
+            mapOf(
+                "#612" to whole("crew-summary-change"),
+                "the checks end in an ellipsis where cut" to (whole("crew-summary-checks") == WHOLE || checks.isLineEllipsized(0)),
+            ),
+        )
     }
 
     // A model the catalog does not name shows its id's tail, here 28 letters, which no phone's footer holds beside #612.
@@ -132,7 +156,6 @@ class CrewSummaryFooterTest(language: String) : PhoneScreenFixture() {
     // Against the label's whole line, not its drawn width: a model cell squeezed to nothing squeezes its label with it.
     private fun besideLabel(): String {
         val name = node("crew-summary-model").size.width
-        // The merged tree leaves out the floor's hidden copy of the label, whose semantics the footer clears.
         val label = ceil(laid(compose.onNodeWithText(PhoneMessages.`uiTaskFactsModel`().uppercase()).fetchSemanticsNode()).multiParagraph.intrinsics.maxIntrinsicWidth).toInt()
         return if (name >= label) AT_LEAST_ITS_LABEL else "$name px, under its label's $label px"
     }

@@ -154,7 +154,17 @@ The next-move check reads that awaited task as begun work through the task that 
 
 When the rule runs, it raises the card instead of waking the first mate: the same card, under its own id, with its body and actions, back on top of the stack and placing the captain gate again; the rule then finishes and leaves Automation.
 The card comes back with what the captain left on it, as Put aside keeps it (INF-13176's plan, part put-off-keeps-picks; #578 asked that a put-off card keep "the answers they had started").
-The put-off keeps it as `draft` (`keptCardDraftSchema`): a click's sent answers, without the field's words, which went to the author with the click, and without a skipped question's Default; a put-off by the captain's reply keeps the card's whole draft, its picks, field words and queued notes, read before the write that resolves the card deletes it (`CardDrafts.kept`).
+The put-off keeps it as `draft` (`keptCardDraftSchema`):
+a click's sent answers,
+without the field's words,
+which went to the author with the click,
+and without a skipped question's Default,
+and the model picked on its review button;
+a put-off by the captain's reply keeps the card's whole draft,
+its picks,
+field words,
+queued notes and that model pick,
+read before the write that resolves the card deletes it (`CardDrafts.kept`).
 Every raise, at its moment or on the captain's word, writes it as the new opening's draft (`CardDrafts.giveBack`), over any Recommend defaults pick the raise made, so every window and phone reads it with the card's new opening ("Unsent picks follow you").
 The put-off has no timer or sweep of its own: the moment is whatever Automation can wait for, the captain's ruling that Automation's events are the moments.
 A task's close is awaited whatever closed it, because a close is how a dependency between tasks is said everywhere else; a merge closes its task, and a dropped task brings the question back to the captain just the same.
@@ -182,26 +192,37 @@ The strip is at most two parts, each the card's full width: the status line, and
   The reference wraps under the states as a whole when they do not fit one line together, so no state is cut while the reference could move under it; only a state or a reference wider than the card is cut by an ellipsis, never widening the card.
   The strip names no model and no computer, because the card's top line shows both; the branch is deliberately not shown.
   The host reads the lines from git at the offered version: the head the last check reading saw, else the task's branch.
-  It counts from the recorded batch version the change builds on,
-  the nearest approved version of another task's change it is built on,
-  or the merge base with the branch work goes into,
-  the project's working branch when set (`ownChangeLines`,
+  It counts from the merge base with the branch work goes into, the project's working branch when set,
+  with the recorded batch version the change builds on and every approved version of another task's change under it merged in (`ownChangeLines`,
   `src/core/orchestrator/ownChangeLines.ts`,
-  INF-17151).
+  INF-17151;
+  `stackedBase`, `src/core/workspace/stackedBase.ts`, INF-17160).
+  So neither newer commits taken from that branch nor a rebase moves a line of theirs into the count,
+  and lines written to settle a clash with them stay in it.
+  Where that branch deleted a file the work underneath edited, or the other way round, and the change settled it by the deletion,
+  the deleted lines are not the change's.
   An approved version is one a merge approval covers in the same project,
   standing or spent by its merge,
   found among the commits under the offered version (`TaskGraph.approvedAmong`),
   whether or not the task's record names it as the version it started on;
   that recorded version counts even once its approval ended.
+  A rebase gives those commits new ids,
+  so the host also looks for the approved versions of the project's live tasks and of those closed since this one began (`TaskGraph.approvedBeside`),
+  at most 256.
+  It takes one as replayed when a commit under the change keeps its last commit's author, date and subject,
+  and merging the version there would change nothing beyond a clash the rebase settled.
+  An approved version whose merge the change already took in is left to the default branch,
+  also under another approved version built on it,
+  so work that branch later changed or removed never counts as the change's.
   A version pushed without an approval, or whose approval was withdrawn, stays in the count, since merging the change would carry it.
-  A change that took newer commits from the default branch after the approved version is counted from the merge base (`WorkspaceService.builtOnAt`).
   Git uses histogram alignment for repetitive text, detects renames, and counts no text lines for binary files.
   Files the offered version's `.gitattributes` marks `linguist-generated` are counted apart and named after the written lines (`+128 −42 · +9,310 −8 generated`, with `+9,310 added · −8 deleted in generated files` on rest), so a regenerated file neither swells the count nor hides; a change that touches no generated file shows the written lines alone.
   The task keeps the count with both versions.
   For work on another computer,
   the computer holding the Git history measures the count with its revision read,
-  and measures it again from the approved version when the home finds one among the commits that read names;
-  an older build may still use the old count.
+  and measures it again when the home names approved versions for it to leave out, each with the commit its merge made.
+  The home names versions a rebase may have replayed only to a computer whose build can look for them (`replayed-line-count`);
+  an older build still counts that work.
   The lines show only while that reading is of the version on offer and are read again when that version or its base moves; an unread change shows nothing, never a zero.
   A reading that finishes after the offered version or placement changes is discarded.
   An Override state names the holds the captain's recorded words pass, and says the merge goes without live proof when they pass it (`docs/delivery-rigor.md`, "The holds").
@@ -295,6 +316,7 @@ A path names a file on one computer, and the captain may be at another.
 The crewmate names each file in emit_card's `files`: an absolute path, or one relative to its working copy, to a regular, non-empty file of at most 1 GB (`CARD_FILES_PARAM`, `src/core/pi/cardTool.ts`).
 The host keeps one checked copy at 0600 in the task's `cards` folder on the computer the crewmate runs on, named by the file's id, `<taskId>-<the first 32 hex of its sha256>.file` (`keepCardFiles`, `src/core/pi/cardFiles.ts`).
 That copy outlives the temporary folder the file came from and goes with the task's other card copies.
+A task browser's download whose key the crewmate was not given is named by its copy, and the card keeps the whole file (`docs/task-browser.md`, "A key in a download").
 Two files of one name, the same file twice, a folder and an empty file are refused, and a refusal names the path, never the content.
 The files command’s closed places are refused on that computer, links and other names followed (`isProtectedFile`, `protectedPlaces`, `src/core/files/fileReach.ts`).
 The card carries only the reference (`cardFileSchema`, `src/shared/cardFiles.ts`): the name, size, sha256 and where the copy is, and the home stamps `computer` with the computer the task runs on, never what the crewmate claimed.
@@ -350,7 +372,15 @@ A task whose crewmate runs on another computer keeps its files there, which the 
 
 ## The picture check
 
-For a crewmate card whose action merges, `lintCrewmateCard` reads only what the body declares, under the Before and After headings (`COMPLETION_PICTURES_REFUSAL`, `src/core/pi/cardLint.ts`): a `data-inf-no-picture` element with words in it passes; otherwise After holds at least one picture, and when any After picture is not inside a `data-inf-new` element Before holds at least one too.
+For a crewmate card whose action merges,
+`lintCrewmateCard` reads only what the body declares,
+under the Before and After headings (`COMPLETION_PICTURES_REFUSAL`,
+`src/core/pi/cardLint.ts`):
+a `data-inf-no-picture` element with words in it passes;
+otherwise After holds at least one picture,
+and when any After picture is not inside a `data-inf-new` element Before holds at least one too,
+or After holds a `<figure data-inf-compare>` pair,
+which shows its view's Before picture ("Before and After pictures").
 It never counts above one, never matches pictures to views and never reads the change.
 A demo counts by its poster, the one `<img>` in its figure, and only once the host verified the recording beside it ("What contains a body", "Demo recordings"), which happens before the check reads the card.
 A task at the Quick rigor level (the stamped tier on the task record) is exempt.
@@ -421,6 +451,7 @@ Version-2 saved stories use Why, What changed, Before and after, and Checked, wi
 A story's free-form part, the crewmate's own picture-first account of what changed, takes the place of the What changed bullets on the merge card (`docs/forge.md`, "A free-form part").
 Both surfaces use the same title, chosen by the author under the destination project’s instructions; code versions stay in typed data, never rendered prose, by author instruction rather than a refusal check.
 Each view's caption sits above its own table on the card: Before and After head a changed view's columns, a new view's table is headed New, and empty sections disappear.
+A changed view of still pictures opens each pair as one picture split by a line, with a switch to side by side ("Before and After pictures").
 Version-1 stories keep their existing drawing; the report, legacy descriptions and free-form completion outline stay unchanged.
 The host renders its body from the same version as the PR and keeps the risk chart, requirements and merge controls under their existing owners.
 The card's table holds recordings too, as their posters; in the pull request picture-only pairs sit side by side and any pair containing a recording stacks to fit GitHub's and GitLab's native players.
@@ -702,6 +733,59 @@ A press copies the block's shown text as plain text: every line, blank line and 
 Only a person's press copies - a click, a tap, a finger's held press, or Enter or Space on the focused button; a body's script that clicks it does nothing.
 Where the browser refuses the copy, as a phone's web view may, the frame posts the one-way `copy` message, and a phone's host puts the text on the device's own clipboard only inside the captain's press; the window needs it never.
 A past card's Copy keeps working, since copying answers nothing.
+
+### Before and After pictures
+
+A view's Before and After pictures open as one picture split by a line, Before on the left and After on the right (INF-16998's approved plan; the captain: "the new mode should be the default").
+The card frame's bridge draws it (`FRAME_COMPARE_SCRIPT`,
+`src/shared/plugins/frameCompareScript.ts`),
+so every reader draws the same one:
+the window,
+a window on another computer,
+the iPhone,
+iPad and Android apps,
+a shared card and a past card.
+It reads two marks and nothing else:
+
+- a saved story's changed view whose pictures are all still pictures:
+  the host marks its table `data-inf-compare` (`picturesOnly`,
+  `src/core/forge/presentationTiers.ts`),
+  and each row of two lone pictures becomes a pair;
+  a recording,
+  a new view,
+  a map view and the pull request's description keep their tables;
+- `<figure data-inf-compare>` around exactly two `<img>`,
+  Before first,
+  with an optional `<figcaption>`,
+  which any author may write;
+  on a hand-written merge card the pair sits under After and the merge card's picture check counts it as that view's Before picture (`readPictureDeclaration`);
+  the shape lint refuses a marked figure of another shape and names the repair (`unpairedCompareRefusal`,
+  `src/core/pi/cardLint.ts`),
+  and the crewmate's card rules and the first mate's composition guide say how (`CARD_AUTHORING`,
+  `src/core/prompts/cardContract.ts`).
+
+The bridge waits until both pictures decode; a pair whose picture fails to load stays as it was written.
+The same picture elements move into the pair, so the viewer's order and a note's place on a picture stay theirs, and the viewer names each by its side (`whereOf`).
+
+- **The line.**
+  A mouse, trackpad or pen moves it by hovering, with no press: on arrival it glides to the pointer over `--dur-fast`, then follows within a frame, and it stays where the pointer leaves it.
+  A finger moves it by dragging sideways; the stage is `touch-action: pan-y`, so an up-down drag scrolls the card (INF-13060).
+  One value, `--inf-compare-split`, drives a clip on the Before layer and a transform on the line, so a move does no layout.
+  Reduced motion turns every glide into a cut.
+- **A press.**
+  A still click or tap opens the picture viewer on After, with Before one arrow away; a press that moved the line opens nothing.
+- **Sizes.**
+  Both pictures share one scale from the top-left corner (`FRAME_COMPARE_SCALE`); two pictures of one shape are drawn at one width.
+  A pair fits the card's width and 480 px of height (`FRAME_COMPARE_MAX_HEIGHT`) and is never drawn wider than the larger picture's own pixels.
+  Where one picture is shorter, a hatch fills the rest of its side and its words say where it ends.
+- **The switch.**
+  Each pair's header holds Before, a Slider and Side by side switch in its middle, and After.
+  The switch flips only its own pair and stays in place; every pair opens on Slider, and Side by side draws the two pictures in two columns, each opening the viewer as any picture does.
+- **Words.**
+  The words come from the catalog in the frame's language (`cardCompare*`),
+  carried on the document's `<html>` (`FRAME_COMPARE_WORDS_ATTRIBUTE`) and drawn from attributes,
+  so the body's text holds none of them;
+  a right-to-left language mirrors the pair.
 
 ### Style
 
@@ -1060,7 +1144,13 @@ Its exemption for a preview's controls ended for named controls with INF-8777's 
   It groups the way the bridge does; a lone checkbox, a text field, a disabled question, a note and a preview's unnamed or staged settings pass, and the row's words are the instruction's, never checked.
   A card stored before the check keeps its body as written.
 - **The field.**
-  The bridge gives each row a text field of its own, after the row's label or under the select, with no `name`: one line that grows to three, at most 500 characters (`CARD_WRITTEN_MAX`), placeholder "Say what you want instead", named "Your own answer to:" and the question's wording.
+  The bridge gives each row a text field of its own, after the row's label or under the select, with no `name`.
+  It is one line that grows to three, placeholder "Say what you want instead", named "Your own answer to:" and the question's wording.
+  It takes 500 characters (`CARD_WRITTEN_MAX`) and never cuts what is typed or pasted (outside issue #1505).
+  From 400 a mono count above it, at its end edge, reads "412 / 500"; past 500 the count turns to `--warn` and the field reads `aria-invalid`.
+  Past the limit the question counts as unanswered, even one the captain may skip, so the default waits and its click focuses the field.
+  A footer click's reading leaves those words out, so no button sends them cut.
+  The draft keeps their first 500 characters, so a redrawn body, such as one whose thread opened, brings back those and drops the rest.
   It shows only while the row is picked, and picking the row moves focus into it, except when the bridge restores a revision's draft.
   Picking another option hides it and keeps its words, which are sent only with the row.
 - **The answer.**
@@ -1142,11 +1232,23 @@ INF-924 made that box and the reply row one field, on the captain's Approve and 
 
 ### Unsent picks follow you
 
-The first mate's computer keeps each open card's unsent draft - the body's picks by question, the words in the card's own field and its queued notes - for every window that shows the card, the window on that computer included (INF-5446, the captain's ask: answers selected on a card show up on other devices too, like when the card is not finished).
+The first mate's computer keeps each open card's unsent draft - the body's picks by question,
+the words in the card's own field,
+its queued notes and the model picked on its review button's menu (`docs/delivery-rigor.md`,
+"Choosing the model that reviews") - for every window that shows the card,
+the window on that computer included (INF-5446,
+the captain's ask:
+answers selected on a card show up on other devices too,
+like when the card is not finished).
 A pick or the field's words in one window show in the others a moment later, and they are still there after either computer restarts.
 Nothing in a draft is sent to anyone until the captain presses a button or sends a reply; no agent, published view, card record or export reads it, except the voice on the captain's own call, which reads and changes the draft of the card in front as the captain's hand would (`docs/live-voice.md`, "Answering the card in front").
 
-- `CardDrafts` (`src/core/orchestrator/cardDrafts.ts`) is the one writer of `card_drafts`, one row per part: `answer:<name>`, `words` or `notes`, each with the draft revision that last changed it.
+- `CardDrafts` (`src/core/orchestrator/cardDrafts.ts`) is the one writer of `card_drafts`,
+  one row per part:
+  `answer:<name>`,
+  `words`,
+  `notes` or `review-model` (JSON null once a window takes the button back to Auto),
+  each with the draft revision that last changed it.
   The table's triggers delete a card's draft in the same write that resolves or removes the card, and a change for a card that is no longer open is refused (`closed`), so a draft never comes back after the card closes; a put-off card's draft is kept on its put-off instead and given back when it comes back ("Not until").
   A draft belongs to one opening of its card (`lifecycle`, the card's `lifecycleId`; none for a card written before openings were kept): a change that names another opening than the card's own is refused as closed, and a window takes no draft of another opening.
   A window drops the picks, words and notes it holds for a card whose opening changed, while it ran or since it last saved the card's draft, before the card's body draws, so the reopened card starts with none but what the first mate's computer gave the new opening, such as a put-off card's draft.
@@ -1172,6 +1274,9 @@ Nothing in a draft is sent to anyone until the captain presses a button or sends
   A preview that staged a setting with no `apply`, or whose `apply` refuses or fails on it, keeps what it shows and sends (`src/shared/plugins/frameFormScript.ts`).
   Another window's words wait the same way while this window's field holds focus in a focused window, and whatever waits goes when the card leaves the window.
 - A window whose home lacks the `card-drafts` change keeps its picks and words to itself, as before.
+- A window or phone whose hello does not list `review-model-menu` gets every draft without its model pick,
+  since it reads a draft strictly (`src/core/connection/reviewModelDraftCompatibility.ts`);
+  a window whose home does not read a pick neither sends nor takes one.
 - The phone follows the same rules, keeping what it changed out of reach in memory only (`docs/ios.md`, "Unsent picks on the phone").
 
 ## An answer task's card is its deliverable
@@ -1245,6 +1350,31 @@ The captain's words on INF-1219: "it misses the radar chart, and also it's not c
 The host opens that note with the merge line, written after the card lint: "Merges on its own", what happens next, and who set it, in the app's words from the setting (`pendingMergeLine`, `src/core/orchestrator/settleWords.ts`).
 The captain's words on INF-2533: "we should probably not show the note card and wait for the final update with "merged on its own" already present".
 So the note stays off the stack, on the window and the iPhone, until its merge has a result: it stays in its close-out wait while its task is open, still merges on its own, and its change has not merged (`CardService.release` asks `StoryNoteReads.holdsUntilMerge`, `src/core/orchestrator/storyNoteReads.ts`, which reads those typed facts and never the card's words), and a restart keeps it there.
+Under a standing direction,
+a version pushed past the approved one ends the approval,
+and the direction approves the change again only once its crewmate offers that version (`docs/delivery-rigor.md`,
+"Ends").
+The note stays off the stack through that gap too (INF-17450):
+the ended approval keeps that a newer version ended it,
+and `MergeDirections.mayApproveAgain` reads whether that direction may still approve the change:
+the merge question still decides the task,
+and the direction still applies in the captain's words.
+In every other case the note reaches the captain at its crewmate's next close-out:
+another end,
+a direction retired or no longer in the captain's words,
+a merge question turned off,
+or a task set to ask first.
+The crewmate's merge card for the newer version revises the held note under its own id (`CrewmateCards.heldNote`):
+approved,
+it stays off the stack for its merge;
+on any other answer it is a merge card with its buttons,
+which shows at the close-out for the captain to decide.
+The same holds under the task's own merge setting,
+and for one change of the task at a time:
+the note of another of its changes stays as it is (INF-17474).
+When another of the task's approvals takes the place of one new work ended,
+that approval keeps the ended one (`MergeAuthorization.replaced`),
+so the ended one's note goes on waiting by the same rule.
 The merge record alone owns that line and when the held note shows (INF-2678): the captain asked why the line was tied to how the task closed, and the plan they approved made the change's receipt its one owner.
 The card stack redraws it in the same pass that keeps the fact strip current (`CardService.refreshSettleFacts`, on every task change and at start): once the receipt says merged (`currentReceipt`, `src/core/storage/changeProjection.ts`), `StoryNoteReads.mergedLineOf` draws the merged line from it - when, on its own or by the captain (a captain's own click is named on its review's receipt), the pull request linked, that the task continued when the merge kept it open, and the first mate's closing sentence when the close that merged recorded one (`receiptMergedLine`, `src/core/orchestrator/settleWords.ts`).
 A later close that merged nothing leaves the line as the merge drew it.

@@ -167,6 +167,7 @@
   "shellTopBarSettings": "설정",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "받아쓰지 못했어요. 그래도 입력할 수 있어요.",
+  "shellTranscribeGraphicsMemory": "받아쓰기에는 그래픽 카드 메모리가 약 2.5 GB 필요한데, 이 컴퓨터의 남은 메모리로는 부족해요. 그래도 입력할 수 있어요.",
   "shellUpdateAlpha": "알파 버전 업데이트",
   "shellUpdateAvailable": "업데이트 가능: {version}",
   "shellUpdateInstall": "설치",

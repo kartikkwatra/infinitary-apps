@@ -18,6 +18,10 @@ import { ContextDelivery, type ContextSection } from "./contextDelivery";
  * after reading each context it was sent, in order (`readContext`); at every
  * context sent, reading it on top of that knowledge must give the facts as
  * they stand.
+ *
+ * INF-16820 adds the part on what follows a fold: only the complete context
+ * after a fold says rows as lines, and a new conversation, a rewritten one
+ * and a restart still get every row whole.
  */
 
 const BOUND = 6;
@@ -29,12 +33,17 @@ const FACTS: Facts[] = [
   { crew: {}, quotaNamed: true },
   { crew: { a: { v: 0, w: 0 } }, quota: 0, quotaNamed: true },
   // Row a keeps v and loses w, so its change carries w alone.
-  { crew: { a: { v: 0 }, b: { v: 0 } }, quota: 1, quotaNamed: true },
+  { crew: { a: { v: 0 }, b: { v: 1 } }, quota: 1, quotaNamed: true },
   // The quota section not named at all, as when a section leaves the context.
   { crew: { b: { v: 0 } }, quotaNamed: false },
 ];
 
-const SHAPE: ContextShape = { ids: { crew: "id" }, rolling: [], turnOnly: ["delivery"] };
+const SHAPE: ContextShape = {
+  ids: { crew: "id" },
+  rolling: [],
+  lines: { crew: "crew_lines" },
+  turnOnly: ["delivery"],
+};
 
 const EVENTS = [
   "send",
@@ -57,14 +66,20 @@ function crewRows(facts: Facts): Row[] {
 function sections(facts: Facts): Record<string, ContextSection> {
   const crew: ContextSection = {
     kind: "rows",
-    rows: crewRows(facts).map((value) => ({ id: value.id, value })),
+    lines: "crew_lines",
+    // A row whose v is 0 is quiet, so a compact context says it as a line.
+    rows: crewRows(facts).map((value) => ({
+      id: value.id,
+      value,
+      ...(value.v === 0 ? { line: value } : {}),
+    })),
   };
   return facts.quotaNamed ? { crew, quota: { kind: "whole", value: facts.quota } } : { crew };
 }
 
 /** Row and field order is no fact, and a crew section not held is an empty one. */
 function same(held: HeldContext): string {
-  const crew = ((held.crew ?? []) as Row[])
+  const crew = [...((held.crew ?? []) as Row[]), ...((held.crew_lines ?? []) as Row[])]
     .map((row) => Object.entries(row).sort(([a], [b]) => a.localeCompare(b)))
     .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
   return JSON.stringify({ crew, quota: held.quota ?? null });
@@ -83,6 +98,8 @@ function run(order: readonly Event[]): string | undefined {
   const knowledge = new Map<string, HeldContext | undefined>();
   let inFlight: Sent[] = [];
   let seq = 0;
+  // What reset the delivery last was a fold.
+  let folded = false;
   delivery.attach(attached);
   for (const [step, event] of order.entries()) {
     const at = `step ${step} (${event}) of ${order.join(",")}`;
@@ -94,6 +111,10 @@ function run(order: readonly Event[]): string | undefined {
         const context = { delivery: complete ? "complete" : "changes", ...payload };
         delivery.offer(text, offer);
         delivery.expect(text);
+        const quiet = Object.values(facts.crew).some((row) => row.v === 0);
+        const compact = "crew_lines" in payload;
+        if (compact !== (complete && folded && quiet))
+          return `${at}: ${compact ? "lines went where rows go whole" : "a quiet row went whole after a fold"}`;
         const base = knowledge.get(attached);
         if (!complete && base === undefined)
           return `${at}: a changes block went to ${attached}, which has read no context to build on`;
@@ -117,12 +138,14 @@ function run(order: readonly Event[]): string | undefined {
         // The backend summarized the conversation: nothing it read before is held whole.
         knowledge.set(attached, undefined);
         inFlight = [];
-        delivery.reset();
+        folded = true;
+        delivery.reset("compact");
         break;
       case "rewrite":
         // The sweep let go of the conversation and rewrote its files.
         knowledge.set(attached, undefined);
         inFlight = [];
+        folded = false;
         delivery.reset();
         delivery.attach(attached);
         break;
@@ -133,6 +156,7 @@ function run(order: readonly Event[]): string | undefined {
       case "open-other":
         // A renewal, a move, a context recovery or a client with no transcript: a new id.
         inFlight = [];
+        folded = false;
         attached = conversations[next % conversations.length] as string;
         next += 1;
         if (!knowledge.has(attached)) knowledge.set(attached, undefined);
@@ -141,6 +165,7 @@ function run(order: readonly Event[]): string | undefined {
       case "restart":
         // A new process: the transcripts stay, the delivery starts empty.
         inFlight = [];
+        folded = false;
         delivery = new ContextDelivery();
         delivery.attach(attached);
         break;

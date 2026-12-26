@@ -518,7 +518,9 @@ export function phonePanelControls(
     /**
      * The Batches panel's own words for the seeded waiting change, in every catalog language, from the catalog its
      * compiled messages word them from, English where a language lacks one as there: its Start now and Pause, and the
-     * Change column of the card its Show button puts up on Home (INF-16933's goal, docs/i18n.md, "The app's own panels").
+     * Change column of the card its Show button puts up on Home (INF-16933's goal, docs/i18n.md, "The app's own panels");
+     * its title, which the phone words by the panel's id (INF-16922's goal) and which that card reads too, being the
+     * panel opened wide; and the Show button's name, which the phone words by the button's id (INF-16928's goal).
      */
     batchesWords() {
       const catalogs = Object.fromEntries(
@@ -536,6 +538,8 @@ export function phonePanelControls(
         Object.keys(catalogs).map((tag) => [
           tag,
           {
+            title: word(tag, "panelTitleBatches"),
+            show: word(tag, "commandPanelBatchesPanelOpen"),
             startNow: word(tag, "batchesPanelStartNow"),
             pause: word(tag, "batchesPanelPause"),
             change: word(tag, "batchesPanelColumnChange"),

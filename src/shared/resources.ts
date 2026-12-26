@@ -6,6 +6,7 @@ import {
   diskReceiptSchema,
   diskResourcesSchema,
 } from "./diskResources";
+import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
 import { keptJobOrders } from "./keptJobs";
@@ -371,23 +372,33 @@ function panelReading(reading: ComputerResourceReading): PanelComputerResourceRe
   };
 }
 
-/** The task record and pressure notice use the same literal, unit-labelled facts. */
+/** A task's share on one computer, each figure worded in the language spoken. */
 export function taskResourceWords(share: {
   cpuCores?: number;
   residentBytes: number;
   processCount: number;
 }): string {
-  const used = share.cpuCores?.toFixed(2);
-  const cpu =
-    used === undefined
-      ? "Processor use unavailable"
-      : `${used} ${used === "1.00" ? "processor" : "processors"}`;
-  const memory =
+  return [
+    share.cpuCores === undefined
+      ? m.uiTaskResourceUseProcessorsUnavailable()
+      : processorsWords(share.cpuCores),
     share.residentBytes >= 1024 ** 3
-      ? `${(share.residentBytes / 1024 ** 3).toFixed(2)} GB resident`
-      : `${(share.residentBytes / 1024 ** 2).toFixed(1)} MB resident`;
-  return `${cpu} · ${memory} · ${share.processCount} ${share.processCount === 1 ? "process" : "processes"}`;
+      ? m.uiTaskResourceUseGigabytes({ memory: fixed(share.residentBytes / 1024 ** 3, 2) })
+      : m.uiTaskResourceUseMegabytes({ memory: fixed(share.residentBytes / 1024 ** 2, 1) }),
+    m.uiTaskResourceUseProcesses({ processes: share.processCount }),
+  ].join(" · ");
 }
 
-export const TASK_USE_UNAVAILABLE = "Use unavailable";
-export const TASK_USE_EMPTY = "No processes running for this task";
+function processorsWords(cores: number): string {
+  // The figure shown picks the plural form, so 0.998 reads "1.00 processor".
+  const processors = Number(cores.toFixed(2));
+  return m.uiTaskResourceUseProcessors({ processors, used: fixed(processors, 2) });
+}
+
+function fixed(value: number, digits: number): string {
+  return formatNumber(value, {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    useGrouping: false,
+  });
+}

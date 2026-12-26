@@ -15,8 +15,8 @@ name: linux-packages
 # INF-2834's chosen fix: no pull request starts it, since every push re-ran
 # every package check. A task requests it once, at its final version, as it
 # requests its edited journeys (docs/testing.md, "What a task branch
-# requests"); docs/linux-packages.md, "The checks", lists the files that call
-# for it.
+# requests"); scripts/linux-package-status.ts lists the files that call for it,
+# and a passing request marks its version.
 
 on:
   workflow_dispatch:
@@ -87,6 +87,8 @@ jobs:
       group: ${{ format('batch-stop-{0}-{1}-linux-packages-build', github.run_id, github.run_attempt) }}
     outputs:
       version: ${{ steps.version.outputs.version }}
+      # The commit it packaged, for mark-the-change-proved.
+      commit: ${{ steps.version.outputs.commit }}
       # The list every check job compares its downloaded copy with, carried
       # here so that comparison never trusts a list from the same download.
       sums: ${{ steps.files.outputs.sums }}
@@ -304,7 +306,9 @@ jobs:
       - id: version
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: echo "version=${RELEASE_VERSION:-$(node -p 'require("./package.json").version')}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=${RELEASE_VERSION:-$(node -p 'require("./package.json").version')}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       # The AppImage tools, 7-Zip and fpm electron-builder downloads from
       # GitHub's release server, from the Actions cache (docs/testing.md,
       # "Downloads from GitHub's release server").
@@ -532,6 +536,7 @@ jobs:
       group: ${{ format('batch-stop-{0}-{1}-linux-packages-build-arm64', github.run_id, github.run_attempt) }}
     outputs:
       version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
       sums: ${{ steps.files.outputs.sums }}
     steps:
       - *requested-version-guard
@@ -595,7 +600,9 @@ jobs:
       - id: version
         env:
           RELEASE_VERSION: ${{ inputs.version }}
-        run: echo "version=${RELEASE_VERSION:-$(node -p 'require("./package.json").version')}" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "version=${RELEASE_VERSION:-$(node -p 'require("./package.json").version')}" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: ./.release-tooling/.github/actions/electron-builder-tools
       - name: Set up Go for built-in Tailscale helper
         uses: actions/setup-go@0aaccfd150d50ccaeb58ebd88d36e91967a5f35b
@@ -764,3 +771,29 @@ jobs:
             test-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  # Once every package built and every install check passed, a request posts
+  # the branch check's status "Linux packages the change requests" success on
+  # its version (docs/testing/linux-package-status.md). Only when it
+  # packaged the version it ran on: its own workflow and actions come from that
+  # commit, so a request naming another ref proves neither. A release skips it.
+  mark-the-change-proved:
+    name: ${{ format('{0} · Mark the Linux packages passed', (inputs.trigger || 'Manual request')) }}
+    needs: [build, check, build-arm64, check-arm64]
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && github.workflow == 'linux-packages' && needs.build.result == 'success' && needs.check.result == 'success' && needs.build-arm64.result == 'success' && needs.check-arm64.result == 'success' && needs.build.outputs.commit == github.sha && needs.build-arm64.outputs.commit == github.sha }}
+    runs-on: ${{ fromJSON(vars.LINUX_QUEUES || '{}').light_gate || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
+    permissions:
+      statuses: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b
+        with:
+          retries: 3
+          script: |
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: context.sha,
+              state: 'success',
+              context: 'Linux packages the change requests',
+              description: `Run ${context.runId} passed every Linux package check`,
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });

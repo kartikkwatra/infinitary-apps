@@ -165,7 +165,13 @@ Choosing a provider's model the person has not approved opens the dialog over th
 
 ## The surface
 
-Settings → **Intelligence** (retitled from "Subscriptions" on the captain's Q1 note: the tab holds accounts, the model board and this group, and only some of that is a subscription) → Models → **Decisions**, hint "Efficient decision making" (the captain's words).
+Settings → **Intelligence** (retitled from "Subscriptions" on the captain's Q1 note:
+the tab holds accounts,
+the model board and this group,
+and only some of that is a subscription) → **Decisions**,
+a section of its own beside Models (the captain's pick on INF-17677),
+introduced as "One model answers quick questions,
+such as which level a task needs."
 
 One line, by state, names what answers now: `auto · your cheapest slotted model` by default; the pinned model's name while it answers; `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer · Task classification: Fix · 412 tokens` when the native option is ready; the provider model and its price while a provider pick answers.
 A saved choice that does not answer yet says so, who answers in its place and until when, so a choice saved where no approval is asked, as a configuration command saves it, never reads as auto (INF-12346): `You chose Jev · your cheapest placed model answers until you turn it on`, `… until its key is added`, `… until its key is replaced` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`), `… until OpenRouter is signed in`, or `… until OpenRouter lists it again`.
@@ -195,7 +201,12 @@ The view reads the list again when an account changes, so a sign-in finished wit
 A view that does not list `decision-catalog` gets the view without it (`src/shared/contract-changes/decision-catalog.md`), and a home that sends none shows only its ready providers.
 
 The key dialog stays open until the key save answers, says "Keeping the key…" while it waits, and shows a refusal inside the dialog with the model left as it was.
-A refused Decisions write draws inside the group beside its line, not at the foot of Intelligence; while the group is not drawn (the Models panel closed, the Decisions view not read, or no model placed) it and a failed read show in the board's always-shown body, or beside Live voice when no board is drawn, and while any write on the Models board is out the board says "Saving…" above its levels (INF-10279).
+A refused Decisions write draws inside the group beside its line,
+not at the foot of Intelligence;
+while the group is not drawn (the Decisions view not read,
+or no model placed) it and a failed read show in the board's always-shown body,
+or beside Live voice when no board is drawn,
+and while any write on the Models board is out the board says "Saving…" above its levels (INF-10279).
 Secrets' Manage on a kept key opens Decisions on the key menu of the first maker whose key is kept, Jev's before Gemini Decision 1's.
 Its view records the current approval screen in the existing settings owner; the key call alone records the first.
 
@@ -218,7 +229,11 @@ They hang off the frozen `window.infinitary.models` namespace; the top-level key
 ## The uses
 
 `DECISION_USES` in `src/shared/decisionUses.ts` is the one list of the ways Infinitary asks a decision model a question; the Uses list in Settings draws from it alone.
-Settings words each row from the catalog in the window's language (`DecisionsGroup.tsx`), and each entry's English name, reads line and disclosure are the same catalog messages in English.
+Settings words each row from the catalog in the window's language (`DecisionsGroup.tsx`):
+its name and what it does in a few words,
+with what it reads on rest at its switch,
+and each entry's English name,
+reads line and disclosure are the same catalog messages in English.
 Each entry has a kind:
 
 - `always-on`: Infinitary needs it to work; its switch shows on and locked (task classification).
@@ -239,7 +254,30 @@ The listed uses are:
 
 - `kind`, task classification ("The first consumer").
 - `reply-checks`, "Optional reply checks" below.
-- `computer`, Choose a computer for new work: when two or more computers can run a new Automatic task, or one can while a standing direction applies to its project, the questions read the task with its priority, the standing directions that apply to its project, the person's local time with its weekday and zone, and whether someone is using each computer; they answer for each computer whether it can run the task and whether the directions send it there, keep it off, keep it off for now or say nothing, which direction decided, and whether the answer depends on the time or on someone's use, which is asked again at most once a local quarter hour while the task waits; the app combines those answers with each computer's room, so a direction can keep work off a computer or hold it for a computer's hours; an answerer that has not passed the scored gate answers the earlier two questions instead, which read no time (`docs/helper.md`, "Which computer a new task starts on").
+- `computer`,
+  Choose a computer for new work:
+  when two or more computers can run a new Automatic task,
+  or one can while a standing direction applies to its project,
+  the questions read the task with its priority,
+  the standing directions that apply to its project,
+  the person's local time with its weekday and zone,
+  and whether someone is using each computer;
+  they answer for each computer whether it can run the task and whether the directions send it there,
+  keep it off,
+  keep it off for now or say nothing,
+  which direction decided,
+  and whether the answer depends on the time or on someone's use,
+  which is asked again at most once a local quarter hour while the task waits;
+  the app combines those answers with each computer's room,
+  so a direction can keep work off a computer or hold it for a computer's hours;
+  an answerer that has not passed the scored gate answers the earlier two questions instead,
+  which read no time (`docs/helper.md`,
+  "Which computer a new task starts on");
+  a computer's own work hours are checked by the app before either is asked,
+  so no answerer reads them (`docs/devices.md`,
+  "Work hours");
+  the same question decides where a started task goes when its heavy run waits too long in line (`docs/heavy-runs.md`,
+  "Waiting work that moves").
   Off, nothing is asked and the ordinary rules choose.
   It is on by default because, like the reply checks, it reaches only the person's own models or a decision model they approved.
 - `awake`, Keep a computer awake while it works: when work starts on a computer, the questions read the local time, whether that computer is plugged in or on battery and every current standing direction, and answer for plugged in and for battery whether the directions say to keep it awake, let it sleep or say nothing, whether that depends on the time, and which direction decided (`docs/helper.md`, "Staying awake while it works").
@@ -300,6 +338,7 @@ The listed uses are:
   `pnpm score:merge` asks the real low-tier Claude adapter about held-out public changes from this repository's history in `tests/fixtures/merge/eval.jsonl`, many read under several directions at once, some naming a risk radar reading, both letting a change merge and leaving it to the person; `--split development` selects the separate tuning cases, `--split all` both, `--model` another model, and `--out` writes each outcome, including the model’s reply on a miss when one arrived.
   `--decision-model jev` answers both questions on Jev first, as the app does with Jev picked, the Claude model answering only where a Jev call fails, reading `TYPESAFE_API_KEY` for that run only; the report counts which model answered each case, and the reading scorer counts a Jev abstention as its own outcome, `abstained`, since the app keeps nothing for it.
   `pnpm score:merge --question reading` asks the reading question alone about the direction wordings in `tests/fixtures/merge/readings.jsonl` and reports accuracy, macro precision, recall and F1 over the readings, the answer rate (wordings that got an option, not an abstention or a failure), each reading's own, loose misses (the wrong side of merge or ask) and lost asks (an ask wording read as anything but an ask).
+  `pnpm score:merge --study` runs the separate [offline model comparison](merge-model-study.md) with fixed readings and no fallback to another model.
   Precision and recall count correctly attributed merges against all predicted and expected merges respectively; F1 combines them, and accuracy requires the exact option and direction.
   The answer rate counts the cases the merge question answered rather than abstained on or failed.
   Disposition accuracy counts how often the resulting merge or wait matches the expected disposition, regardless of the option's spelling.
@@ -457,13 +496,19 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   S7b removed the dead confidence fields with it - `KindVerdict.confidence`, `WorkShape.kind_confidence`, `RoutingPolicy.confidenceFloor` are gone and a pre-S7b row simply parses without them.
   Two implementations: `AdaptedDecisionModel` is S3's walk and session generalised, and a consumer PINS its served bytes (`adapterInstruction`, `adapterText`) so its fingerprint cannot drift - which is what made S7a a no-op by construction; `JevDecisionModel` (`decisions/jev/`) and `GeminiDecisionModel` (`decisions/gemini/`), both Biome-fenced so only `src/core/decisions/` and the composition root reach them, are TypeSafe's Jev and Google's Gemini Decision 1, OFF by default behind the user's own key (kept in Secrets as a `decision-models` entry the `decision-keys` setting names, or 0600 under `userData/decisions/<id>/` only without Secrets; never the settings row, never an env var), listed as an egress in `docs/architecture.md` §1, `INFINITARY_JEV_URL` and `INFINITARY_GEMINI_DECISIONS_URL` dev-only.
   A native failure is answered by the adapter with one reason line; only the vendor's own authentication failure (a 401, and for Google a 400 naming `API_KEY_INVALID`) flips the row to `key rejected`, once per key, one feed line, no card.
-  The surface is Settings → **Intelligence** (the tab's new label; the id, the `open subscriptions` effect and the e2e ids are unchanged) → Models → Decisions, hint "Efficient decision making", four `surface: "core"` channels off the frozen `models` namespace.
+  The surface is Settings → **Intelligence** (the tab's new label;
+  the id,
+  the `open subscriptions` effect and the e2e ids are unchanged) → Decisions,
+  four `surface: "core"` channels off the frozen `models` namespace.
   `tests/e2e/decision-models.spec.ts` is the binding test and `pnpm score:kinds --decision-model jev` scores it.
   S7c asked whether a decision model should pre-sort supervision; the captain answered no (C7 A) - it shipped as the whose-turn rule, with no `decide()` in the report path at all.
 
 ## Decision models from a provider
 
-Settings → Intelligence → Models → Decisions lists each provider of `DECISION_PROVIDERS` ("Every provider in the list" above); one is ready to pick for each enabled, signed-in account of that provider whose Pi catalog lists a System One decision model, and its row opens that provider's models.
+Settings → Intelligence → Decisions lists each provider of `DECISION_PROVIDERS` ("Every provider in the list" above);
+one is ready to pick for each enabled,
+signed-in account of that provider whose Pi catalog lists a System One decision model,
+and its row opens that provider's models.
 Today that is OpenRouter (FI3-505) and OpenCode Go.
 The picker lists every System One model in the provider's Pi classifier catalog, grouped under its maker, makers A to Z, a family's Latest alias (an id starting `~`) first and then by name, each row reading the model and dollars per million input tokens; output is free.
 The maker is the catalog name's `Maker: ` prefix (`LiquidAI: d1` reads LiquidAI); for an OpenCode Go row without one, the prefix of the wrap's entry of the same id ("OpenCode Go", below); else the id's owner segment, else the provider's name.

@@ -36,13 +36,15 @@ import { startCardDrafts } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { type ComposerSlice, composerSlice, mainInputHeld, mainSendWaits } from "./composer";
 import { keepWordsByFirstMate } from "./firstMateWords";
+import { followPolicy } from "./followPolicy";
 import { followOverlayLending } from "./lendDraft";
 import { conversationFocus, projectFocus } from "./projectFocus";
+import { mirrorReviewModelPicks } from "./reviewModelPicks";
 import { mirrorCardAnswers } from "./savedCardAnswers";
 import { shownEntry, withoutKey } from "./stack";
 import { openNotifiedCard, type StackSlice, stackSlice } from "./stackActions";
 import { followStageBoard } from "./stageBoard";
-import { STRIP_ROUNDS } from "./strip";
+import { STRIP_READ } from "./strip";
 import { type VoiceSlice, voiceSlice } from "./voice";
 
 /**
@@ -356,18 +358,6 @@ function readCallsShown(round = new ReadRound()): Promise<void> {
     .catch(() => {});
 }
 
-function setBrowserPolicy(policy: import("@shared/managedPolicy").ManagedPolicy): void {
-  useShellStore.setState({ browserDisabled: policy.effective.disableBrowser });
-}
-
-function readBrowserPolicy(round = new ReadRound()): Promise<void> {
-  if (!window.infinitary.policy) return Promise.resolve();
-  return round
-    .ask("inf:policy:get", [], () => window.infinitary.policy.get())
-    .then(setBrowserPolicy)
-    .catch(() => {});
-}
-
 /**
  * Reads the cards and sets what `loaded` gives once they are applied, and
  * resolves to whether they were read. A read that fails is remembered (`cardsReadFailed`) rather than only swallowed, as
@@ -392,7 +382,6 @@ windowReads.follow(readReleaseNotes);
 windowReads.follow(readDevicesShown);
 windowReads.follow(readSecretsShown);
 windowReads.follow(readCallsShown);
-windowReads.follow(readBrowserPolicy);
 windowReads.follow(readBoard);
 windowReads.follow((round, reload) => {
   const { getState, setState } = useShellStore;
@@ -563,8 +552,8 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     // The first status read also covers a lock already present at startup.
     readSecretsShown();
     readCallsShown();
-    window.infinitary.policy?.onChange(setBrowserPolicy);
-    readBrowserPolicy();
+    if (window.infinitary.policy)
+      followPolicy((policy) => set({ browserDisabled: policy.effective.disableBrowser }));
     window.infinitary.cards.onCards((cards) => get().applyCards(cards));
     // The project focus holds other projects' cards back (docs/project-focus.md "The card stack").
     projectFocus.subscribe(() => get().applyHold());
@@ -633,6 +622,8 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       void get().loadFirstRun();
     });
     window.infinitary.voice.onProgress((progress) => {
+      // A panel or the first mate can start the download outside this page.
+      if (progress.fraction === 1) set({ voiceModelReady: true });
       const notice = get().voiceNotice;
       if (notice?.kind === "download") {
         set({ voiceNotice: { kind: "download", fraction: progress.fraction } });
@@ -689,7 +680,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     const focus = conversationFocus();
     try {
       const page = await window.infinitary.conversation.thread({
-        limit: STRIP_ROUNDS,
+        limit: STRIP_READ,
         ...(focus ? { projectId: focus } : {}),
       });
       // A page read across a message sent meanwhile cannot say which
@@ -800,6 +791,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
           reply: null,
           ...(event.through ? { through: event.through } : {}),
           ...(event.spoken ? { spoken: true as const } : {}),
+          ...(event.callTurn ? { callTurn: event.callTurn } : {}),
           ...(event.askId !== undefined ? { askId: event.askId } : {}),
           ...(event.sentAt !== undefined ? { sentAt: event.sentAt } : {}),
           ...(event.files && event.words !== undefined
@@ -870,6 +862,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
 // every retirement the shell makes (./savedCardAnswers.ts, INF-2710).
 useShellStore.subscribe((state, previous) =>
   mirrorCardAnswers(state.cardAnswers, previous.cardAnswers),
+);
+useShellStore.subscribe((state, previous) =>
+  mirrorReviewModelPicks(state.reviewModelPicks, previous.reviewModelPicks),
 );
 
 // A card's landed sign-in lives only while Settings stays open (INF-8749):

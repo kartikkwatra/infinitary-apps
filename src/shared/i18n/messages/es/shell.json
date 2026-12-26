@@ -173,6 +173,7 @@
   "shellTopBarSettings": "Configuración",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "No se pudo transcribir. Puedes seguir escribiendo.",
+  "shellTranscribeGraphicsMemory": "El dictado necesita unos 2,5 GB de memoria de la tarjeta gráfica, más de lo que esta computadora tiene libre. Puedes seguir escribiendo.",
   "shellUpdateAlpha": "Actualizaciones alfa",
   "shellUpdateAvailable": "Actualización disponible: {version}",
   "shellUpdateInstall": "Instalar",

@@ -32,7 +32,7 @@ describe("generate-self-source", () => {
     if (outDir) rmSync(outDir, { recursive: true, force: true });
   });
 
-  it("archives source without test data, draft terms or README pictures and indexes live behavior", async () => {
+  it("archives source without test data, draft terms, the App Store listing or old pictures and indexes live behavior", async () => {
     outDir = scratchDir("infinitary-self-source-");
     const result = spawnSync(process.execPath, [scriptPath, "--out", "."], {
       cwd: outDir,
@@ -42,9 +42,31 @@ describe("generate-self-source", () => {
     // The archive is temporary. Only the installer resources remain.
     expect(readdirSync(outDir).sort()).toEqual(["self-map.json", "self-source"]);
     const selfSource = join(outDir, "self-source");
-    expect(existsSync(join(selfSource, "tests/fixtures"))).toBe(false);
-    expect(existsSync(join(selfSource, "DATA-TERMS.md"))).toBe(false);
-    expect(existsSync(join(selfSource, ".github/readme"))).toBe(false);
+    // INF-17887's approved plan, part 1: the packaged source loses these files
+    // and no other, so runbooks, skills, design assets and samples all stay.
+    const leftOut = [
+      /^tests\/fixtures\//,
+      /^DATA-TERMS\.md$/,
+      /^\.github\/readme\//,
+      /^release-notes\/pictures\//,
+      /^packaging\/app-store\//,
+      /^docs-site\/public\/.*\.(jpg|png|webp)$/,
+    ];
+    const tracked = spawnSync("git", ["ls-tree", "-rz", "--name-only", "HEAD"], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+    })
+      .stdout.split("\0")
+      .filter((file) => file.length > 0);
+    const packaged = new Set(
+      readdirSync(selfSource, { recursive: true, encoding: "utf8" }).map((file) =>
+        file.replaceAll("\\", "/"),
+      ),
+    );
+    expect(tracked.filter((file) => !packaged.has(file))).toEqual(
+      tracked.filter((file) => leftOut.some((rule) => rule.test(file))),
+    );
     expect(existsSync(join(selfSource, "LICENSE"))).toBe(true);
     expect(existsSync(join(selfSource, "NOTICE"))).toBe(true);
     expect(existsSync(join(selfSource, "AGENTS.md"))).toBe(true);

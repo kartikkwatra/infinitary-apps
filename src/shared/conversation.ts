@@ -161,10 +161,12 @@ export type StripRound = {
   id?: string;
   /** The card the round acted on. */
   card?: ConversationCard;
+  /** When it was recorded, where the page or the window's message says. */
+  at?: number;
 } & (
   | { kind: "message"; round: LastRound }
-  | { kind: "choice"; label: string }
-  | { kind: "reply"; you: string; files?: SentFile[] }
+  | { kind: "choice"; label: string; spoken?: true }
+  | { kind: "reply"; you: string; files?: SentFile[]; spoken?: true }
 );
 
 /** The conversation's newest page as the strip keeps it, with the message sequence it was read at. */
@@ -210,6 +212,7 @@ export function stripRounds(input: StripInput): StripRound[] {
     return {
       key: `m:${seq - i}`,
       kind: "message",
+      ...(said.sentAt !== undefined ? { at: said.sentAt } : {}),
       ...extra,
       round: {
         you: said.you,
@@ -230,16 +233,26 @@ export function stripRounds(input: StripInput): StripRound[] {
   for (const read of page?.rounds ?? []) {
     const card = read.kind === "message" ? {} : { card: read.card };
     if (read.kind === "choice") {
-      newest.push({ key: read.id, id: read.id, ...card, kind: "choice", label: read.label });
+      newest.push({
+        key: read.id,
+        id: read.id,
+        at: read.at,
+        ...card,
+        kind: "choice",
+        label: read.label,
+        ...(read.spoken ? { spoken: true as const } : {}),
+      });
       continue;
     }
     if (read.kind === "reply" && !sentAsMessage(read)) {
       newest.push({
         key: read.id,
         id: read.id,
+        at: read.at,
         ...card,
         kind: "reply",
         you: read.words ?? read.you,
+        ...(read.spoken ? { spoken: true as const } : {}),
         ...(read.files ? { files: read.files } : {}),
       });
       continue;
@@ -255,6 +268,7 @@ export function stripRounds(input: StripInput): StripRound[] {
     newest.push({
       key: read.id,
       id: read.id,
+      at: read.at,
       ...card,
       kind: "message",
       round: {

@@ -1,7 +1,7 @@
 import { answerWaitWords } from "./cardLeave.ts";
 import { formatDate, formatNumber, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { type RequiredActionStatus, stepWayBackWords } from "./requiredActions.ts";
+import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
 import type { TaskView } from "./tasks";
 import { workPostureLabel } from "./workPosture";
 
@@ -185,7 +185,8 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       task.requiredAction?.result ?? (task.closedReason === "failed" ? "Failed" : ""),
     );
   }
-  if (task.requiredAction) return reading("waiting", stepStatusWords(task.requiredAction));
+  if (task.requiredAction && stepAsksCaptain(task.requiredAction))
+    return reading("waiting", stepStatusWords(task.requiredAction));
   if (task.answerNoteId)
     return {
       ...reading(
@@ -201,6 +202,8 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       task.waitingCardMerges ? "Waiting for your merge" : "A decision card is ready",
     );
   }
+  // A step whose card is held on its waits comes up by itself: Queued, with what brings it up.
+  if (task.requiredAction) return reading("queued", stepStatusWords(task.requiredAction));
   // Preparation is not Working and not Idle. A ready decision above still wins.
   if (
     task.startAttempt?.phase === "preparing" ||
@@ -375,9 +378,10 @@ export function taskStatusLabel(reading: TaskStatusReading): string {
 }
 
 /**
- * A step's reason beside Waiting on you: what brings its card up, or, once put
- * off with Not now, that nothing is set to (docs/required-actions.md, "A
- * step's way back"). An older home sends no way back and keeps its old words.
+ * A step's reason: beside Queued, what brings its card up; beside Waiting on
+ * you, once put off with Not now, that nothing is set to
+ * (docs/required-actions.md, "A step's way back"). An older home sends no way
+ * back and keeps its old words.
  */
 function stepStatusWords({ state, wayBack }: RequiredActionStatus): string {
   const back = wayBack ? stepWayBackWords(wayBack) : undefined;

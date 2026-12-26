@@ -15,10 +15,12 @@ import {
   SETTLE_FACTS_OPEN,
 } from "@shared/cards";
 import { softHoldWords } from "@shared/holds";
+import { saidTitle } from "@shared/i18n/said";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { DROP_REVIEW_STALE, dropReviewKeys, NO_LONGER_WANTED } from "@shared/recordDrop";
 import type { WorkShape } from "@shared/routingPolicy";
 import {
+  changeLinesSaid,
   changeLinesShortWords,
   changeLinesWords,
   DEFAULT_WORKSPACE_WORD,
@@ -668,8 +670,10 @@ describe("the task graph (task-system P2)", () => {
       // A readable version: the signed counts in the open, their words on rest.
       seedDelivery(tasks, taskId, { headSha: first, ci: "green", ciAt: Date.now() });
       await tick();
+      const title = saidTitle([changeLinesSaid(128, 42)]);
+      expect(title).toContain(` title="${changeLinesWords(128, 42)}" `);
       expect(lines()).toBe(
-        `<span data-fact="lines" title="${changeLinesWords(128, 42)}"><span class="${SETTLE_FACT_VALUE_CLASS}">${changeLinesShortWords(128, 42)}</span></span>`,
+        `<span data-fact="lines"${title}><span class="${SETTLE_FACT_VALUE_CLASS}">${changeLinesShortWords(128, 42)}</span></span>`,
       );
       expect(tasks.get(taskId)?.delivery?.changeLines).toMatchObject({
         base,

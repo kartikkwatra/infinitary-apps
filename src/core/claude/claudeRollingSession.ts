@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { type Query, query as sdkQuery } from "@anthropic-ai/claude-agent-sdk";
 import { FULL_ACCESS } from "@shared/approvalMode";
-import { PROGRESS_TOOL_NAMES } from "@shared/events";
+import { type FmUsage, PROGRESS_TOOL_NAMES } from "@shared/events";
 import type { Reasoning } from "@shared/reasoning";
 import { sandboxedCrewSpec } from "../axi/crewCommandTool";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
@@ -37,7 +37,7 @@ import {
   readClaudeWorkSettings,
 } from "./claudeAccess";
 import { claudeActionGate } from "./claudeActionGate";
-import { ClaudeCallUsage } from "./claudeCallUsage";
+import { ClaudeCallUsage, requestTokens } from "./claudeCallUsage";
 import { resolveClaudeExecutable } from "./claudeCli";
 import { ClaudeClientExit } from "./claudeClientProcess";
 import type { ClaudeCostSubscription } from "./claudeCostReports";
@@ -1045,15 +1045,36 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
 
   private callUsage(): ClaudeCallUsage {
     return new ClaudeCallUsage(
-      (usage) => this.emit({ type: "turn_end", taskId: this.taskId, usage }),
+      (usage) =>
+        this.emit({ type: "turn_end", taskId: this.taskId, usage: this.withEffort(usage) }),
       (model) => canonicalClaudeModelId({ value: model }),
     );
   }
 
+  /**
+   * A usage reading with the level the client runs its conversation at
+   * (`writingModel`), where every model share in it is that conversation's
+   * model: a subagent's own model may run at another level.
+   */
+  private withEffort(usage: FmUsage): FmUsage {
+    const effort = this.writingModel()?.modelEffort;
+    const main = this.replyModel && canonicalClaudeModelId({ value: this.replyModel });
+    if (!effort || !main || usage.models?.some((part) => part.model !== main)) return usage;
+    return { ...usage, effort };
+  }
+
   protected normalized(result: ClaudeNormalizeResult, message: unknown): ClaudeNormalizeResult {
-    return (message as { type?: unknown } | null)?.type === "result"
-      ? { ...result, events: this.calls.settle(result.events, this.normalizer.totals) }
-      : result;
+    if ((message as { type?: unknown } | null)?.type !== "result") return result;
+    return {
+      ...result,
+      events: this.calls
+        .settle(result.events, this.normalizer.totals)
+        .map((event) =>
+          event.type === "turn_end" && event.usage
+            ? { ...event, usage: this.withEffort(event.usage) }
+            : event,
+        ),
+    };
   }
 
   protected observe(message: unknown, result: ClaudeNormalizeResult): void {
@@ -1070,9 +1091,13 @@ export class ClaudeRollingSession extends ClaudeQueryCore<SessionEvent> implemen
       uuid?: unknown;
       parent_tool_use_id?: unknown;
       message?: { model?: unknown };
-      event?: { type?: unknown; message?: { model?: unknown } };
+      event?: { type?: unknown; message?: { model?: unknown; usage?: unknown } };
     };
     if (record.parent_tool_use_id == null) {
+      if (record.type === "stream_event" && record.event?.type === "message_start") {
+        const held = requestTokens(record.event.message?.usage);
+        if (held > 0) this.spec.onRequestTokens?.(held);
+      }
       const model =
         record.type === "assistant"
           ? record.message?.model

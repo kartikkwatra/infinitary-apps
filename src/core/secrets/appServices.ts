@@ -3,7 +3,7 @@ import { namedSecrets } from "./authority";
 import { type BrokeredUse, type SecretBroker, validBrokeredUse } from "./brokers";
 import type { ProtectedSecrets } from "./protected";
 import { newReference } from "./references";
-import type { SecretRequests, UseReceipt, UseState } from "./requests";
+import type { KeyUnavailable, SecretRequests, UseReceipt, UseState } from "./requests";
 
 /** What an app service's use reads of Secrets' protected owner (`SecretsSettings`' own). */
 type Owner = { protected: ProtectedSecrets; requests: SecretRequests };
@@ -122,15 +122,18 @@ export class SecretAppServices {
    * A host-registered consumer's use, awaited to its end (docs/secrets.md,
    * "App services"): the receipt once it is no longer waiting or running,
    * and the broker's private result when it completed. A use with no saved
-   * decision raises the ordinary exact-use card and waits on it.
+   * decision raises the ordinary exact-use card and waits on it. An
+   * unavailable one says why (`KeyUnavailable`).
    */
-  async use(input: BrokeredUse): Promise<{ state: UseState; result?: unknown }> {
+  async use(
+    input: BrokeredUse,
+  ): Promise<{ state: UseState; result?: unknown; why?: KeyUnavailable }> {
     let resolve: (receipt: UseReceipt) => void = () => {};
     const ended = new Promise<UseReceipt>((done) => {
       resolve = done;
     });
     const owner = await this.host.ready();
-    if (!owner) return { state: "unavailable" };
+    if (!owner) return { state: "unavailable", why: "unreadable" };
     const copied = structuredClone(input);
     if (!validBrokeredUse(copied)) throw new Error("Invalid brokered request.");
     const receipt = await this.brokerOn(owner, copied);
@@ -158,6 +161,8 @@ export class SecretAppServices {
     }
     // Always allow sets its secrets once the use has begun: the consumer's next use waits for that save.
     await this.host.deciding.get(`use-${final.request}`);
+    if (final.state === "unavailable")
+      return { state: final.state, why: await whyOf(owner, owner.requests.gone(final.request)) };
     if (final.state !== "completed") return { state: final.state };
     return { state: "completed", result: owner.protected.takeBrokerResult(final.request) };
   }
@@ -268,4 +273,11 @@ export class SecretAppServices {
     this.unwritten.add(ref);
     return ref;
   }
+}
+
+/** Why a use answered unavailable: a secret no longer kept, a lock read now, or anything else. */
+async function whyOf(owner: Owner, gone: boolean): Promise<KeyUnavailable> {
+  if (gone) return "gone";
+  const status = await owner.protected.status().catch(() => "unavailable" as const);
+  return status === "locked" ? "locked" : "unreadable";
 }

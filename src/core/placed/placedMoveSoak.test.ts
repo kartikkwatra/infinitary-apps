@@ -335,12 +335,13 @@ it("moves two tasks back and forth without losing their current copy or conversa
         const { seq } = JSON.parse(
           readFileSync(join(at.folders(task).root, "state.json"), "utf8"),
         ) as { seq: number };
+        // Rule 1: what the computer the move leaves reports reaches a stay the move holds, so the conversation door refuses it.
         await expect(
           home.placed.answer(at.deviceId, "inf:work:events", {
             task,
             events: [{ seq: seq + 1, at: Date.now(), event: { type: "background_work_changed" } }],
           }),
-        ).rejects.toThrow("moving off");
+        ).rejects.toThrow("move to another computer holds its stay");
       }
       for (const step of actors.slice(index * 3, index * 3 + 3))
         await interleave(task, step, from, to);

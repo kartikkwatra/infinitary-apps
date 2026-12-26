@@ -226,7 +226,7 @@ export function createAccountStore(
         offline,
         ...devEndpoint("CODEX_MODELS_URL"),
       }),
-      xai: grokListReader({ resolveAuth, http, offline, ...devEndpoint("GROK_MODELS_URL") }),
+      xai: grokListReader({ resolveAuth, http, offline }),
     },
     accounts: () =>
       vault

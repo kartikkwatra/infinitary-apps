@@ -71,17 +71,22 @@ const SENSITIVE_HEADER_PATTERN = new RegExp(
   `${SENSITIVE_KEY_PATTERN}\\s*:\\s*(?:${QUOTED_VALUE_PATTERN}|[^\\r\\n]*)`,
   "gi",
 );
+const PRIVATE_KEY = "[redacted key]";
+// An unquoted value ends at a space, and PRIVATE_KEY holds one, so it is named whole here.
 const SENSITIVE_ASSIGNMENT_PATTERN = new RegExp(
   `${SENSITIVE_KEY_PATTERN}\\s*=\\s*` +
-    `(?:${BEARER_VALUE_PATTERN}|${SHELL_QUOTED_VALUE_PATTERN}|${QUOTED_VALUE_PATTERN}|${UNQUOTED_VALUE_PATTERN})`,
+    `(?:${PRIVATE_KEY.replace("[", "\\[")}|${BEARER_VALUE_PATTERN}|${SHELL_QUOTED_VALUE_PATTERN}|${QUOTED_VALUE_PATTERN}|${UNQUOTED_VALUE_PATTERN})`,
   "gi",
 );
 const BEARER_PATTERN = new RegExp(`\\b${BEARER_VALUE_PATTERN}`, "gi");
 
-// The issuer formats come from their one owner, in the order this list has
-// always had: a label's pattern run before or after them writes other words.
+// The issuer formats come from their one owner. The order matters: a label's
+// pattern run before or after a format writes other words, and one run before
+// the private key's takes only its BEGIN line, so no whole key is left to find
+// and its body stays readable. The private key is the one format of many lines.
 const API_KEY = "[redacted api key]";
 const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
+  [KEY_FORMATS.privateKey, PRIVATE_KEY],
   [KEY_FORMATS.anthropic, API_KEY],
   [KEY_FORMATS.openai, API_KEY],
   [KEY_FORMATS.xai, API_KEY],
@@ -92,7 +97,6 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [SENSITIVE_HEADER_PATTERN, "[redacted credential]"],
   [BEARER_PATTERN, "Bearer [redacted]"],
   [SENSITIVE_ASSIGNMENT_PATTERN, "[redacted credential]"],
-  [KEY_FORMATS.privateKey, "[redacted key]"],
   [KEY_FORMATS.awsKeyId, API_KEY],
   [KEY_FORMATS.slack, "[redacted token]"],
   [KEY_FORMATS.googleClientSecret, API_KEY],

@@ -70,7 +70,11 @@ export function home(
     | ((forge: BatchHostForge) => ReturnType<typeof standInGit>)
     | undefined = undefined,
   /** Whether the start reads the stuck rule's sources, as the app's wiring does. */
-  options: { stalled?: true; mergeDecision?: SettleServiceHost["mergeDecision"] } = {},
+  options: {
+    stalled?: true;
+    mergeDecision?: SettleServiceHost["mergeDecision"];
+    approvalsRead?: SettleServiceHost["approvalsRead"];
+  } = {},
 ) {
   const db = freshDatabase();
   const tasks = new TaskService({ db, strict: true });
@@ -108,6 +112,7 @@ export function home(
   const start = () =>
     createOwnBatches({
       mergeDecision: options.mergeDecision,
+      approvalsRead: options.approvalsRead,
       repos,
       forgeFor: () => forge,
       ticker: {

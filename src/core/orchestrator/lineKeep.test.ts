@@ -233,3 +233,27 @@ it("records no keep from a card or direction that does not exist, or beside a mo
   ).toBe("Pass stay_from alone, without computer or cancel.");
   expect(tasks.get("0b11061a")?.shape?.line_kept).toBeUndefined();
 });
+
+// INF-16603's plan, part 3, lets the app move waiting work by itself "unless
+// you named or kept its computer", and a crewmate says in a report when its
+// next steps need the computer it is on, "so the first mate keeps the task
+// there" (INF-14952): that keep has no card or direction to name.
+it("keeps a task whose crewmate reported that its next steps need its computer, and none without a report", async () => {
+  const { tasks, run, key } = await seat();
+  expect(await run("move_task", { task_id: "0b12185a", stay_from: "report" })).toBe(
+    `Not kept: ${key("0b12185a")} has no report.`,
+  );
+  tasks.turns.recordReport("0b12185a", {
+    text: "The next checks drive the simulator only this Mac has.",
+  });
+
+  expect(await run("move_task", { task_id: "0b12185a", stay_from: "report" })).toContain(
+    `Kept ${key("0b12185a")} where it waits, from report:`,
+  );
+
+  expect(keptOn(tasks)("0b12185a", MINI)).toBe(true);
+  expect(tasks.timeline("0b12185a").at(-1)).toMatchObject({
+    feed: true,
+    text: "Stays in the heavy-run line here: its next steps need the computer it runs on",
+  });
+});

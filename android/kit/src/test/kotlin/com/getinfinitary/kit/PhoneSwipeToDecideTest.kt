@@ -24,13 +24,14 @@ class PhoneSwipeToDecideTest {
 
     private fun action(
         id: String, label: String, default: Boolean = false, declines: Boolean = false, danger: Boolean = false,
-        variant: String? = null, effect: Map<String, Any>? = null, critique: Boolean = false,
+        variant: String? = null, effect: Map<String, Any>? = null, critique: Boolean = false, confirmDiscard: Boolean = false,
     ): JsonElement = json(buildMap {
         put("id", id); put("label", label)
         if (default) put("default", true)
         if (declines) put("declines", true)
         if (danger) put("danger", true)
         if (critique) put("critique", true)
+        if (confirmDiscard) put("confirmDiscard", true)
         variant?.let { put("variant", it) }
         effect?.let { put("effect", it) }
     })
@@ -79,9 +80,11 @@ class PhoneSwipeToDecideTest {
         }
     }
 
-    /** The real merge card (crewmateCards.ts): Discard carries only `danger: true`. */
+    /** The merge card as the computer sends it (crewmateCards.ts): Discard is marked danger and never `declines`. */
     @Test fun aMergeCardsDiscardOpensAOneRowRedMenu() {
-        val discard = action("discard", "Discard", declines = true, danger = true)
+        val discard = action(
+            "discard", "Discard", danger = true, confirmDiscard = true, effect = mapOf("kind" to "settle", "mode" to "discard"),
+        )
         val merge = action("merge", "Merge", default = true, effect = mapOf("kind" to "merge"))
         val merging = card(actions = listOf(discard, merge))
         assertEquals(PhoneSwipeOutcome.PressAction(merge), PhoneSwipeDecision.resolve(merging, main, PhoneSwipeCardState()))

@@ -7,7 +7,7 @@ import CoreGraphics
 /// point of light placed by project and seeded by its id, linked to its nearest same-project neighbours. Distances are
 /// the desktop's scene px; integer draws are JavaScript's 32-bit ones, so places and links match the desktop's exactly.
 enum PhoneCrewWeb {
-    static var tuning: CharacterCatalog.MassiveFleet { CharacterCatalog.shared.massiveFleet }
+    static let tuning = CharacterCatalog.shared.massiveFleet
 
     /// Whether a formation holding `count` crew, none leaving, takes the web.
     static func massive(_ count: Int) -> Bool { count > tuning.threshold }
@@ -20,10 +20,11 @@ enum PhoneCrewWeb {
     enum Kind: String { case mesh, bridge }
     /// A link between two members: within a project, or a faint bridge to the next project round the ring.
     struct Edge: Equatable { let a, b: String; let kind: Kind }
-    /// A link as this frame draws it: how much of its light it has before the ends' own.
-    struct Link { let from, to: String; let kind: Kind; let light: Double }
-    /// A finished request's light running along one link, `t` of the way from its crewmate.
-    struct Pulse { let from, to: String; let t, strength: Double }
+    /// A link as this frame draws it, its ends by place (the formation's members, then the frame's glyphs): how much of
+    /// its light it has before the ends' own.
+    struct Link { var from, to: Int; let kind: Kind; let light: Double }
+    /// A finished request's light running along one link, `t` of the way from its crewmate, its ends by place as a link's.
+    struct Pulse { var from, to: Int; let t, strength: Double }
 
     /// JavaScript's string order, by UTF-16 code units, which the desktop's sorts use.
     static func before(_ a: String, _ b: String) -> Bool { a.utf16.lexicographicallyPrecedes(b.utf16) }
@@ -164,13 +165,23 @@ enum PhoneCrewWeb {
         return edges
     }
 
-    /// A place on the halo's plane turned `turn` rad round the first mate and seen on the tilted plane, z toward the
-    /// camera; `flatten` opens it toward face-on as the tunnel warp does the galaxy.
+    /// The halo's plane turned `turn` rad round the first mate and seen tilted, for every light on it: `flatten` opens it
+    /// toward face-on as the tunnel warp does the galaxy.
+    struct Halo {
+        private let tilt: PhoneSceneRoster.Tilt, cosTurn, sinTurn: Double
+        init(turn: Double, flatten: Double = 0) {
+            tilt = .init(incline: tuning.web.tiltDeg * (.pi / 180) * (1 - flatten), node: tuning.web.node)
+            cosTurn = cos(turn); sinTurn = sin(turn)
+        }
+        /// Where a place on the plane shows, z toward the camera.
+        func project(_ p: Place) -> (x: Double, y: Double, z: Double) {
+            let n = p.x * cosTurn - p.y * sinTurn, o = p.x * sinTurn + p.y * cosTurn
+            let s = o * tilt.cosIncline - p.h * tilt.sinIncline, g = o * tilt.sinIncline + p.h * tilt.cosIncline
+            return (n * tilt.cosNode - s * tilt.sinNode, n * tilt.sinNode + s * tilt.cosNode, g)
+        }
+    }
     static func project(_ p: Place, turn: Double, flatten: Double = 0) -> (x: Double, y: Double, z: Double) {
-        let w = tuning.web, tilt = w.tiltDeg * (.pi / 180) * (1 - flatten)
-        let n = p.x * cos(turn) - p.y * sin(turn), o = p.x * sin(turn) + p.y * cos(turn)
-        let s = o * cos(tilt) - p.h * sin(tilt), g = o * sin(tilt) + p.h * cos(tilt)
-        return (n * cos(w.node) - s * sin(w.node), n * sin(w.node) + s * cos(w.node), g)
+        Halo(turn: turn, flatten: flatten).project(p)
     }
 
     /// How far the web has turned after `seconds` of its formation's clock, rad: the galaxy's way, slower.
@@ -226,120 +237,127 @@ enum PhoneCrewWeb {
     }
 
     /// One formation's web, as the desktop's CrewWeb: the switch, each member's place easing to its target, the links,
-    /// the light a wire-up leaves on a link's ends, and each member's neighbours for a finished request's pulses.
+    /// and the light a wire-up leaves on a link's ends. Members, links and pulses are named by place in the list
+    /// `advance` last laid out.
     struct Formation {
         private(set) var change = Switch()
         var blend: Double { change.blend }
         private var settled = true, time = 0.0, flatten = 0.0
-        private var live: [String: (place: Place, seed: UInt32, working: Bool, mark: Bool)] = [:]
-        private var targets: [String: Place] = [:]
-        /// Every link the web keeps now.
-        private(set) var edges: [Edge] = []
-        private var layoutKey = ""
-        /// The members as the last frame listed them: an unchanged roster skips building and sorting the layout key.
-        private var lastMembers: [Member] = []
-        private var flashes: [String: Double] = [:]
-        private var neighbours: [String: [String]] = [:]
+        /// One member's light on the halo.
+        private struct Light {
+            let mark: Bool, working: Bool
+            /// Its seed's draws: each axis's share of the drift's pace and its start, and how late it leaves the galaxy.
+            let pace: (Double, Double, Double), start: (Double, Double, Double), late: Double
+            var target: Place, place: Place
+            /// Where it sits this frame, drifting.
+            var at: Place
+            /// The light a link wiring up has left on it.
+            var flash = 0.0
+        }
+        private var lights: [Light] = []
+        private var keys: [String] = []
+        /// Every link the web keeps now, its ends by place, and whether each carries a finished request this frame.
+        private var edges: [(a: Int, b: Int, kind: Kind)] = []
+        private var carries: [Bool] = []
+        private var layout: (key: String, targets: [String: Place], edges: [Edge])?
 
-        /// Advance the switch and the places: `members` are the formation's crew and its program marks, `count` its
-        /// crew, `landed` how many of those have landed, `newest` the crewmate who arrived last, `time` its clock (s),
-        /// which turns the halo and drifts the lights, and `flatten` how far a warp opens it face-on.
-        mutating func advance(_ members: [Member], count: Int, landed: Int, newest: String?, now: Double, dt: Double,
+        /// Advance the switch and the places: `members` are the formation's crew and its program marks, `same` whether
+        /// they are the last call's, `count` its crew, `landed` how many of those have landed, `newest` the crewmate who
+        /// arrived last, `time` its clock (s), which turns the halo and drifts the lights, and `flatten` how far a warp
+        /// opens it face-on.
+        mutating func advance(_ members: [Member], same: Bool, count: Int, landed: Int, newest: String?, now: Double, dt: Double,
                               time: Double, flatten: Double, settled: Bool, reachable: Bool = true) {
             self.settled = settled; self.time = time; self.flatten = flatten
             change.step(count: count, landed: landed, newest: newest, now: now, settled: settled, reachable: reachable)
             guard change.on || change.blend > 0 else {
-                if !live.isEmpty || !edges.isEmpty {
-                    live = [:]; targets = [:]; edges = []; layoutKey = ""; lastMembers = []; flashes = [:]; neighbours = [:]
-                }
+                if !lights.isEmpty { lights = []; keys = []; edges = []; carries = []; layout = nil }
                 return
             }
-            let same = members.count == lastMembers.count && zip(members, lastMembers).allSatisfy {
-                $0.key == $1.key && $0.project == $1.project && $0.linked == $1.linked
-            }
-            if !same {
-                lastMembers = members
-                // The layout follows who is in which project, never the order they are listed in.
-                let key = members.map { "\($0.key)\t\($0.project)\t\($0.linked ? 1 : 0)" }.sorted().joined(separator: "\n")
-                if key != layoutKey {
-                    layoutKey = key
-                    targets = PhoneCrewWeb.places(members)
-                    edges = PhoneCrewWeb.links(members, places: targets)
-                }
-            }
             let ease = settled ? 1 : 1 - exp(-dt / (PhoneCrewWeb.tuning.web.settleMs / 1000))
-            var present = Set<String>()
-            for m in members {
-                guard let target = targets[m.key] else { continue }
-                present.insert(m.key)
-                guard var had = live[m.key] else {
-                    live[m.key] = (target, PhoneCrewWeb.seedOf(m.key), m.working, m.key.hasPrefix("mark:"))
-                    continue
+            if !same || lights.count != members.count { lay(members, ease: ease) }
+            else {
+                for i in lights.indices {
+                    lights[i].place.x += (lights[i].target.x - lights[i].place.x) * ease
+                    lights[i].place.y += (lights[i].target.y - lights[i].place.y) * ease
+                    lights[i].place.h += (lights[i].target.h - lights[i].place.h) * ease
                 }
-                had.working = m.working
-                had.place.x += (target.x - had.place.x) * ease
-                had.place.y += (target.y - had.place.y) * ease
-                had.place.h += (target.h - had.place.h) * ease
-                live[m.key] = had
             }
-            // A crewmate or mark that has gone is forgotten; one leaving flies home from where it was drawn.
-            for key in Array(live.keys) where !present.contains(key) { live[key] = nil; flashes[key] = nil }
             // Falling back plays no light, so a wire-up's last flashes go with it.
-            let fade = settled || !change.on ? 0 : exp(-dt / 0.35)
-            for (key, light) in flashes { flashes[key] = light * fade < 0.01 ? nil : light * fade }
+            let fade = settled || !change.on ? 0 : exp(-dt / 0.35), drift = settled ? 0 : PhoneCrewWeb.tuning.motion.driftPx
+            for i in lights.indices {
+                let left = lights[i].flash * fade
+                lights[i].flash = left < 0.01 ? 0 : left
+                let l = lights[i], far = drift * (l.mark ? 0.5 : 1), pace = l.working || l.mark ? 0.32 : 0.14
+                lights[i].at = Place(x: l.place.x + far * sin(time * pace * l.pace.0 + l.start.0), y: l.place.y + far * sin(time * pace * l.pace.1 + l.start.1),
+                                     h: l.place.h + far * sin(time * pace * l.pace.2 + l.start.2))
+            }
+        }
+
+        /// Lays the web out for a changed list: one already here eases from where it was, a newcomer starts at its place,
+        /// and one that has gone is forgotten; a crewmate leaving flies home from where it was drawn.
+        private mutating func lay(_ members: [Member], ease: Double) {
+            // The layout follows who is in which project, never the order they are listed in or who is working.
+            let key = members.map { "\($0.key)\t\($0.project)\t\($0.linked ? 1 : 0)" }.sorted().joined(separator: "\n")
+            if key != layout?.key {
+                let targets = PhoneCrewWeb.places(members)
+                layout = (key, targets, PhoneCrewWeb.links(members, places: targets))
+            }
+            guard let layout else { return }
+            let had = Dictionary(zip(keys, lights), uniquingKeysWith: { first, _ in first })
+            lights = members.map { member in
+                let seed = PhoneCrewWeb.seedOf(member.key), target = layout.targets[member.key] ?? Place(x: 0, y: 0, h: 0)
+                func pace(_ axis: Int) -> Double { 0.6 + PhoneCrewWeb.unit(seed, 23 + axis) * 0.8 }
+                func start(_ axis: Int) -> Double { PhoneCrewWeb.unit(seed, 20 + axis) * 2 * .pi }
+                var place = target
+                if let was = had[member.key]?.place {
+                    place = Place(x: was.x + (target.x - was.x) * ease, y: was.y + (target.y - was.y) * ease, h: was.h + (target.h - was.h) * ease)
+                }
+                return Light(mark: member.key.hasPrefix("mark:"), working: member.working, pace: (pace(0), pace(1), pace(2)),
+                             start: (start(0), start(1), start(2)), late: 0.25 * PhoneCrewWeb.unit(seed, 31), target: target, place: place, at: place,
+                             flash: had[member.key]?.flash ?? 0)
+            }
+            keys = members.map(\.key)
+            let places = Dictionary(members.enumerated().map { ($0.element.key, $0.offset) }, uniquingKeysWith: { first, _ in first })
+            edges = layout.edges.compactMap { edge in
+                guard let a = places[edge.a], let b = places[edge.b] else { return nil }
+                return (a, b, edge.kind)
+            }
+            carries = Array(repeating: false, count: edges.count)
         }
 
         /// How far the halo has turned: a settled frame holds it at its start.
         var turn: Double { settled ? PhoneCrewWeb.phase(0) : PhoneCrewWeb.phase(time) }
 
-        /// Where `key` sits on the halo's plane now, drifting; nil for one the web does not hold.
-        func place(_ key: String) -> Place? {
-            guard let l = live[key] else { return nil }
-            let drift = settled ? 0 : PhoneCrewWeb.tuning.motion.driftPx * (l.mark ? 0.5 : 1)
-            let pace = l.working || l.mark ? 0.32 : 0.14
-            func wobble(_ axis: Int) -> Double {
-                drift * sin(time * pace * (0.6 + PhoneCrewWeb.unit(l.seed, 23 + axis) * 0.8) + PhoneCrewWeb.unit(l.seed, 20 + axis) * 2 * .pi)
-            }
-            return Place(x: l.place.x + wobble(0), y: l.place.y + wobble(1), h: l.place.h + wobble(2))
-        }
+        /// Where the member at `index` sits on the halo's plane now, drifting; nil while the web holds none.
+        func place(_ index: Int) -> Place? { index < lights.count ? lights[index].at : nil }
 
-        /// Where `key` sits in the web on screen axes from the formation's center, scene px, turned and drifting.
-        func scene(_ key: String) -> (x: Double, y: Double, z: Double)? {
-            place(key).map { PhoneCrewWeb.project($0, turn: turn, flatten: flatten) }
-        }
-
-        /// How far `key` has come into the web: the members leave the galaxy a little apart.
-        func share(_ key: String) -> Double {
-            guard let l = live[key], blend > 0 else { return 0 }
+        /// How far the member at `index` has come into the web: the members leave the galaxy a little apart.
+        func share(_ index: Int) -> Double {
+            guard index < lights.count, blend > 0 else { return 0 }
             if blend >= 1 { return 1 }
-            return clamp01((blend - 0.25 * PhoneCrewWeb.unit(l.seed, 31)) / 0.75)
+            return clamp01((blend - lights[index].late) / 0.75)
         }
 
-        /// The light a link wiring up has left on `key`.
-        func flash(_ key: String) -> Double { blend > 0 ? flashes[key] ?? 0 : 0 }
+        /// The light a link wiring up has left on the member at `index`.
+        func flash(_ index: Int) -> Double { blend > 0 && index < lights.count ? lights[index].flash : 0 }
 
         /// The links as this frame draws them, as the desktop's CrewWeb.links: each fades as the drift stretches it past
         /// its reach, comes in with the web, and while the moment wires up, lights as the front running out from the
         /// newcomer reaches it, flashing its ends.
         mutating func links() -> [Link] {
-            neighbours = [:]
-            guard blend > 0.02 else { return [] }
+            guard blend > 0.02 else { for i in carries.indices { carries[i] = false }; return [] }
             let l = PhoneCrewWeb.tuning.links, m = PhoneCrewWeb.tuning.moment
-            let origin = change.wiring ? change.origin.flatMap { scene($0) } : nil
+            // Each light is projected once a frame, however many links it ends.
+            let halo = Halo(turn: turn, flatten: flatten), shown = lights.map { halo.project($0.at) }
+            let origin = change.wiring ? change.origin.flatMap { keys.firstIndex(of: $0) }.map { shown[$0] } : nil
             let front = PhoneCrewWeb.smooth(m.wireFrom, 1, change.progress) * m.wireReachPx
             let arriving = change.on && change.progress < 1
             let comeIn = PhoneCrewWeb.smooth(0.8, 1, blend)
             var out: [Link] = []
-            // Each light is projected once a frame, however many links it ends.
-            var projected: [String: (x: Double, y: Double, z: Double)?] = [:]
-            func at(_ key: String) -> (x: Double, y: Double, z: Double)? {
-                if let found = projected[key] { return found }
-                let point = scene(key)
-                projected[key] = .some(point)
-                return point
-            }
-            for edge in edges {
-                guard let a = at(edge.a), let b = at(edge.b) else { continue }
+            out.reserveCapacity(edges.count)
+            for (number, edge) in edges.enumerated() {
+                carries[number] = false
+                let a = shown[edge.a], b = shown[edge.b]
                 let reach = edge.kind == .bridge ? l.reachPx * l.bridgeReach : l.reachPx
                 let dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z
                 let stretch = 1 - PhoneCrewWeb.smooth(reach * l.fadeFrom, reach * l.fadeTo, (dx * dx + dy * dy + dz * dz).squareRoot())
@@ -350,27 +368,31 @@ enum PhoneCrewWeb {
                     let mid = (mx * mx + my * my + mz * mz).squareRoot()
                     light *= PhoneCrewWeb.smooth(mid - 24, mid + 24, front)
                     if abs(front - mid) < 20 {
-                        flashes[edge.a] = max(flashes[edge.a] ?? 0, 0.75)
-                        flashes[edge.b] = max(flashes[edge.b] ?? 0, 0.75)
+                        lights[edge.a].flash = max(lights[edge.a].flash, 0.75)
+                        lights[edge.b].flash = max(lights[edge.b].flash, 0.75)
                     }
                 } else { light *= arriving ? PhoneCrewWeb.smooth(0.6, 1, change.progress) : blend }
                 guard light >= 0.01 else { continue }
-                if edge.kind == .mesh && stretch > 0.5 {
-                    neighbours[edge.a, default: []].append(edge.b)
-                    neighbours[edge.b, default: []].append(edge.a)
-                }
+                carries[number] = edge.kind == .mesh && stretch > 0.5
                 out.append(Link(from: edge.a, to: edge.b, kind: edge.kind, light: light))
             }
             return out
         }
 
-        /// A finished request's light running out along `key`'s links, `since` seconds after it finished, at `strength`:
-        /// none once it has run its course, while the web is still coming in, or on a settled frame.
-        func pulses(_ key: String, since: Double, strength: Double) -> [Pulse] {
+        /// A finished request's light running out along the links of the member at `index`, `since` seconds after it
+        /// finished, at `strength`: none once it has run its course, while the web is still coming in, or on a settled
+        /// frame. Read after `links`, which finds the links that carry one.
+        func pulses(_ index: Int, since: Double, strength: Double) -> [Pulse] {
             let motion = PhoneCrewWeb.tuning.motion
             guard motion.signals, !settled, blend >= 0.9, since >= 0, since * 1000 < motion.pulseMs, strength > 0 else { return [] }
             let t = since * 1000 / motion.pulseMs
-            return (neighbours[key] ?? []).map { Pulse(from: key, to: $0, t: t, strength: strength) }
+            return zip(edges, carries).compactMap { edge, carries in
+                guard carries, edge.a == index || edge.b == index else { return nil }
+                return Pulse(from: index, to: edge.a == index ? edge.b : edge.a, t: t, strength: strength)
+            }
         }
+
+        /// A scene starting afresh keeps an unchanged list's layout, which nothing but the list decides.
+        mutating func restart() { change = Switch() }
     }
 }

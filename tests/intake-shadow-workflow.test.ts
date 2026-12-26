@@ -1,10 +1,11 @@
 /**
- * The fences of GitHub's intake shadow (docs/outside-intake.md, "On GitHub, in shadow";
- * docs/public-ci.md, "Intake"). The intent is the approved plan's shadow part (INF-15909): it starts
- * only on new issues, new comments, a timer and a manual start, never on a pull request event or a
- * pull request's code; every job runs on GitHub's hosted Ubuntu with no cache; no job writes to
- * GitHub; the plan's token is named only by the agent steps of jobs in the intake environment; and
- * the agents hold no shell, web or write tool.
+ * The fences of GitHub's side of intake (docs/outside-intake.md, "On GitHub"; docs/public-ci.md,
+ * "Intake"). The intent is the approved plan (INF-15909), its shadow part and its sending part
+ * (INF-16041): it starts only on new issues, new comments, a timer and a manual start, never on a
+ * pull request event or a pull request's code; every job runs on GitHub's hosted Ubuntu with no
+ * cache; one job may write to issues and one may start the hand-off, both on main and neither with
+ * an agent or the plan's token, which only the agent steps of jobs in the intake environment name;
+ * and the agents hold no shell, web or write tool.
  */
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -21,16 +22,20 @@ import {
 import { BATCHES_PER_RUN } from "../scripts/intake/shadow/list.mjs";
 import { type Artifact, newestArtifact } from "../scripts/intake/shadow/newest-artifact.mjs";
 import { artifactReader, OWN_RUN } from "./helpers/intakeArtifacts";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { jobStarts, loadYamlFile } from "./helpers/releaseWorkflows";
 
 type Step = {
   id?: string;
+  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
   env?: Record<string, string>;
 };
 type Job = {
+  if?: string;
+  needs?: string | string[];
+  outputs?: Record<string, string>;
   "runs-on": string;
   environment?: string;
   permissions?: Record<string, string>;
@@ -46,6 +51,8 @@ const workflow = loadYamlFile(FILE) as {
   jobs: Record<string, Job>;
 };
 const jobs = Object.entries(workflow.jobs);
+const handoff = loadYamlFile(".github/workflows/intake-handoff.yml") as typeof workflow;
+const allJobs = [...jobs, ...Object.entries(handoff.jobs)];
 const TOKEN = "secrets.CLAUDE_CODE_OAUTH_TOKEN";
 const AGENT_JOBS = ["read", "draft", "check"];
 
@@ -68,7 +75,7 @@ describe("the intake shadow's workflow", () => {
   });
 
   it("never checks out a pull request's code: every checkout is the default branch's own", () => {
-    for (const [id, job] of jobs) {
+    for (const [id, job] of allJobs) {
       for (const step of job.steps.filter((s) => s.uses?.startsWith("actions/checkout@"))) {
         expect(step.with?.ref, id).toBeUndefined();
         expect(step.with?.repository, id).toBeUndefined();
@@ -78,7 +85,7 @@ describe("the intake shadow's workflow", () => {
   });
 
   it("runs every job on GitHub's hosted Ubuntu, with a time cap and no cache", () => {
-    for (const [id, job] of jobs) {
+    for (const [id, job] of allJobs) {
       expect(job["runs-on"], id).toBe("ubuntu-24.04");
       expect(job["timeout-minutes"], id).toBeGreaterThan(0);
       for (const step of job.steps) {
@@ -88,12 +95,26 @@ describe("the intake shadow's workflow", () => {
     }
   });
 
-  it("gives no job a write to GitHub", () => {
+  // The plan's sender answer: the workflow's bot posts, from a job that holds issue writes only.
+  it("gives a write to the posting and hand-off jobs alone, one scope each, on main alone", () => {
+    const writes = allJobs.flatMap(([id, job]) =>
+      Object.entries(job.permissions ?? {})
+        .filter(([, level]) => level !== "read" && level !== "none")
+        .map(([scope, level]) => `${id} ${scope}: ${level}`),
+    );
+    expect(writes).toEqual(["post issues: write", "hand-off actions: write"]);
     expect(workflow.permissions).toEqual({ contents: "read" });
-    for (const [id, job] of jobs) {
-      for (const [scope, level] of Object.entries(job.permissions ?? {}))
-        expect(`${scope}: ${level}`, id).toMatch(/: (read|none)$/);
-    }
+    expect(handoff.permissions).toEqual({ contents: "read" });
+    for (const id of ["post", "hand-off"])
+      expect(workflow.jobs[id]!.if, id).toContain("github.ref == 'refs/heads/main'");
+  });
+
+  it("posts only while the list says GitHub sends, and starts the hand-off only when something is owed", () => {
+    expect(workflow.jobs.list!.outputs!.posts).toBe("${{ steps.list.outputs.posts }}");
+    expect(workflow.jobs.post!.if).toContain("needs.list.outputs.posts == 'true'");
+    expect(workflow.jobs["hand-off"]!.needs).toContain("post");
+    expect(workflow.jobs["hand-off"]!.if).toContain("needs.post.outputs.owed == 'true'");
+    expect(Object.keys(handoff.on)).toEqual(["workflow_dispatch"]);
   });
 
   it("names the plan's token only in the agent steps of jobs in the intake environment", () => {
@@ -112,6 +133,7 @@ describe("the intake shadow's workflow", () => {
       }
     }
     expect(JSON.stringify(workflow).split(TOKEN)).toHaveLength(AGENT_JOBS.length + 1);
+    expect(JSON.stringify(handoff)).not.toContain("secrets.");
   });
 
   // The review of the shadow part: the gate's sparse checkout once left out a file its scripts
@@ -121,7 +143,7 @@ describe("the intake shadow's workflow", () => {
       [...readFileSync(file, "utf8").matchAll(/(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g)].map(
         (m) => normalize(join(dirname(file), m[1]!)),
       );
-    for (const [id, job] of jobs) {
+    for (const [id, job] of allJobs) {
       const checkout = job.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
       const sparse = String(checkout?.with?.["sparse-checkout"] ?? "")
         .split("\n")
@@ -131,7 +153,10 @@ describe("the intake shadow's workflow", () => {
       const covered = (file: string) =>
         sparse.some((entry) => file === entry || file.startsWith(`${entry}/`));
       const scripts = job.steps.flatMap((step) =>
-        [...(step.run ?? "").matchAll(/\bnode (scripts\/\S+\.mjs)/g)].map((m) => m[1]!),
+        [
+          ...(step.run ?? "").matchAll(/\bnode (scripts\/\S+\.mjs)/g),
+          ...String(step.with?.script ?? "").matchAll(/GITHUB_WORKSPACE\}\/(scripts\/\S+?\.mjs)/g),
+        ].map((m) => m[1]!),
       );
       expect(scripts.length, id).toBeGreaterThan(0);
       const seen = new Set<string>();
@@ -147,18 +172,50 @@ describe("the intake shadow's workflow", () => {
     }
   });
 
-  // A bot's comment starts a run whose list is skipped, and a failed cursor job would sit on
-  // main's newest commit as a failed check (docs/forge.md, "A main failure's wake").
-  it("keeps the list's cursor only after a list ran and no job failed or was stopped", () => {
+  // Intent: a bot's comment starts a run whose list is skipped, and a failed cursor job would sit on
+  // main's newest commit as a failed check (docs/forge.md, "A main failure's wake"); INF-17916: one
+  // failed batch no longer keeps the run's finished ones from the cursor; and an old list's cursor,
+  // kept again by Re-run failed jobs, would replace a newer run's.
+  it("keeps the list's cursor after its own attempt's list ran, whichever batch failed", () => {
     const keep = workflow.jobs["keep-cursor"] as Job & { needs: string[]; if: string };
-    expect(keep.needs).toEqual(["list", "read", "draft", "check", "gate"]);
-    expect(keep.if).toBe(
-      "${{ !cancelled() && needs.list.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}",
-    );
+    expect(keep.needs).toEqual(["list", "read", "draft", "check", "gate", "post"]);
+    const starts = (
+      results: Record<string, string>,
+      { listed = 1, now = 1, cancelled = false } = {},
+    ) => {
+      const needs = Object.fromEntries(
+        keep.needs.map((id) => [id, { result: results[id] ?? "success", outputs: {} }]),
+      );
+      if (needs.list!.result === "success") needs.list!.outputs = { attempt: String(listed) };
+      const failed = Object.values(needs).some((job) => job.result === "failure");
+      return jobStarts(
+        keep.if,
+        { needs, github: { run_attempt: now } },
+        { success: !failed && !cancelled, failure: failed, always: true, cancelled },
+      );
+    };
+    expect(starts({})).toBe(true);
+    for (const id of ["read", "draft", "check", "gate", "post"]) {
+      expect(starts({ [id]: "failure" }), id).toBe(true);
+      expect(starts({ [id]: "cancelled" }), id).toBe(true);
+    }
+    const none = {
+      read: "skipped",
+      draft: "skipped",
+      check: "skipped",
+      gate: "skipped",
+      post: "skipped",
+    };
+    expect(starts(none)).toBe(true);
+    expect(starts({ ...none, list: "skipped" })).toBe(false);
+    expect(starts({ ...none, list: "failure" })).toBe(false);
+    expect(starts({}, { cancelled: true })).toBe(false);
+    expect(starts({}, { listed: 1, now: 2 })).toBe(false);
+    expect(starts({}, { listed: 2, now: 2 })).toBe(true);
   });
 
-  // A cursor is renewed only by a whole successful run and kept 2 days, so after 2 days of failed
-  // runs the newest one has expired, and downloading it would fail every later list.
+  // A cursor is kept 2 days and a run whose list fails renews none, so after 2 days of those the
+  // newest one has expired, and downloading it would fail every later list.
   it("takes the ledger and cursor only from artifacts that have not expired", async () => {
     const row = (id: number, created_at: string, expired: boolean) => ({
       id,
@@ -170,6 +227,7 @@ describe("the intake shadow's workflow", () => {
       newestArtifact(
         artifactReader(artifacts, { runs: { 51540246865: OWN_RUN } }),
         "intake-shadow-cursor",
+        "intake-shadow.yml",
       );
     const expired = row(17748559947, "2026-12-24T07:55:40Z", true);
     expect(await newest([expired])).toBeNull();
@@ -262,6 +320,12 @@ describe("the shadow's agents", () => {
       "LANG",
       "PATH",
     ]);
+    expect(env).toMatchObject({
+      CLAUDE_CODE_OAUTH_TOKEN: "plan-token",
+      CLAUDE_CONFIG_DIR: "/tmp/agent-home/.claude",
+      HOME: "/tmp/agent-home",
+      PATH: "/usr/bin",
+    });
     expect(() => claudeEnv({ token: "", home: "/tmp/agent-home" })).toThrow(
       /CLAUDE_CODE_OAUTH_TOKEN/,
     );

@@ -151,6 +151,21 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandCardsChoice4Words());
     },
   },
+  // The shown card's review button's model menu (docs/delivery-rigor.md,
+  // "Choosing the model that reviews"): opens it, which starts nothing.
+  "cards.review-model": {
+    get label() {
+      return m.commandCardsReviewModel();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [{ key: "2", meta: true, alt: true }],
+    get searchWords() {
+      return searchWords(m.commandCardsReviewModelWords());
+    },
+  },
   // The window's parts in turn (docs/keyboard.md, "Parts of the window"):
   // F6 as other desktop apps move between their panes. A function key needs
   // no modifier; on a Mac it may need Fn, so it can be changed like any key.
@@ -1280,6 +1295,20 @@ export const KEYBOARD_COMMANDS = {
     keys: [],
     get searchWords() {
       return searchWords(m.commandRunbooksOpenFolderWords());
+    },
+  },
+  // Settings → Community, chosen by name: it has no default key.
+  "settings.community": {
+    get label() {
+      return m.commandSettingsCommunity();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "navigate",
+    keys: [],
+    get searchWords() {
+      return searchWords(m.commandSettingsCommunityWords());
     },
   },
   // Settings → Usage (docs/usage.md), chosen by name: it has no default key.

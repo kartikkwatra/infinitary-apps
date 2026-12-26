@@ -153,7 +153,7 @@ export type ChromePage = {
   /** An event from this page's session or a frame or worker attached under it. */
   message: (method: string, params: Record<string, unknown>, sessionId: string) => void;
   /** A worker of the page's browser Chrome attached on its own: its requests are this page's to judge. */
-  adopt: (sessionId: string) => void;
+  adopt: (sessionId: string, url?: string) => void;
   /** Chrome changed the page's address or title. */
   info: (info: { url?: string; title?: string }) => void;
   /** The page went without the core closing it: crashed, closed in Chrome, or Chrome is gone. */
@@ -228,6 +228,21 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   // Whether Chrome tells the page of a certificate error before it ends the request.
   let certificatesHeard = false;
   const frames = new PageFrameIds(targetId);
+  const frameOrigins = new Map<string, string>();
+  const sessionFrames = new Map<string, string>();
+  const workerOrigins = new Map<string, string>();
+  const originOf = (address: string | undefined): string | undefined => {
+    const origin = URL.parse(address ?? "")?.origin;
+    return origin && origin !== "null" ? origin : undefined;
+  };
+  const requesterOf = (params: Record<string, unknown>, from: string): string | undefined => {
+    if (workerOrigins.has(from)) return workerOrigins.get(from);
+    const frameId =
+      String(params.frameId ?? "") ||
+      sessionFrames.get(from) ||
+      (from === sessionId ? targetId : "");
+    return frameId === targetId ? url : frameOrigins.get(frameId);
+  };
   const documents = new Set<string>();
   const requestUrls = new Map<string, string>();
   const loadWaits = new Set<LoadWait>();
@@ -278,8 +293,8 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       answered(params, request.url, top, requestId, from);
       return;
     }
-    // Every frame and worker under this page shares its top-level address.
-    if (!open.allow({ url: request.url, topLevel: top, frame, ...(url ? { page: url } : {}) })) {
+    const page = top || frame ? url : requesterOf(params, from);
+    if (!open.allow({ url: request.url, topLevel: top, frame, ...(page ? { page } : {}) })) {
       void pipe
         .send("Fetch.failRequest", { requestId, errorReason: "BlockedByClient" }, from)
         .catch(() => undefined);
@@ -302,10 +317,13 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
    * A document's answer, paused before Chrome follows it: a redirect to an
    * address only another app could open ends as aborted, which leaves the
    * page where it was, as the built-in engine's refused redirect does, and
-   * the core is asked so it hears of it. Ended as blocked instead, it would
-   * leave Chrome's own error page. From the page's return from the blank
-   * page until new input reaches it, a page's answer gets the return's
-   * policy added; every other answer goes on as it came.
+   * the core is asked so it hears of it, with the address that answered as
+   * the move's maker, a page's own as a frame's: a frame of another site
+   * may send the whole page to an address that redirects there. Ended as
+   * blocked instead, it would leave Chrome's own error page. From the
+   * page's return from the blank page until new input reaches it, a page's
+   * answer gets the return's policy added; every other answer goes on as it
+   * came.
    */
   const answered = (
     params: Record<string, unknown>,
@@ -322,7 +340,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         : undefined;
     const target = location === undefined ? undefined : resolved(location, requestUrl);
     if (target && opensAnotherApp(target)) {
-      open.allow({ url: target, topLevel: top, ...(url ? { page: url } : {}) });
+      open.allow({ url: target, topLevel: top, page: requestUrl });
       void pipe
         // i18n-exempt: Chrome's protocol value, never shown
         .send("Fetch.failRequest", { requestId, errorReason: "Aborted" }, session)
@@ -376,22 +394,29 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   /**
    * Chrome started a move to an address only another app could open, one
    * the page's guard could not cancel, such as a frame written in the page
-   * itself. The core is asked so it hears of it. When an app on this
-   * computer claims the address, Chrome's question about it stops the page
-   * taking input until someone answers it in Chrome's own window; a reload
-   * keeps that question and a move to another document closes it, so the
-   * page goes to a blank page and back, and its documents load under the
-   * return's policy until new input reaches it. An ask the policy does not
-   * reach comes again each time the page comes back, so this too runs once
-   * until then, and never on a page that answers a sent form, which going
-   * back would send again.
+   * itself. The core is asked so it hears of it, with no maker, so it is
+   * only told: Chrome's report names none, and the moving frame's own
+   * origin is no answer. Such a move is one the guard cannot see, such as
+   * that frame or a script's `form.submit()`, or one another origin's
+   * document made, which the guard never hears (the HTML standard's
+   * navigate event fires only for a maker that may read the moving
+   * document), such as a frame of another site moving a frame of the
+   * page's site it embeds, or the whole page by its `target=_top` link;
+   * the moved frame's own origin would credit the page's site with such a
+   * move. When an app on this computer claims the address, Chrome's
+   * question about it stops the page taking input until someone answers it
+   * in Chrome's own window; a reload keeps that question and a move to
+   * another document closes it, so the page goes to a blank page and back,
+   * and its documents load under the return's policy until new input
+   * reaches it. An ask the policy does not reach comes again each time the
+   * page comes back, so this too runs once until then, and never on a page
+   * that answers a sent form, which going back would send again.
    */
   let recovers = true;
   const startedApp = (params: Record<string, unknown>, from: string): void => {
     const to = String(params.url ?? "");
     if (!opensAnotherApp(to)) return;
-    const top = from === sessionId && params.frameId === targetId;
-    open.allow({ url: to, topLevel: top, ...(url ? { page: url } : {}) });
+    open.allow({ url: to, topLevel: from === sessionId && params.frameId === targetId });
     if (!recovers || formAnswer || !input.claims(to)) return;
     recovers = false;
     const at = url;
@@ -492,6 +517,14 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
     }
     const frame = from === sessionId ? undefined : from;
     frames.onEvent(method, params);
+    if (method === "Page.frameNavigated") {
+      const navigated = params.frame as { id: string; securityOrigin?: string };
+      const origin = originOf(navigated.securityOrigin);
+      if (origin) frameOrigins.set(navigated.id, origin);
+      else frameOrigins.delete(navigated.id);
+    } else if (method === "Page.frameDetached" && params.reason !== "swap") {
+      frameOrigins.delete(String(params.frameId));
+    }
     if (method === "Target.attachedToTarget") {
       // A frame in another process, or a worker: its requests are asked of
       // the core too, before it runs. A frame is then prepared as the page
@@ -499,7 +532,12 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       // holds the workers it starts.
       // One whose requests could not be heard stays held.
       const child = String(params.sessionId);
-      const info = params.targetInfo as { type?: string } | undefined;
+      const info = params.targetInfo as
+        | { type?: string; targetId?: string; url?: string }
+        | undefined;
+      if (info?.type === "iframe" && info.targetId) sessionFrames.set(child, info.targetId);
+      const origin = originOf(info?.url);
+      if (info?.type !== "iframe" && origin) workerOrigins.set(child, origin);
       if (info?.type === "iframe") {
         void intercept(child)
           .then(() => state.frames.onEvent(method, params, frame))
@@ -592,7 +630,7 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       readTitle();
       if (next === lastNav) return;
       lastNav = next;
-      events.onNavigated(next);
+      events.onNavigated(next, true);
       return;
     }
     if (method === "Page.domContentEventFired") {
@@ -708,9 +746,17 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
         const outcome = await done;
         return outcome.ok ? { ok: false, code: loadCode(answer.errorText) } : outcome;
       }
-      // A move within the document loads nothing.
-      if (!answer.loaderId) stopped();
+      // A move within the document loads nothing, yet Chrome tells of the
+      // move's own stop only after answering it, at times in a later read of
+      // the pipe; a wait ended before that stop would leave it to end the
+      // next open's wait while the old page is still there.
+      let bound: ReturnType<typeof setTimeout> | undefined;
+      if (!answer.loaderId) {
+        if (loading) bound = setTimeout(stopped, SETTLE_MS);
+        else stopped();
+      }
       const outcome = await done;
+      if (bound) clearTimeout(bound);
       if (!outcome.ok) return outcome;
       return lastStatus === undefined ? { ok: true } : { ok: true, status: lastStatus };
     },
@@ -801,7 +847,9 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
   return {
     page,
     message,
-    adopt: (worker) => {
+    adopt: (worker, address) => {
+      const origin = originOf(address);
+      if (origin) workerOrigins.set(worker, origin);
       void hold(worker).catch(() => undefined);
     },
     info: (next) => {

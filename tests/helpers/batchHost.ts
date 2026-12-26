@@ -231,7 +231,12 @@ export function standInGit(
   forge: BatchHostForge,
   /** Tasks whose change no longer combines. */
   conflicting: ReadonlySet<string> = new Set(),
-): Required<Pick<BatchesOptions, "combine" | "push" | "landed" | "branchName" | "builtOnVersion">> {
+): Required<
+  Pick<
+    BatchesOptions,
+    "combine" | "push" | "landed" | "branchName" | "builtOnVersion" | "leftovers"
+  >
+> {
   return {
     // No change here is rebuilt on an open batch's version.
     builtOnVersion: async () => undefined,
@@ -254,5 +259,7 @@ export function standInGit(
     },
     landed: async (input) => new Map(input.members.map((member) => [member.taskId, member.commit])),
     branchName: () => "infinitary-batch/3fa9c1d2",
+    // Its real git is leftovers.test.ts.
+    leftovers: async () => [],
   };
 }

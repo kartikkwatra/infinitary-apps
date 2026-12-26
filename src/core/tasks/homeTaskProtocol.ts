@@ -68,6 +68,7 @@ export function startHomeTaskProtocol({
   modelLabel,
   step,
   currentStep,
+  readAhead,
   ownTurn = takeOwnTurn,
   broadcastEvent,
   emit,
@@ -87,6 +88,7 @@ export function startHomeTaskProtocol({
   modelLabel: (model: string) => string | undefined;
   step: NonNullable<TaskProtocolOptions["step"]>;
   currentStep?: TaskProtocolOptions["currentStep"];
+  readAhead?: TaskProtocolOptions["readAhead"];
   /** Settles on an event-loop turn of its own. */
   ownTurn?: () => Promise<void>;
   broadcastEvent: TaskProtocolOptions["broadcastEvent"];
@@ -159,6 +161,7 @@ export function startHomeTaskProtocol({
     beforePush: () => late.cardStack?.cards.flushBroadcast(),
     step,
     ...(currentStep ? { currentStep } : {}),
+    ...(readAhead ? { readAhead } : {}),
     workPosture: (record) =>
       late.workPosture?.(record) ?? { state: "unknown", reason: "unobserved" },
     waitFacts: (record) => late.waitFacts?.(record) ?? { job: false, timerOwned: false },

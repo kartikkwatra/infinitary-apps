@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer as createSecureServer } from "node:https";
 import { join } from "node:path";
+import { HIDDEN_PAGE_WORDS } from "@core/browser/crewmateCommands";
 import { decidePageRequest, headersOf } from "@core/browser/destinations";
 import { TaskBrowsers } from "@core/browser/taskBrowsers";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@core/host";
 import { createOrgTelemetry } from "@core/usageReport/createOrgTelemetry";
 import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   APP,
   CLIPBOARD_CASES,
@@ -205,6 +206,39 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     expect(seen.map((hit) => hit.path)).not.toContain("/refused-nested");
     expect(seen.map((hit) => hit.path)).not.toContain("/refused-worker");
     page.close();
+  });
+
+  // Intent: a large upload in a task's Chrome never freezes the app (INF-17844's
+  // ask), which it did while each event about it was decoded with the whole
+  // body in it. Only the installed Chrome can say where it puts a body, so a
+  // version that moves it fails here.
+  it("never decodes the body of an upload or of a form a page sends", async () => {
+    const { open } = await opening();
+    const running = engine();
+    const page = await running.open(open);
+    await page.load(local("/"));
+    seen.length = 0;
+    const parse = vi.spyOn(JSON, "parse");
+    onTestFinished(() => parse.mockRestore());
+    const reading = running.pages()[0];
+    const size = 2 * 1024 * 1024;
+    await reading?.evaluate(
+      `fetch("/uploaded", { method: "PUT", body: "a".repeat(${size}) }).then(() => {
+        const form = Object.assign(document.createElement("form"), { method: "post", action: "/sent" });
+        form.append(Object.assign(document.createElement("input"), { type: "hidden", name: "a", value: "a".repeat(${size}) }));
+        document.body.append(form);
+        setTimeout(() => form.submit());
+      })`,
+    );
+    await until(() => page.url().endsWith("/sent") || undefined);
+    expect(seen.map((each) => [each.path, Number(each.headers?.["content-length"])])).toEqual(
+      expect.arrayContaining([
+        ["/uploaded", size],
+        ["/sent", size + "a=".length],
+      ]),
+    );
+    const longest = Math.max(...parse.mock.calls.map(([text]) => String(text).length));
+    expect(longest).toBeLessThan(size);
   });
 
   it("opens a websocket only to a port on this computer the browser opened, from a page here or off it", async () => {
@@ -783,6 +817,42 @@ describe.skipIf(!chrome)("the organization's rules in Chrome", () => {
       page.close();
     },
   );
+});
+
+// Hiding the page at Return control (docs/task-browser.md, "Hiding the
+// page") through Chrome. Intent: INF-4121's approved plan, piece 2: the
+// crewmate reads nothing of the page until it reloads it or goes to another
+// page; the captain's answer on its review: coming back to it keeps it hidden
+// "until the crewmate reloads the page".
+describe.skipIf(!chrome)("a page hidden at Return control in Google Chrome", () => {
+  it("stays hidden through a move within it and on going back to it, and reads once reloaded", async () => {
+    const chromeEngine = engine();
+    const browsers = new TaskBrowsers({
+      host: { open: (input) => chromeEngine.open(input) },
+      evidenceDir: () => scratchDir("chrome-hidden-evidence-"),
+    });
+    try {
+      const browser = browsers.forTask("t1");
+      expect((await browser.navigate({ url: local("/loads") })).text).toContain("load 1");
+      const handle = { session: browsers.session, generation: 1 };
+      expect(await browsers.takeControl("t1", handle)).toEqual({ ok: true });
+      expect(await browsers.returnControl("t1", handle, { hidePage: true })).toEqual({ ok: true });
+      const page = chromeEngine.pages()[0];
+      await page?.evaluate("location.hash = 'key'");
+      await until(async () => (await page?.evaluate("location.hash")) === "#key" || undefined);
+      const hidden = (text: string) => {
+        expect(text).toContain(HIDDEN_PAGE_WORDS);
+        expect(text).not.toMatch(/load \d/);
+      };
+      hidden((await browser.inspect({})).text);
+      expect((await browser.navigate({ url: local("/dialog") })).text).toContain("Ask");
+      hidden((await browser.navigate({ go: "back" })).text);
+      hidden((await browser.inspect({})).text);
+      expect((await browser.navigate({ go: "reload" })).text).toMatch(/load [23]/);
+    } finally {
+      browsers.closeAll();
+    }
+  });
 });
 
 // The audit stream (docs/audit-stream.md) through Chrome: the real task

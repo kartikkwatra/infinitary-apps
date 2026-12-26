@@ -14,7 +14,6 @@ Infinitary на iPhone и iPad показывает старпома, котор
 ## Как получить {#getting-it}
 
 Установите Infinitary для iPhone и iPad из [App Store](https://apps.apple.com/app/infinitary/id6838484382).
-Чтобы пробовать новые версии раньше других, [напишите на help@getinfinitary.com и присоединитесь к TestFlight](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request).
 
 ## Подключение к компьютеру {#join-your-computer}
 

@@ -292,6 +292,38 @@ export class TaskPlacement {
   }
 
   /**
+   * A review button's model menu where the review would run
+   * (docs/delivery-rigor.md, "Choosing the model that reviews"): the
+   * reviewer question's models, and each level's pick, a dry run of
+   * `routeTask` at that level that records nothing. One preparation serves
+   * both, so the menu reads one moment's allowance.
+   */
+  async reviewerMenu(
+    prompt: string,
+    shape: WorkShape,
+    shapeAt: (level: Slot) => WorkShape,
+    machine: string | null,
+    route: Pick<RouteOptions, "avoidProvider" | "images" | "taskId"> = {},
+  ): Promise<
+    | {
+        models: ReturnType<Router["reviewerModels"]>["models"];
+        autoAt: (level: Slot) => { provider: string; id: string } | undefined;
+      }
+    | undefined
+  > {
+    const prepared = await this.prepared(machine, route);
+    if (!prepared) return undefined;
+    const { router, options } = prepared;
+    return {
+      models: router.reviewerModels(prompt, shape, options).models,
+      autoAt: (level) => {
+        const choice = router.preview(prompt, shapeAt(level), options).result.choice;
+        return choice ? { provider: choice.provider, id: choice.id } : undefined;
+      },
+    };
+  }
+
+  /**
    * The router and its options where work would run (`machine` null for
    * this Mac, whose own sign-ins need no pool); undefined with no routing
    * or a computer that has said nothing of its sign-ins.

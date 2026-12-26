@@ -347,6 +347,11 @@ describe("ipc contract", () => {
       "inf:app:start-details",
       "inf:app:start-here",
       "inf:app:stop-command",
+      // INF-15581's approved plan: one call drawn in every page of this program, the card
+      // overlay's panel included, and what those pages ask of the one holding it.
+      "inf:call:ask",
+      "inf:call:share",
+      "inf:call:shared",
       "inf:cards:open-saved-file",
       "inf:cards:open-task-folder",
       // A card's file saved into the Downloads of the computer whose window
@@ -490,6 +495,9 @@ describe("ipc contract", () => {
       "inf:keyboard:next",
       // INF-7063's approved plan: the card overlay's switch, and its panel told to let go.
       "inf:overlay:settings",
+      // INF-15581's approved plan: the call on in another page, and an ask for the page holding it.
+      "inf:call:shared",
+      "inf:call:asked",
       "inf:overlay:leave",
       // INF-7222's accepted plan: the window asked for its unsent message, given it back,
       // and told words are kept (docs/card-overlay.md, "The message box").
@@ -620,6 +628,7 @@ describe("ipc contract", () => {
       "inf:cards:picture",
       "inf:cards:places",
       "inf:cards:reply",
+      "inf:cards:review-models",
       "inf:cards:seen",
       "inf:cards:seen-update",
       "inf:cards:show",
@@ -664,6 +673,7 @@ describe("ipc contract", () => {
       "inf:devices:forge-sign-in-cli",
       "inf:devices:forge-sign-in-key",
       "inf:devices:forge-sign-out",
+      "inf:devices:hours",
       "inf:devices:invite",
       "inf:devices:keep",
       "inf:devices:list",
@@ -677,6 +687,7 @@ describe("ipc contract", () => {
       "inf:devices:restart",
       "inf:devices:runs-on",
       "inf:devices:set-ability",
+      "inf:devices:set-hours",
       "inf:devices:set-scheduler",
       "inf:devices:shown",
       "inf:devices:sign-in",
@@ -845,6 +856,7 @@ describe("ipc contract", () => {
       "inf:settings:image-generation:get",
       "inf:settings:image-generation:set",
       "inf:settings:layout:get",
+      "inf:settings:listings:get",
       "inf:settings:live-voice",
       "inf:settings:live-voice:set",
       "inf:settings:local-orchestrator:get",
@@ -893,6 +905,8 @@ describe("ipc contract", () => {
       "inf:standby:name",
       "inf:standby:other-home",
       "inf:standby:ready",
+      "inf:star:get",
+      "inf:star:opened",
       "inf:task:abort",
       "inf:task:close-done",
       "inf:task:delete",
@@ -907,6 +921,8 @@ describe("ipc contract", () => {
       "inf:task:switch-model",
       "inf:task:switch-options",
       "inf:task:tags",
+      // Your asks (docs/task-board.md): another computer's board draws the view as the home's does.
+      "inf:tasks:asks",
       "inf:tasks:board",
       "inf:tasks:crewmate",
       "inf:tasks:crewmate:live",

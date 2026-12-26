@@ -88,7 +88,8 @@ export function servedText(path: string): boolean {
  *
  * Every other read comes from the read ledger (scripts/read-ledger.ts): a changed file
  * selects each test that read it when main's unit groups last ran, and a module that read
- * it while loading is walked like a changed file. An owner split out of one module that
+ * it while loading is walked like a changed file. For a test the ledger has no reads for, so is a
+ * module that read it when a loading module called it. An owner split out of one module that
  * alone imports it reaches what that module reaches (INF-16544's part reach-from-reads).
  */
 export function directUnitReach(
@@ -98,7 +99,25 @@ export function directUnitReach(
   lockfilePatch = "",
   ledger: ReadLedger | undefined = readLedger(root),
 ): string[] {
-  if (changed.length === 0) return [];
+  if (!ledger) return reachWith(changed, files, root, lockfilePatch, undefined, false);
+  const named = files.filter((file) => ledger.tests[file]);
+  const unnamed = files.filter((file) => !ledger.tests[file]);
+  return [
+    ...reachWith(changed, named, root, lockfilePatch, ledger, false),
+    ...reachWith(changed, unnamed, root, lockfilePatch, ledger, true),
+  ].sort();
+}
+
+/** `directUnitReach` for `files`, walking the modules a loading module called when `called` is set. */
+function reachWith(
+  changed: readonly string[],
+  files: readonly string[],
+  root: string,
+  lockfilePatch: string,
+  ledger: ReadLedger | undefined,
+  called: boolean,
+): string[] {
+  if (changed.length === 0 || files.length === 0) return [];
   const changedSet = new Set(changed);
   const subjects = new Set(changed.filter((file) => !VITEST_FILE.test(file)));
   const recorded = new Set<string>();
@@ -107,6 +126,7 @@ export function directUnitReach(
     for (const test of reached.tests) recorded.add(test);
     for (const file of changed) for (const test of listersOfNewFile(ledger, file)) recorded.add(test);
     for (const module of reached.modules) subjects.add(module);
+    if (called) for (const module of reached.called) subjects.add(module);
   }
   const matchesContract = (file: string) =>
     CONTRACT_DEPENDENCIES.some(
@@ -303,6 +323,9 @@ function resolverFor(root: string, missing: readonly string[]): Resolver {
   const host: ts.ModuleResolutionHost = {
     ...ts.sys,
     fileExists: (file) => deleted.has(file.slice(root.length + 1)) || ts.sys.fileExists(file),
+    // TypeScript resolves `paths` without a `baseUrl` from here; left to the process's own folder, a chooser started
+    // outside `root` resolves every alias import to another copy and silently drops the tests behind it.
+    getCurrentDirectory: () => root,
   };
   const resolved = new Map<string, string | undefined>();
   /** The project file a specifier names, ignoring a bundler query such as `?raw`. */

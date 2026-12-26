@@ -553,9 +553,9 @@ export function cardNotifiers(options: {
   facts?: CardNotifierOptions["facts"];
   /**
    * The task board as a phone reads it, for the widget's facts each push
-   * carries (`glanceOf`); without it a push carries none.
+   * carries (`glanceOf`); without it, or before it is built, a push carries none.
    */
-  board?: () => TaskBoard;
+  board?: () => TaskBoard | undefined;
   /** Runs `run` every `ms` until the answer is called: the pass that reads boxes due. */
   every?: (run: () => void, ms: number) => () => void;
   /**
@@ -598,7 +598,8 @@ export function cardNotifiers(options: {
   const glance = board
     ? () => {
         try {
-          return glanceOf(board(), latest, Date.now());
+          const read = board();
+          return read ? glanceOf(read, latest, Date.now()) : undefined;
         } catch (error) {
           // The push still goes with its card's words; only the widget's facts stay behind.
           // i18n-exempt: a log line for whoever reads the computer's logs

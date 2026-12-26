@@ -54,6 +54,33 @@ describe("several first mates on one computer", () => {
     return air;
   }
 
+  // Several first mates share one computer's dictation, not the one currently shown (docs/view.md).
+  it("keeps the microphone and model with the running local first mate while showing another", async () => {
+    const pro = await otherMac({}, { joinsFromAnotherMac: true });
+    const air = used();
+    await air.shell.start();
+    await air.shell.join(await pro.link("mac"));
+    await air.until(() => air.view().contact === "in-reach");
+    expect(air.shell.showsAnother()).toBe(true);
+    expect(air.shell.dictationEnabled()).toBe(true);
+    for (const channel of [
+      "inf:voice:status",
+      "inf:voice:ensure-model",
+      "inf:voice:primed",
+      "inf:settings:dictation:get",
+      "inf:settings:dictation:set",
+    ] as const) {
+      const args =
+        channel === "inf:settings:dictation:set" ? [{ enabled: false, key: "ControlRight" }] : [];
+      await air.shell.dispatch(channel, args);
+      expect(
+        air.own.dispatch.mock.calls.some(([asked]) => asked === channel),
+        channel,
+      ).toBe(true);
+      expect(pro.asked).not.toContain(channel);
+    }
+  });
+
   it("joins another first mate beside its own, which keeps running, and switches between them", async () => {
     const pro = await otherMac({}, { joinsFromAnotherMac: true });
     const air = used();

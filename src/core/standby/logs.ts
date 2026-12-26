@@ -69,21 +69,22 @@ export class StandbyLogs {
     const wal = `${this.host.abs(db.path)}-wal`;
     // How much of it is folded is not known yet, and a fold the record's looks asked for may still be under way: a fold of its own tells, however short the log is.
     if (!log.place) log.foldsLeft = FOLDS_IN_A_ROW;
-    let reading = readWal(wal, log.place);
+    const want = keep ? "pages" : "end";
+    let reading = readWal(wal, log.place, want);
     if (reading.kind === "restarted") {
       if (keep && !(log.mayRestart && reading.place)) return false;
       log.mayRestart = false;
-      reading = readWal(wal, null);
+      reading = readWal(wal, null, want);
     }
     if (reading.kind !== "frames") {
       log.place = null;
       return true;
     }
-    const { place, pages, dbPages } = reading;
-    if (pages.size > 0 && keep && !keep({ pageSize: place.pageSize, dbPages, pages })) return true;
+    const { place, pages, written, dbPages } = reading;
+    if (written > 0 && keep && !keep({ pageSize: place.pageSize, dbPages, pages })) return true;
     log.place = place;
-    if (pages.size > 0) log.mayRestart = false;
-    log.since += pages.size;
+    if (written > 0) log.mayRestart = false;
+    log.since += written;
     this.foldIfDue(db.path, log);
     return true;
   }

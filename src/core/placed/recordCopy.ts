@@ -245,9 +245,9 @@ export class RecordCopy {
   /**
    * Replaces the words from outside due under `rule` in this copy: each file
    * that computer replaced (`changed`), and any file of this copy that still
-   * holds some, from a pass a drop cut short, is copied whole; one that
-   * computer no longer holds is replaced here. Answers whether any file was
-   * due here, and whether a drop cut the copy short.
+   * holds some, from a pass a drop cut short, or cannot be read, is copied
+   * whole; one that computer no longer holds is replaced here. Answers
+   * whether any file was due here, and whether a drop cut the copy short.
    */
   async replaceDue(
     changed: readonly string[],
@@ -257,7 +257,7 @@ export class RecordCopy {
     const names = new Set(changed);
     const recordDir = this.dir;
     for (const file of textFilesUnder(recordDir))
-      if (await dueIn(file, rule, legacy, undefined))
+      if (await dueIn(file, rule, legacy, undefined).catch(() => true))
         names.add(relative(recordDir, file).split(sep).join("/"));
     if (names.size === 0) return { any: false, short: false };
     const copied = await this.copyWhole([...names]);

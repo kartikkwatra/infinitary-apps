@@ -445,6 +445,7 @@ export class SessionHostOpen {
               this.host.record(held, {
                 type: "context_compacted",
                 ...(event.turn ? { turn: event.turn } : {}),
+                ...(event.retry ? { retry: true as const } : {}),
               });
               return;
             }

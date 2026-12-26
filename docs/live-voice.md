@@ -38,7 +38,7 @@ The first mate's computer sends the list as the view's `sources` (`LiveVoiceMode
 The list is read again when Settings asks for the group, when the accounts change, when the Gemini key changes and when the custom API form closes.
 The group shows whenever calls are offered, even when the Models board has nothing to place.
 It draws once Intelligence has read the model slots and pins, which say whether it sits inside the board or alone, so it is drawn in one place and never redrawn there with focus on it (`SubscriptionsTab`, `ModelsSection`).
-Call with no voice picked opens Settings with the Models heading open and focus on the first voice to pick, or else the first unlock button (`openLiveVoiceModels`).
+Call with no voice picked opens Settings at Live voice, a section beside Models, with focus on the first voice to pick, or else the first unlock button (`openLiveVoiceModels`).
 A view from before `sources` gets the view without it (`liveVoiceCatalogFor`, `src/core/connection/liveVoiceCatalogCompatibility.ts`), and a view of a first mate from before it lists only the ready voices.
 
 A source is ready while these sign-ins and keys reach its voices (`LiveVoiceModels.models`, `src/core/call/liveVoiceModels.ts`):
@@ -154,7 +154,7 @@ A window that hangs up while the call still opens gives the microphone back as s
 A window reaches the first mate over a connection that outlives it, through the local door on the first mate's own computer and over the paired link from another (`docs/view.md`), so the first mate hears that connection, never the window, as the call's listener.
 So the window's own program ends the call at the first mate (`inf:call:end`) when the window that started it closes, loads another page, as a reload does, or its page dies, whether or not the app loads that page again (`CallsOverLink.start`, `src/main/callsHere.ts`).
 It does so at once when the call has its name, and otherwise as soon as the first mate names it: in the start's answer, or in the call's first push while that start is the only one on the connection still waiting for an answer.
-The voice's session closes, the microphone is no longer allowed, and the next Call from any window starts rather than finding a call already on.
+The voice's session closes, the call no longer grants microphone access, and the next Call from any window starts rather than finding a call already on.
 `src/main/callsHere.test.ts` checks over every order of up to nine events from two windows on one connection - each window's start, the voice opening, the first mate's next push or answer arriving, a window going, the voice ending the call and the connection closing - that the first mate is asked to end a call only after the window that started it went, and once at most, that no call stays on after its window went, and that the microphone is allowed exactly while a call is on.
 
 ### The look
@@ -163,7 +163,11 @@ How it is drawn is the design skill's `components/voice/VoiceInput.prompt.md`, "
 
 - **Call** is the phone at the end of the empty message box, and `call.toggle` (⌥⌘C, `docs/keyboard.md`) does the same.
   Neither starts a call while a recording runs in any field, since the call takes the dictation key that would stop it; the button is then not drawn.
-  With no live voice model picked, or one the app stopped offering, either calls nobody and opens Settings with the Models heading open, on the Live voice list's first voice to pick or else its first unlock button (`callFirstMate`, `src/renderer/src/app/shellCommands.ts`; "Settings" above).
+  With no live voice model picked,
+  or one the app stopped offering,
+  either calls nobody and opens Settings on the Live voice list's first voice to pick or else its first unlock button (`callFirstMate`,
+  `src/renderer/src/app/shellCommands.ts`;
+  "Settings" above).
 - During a call the message box grows by one row: End, the voice level, the time and Mute (`CallRow`, `src/renderer/src/design/voice/CallControls.tsx`).
   The box stays open for typing, and a typed message is an ordinary one.
   The voice level shows who speaks: the person's bars, the first mate's line, or the line of work under way while a request has no answer.
@@ -174,10 +178,8 @@ How it is drawn is the design skill's `components/voice/VoiceInput.prompt.md`, "
 
 ### The words
 
-What the person was heard to say and what the first mate says back show in the two lines above the message box as they come (`src/renderer/src/call/callCaption.ts`), with the mark that says they were spoken.
-They are the window's alone and last one exchange.
-Once a spoken request is a message on the record, that round takes their place and carries the mark there and in the conversation (`spoken`, `src/shared/conversation.ts`).
-The provider may write the person's words out after the request they became, so words heard between a spoken round and the first mate's next words are that round's own and show nowhere else.
+The two lines above the message box draw each turn of a call ("Turns" below) as one round, from its first sound to its answer and after the call, with the mark that says the words were spoken.
+What each line shows is on its own page, [`live-voice/the-words.md`](live-voice/the-words.md).
 
 ### Turns
 
@@ -206,8 +208,14 @@ It reads typed facts alone, never what the words mean:
   Words that come after a reply's audio played out wait until audio or `REPLY_GAP_MS` (0.5 seconds) decides: audio inside that spare continues the reply and they join it; otherwise, or at a cut, they start the next reply, since GPT-Realtime sends a response's first words before its audio.
   The voice's next reply after an answer it was handed to say, or after a press or move it made and was told the result of, stands in that turn, even once it closed, unless the person speaks in another turn first, before or after the answer came, when it stands in theirs.
 
-`Calls` sends each turn that changed, whole, as the push `turn`, and names the reply of each audio push, only to a window or phone whose connection lists `call-turns`; any other keeps hearing exactly today's pushes, `words` included, so an older phone keeps its captions.
-No window or phone draws turns yet: each keeps its caption until its own part lands.
+`Calls` sends each turn that changed,
+whole,
+as the push `turn`,
+and names the reply of each audio push,
+only to a window or phone whose connection lists `call-turns`;
+any other keeps hearing exactly today's pushes,
+`words` included.
+Every window draws the turns ("The words" above); the phones draw captions from the `words` pushes.
 A spoken request's message keeps its turn's key (`callTurn` on `captain_asks.call_turn`, the `user_turn` event, the last round and the conversation round), so the record can show one turn's spoken messages together; a message saved before reads with none.
 The turns stay in the first mate's computer's memory for the call and go with it.
 
@@ -227,7 +235,7 @@ After the mute one second of silence follows (`MUTE_TAIL_MS`), then nothing: the
 
 ### A call that ends by itself
 
-One line under the message box says why, with Dismiss and one button (`CallNotice`, `src/renderer/src/app/CallNotice.tsx`):
+One line under the message box says why, with Dismiss and one button (`CallNotice`, `src/renderer/src/app/CallNotice.tsx`; the card overlay adds two, `docs/live-voice/in-the-card-overlay.md`):
 
 | What happened | The line | The button |
 | --- | --- | --- |
@@ -260,7 +268,12 @@ GPT-Live's marks carry no words or flag, so for it the app sends the words said 
 
 ### Moving through the cards
 
-`press` moves through the cards of the window holding the call at once, with no first mate turn.
+`press` moves through the cards whose front the voice was told at once,
+with no first mate turn:
+the cards of the window holding the call,
+or,
+while the card overlay names its card to that call,
+the overlay's own (`docs/live-voice/in-the-card-overlay.md`).
 It names one move by its keyboard command's id, from `VOICE_MOVES` (`src/shared/voiceMoves.ts`), which the tool lists with the English words `VOICE_MOVE_WORDS` gives each:
 
 - The next, previous or next new card, and Go to a card, with the title words the person said in `card`.
@@ -319,7 +332,13 @@ Each refusal is served to the voice in English (`CARD_ACT_REFUSALS`, `liveVoiceC
 ### Buttons held for the click
 
 A press of a button held for the click runs nothing at first: `voiceCardAct` answers that it is armed, and `Calls` keeps the card, its version, the button and where on the call's own order of events the press came (`Calls.arm`).
-The window holding the call lights that button with an accent ring and says it waits for the person's yes (`armed` on `inf:call:live`, `useCallStore.armed`, `StackedCard`), and the voice hears to read the button back in one sentence and ask whether they are sure.
+Every page of the program that draws that card,
+the card overlay's panel included,
+lights that button with an accent ring and says it waits for the person's yes (`armed` on `inf:call:live` to the page holding the call,
+which shares it with the others;
+`useArmedAction`,
+`StackedCard`),
+and the voice hears to read the button back in one sentence and ask whether they are sure.
 `PRESS_INSTRUCTIONS` and the press tool's words for `card.confirm` tell the voice to press a held button with `card.press` before it says anything about it, since a yes presses only a button that press got ready: a voice that reads the button back first, as Grok Voice did when told only that the first press presses nothing, has its confirm on the person's yes refused and asks again.
 The press runs when the voice then calls `card.confirm` with the same button and version, and only when, since the arm, the voice said its read-back and the provider then heard the person speak; it goes through `CardActions.act` with source `voice`, as the person's choice through voice.
 Words of a turn the provider took at or before the read-back never count, even written out later (`taken`, the realtime protocol's commit of a turn, which the quiet-call wrapper passes on with each heard turn's id).
@@ -329,7 +348,11 @@ A window whose connection does not list `call-voice-held-presses` cannot light t
 
 Some buttons stay the person's own click even after a spoken yes, and the voice's press is refused at once (`clickOnlyForVoice`, `src/core/orchestrator/voiceClickOnly.ts`): Always allow, on an integration's ask or a Secrets use, Yes, make it standing, and a press with a reader row's From now on ticked, which grant beyond this card; a merge past the branch rules; a Run in Terminal step; Keep and Bring into Secrets, which take typed values; and any open other than a task's browser, since no window would receive it.
 `CardActions.act` refuses the same list for source `voice`, whatever path the press took.
-A browser hand-off the voice pressed opens in the window holding the call (`browser` on `inf:call:live`); a phone hears none, since its voice leaves the hand-off to the computer.
+A browser hand-off the voice pressed opens in the window holding the call,
+or in the card overlay's panel while that names its card (`browser` on `inf:call:live`;
+`docs/live-voice/one-call-in-every-page.md`);
+a phone hears none,
+since its voice leaves the hand-off to the computer.
 A Secrets Allow still asks for the computer's own confirmation (Touch ID or the password) after the spoken yes, as after a click.
 
 ### The card in front
@@ -443,7 +466,7 @@ A window that works as a view of another computer (`docs/view.md`) starts the sa
 The window's speech, the voice's speech and the card in front travel over the paired connection, encrypted end to end, as the rest of the window's work does (`docs/connection.md`).
 Straight to the provider would save the hop, but it would hand each device a session secret, reach a server the devices otherwise never meet, and build every provider's protocol again on each phone.
 
-The microphone and the loudspeaker are the window's own, and the window's own program allows the microphone only while a call is on there.
+The window uses its own microphone and loudspeaker, and a call grants microphone access independently of dictation (`docs/live-voice/dictation.md`).
 A call ends when its connection ends, and the first mate's word of that end has no connection left to come by, so the window's side ends it there too with the reason `listener-gone` and the microphone closes (`CallsOverLink`, `src/main/callsHere.ts`).
 A window that goes while the connection stays ends its call there as on the first mate's own computer ("A call").
 The window offers a call only where that computer's build does ("Where calls are offered"), and a first mate from before calls refuses the start as any call it does not know.
@@ -486,7 +509,7 @@ On Android the recorder and player keep running when the route changes and the a
 `PhoneCallOpeningTest` checks that a route with a long buffer opens, that a timestamp that comes late or stands still opens nothing until the output plays, that a route with none, or one that never moves, opens after its second, that a phone that plays nothing or stops, or a hang-up, ends the wait, and that a headset is waited for until it joins, its time runs out or the person hangs up; `PhoneCallSoundTest` checks on Android's own recorder that what is said while the sound opens is handed over then, that a hang-up then turns the microphone off at once, and that a call waits for its Bluetooth headset and then says it plays there.
 The `call` part also opens the app's own player on the emulator and checks that Android's output has played by the time the sound counts as open.
 Each phone tells the home where the voice plays, by kind alone, once its sound opens and on each change (`inf:call:output`), only to a home that lists `call-output`; the home keeps it only in the call trace ("The call trace").
-Speech leaves in pieces of 100 ms; past two seconds of pieces the home has not answered, new speech is dropped rather than heard late.
+Speech leaves in pieces of 100 ms; past two to eight seconds of speech the home has not answered, new speech is dropped rather than heard late (`docs/live-voice/phone-speech.md`).
 
 **Mute.**
 While muted the phone sends one second of silence, so the voice answers what was said just before, and then nothing.
@@ -519,7 +542,10 @@ Picks and words the voice made show through the card's draft, as another screen'
 ## The record and usage
 
 The person's spoken words reach the record as the messages the first mate answers, marked spoken; the first mate's replies are its own replies.
-The provider's transcript of the call stays in the window's memory for captions, and in the first mate's computer's memory for the call's turns, and goes with the call.
+The provider's transcript of the call stays in memory for the call's turns,
+the first mate's computer's and the window's,
+and goes with the call;
+the window's last turns go once they dissolve ("The words").
 A call's tokens land in usage with the task id `live-voice-call`, and a test call's with `live-voice-check`, on the account the call used or as Google's model, so both count as other work (`docs/usage.md`).
 Usage holds only what the provider reports: a call's minutes are not recorded, and a provider that reports no tokens, as Grok Voice does, leaves nothing in usage.
 
@@ -555,9 +581,12 @@ A stable build writes no trace (`buildCallTraces`).
 On the Live protocol it speaks only once audio reaches it, and answers that audio with silence, as OpenAI does.
 `NovaVoiceStandIn` (`src/core/call/novaVoiceStandIn.ts`) answers Nova's stream in AWS's own wire format, so the shipped AWS client signs and reads it.
 `GeminiVoiceStandIn` (`src/core/call/geminiVoiceStandIn.ts`) accepts a Gemini Live session and ends one opened without compression at Google's session length, which a test shortens; a test can also make it close each session with a code and reason of its own, at the setup or at the first message after it, as Google closes one on a model that refuses it or for a project out of credit or quota, and speak a piece first, as Google's quota close came after a call's greeting (`closes`).
-`INFINITARY_LIVE_VOICE_GROK_URL`, `INFINITARY_LIVE_VOICE_GEMINI_URL`, `INFINITARY_LIVE_VOICE_OPENAI_URL` and `INFINITARY_LIVE_VOICE_OPENROUTER_URL` (`src/core/standIns.ts`) point a development run or a journey at a stand-in, and `INFINITARY_BEDROCK_TEST_URL` points Nova's stream at one; the hermetic launcher points the first four at a closed port, so no call in a journey reaches a provider.
+`INFINITARY_LIVE_VOICE_GROK_URL` and `INFINITARY_LIVE_VOICE_OPENAI_URL` (`src/core/standIns.ts`) point a development run or a journey at a stand-in,
+and `INFINITARY_BEDROCK_TEST_URL` points Nova's stream at one;
+the hermetic launcher closes them and the network fence refuses every other provider address,
+so no call in a journey reaches a provider.
 `INFINITARY_LIVE_VOICE_QUIET_MS` sets how long a call stays quiet before its session closes, which the launcher pins to an hour so no quiet close lands between a journey's steps; the stand-in says a note of an earlier request's result without asking for work.
-The turns of the Grok sign-in a call journey seeds stay on this computer too (`INFINITARY_PROVIDER_ORIGIN`, `docs/e2e-contracts.md`).
+The turns of the Grok sign-in a call journey seeds stay on this computer too (the network fence, `docs/e2e-contracts.md`).
 A stand-in proves what the app sends and does, never what a real voice model says.
 
 ## The call replay

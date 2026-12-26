@@ -18,8 +18,8 @@ description: 设置的每个分区里有什么，其中“通用”和“外观�
 <img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="输入 inbox 之后的命令搜索：“设置”组列出“Infinitary 命令”，下一行是它所在的分区“集成”。 它上方列出一条词语含有 inbox 的窗口命令。" width="600" height="300" />
 <img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="输入 inbox 之后的命令搜索：“设置”组列出“Infinitary 命令”，下一行是它所在的分区“集成”。 它上方列出一条词语含有 inbox 的窗口命令。" width="600" height="300" />
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="设置已打开“通用”：左侧是从“通用”到“设备”的分区，下面是“观测”，右侧是“登录时启动”“在程序坞中显示”、通知、“听写”、“你的面板”、“保留已关闭任务的工作文件”、“清除任务数据”和“重置 Infinitary”这几行。 分区上方是“查找设置项”输入框，通知那一行下面是船员操作那一行。" width="1280" height="866" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="设置已打开“通用”：左侧是从“通用”到“设备”的分区，下面是“观测”，右侧是“登录时启动”“在程序坞中显示”、通知、“听写”、“你的面板”、“保留已关闭任务的工作文件”、“清除任务数据”和“重置 Infinitary”这几行。 分区上方是“查找设置项”输入框，通知那一行下面是船员操作那一行。" width="1280" height="866" />
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="设置已打开“通用”：左侧的分区分为三组，从“通用”到“观测”，上方是“查找设置项”输入框，旁边是“通用”的设置，每项只占一两行。" width="1280" height="920" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="设置已打开“通用”：左侧的分区分为三组，从“通用”到“观测”，上方是“查找设置项”输入框，旁边是“通用”的设置，每项只占一两行。" width="1280" height="920" />
 
 ## 各个分区 {#the-sections}
 
@@ -37,6 +37,7 @@ description: 设置的每个分区里有什么，其中“通用”和“外观�
 | **集成** | 你的 GitHub、GitLab 和 Bitbucket 登录、你连接的 Google 等服务，以及每项服务无需询问你就可以做什么 | [集成](/zh-hans/integrations/) |
 | **机密** | 船员使用但从不会看到的值，以及你在任务浏览器中登录过的网站 | [机密](/zh-hans/secrets/) |
 | **设备** | 你的其他电脑和手机，以及它们如何找到大副所在的电脑 | [你的其他电脑](/zh-hans/your-other-computers/)、[iPhone 和 iPad](/zh-hans/iphone-and-ipad/) |
+| **社区** | 项目在 GitHub、Discord 和 X 上的页面 | [下文](#community) |
 
 在从别处控制大副的电脑上，外观、键盘和面板属于那台电脑，其他分区则属于大副所在的电脑。
 请参阅[你的其他电脑](/zh-hans/your-other-computers/)。
@@ -47,6 +48,7 @@ description: 设置的每个分区里有什么，其中“通用”和“外观�
 - 在 Mac 上，“**在程序坞中显示**”关闭时会隐藏程序坞图标，窗口仍会保留。
 - “**大副需要我时通知我**”会在窗口处于后台时，为决定和汇报发送一条安静的通知。
   它只管你的电脑；手机和平板电脑按各自的通知设置提醒。
+  Infinitary 自己的说明，例如更新后的新功能介绍，出现时在任何设备上都不会发出通知；你在其下回复后得到的答复仍会通知。
 - “**显示个人信息**”一开始就是关闭的，所以电子邮件地址、网络地址和密钥显示为灰色条，你可以共享、录制或直播屏幕而不露出它们。
   指向灰色条可看到它隐藏的内容，点按它或在它上面按 Return 即可显示；按 Esc 再次隐藏。
   ⌥⌘S（在 Linux 和 Windows 上为 Ctrl+Alt+S）可打开或关闭此开关。
@@ -109,6 +111,7 @@ description: 设置的每个分区里有什么，其中“通用”和“外观�
 - 在 Mac 上，“**窗口底色**”设置主题颜色覆盖模糊背景的程度。
   默认为 40%，让文字在明亮的桌面上也清晰可读。
 - “**主题**”可以是“**深色**”“**浅色**”，或沿用作者命名的十三个主题之一，例如 **Dracula**、**Catppuccin Mocha** 或 **Rosé Pine Dawn**。
+  这一行只显示其中几个，点击“**显示全部 15 个主题**”可查看其余的。
   选中后，窗口、卡片和面板的颜色立即随之改变，方向键可在各选项间移动。
   想要自己的主题，就向大副描述它，例如“老式绿色终端”：大副会把它保存在“**你的**”下并立即换上，Infinitary 会让每种颜色都清晰易读。
   “**描述你自己的**”会帮你开始这条消息，“**移除**”会删掉你正在用的自己的主题。
@@ -165,3 +168,14 @@ Infinitary 的部分地方仍显示英文。
 
 [你可以要求什么](/zh-hans/what-you-can-ask-for/)展示了一些内置操作手册所指引的工作，例如课程和供消遣的小项目。
 请参阅[操作手册](/zh-hans/runbooks/)。
+
+## 社区 {#community}
+
+“社区”列出使用 Infinitary 的人相聚的地方。
+每个按钮都会在浏览器中打开一个页面。
+
+- “**GitHub 上的 Infinitary**”会打开项目页面，由你自己在那里点星。
+  Infinitary 绝不会替你点星。
+  如果你在 Infinitary 中登录了 GitHub，它每天最多向 GitHub 询问一次你是否给项目点了星，点了之后会在这里显示。
+- “**Discord**”会打开项目 Discord 的邀请，供提问和分享大家的作品。
+- “**X**”会打开项目在 X 上的账号，查看消息和新版本。

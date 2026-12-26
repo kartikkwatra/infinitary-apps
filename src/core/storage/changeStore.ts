@@ -192,6 +192,11 @@ function record(row: ChangeRow, versions: VersionRow[]): ChangeRecord {
   };
 }
 
+// i18n-exempt: SQL, never shown to a person
+export const RECEIPTS_OF_TASKS = `SELECT changes.task_id,changes.receipt_json FROM tasks JOIN changes ON changes.rowid = (
+        SELECT MIN(c.rowid) FROM changes c WHERE c.task_id = tasks.id AND c.head_branch IS tasks.branch
+      ) WHERE tasks.id IN (SELECT value FROM json_each(?)) AND changes.receipt_json IS NOT NULL`;
+
 /**
  * The host's change record (INF-1868 piece 1, `docs/task-record.md` "A
  * task's change"): the change a task carries on its own branch, and one
@@ -230,13 +235,10 @@ export class ChangeStore {
   receiptsFor(ids: readonly string[]): Map<string, ChangeReceipt> {
     const receipts = new Map<string, ChangeReceipt>();
     if (!ids.length || !this.exists()) return receipts;
-    const rows = prepared(
-      this.db,
-      // i18n-exempt: SQL, never shown to a person
-      `SELECT changes.task_id,changes.receipt_json FROM tasks JOIN changes ON changes.rowid = (
-        SELECT MIN(c.rowid) FROM changes c WHERE c.task_id = tasks.id AND c.head_branch IS tasks.branch
-      ) WHERE tasks.id IN (SELECT value FROM json_each(?)) AND changes.receipt_json IS NOT NULL`,
-    ).all(JSON.stringify(ids)) as { task_id: string; receipt_json: string }[];
+    const rows = prepared(this.db, RECEIPTS_OF_TASKS).all(JSON.stringify(ids)) as {
+      task_id: string;
+      receipt_json: string;
+    }[];
     for (const row of rows) receipts.set(row.task_id, JSON.parse(row.receipt_json));
     return receipts;
   }

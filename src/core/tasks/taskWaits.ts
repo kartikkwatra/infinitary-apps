@@ -5,7 +5,7 @@ import type { CrewStop } from "@shared/tasks";
 import type { TaskWait } from "@shared/taskWaits";
 import type { AccountHold, WorkPosture } from "@shared/workPosture";
 import type { TaskRecord } from "../storage/taskRecords";
-import { liveGates } from "./taskHolds";
+import { askingDecision, liveGates } from "./taskHolds";
 
 /** The posture owner supplies these from the same snapshot, including simultaneous jobs and holds. */
 export type TaskWaitFacts = {
@@ -106,7 +106,7 @@ export function taskWaitsOf(input: {
         next: { kind: "next-read", at: run.nextAt },
       });
   }
-  const { continuation: gate, allowance, decision: parked } = liveGates(record);
+  const { continuation: gate, allowance } = liveGates(record);
   const back = delivery?.checkBack;
   const job = facts?.job ?? posture?.reason === "job";
   const ownsBack = Boolean(
@@ -171,7 +171,7 @@ export function taskWaitsOf(input: {
     });
   if (
     decision ||
-    (record.status === "open" && parked !== null) ||
+    (record.status === "open" && askingDecision(record) !== null) ||
     (posture?.state === "idle" && posture.reason === "captain")
   )
     waits.push({

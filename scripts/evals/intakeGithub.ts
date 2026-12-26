@@ -308,6 +308,15 @@ export function standInGithub(folder: string, releases: Release[], issues: Issue
       const list = (found.comments ?? []).map((c, idx) => serializeComment(found, c, idx));
       return answer(200, list, input.fields);
     }
+    const timeline = path.match(new RegExp(`^${repo}/issues/(\\d+)/timeline$`));
+    if (timeline) {
+      // GitHub notes on an issue each pull request whose words name it.
+      const naming = new RegExp(`#${timeline[1]}\\b`);
+      const list = issues
+        .filter((i) => i.pullRequest && naming.test(i.body ?? ""))
+        .map((i) => ({ event: "cross-referenced", source: { type: "issue", issue: serializeIssue(i) } }));
+      return answer(200, paged(list, query), input.fields);
+    }
     const issue = path.match(new RegExp(`^${repo}/issues/(\\d+)$`));
     if (issue) {
       const found = issues.find((i) => i.number === Number(issue[1]));

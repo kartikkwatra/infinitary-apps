@@ -232,6 +232,13 @@ async function readWhole(stream: NodeJS.ReadableStream, max: number): Promise<Bu
 
 type Created = Record<string, Record<string, string[]>>;
 
+/**
+ * The branches one task created through an endpoint, by repository
+ * (`<host>/<repository>`, lowercase): what a move carries to the endpoint
+ * where the task lands (`createdBy`, `carryCreated`).
+ */
+export type CreatedBranches = Readonly<Record<string, readonly string[]>>;
+
 export class GitEndpoint {
   private readonly keys: GitKeys;
   private readonly links = new Map<
@@ -314,6 +321,35 @@ export class GitEndpoint {
       delete this.created[taskId];
       this.writeCreated();
     }
+  }
+
+  /** The branches the task created through this endpoint, for a move to carry. */
+  createdBy(taskId: string): CreatedBranches {
+    return Object.fromEntries(
+      Object.entries(this.created[taskId] ?? {}).map(([repo, branches]) => [repo, [...branches]]),
+    );
+  }
+
+  /**
+   * The branches the task created through another computer's endpoint
+   * before it moved here: its pushes here may move them as if made here.
+   * The push rule still refuses a default or working branch among them.
+   */
+  carryCreated(taskId: string, carried: CreatedBranches): void {
+    const task = this.created[taskId] ?? {};
+    let added = false;
+    for (const [repo, branches] of Object.entries(carried)) {
+      const kept = new Set(task[repo] ?? []);
+      for (const branch of branches)
+        if (typeof branch === "string" && branch && !kept.has(branch)) {
+          kept.add(branch);
+          added = true;
+        }
+      if (kept.size > 0) task[repo] = [...kept];
+    }
+    if (!added) return;
+    this.created[taskId] = task;
+    this.writeCreated();
   }
 
   close(): void {

@@ -46,6 +46,7 @@
     "other": "실패 {count}개"
   },
   "taskChecksIncomplete": "읽기 불완전",
+  "taskChecksMergedOutside": "앱 밖에서 병합됨",
   "taskChecksNeedsDecision": "결정 필요",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -56,8 +57,10 @@
     "plural": "count",
     "other": "중립 {count}개"
   },
+  "taskChecksNoPullRequest": "아직 끌어오기 요청 없음",
   "taskChecksNone": "검사 없음",
   "taskChecksNoneReported": "보고된 검사 없음",
+  "taskChecksOtherVersion": "이 버전에서는 읽지 않음",
   "taskChecksOutOfDate": "최신 아님",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -141,6 +144,8 @@
     "plural": "count",
     "other": "선원이 남긴 항목 {count}개, {size}"
   },
+  "taskMarkersAdded": "이 작업에 마커를 붙였어요: {markers}.",
+  "taskMarkersRemoved": "이 작업에서 마커를 뗐어요: {markers}.",
   "taskMoveCrashHeld": "이 작업의 턴 중에 앱이 예기치 않게 두 번 멈춰서, 어떻게 이어 갈지는 일등항해사가 정해요.",
   "taskMoveWithFirstmate": "일등항해사가 맡고 있어요.",
   "taskNextMoveCrewStopped": "담당 선원이 {ago} 전에 중지하고 백로그로 옮겼어요: {why}. 기다리는 것: {until}. 시작하기 전까지는 아무것도 검토로 돌아가지 않아요.",

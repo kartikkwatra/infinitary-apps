@@ -49,12 +49,14 @@ export const PROBES = [
   {
     why: "work on another Mac: SSH, Remote Login and dns-sd stand-ins, the relay and the connection listener",
     files: [
+      "src/core/devices/cardAdds.test.ts",
       "src/core/devices/computerUpdate.test.ts",
       "src/core/devices/computerUpdateDownload.test.ts",
       "src/core/devices/computerUpdateTrial.test.ts",
       "src/core/devices/packageWorkerUpdate.test.ts",
       "src/core/devices/computerUpdateLimit.test.ts",
       "src/core/devices/dnsSd.test.ts",
+      "src/core/devices/homeAt.test.ts",
       "src/core/devices/hostKey.test.ts",
       "src/core/devices/joinCommand.test.ts",
       "src/core/devices/relay.test.ts",
@@ -64,6 +66,7 @@ export const PROBES = [
       "src/core/devices/remoteLoginFound.test.ts",
       "src/core/devices/remoteLoginLink.test.ts",
       "src/core/devices/remoteLoginPassword.test.ts",
+      "src/core/devices/remoteLoginRestart.test.ts",
       "src/core/devices/remoteLoginUbuntu.test.ts",
       "src/core/devices/remoteLoginUpdate.test.ts",
       "src/core/devices/resetFarewellsRemoteLogin.test.ts",
@@ -257,6 +260,7 @@ export const PROBES = [
       "src/main/host/chrome/chromeEngine.integration.test.ts",
       "src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts",
       "src/main/host/chrome/chromeEngine.profiles.integration.test.ts",
+      "src/main/host/chrome/chromeReach.integration.test.ts",
       "src/main/host/chrome/installedBrowserPolicy.integration.test.ts",
     ],
     paths: [

@@ -10,7 +10,7 @@
  * `RecognizerClient`.
  */
 
-import type { RecognizerPlace } from "./voice";
+import type { RecognizerFailure, RecognizerPlace } from "./voice";
 
 /** The model's id, and its folder under the models directory. */
 export const WHISPER_MODEL_ID = "whisper-large-v3-turbo";
@@ -42,7 +42,7 @@ export type WhisperTranscribeOptions = typeof WHISPER_TRANSCRIBE_OPTIONS & {
   decoder_input_ids?: number[];
 };
 
-export type { RecognizerPlace };
+export type { RecognizerFailure, RecognizerPlace };
 
 /**
  * The graphics providers the voice helper runs Whisper on, in order of
@@ -95,6 +95,37 @@ export type RecognizerResponse =
   | { id: number; type: "ready" }
   | { id: number; type: "result"; text: string }
   | { id: number; type: "error"; message: string };
+
+/**
+ * What a speech library's error says when the graphics card could not hold
+ * the model, which asks for about 2.45 GiB of device memory (INF-13369).
+ * Dawn reports the refused allocation (`VK_ERROR_OUT_OF_DEVICE_MEMORY` on
+ * Vulkan) only on standard error and hands ONNX Runtime an invalid buffer,
+ * so the error a request gets names the first command that touched one:
+ * a copy into it ("[Invalid Buffer (unlabeled)] is invalid"), a bind group
+ * holding it, or reading it back ("Failed to download data from buffer"),
+ * whichever runs first in that load (#1503's report and its reproduction).
+ * WebGPU marks a buffer invalid only when making it failed, and every
+ * buffer the model makes is within the device's limits.
+ */
+const GRAPHICS_MEMORY_ERROR =
+  /OUT_OF_DEVICE_MEMORY|OUT_OF_HOST_MEMORY|out of memory|Invalid Buffer|Failed to download data from buffer/i;
+
+/** The typed reason in a speech library's error, or null where it names none the window words. */
+export function recognizerFailureIn(message: string): RecognizerFailure | null {
+  return GRAPHICS_MEMORY_ERROR.test(message) ? "graphics-memory" : null;
+}
+
+/** A recognizer's error, with the typed reason the window words, if it has one. */
+export class RecognizerError extends Error {
+  constructor(
+    message: string,
+    readonly failure: RecognizerFailure | null = recognizerFailureIn(message),
+  ) {
+    super(message);
+    this.name = "RecognizerError";
+  }
+}
 
 /** Whisper's special tokens, from the model's `generation_config.json`. */
 export type WhisperTokens = {
@@ -225,8 +256,14 @@ export function createRecognizerHandler(
         if (asr && !warmedUp) {
           try {
             await recognize(asr, new Float32Array(WHISPER_SAMPLE_RATE / 2));
-          } catch {
-            // Priming failed; the real call will surface any genuine problem.
+          } catch (error) {
+            // A card that could not hold the model fails every later
+            // request too, so the warm-up says so while the person is still
+            // talking, and the main process can move the helper to another
+            // card (docs/architecture.md section 8). Any other priming
+            // failure waits for the real call to show itself.
+            const message = error instanceof Error ? error.message : String(error);
+            if (recognizerFailureIn(message) === "graphics-memory") throw error;
           }
           warmedUp = true;
         }
@@ -330,7 +367,7 @@ export class RecognizerClient {
         const pending = this.pending.get(response.id);
         if (!pending) return;
         this.pending.delete(response.id);
-        if (response.type === "error") pending.reject(new Error(response.message));
+        if (response.type === "error") pending.reject(new RecognizerError(response.message));
         else if (response.type === "result") pending.resolve(response.text);
         else pending.resolve("");
         this.releaseWhenIdle();

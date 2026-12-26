@@ -182,6 +182,7 @@
   "shellTopBarSettings": "الإعدادات",
   "shellTopBarWrapped": "Wrapped {year}",
   "shellTranscribeFailed": "تعذّر تحويل ذلك إلى نص. لا يزال بإمكانك الكتابة.",
+  "shellTranscribeGraphicsMemory": "يحتاج الإملاء إلى نحو 2.5 غ.ب من ذاكرة بطاقة الرسومات، وهذا أكثر مما يتوفر على هذا الحاسوب. لا يزال بإمكانك الكتابة.",
   "shellUpdateAlpha": "تحديثات ألفا",
   "shellUpdateAvailable": "يتوفر تحديث: {version}",
   "shellUpdateInstall": "تثبيت",

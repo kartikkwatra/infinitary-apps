@@ -272,6 +272,34 @@ describe("appToolAnswers AXI output shaping", () => {
     expect(empty.decoded.tasks).toBe("0 matching tasks");
   });
 
+  // INF-16593's plan, part task-markers: a list by marker is the answer intake's switch reads,
+  // and its usual page is one row, which keeps the list's shape like any longer page.
+  it("shapes a one-row marker list as a list, keeping each row's matching markers", () => {
+    const row = makeTaskRow({
+      key: "INF-7",
+      status: "open",
+      title: "Count every press once",
+      matching_markers: [{ marker: "item:2080" }, { marker: "item:2065", from: "INF-5" }],
+    });
+    const { decoded } = renderAndDecode(
+      "infinitary-task-axi",
+      "tasks",
+      "tasks",
+      { marker_prefix: "item:" },
+      renderTasksList({ rows: [row], total: 1 }),
+    );
+    expect(decoded.shown).toBe(1);
+    expect(decoded.total).toBe(1);
+    expect(decoded.tasks).toEqual([
+      {
+        key: "INF-7",
+        status: "open",
+        title: "Count every press once",
+        matching_markers: [{ marker: "item:2080" }, { marker: "item:2065", from: "INF-5" }],
+      },
+    ]);
+  });
+
   it("shapes tasks --field pages from renderTasksFieldPage and --projects from renderProjectsResult", () => {
     const row = makeTaskRow({
       reports: [{ event_id: 1, text: "Verified" }],

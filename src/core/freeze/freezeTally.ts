@@ -7,6 +7,7 @@ import {
   freezeIncidentSchema,
   nativeStackSchema,
 } from "./freezeRecorder";
+import { RECORD_FILE_SOURCE } from "./recordFile";
 
 /**
  * The freeze recorder's per-version tally (docs/freeze-recorder.md, "The
@@ -75,7 +76,7 @@ const versionSchema = z.object({
   interrupted: z.number().int().nonnegative(),
   firstAt: z.string().optional(),
   lastAt: z.string().optional(),
-  /** Every captured location, most time first when summarized. */
+  /** Every captured location in the tally; a summary's list is bounded. */
   locations: z.array(locationSchema),
   /** Absent on a tally kept before stalls were sampled, and when none was. */
   sampled: z.array(sampledStallSchema).optional(),
@@ -84,10 +85,31 @@ const versionSchema = z.object({
 });
 export type VersionTally = z.infer<typeof versionSchema>;
 
-/** One version's whole tally, its locations most time first, as the first mate hears it. */
-export type VersionSummary = VersionTally & { example: FreezeIncident };
+/**
+ * The locations a version's summary lists, those with the most time first.
+ * One alpha's 6,500 locations made a saved report of 13.46 million characters
+ * (INF-17426). In the 25 longest summaries one computer had kept, 200 held
+ * about half or more of the version's stall time, and each later location
+ * under a thousandth of it.
+ */
+export const SUMMARY_LOCATIONS_MAX = 200;
 
-const summarySchema = versionSchema.extend({ example: freezeIncidentSchema });
+/** The locations past `SUMMARY_LOCATIONS_MAX`, so what is listed and what is not add up to the version's stalls. */
+const otherLocationsSchema = z.object({
+  locations: z.number().int().positive(),
+  stalls: z.number().int().nonnegative(),
+  stallMs: z.number().int().nonnegative(),
+  cpuMs: z.number().int().nonnegative(),
+});
+
+const summarySchema = versionSchema.extend({
+  example: freezeIncidentSchema,
+  /** Absent when every location is listed, and on a summary saved before the list had a bound. */
+  otherLocations: otherLocationsSchema.optional(),
+});
+
+/** One version's tally, its locations most time first, as the first mate hears it. */
+export type VersionSummary = z.infer<typeof summarySchema>;
 
 /**
  * How long stopping waits for the tally's thread to write what is left. A
@@ -103,13 +125,17 @@ const STOP_WAIT_MS = 2_000;
  * of what earlier runs kept; a file it cannot read, or one whose counts are
  * not numbers, starts it empty. Messages come in the order the main thread
  * sent them. It writes the file whole, through a temporary file renamed over
- * it, only when something changed, and says it stopped through `stopped`.
+ * it, only when something changed, and says it stopped through `stopped`. It
+ * hands the disk each location's own bytes (./recordFile.ts), because asking
+ * for one text of a tally's 13 million characters every minute could end the
+ * app while memory was short (INF-17426).
  */
 // i18n-exempt: code the tally's thread runs
-const TALLY_SOURCE = String.raw`
+export const TALLY_SOURCE = String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
 const fs = require("node:fs");
-const { path, current, build, stopped, sampledMax } = workerData;
+const { path, current, build, stopped, sampledMax, locationsMax } = workerData;
+${RECORD_FILE_SOURCE}
 const versions = new Map();
 // Each version's locations by call path.
 const index = new Map();
@@ -220,18 +246,43 @@ function takeEarlier() {
     for (const location of tally.locations) index.delete(keyOf(version, location.frames));
     dirty = true;
     if (!tally.example) continue;
-    ended.push({ ...tally, locations: [...tally.locations].sort((a, b) => b.stallMs - a.stallMs) });
+    const sorted = [...tally.locations].sort((a, b) => b.stallMs - a.stallMs);
+    const summary = { ...tally, locations: sorted.slice(0, locationsMax) };
+    const others = sorted.slice(locationsMax);
+    if (others.length) {
+      const sum = (name) => others.reduce((total, location) => total + location[name], 0);
+      summary.otherLocations = {
+        locations: others.length,
+        stalls: sum("stalls"),
+        stallMs: sum("stallMs"),
+        cpuMs: sum("cpuMs"),
+      };
+    }
+    ended.push(summary);
   }
   flush();
   return ended;
+}
+
+// The file's lines, which read as one JSON value: each location has its own.
+function tallyLines() {
+  const lines = ['{"versions":['];
+  let after = "";
+  for (const { locations, ...counted } of versions.values()) {
+    lines.push(after + JSON.stringify(counted).slice(0, -1) + ',"locations":[');
+    locations.forEach((location, place) => lines.push((place ? "," : "") + JSON.stringify(location)));
+    lines.push("]}");
+    after = ",";
+  }
+  lines.push("]}");
+  return lines;
 }
 
 function flush() {
   if (!dirty) return;
   dirty = false;
   try {
-    fs.writeFileSync(path + ".next", JSON.stringify({ versions: [...versions.values()] }), { mode: 0o600 });
-    fs.renameSync(path + ".next", path);
+    replaceRecord(path, tallyLines());
   } catch {}
 }
 
@@ -284,6 +335,7 @@ export class FreezeTally {
           build,
           stopped: this.stopped,
           sampledMax: SAMPLED_STALLS_MAX,
+          locationsMax: SUMMARY_LOCATIONS_MAX,
         },
       });
     } catch {
@@ -334,7 +386,8 @@ export class FreezeTally {
 
   /**
    * Takes every version but the current one out of the tally and answers
-   * the ones that had a stall, each with its locations most time first.
+   * the ones that had a stall, each with its locations most time first, at
+   * most `SUMMARY_LOCATIONS_MAX` of them.
    * Once taken, a version is never summarized again.
    */
   takeEarlier(): Promise<VersionSummary[]> {

@@ -562,6 +562,38 @@ describe("the tasks query's steps", () => {
   });
 });
 
+// INF-16593's approved plan, part task-markers: a list by marker gives "each row
+// with its matching markers", and a carried marker names the key it came from.
+// A review window builds its rows apart from other lists, its first page and its later ones.
+describe("a review window listed by marker", () => {
+  it("names each row's matching markers and where a carried one came from, on the first page and a later one", async () => {
+    const { tasks } = setup();
+    for (const [id, title] of [
+      ["presses", "Count the meter's long presses"],
+      ["wider", "Count every press on the meter once"],
+      ["label", "Fix the meter's label"],
+    ] as const)
+      seedTask(tasks, { id, title, status: "running" });
+    tasks.replaceMarkers("presses", ["item:2065"], "crewmate");
+    tasks.replaceMarkers("label", ["item:2065", "sweep:2026-12"], "crewmate");
+    tasks.graph.link("presses", "wider", "replaced-by", "firstmate");
+    tasks.close("presses", { status: "done", reason: "superseded", actor: "firstmate" });
+    const from = tasks.get("presses")?.key;
+    expect(from).toBeTruthy();
+    const window = { since: 0, marker: "item:2065", status: "live" as const };
+    const markersById = (rows: { task_id: string; matching_markers?: unknown }[]) =>
+      Object.fromEntries(rows.map((row) => [row.task_id, row.matching_markers]));
+
+    const first = await queryTasksAsync(tasks, { ...window, snapshot: true });
+    expect(markersById(first.rows)).toEqual({
+      wider: [{ marker: "item:2065", from }],
+      label: [{ marker: "item:2065" }],
+    });
+    const later = await queryTasksAsync(tasks, { ...window, ids: ["wider"] });
+    expect(markersById(later.rows)).toEqual({ wider: [{ marker: "item:2065", from }] });
+  });
+});
+
 // INF-1607: a reader that collects done tasks page by page sees each one once,
 // past the first page (moved here when the release check that relied on it retired).
 describe("task query pages (INF-1607)", () => {
@@ -605,6 +637,44 @@ describe("a crew filing's wait in the tasks reader (#690)", () => {
     expect(waiting()).toBe("Your first mate has not looked at it yet");
     tasks.updateFields("filed", { verdict: "Leave planned: it waits for your call." }, "firstmate");
     expect(waiting()).toBe("Waits for your Start");
+  });
+});
+
+// INF-17075: a step whose card still waits on other work read to the first
+// mate as waiting on the captain, so it could tell them so.
+describe("a step's wait in the tasks reader", () => {
+  it("names what brings a held step's card up, and waiting on you once its card is up", () => {
+    const { tasks, query } = setup();
+    tasks.create({ id: "build", title: "Build the scheduler", prompt: "p", repoId: null });
+    tasks.create({ id: "release", title: "Release the scheduler", prompt: "p", repoId: null });
+    tasks.delivery.declareRequiredActions(
+      "release",
+      {
+        cardId: "card-release",
+        offerId: "offer-release",
+        actions: [
+          {
+            id: "scheduler",
+            target: "your two computers",
+            title: "Set System resource scheduler on your two computers",
+            consequence: "The scheduler stays off.",
+            instructions: ["Open Settings, Computers and turn the scheduler on."],
+            criterion: "Both computers run the scheduler.",
+            prerequisites: ["build"],
+            completion: { kind: "manual", label: "Done" },
+          },
+        ],
+      },
+      true,
+    );
+    const step = tasks.listOpen().find((row) => row.delivery?.captainAction);
+    if (!step) throw new Error("The step filed no row");
+    const waiting = () => query({ text: "Set System resource scheduler" }).rows[0]?.waiting;
+    expect(waiting()).toBe(`Its card comes up once this work is done: ${tasks.get("build")?.key}`);
+    seedDelivery(tasks, "build", { mergedSha: "a".repeat(40) });
+    tasks.close("build", { status: "done", reason: "merged", actor: "host" });
+    expect(tasks.delivery.presentCaptainAction(step.id)?.state).toBe("ready");
+    expect(waiting()).toBe("waiting on you");
   });
 });
 

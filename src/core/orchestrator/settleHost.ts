@@ -305,6 +305,8 @@ export type SettleServiceHost = {
   taskDelivery(taskId: string): RepoDelivery | undefined;
   taskAutonomy(taskId: string): boolean;
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  /** The read ahead every reading of all the kept approvals waits for, while it is out. */
+  approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
   /** Asks the merge question again for a direction-issued approval whose facts changed. */
   recheckMergeDecision?: import("./mergeDirections").MergeDirections["recheck"];
   resolveTaskRef(ref: string, param: string): TaskRecord;

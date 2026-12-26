@@ -90,6 +90,8 @@ export const COMPUTER_UPDATING = contractChange("computer-updating");
 /** A computer the home follows the restart of reads restarting (`computer-restarting.md`). */
 export const COMPUTER_RESTARTING = contractChange("computer-restarting");
 
+/** The hours a computer takes work the app places, on its row and the home's own names (`computer-work-hours.md`). */
+export const COMPUTER_WORK_HOURS = contractChange("computer-work-hours");
 /** A computer's line about staying awake while it works, on its row and the home's own names (`computer-awake.md`). */
 export const COMPUTER_AWAKE = contractChange("computer-awake");
 
@@ -316,6 +318,9 @@ export const THREAD_LINE_SAID = contractChange("thread-line-said");
 
 /** A crewmate card's declared live reads and views (`card-live-reads.md`). */
 export const CARD_LIVE_READS = contractChange("card-live-reads");
+
+/** A note Infinitary wrote from its own copy, marked `appNote` (`card-app-note.md`). */
+export const CARD_APP_NOTE = contractChange("card-app-note");
 
 /** The app's own card answered by the crewmate that asked (`card-answered-by-crewmate.md`). */
 export const CARD_ANSWERED_BY_CREWMATE = contractChange("card-answered-by-crewmate");
@@ -738,6 +743,8 @@ export type CardReads = {
   /** Whether the view reads `kind: "replied"` and `cardId` on `Card.asked` (`CARD_ASKED_REPLIED`). */
   askedReplied?: boolean;
   modelEffort?: boolean;
+  /** Whether the view reads `appNote` on Infinitary's own notes (`CARD_APP_NOTE`). */
+  appNote?: boolean;
 };
 
 function askedFor(asked: unknown, readsAskedReplied: boolean): unknown {
@@ -766,9 +773,11 @@ export function legacyCardSnapshot(value: unknown, reads: CardReads): unknown {
       modelEffort,
       actions,
       asked,
+      appNote,
       ...card
     }) => ({
       ...card,
+      ...(reads.appNote && appNote !== undefined ? { appNote } : {}),
       ...(reads.modelEffort && modelEffort !== undefined ? { modelEffort } : {}),
       ...(asked !== undefined ? { asked: askedFor(asked, reads.askedReplied === true) } : {}),
       ...(!reads.planSteps && typeof card.body === "string"
@@ -814,7 +823,8 @@ function readsEveryCardField(reads: CardReads): boolean {
     reads.fseventsd === true &&
     reads.fseventsdAutomatic === true &&
     reads.askedReplied === true &&
-    reads.modelEffort === true
+    reads.modelEffort === true &&
+    reads.appNote === true
   );
 }
 

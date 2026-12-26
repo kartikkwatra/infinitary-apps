@@ -435,16 +435,31 @@ export function taskName(task: { key: string | null; title: string }): string {
 /** What a repository shows: anything in line, open, left out or ended in the last day, or a pause. */
 export function showsAny(repo: PanelBatchRepo): boolean {
   return (
-    repo.paused != null ||
-    repo.line.length > 0 ||
+    showsLine(repo) ||
     repo.open !== null ||
     repo.leftOut.length > 0 ||
     repo.finished.length > 0
   );
 }
 
-/** Why the changes in line wait, in short: the gap's next batch, or the open batch. */
+/** Whether the waiting row shows: for the line, or for a control on it that still stands or failed. */
+export function showsLine(repo: PanelBatchRepo): boolean {
+  return (
+    repo.line.length > 0 ||
+    repo.paused != null ||
+    repo.starting !== undefined ||
+    repo.startFailed !== undefined
+  );
+}
+
+/** Why the last Start now started no batch. */
+export function startFailedLine(failed: NonNullable<PanelBatchRepo["startFailed"]>): string {
+  return m.batchesPanelStartFailed({ time: clock(failed.at), reason: failed.reason });
+}
+
+/** Why the changes in line wait, in short: a start under way, the open batch, or the gap's next batch. */
 export function waitShort(repo: PanelBatchRepo): string | undefined {
+  if (repo.starting !== undefined) return m.batchesPanelStarting();
   if (repo.open?.number) return m.batchesPanelAfter({ number: String(repo.open.number) });
   if (repo.nextBatchAt !== null) return m.batchesPanelNext({ time: clock(repo.nextBatchAt) });
   return undefined;
@@ -805,7 +820,7 @@ export type Control = "start-now" | "pause" | "resume" | "stop" | "try-again";
 
 /**
  * The controls a project's batches take now, as the app would answer them: Start now while
- * no batch is open and a change waits; Pause while changes wait and none is paused; Resume
+ * no batch is open or starting and a change waits; Pause while changes wait and none is paused; Resume
  * while paused; Stop on a batch whose checks run or passed, never a held one or one in the
  * host's merge queue; Try again on a held batch. A project from a home before batch controls
  * takes none.
@@ -814,7 +829,7 @@ export function controlsOf(repo: PanelBatchRepo): Control[] {
   if (repo.paused === undefined) return [];
   const open = repo.open;
   const controls: Control[] = [];
-  if (!open && repo.line.length > 0) controls.push("start-now");
+  if (!open && repo.line.length > 0 && repo.starting === undefined) controls.push("start-now");
   if (repo.paused === null && repo.line.length > 0) controls.push("pause");
   if (repo.paused !== null) controls.push("resume");
   if (open?.head && (stateOf(open) === "checking" || stateOf(open) === "merging"))

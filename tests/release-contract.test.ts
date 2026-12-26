@@ -33,6 +33,7 @@ import {
 import { packagedFlavor } from "../src/main/userDataDir";
 import { isPseudoLanguage } from "../src/shared/i18n/languages";
 import { CATALOG_LANGUAGES } from "../src/shared/i18n/messages.generated";
+import { unfenced } from "./helpers/closedRun";
 import { electronBinary } from "./helpers/electronBundle";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
@@ -1436,7 +1437,9 @@ describe("the alpha (roadmap 1.2)", () => {
     mkdirSync(join(dir, "tmp"));
     // Nothing of the machine's own Homebrew, git or XDG configuration rides along.
     const env: NodeJS.ProcessEnv = {};
-    for (const [key, value] of Object.entries(hostEnv())) {
+    // Homebrew fetches the style gems the installed one lacks, and its own
+    // package list, from the network: the one reach this test makes.
+    for (const [key, value] of Object.entries(unfenced(hostEnv()))) {
       if (!/^(HOMEBREW_|XDG_|GIT_)/.test(key)) env[key] = value;
     }
     Object.assign(env, {

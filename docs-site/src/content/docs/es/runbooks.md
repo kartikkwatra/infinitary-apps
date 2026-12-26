@@ -7,8 +7,8 @@ Un manual es una guía escrita que tu primer oficial y tu tripulación siguen pa
 Contiene palabras, ejemplos e imágenes, y no ejecuta nada en tu computadora.
 Infinitary trae sus propios manuales, y puedes crear o agregar más.
 
-<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Configuración, sección Manuales: la lista Built in con Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs y Casual projects, cada uno con una descripción corta, un botón View y un interruptor activado." width="1168" height="618" />
-<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Configuración, sección Manuales: la lista Built in con Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs y Casual projects, cada uno con una descripción corta, un botón View y un interruptor activado." width="1168" height="618" />
+<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="Configuración, sección Manuales: la lista Built in con Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI y Programs, cada uno con una descripción corta, un botón View y un interruptor activado." width="1264" height="642" />
+<img class="picture-light" src="/pictures/runbooks-light.webp" alt="Configuración, sección Manuales: la lista Built in con Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI y Programs, cada uno con una descripción corta, un botón View y un interruptor activado." width="1264" height="642" />
 
 ## Dónde viven los manuales {#where-runbooks-live}
 
@@ -47,6 +47,9 @@ Siete empiezan desactivados hasta que los activas: **Batched pull requests**, **
   Consulta [Cuidado](/es/tasks-and-crewmates/#rigor).
 - **Commit and PR naming**: cómo se nombran las confirmaciones, las solicitudes de incorporación de cambios y las ramas de trabajo.
   La tripulación sigue primero las instrucciones del proyecto y las indicaciones permanentes aplicables. El manual aporta valores predeterminados; los patrones de manuales anteriores no rechazan nombres.
+- **Interfaz limpia**: lo que mantiene limpia una pantalla, como decir cada dato una sola vez y dar a cada vista un único botón principal.
+  Un tripulante lo lee cuando su trabajo cambia lo que ve la gente, y la revisión de ese cambio busca los mismos fallos y devuelve los pequeños para que se corrijan.
+  Solo llega a los proyectos con archivos de los que se hacen las pantallas y a los proyectos nuevos de diez archivos o menos, así que los demás proyectos no pagan nada por él.
 - **Programs**: para el trabajo que un script puede dividir, un tripulante escribe un script corto que anota cada parte como una tarea propia.
 - **Casual projects**: cómo configura tu primer oficial proyectos pequeños por diversión o para uso personal.
   Consulta [Lo que puedes pedir](/es/what-you-can-ask-for/#a-small-project-for-fun).
@@ -111,6 +114,8 @@ Un manual tuyo puede traer automatizaciones, como «Haz un manual que revise mi 
 Mientras está activado, cada una aparece en Configuración → **Automatización** como incluida con el manual, y puedes pausarla ahí.
 Desactivar el manual las quita, y volver a activarlo las trae de vuelta con su historial.
 
+Un manual sobre un tipo de archivo puede limitarse a los proyectos que lo tienen, como "Haz un manual con nuestras reglas de base de datos, solo para proyectos con archivos SQL, y que las revisiones las comprueben cuando un cambio toque uno."
+
 Un manual también puede añadir su propia sección a las tarjetas de fusión.
 Guarda en su propia carpeta un esquema de lo que da el tripulante y una plantilla para la tarjeta y otra para la pull request.
 Pídele uno a tu primer oficial, por ejemplo: "Crea un manual que añada una sección Lector de pantalla a las tarjetas de fusión, con cada página leída en voz alta."
@@ -136,6 +141,9 @@ Para volver atrás, desactiva tu copia y activa el incluido.
 ## Agregar un manual que alguien compartió {#add-a-runbook-someone-shared}
 
 Pide a tu primer oficial que agregue un manual desde una dirección web o una carpeta, como «Agrega el manual de una dirección web o carpeta que alguien compartió».
+
+También puedes pedir uno de la lista pública de manuales que la gente comparte, como «Busca un manual para notas de standup».
+Tu primer oficial te ofrece lo que encuentra, y la tarjeta nombra entonces la cuenta de GitHub del autor y la versión de la lista.
 
 No se agrega nada hasta que respondes su tarjeta, titulada con el nombre del manual, como «¿Agregar Release notes?».
 La tarjeta nombra de dónde viene el manual, quién lo hizo, a qué llega y cualquier manual incluido que desactiva.

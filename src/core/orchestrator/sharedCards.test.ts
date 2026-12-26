@@ -635,20 +635,21 @@ describe("shared cards", () => {
 
   /**
    * Formal verification, bounded check. The rule, from the goal of the
-   * follow-up a review of the first mate's card reach filed: a write on
-   * another author's card that names reads, sql or files is refused in
-   * words, as the card's other owned fields are, for both authors, and the
-   * card keeps its own. Before, the write took only the card's words and
-   * dropped the rest with no word.
+   * follow-up a review of the first mate's card reach filed, and INF-17157's
+   * for the last two: a write on another author's card that names reads,
+   * sql, files, holds_place or asks_again is refused in words, as the card's
+   * other owned fields are, for both authors, and the card keeps its own.
+   * Before, the write took only the card's words and dropped the rest with
+   * no word.
    *
    * Every case: three writer and author pairs (another task's crewmate on a
    * crewmate's card, the first mate on a crewmate's card, a crewmate on the
    * first mate's card), a revision or a reply alone, the card open or
-   * closed, and each of the eight subsets of reads, sql and files the write
-   * names - 96 cases through `CardService.contribute`, the door the
-   * crewmate's emit_card and the first mate's both write through.
+   * closed, and each of the 32 subsets of the five fields the write names -
+   * 384 cases through `CardService.contribute`, the door the crewmate's
+   * emit_card and the first mate's both write through.
    */
-  it("refuses reads, views and files on another author's card for every writer, write and card state, and the card keeps its own", () => {
+  it("refuses reads, views, files, holds_place and asks_again on another author's card for every writer, write and card state, and the card keeps its own", () => {
     const LOG = "run 1: 12 passed, 0 failed\n";
     const fileOf = (taskId: string, name: string, text: string) => {
       const sha256 = createHash("sha256").update(text).digest("hex");
@@ -665,13 +666,22 @@ describe("shared cards", () => {
       reads: ["quota.snapshot"],
       sql: ["v_usage_v1"] as SqlViewName[],
       files: [fileOf("t2", "rows.json", '{"rows":[{"week":"Dec 15","tasks":14}]}')],
+      holdsPlace: true,
+      asksAgain: { card: "card-t1-board", why: "The board gained a column." },
     };
     const PAIRS = [
       { writer: t2, author: "crewmate" },
       { writer: firstmate, author: "crewmate" },
       { writer: t2, author: "firstmate" },
     ] as const;
-    const FIELDS = ["reads", "sql", "files"] as const;
+    const FIELDS = ["reads", "sql", "files", "holdsPlace", "asksAgain"] as const;
+    const SERVED = {
+      reads: "reads",
+      sql: "sql",
+      files: "files",
+      holdsPlace: "holds_place",
+      asksAgain: "asks_again",
+    };
     const subsets = FIELDS.reduce<(typeof FIELDS)[number][][]>(
       (all, field) => [...all, ...all.map((set) => [...set, field])],
       [[]],
@@ -679,9 +689,11 @@ describe("shared cards", () => {
     let cases = 0;
     for (const { writer, author } of PAIRS)
       for (const write of ["revision", "reply"] as const)
-        for (const state of ["open", "closed"] as const)
+        for (const state of ["open", "closed"] as const) {
+          // One app for the 32 subsets, each on a card of its own: building one
+          // runs every migration, and one for each case never finished in CI.
+          const f = setup();
           for (const fields of subsets) {
-            const f = setup();
             const words = { title: "Tasks on the record, live", body: "<p>Tasks: -</p>" };
             const id =
               author === "crewmate"
@@ -705,16 +717,18 @@ describe("shared cards", () => {
               write === "revision" ? { expectedRevision: read?.revision } : {},
             );
             const after = (f.cards.get(id) ?? f.cardStore.get(id)) as Card;
-            const where = `${writer.actor} on a ${author}'s ${state} card, ${write}, naming [${fields}]`;
+            const names = fields.map((field) => SERVED[field]);
+            const where = `${writer.actor} on a ${author}'s ${state} card, ${write}, naming [${names}]`;
             expect(
               { reads: after.reads, sql: after.sql, files: after.files },
               `${where}: the card keeps its own`,
             ).toEqual(own);
+            expect(after.holdsPlace, `${where}: the card's own place`).toBeUndefined();
             if (fields.length > 0) {
               expect(result, where).toMatchObject({
                 effect: "refused",
                 refusal: [
-                  `${fields.join(", ")} belong to the card's own author; leave them out of a contribution.`,
+                  `${names.join(", ")} belong to the card's own author; leave them out of a contribution.`,
                   fields.includes("reads") || fields.includes("sql")
                     ? "Its body may use the reads and views the card declares: tasks.board, v_tasks_v1."
                     : "",
@@ -737,10 +751,12 @@ describe("shared cards", () => {
               if (write === "revision" && state === "closed")
                 expect(result.refusal, where).toContain("the card is closed");
             }
-            f.cards.dispose();
             cases += 1;
           }
-    expect(cases).toBe(96);
+          f.cards.dispose();
+          f.db.close();
+        }
+    expect(cases).toBe(384);
   });
 
   it("corrects the DOP-217 remover path on its required action, keeping the filing and moving the generation", () => {

@@ -4,7 +4,7 @@ import { delimiter, join } from "node:path";
 import { cutText, cutTextEnd } from "@shared/textCut";
 import { hostEnv, SHELL_CAP_ENV, SHELL_ID_ENV, SHELL_STARTED_ENV, withTaskShell } from "../hostEnv";
 import type { TypedWake, WakeLane } from "../orchestrator/wakes";
-import { appendOverflow, capWithOverflow, overflowFilePath } from "../overflow";
+import { appendOverflow, capWithOverflow, JOB_OUTPUT_TAG, overflowFilePath } from "../overflow";
 import { windowsBash } from "../pi/windowsBash";
 import { descendsFrom, type ProcessReading, readProcesses } from "../placed/processResources";
 import { processRoots } from "../placed/processRoots";
@@ -370,7 +370,11 @@ export class JobManager {
         // it spills to a file so the full output is still one open away.
         const kept = cutTextEnd(job.output.text, OUTPUT_CAP);
         const evicted = job.output.text.length - kept.length;
-        job.output.overflowFile ??= overflowFilePath("job-output", job.id);
+        job.output.overflowFile ??= overflowFilePath(
+          JOB_OUTPUT_TAG,
+          job.id,
+          this.rows?.outputDir?.(job.ownerId),
+        );
         appendOverflow(job.output.overflowFile, job.output.text.slice(0, evicted));
         job.output.text = kept;
         job.output.truncated = true;
@@ -638,17 +642,51 @@ export class JobManager {
   /**
    * The owner ended (cancel, discard): its jobs die and stay quiet, and no
    * later boot has anything to say about them. A command still inside its
-   * limit is not killed here, but is as quiet from now on.
+   * limit is as quiet from now on, and dies too only with `inLimit`: a close
+   * the crewmate's own report asked for comes from such a command, and the
+   * rest of its command line still runs (a close's sweep of the programs
+   * holding its folders ends what lingers). A purge sweeps nothing, so it
+   * ends them here.
    */
-  killForOwner(ownerId: string): void {
-    for (const { job } of this.limited.values())
-      if (job.ownerId === ownerId) job.stoppedBy = "owner";
+  killForOwner(ownerId: string, also?: { inLimit: true }): void {
+    for (const { job } of this.limited.values()) {
+      if (job.ownerId !== ownerId) continue;
+      job.stoppedBy = "owner";
+      if (also?.inLimit) void this.endInLimit(job);
+    }
     for (const job of this.jobs.values()) {
       if (job.ownerId !== ownerId) continue;
       job.stoppedBy = "owner";
       this.rows?.forget(job.id, job.ownerId);
       killGroup(job, "SIGTERM");
     }
+  }
+
+  /**
+   * Ends a command inside its limit whose owner ended, as `stopOwned` ends
+   * a job: the groups under it too, so a heavy run in its own place goes,
+   * and whatever ignored the termination signal for `JOB_STOP_GRACE_MS` is
+   * killed, since a test runner that cleans up first may never exit. The
+   * shell's group is killed only while the shell lives, whose number is
+   * then still that group's.
+   */
+  private async endInLimit(job: RunningJob): Promise<void> {
+    const reading = await this.readJob(job);
+    const groups = reading?.below ?? [];
+    killGroup(job, "SIGTERM");
+    for (const group of groups) signalGroup(group.id, "SIGTERM");
+    if (job.windows) return;
+    const until = Date.now() + JOB_STOP_GRACE_MS;
+    const done = reading
+      ? (await this.waitEnded(job, reading.found, JOB_STOP_GRACE_MS)).done
+      : await (async () => {
+          while (!ended(job) && Date.now() < until)
+            await new Promise((resolve) => setTimeout(resolve, JOB_STOP_POLL_MS).unref?.());
+          return ended(job);
+        })();
+    if (done) return;
+    if (!ended(job)) killGroup(job, "SIGKILL");
+    await this.killLeft(groups);
   }
 
   /**

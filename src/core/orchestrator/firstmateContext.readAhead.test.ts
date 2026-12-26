@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Card } from "@shared/cards";
@@ -393,12 +394,73 @@ describe("the crew rows, read before the turn that serves them (INF-17270)", () 
     expect([undisturbed, inTurn()]).toEqual([1, 1]);
   });
 
+  // INF-16820's plan, "one line per unclosed task" after a fold: the rows read ahead of that
+  // context carry their lines, and rows read before the fold are not served after it.
+  it("reads the lines of the context after a fold ahead too, and never serves it rows read before the fold", async () => {
+    holdReadingClock();
+    const turns = heldTurns();
+    const f = realShaped(turns);
+    const context = contextOf(f);
+    const readings = readingsOf(f);
+    const inTurn = () => {
+      readings.forget();
+      const text = context.forTurn();
+      return { text, read: readings.count() };
+    };
+    await turns.until(context.ahead.read(() => false));
+    context.noteFold();
+    const own = inTurn();
+    expect(own.read).toBe(1);
+    expect(own.text).toMatch(/^crew_lines\[/m);
+    await turns.until(context.ahead.read(() => false));
+    expect(inTurn()).toEqual({ text: own.text, read: 0 });
+  });
+
+  // INF-16820 lists every open message after a fold, and INF-17270 keeps the walk of their
+  // threads out of the stretch that starts a turn.
+  it("walks no message's thread in the turn of any context after a fold, and serves the same text", async () => {
+    holdReadingClock();
+    const turns = heldTurns();
+    const f = realShaped(turns);
+    const context = contextOf(f);
+    const walks = vi.spyOn(f.supervisor.askEnding, "threadsFor");
+    /** The messages whose threads were walked ahead of a turn and in it, one entry per walk. */
+    const served = async () => {
+      walks.mockClear();
+      await turns.until(context.ahead.read(() => false));
+      const ahead = walks.mock.calls.map(([asks]) => asks.length);
+      walks.mockClear();
+      const text = context.forTurn();
+      const inTurn = walks.mock.calls.length;
+      // What was read ahead serves once, so this one reads for itself.
+      expect(text).toBe(context.forTurn());
+      expect(walks.mock.calls.length).toBe(inTurn + 1);
+      return { ahead, inTurn, text };
+    };
+    await served();
+    context.noteFold();
+    const recovery = await served();
+    expect([recovery.ahead, recovery.inTurn]).toEqual([[8], 0]);
+    expect(recovery.text).toMatch(/^open_ask_lines\[8/m);
+    context.delivery.expect(recovery.text);
+    context.delivery.read(createHash("sha256").update(recovery.text).digest("hex"));
+    const later = await served();
+    expect(later.text).not.toMatch(/^crew_lines\[/m);
+    expect([later.ahead, later.inTurn]).toEqual([[8], 0]);
+
+    // A whole context follows a compact one with nothing written between: it reads its own list.
+    await turns.until(context.ahead.read(() => false));
+    context.delivery.reset();
+    expect(context.forTurn()).toBe(context.forTurn());
+  });
+
   it("reads them again once they are over a second old", async () => {
     const turns = heldTurns();
     const f = realShaped(turns);
     const context = contextOf(f);
     const readings = readingsOf(f);
-    let at = performance.now();
+    // Whole: from a fraction, adding a second and taking it off again can round to over a second.
+    let at = 60_000;
     const clock = vi.spyOn(performance, "now").mockImplementation(() => at);
     try {
       const inTurnAfter = async (ms: number) => {
@@ -460,13 +522,14 @@ describe("the crew rows, read before the turn that serves them (INF-17270)", () 
           read.set(at, (read.get(at) ?? 0) + some.length);
           return some.map(({ id }) => ({ id, value: {} }));
         },
+        asks: () => undefined,
         others: [],
       });
       await Promise.all([ahead.read(() => false), ahead.read(() => false)]);
       const turns = (which: number, first: number) =>
         [16, 16, 16, 16, 16, 16, 4].map((rows, i) => [`reading ${which}, turn ${first + i}`, rows]);
       expect([...read]).toEqual([...turns(1, 1), ...turns(2, 9)]);
-      expect(ahead.take()?.map((row) => row.id)).toEqual(records.map(({ id }) => id));
+      expect(ahead.take()?.rows.map((row) => row.id)).toEqual(records.map(({ id }) => id));
       expect(ahead.take()).toBeUndefined();
     } finally {
       now.mockRestore();

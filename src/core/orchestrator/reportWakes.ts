@@ -45,6 +45,12 @@ export type ReportFacts =
       round?: number;
       /** The change's lines at `head`, when the host read them (`ReviewHandoffData.lines`). */
       lines?: RoundLines;
+      /**
+       * The evidence and state revisions a `reread` hands over with `head`: a findings verdict
+       * that read all three takes the handoff back while it waits (`Reviews.takeBackRead`). Absent
+       * when it brings the captain's answer, which no verdict on the version has read.
+       */
+      at?: { revision: number; stateRevision: number };
     }
   | {
       kind: "requested-response";
@@ -275,7 +281,9 @@ export const REVIEW_CARD_RULES = reviewCardRules("tools");
  * `returned` it to the reviewer; `due` returns it when the builder's turn
  * ends; `spent` returned one report against this findings verdict already
  * and nothing changed since; `again` returned nothing because that
- * reviewer was already handed this version since its verdict; `held`
+ * reviewer was already handed this version since its verdict; `early`
+ * returned nothing because the builder wrote the report before the verdict's
+ * findings reached it; `held`
  * returned nothing because the report names a check-back, or closes a turn
  * while the builder's work still moves; `captain`
  * returned nothing because the decision is the captain's: the verdict holds a question for them, or the
@@ -284,7 +292,15 @@ export const REVIEW_CARD_RULES = reviewCardRules("tools");
  * builder closed; `none`
  * returned nothing.
  */
-export type ReviewReturn = "returned" | "spent" | "again" | "held" | "captain" | "backlog" | "none";
+export type ReviewReturn =
+  | "returned"
+  | "spent"
+  | "again"
+  | "early"
+  | "held"
+  | "captain"
+  | "backlog"
+  | "none";
 export type WakeReviewReturn = ReviewReturn | "due";
 
 /** What a builder's report asks of its open review, which last returned findings or blocked. */
@@ -300,6 +316,9 @@ export const REVIEW_NEW_HEAD_NEXT: Record<WakeReviewReturn, string> = {
   // i18n-exempt: served to the first mate in a report wake, stays English
   again:
     "The host did not return this report to that reviewer: it already handed that reviewer this version, and the builder changed no commit, evidence or validation state since, so the reviewer is reading it or has read it. Do not steer the reviewer with it; read this report for its decision or blocker.",
+  // i18n-exempt: served to the first mate in a report wake, stays English
+  early:
+    "The host did not return this report to that reviewer: the builder wrote it before that verdict's findings reached it, so it answers none of them. The host hands the builder those findings and returns the report it makes after reading them. Do not steer the reviewer with it; read it for its decision or blocker.",
   // i18n-exempt: served to the first mate in a report wake, stays English
   held: "The host did not return this report to that reviewer: it names a check-back, or closes a turn while the builder's work still runs, so the builder is not done with this version. The builder's next report without a check-back hands its newest version to the reviewer. Do not steer the reviewer with it; read it for what it asks of you.",
   // i18n-exempt: served to the first mate in a report wake, stays English

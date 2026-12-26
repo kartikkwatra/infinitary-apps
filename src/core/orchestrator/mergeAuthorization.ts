@@ -199,6 +199,7 @@ export function putInFront(
     guidance: _marks,
     queueRemovals: _removals,
     unsettled: _unsettled,
+    replaced: _replaced,
     ...stepped
   } = top;
   return {
@@ -206,6 +207,7 @@ export function putInFront(
     guidance: top.guidance,
     queueRemovals: top.queueRemovals,
     unsettled: top.unsettled,
+    replaced: top.replaced,
     queued: toBack ? [...rest, stepped] : [stepped, ...rest],
   };
 }
@@ -476,8 +478,11 @@ export function keptMergeRestsNow(
 
 /**
  * The versions a task's record names as its current one (INF-9867): the
- * checked-out tip the host read ahead of the pushed head (`unpushed`), and
- * each open review's assignment. Every reviewer turn moves the assignment to
+ * pushed head the host last read (INF-18094), the checked-out tip it read
+ * ahead of that head (`unpushed`), and each open review's assignment. Pushing
+ * a repair clears `unpushed`, so without the pushed head an undeclared repair
+ * would read as resting again. A merged change's head is not current: a task
+ * that goes on after one merge may still rest on another change's approval. Every reviewer turn moves the assignment to
  * the builder's checked-out commit and a verdict is taken only at it, so the
  * assignment is never older than the review's last verdict, and a reviewer
  * returned to a newer version still names it after a turn with no verdict. A
@@ -496,7 +501,8 @@ export function currentVersions(
       child.status !== "dropped",
   );
   const read = reviews.map((review) => review.delivery?.headSha);
-  return [record.delivery?.unpushed?.head, ...read].filter(
+  const pushed = record.delivery?.ci === "merged" ? undefined : record.delivery?.headSha;
+  return [pushed, record.delivery?.unpushed?.head, ...read].filter(
     (head): head is string => head !== undefined,
   );
 }
@@ -657,7 +663,9 @@ export function closingApprovalOn(
 export function endedAuthorization(
   standing: MergeAuthorization,
   end: Pick<MergeAuthorization, "status" | "endedAt"> &
-    Partial<Pick<MergeAuthorization, "reason" | "generation" | "holds" | "receipt">>,
+    Partial<
+      Pick<MergeAuthorization, "reason" | "generation" | "holds" | "newerVersion" | "receipt">
+    >,
 ): MergeAuthorization {
   return {
     ...standing,

@@ -43,6 +43,7 @@ import {
   type ReplyFilesCrossing,
   threadReplyLead,
 } from "./captainWakes";
+import { COMMAND_WORDS, type CommandAnsweredFacts } from "./commandWakes";
 import { DELIVERY_WORDS, type DeliveryFacts } from "./deliveryWakes";
 import {
   briefedFilesLine,
@@ -233,6 +234,7 @@ export type WakeFacts =
   | IdleFacts
   | OutageFacts
   | JobFacts
+  | CommandAnsweredFacts
   | ReportFacts
   | DeliveryFacts
   | CaptainFacts
@@ -431,6 +433,7 @@ const WAKE_WORDS: KindWords<WakeFacts> = {
   ...IDLE_WORDS,
   ...OUTAGE_WORDS,
   ...JOB_WORDS,
+  ...COMMAND_WORDS,
   ...REPORT_WORDS,
   ...DELIVERY_WORDS,
   ...CAPTAIN_WORDS,

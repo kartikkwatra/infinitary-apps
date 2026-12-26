@@ -120,6 +120,9 @@ To fold the thread back into the card, press ⌘\ (Ctrl+\ on Linux and Windows).
 The card stays in its place while its author works on your reply.
 A crewmate redraws its card once, when it has finished.
 
+Before anyone replies under a crewmate's card, a **working** line shows above its field while that crewmate works, with what it is doing now.
+Press that line to see the crewmate's conversation.
+
 When your words in a thread decide what a decision card asks, its author can mark its answer as settling the card.
 The card's choices go, and it stays in front of you marked "Settled by your reply" with what was decided and one **Close**.
 Your words are kept as the card's answer, so the same question is not asked again.
@@ -226,7 +229,7 @@ It works the same in a past card, in [the whole conversation](/the-first-mate/#t
 
 ## Links in a card
 
-A web address in a card opens in your default browser when you click it, tap it or press Enter on it.
+A web address in a card opens in your default browser when you click it, middle-click it, tap it or press Enter on it.
 That includes an address a crewmate wrote as plain words, such as a step that says to open a sign-in page, on your computer and on your iPhone or iPad.
 It takes addresses that start with https://, and http:// addresses on your own computer.
 A long address wraps inside the card.
@@ -253,7 +256,9 @@ When a change is ready, its crewmate brings a merge card.
 It tells the change's story: why, what changed, and what was checked.
 
 **Before and After pictures.**
-Each screen the change touches shows how it looked before and how it looks after, side by side.
+Each screen the change touches shows as one picture split by a line, Before on the left and After on the right.
+Move the pointer across it, or drag it sideways with a finger, and the line follows; on the keyboard, the arrow keys move it.
+**Side by side** above a picture shows that screen's Before and After next to each other instead.
 A new screen shows only After.
 Click a picture to see it larger, and to [point at a place on it](#pointing-at-a-picture).
 In the larger view, the arrow keys or the arrows at its sides go through every picture on the card, so a screen's Before and After are one key apart.
@@ -295,6 +300,10 @@ The card comes back once the critique is in and the planner has answered it, or 
 A Critique line at the end of the card, just above its buttons, says how the critique stands: it counts the findings by how serious they are, and the planner revises the same card: it changes the plan where it agrees, asks you where only your choice settles it, and folds the findings into the card.
 After the plan changes, the button reads **Critique again**.
 Decide automatically and swiping never press it.
+
+**Critique** and **Review carefully** each have a small arrow beside their words that chooses the model doing the review.
+**Auto**, the default, lets the app choose as before; a level or a model you pick shows in the button, such as **Critique with Grok 5 Heavy**, and starts nothing until you press the button.
+Choose **Auto** again, or press Delete on the arrow, to clear it.
 
 ## Things only you can do
 

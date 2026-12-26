@@ -1,6 +1,6 @@
 /**
- * Runs one of the intake shadow's three agents with Claude Code (docs/outside-intake.md, "On GitHub,
- * in shadow"): the reader with no tools, and the drafter and the checker with file reads inside the
+ * Runs one of the intake shadow's three agents with Claude Code (docs/outside-intake.md, "On
+ * GitHub"): the reader with no tools, and the drafter and the checker with file reads inside the
  * checkout alone. No role has a shell, a web tool or a write tool. The answer is refused before it
  * is stored when it holds anything token-shaped, so a steered agent cannot carry the plan's
  * sign-in out through its answer.
@@ -104,9 +104,12 @@ export function readFence(cwd) {
   return deny;
 }
 
+/** A role by name, or another workflow's own `{model, tools}` (scripts/registry/review.mjs). */
+const specOf = (role) => (typeof role === "string" ? ROLES[role] : role);
+
 /** The settings each run loads, and only these: no project or user settings file is read. */
 export function settingsFor(role, cwd) {
-  const tools = ROLES[role].tools;
+  const tools = specOf(role).tools;
   return {
     permissions: {
       defaultMode: "dontAsk",
@@ -119,14 +122,17 @@ export function settingsFor(role, cwd) {
   };
 }
 
-/** Claude Code's arguments for one run of `role`. */
-export function claudeArgs(role, { settingsFile, promptFile }) {
+/**
+ * Claude Code's arguments for one run of `role`. With `stream` it reads and prints one JSON message a
+ * line, the form that carries pictures, and its result is the last line of type "result".
+ */
+export function claudeArgs(role, { settingsFile, promptFile, stream = false }) {
   return [
     "-p",
     "--model",
-    ROLES[role].model,
+    specOf(role).model,
     "--tools",
-    ROLES[role].tools.join(","),
+    specOf(role).tools.join(","),
     "--disallowed-tools",
     FORBIDDEN_TOOLS.join(","),
     "--permission-mode",
@@ -138,8 +144,7 @@ export function claudeArgs(role, { settingsFile, promptFile }) {
     "--strict-mcp-config",
     "--system-prompt-file",
     promptFile,
-    "--output-format",
-    "json",
+    ...(stream ? ["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] : ["--output-format", "json"]),
     "--no-session-persistence",
   ];
 }
@@ -188,7 +193,7 @@ export function noResultReason(stderr) {
 
 /**
  * Reads Claude Code's JSON result. Returns the answer object the role printed, its usage, and
- * whether a plan limit stopped it; the raw text is refused first when it holds a token shape.
+ * whether a plan limit stopped it or the model's safeguards did; the raw text is refused first when it holds a token shape.
  */
 export function readResult(stdout, stderr = "") {
   const shapes = tokenShapes(stdout);
@@ -213,7 +218,7 @@ export function readResult(stdout, stderr = "") {
   const facts = { tokens, turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, denials };
   if (result.is_error) {
     const said = String(result.result ?? result.subtype ?? "");
-    return { ...facts, limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
+    return { ...facts, flagged: result.stop_reason === "refusal", limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
   }
   const text = String(result.result ?? "");
   const fenced = text.match(/```(?:json)?\s*\n([\s\S]*?)\n```/);

@@ -1,4 +1,5 @@
 import { feedLineFrom } from "@shared/feed";
+import { inLanguage } from "@shared/i18n/current";
 import type { ComputerResourcesView } from "@shared/resources";
 import { describe, expect, it } from "vitest";
 import day from "../../../tests/fixtures/memory-warnings/mac-mini-day.json";
@@ -190,6 +191,26 @@ describe("a memory warning in the feed", () => {
     hold(pressure, clock, () => view("warning", 1, idle, "Kun's Mac mini", outside));
     expect(activity).toEqual([
       "Kun's Mac mini · Memory pressure warning · Programs not linked to open tasks use the most: 1.62 processors · 38.76 GB resident · 977 processes",
+    ]);
+  });
+
+  // The line is saved as English text alone (docs/i18n.md, "Saved facts"), so a
+  // home that speaks German must not put German figures inside it.
+  it("keeps the whole line English on a home that speaks another language", () => {
+    const activity: string[] = [];
+    const clock = { now: 0 };
+    const pressure = new ResourcePressure({
+      taskKey: (id) => id,
+      now: () => clock.now,
+      notify: () => {},
+      activity: (fact) => activity.push(fact.text),
+    });
+    const task = { taskId: "INF-3060", cpuCores: 0.14, residentBytes: 834 * MB, processCount: 30 };
+    inLanguage("de", () =>
+      hold(pressure, clock, () => view("warning", 1, [task], "Kun's Mac mini")),
+    );
+    expect(activity).toEqual([
+      "Kun's Mac mini · Memory pressure warning · INF-3060: 0.14 processors · 834.0 MB resident · 30 processes",
     ]);
   });
 

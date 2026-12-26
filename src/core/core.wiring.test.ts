@@ -406,6 +406,8 @@ describe("the app wiring's own answers, through the booted core", () => {
       stdio: "ignore",
       env: hostEnv(),
     });
+    // Nor from a program no shell of the task's leads to, so this one stands for its crewmate's shell.
+    core.services.shellGroups.add(run.pid ?? 0, "sounding-task");
     try {
       const line = core.services.loadLine.forTask("sounding-task");
       const claim = { pid: run.pid ?? 0, demand: { cpu: 1, memoryBytes: 512 * 1024 ** 2 } };
@@ -534,7 +536,7 @@ describe("the core's stop", () => {
     vi.stubEnv("PI_OFFLINE", "1");
     const userDataDir = scratchDir("infinitary-core-crew-watch-");
     const quotaDir = quotaFixture("infinitary-core-crew-watch-quota-");
-    const watches = followCrewWatches();
+    const watches = await followCrewWatches();
     const core = await startCore(fakeHost(userDataDir).host);
     try {
       expect(watches.started()).toBe(1);

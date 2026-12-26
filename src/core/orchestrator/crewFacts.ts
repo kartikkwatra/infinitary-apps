@@ -361,6 +361,16 @@ export class CrewFacts {
    * back on the lane instead (`KeptApproval.strandGuidance`).
    */
   private unreadMarks(taskId: string): InboxRow[] {
+    return this.unheardRows(taskId)
+      .filter((row) => guidanceMarkOf(row.facts) !== undefined)
+      .sort((a, b) => markOf(a) - markOf(b));
+  }
+
+  /**
+   * The lane's rows the conversation has still to take: those waiting, and those in flight on a
+   * steer the session has not read yet. A row set aside went to the first mate instead.
+   */
+  unheardRows(taskId: string): InboxRow[] {
     const inbox = this.core.options.inbox;
     return [
       ...inbox.allFor(taskId).filter((row) => row.escalatedAt === null),
@@ -371,9 +381,7 @@ export class CrewFacts {
             this.core.steer.steering(row.id) ||
             this.core.tasks.get(taskId)?.turn.carriesUnread(row.id) === true,
         ),
-    ]
-      .filter((row) => guidanceMarkOf(row.facts) !== undefined)
-      .sort((a, b) => markOf(a) - markOf(b));
+    ];
   }
 
   /**
@@ -628,7 +636,8 @@ export class CrewFacts {
    * (`reselectForResume`), so the record's account is read too. The idle
    * ladder reads the hold as the task moving. A lane whose computer that
    * runs work is out of reach, or back and not yet caught up, is held the
-   * same way (`outOfReach`).
+   * same way (`outOfReach`), and so is a review's until that computer caught
+   * up with its builder too (`ReviewReads.awaitsBuilder`).
    */
   laneHeld(taskId: string): boolean {
     return this.laneHold(taskId) !== undefined;
@@ -655,8 +664,11 @@ export class CrewFacts {
     // Its turn's words wait for the person at its computer to say yes (`waitForYes`).
     const yes = this.yesWaits.get(taskId);
     if (yes?.held) return { kind: "local-yes", computer: yes.computer };
-    if (moveHoldsLane(record?.shape?.computer_move, this.core.moves.isCrossing(taskId)))
-      return { kind: "move" };
+    // A move holds the stay: what waits on the lane stays there until the
+    // stay it lands or stays in is open (the `lane-turn` door, docs/helper/stay-holder.md).
+    const door = this.core.options.tasks.stays.door(taskId, "lane-turn");
+    const taken = door.kind === "wait" && door.hold.taker === "move";
+    if (moveHoldsLane(record?.shape?.computer_move, taken)) return { kind: "move" };
     // A cancelled move holds it until the computer it stays on confirmed the
     // cancel, so a heavy run the crewmate starts on hearing it is not refused.
     if (record?.shape?.move_cancel) return { kind: "move-cancel" };
@@ -690,6 +702,7 @@ export class CrewFacts {
         this.core.updates.lettingGoThere(this.machineOf(taskId))
         ? { kind: "update" }
         : { kind: "out-of-reach" };
+    if (this.core.reviewAwaitsBuilder(record)) return { kind: "out-of-reach" };
     return undefined;
   }
 

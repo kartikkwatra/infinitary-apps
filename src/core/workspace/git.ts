@@ -10,7 +10,12 @@ import { operationRefs } from "../forge/gitEndpoint/appOperation";
 import { bundledGit, gitOperationKey, gitRouteParameters, hostEnv } from "../hostEnv";
 import { atUtilityQos } from "../utilityQos";
 import { fetchFailureKind } from "./fetchFailure";
-import { GitCleanups, packLeftLooseObjects } from "./gitCleanup";
+import {
+  GitCleanups,
+  ONLY_WORKTREE_PRUNING,
+  packLeftLooseObjects,
+  WITHOUT_WORKTREE_PRUNING,
+} from "./gitCleanup";
 import { removeLeftOverLocks } from "./gitLeftOverLocks";
 import { runGitProcess } from "./gitProcess";
 import { gitStarts } from "./gitStarts";
@@ -80,6 +85,8 @@ export async function git(
      * it started, its remote helpers included (`gitProcess.ts`).
      */
     signal?: AbortSignal;
+    /** Hears git's process number as it starts (`gitProcess.ts`). */
+    onStart?: (pid: number) => void;
   } = {},
 ): Promise<string> {
   if (args[0] === "worktree")
@@ -121,21 +128,27 @@ const cleanups = new GitCleanups({
     // Git reads this setting only where a command of its own starts the cleanup.
     if (wanted === "false") return;
     // Before git 2.47 the cleanup puts itself in the background unless told not to, and says nothing of how it ended.
-    const run = () =>
-      runGit(gitFolder, ["-c", "gc.autoDetach=false", "maintenance", "run", "--auto", "--quiet"], {
-        ownGroup: true,
-      });
-    try {
-      await run();
-    } catch (caught) {
-      // Read only once a cleanup failed: a project with many branches has a file for each.
-      const removed = await removeLeftOverLocks(gitFolder);
-      if (removed.length === 0) throw caught;
-      console.warn(
-        `[workspace] cleaning up ${gitFolder}: removed ${removed.join(", ")}, left by a stopped git; trying again`,
-      );
-      await run();
-    }
+    const maintain = async (only: readonly string[]) => {
+      const run = () =>
+        runGit(
+          gitFolder,
+          [...only, "-c", "gc.autoDetach=false", "maintenance", "run", "--auto", "--quiet"],
+          { ownGroup: true },
+        );
+      try {
+        await run();
+      } catch (caught) {
+        // Read only once a cleanup failed: a project with many branches has a file for each.
+        const removed = await removeLeftOverLocks(gitFolder);
+        if (removed.length === 0) throw caught;
+        console.warn(
+          `[workspace] cleaning up ${gitFolder}: removed ${removed.join(", ")}, left by a stopped git; trying again`,
+        );
+        await run();
+      }
+    };
+    await maintain(WITHOUT_WORKTREE_PRUNING);
+    await withWorktreeFiles(gitFolder, () => maintain(ONLY_WORKTREE_PRUNING));
     await packLeftLooseObjects(gitFolder, (args) => runGit(gitFolder, args, { ownGroup: true }));
   },
   onFailure: (gitFolder, caught, waitMs) =>
@@ -473,6 +486,7 @@ async function startGit(
     /** Keeps this command from starting git's automatic cleanup (`gitCleanup.ts`). */
     noCleanup?: boolean;
     ownGroup?: boolean;
+    onStart?: (pid: number) => void;
   },
 ): Promise<string> {
   const app = bundledGit();
@@ -494,6 +508,7 @@ async function startGit(
     ...(options.input === undefined ? {} : { input: options.input }),
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.ownGroup ? { ownGroup: true } : {}),
+    ...(options.onStart ? { onStart: options.onStart } : {}),
     env: {
       // Named here, so `hostEnv` reads none of the route's hosts for settings this replaces.
       ...hostEnv({ GIT_CONFIG_PARAMETERS: parameters }),

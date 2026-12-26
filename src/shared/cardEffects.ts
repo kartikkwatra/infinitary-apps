@@ -140,13 +140,15 @@ export const settingsPlaceShape = {
  * over its task's browser - that browser's view with the captain in control (`browser`,
  * docs/task-browser.md "Asking for help"), the card's own attachment naming which browser. With
  * `savedSignIn` the browser gets the captain's saved sign-in for its site instead and goes back to
- * its crewmate ("Signed-in sites"); only the host adds that action.
+ * its crewmate ("Signed-in sites"); only the host adds that action, with `savedSite`, the kept
+ * sign-in its button offered, so the click uses that one or none.
  */
 export const openEffectSchema = z.object({
   kind: z.literal("open"),
   target: z.enum(["settings", "subscriptions", "projects", "devices", "browser", "wrapped"]),
   folder: z.literal(true).optional(), // A Choose folder button on projects (docs/fleet.md)
   savedSignIn: z.literal(true).optional(),
+  savedSite: z.string().min(1).max(260).optional(),
   signIn: z.string().min(1).max(253).optional(),
   make: deviceMakeSchema.optional(),
   remove: z.string().min(1).max(64).optional(),

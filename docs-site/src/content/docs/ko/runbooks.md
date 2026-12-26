@@ -7,8 +7,8 @@ description: 일등항해사와 선원들이 일의 종류마다 따르는 글�
 글, 예시, 그림을 담고 있으며, 컴퓨터에서 아무것도 실행하지 않아요.
 Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어요.
 
-<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="설정의 런북 항목: 기본 제공 목록에 Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs, Casual projects가 있고, 각각 짧은 설명, 보기 버튼, 켜진 스위치가 있어요." width="1168" height="618" />
-<img class="picture-light" src="/pictures/runbooks-light.webp" alt="설정의 런북 항목: 기본 제공 목록에 Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Programs, Casual projects가 있고, 각각 짧은 설명, 보기 버튼, 켜진 스위치가 있어요." width="1168" height="618" />
+<img class="picture-dark" src="/pictures/runbooks-dark.webp" alt="설정의 런북 항목: 기본 제공 목록에 Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI, Programs가 있고, 각각 짧은 설명, 보기 버튼, 켜진 스위치가 있어요." width="1264" height="642" />
+<img class="picture-light" src="/pictures/runbooks-light.webp" alt="설정의 런북 항목: 기본 제공 목록에 Common workflows, Delivery judgment, Testing rules, Rigor levels, Commit and PR naming, Clean UI, Programs가 있고, 각각 짧은 설명, 보기 버튼, 켜진 스위치가 있어요." width="1264" height="642" />
 
 ## 런북이 있는 곳 {#where-runbooks-live}
 
@@ -47,6 +47,9 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
   [주의 수준](/ko/tasks-and-crewmates/#rigor)을 보세요.
 - **Commit and PR naming**: 커밋, 끌어오기 요청, 작업 분기의 이름을 짓는 방식이에요.
   승무원은 프로젝트 지침과 해당하는 상시 지시를 먼저 따라요. 런북은 기본값을 제시하며, 이전 런북의 패턴 때문에 이름을 거부하지 않아요.
+- **깔끔한 UI**: 같은 사실은 한 번만 보여 주고 한 화면에 주요 버튼은 하나만 두는 것처럼, 화면을 깔끔하게 유지하는 방법이에요.
+  선원은 사람들이 보는 것을 바꾸는 일을 할 때 읽어요. 그런 변경의 검토도 같은 문제를 찾고, 작은 문제는 고치도록 돌려보내요.
+  화면을 만드는 파일이 있는 프로젝트와 파일이 10개 이하인 새 프로젝트에만 적용되므로, 다른 프로젝트에는 아무 부담이 없어요.
 - **Programs**: 스크립트로 나눌 수 있는 일이라면, 선원이 각 부분을 별도의 작업으로 등록하는 짧은 스크립트를 써요.
 - **Casual projects**: 일등항해사가 재미나 개인적인 용도의 작은 프로젝트를 설정하는 방식이에요.
   [요청할 수 있는 일](/ko/what-you-can-ask-for/#a-small-project-for-fun)을 보세요.
@@ -112,6 +115,8 @@ Infinitary에는 기본 런북이 있고, 더 만들거나 추가할 수 있어�
 런북이 켜져 있는 동안 각 자동화는 설정 → **자동화**에 런북과 함께 제공된 것으로 나타나고, 거기서 일시 중지할 수 있어요.
 런북을 끄면 자동화가 사라지고, 다시 켜면 기록과 함께 돌아와요.
 
+한 종류의 파일에 관한 런북은 그 파일이 있는 프로젝트에만 적용되게 할 수 있어요. 예를 들면 "우리 데이터베이스 규칙을 담은 런북을 SQL 파일이 있는 프로젝트에만 적용되게 만들고, 변경이 SQL 파일을 건드리면 검토에서도 확인하게 해 줘."라고 부탁하세요.
+
 런북은 병합 카드에 자기만의 섹션을 추가할 수도 있습니다.
 크루가 주는 내용의 스키마와, 카드용과 풀 리퀘스트용 템플릿을 자기 폴더에 둡니다.
 "소리 내어 읽은 각 페이지를 나열하는 화면 낭독기 섹션을 병합 카드에 추가하는 런북을 만들어 줘"처럼 일등 항해사에게 요청하세요.
@@ -137,6 +142,9 @@ Checked 아래의 확인 목록과 접힌 How it was checked도 다시 그릴 �
 ## 누군가 공유한 런북 추가하기 {#add-a-runbook-someone-shared}
 
 "누군가 공유한 웹 주소나 폴더의 런북을 추가해 줘"처럼 일등항해사에게 웹 주소나 폴더에서 런북을 추가해 달라고 하세요.
+
+"스탠드업 메모용 런북을 찾아 줘"처럼 사람들이 공유하는 런북의 공개 목록에서 찾아 달라고 할 수도 있어요.
+일등항해사가 찾은 것을 제안하고, 카드에는 만든 사람의 GitHub 계정과 목록에 있는 버전이 적혀 있어요.
 
 "Release notes을(를) 추가할까요?"처럼 런북 이름이 제목인 카드에 답하기 전에는 아무것도 추가되지 않아요.
 카드에는 런북의 출처, 만든 사람, 닿는 범위, 그리고 그 런북이 끄는 기본 제공 런북이 적혀 있어요.

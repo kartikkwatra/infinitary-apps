@@ -307,7 +307,7 @@ export class FileReach {
 
   /** The folders this computer holds named like `name`, as locate_project finds them, none of the app's own. */
   async find(name: string): Promise<string[]> {
-    const found = locateProject(name, { managed: [], home: this.options.home });
+    const { found } = await locateProject(name, { managed: [], home: this.options.home });
     const folders: string[] = [];
     for (const one of found) if (!(await this.isProtected(one.path))) folders.push(one.path);
     return folders.slice(0, 16);

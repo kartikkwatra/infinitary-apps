@@ -385,6 +385,10 @@ Wenn mehr als ein Ort einen Schlüssel setzt, gewinnt der strengste Wert: Ein Te
 Ein Ort, der einen Schlüssel auf `false` setzt, schaltet nie wieder ein, was ein anderer Ort ausgeschaltet hat, also lässt sich eine Einstellung nur aufheben, indem du sie an jedem Ort löschst, der sie setzt.
 Bei `allowedApprovalModes` bleibt ein Modus nur erlaubt, wenn jeder Ort, der den Schlüssel setzt, ihn aufführt, `autoReview` vereint die Regeln aller Orte, und `hooks` vereint die Hooks aller Orte.
 
+Auf einem Mac ist ein Schlüssel, den sowohl ein Profil für den ganzen Computer als auch ein Profil für ein Benutzerkonto setzen, die einzige Ausnahme.
+macOS behält für dieses Konto nur den Wert des Computers, auch einen lockereren, und vereint keine Listen, also sieht Infinitary den Wert des Kontos nie.
+Setze den strengeren Wert im Profil des Computers; ein Schlüssel, den nur das Profil des Kontos setzt, gilt weiterhin für dieses Konto.
+
 Ein Ort, der eine Richtlinie enthält, aber nicht vollständig gelesen werden kann, etwa eine Datei, die kein gültiges JSON ist, oder ein Wert vom falschen Typ, zählt so, als würde er jeden Teil ausschalten, und erlaubt nur **Vorher fragen**.
 Die Einstellungen nennen ihn, damit du siehst, welchen Ort du korrigieren musst.
 
@@ -451,8 +455,11 @@ Antwortet ein Profil oder Registrierungsschlüssel, der schon einmal gelesen wur
 - Ist der Fernzugriff aus, sagt Einstellungen → **Geräte**, dass deine Organisation ihn ausgeschaltet hat, und bietet keine Möglichkeit zum Koppeln.
   Gekoppelte Geräte bleiben aufgelistet und verbinden sich wieder, sobald die Richtlinie aufgehoben ist, ohne erneutes Koppeln.
   Das iPhone oder iPad der Person zeigt den verwalteten Computer als außer Reichweite.
+  Der erste Start bietet nur **Dieser Computer** als Ort an, an dem der erste Offizier wohnt, mit der Zeile deiner Organisation darunter (siehe [Der erste Start](/de/first-launch/#on-a-computer-your-organization-manages)).
 - Sind nur einige Arten von Fernverbindungen erlaubt, nennt Einstellungen → **Geräte** die Arten, die deine Organisation erlaubt, und bietet nur an, diese hinzuzufügen.
   Der Schalter **Kann deinen ersten Offizier steuern** oder **Kann Arbeit übernehmen** eines gekoppelten Computers steht auf aus, wenn seine Art ausgelassen ist, mit deiner Organisation als Grund.
+  Der erste Start bietet nur die Möglichkeiten an, die diese Arten offen lassen: **Dieser Computer** immer, **Ein anderer Computer** und **Einer, der schon läuft** nur, wenn `computer-windows` erlaubt ist.
+  Seine Zeile über den späteren Umzug des ersten Offiziers erscheint nur, wenn `work-computers` erlaubt ist.
 - Ist die Diagnose aus, zeigt ihre Zeile in Einstellungen → **Allgemein** statt des Schalters **Aus**, mit dem Ort, der es festlegt.
 - Sind die Nutzungsberichte aus, zeigt ihre Zeile in Einstellungen → **Intelligenz** auf dieselbe Weise **Aus** und bietet für eine bereits gespeicherte Verbindung nur **Entfernen** an.
 - Ist eine Zustimmung erforderlich, nennt ihre Zeile die Regel, und jede geltende Zustimmung steht in der Liste, mit **Jede Zustimmung beenden** daneben.

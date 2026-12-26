@@ -14,12 +14,11 @@ import { withoutAwsEnvironment } from "../../src/shared/awsEnvironment";
 import { markActiveToday } from "../helpers/activeMark";
 import { budgetTimer } from "../helpers/budgets";
 import { claimedPort } from "../helpers/claimedPort";
-import { standInDnsSd } from "../helpers/dnsSdStandIn";
+import { CHROMIUM_HOST_RULES, closedRunEnv, liveLane, NETWORK_FENCE } from "../helpers/closedRun";
 import { withoutRunnerSession } from "../helpers/runnerSession";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedMockModelCatalog } from "./accountFixtures";
 import { keysWaitForCards } from "./cardArrival";
-import { CLOSED_PROVIDERS_ENV, closedProvidersScript } from "./closedProviders";
 import { launchDiagnostics } from "./launchDiagnostics";
 import { readInMain, rememberApp } from "./mainProcess";
 import { type MockClaudeTurns, writeMockClaudeClient } from "./mockClaudeClient";
@@ -127,9 +126,10 @@ export function packagedEntry(appDir = builtAppDir(), devFlavor = false, version
     app.getAppPath = () => ${JSON.stringify(metadataDir)};
     ${version === undefined ? "" : `app.getVersion = () => ${JSON.stringify(version)};`}
     BrowserWindow.prototype.show = function () {};
-    // A packaged app reads no stand-in address, so its made-up sign-ins'
-    // requests move to the closed port here (tests/e2e/closedProviders.ts).
-    ${closedProvidersScript()}
+    // A packaged app reads no stand-in address, so the fence that closes every
+    // other address is loaded here, as NODE_OPTIONS loads it for any other launch
+    // (tests/helpers/networkFence.cjs).
+    (await import("node:module")).createRequire(import.meta.url)(${JSON.stringify(NETWORK_FENCE)});
     await import(${JSON.stringify(pathToFileURL(join(appDir, "out/main/index.js")).href)});
   `,
   );
@@ -532,96 +532,27 @@ export function hermeticEnv(input: {
     // the live pi.dev model catalog (docs/architecture.md §16.3); e2e must
     // stay hermetic, so the suite runs the static-fallback path instead.
     PI_OFFLINE: "1",
-    // Every made-up sign-in's turns and allowance reads go to a port nothing
-    // listens on (9, discard), never to the provider (`closedProviders.ts`).
-    ...CLOSED_PROVIDERS_ENV,
-    // A decision asked of Gemini Decision 1 goes there too, never to Google
-    // with a made-up key; a spec that serves it names its own stub in `env`.
-    INFINITARY_GEMINI_DECISIONS_URL: "http://127.0.0.1:9/gemini-decisions",
-    // So does a decision asked of OpenCode Go's decision models.
-    INFINITARY_OPENCODE_GO_DECISIONS_BASE_URL: "http://127.0.0.1:9/inference/go/systemone/v1",
-    // The served starter list is asked of the same unused port, so every
-    // journey starts on the shipped starter map (docs/model-lists.md).
-    INFINITARY_STARTERS_URL: "http://127.0.0.1:9/infinitary-starters.json",
-    // Phone card pushes, withdrawals and letter reads go to the same unused
-    // port, never to Infinitary's real relay (docs/phone-push.md); a spec that
-    // tests pushes names its own stand-in in `env`.
-    INFINITARY_PUSH_RELAY_URL: "http://127.0.0.1:9/v1/push",
-    // A card menu's sharing read and every card link go to the same unused port, never to
-    // Infinitary's share service (docs/card-links.md); a spec that shares a card serves its stand-in in `env`.
-    INFINITARY_SHARE_SERVICE_URL: "http://127.0.0.1:9",
-    // Git the app's git endpoint passes on to a code host goes to the same
-    // unused port, never to the host with a made-up sign-in; a spec that
-    // serves a stand-in host names it in `env` (docs/forge.md, "Crew git
-    // through the app").
-    INFINITARY_GIT_UPSTREAM_URL: "http://127.0.0.1:9",
-    // A task browser resolves only the names a spec gives it, so no page
-    // reaches a real network (docs/task-browser.md, "Where a page may go").
-    INFINITARY_TASK_BROWSER_HOSTS: "{}",
-    // An unsafe data reader's web_read finds only the pages a spec serves,
-    // so no read reaches a real network (docs/agents-reach.md, "Web pages").
-    INFINITARY_WEB_READ_HOSTS: "{}",
-    // Exa Free's searches go to a closed port unless a spec serves a stand-in
-    // in `env`, so no query reaches Exa (docs/web-search.md).
-    INFINITARY_EXA_URL: "http://127.0.0.1:9/mcp?tools=web_search_exa",
-    // So do the searches with a service the person adds, and its key with them.
-    INFINITARY_BRAVE_SEARCH_URL: "http://127.0.0.1:9/res/v1/web/search",
-    INFINITARY_EXA_SEARCH_URL: "http://127.0.0.1:9/search",
-    // A call's live voice and a Gemini key's model list go to the same
-    // unused port, never to a provider; a spec that holds a call names
-    // the stand-in voice in `env` (docs/live-voice.md, "Stand-ins").
-    INFINITARY_LIVE_VOICE_GROK_URL: "ws://127.0.0.1:9/v1/realtime",
-    INFINITARY_LIVE_VOICE_GEMINI_URL: "http://127.0.0.1:9",
-    INFINITARY_LIVE_VOICE_OPENAI_URL: "ws://127.0.0.1:9/v1",
-    INFINITARY_LIVE_VOICE_OPENROUTER_URL: "ws://127.0.0.1:9/api/alpha/realtime",
+    // Every reach the app reads as a setting, and every address nobody listed (the
+    // fence), is closed by the one owner (tests/helpers/closedRun.ts); a spec that
+    // serves an answer names its own setting in `env`, which wins.
+    ...closedRunEnv({ dir: userDataDir }),
     // A journey's call waits on the window and the first mate, so a quiet
     // close at the real 30 s could land between its steps; an hour never does.
     INFINITARY_LIVE_VOICE_QUIET_MS: "3600000",
     // Only an explicit Chrome trial may use an installed browser.
     INFINITARY_TASK_BROWSER_ENGINE:
       process.env.INFINITARY_TASK_BROWSER_ENGINE === "chrome" ? "chrome" : "built-in",
-    // Macs nearby listen through a stand-in that finds none unless the spec
-    // names its own, so no test listens on this Mac's own network
-    // (docs/devices.md, "Macs nearby").
-    INFINITARY_DNS_SD: standInDnsSd([]),
-    // The privacy watch reads a log reader that prints nothing and ends
-    // unless the spec names its own, so no test reads this Mac's own
-    // privacy log (docs/macos-privacy.md).
-    INFINITARY_PRIVACY_LOG: "/usr/bin/true",
-    // macOS's memory pressure is the spec's, never this Mac's own
-    // (src/main/host/resourceMemory.ts): a loaded runner's pressure wakes
-    // the first mate, which with no signed-in model puts up a sign-in card
-    // the journey never asked for. A spec names another level in `env`.
-    INFINITARY_MEMORY_PRESSURE: "normal",
     // Every runtime's crewmates and first mate are served the app's tools, not
     // commands, unless the spec names another setting (docs/axi-commands.md,
     // "The switch"): a journey runs at a release version, where Claude crewmates
     // are served commands, and the stand-in models script tool calls. A spec
     // that reads the shipped switch names an empty setting.
     INFINITARY_APP_TOOL_COMMANDS: "none",
-    // Every disk's free space is the spec's 200 GiB, never this computer's
-    // own (docs/heavy-runs.md, "A disk filling"): a nearly full runner's Disk
-    // low line lands among the lines a journey counts in Activity. A spec
-    // names another amount in `env`.
-    INFINITARY_DISK_FREE_GIB: "200",
     // The computer's size is the common 16 GB, eight-processor one's, never
     // the runner's own (src/core/browser/browserLimit.ts): it runs four task
     // browsers, where a small runner would run one or two. A spec names
     // another size in `env`.
     INFINITARY_COMPUTER_SIZE: "16gb/8",
-    // No GitHub CLI unless the spec names its own stand-in, so no test finds
-    // or asks the one installed on this Mac (docs/forge.md, "GitHub CLI's sign-in").
-    INFINITARY_GITHUB_CLI: "none",
-    // No built-in Tailscale binary unless a spec names its own stand-in.
-    INFINITARY_TAILSCALE_BIN: "none",
-    // No start entry is in place unless the spec names its own stand-in
-    // file, so no test reads this computer's own (docs/run.md, "When the
-    // command stops").
-    INFINITARY_RUN_START_ENTRY: join(userDataDir, "no-start-entry"),
-    // An administrator's policy is read from a folder no source is in unless
-    // the spec names its own, so no test reads this computer's own profiles,
-    // policy folder or registry (docs/managed-policy.md, "In a journey").
-    INFINITARY_MANAGED_POLICY_DIR: join(userDataDir, "no-managed-policy"),
     // The app speaks English unless the spec names another language, so a
     // runner whose own computer asks for another one still reads the words
     // the journeys expect (docs/i18n.md, "The language choice").
@@ -712,6 +643,9 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       "--use-fake-device-for-media-stream",
       ...(options.useAppMediaPermissions ? [] : ["--use-fake-ui-for-media-stream"]),
       ...(options.gpuBenchmarking ? ["--enable-gpu-benchmarking"] : []),
+      // Chromium resolves names itself, so the Node fence never sees a page, a
+      // renderer's fetch or the app's own network requests (tests/helpers/closedRun.ts).
+      ...(liveLane(process.env) ? [] : [`--host-resolver-rules=${CHROMIUM_HOST_RULES}`]),
       ...(options.deviceScaleFactor !== undefined
         ? [`--force-device-scale-factor=${options.deviceScaleFactor}`]
         : []),

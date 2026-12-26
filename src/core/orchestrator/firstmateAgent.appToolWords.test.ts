@@ -7,6 +7,7 @@ import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmate
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appToolCommandsOn } from "../axi/appToolSwitch";
 import { withAppToolWords } from "../axi/appToolWords";
+import { SEAT_TOOL_NAMES } from "../axi/seatRegistry";
 import type { SessionSpec } from "../session/session";
 import { AgentSql } from "../sql/agentSql";
 import { seedProject } from "../workspace/seedProject";
@@ -46,7 +47,8 @@ describe("the first mate's words", () => {
 // with it off", and "served words name commands". Its first rule, checked over every runtime, build
 // and setting below: it is served commands exactly when its runtime's switch is on. INF-15553's
 // answer `switch-now`, "Switch Claude now; Pi after its title fix passes a rerun", turns it on in
-// release builds for a Claude first mate alone, so a release build serves a Pi first mate its tools.
+// release builds for a Claude first mate, and for a Pi one since INF-16711's rerun passed, so only
+// the setting `none` still serves a first mate its tools.
 describe("a first mate whose runtime's switch is on", () => {
   /** What the first mate on `backend` is served by an app whose switch reads `build`. */
   async function served(
@@ -80,23 +82,18 @@ describe("a first mate whose runtime's switch is on", () => {
   });
 
   it("is served commands exactly then, and the same words as before the switch otherwise", async () => {
-    const VERSIONS = { "0.8.19": false, "0.8.19-alpha.193": true, "0.8.19-beta.1": false };
-    const SETTINGS: Record<string, string[]> = {
-      "": [],
-      all: ["claude", "pi"],
-      claude: ["claude"],
-      pi: ["pi"],
-    };
+    const VERSIONS = ["0.8.19", "0.8.19-alpha.193", "0.8.19-beta.1"];
+    const SETTINGS = ["", "all", "claude", "pi", "none"];
     for (const backend of ["claude", "pi"] as const) {
       const before = words(await served(backend));
-      for (const [version, alpha] of Object.entries(VERSIONS))
-        for (const [setting, names] of Object.entries(SETTINGS)) {
+      for (const version of VERSIONS)
+        for (const setting of SETTINGS) {
           const env: Record<string, string> = setting
             ? { INFINITARY_APP_TOOL_COMMANDS: setting }
             : {};
           const now = words(await served(backend, { version, env }));
           const at = `${backend} ${version} ${setting}`;
-          if (alpha || names.includes(backend) || backend === "claude") {
+          if (setting !== "none") {
             expect(
               now.tools.map((tool) => tool.name),
               at,
@@ -155,11 +152,17 @@ describe("a first mate whose runtime's switch is on", () => {
     }
     const help = await run("infinitary-task-axi update --help");
     expect(help).toContain("infinitary-task-axi tasks with projects");
+    // A name with an underscore is never an ordinary word; the others count only in a tool's wording.
+    const names = SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|");
     // The instructions' list gives each command beside its tool's name, as "tool: `command`".
+    const bare = new RegExp(
+      `(?<!-axi )\\b(?:(?:tasks|knowledge|integrations) (?:tool|query)|tasks (?:by key|with projects)|(?:one|never|[Uu]se) personalize|${names})\\b(?!: \`)`,
+      "g",
+    );
     for (const text of [spec.instructions.base, help, ...refusals])
-      expect(text).not.toMatch(
-        /(?<!-axi )\b(?:(?:tasks|knowledge|integrations) (?:tool|query)|tasks (?:by key|with projects)|(?:one|never|[Uu]se) personalize|crew_status|app_state|update_task)\b(?!: `)/,
-      );
+      expect(
+        [...text.matchAll(bare)].map((m) => text.slice(Math.max(0, m.index - 60), m.index + 60)),
+      ).toEqual([]);
   });
 
   it("starts a crewmate on the brief it would have had", async () => {

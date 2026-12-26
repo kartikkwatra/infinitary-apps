@@ -14,7 +14,6 @@ iOS 18 以降が必要です。
 ## 入手する {#getting-it}
 
 iPhone と iPad 版の Infinitary は [App Store](https://apps.apple.com/app/infinitary/id6838484382) で入手できます。
-新しいバージョンをいち早く試すには、[help@getinfinitary.com にメールして TestFlight に参加してください](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request)。
 
 ## コンピューターに接続する {#join-your-computer}
 

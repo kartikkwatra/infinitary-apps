@@ -61,6 +61,7 @@
     "other": "{count} selhalo"
   },
   "taskChecksIncomplete": "načteno neúplně",
+  "taskChecksMergedOutside": "sloučeno mimo aplikaci",
   "taskChecksNeedsDecision": "vyžaduje rozhodnutí",
   "taskChecksNeedsDecisionCount": {
     "plural": "count",
@@ -77,8 +78,10 @@
     "many": "{count} neutrální",
     "other": "{count} neutrálních"
   },
+  "taskChecksNoPullRequest": "zatím bez pull requestu",
   "taskChecksNone": "žádné kontroly",
   "taskChecksNoneReported": "žádné nehlášeny",
+  "taskChecksOtherVersion": "pro tuto verzi nenačteny",
   "taskChecksOutOfDate": "zastaralá",
   "taskChecksOutOfDateCount": {
     "plural": "count",
@@ -192,6 +195,8 @@
     "many": "{count} věci, které zanechal jeho člen posádky, {size}",
     "other": "{count} věcí, které zanechal jeho člen posádky, {size}"
   },
+  "taskMarkersAdded": "Markery přidané k tomuto úkolu: {markers}.",
+  "taskMarkersRemoved": "Markery odebrané z tohoto úkolu: {markers}.",
   "taskMoveCrashHeld": "Aplikace se během jeho kola dvakrát nečekaně ukončila, takže jak bude pokračovat, rozhodne váš první důstojník.",
   "taskMoveWithFirstmate": "Je u vašeho prvního důstojníka.",
   "taskNextMoveCrewStopped": "Jeho člen posádky ho před {ago} zastavil a přesunul do backlogu: {why}. Čeká na: {until}. Dokud se nespustí, nic se k posouzení nevrátí.",

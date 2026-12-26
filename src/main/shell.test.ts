@@ -115,7 +115,8 @@ describe("the app as a view of another Mac", () => {
     expect(air.own.unreach).toHaveBeenCalledTimes(1);
     expect(air.own.unfollow).toHaveBeenCalledTimes(1);
     expect(air.shell.core()).toBeNull();
-    expect(air.shell.dictationEnabled()).toBe(false);
+    // A computer that joins keeps its own dictation (docs/view.md).
+    expect(air.shell.dictationEnabled()).toBe(true);
     await air.until(() => air.view().contact === "in-reach");
     expect(air.view()).toMatchObject({ role: "view", name: "MacBook Pro", address: "127.0.0.1" });
     expect(pro.pairing.list().map((device) => device.name)).toEqual(["MacBook Air"]);
@@ -124,9 +125,10 @@ describe("the app as a view of another Mac", () => {
     expect(await air.shell.dispatch("inf:app:healthcheck", [])).toMatchObject({
       platform: "other-os",
     });
-    await expect(air.shell.dispatch("inf:voice:status", [])).rejects.toThrow(
-      "answered only on the computer where your first mate lives",
-    );
+    await expect(air.shell.dispatch("inf:voice:status", [])).resolves.toEqual({
+      modelReady: false,
+      firstUse: true,
+    });
     expect(pro.asked).not.toContain("inf:voice:status");
     // Its computers and phones are asked there (INF-1352's plan, piece 2).
     await expect(air.shell.dispatch("inf:devices:list", [])).rejects.toThrow("malformed request");

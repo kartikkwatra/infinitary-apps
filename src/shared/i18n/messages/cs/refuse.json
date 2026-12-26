@@ -44,6 +44,7 @@
   "refuseShowABrowserPageYouControlFirst": "Nejdřív zobrazte stránku prohlížeče, kterou ovládáte",
   "refuseShowABrowserWithControlAvailableFirst": "Nejdřív zobrazte prohlížeč, jehož ovládání lze převzít",
   "refuseShowACardBesideABrowserPageFirst": "Nejdřív zobrazte kartu vedle stránky prohlížeče",
+  "refuseShowACardWithAModelMenu": "Nejdřív zobrazte tlačítko Kritizovat na kartě plánu nebo Pečlivě zkontrolovat na kartě sloučení",
   "refuseShowAStartedTaskThatCanMove": "Nejdřív zobrazte spuštěný úkol, který se může přesunout na jiný počítač",
   "refuseShowAStartedTaskThatCanSwitchModel": "Nejdřív zobrazte záložku Info spuštěného úkolu, který může přepnout model",
   "refuseShowAStartedTasksRecordFirst": "Nejdřív zobrazte záznam spuštěného úkolu",

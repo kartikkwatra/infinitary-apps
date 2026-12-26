@@ -28,7 +28,7 @@ Return one digest per item, by the method's section "The read" below, and nothin
 - `idea-number` is an idea whose case is a number, such as lower cost; `security` is a report of a security problem.
 - Write `problem`, `steps`, `seen`, `expected` and `sinceCrewReply` in your own plain words. Only `errors` quotes the item, and only error text.
 - Put no link, no web address and no file content from the item in any field. A link the item gives stays with you.
-- An item marked `"authorCanWrite": true` or a comment marked `"canWrite": true` comes from an account that can write to the project; a comment marked `"bot": true` never counts as the crew's reply.
+- An item marked `"authorCanWrite": true` or a comment marked `"canWrite": true` comes from an account that can write to the project; a comment marked `"crewReply": true` is the crew's own reply, and any other comment marked `"bot": true` never counts as one.
 - For a pull request whose two required statuses do not both pass, the item says `"read": false`: give its statuses and nothing of its change.
 - `lines` counts changed lines without generated files or translations; `checkFiles` are files under `.github/`, `scripts/` or test folders the change touches.
 - `files` and `checkFiles` name at most 20 paths each. When the change touches more files, `files` names the 20 with the most changed lines, `lines` still counts every file, and when it touches more than 20 check files, `checkFiles` names 20 of them and `odd` says how many there are.

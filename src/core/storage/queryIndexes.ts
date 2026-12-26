@@ -14,8 +14,8 @@ export { hasQueryIndex, indexedBy };
 import { savedWorkNote } from "./savedWork";
 import { UNFILED_CHAIN, UNRESOLVED_SEND } from "./taskDeliveryStore";
 import { COMPACTION_CANDIDATE } from "./taskEventCompaction";
-import { ORIGIN_EVENT, START_GO_LINE } from "./taskEventStore";
-import { EVERY_STATUS, MISSING_INVARIANTS } from "./taskInvariants";
+import { ORIGIN_EVENT, START_GO_LINE, STEER_READS } from "./taskEventStore";
+import { EVERY_STATUS, everyTask, MISSING_INVARIANTS } from "./taskInvariants";
 import { STOP_LINE } from "./taskStopLine";
 
 /**
@@ -121,6 +121,12 @@ const OBSOLETE_QUERY_INDEXES = ["task_contracts_issue"] as const;
  * passes over closed tasks' files, so those reads never walk the long rows
  * of a record not yet in the system's cache; it is partial so those reads
  * alone use it (taskInvariants.ts). The
+ * selection index covers what a `tasks` list or a review window selects by
+ * (`selectTasks`), and the lineage index the project and parent a window's
+ * token use reads of each task (windowUsage.ts), both partial the same way.
+ * No index held a task's update time, so a window read every task row: 82 MB
+ * in 20,000 scattered pages of a real record, 3.1 to 8.1 s with none of them
+ * in the system's cache, close to the record process's limit (INF-17287). The
  * invariants index holds only the rows missing a key, project or update
  * time, which the start's record check counts without reading every row.
  * The conversation's read (conversationRead.ts) pages the captain's own
@@ -258,6 +264,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     sql: "CREATE INDEX task_events_task_kind_at ON task_events (task_id, kind, at DESC, id DESC)",
   },
   {
+    name: "task_events_steer_reads",
+    table: "task_events",
+    sql: `CREATE INDEX task_events_steer_reads ON task_events (task_id, at, id, (${STEER_READS})) WHERE kind = 'steered'`,
+  },
+  {
     name: "task_events_escalated",
     table: "task_events",
     sql: "CREATE INDEX task_events_escalated ON task_events (task_id, at, id) WHERE kind = 'escalated'",
@@ -363,6 +374,16 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     sql: `CREATE INDEX tasks_status_reads ON tasks (closed_at, id, status) WHERE ${EVERY_STATUS}`,
   },
   {
+    name: "tasks_selection",
+    table: "tasks",
+    sql: `CREATE INDEX tasks_selection ON tasks (status, updated_at, project_id, priority, created_at, seq, id) WHERE ${everyTask()}`,
+  },
+  {
+    name: "tasks_lineage",
+    table: "tasks",
+    sql: `CREATE INDEX tasks_lineage ON tasks (id, parent_id, project_id) WHERE ${everyTask()}`,
+  },
+  {
     name: "tasks_missing_invariants",
     table: "tasks",
     sql: `CREATE INDEX tasks_missing_invariants ON tasks (id) WHERE ${MISSING_INVARIANTS}`,
@@ -391,6 +412,11 @@ export const QUERY_INDEXES: readonly QueryIndexDefinition[] = [
     name: "captain_asks_unanswered",
     table: "captain_asks",
     sql: "CREATE INDEX captain_asks_unanswered ON captain_asks (followed, answered_at, at)",
+  },
+  {
+    name: "captain_asks_followed_newest",
+    table: "captain_asks",
+    sql: "CREATE INDEX captain_asks_followed_newest ON captain_asks (at, id) WHERE followed = 1 AND taken_back_at IS NULL",
   },
   {
     name: "captain_asks_typed",

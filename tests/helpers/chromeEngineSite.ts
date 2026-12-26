@@ -130,6 +130,8 @@ document.getElementById('facts').textContent = JSON.stringify({
   "/stored": `<!doctype html><title>Stored</title><script>localStorage.setItem("session", "sam")</script>`,
   "/long": `<!doctype html><title>Long</title><style>body{margin:0} .band{height:1000px;border-bottom:4px solid #000}</style><div class="band" style="background:#e5484d">top</div>${Array.from({ length: 11 }, (_, at) => `<div class="band">band ${at}</div>`).join("")}<div role="button" aria-label="Green" style="width:300px;height:120px;background:#30a46c"></div>`,
   "/ticking": `<!doctype html><title>Ticking</title><p id="tick"></p><script>let n = 0; (function tick() { document.getElementById("tick").textContent = String(n++); requestAnimationFrame(tick); })();</script>`,
+  // How many times this window loaded it, so a page brought back whole is told from a new one.
+  "/loads": `<!doctype html><title>Loads</title><p id="n"></p><script>const n = Number(sessionStorage.getItem("n") ?? 0) + 1; sessionStorage.setItem("n", String(n)); document.getElementById("n").textContent = "load " + n</script>`,
   "/show": `<!doctype html><title>Show</title><p id="v"></p><script>document.getElementById("v").textContent = "stored " + localStorage.getItem("session")</script>`,
 };
 
@@ -291,7 +293,11 @@ export function serveChromeEngineSite(): void {
     await new Promise<void>((resolve) => unopened.listen(0, "127.0.0.1", resolve));
     other.server = unopened;
     other.port = (unopened.address() as { port: number }).port;
-    const server = createServer(serve);
+    // As a site does, it reads what a page sends before it answers: Chrome
+    // holds its later requests for seconds behind one answered mid-upload.
+    const server = createServer((request, response) => {
+      request.resume().once("end", () => serve(request, response));
+    });
     // A live-reload socket asks to upgrade; the site notes it and hangs up.
     server.on("upgrade", (request: IncomingMessage, socket) => {
       seen.push({ path: `upgrade ${request.url}` });
@@ -489,8 +495,13 @@ export async function press(page: HostBrowserPage, name: string, role = "button"
   await page.click({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 }
 
-/** The captain's press on a button, as the view sends it: the pointer moves onto it first. */
+/**
+ * The captain's press on a button, as the view sends it: the pointer moves onto it first. The
+ * captain presses what a picture showed, and Chrome drops a press that reaches a new document
+ * before its first frame, so the page is drawn before the press.
+ */
 export async function captainPress(page: HostBrowserPage, name: string): Promise<void> {
+  await page.capture({ fullPage: false });
   const box = await page.box(await targetNamed(page, name, "button"));
   if (!box) throw new Error(`${name} has no box`);
   const at = { x: box.x + box.width / 2, y: box.y + box.height / 2, modifiers: 0 };

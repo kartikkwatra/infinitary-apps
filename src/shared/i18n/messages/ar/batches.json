@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "لا يرسل {project} تغييراته في دفعات، لذا لم يُفعل شيء.",
+  "batchesControlStartCut": "استغرق مضيف المشروع وقتًا طويلًا في الرد، لذا لم تبدأ أي دفعة. تحتفظ التغييرات بمكانها في الانتظار.",
   "batchesControlStartEmpty": "لا يوجد لدى {project} تغيير منتظر يمكن أن يدخل دفعة الآن، لذا لم تبدأ أي دفعة.",
+  "batchesControlStartNone": "لم يمكن إدخال أي من التغييرات المنتظرة في دفعة، لذا لم تبدأ أي دفعة. تذكر مهمة كل تغيير السبب.",
   "batchesControlStartOpen": "لدى {project} بالفعل {label} مفتوحة، لذا لم تبدأ دفعة جديدة. تبدأ التالية حين تنتهي.",
   "batchesControlStartOpenPaused": "لدى {project} بالفعل {label} مفتوحة، لذا لم تبدأ دفعة جديدة. الدفعات الجديدة موقوفة مؤقتًا، لذا تنتظر التالية حتى تبدأها أو تستأنفها.",
   "batchesControlStopEnded": "لم تعد تلك الدفعة مفتوحة عند ذلك الإصدار، لذا لم يُوقف شيء. تعرضها لوحة الدفعات كما هي الآن.",
@@ -248,7 +250,11 @@
   "batchesPanelRerunPassed": "نجحت إعادة التشغيل",
   "batchesPanelResume": "استئناف",
   "batchesPanelReviewFix": "راجع التصحيح",
+  "batchesPanelStartFailed": "لم ينجح «ابدأ الآن» عند {time}. {reason}",
   "batchesPanelStartNow": "ابدأ الآن",
+  "batchesPanelStarting": "تبدأ الآن",
+  "batchesPanelStartingHeading": "دفعة جديدة تبدأ",
+  "batchesPanelStartingLine": "الدفعة التالية تبدأ، وقد طُلبت عند {time}.",
   "batchesPanelStateChecking": "قيد الفحص منذ {time}",
   "batchesPanelStateCombining": "يُعاد جمع التغييرات على أحدث نسخة من الفرع الرئيسي",
   "batchesPanelStateMergeFailing": {

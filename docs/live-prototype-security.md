@@ -281,6 +281,7 @@ So no script of a card or a panel holds the constructor (`src/shared/plugins/fra
 - A card mount pins each script the body runs with the guard at its start, after a leading `"use strict"` directive so the directive still holds (`guardFrameScripts`); the desktop mount (`FrameMountRegistry`) and the phones' card page (`ios/Infinitary/CardRuntime/cardHost.ts`, on the iPhone, iPad and Android) serve and hash the same guarded text.
   A data block, a `<script>` whose type is no script type such as `application/json` or `importmap`, never runs and is not pinned.
   A template's one script takes the same guard.
+  The registry serves and pins that script with LF line endings, whatever endings the build bundled, since the browser hashes a script's text after turning each CRLF and lone CR into LF.
 - Every file of a panel's compiled graph opens with the module guard (`readPanelGraph`), on the desktop and on the phones, which read the same bytes from the core.
   The module guard first checks that `globalThis` is the realm's own: a module that declares a binding of that name throws before its own code, so it cannot turn the guard's delete onto its own binding.
 

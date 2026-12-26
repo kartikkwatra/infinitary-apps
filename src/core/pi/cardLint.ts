@@ -712,6 +712,57 @@ function anythingElseRefusal(body: string): string | undefined {
 }
 
 /**
+ * A product fact: the bridge draws a `figure[data-inf-compare]` as one Before
+ * and After picture only when it holds exactly two pictures and no
+ * recording (./frameCompareScript.ts in src/shared/plugins), so a marked
+ * figure of any other count would stay two loose pictures the author meant
+ * as one. Answers the first such figure's picture count, or undefined.
+ */
+function unpairedCompare(body: string): number | undefined {
+  const count = (nodes: DomNode[]): { pictures: number; other: boolean } => {
+    let pictures = 0;
+    let other = false;
+    for (const node of nodes) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const element = node as DomNode & { attribs?: Record<string, string> };
+      const name = element.name?.toLowerCase() ?? "";
+      if (name === "figcaption") continue;
+      if (name === "img") pictures += 1;
+      if (
+        name === "video" ||
+        hasHook(element.attribs, "demo") ||
+        hasHook(element.attribs, "compare")
+      )
+        other = true;
+      const inner = count(node.children ?? []);
+      pictures += inner.pictures;
+      other ||= inner.other;
+    }
+    return { pictures, other };
+  };
+  const find = (nodes: DomNode[]): number | undefined => {
+    for (const node of nodes) {
+      if (!ELEMENT_TYPES.has(node.type)) continue;
+      const element = node as DomNode & { attribs?: Record<string, string> };
+      if (element.name?.toLowerCase() === "figure" && hasHook(element.attribs, "compare")) {
+        const inside = count(node.children ?? []);
+        if (inside.pictures !== 2 || inside.other) return inside.pictures;
+        continue;
+      }
+      const inner = find(node.children ?? []);
+      if (inner !== undefined) return inner;
+    }
+    return undefined;
+  };
+  return find(parseDocument(body, { decodeEntities: true }).children as unknown as DomNode[]);
+}
+
+export function unpairedCompareRefusal(pictures: number): string {
+  // i18n-exempt: a refusal served to the authoring model alone, which stays English
+  return `a <figure data-inf-compare> holds ${pictures} ${pictures === 1 ? "picture" : "pictures"}, a recording or another marked figure, so the app cannot draw it as one Before and After picture; put exactly two <img> in it, Before first and After second, and nothing else but a <figcaption>, or drop data-inf-compare.`;
+}
+
+/**
  * The shape rules both boundaries share (WI-11). Returns the corrective
  * refusal, or undefined when the card passes.
  */
@@ -767,6 +818,8 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   // A product fact: no figure text under 11 px, in a preview too.
   const figureRefusal = figureTypeRefusal(card.body);
   if (figureRefusal) return figureRefusal;
+  const unpaired = unpairedCompare(card.body);
+  if (unpaired !== undefined) return unpairedCompareRefusal(unpaired);
   // A named control is a question on every card, whatever its shape
   // (INF-8777's approved plan): a preview keeps its own settings out of these
   // rules by leaving them unnamed and staging them with inf.stage, or by
@@ -993,17 +1046,21 @@ export function lintFirstmateCard(card: EmittedCard, context: CardLintContext): 
 }
 
 type PictureDeclaration = {
-  /** Pictures under each completion heading (lowercase) and how many are tagged new. */
-  sections: Map<string, { pictures: number; fresh: number }>;
+  /**
+   * Pictures under each completion heading (lowercase), how many are tagged
+   * new, and how many marked Before and After pairs it holds, each of which
+   * shows its view's Before picture where it sits.
+   */
+  sections: Map<string, { pictures: number; fresh: number; pairs: number }>;
   /** A no-picture sentence with words in it. */
   noPictureSentence: boolean;
 };
 
 function readPictureDeclaration(body: string): PictureDeclaration {
   const document = parseDocument(body, { decodeEntities: true });
-  const sections = new Map<string, { pictures: number; fresh: number }>();
+  const sections = new Map<string, { pictures: number; fresh: number; pairs: number }>();
   let noPictureSentence = false;
-  let current: { pictures: number; fresh: number } | undefined;
+  let current: { pictures: number; fresh: number; pairs: number } | undefined;
   const walk = (nodes: DomNode[], fresh: boolean): void => {
     for (const node of nodes) {
       if (!ELEMENT_TYPES.has(node.type)) continue;
@@ -1013,12 +1070,13 @@ function readPictureDeclaration(body: string): PictureDeclaration {
       const attribs = element.attribs ?? {};
       if (HEADING_TAGS.has(name)) {
         const heading = textOf(node).replace(/\s+/g, " ").trim().toLowerCase();
-        current = sections.get(heading) ?? { pictures: 0, fresh: 0 };
+        current = sections.get(heading) ?? { pictures: 0, fresh: 0, pairs: 0 };
         sections.set(heading, current);
       }
       if (hasHook(attribs, "no-picture") && textOf(node).trim()) {
         noPictureSentence = true;
       }
+      if (name === "figure" && hasHook(attribs, "compare") && current) current.pairs += 1;
       const marked = fresh || hasHook(attribs, "new");
       if (name === "img" && current) {
         current.pictures += 1;
@@ -1033,7 +1091,7 @@ function readPictureDeclaration(body: string): PictureDeclaration {
 
 /** Consent: the one refusal for a merge card that shows no picture and states no reason. */
 export const COMPLETION_PICTURES_REFUSAL =
-  "the merge card shows no pictures: put at least one result picture under After and, for each existing view it changed, its picture under Before; mark a figure data-inf-new when the view is new, so it needs no Before picture; or, when a person sees nothing different, state why in one sentence in an element marked data-inf-no-picture.";
+  "the merge card shows no pictures: put at least one result picture under After and, for each existing view it changed, its picture under Before or its Before and After pictures together under After in one <figure data-inf-compare>; mark a figure data-inf-new when the view is new, so it needs no Before picture; or, when a person sees nothing different, state why in one sentence in an element marked data-inf-no-picture.";
 
 /**
  * A physical limit: the elements the New tag cannot be drawn on - the card
@@ -1132,7 +1190,7 @@ export function lintCrewmateCard(
   const before = section(COMPLETION_CARD_HEADINGS[2], inLanguage?.[2]);
   const after = section(COMPLETION_CARD_HEADINGS[3], inLanguage?.[3]);
   if (!after || after.pictures === 0) return COMPLETION_PICTURES_REFUSAL;
-  if (after.fresh < after.pictures && (before?.pictures ?? 0) === 0) {
+  if (after.fresh < after.pictures && (before?.pictures ?? 0) + after.pairs === 0) {
     return COMPLETION_PICTURES_REFUSAL;
   }
   return undefined;

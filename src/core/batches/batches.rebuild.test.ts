@@ -376,6 +376,41 @@ describe("a change that clashes with the open batch", () => {
     expect(home.heard.rebuilds).toHaveLength(2);
     expect(home.place(EXPORT)).not.toHaveProperty("rebuild");
   });
+  // Intent: INF-17680. A declared conflict repair moves the kept approval to the rebuilt version
+  // before the line holds it; the line's told version is then no unapproved change to wake.
+  it("tells nothing to a told left-out change whose approval an accepted repair carried to its rebuilt version, then carries that version", async () => {
+    const home = setup(EVERY_WAY, { rebuilding: true });
+    home.clashing.set("t-export", "t-parser");
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    const open = home.open();
+    home.host.report([passed("build")]);
+    home.host.ready("clean");
+    await home.pass();
+    expect(home.host.merges.map((merge) => merge.number)).toEqual([31]);
+    expect(home.heard.rebuilds).toHaveLength(1);
+    const settled = home.heard.settled.length;
+
+    // The repair is accepted: the approval covers the rebuilt version, which is not in line yet.
+    const rebuilt = { ...EXPORT, head: "e6f708192a3b4c5d6e7f8091a2b3c4d5e6f70819", at: 9_000 };
+    home.clashing.delete("t-export");
+    home.approvals.set("t-export", rebuilt.head);
+    home.repairs.set(`t-export:${EXPORT.head}`, rebuilt.head);
+    await home.pass();
+    await home.pass();
+    expect(home.heard.rebuilds).toHaveLength(1);
+    expect(home.heard.settled.slice(settled)).not.toContainEqual(["t-export"]);
+    expect(home.place(EXPORT)).toMatchObject({ state: "left-out", rebuild: { head: open.head } });
+
+    // Its kept merge enqueues the rebuilt version, which goes in the next batch.
+    await home.batches.enqueue(REPO, rebuilt);
+    await home.pass();
+    expect(home.members()).toEqual(["t-export"]);
+    expect(home.open().members[0]?.head).toBe(rebuilt.head);
+    expect(home.heard.rebuilds).toHaveLength(1);
+  });
+
   it("tells a new version that clashes with the batch formed after that tell to rebuild on it", async () => {
     const home = setup(EVERY_WAY, { rebuilding: true });
     home.clashing.set("t-export", "t-parser");
@@ -571,6 +606,66 @@ describe("a change rebuilt while it waits", () => {
     expect(gone.told).toEqual([
       { taskId: LEGEND.taskId, reason: LEFT_OUT_WORDS.batchChanged(PRACTICE) },
     ]);
+  });
+
+  // Intent: a bug being fixed: a version approved again on the batch version that carried its
+  // earlier version keeps that version in its mark, and its own earlier version is no change it
+  // waits for or that left the batch.
+  it("tries a version whose batch version carried its own earlier one only once another change it carried left", async () => {
+    const mine = { taskId: LEGEND.taskId, head: LEGEND.head };
+    const others = rebuiltOnPractice.onBatch.members;
+    const on = (members: typeof others) => ({
+      ...rebuiltOnPractice,
+      onBatch: { head: PRACTICE, members },
+    });
+    const standing = rebuildsOver([on([...others.slice(0, 1), mine])], [], undefined, true);
+    await standing.tryLine();
+    expect(standing.tried).toEqual([]);
+
+    const gone = rebuildsOver([on([...others, mine])], [rebuiltOnPractice.head], undefined, true);
+    await gone.tryLine();
+    expect(gone.tried).toEqual([
+      { head: rebuiltOnPractice.head, batch: "1".repeat(40), onBatch: PRACTICE },
+    ]);
+    expect(gone.told).toEqual([
+      { taskId: LEGEND.taskId, reason: LEFT_OUT_WORDS.batchChanged(PRACTICE) },
+    ]);
+  });
+
+  // Intent: a bug being fixed: a change marked by the build before this one kept a mark that named
+  // no version of its own, so its batch went on without its earlier files once the app updated.
+  it("names a change's own earlier version on a mark an earlier build saved, and combines the batch that carries it again", async () => {
+    const home = setup(EVERY_WAY, { rebuilding: true });
+    home.approve(PARSER);
+    home.approve(EXPORT);
+    await home.pass();
+    const on = home.open().head;
+    const again = { ...EXPORT, head: "c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f7", at: 6_000 };
+    home.builtOn.set(again.head, on);
+    await home.approve(again);
+    await home.pass();
+    const whole = [
+      { taskId: PARSER.taskId, head: PARSER.head },
+      { taskId: EXPORT.taskId, head: EXPORT.head },
+    ];
+    const mark = () => home.open().members.find((entry) => entry.head === again.head)?.onBatch;
+    expect(mark()).toEqual({ head: on, members: whole });
+
+    const open = home.open();
+    const lost = open.members.map((entry) =>
+      entry.head === again.head
+        ? { ...entry, onBatch: { head: on, members: whole.slice(0, 1) } }
+        : entry,
+    );
+    home.repos.recordBatch(REPO, { ...home.record(), open: { ...open, members: lost } });
+    await home.restart();
+    await home.pass();
+    expect(mark()).toEqual({ head: on, members: whole });
+    expect(home.members()).toEqual([PARSER.taskId, EXPORT.taskId]);
+    expect(home.open().head).not.toBe(open.head);
+    const settled = home.open().head;
+    await home.pass();
+    expect(home.open().head).toBe(settled);
   });
 
   // Intent: INF-10344: while practice runs, a version rebuilt on a practice version that carries a

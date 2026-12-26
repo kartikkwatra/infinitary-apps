@@ -12,7 +12,13 @@ import {
   unlinkSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { type BatchRecord, batchRecordSchema, normalizeBatchRecord } from "@shared/batches";
+import {
+  type BatchAsks,
+  type BatchRecord,
+  batchAsksSchema,
+  batchRecordSchema,
+  normalizeBatchRecord,
+} from "@shared/batches";
 import {
   type ContributionRoute,
   contributionOriginMatches,
@@ -70,6 +76,7 @@ import { branchWhereProjectLives } from "./branchWhereProjectLives";
 import { cloneProject } from "./clone";
 import { FolderArrivals } from "./folderArrivals";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "./git";
+import { HELD, heldFoldersWords, pathKindWithin } from "./heldReads";
 import { RepoAccounts } from "./repoAccounts";
 import { forgetBatch, readBatch, saveBatchText } from "./repoBatches";
 import {
@@ -695,13 +702,9 @@ export class RepoRegistry {
     }
     if (spec.computer !== undefined) return this.checkThere(spec.computer, spec, lives);
     const abs = resolve(spec.path.trim());
-    let isDirectory = false;
-    try {
-      isDirectory = statSync(abs).isDirectory();
-    } catch {
-      isDirectory = false;
-    }
-    if (!isDirectory) throw new Error(`No folder exists at ${abs}.`);
+    const kind = await pathKindWithin(abs);
+    if (kind === HELD) throw new Error(heldFoldersWords([abs]));
+    if (kind !== "folder") throw new Error(`No folder exists at ${abs}.`);
     const left = this.inFleetRoot(abs);
     const here = left ? this.ownerOf(left) : this.atPath(abs);
     if (here) return { existing: here };
@@ -1131,6 +1134,10 @@ export class RepoRegistry {
       !normalized.rebuilds?.length &&
       // The batches that ended in the last day stay for the Batches panel (docs/forge.md, "The Batches panel").
       !normalized.finished?.length &&
+      // An ended batch's versions stay for a repair declared after it (docs/delivery-rigor.md, "Repairs").
+      !normalized.endedVersions?.length &&
+      // A push under way is read back though its changes left the line meanwhile.
+      !normalized.pushing &&
       // The captain's pause holds with nothing in line, so the next approval waits too.
       !normalized.paused;
     const json = empty ? null : JSON.stringify(batchRecordSchema.parse(normalized));
@@ -1140,6 +1147,24 @@ export class RepoRegistry {
     const next = this.get(id) as RepoView;
     for (const listener of [...this.batchListeners]) listener(next);
     return next;
+  }
+
+  /**
+   * A project's saved batch controls (docs/forge.md, "Batch controls"), written by `Batches`
+   * alone and apart from its batch record, which a running pass saves whole. The batch
+   * listeners hear a change.
+   */
+  recordBatchAsks(id: string, asks: BatchAsks): void {
+    const repo = this.get(id);
+    if (!repo) return;
+    const empty = asks.waiting.length === 0 && !asks.failed;
+    const json = empty ? null : JSON.stringify(batchAsksSchema.parse(asks));
+    if (json === (repo.batchAsks ? JSON.stringify(repo.batchAsks) : null)) return;
+    // i18n-exempt: SQL, never shown
+    this.db.prepare("UPDATE repos SET batch_asks_json = ? WHERE id = ?").run(json, id);
+    this.projection?.delete(id);
+    const next = this.get(id) as RepoView;
+    for (const listener of [...this.batchListeners]) listener(next);
   }
 
   /**

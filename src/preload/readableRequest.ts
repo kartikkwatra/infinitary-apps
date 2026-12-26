@@ -145,6 +145,7 @@ export const REQUEST_COPY = {
   "inf:devices:invite": { fallback: "Could not make a link. Please try again.", prefix: "" },
   "inf:devices:remove": { fallback: "Could not remove this device. Please try again.", prefix: "" },
   "inf:devices:rename": { fallback: m.settingsSaveFailed(), prefix: "" },
+  "inf:devices:set-hours": { fallback: m.settingsSaveFailed(), prefix: "" },
   "inf:devices:add": {
     fallback: `Could not add this ${COMPUTER.one}. Please try again.`,
     prefix: "",

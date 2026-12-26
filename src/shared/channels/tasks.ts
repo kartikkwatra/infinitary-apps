@@ -13,6 +13,7 @@ import {
   privateSiteSchema,
   privateSitesViewSchema,
 } from "../privateSites";
+import { taskAsksSchema } from "../taskAsks";
 import {
   savedSignInsViewSchema,
   TASK_BROWSER_ASK_ANSWERS,
@@ -140,6 +141,17 @@ export const taskChannels = {
     reach: "views",
     request: z.tuple([z.array(z.string().min(1).max(64)).min(1).max(TASK_KEYS_PER_READ)]),
     response: z.array(taskViewSchema),
+  },
+  // Your asks (docs/task-board.md, "Your asks"): each followed message of the
+  // captain's whose own work holds a task the board lists, newest first, with
+  // its work's ids and each merged task's release fact. `task_asks` says it
+  // moved when no board push does, as a release fact coming in.
+  "inf:tasks:asks": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: taskAsksSchema,
   },
   // Opening a filing clears its new mark (quiet ledger). Not a verdict.
   "inf:tasks:opened": {

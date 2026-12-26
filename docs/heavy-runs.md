@@ -93,6 +93,51 @@ A command that takes its own place in the line, as some projects' checks do, the
 A disconnected or revoked command cannot start a new program; a living, already admitted group keeps its memory growth reservation and any unconfirmed processor startup charge.
 An app restart refuses the old command keys, but restores the reservations of living groups before admitting new work, and keeps the place of each run the restart ended, waiting or started ("A whole group's lifetime").
 
+## Whose group it is
+
+A run takes a place in the line only when its process group is the asking task's (`src/core/placed/groupOwners.ts`).
+The app reads that from the process table and what it keeps itself,
+never from the claim:
+starting at the program the claim names and going up through its parents,
+the nearest one that the app started for a task (`ProcessRoots`),
+that is in a crewmate shell's group (`ShellGroups`,
+kept until the task closes) or that is in a run already in the line says whose it is.
+So a run whose kept shell has ended is still its task's, and so is one that a run's own program starts.
+Any other group is refused, with nothing held and nothing started: another task's, one the person started, the app's own, and the system's first process, which leads group 1.
+A run in a session that left the task's shell,
+as tmux and setsid do,
+reads the same as a program of the person's own once the program that started it has ended,
+so it is refused too,
+and the refusal says to start it from the task's own shell.
+A run left behind with `&` or nohup is refused the same way once its shell has ended when the app never kept that shell:
+
+- an Antigravity crewmate's on a Mac or Linux, since its program starts its shells itself and names none to the app;
+- a Claude crewmate's whose shell did not tell the app its number,
+  because it could not in time or because the person's own Claude setup names a `CLAUDE_CODE_SHELL_PREFIX` ([AXI commands](axi-commands.md),
+  "Never the crew's").
+
+While such a shell lives, its run is still found through the crewmate's program above it.
+On Windows,
+where Git Bash leaves no parents to go up through,
+a run needs its shell's job,
+so a Claude crewmate's run from such a shell is refused while the shell lives too,
+and so is any run whose shell got a number whose earlier job still holds a program ("On Windows").
+There the check comes before the app makes the claiming program lead a job.
+The line saves on the hold that its group was shown to be its task's (`owned`), since after a restart nothing the app keeps leads to a group that lived through it.
+
+A signal to group 1 is a signal to every program of the user, so no signal of the line ever goes there (`stopLoadGroup`), nor to a group holding the app or a program above it.
+A saved hold on group 1 leaves the line as the app opens,
+and one on a group holding the app or a program above it at the first process table:
+with no signal,
+with no place kept,
+and with its reason in the journal ("The journal").
+It keeps no ended run, since its task never waited for it or ran it, so the task's Timeline gets no time from it.
+A hold saved by a version before `owned` counts as shown once its own wrapper's launch receipt was verified ("Launch receipts").
+A launch the line read from the process table, as every Windows one is, shows nothing about whose program it is.
+A hold with neither keeps its reservation until its group ends, since it may be a real run that outlived the update.
+Until then the line refuses to cancel it, sends no quiet-run notice about it and counts no program's use as its task's.
+So on Windows a run that outlived the update to this version cannot be cancelled by its id until it ends.
+
 ## A listed command
 
 A project lists the commands that take their own place in the line in its `.infinitary/settings.json`, as `ownPlaceCommands`: each the program and its leading arguments, such as `pnpm check:changed` ([Project files](project-files.md), "Settings").
@@ -223,6 +268,7 @@ With it off, the line admits every claim at its first claim, journals the admiss
 A run still keeps its id, its cancel, its peak line, its release entry and its kept record, so the task's Timeline still counts it as Checks, and a quiet run's or a waiting run's wake never comes, since none waits.
 The crew's memory warnings, the Mac's disk-floor pause of a whole computer's work, Linux and Windows crew memory ceilings and placement are not the line, and stay as they are.
 Turning it off while runs wait there asks first, naming how many ([Devices](devices.md), "While it works"); each waiting run then starts at its next claim, and every running run keeps going.
+The first mate's card for it says the same count, and its press answers the question (`device-scheduler`).
 Turning it on is immediate: the runs already going count against the room, and the next claim waits its turn as before.
 Neither ever stops, pauses or re-queues a running run.
 A crewmate is served the line's instruction (`CREWMATE_LOAD_LINE`) and the load wrapper's words in the secrets line only where the switch is on, read when its conversation starts; the load command stays in every shell, so a background job keeps its cancel line, and its bare help says when that computer's scheduler is off.
@@ -325,7 +371,11 @@ The wake carries the reading's tied machines with each one's task keys (`machine
 The crewmate decides whether shutting down costs more than it frees; the app stops nothing, and a working or waiting task is never asked this way.
 When a finished task's run still counts as running in a computer's line while another run waits there, the first mate hears it once for that run (`line-blocked`, `LineBlocked` in `src/core/placed/leftBehindNotices.ts`), with the same list; this reads the line facts the resource feed already carries and stops nothing.
 It tells only once that computer's own list names the run, which it does only after the task's close has finished its own cleanup there; a list that cannot be read, or a computer without the list, tells nothing.
-A computer's line wakes the first mate (`line-wait`, `LineWait` in `src/core/placed/lineWait.ts`) only when it holds a choice: a task with a run still waiting after 30 minutes on a fresh line reading that another computer can take and that the captain did not keep there ("A keep"), or a run its low disk holds ("The line holds new runs on a low disk").
+A computer's line wakes the first mate (`line-wait`,
+`LineWait` in `src/core/placed/lineWait.ts`) only when it holds a choice:
+a task with a run still waiting after 30 minutes on a fresh line reading that another computer can take,
+that the captain did not keep there ("A keep") and that the app does not move by itself ("Waiting work that moves"),
+or a run its low disk holds ("The line holds new runs on a low disk").
 A line whose waiting tasks no computer with room can take, or whose every such task is kept, wakes nobody; a run holding the line too long is told by the job bound's note on its task (`job-bound`, `docs/report-sort.md`), and a running run that stays quiet by its own steer ("A quiet run").
 The other computers that count take work, have a fresh empty line, have no reported pressure that blocks admission, and have fresh processor and memory room that fits the run's declaration.
 After checking where each such task can move, the notice rereads the line and room, and offers each task that a computer with room still takes and whose move checks pass (`movable`), each with its oldest wait, its priority when not normal, its destinations and what its move would wait for beyond its turn and commands, which end once its waiting runs leave the line: its merge, its browser, its open independent review (`ComputerMoveEligibility.moveWouldWaitFor`).
@@ -335,20 +385,44 @@ The wake names neither the runs going in the line nor the tasks the captain kept
 One wake goes per computer's line, never one per run, and at most one per line in any 30 minutes.
 A later wake goes only when a task, or a disk hold, that the line's last wake did not name can now be offered, or when the captain answered the line's card, so the next card's id offers every task again; a task leaving the line, or every task already named waiting on, wakes nobody.
 The home remembers each line's last wake by its once name, which carries the card, the time and what it named (`line-wait:<computer>:<card>:<time>:<task ids>`), so a restart wakes nobody for what was already told.
-The first mate keeps one card per computer's line, by the id the notice names (`lineMoveCard`, `line-move-home` for this computer), revising it in place as later wakes for that line come, rather than raising a card per wake; only the captain's choice can request a move, and the first mate names that card as `move_task`'s `from_card`.
+The first mate keeps one card per computer's line,
+by the id the notice names (`lineMoveCard`,
+`line-move-home` for this computer),
+revising it in place as later wakes for that line come,
+rather than raising a card per wake;
+only the captain's choice can request a move of a task on that card,
+and the first mate names that card as `move_task`'s `from_card`.
 A wake saved before one wake per line is served the same way, its run, running and kept lists left out, and one saved before `movable` offers its own run's destinations; one that offered nothing tells the first mate to show no card.
 
 #### A keep
 
 The notice's words tell the first mate to judge each movable task against the standing directions and offer that card only for the tasks no direction already places, and to leave off it, too, each task whose crewmate said its next steps need the computer it is on; the first mate judges both, and the app never reads a direction's words or a crewmate's report.
 Leaving such a task off records no keep.
-A keep is the captain's answer that a task stays where its run waits: their choice on the line's card, or a standing direction the first mate judged to cover the work.
-The first mate records each kept task with `move_task`'s `stay_from`, naming that card or the direction's `d:` id (or a start of it), which must apply to the task's project, First mate only directions included, as the computer question reads them (`directions.applying`).
-The app writes the task's computer, the card or direction and the time on the task's record (`line_kept`, `lineKeepSchema`) with one feed line, which quotes the direction only when the task's crew reads it, since crew read task timelines (`keepInLine`, `src/core/orchestrator/lineKeep.ts`).
+The app moves an Automatic task's waiting work by itself ("Waiting work that moves"),
+so the first mate keeps one whose crewmate reported that its next steps need the computer it is on,
+with `stay_from` `report`;
+the keep names that report's event and its feed line says why.
+A keep says that a task stays where its run waits:
+the captain's choice on the line's card,
+a standing direction the first mate judged to cover the work,
+or a crewmate's report that its next steps need that computer.
+The first mate records each such task with `move_task`'s `stay_from`,
+naming that card or the direction's `d:` id (or a start of it),
+which must apply to the task's project,
+First mate only directions included,
+as the computer question reads them (`directions.applying`).
+The app writes the task's computer,
+the card,
+direction or report's event and the time on the task's record (`line_kept`,
+`lineKeepSchema`) with one feed line,
+which quotes the direction only when the task's crew reads it,
+since crew read task timelines (`keepInLine`,
+`src/core/orchestrator/lineKeep.ts`).
 A later wait on that computer leaves a kept task off `movable` (`keptOn`); when every task that could move was kept, the line wakes nobody.
 A keep holds until the task closes, and only on the computer it was made on, so a task that moved since is offered again where it waits next.
 It never blocks a move: `move_task` with a computer still moves a kept task on the captain's ask, by a reply or another card.
 The notice stops no work and changes no automatic placement.
+A keep also holds the task against the app's own moves for a wait.
 
 The app itself never kills, pauses, slows or moves a running program on a memory pressure change; on Linux the kernel slows task programs held at the crew's memory ceiling, on Windows the system refuses them memory past it, and the crewmate hears either ([helper.md](helper.md), "Task programs in groups of their own"; [windows.md](windows.md), "Task programs under one memory ceiling").
 The disk floor below is independent of memory pressure.
@@ -422,7 +496,7 @@ Every program holding the file open to write must be the same open task’s thro
 The pause takes each running writer of the file that started no other running writer of it, walking the process table’s parents.
 Through `infinitary-load-axi` with the output redirected into a log, the wrapper’s shell, its supervisor and the payload’s shell hold the log too, but only the program below them, such as a follower relaying the log into itself, is paused.
 The computer rereads the file’s holders before the pause and pauses nothing when a writer is missing from the process table, or a chosen writer is unnamed, stopped, reborn, the app or one of its parents, or a protected root itself.
-A protected root, a Claude client or a page start’s shell, is never paused, but the commands it runs are paused like any task program.
+A protected root, a Claude client, an Antigravity crewmate’s program or a page start’s shell, is never paused, but the commands it runs are paused like any task program.
 An ambiguous inode, incomplete writer scan, steady tight disk, brief burst or unowned writer does not qualify.
 The descriptor must match a file inside the owning task’s folders on the same mounted volume.
 Only the task-relative path is sent home.
@@ -511,7 +585,13 @@ It only informs: the line never ends, pauses or slows a run, and a run waiting o
 ## A whole group's lifetime
 
 A reservation belongs to the whole process group, not the requesting HTTP connection, model turn or group leader.
-The line checks group existence without sending a terminating or scheduling signal; a run takes one from the app only through its task's own `cancel` ("Cancelling a run") or, once the task has closed, the sweep of programs that still hold its folders ([Leftover programs](leftover-programs.md)).
+Every 2 seconds the line checks that each run's group still exists, without sending a terminating or scheduling signal.
+On a Mac and Linux that check is a signal too, signal zero, so the line sends it only to a group shown to be its task's ("Whose group it is") and never to group 1:
+`kill(-1, 0)` goes through every process on the computer, and froze the app for up to 15 seconds on a busy Mac.
+A saved run without that proof leaves with the first process table that lists no living program in its group.
+The app sends a run a terminating signal only through its task's own `cancel` ("Cancelling a run") or,
+once the task has closed,
+through the sweep of programs that still hold its folders ([Leftover programs](leftover-programs.md)).
 A completed process-table reading also detects an ended group or a reused group identifier with a different birth stamp.
 A reading that began before a hold's wrapper last asked proves nothing about that group, since the wrapper was alive when it asked: the sampler hands the line its table only after reading working folders and memory, so a wrapper can start, ask and be admitted in between, and such a table neither ends that hold nor marks its program exited (INF-12524).
 The line releases a declaration only after the registered group ends.
@@ -549,7 +629,19 @@ A run whose program a process table saw end, or that its task cancelled, while t
 The crew's load words say a restart ends a waiting run but keeps its place, so the crewmate runs the same command with the same declaration again.
 `ProcessRoots` registers group ownership separately from process roots, so an unrelated process that reuses the departed leader's PID cannot inherit its task attribution.
 
-The line persists only the task id, request id, declaration, group id, birth stamp, waiting/running state, when the run joined the line, when it was admitted if known, optional verified payload identity, optional caller identity and whether it was already over (`over`) in its own `load/holds.json`, under the home or work data folder.
+The line persists only the task id,
+request id,
+declaration,
+group id,
+birth stamp,
+waiting/running state,
+when the run joined the line,
+when it was admitted if known,
+optional verified payload identity,
+optional caller identity,
+whether it was already over (`over`) and whether its group was shown to be its task's (`owned`,
+"Whose group it is") in its own `load/holds.json`,
+under the home or work data folder.
 Beside it, `load/restart-places.json` keeps each place a restart ended: its task id, hold id, declaration, join time, the passing window it had used and when it goes.
 The join time is that computer's own wall clock in milliseconds, so a run's wait survives a restart.
 It is additive: a hold saved without one takes the time the line first reads it after an update, saved once, and older code ignores the field.
@@ -590,6 +682,7 @@ On Linux, when memory and swap run out, the kernel's out-of-memory killer stops 
 
 `infinitary-load-axi cancel <id>` stops one of the task's own runs, waiting or running, by the id the bare command lists.
 The app finds the hold only among the asking task's runs: a hold of another task answers exactly as one that does not exist, so a task can never stop, or learn of, another task's run.
+A run whose group was never shown to be the task's is refused, with no signal sent and its hold left as it was ("Whose group it is").
 It reads the process table first and never signals a group whose leader carries another birth stamp than the saved one, a reused process number; a group whose leader has ended but whose other processes live on still takes the signals, since its number cannot have been reused while the group exists, and a group that already ended just leaves the line.
 A group the table lists with exited processes alone has already ended and takes no signal (#1139).
 The whole group takes a termination signal, and a kill if a process in it still lives after `CANCEL_GRACE_MS` (5 seconds).
@@ -642,6 +735,18 @@ The program starts only once the outer wrapper answers with a WINCH signal (INF-
 Bash runs a trap in its `wait` builtin by jumping out of its bookkeeping of ended children, so a USR1 still pending as that wait reaps a quick run would lose the program's exit status, and the run would end 255 or 127 although its program passed; a busy computer that leaves the outer wrapper unscheduled between the signal and the program's end makes that happen.
 The group waits for the answer in short foreground pauses rather than in `wait`, since bash 3.2 can crash when a trap ends a `wait` just as it begins.
 An outer wrapper that ends, or gives no answer for about ten seconds, lets the program start without one, and WINCH is ignored by default, so an answer that comes after the program started changes nothing.
+The same loss can meet a signal from outside:
+`pkill -f` reaches the outer wrapper and the run together,
+and on Linux the wrapper's `wait` can collect the ended run and jump out to its trap before it saves the status,
+which happens when a busy computer leaves the wrapper unscheduled at that moment;
+a second `wait` would then answer 255 (INF-17029).
+Bash then still lists the ended run as running,
+which is how the wrapper knows;
+nothing can read that status any more,
+so the run ends with the signal's own status,
+such as 143,
+and prints its `ended:` line,
+even when its program caught the signal and ended itself at that same moment.
 A program's own crash or broken pipe is its own exit status and prints nothing.
 
 ## A task that moves
@@ -653,6 +758,10 @@ A run the line has saved as running but whose wrapper has not yet been told it m
 A run whose wrapper was told to start, including one restored as running after a restart, keeps its place, and the move still waits for it to finish.
 A claim while the process table is unreadable is refused too, also when the move arrives during that read, since a moving task's claim is never granted whatever the table says.
 Cancelling the move lets the task's claims in again.
+On the first mate's own computer the line also takes out the waiting runs of a task that closed or is closing and refuses its claims with words of their own:
+nothing ran,
+and the run keeps no place (`homeLineLeaves`,
+`src/core/tasks/movingOffLine.ts`).
 A move that waits for the task's own independent review leaves its runs in the line until the review closes, since the review may need the crewmate's next runs and each would otherwise wait on the other (`movingOffLine`, `src/core/tasks/movingOffLine.ts`); the move still waits for the turn and commands those runs belong to.
 The home's own line reads the task's move from its record; a computer that runs work reads the home's list of tasks moving off it from the `moving` field of the `inf:computer:load` order, beside the overrides.
 The home sends that order at once when a move is asked for or cancelled, beside any round already on its way, rather than at its next two-second round.
@@ -678,6 +787,79 @@ An order sent again lists the same places, and the line gives none twice.
 A place that arrives after its move already ended is due at once, and none is given while the task is moving again.
 At each end of a move the crewmate is woken once, with the computer the task runs on now and the processors and memory of each run that kept its place; it then runs the same command again, and a run with other processors or memory joins at the back.
 A computer without the `load-moved-places` change is sent no places, so a task that continues there rejoins its line at the back, and a place given to a line lives in memory, so a restart of that computer drops it.
+
+## Waiting work that moves
+
+The app itself moves an Automatic task whose heavy run has waited too long to a computer that may take it now,
+as the captain chose on INF-16603's plan:
+"Yes,
+at its next safe pause,
+unless you named or kept its computer" (`WaitingMoves`,
+`src/core/placed/waitingMoves.ts`).
+It reads the home's resource feed, looks the lines over at most every 15 seconds, and asks no card.
+
+- **Which task.**
+  Its run has waited 30 minutes or more (`LINE_WAIT_BOUND_MS`) in the line of the computer it runs on, whose System resource scheduler is on.
+  Its place follows Automatic (`TaskPlacement.followsAutomatic`): no computer named for it, its parent or its project.
+  It is not kept there ("A keep"), the captain did not move it there, and no move the app asked off that computer was cancelled (`WaitMove.stays`).
+  Nothing would hold its move past its turn:
+  no run of it going in the line,
+  and no settling merge,
+  open page or open independent review,
+  since its waiting run would otherwise leave the line for a move that cannot start.
+- **Where.**
+  To a computer the line's notice would offer (`lineDestinations`):
+  it takes work,
+  is inside its work hours ([Devices](devices.md),
+  "Work hours"),
+  has a fresh empty line,
+  no reported pressure that blocks admission,
+  and fresh room for the most any of the task's waiting runs declares;
+  and its move checks pass (`ComputerMoves.readMoveOptions`).
+  That computer's own switch may be off, since its empty line then starts the run at once.
+  Automatic then answers where the task may go with the question it asks at a start,
+  that computer being busy and the others having room (`AutomaticPlacement.moveTarget`),
+  so a standing direction or the task's own words keep it where it is as they would keep a new task from starting there.
+  While a standing direction applies to the project,
+  an answer that is unsure or failed moves nothing,
+  unlike a start's,
+  and is asked again after a quarter hour;
+  with none applying the computer with the most room then takes it.
+  With the `computer` decision use off nothing is asked, and the computer with the most room takes it.
+- **Whose turn.**
+  The most urgent task goes first, then the longest wait.
+  Each move asked holds its declared room at its destination until its run joins the line there, or for `MOVED_PLACE_MS` after it lands, so several moves never pass that computer's room together.
+- **How often.**
+  At most once in 15 minutes for one task (`WAIT_MOVE_GAP_MS`), written on its record before the ask (`WorkShape.wait_move`), so a refused or lost ask counts too.
+  A run that kept its place through a move carries the wait it brought,
+  so on the computer it landed on its wait counts from when it was first seen in that line:
+  the task moves again only after a new 30 minutes there,
+  which begin again when its run is back from a second move that was refused.
+  After a restart of the home that count starts again, which only makes it wait longer.
+- **How.**
+  The ask goes through the move path with `ComputerMove.waited`,
+  the whole minutes waited,
+  so everything under "A task that moves" holds:
+  the run leaves the line keeping its place,
+  and the task moves only once its crewmate's turn ends.
+  Before it lands the same rule is read again (`WaitingMoves.landing`):
+  a computer whose hours closed,
+  whose line another run took or whose room went,
+  or a task named or kept meanwhile,
+  ends the move there and gives the run its place back;
+  a computer with no current reading is asked for one first,
+  since nothing else may be sampling it once the turn is over,
+  and while it gives none the move waits and says so.
+  Runs the app moved there before it do not count as another run,
+  only by the room they take.
+  Activity says it when the move is asked and when it is done, naming the wait and both computers, in every catalog language; the phone apps word the same saved facts.
+  A move that does not finish wakes the first mate with `computer-move-unfinished`, which says the app may ask again, and a cancelled one leaves the task on that computer for every later wait.
+
+The line's notice leaves these tasks to the app (`WaitingMoves.movesItself`), and reads where they may go by the same reach (`LineReach`).
+Its card offers the rest, and a task the app tried and could not move:
+no move check passed,
+the answer was unsure or failed,
+or the ask was refused, which the log says.
 
 ## On Windows
 
@@ -734,6 +916,14 @@ A running run's exit and release entries add `countedSinceRestart: true` when th
 A blocked front is written when the front, its reason or its passing rule changes, not on every two-second pass.
 A run the disk holds is written once when its hold begins, with its disk's free bytes (`diskFreeBytes`).
 The file keeps its newest lines within `JOURNAL_MAX_BYTES`; the oldest half drops.
+Entries are written one after another in the order the line gave them,
+off the main thread,
+so a claim,
+a cancel or a pass never waits for a busy disk (`src/core/placed/loadJournal.ts`,
+INF-17611);
+a quit waits for the entries already given,
+and a crash can lose the ones still waiting to be written.
+An entry the disk refuses, such as on a full disk, is lost alone: a part of it that was written is cut off again, so the entries after it stay whole.
 The journal is a record for reading later: a failed write never changes admission, and the saved holds stay the truth.
 It stores no command, arguments, environment, process identity or credentials.
 
@@ -803,6 +993,12 @@ The iPhone and iPad app retains its existing surface and ignores these optional 
 
 `src/core/placed/loadLine.integration.test.ts` runs real native wrappers through the task channel with a recorded ordinary-use Mac reading and explicitly supplied pressure states.
 It exercises queue order, a fitting run passing a blocked first in line only during its window, the room the first in line prints, the minutes a waiting wrapper prints, the warning a waiting wrapper with a large ask prints, a run too big for its computer refused at once, unchanged streams and exit status, pressure admission, unknown and stale readings, interrupted claim commands retaining their identity and hold, revoked waiters, surviving descendants, restart restoration, failed state writes, nested demands, an outer hold kept through a process-table reading older than its admission so its nested run rides it, recorded overrides, and an urgent run that joined later starting first with its wrapper naming its priority while no less urgent run passes it.
+`src/core/placed/loadWrapper.integration.test.ts` runs the real wrapper and native supervisor behind a stand-in launcher:
+the caller's error output and descriptors kept run after run,
+the program starting only once the outer wrapper took the started signal,
+a run ended by `pkill` with a hangup,
+interrupt or termination signal while the outer wrapper gets no processor time (Linux only) ending with that signal's status and its `ended:` line,
+and a program that catches one of them keeping its own status.
 `src/core/placed/loadLostConnection.integration.test.ts` cuts the way between real native wrappers and the task channel: a waiting run keeps its hold and starts only once the app answers again, and one whose key went meanwhile ends; behind a stand-in launcher it runs the real wrapper through every order of a first wait or timeout and up to four more waits, lost connections and timeouts before a start or a refused key, and holds the limit of 150 lost claims in a row.
 It also loses a started run's first receipt and checks that a later run is admitted once the repeated one is saved and an interval measured,
 and runs the real receipt worker through every order of up to four lost connections,
@@ -814,11 +1010,27 @@ with the same limit.
 `tests/e2e/task-heavy-run-kept.spec.ts` walks it in the app: a run on the first mate's computer kept once with no command, read on the Timeline tab as Checks and Waiting in line and still there after a restart, and a run that ended on a joined computer before its app started, kept once that computer is in reach and gone from its saved list.
 `src/core/placed/loadLine.test.ts` covers how long a run has waited, read at the home as its owner counted it, and its join time across a restart, an update and a failed save, an exited program's reservation dropping to its leftovers' use, a bounded check that a waiting or running run leaves the line once its group holds exited processes alone, in every leader and group state up to two other processes, with how many living processes a run whose program ended left and its words, a waiter whose caller ended leaving the line, a run admitted after a reading began staying through that reading with its nested claim riding it, the journal's entries and size, a Windows run's launch taken from the table on the #1979 reporter's 24-processor numbers and a later reading letting a run beside it start, a restored running run's from a program born after its admission, and a bounded check of which program the table gives as a Windows launch, in every leader state with up to two other programs.
 `src/core/placed/loadLineDisk.test.ts` covers the disk hold on the real line: a bounded check over every free space just under, at and over the floor on two volumes, a task the reading lists nowhere, and with and without a recorded override, a run already going kept when its disk falls, held runs starting in their usual order once the disk reads more, a reading older than a minute holding nothing, and the Run row's words; the native-wrapper case in `loadLine.integration.test.ts` holds a real wrapper on a real sampler's reading of a real task folder at 6 GiB and starts it at 12 GiB, and `tests/e2e/task-load.spec.ts` shows the wait on the task record at 6 GiB.
+`src/core/placed/loadJournal.bounded.test.ts` holds and refuses each step of the journal's writes in turn,
+over a missing,
+a short and a full journal,
+and checks that every other entry is kept whole and in order,
+and that a claim is answered while the disk holds the journal's write.
 `src/core/placed/loadLineOrder.test.ts` covers the line's order: a run too big for its computer refused and released, the warning a waiting run asking over half of an empty computer gets and its words, the 5-minute passing window and its journal entry, its bound under a stream of small runs, runs starting by priority with a less urgent run never passing and a put-back first in line keeping its window time, a seeded property check of the ordering rules with generated priorities and priority changes, the run whose task holds the least starting first and passing the first in line only for a task holding no more, with a seeded property check of that order over generated arrivals of several runs per task, ends, readings, measured memory above declarations and clocks, what "ahead" counts, and a dropped wait's place.
 `src/core/placed/loadRestartPlaces.test.ts` covers a place an app restart ended: a run first in line keeps its spent passing window when it takes the place back, a claim before the app's first reading takes it as the line sees the old group end, the place survives further restarts and goes a day after the app last opened or when its task closes, and another declaration or another task never takes it.
 `src/core/placed/loadLineRestart.bounded.test.ts` checks on the real line, in every sequence of 4 restarts, claims with the same or another declaration, newcomers, ends while the app runs and 3-minute waits, that the waiting runs read in first-join order with their first join times, and that with room for one more run the first of them starts, so a place away reserves nothing.
 `src/core/placed/loadLineKilledRun.bounded.test.ts` checks on the real line, in every sequence of 4 of the app ending with every run or with only the waiting ones, a started run ending, leaving a process behind or being cancelled, its task asking again and a newcomer asking, that each run waits since its first join only when the app's end ended it; it also covers that run rejoining first in line, one whose leftover process outlives the restart, and an app that ends just after a cancel's signal.
 `src/core/placed/loadRestart.integration.test.ts` runs real native wrappers through the task channel on a saved line: three runs wait, the channel and line close as at an app quit so the wrappers end, and after the line reopens and 3 minutes pass, the runs asking again in reverse order wait in their first order with their first join times; and a started run killed with the app rejoins ahead of a run that joined after it, while one that had finished before joins at the back.
+`src/core/placed/groupOwners.bounded.test.ts` checks on the real line,
+with stand-in signals,
+that every program leading a process group in a recorded process table takes a place only for the task it runs for,
+whichever task asks,
+that a saved hold takes a signal only where its group was shown to be its task's,
+in each state and before and after the first reading,
+on Windows never for a launch the table shows,
+that the line asks the system whether a saved run's group exists only under that same proof and never about group 1,
+that a hold on the system's first process leaves as the app opens and keeps no ended run,
+and that no such hold sends a quiet-run notice or credits its task with another program's use.
+`src/core/core.lineOwners.integration.test.ts` starts the home and a computer that runs work and checks that each one's own line refuses a real program until its shells name it as the asking task's.
 `src/core/placed/quietRun.test.ts` covers a running run's quiet stretch from recorded process tables, beginning again when its processes work and absent while their processor time cannot be read, and the crewmate's one wake with what the run holds and how many wait, only while another run waits, never for a closed task or a run its lane already heard.
 `src/core/placed/loadLineScheduler.test.ts` covers a line whose scheduler is off: a claim with no reading, or larger than its computer, starting at its first claim with its id and a `scheduler-off` journal entry, the line's answer and a task's read saying so, the load command's help naming it, and the runs it started counting once it is turned on.
 `src/core/placed/waitAnswers.bounded.test.ts` checks on the real line, in every sequence of 4 events among the first waiting run leaving, room for one run, memory pressure rising or easing, 50 ms and a whole hold passing, that a held claim hears a start or an exit at once and any other wait in its turn, and that in lines of 188 and 600 runs one change spreads the asks that follow.
@@ -834,8 +1046,21 @@ with the same limit.
 `src/core/placed/loadCancel.integration.test.ts` runs real native wrappers through the task channel: each task's listing shows only its own runs with their commands and folders, another task's cancel is refused, its own cancel stops a waiting and a running run with the ended line each, and a real `pkill -f` prints the ended line; with a real keeper outside a run's group that never collects the processes it moves there, a run whose group holds only zombies when its program ends leaves the line with its peak, and a run whose program left a living process says so in its end line and listing and its cancel ends it.
 `tests/windows/powershellAxiCheck.ts`, from the installed Windows check, reads each PowerShell's running payload through the command door's caller check as the crew's from its run's own job, and cancels a run in each PowerShell after listing it and expects exit status 143 with the ended line, then the line saying the peak was not measured beside its declaration, since the check feeds the line readings without a process table.
 `src/core/placed/processResources.test.ts` exercises declared-group attribution, PID reuse and explicit nested roots using recorded process metadata.
-`src/core/placed/windowsProcesses.integration.test.ts` runs only on Windows: it reads the real process table, connection table and working folders, keeps a job's programs after its leader ends, runs a heavy run through the real launcher under Git Bash to its exit status, and checks that the line takes a native and a Git Bash program's launch from the real table, so a later reading lets a run beside it start.
+`src/core/placed/windowsProcesses.integration.test.ts` runs only on Windows,
+in the Windows check's tests job:
+it reads the real process table,
+connection table and working folders,
+keeps a job's programs after its leader ends,
+runs a heavy run through the real launcher under Git Bash to its exit status,
+and checks that the line takes a native and a Git Bash program's launch from the real table,
+so a later reading lets a run beside it start.
 `src/core/jobs/jobStop.integration.test.ts` runs a task's background job through the real job manager, task channel, load wrapper and line: on a Mac, its owner's `cancel` stops the job and the heavy run it placed in a group of its own, and says none of the processes it found still runs; on Windows, in the Windows check's tests job, a job whose heavy run in Git Bash starts two disposable sleepers is stopped by its id, by its task's end and by the app's quit, and Windows' own process list shows none of its programs left and the run out of the line.
+It also checks that the line refuses a program the task did not start,
+on Windows making no job for it,
+and takes a task's own run:
+on a Mac and Linux one its ended shell left behind,
+which its task can cancel,
+and on Windows one from a Claude crewmate's shell.
 `src/core/placed/loadCancel.windows.integration.test.ts` runs only on Windows, in the Windows check's tests job: a run of a native program and one of a Git Bash script running two `sleep`s, each through the real launcher under Git Bash, task channel and line, cancelled by its id as a crewmate cancels it, exits 143 with one ended line before its peak line and the script's later work never runs, and a Git Bash script that ends on its own keeps its status with no ended line.
 `src/core/placed/windowsJobRestart.integration.test.ts` runs only on Windows, in the Windows check's tests job: a separate Node program leads a run's job through the real `WindowsJobs` as the line does and exits, and the job is reopened by its name while its program runs, and after its leader ended leaving a program it started once that Node program had exited.
 This project's own local phone gate and journey runs declare their runs through this command (`docs/testing.md`, "A local heavy run's place").

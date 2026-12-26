@@ -36,11 +36,10 @@ import type { AppToolWordsMode } from "./appToolWords";
  * mate: it passed the first mate evaluation, which runs the same cases on
  * tools and on commands, and the captain chose to switch it although 3.0% of
  * its command lines on a day of alpha work were refused and retried
- * (INF-15553, `switch-now`). A Pi first mate stays on tools in release
- * builds: on commands it failed two sign-off cases of that evaluation, each
- * opening with a card reply that named no title (INF-16278). Antigravity
- * seats no first mate (docs/antigravity-client.md), so its first mate row is
- * never read.
+ * (INF-15553, `switch-now`). They serve commands to a Pi first mate too: that
+ * choice held it back until a rerun passed, and it passed 235 of 300 runs on
+ * commands against 224 on tools (INF-16711). Antigravity seats no first mate
+ * (docs/antigravity-client.md), so its first mate row is never read.
  */
 
 /** The runtimes a crewmate or the first mate runs on, each with its own switch. */
@@ -61,7 +60,7 @@ export const APP_TOOL_COMMANDS_SWITCH: Readonly<Record<AppToolSeat, AppToolSwitc
   },
   firstmate: {
     claude: { alpha: true, release: true },
-    pi: { alpha: true, release: false },
+    pi: { alpha: true, release: true },
     antigravity: { alpha: true, release: false },
   },
 };

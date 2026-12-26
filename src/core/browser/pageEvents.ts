@@ -11,6 +11,7 @@ import {
   signedIn,
   siteOf,
   toldApp,
+  withoutFragment,
 } from "./browserRecord";
 import { attachPick } from "./captainFiles";
 import { browserCommand } from "./commandWords";
@@ -82,7 +83,15 @@ export class PageEvents {
     const live = (): boolean => this.core.browsers.get(taskId) === browser;
     const notices = browser.notices;
     return {
-      onNavigated: (url) => {
+      onNavigated: (url, sameDocument) => {
+        const address = withoutFragment(url);
+        if (sameDocument) {
+          // The hidden key may still be on the page, now at this address.
+          if (entry.hidden) browser.hiddenAddresses.add(address);
+        } else {
+          if (entry.reloading) browser.hiddenAddresses.delete(address);
+          entry.hidden = browser.hiddenAddresses.has(address) || undefined;
+        }
         entry.refs = this.core.newBook(taskId);
         entry.answered = undefined;
         // A new document has none of the old one's file fields.
@@ -170,7 +179,11 @@ export class PageEvents {
       const decision = decideRequest(url, browser.origins, (host) => this.core.listed(host));
       if (!decision.allowed) {
         if (browser.control !== "captain") browser.notices.block(decision.host, decision.kind);
-        else if (toldApp(browser, url)) this.core.options.onChange?.(taskId);
+        else if (
+          toldApp(browser, { url, topLevel: false }, this.core.options.host.openApp !== undefined)
+        ) {
+          this.core.options.onChange?.(taskId);
+        }
         return undefined;
       }
       if (browser.kept && !this.core.grants.allows(browser, url)) {

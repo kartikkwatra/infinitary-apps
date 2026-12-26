@@ -11,6 +11,7 @@ import {
   type ObserveUsageModel,
 } from "@shared/observe";
 import type { AccountSpend } from "@shared/quota";
+import type { Reasoning } from "@shared/reasoning";
 import {
   addUsageAmounts,
   COST_WINDOW_DAYS,
@@ -125,6 +126,8 @@ export type UsageRow = {
   cacheRead: number | null;
   cacheWrite: number | null;
   cost: number | null;
+  /** Null on a row recorded before the column, or where the session could not tell. */
+  effort: Reasoning["level"] | null;
   at: number;
 };
 
@@ -447,8 +450,8 @@ export class UsageStore {
          input, output, cache_read, cache_write, cost, cost_source,
          cost_input, cost_output, cost_cache_read, cost_cache_write, reasoning,
          request_kind, pause_ms, reread, assumed_lifetime, woken_by, measured_counts,
-         request_calls, cache_lifetime, request_started_at, quiet_look, question, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         request_calls, cache_lifetime, request_started_at, quiet_look, question, effort, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ));
     const request = input.usage.request;
     const turn = request?.kind === "turn" ? request : undefined;
@@ -470,6 +473,7 @@ export class UsageStore {
         cacheRead: counts.cacheRead ?? null,
         cacheWrite: counts.cacheWrite ?? null,
         cost: counts.cost ?? null,
+        effort: input.usage.effort ?? null,
         at: input.at,
       });
       insert().run(
@@ -500,6 +504,7 @@ export class UsageStore {
         input.requestStartedAt ?? null,
         input.quietLook ?? null,
         input.question ?? null,
+        input.usage.effort ?? null,
         input.at,
       );
     };

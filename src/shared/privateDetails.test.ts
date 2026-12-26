@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import type { KEY_FORMATS } from "./keyFormats";
 import { ON_SCREEN_HINT, onScreenDetails, PrivateDetailFinder } from "./privateDetails";
@@ -122,6 +123,23 @@ describe("details hidden on screen", () => {
     expect(onScreen(`It printed ${key} in the log.`)).toEqual([["key", key]]);
   });
 
+  /**
+   * A follow-up to the listing check found that a whole key headed BEGIN PRIVATE KEY, the form cloud consoles and
+   * openssl genpkey write, stayed readable while a typed one was hidden. Keys made here, so no file holds one.
+   */
+  it("hides a whole private key whose header names no type, on screen and in a shared card", () => {
+    const pem = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+      .privateKey.export({ format: "pem", type: "pkcs8" })
+      .toString()
+      .trimEnd();
+    // A downloaded service account file holds the same key as one JSON string, its line breaks written as \n.
+    for (const key of [pem, JSON.stringify(pem).slice(1, -1)]) {
+      expect(key).toMatch(/^-----BEGIN PRIVATE KEY-----/);
+      expect(onScreen(`It printed ${key} in the log.`)).toEqual([["key", key]]);
+      expect(found(`It printed ${key} in the log.`)).toEqual([["key", key]]);
+    }
+  });
+
   it("hides an email inside a path and leaves the rest of the path drawn", () => {
     expect(onScreen("Saved to ~/mail/sam@example.com/inbox")).toEqual([
       ["email", "sam@example.com"],
@@ -132,7 +150,8 @@ describe("details hidden on screen", () => {
 /**
  * Formal verification, property test: in any text built from realistic words and planted details, every planted
  * email, numbered address and key lies inside a hidden range, and nothing else is hidden. The planted positions are
- * known from how the text was built, never read back from the code under test.
+ * known from how the text was built, never read back from the code under test. A private key is planted under every
+ * header its file may carry, and public keys and certificates, which are no secret, stand among the plain words.
  */
 describe("every counted detail lies in a hidden range", () => {
   const SEED = 16015;
@@ -174,6 +193,19 @@ describe("every counted detail lies in a hidden range", () => {
     aws: () => `AKIA${run("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567", 16, 16)}`,
     slack: () => `xoxb-${run(`${ALNUM}`, 10, 30)}`,
     google: () => `AIza${run(ALNUM, 35, 35)}`,
+    // Every header a private key file carries, the one naming no type included, with its line breaks as they are or
+    // written as \n in a JSON file.
+    privateKey: () => {
+      const type = pick(["", "RSA ", "EC ", "DSA ", "OPENSSH ", "ENCRYPTED "]);
+      const body = Array.from({ length: 1 + Math.floor(next() * 4) }, () =>
+        run(`${ALNUM}+/`, 64, 64),
+      );
+      return [
+        `-----BEGIN ${type}PRIVATE KEY-----`,
+        ...body,
+        `-----END ${type}PRIVATE KEY-----`,
+      ].join(pick(["\n", "\r\n", "\\n"]));
+    },
   };
   const FILLER = [
     "Sam’s MacBook Pro",
@@ -191,6 +223,8 @@ describe("every counted detail lies in a hidden range", () => {
     "a::before",
     "3.5",
     "port 22",
+    "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=\n-----END PUBLIC KEY-----",
+    "-----BEGIN CERTIFICATE-----\nMIIBtjCCAVugAwIBAgITBmyf1XSXNmY\n-----END CERTIFICATE-----",
   ];
   const SEPARATORS = [" ", ", ", ". ", " (", ") ", "\n", " <", "> ", ": "];
 

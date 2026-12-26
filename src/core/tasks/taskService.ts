@@ -26,6 +26,7 @@ import type { RepetitionNotice, ToolObservation } from "@shared/toolCompletion";
 import type { BriefPart, SpawnIntent } from "../orchestrator/intentBrief";
 import { isHostRaisedShape } from "../storage/changeStore";
 import type { AppDatabase } from "../storage/db";
+import type { GuardNoteKey } from "../storage/guardNotes";
 import { withPresentationReads } from "../storage/presentationReads";
 import type { HeldRecords } from "../storage/projectedRecords";
 import type { ProjectRecord, ProjectStore } from "../storage/projectStore";
@@ -36,7 +37,9 @@ import type {
   TaskConcern,
   TaskEvent,
   TaskEventActor,
+  TranscriptMarks,
 } from "../storage/taskEventStore";
+import type { MarkerMatch, MarkerSetter } from "../storage/taskMarkerStore";
 import type {
   PartCounts,
   TaskActivity,
@@ -85,6 +88,7 @@ import {
   repositoryName,
   restartInRepository,
 } from "./repositoryMove";
+import { StayHolder } from "./stayHolder";
 import { TaskArchive } from "./taskArchive";
 import { TaskCapture } from "./taskCapture";
 import { type TaskCardClick, taskCardClicksSince } from "./taskCardClicks";
@@ -92,6 +96,7 @@ import { TaskDeliveries } from "./taskDeliveries";
 import { recordReference, updateTaskFields } from "./taskFieldEdits";
 import { TaskGraph, TaskGraphRefusal } from "./taskGraph";
 import { liveBlocker } from "./taskHolds";
+import { type MarkersSet, replaceTaskMarkers } from "./taskMarkers";
 import { TaskPlacement } from "./taskPlacement";
 import { TaskStarts } from "./taskStarts";
 import {
@@ -339,6 +344,8 @@ export class TaskService {
   readonly starts: TaskStarts;
   /** Where work runs: moves between computers, placement and the workspace (taskPlacement.ts). */
   readonly placement: TaskPlacement;
+  /** Each task's stay's holder, which every door asks (docs/helper/stay-holder.md). */
+  readonly stays: StayHolder;
   /** The change, its validation, write asks and required actions (taskDeliveries.ts). */
   readonly delivery: TaskDeliveries;
   /** The captain's yes that lets one stopped call run once (gateAllowances.ts). */
@@ -366,6 +373,8 @@ export class TaskService {
     this.moves = { writer: this.writer, graph: this.graph, repos: options.repos };
     this.capture = new TaskCapture(this.writer, this);
     this.placement = new TaskPlacement(this.writer);
+    this.stays = new StayHolder(this.placement);
+    this.placement.stayChanged = (id) => this.stays.settle(id);
     this.delivery = new TaskDeliveries(this.writer, this);
     this.gateAllowances = new GateAllowances(this.writer);
     this.turns = new TaskTurns(this.writer, this);
@@ -376,6 +385,8 @@ export class TaskService {
     // resurrected; an open row keeps waiting. The starts then return a
     // dispatch claimed before its worktree existed to the ready query.
     this.writer.store.interruptLeftRunning(this.writer.now());
+    // A stay a close or a discard took when the process stopped ends or opens again.
+    this.placement.recoverInterruptedCloses();
     this.starts = new TaskStarts(this.writer, this);
     const missing = this.writer.store.countMissingInvariants();
     if (missing > 0) {
@@ -646,7 +657,7 @@ export class TaskService {
     return this.writer.store.listWithComputerMove();
   }
 
-  /** What `read` answers from task records, kept until a write (`TaskStore.keptUntilWrite`). */
+  /** What `read` answers from task records and stays, kept until a write (`TaskStore.keptUntilWrite`). */
   keptUntilWrite<T>(key: string, read: () => T): T {
     return this.writer.store.keptUntilWrite(key, read);
   }
@@ -774,6 +785,11 @@ export class TaskService {
     return this.writer.events.listOfKinds(id, kinds);
   }
 
+  /** `TaskEventStore.transcriptMarks`: what the task's transcript revision reads of its record, its words left unread. */
+  transcriptMarks(id: string): TranscriptMarks {
+    return this.writer.events.transcriptMarks(id);
+  }
+
   /** Whether the task closed at or after `since`, read from its history: opening it again clears `closedAt`. */
   closedSince(id: string, since: number): boolean {
     return this.timeline(id).some(
@@ -808,7 +824,7 @@ export class TaskService {
   }
 
   /** Whether one of the task's notes holds `value` under `key` in its data, decoding none of its history. */
-  hasNoteWith(id: string, key: string, value: string | number): boolean {
+  hasNoteWith(id: string, key: GuardNoteKey, value: string | number): boolean {
     return this.writer.events.hasNoteWith(id, key, value);
   }
 
@@ -1441,6 +1457,42 @@ export class TaskService {
   ): TagsSet {
     const ids = "ids" in tags ? tags.ids : tagIdsByName(this.writer, id, tags.names);
     return replaceTaskTags(this.writer, id, ids, by);
+  }
+
+  /** A task's own markers, in code point order (docs/task-record.md, "A task's markers"). */
+  markersOf(id: string): string[] {
+    return this.writer.store.markers.of(id);
+  }
+
+  /** A task's markers become exactly these, with a quiet timeline line (`replaceTaskMarkers`). */
+  replaceMarkers(id: string, markers: readonly string[], by: MarkerSetter): MarkersSet {
+    return replaceTaskMarkers(this.writer, id, markers, by);
+  }
+
+  /**
+   * The markers `match` finds each of these tasks by, its own and those
+   * carried in through `replaced-by` from closed tasks, each of those
+   * naming the key of the task it came from.
+   */
+  markersFinding(
+    ids: readonly string[],
+    match: MarkerMatch,
+  ): Map<string, { marker: string; from?: string }[]> {
+    const carried = this.writer.store.markers.carriedInto(ids, match);
+    const fromIds = [
+      ...new Set([...carried.values()].flatMap((list) => list.flatMap((m) => m.fromId ?? []))),
+    ];
+    const keys = new Map(this.writer.store.getMany(fromIds).map((row) => [row.id, row.key]));
+    return new Map(
+      [...carried].map(([id, list]) => [
+        id,
+        list.map((m) =>
+          m.fromId
+            ? { marker: m.marker, from: keys.get(m.fromId) || m.fromId }
+            : { marker: m.marker },
+        ),
+      ]),
+    );
   }
 
   /** Add, edit or remove one of a project's tags (`changeProjectTags`). */

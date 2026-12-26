@@ -24,22 +24,33 @@ import { selectLinuxReach } from "../scripts/unit-repeats.ts";
 // direct reach, without a synthetic graph or a transitive dependency sweep.
 const root = resolve(import.meta.dirname, "..");
 describe("local direct unit reach", () => {
+  // The committed ledger is rebuilt daily from what every test read, so a pin of what imports
+  // alone select passes this empty one, or a day's new read would change its answer.
+  const noReads = ledgerFromReports([], undefined, () => true, unitFiles(root));
+
   it("selects relative, aliased, and capped two-hop imports but not unrelated or hub two-hop readers", () => {
     const readers = [
       "tests/generate-self-source.test.ts",
       "tests/phone-order.test.ts",
       "tests/unit-repeats.test.ts",
     ];
-    expect(directUnitReach(["src/shared/ipc.ts"], readers, root)).toEqual([
+    expect(directUnitReach(["src/shared/ipc.ts"], readers, root, "", noReads)).toEqual([
       "tests/generate-self-source.test.ts",
     ]);
     // The phone order test reads the contract's version from its own file, so an edit there selects it.
-    expect(directUnitReach(["src/shared/protocolVersion.ts"], readers, root)).toEqual([
+    expect(directUnitReach(["src/shared/protocolVersion.ts"], readers, root, "", noReads)).toEqual([
       "tests/phone-order.test.ts",
     ]);
-    // INF-9437: unit-repeats.test imports unit-repeats (under TWO_HOP_IMPORTER_CAP test importers), which imports unit-reach.
+    // INF-9437: unit-repeats.test imports unit-reach (under TWO_HOP_IMPORTER_CAP test importers), which imports
+    // read-ledger; the test must not import read-ledger itself, or this passes with two-hop reach broken.
     expect(
-      directUnitReach(["scripts/unit-reach.ts"], ["tests/unit-repeats.test.ts"], root),
+      directUnitReach(
+        ["scripts/read-ledger.ts"],
+        ["tests/unit-repeats.test.ts"],
+        root,
+        "",
+        noReads,
+      ),
     ).toEqual(["tests/unit-repeats.test.ts"]);
     // A middle module with more than TWO_HOP_IMPORTER_CAP test importers (src/core/storage/db.ts)
     // does not select arbitrary two-hop importers that have no explicit contract row.
@@ -49,6 +60,8 @@ describe("local direct unit reach", () => {
         ["src/core/storage/migrations.ts"],
         ["src/core/storage/cardStore.test.ts"],
         root,
+        "",
+        noReads,
       ),
     ).toEqual([]);
   });
@@ -234,8 +247,10 @@ describe("local direct unit reach", () => {
       "src/core/orchestrator/wakes.words.batches.test.ts",
       "src/core/orchestrator/wakes.words.cards.test.ts",
       "src/core/orchestrator/wakes.words.corrections.test.ts",
+      "src/core/orchestrator/wakes.words.crewmate.captain.test.ts",
       "src/core/orchestrator/wakes.words.crewmate.checks.test.ts",
       "src/core/orchestrator/wakes.words.crewmate.forge.test.ts",
+      "src/core/orchestrator/wakes.words.crewmate.jobs.test.ts",
       "src/core/orchestrator/wakes.words.crewmate.test.ts",
       "src/core/orchestrator/wakes.words.firstmate.captain.test.ts",
       "src/core/orchestrator/wakes.words.firstmate.idle.test.ts",
@@ -331,6 +346,8 @@ describe("local direct unit reach", () => {
       [
         "src/core/orchestrator/changeCutover.test.ts",
         "src/core/orchestrator/changePublication.stories.test.ts",
+        "src/core/orchestrator/mergeReviews.contributor.test.ts",
+        "src/core/orchestrator/mergeReviews.skipRules.test.ts",
         "src/core/orchestrator/mergeReviews.test.ts",
       ],
     ],
@@ -751,6 +768,14 @@ describe("local direct unit reach", () => {
     expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
   });
 
+  // INF-17854's approved part "batch tests at real size" runs when batch code changes.
+  it("selects the scale check for a batch module it runs a third import away", () => {
+    for (const owner of ["turns", "combine", "line", "practice"])
+      expect(
+        directUnitReach([`src/core/batches/${owner}.ts`], ["tests/scale-check.test.ts"], root),
+      ).toEqual(["tests/scale-check.test.ts"]);
+  });
+
   it("keeps the task-move readers selected when eligibility moves to its owner", () => {
     const readers = [
       "src/core/orchestrator/taskMoves.computer.test.ts",
@@ -959,6 +984,27 @@ describe("local direct unit reach", () => {
     ])
       expect([...selectProbes([owner]).keys()]).toEqual(expect.arrayContaining(readers));
     expect(MAC_UNIT_FILES).toEqual(expect.arrayContaining(readers));
+  });
+
+  // docs/testing.md, "The split tasks": the size warning's split of mergeReviews.test.ts moved its
+  // contributor cases and its merges past the branch rules into files of their own, and loses no
+  // test a change to the merge review code they all run ran in the one file.
+  it("keeps every part of the merge review test selected for the code they run", () => {
+    const readers = [
+      "src/core/orchestrator/mergeReviews.contributor.test.ts",
+      "src/core/orchestrator/mergeReviews.skipRules.test.ts",
+      "src/core/orchestrator/mergeReviews.test.ts",
+    ];
+    for (const owner of [
+      "src/core/orchestrator/mergeReviews.ts",
+      "src/core/orchestrator/changeMerge.ts",
+      "src/core/forge/sendMerge.ts",
+      "src/shared/batches.ts",
+      "tests/helpers/mergeReviewsHarness.ts",
+    ]) {
+      expect(directUnitReach([owner], readers, root)).toEqual(readers);
+      expect(selectLinuxReach([owner], root).run).toEqual(expect.arrayContaining(readers));
+    }
     expect(directUnitReach(["src/shared/voice.ts"], readers, root)).toEqual([]);
   });
 
@@ -1152,6 +1198,18 @@ describe("local direct unit reach", () => {
     expect(directUnitReach([lint, ...pins], pins, root)).toEqual([]);
   });
 
+  // INF-16309 turned commands on for one more first mate and INF-17177 added a Settings section:
+  // each passed its branch check, and merge batch #2794 failed a test that pins the changed words.
+  it.each([
+    { folder: "src/core/axi", name: "appToolSwitch.ts", broke: "src/core/core.lineWait.test.ts" },
+    { folder: "src/shared", name: "showActions.ts", broke: "src/core/pi/cardTool.test.ts" },
+  ])("routes $name to $broke, which failed in the merge batch", ({ folder, name, broke }) => {
+    const [file = ""] = inFolder(folder, name);
+    expect(directUnitReach([file], [broke], root)).toEqual([broke]);
+    expect(selectLinuxReach([file], root).run).toContain(broke);
+    expect(directUnitReach(["src/shared/voice.ts"], [broke], root)).toEqual([]);
+  });
+
   // The Dec 14 audit (INF-13327) uses each missed source path on its own, so another
   // file in the original change cannot hide a missing link.
   it.each(
@@ -1298,6 +1356,49 @@ describe("the read ledger", () => {
       "src/core/pi/crewmateTaskTools.test.ts",
       "src/core/pi/firstmateSession.instructions.contract.test.ts",
     ]);
+  });
+
+  // Intent: INF-17597. A helper tests/input-adherence.test.ts called while loading was credited
+  // with the 411 files it read for that test, so ipc.ts chose every test importing the helper.
+  describe("a helper a test called while loading", () => {
+    const HELPER = "tests/helpers/adherenceRule.ts";
+    const READ = "src/shared/ipc.ts";
+    const caller = report("tests/input-adherence.test.ts", {
+      reads: [READ],
+      calls: { [HELPER]: [READ] },
+    });
+    // Each imports the helper.
+    const importers = [
+      "tests/response-card-adherence.test.ts",
+      "tests/status-dot-adherence.test.ts",
+    ];
+    const chosen = (ledger: ReturnType<typeof ledgerFromReports>) =>
+      directUnitReach([READ], [caller.test, ...importers], root, "", ledger);
+
+    it("chooses an importer with no recorded reads, and not one whose own reads leave the file out", () => {
+      const named = report("tests/status-dot-adherence.test.ts", { reads: ["package.json"] });
+      const built = ledgerFromReports([caller, named], undefined, () => true, everyTest);
+      expect(chosen(JSON.parse(serializeLedger(built)))).toEqual([
+        "tests/input-adherence.test.ts",
+        "tests/response-card-adherence.test.ts",
+      ]);
+    });
+
+    it("drops the load an earlier ledger credited to the helper, though a test's reads are carried over", () => {
+      const earlier = ledgerFromReports(
+        [
+          report("tests/input-adherence.test.ts", { loads: { [HELPER]: [READ] } }),
+          ...importers.map((test) => report(test, { reads: ["package.json"] })),
+        ],
+        undefined,
+        () => true,
+        everyTest,
+      );
+      expect(chosen(earlier)).toEqual(expect.arrayContaining(importers));
+      expect(chosen(ledgerFromReports([caller], earlier, () => true, everyTest))).toEqual([
+        "tests/input-adherence.test.ts",
+      ]);
+    });
   });
 
   it("chooses a test that walked the tree by a changed data file, not by a changed code file", () => {

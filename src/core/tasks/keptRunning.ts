@@ -1,4 +1,5 @@
-import { basename, dirname, resolve } from "node:path";
+import { access } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   KEPT_JOB_ORDER,
   type KeptCheckOutcome,
@@ -13,6 +14,7 @@ import type { WorkDevices } from "../placed/workDevices";
 import { removeAll } from "../removeWhole";
 import type { KeptJob, KeptJobs } from "./keptJobs";
 import { runKeptCommand, STOP_TIME_MS } from "./leftoverPrograms";
+import { keptRoot } from "./taskStops";
 
 /**
  * Kept running (docs/leftover-programs.md, "Kept running"; INF-4381's
@@ -197,17 +199,20 @@ export class KeptRunning {
 /**
  * A computer that runs work's answer to `inf:computer:kept-job`: the
  * command the home sent, run in the job's kept folder, which must be one
- * folder directly in this computer's own kept folder. A remove that ran
- * cleanly takes the folder with it.
+ * folder directly in one of this computer's own kept folders (`keptRoots`).
+ * A remove that ran cleanly takes the folder with it.
  */
 export async function runKeptJobHere(
-  keptRootDir: string,
+  keptRootDirs: readonly string[],
   args: unknown,
   timeMs: number = STOP_TIME_MS,
 ): Promise<{ outcome: StopOutcome["outcome"]; exitCode?: number }> {
   const [request] = keptJobOrders[KEPT_JOB_ORDER].request.parse(args);
   const folder = resolve(request.folder);
-  if (dirname(folder) !== resolve(keptRootDir) || basename(folder) !== basename(request.folder))
+  if (
+    !keptRootDirs.some((root) => dirname(folder) === resolve(root)) ||
+    basename(folder) !== basename(request.folder)
+  )
     throw new Error("That folder is not a kept job's folder on this computer.");
   const { label: _label, ...ran } = await runKeptCommand(
     request.label,
@@ -217,4 +222,20 @@ export async function runKeptJobHere(
   );
   if (request.action === "remove" && ran.outcome === "ran") removeAll(folder);
   return ran;
+}
+
+/**
+ * The kept folders a computer that runs work answers for: its work's own,
+ * and, while no first mate lives in the data folder its work sits in, the
+ * one a first mate that moved away left its own jobs running in
+ * (docs/leftover-programs.md, "A first mate's move").
+ */
+export async function keptRoots(tasksDir: string): Promise<string[]> {
+  const own = keptRoot(tasksDir);
+  const data = dirname(dirname(tasksDir));
+  const homeHere = await access(join(data, "firstmate.db")).then(
+    () => true,
+    () => false,
+  );
+  return homeHere ? [own] : [own, keptRoot(join(data, "crewmates"))];
 }

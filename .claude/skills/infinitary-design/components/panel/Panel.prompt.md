@@ -8,6 +8,7 @@ Hover lifts the background one step (`--bg-3`); the row whose detail is open bes
 A click is a POINTING gesture - bring something to the front, open a record - never a write.
 
 **FeedLine** - one line of a chromeless log: a semantic kind dot at the far left, the text (`--text-sm`, `--fg-2`, ellipsized on overflow), and relative age in dim mono (`--text-xs`, `--fg-3`) at the right.
+The age never breaks: its column is 32px, and grows to a language's longer age (`59 Min.`, `maintenant`), which the text gives way to.
 The dot carries the only color: `--fg-3` by default, `--ok` / `--warn` / `--danger` for real state and `--captain` for the captain's own activity.
 A line about a task leads with its key in dim mono.
 Stack oldest to newest, newest at the bottom; no container or background.

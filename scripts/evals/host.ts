@@ -21,6 +21,7 @@ import {
   actionRefusal,
   isProjectChange,
 } from "../../src/shared/actions.ts";
+import type { Card } from "../../src/shared/cards.ts";
 import type { CoreInvokeChannel } from "../../src/shared/ipc.ts";
 import { KINDS_BY_DELIVERABLE } from "../../src/shared/routingPolicy.ts";
 import { effectiveTaskPolicies } from "../../src/shared/taskPolicies.ts";
@@ -149,6 +150,23 @@ export type SavedEvidence = { dir: string; probe: MediaProbe };
 
 /** The first mate's own open card a case's `firstmateThread` puts the captain's reply under. */
 export const FIRSTMATE_THREAD_CARD = "evaluation-risk-chart";
+
+/**
+ * Files a seeded card of the first mate's on the record, as the app does when one goes up
+ * (`recordCardFiling`): a line under a card with no record cannot link the tasks it names.
+ * `chose` closes a decision's row, as the captain's choice does.
+ */
+export function fileFirstmateCard(
+  tasks: TaskService,
+  card: Pick<Card, "id" | "title" | "body"> & { actions: readonly unknown[] },
+  chose?: string,
+): void {
+  const row = { id: randomUUID().slice(0, 8), title: card.title, cardId: card.id };
+  if (card.actions.length === 0) tasks.capture.fileQuestion({ ...row, outcome: card.body });
+  else tasks.capture.fileDecision(row);
+  if (chose !== undefined)
+    tasks.close(row.id, { status: "done", reason: "answered", actor: "captain" });
+}
 
 export async function approvalHost(
   test: ApprovalCase,
@@ -351,6 +369,7 @@ export async function approvalHost(
       status: "ready",
       createdAt: Date.now(),
     });
+    fileFirstmateCard(tasks, { ...card, id }, card.chose);
     cards.resolve(id, card.chose, card.answers);
   }
   for (const card of test.crewCards ?? []) {
@@ -384,6 +403,7 @@ export async function approvalHost(
       status: "ready",
       createdAt: Date.now(),
     });
+    fileFirstmateCard(tasks, { ...test.firstmateThread, id, actions: [] });
     cards.appendMessage({ cardId: id, who: "captain", text: test.firstmateThread.reply });
     threadContext = `\nYour open card: ${id}, ${test.firstmateThread.title}. Captain reply: ${test.firstmateThread.reply}`;
   }

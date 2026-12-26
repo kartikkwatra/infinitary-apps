@@ -338,6 +338,29 @@ describe("the window beside a command's first mate", () => {
     await expect.poll(() => at.program.clipboard).toBeNull();
   });
 
+  // Outside issues #791 and #2263, reproduced in INF-12094: the command has no window for its
+  // Windows Hello prompt to belong to, so the prompt opened behind this one.
+  it("lends the first mate's Windows prompt this program's window, and none while minimized", async () => {
+    const command = commandRun();
+    await command.open().settled();
+    const at = besideShell(command.doorDir);
+    await at.start();
+    const ask = (id: string) =>
+      command.run.core.events.emit("inf:own-window:ask", {
+        id,
+        ask: { kind: "confirmation-window" },
+      });
+    ask("prompt-1");
+    await expect
+      .poll(() => command.there.answers.at(-1))
+      .toEqual(["prompt-1", { kind: "confirmation-window", window: 264_502 }]);
+    at.program.confirmationWindow = null;
+    ask("prompt-2");
+    await expect
+      .poll(() => command.there.answers.at(-1))
+      .toEqual(["prompt-2", { kind: "confirmation-window", window: null }]);
+  });
+
   // The captain's answer notifications=window: "This computer's window, while Infinitary is
   // running; the run never posts".
   it("posts the first mate's new card on this computer", async () => {

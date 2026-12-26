@@ -27,6 +27,7 @@ import { captureLoginPath, hostEnv } from "../hostEnv";
 import { PlanRefusals } from "../image/imageService";
 import { JobManager } from "../jobs/jobManager";
 import { Ticker } from "../orchestrator/ticker";
+import { removeEarlierCommandOutput } from "../overflow";
 import type { AccountVault } from "../pi/accountVault";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
@@ -333,7 +334,9 @@ export async function startConversations(options: {
   ticker.start();
   // Its clones and pushes answer where a project lives with this
   // computer's own sign-in there, when it has one, through its git endpoint.
+  const gitRoute = await options.gitRoute?.catch(() => undefined);
   const copies = new WorkingCopies(options.dataDir, {
+    ...(gitRoute ? { gitCreated: gitRoute.endpoint } : {}),
     signedInTo: (host) =>
       new ForgeSignInStore(computerForgesDir(options.dataDir)).hosts().includes(host),
     signedInAs: (host, account) =>
@@ -346,7 +349,7 @@ export async function startConversations(options: {
   // project's working branch is the one the home named with it, both kept
   // in this computer's own data: the repository's branch mark is the crew's
   // to write.
-  (await options.gitRoute?.catch(() => undefined))?.attach({
+  gitRoute?.attach({
     ownedBranches: async (task) => {
       const branch = await copies.branchOf(task).catch(() => null);
       return branch ? [branch] : [];
@@ -411,6 +414,10 @@ export async function startConversations(options: {
   const secretRunsDir = join(options.dataDir, "secret-runs");
   await rm(secretRunsDir, { recursive: true, force: true }).catch((error: unknown) =>
     log(`could not remove the Secrets runs an earlier start left: ${messageOf(error)}`),
+  );
+  await removeEarlierCommandOutput().catch((error: unknown) =>
+    // i18n-exempt: a line in this computer's own log, read in English like its others
+    log(`could not remove the command output an earlier version left: ${messageOf(error)}`),
   );
   const claudeFolders = claudeFoldersHere(options.dataDir, defaultClaudeConfigDir);
   const forgeStore = new ForgeSignInStore(computerForgesDir(options.dataDir));
@@ -551,6 +558,7 @@ export async function startConversations(options: {
             grantAppTools: (task, appTools, appHome) =>
               browsers.grantAppTools(task, appTools, appHome),
             close: (task) => browsers.close(task),
+            pageKeys: browsers.browsers.pageKeys,
           },
         }
       : {}),

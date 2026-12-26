@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project}: изменения не отправляются пакетами, поэтому ничего не сделано.",
+  "batchesControlStartCut": "Сервис, где размещён проект, слишком долго не отвечал, поэтому пакет не запущен. Изменения сохраняют своё место в очереди.",
   "batchesControlStartEmpty": "{project}: в очереди нет изменений, которые сейчас могут войти в пакет, поэтому пакет не запущен.",
+  "batchesControlStartNone": "Ни одно из ожидающих изменений не смогло войти в пакет, поэтому пакет не запущен. Причина указана в задаче каждого изменения.",
   "batchesControlStartOpen": "{project}: пакет {label} уже открыт, поэтому новый пакет не запущен. Следующий запустится, когда этот завершится.",
   "batchesControlStartOpenPaused": "{project}: пакет {label} уже открыт, поэтому новый пакет не запущен. Новые пакеты на паузе, поэтому следующий подождёт, пока вы его не запустите или не возобновите новые пакеты.",
   "batchesControlStopEnded": "Этот пакет в этой версии уже не открыт, поэтому ничего не остановлено. Панель «Пакеты» показывает его текущее состояние.",
@@ -220,7 +222,11 @@
   "batchesPanelRerunPassed": "повторный запуск пройден",
   "batchesPanelResume": "Возобновить",
   "batchesPanelReviewFix": "Посмотреть исправление",
+  "batchesPanelStartFailed": "«Запустить сейчас» в {time} не сработало. {reason}",
   "batchesPanelStartNow": "Запустить сейчас",
+  "batchesPanelStarting": "запускается",
+  "batchesPanelStartingHeading": "Запускается новый пакет",
+  "batchesPanelStartingLine": "Запускается следующий пакет, запрошенный в {time}.",
   "batchesPanelStateChecking": "Проверяется с {time}",
   "batchesPanelStateCombining": "Изменения заново объединяются на самой новой основной ветке",
   "batchesPanelStateMergeFailing": {

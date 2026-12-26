@@ -18,8 +18,8 @@ description: 設定的每個部分裡有什麼；這裡說明「一般」和「�
 <img class="picture-dark" src="/pictures/command-search-settings-dark.webp" alt="輸入 inbox 之後的指令搜尋：「設定」群組列出「Infinitary 指令」，下一行是它所在的部分「整合」。 它上方列出一條詞語含有 inbox 的視窗指令。" width="600" height="300" />
 <img class="picture-light" src="/pictures/command-search-settings-light.webp" alt="輸入 inbox 之後的指令搜尋：「設定」群組列出「Infinitary 指令」，下一行是它所在的部分「整合」。 它上方列出一條詞語含有 inbox 的視窗指令。" width="600" height="300" />
 
-<img class="picture-dark" src="/pictures/settings-dark.webp" alt="打開在「一般」的設定：左側從「一般」到「裝置」的部分，下方是「觀察」，以及登入時啟動、在 Dock 中顯示、通知、聽寫、你的面板、保留已關閉任務的工作檔案、清除任務資料和重設 Infinitary 這幾列。 部分上方是「尋找設定項」輸入框，通知那一列下面是船員動作那一列。" width="1280" height="866" />
-<img class="picture-light" src="/pictures/settings-light.webp" alt="打開在「一般」的設定：左側從「一般」到「裝置」的部分，下方是「觀察」，以及登入時啟動、在 Dock 中顯示、通知、聽寫、你的面板、保留已關閉任務的工作檔案、清除任務資料和重設 Infinitary 這幾列。 部分上方是「尋找設定項」輸入框，通知那一列下面是船員動作那一列。" width="1280" height="866" />
+<img class="picture-dark" src="/pictures/settings-dark.webp" alt="打開在「一般」的設定：左側的部分分為三組，從「一般」到「觀察」，上方是「尋找設定項」輸入框，旁邊是「一般」的設定，每項只占一兩列。" width="1280" height="920" />
+<img class="picture-light" src="/pictures/settings-light.webp" alt="打開在「一般」的設定：左側的部分分為三組，從「一般」到「觀察」，上方是「尋找設定項」輸入框，旁邊是「一般」的設定，每項只占一兩列。" width="1280" height="920" />
 
 ## 各個部分 {#the-sections}
 
@@ -37,6 +37,7 @@ description: 設定的每個部分裡有什麼；這裡說明「一般」和「�
 | **整合** | 你的 GitHub、GitLab 和 Bitbucket 登入、你連接的服務（例如 Google），以及每一項不必問你就能做什麼 | [整合](/zh-hant/integrations/) |
 | **機密** | 船員會使用但永遠看不到的值，以及你在任務的瀏覽器裡登入過的網站 | [機密](/zh-hant/secrets/) |
 | **裝置** | 你的其他電腦和手機，以及它們怎麼找到大副所在的電腦 | [你的其他電腦](/zh-hant/your-other-computers/)、[iPhone 和 iPad](/zh-hant/iphone-and-ipad/) |
+| **社群** | 專案在 GitHub、Discord 和 X 上的頁面 | [見下方](#community) |
 
 在從別處控制大副的電腦上，外觀、鍵盤和面板屬於那台電腦，其他部分則屬於大副所在的電腦。
 請看 [你的其他電腦](/zh-hant/your-other-computers/)。
@@ -47,6 +48,7 @@ description: 設定的每個部分裡有什麼；這裡說明「一般」和「�
 - **在 Dock 中顯示**（在 Mac 上）關閉時會隱藏 Dock 圖示，視窗則會保留。
 - **大副需要我時通知我** 會在視窗位於背景時，為決定和回報傳送安靜的通知。
   它只管你的電腦；手機和平板電腦依各自的通知設定提醒。
+  Infinitary 自己的說明，例如更新後的新功能介紹，出現時在任何裝置上都不會發出通知；你在其下回覆後得到的答覆仍會通知。
 - **顯示個人資料** 一開始就是關閉的，所以電子郵件地址、網路位址和金鑰會顯示為灰色條，你可以分享、錄製或直播螢幕而不露出它們。
   指向灰色條可看到它隱藏的內容，按一下它或在它上面按 Return 即可顯示；按 Esc 再次隱藏。
   ⌥⌘S（在 Linux 和 Windows 上為 Ctrl+Alt+S）可開啟或關閉此開關。
@@ -109,6 +111,7 @@ description: 設定的每個部分裡有什麼；這裡說明「一般」和「�
 - **視窗底色**（在 Mac 上）設定主題顏色覆蓋模糊背景的程度。
   預設是 40%，讓文字在明亮的桌面上也清楚易讀。
 - **主題** 有 **深色**、**淺色**，或沿用作者命名的十三個主題之一，例如 **Dracula**、**Catppuccin Mocha** 或 **Rosé Pine Dawn**。
+  這一列只顯示其中幾個，按下 **顯示全部 15 個主題** 可查看其餘的。
   選好後，視窗、卡片和面板的顏色會立刻跟著改變，方向鍵可在各選項間移動。
   想要自己的主題，就向大副描述它，例如「老式綠色終端機」：大副會把它儲存在 **你的** 底下並立刻換上，Infinitary 會讓每種顏色都清楚易讀。
   **描述你自己的** 會幫你開始這則訊息，**移除** 會刪掉你正在用的自己的主題。
@@ -165,3 +168,14 @@ Infinitary 的某些部分仍然會顯示英文。
 
 [你可以請它做什麼](/zh-hant/what-you-can-ask-for/) 列出了一些由內建作業手冊引導的工作，例如課程和好玩的小專案。
 請看 [作業手冊](/zh-hant/runbooks/)。
+
+## 社群 {#community}
+
+「社群」列出使用 Infinitary 的人相聚的地方。
+每個按鈕都會在瀏覽器中開啟一個頁面。
+
+- **GitHub 上的 Infinitary** 會開啟專案頁面，由你自己在那裡點星。
+  Infinitary 絕不會替你點星。
+  如果你在 Infinitary 中登入了 GitHub，它每天最多向 GitHub 詢問一次你是否給專案點了星，點了之後會在這裡顯示。
+- **Discord** 會開啟專案 Discord 的邀請，供提問和分享大家的作品。
+- **X** 會開啟專案在 X 上的帳號，查看消息和新版本。

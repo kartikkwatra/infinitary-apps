@@ -40,10 +40,13 @@ describe.runIf(process.platform === "win32")(
     let app: ElectronApplication | undefined;
     let server: Server | undefined;
     let url = "";
-    const dir = scratchDir("task-browser-pictures-");
-    const evidence = join(dir, "evidence");
+    let evidence = "";
 
+    // A describe body runs even where runIf skips the file, and the scratch
+    // cleanup's afterAll does not, so the folder is made here.
     beforeAll(async () => {
+      const dir = scratchDir("task-browser-pictures-");
+      evidence = join(dir, "evidence");
       const require = createRequire(import.meta.url);
       const fromVite = createRequire(require.resolve("vite"));
       const { build } = fromVite("esbuild") as { build: (options: unknown) => Promise<unknown> };

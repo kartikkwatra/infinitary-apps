@@ -98,7 +98,7 @@ Khi một máy tính đã tham gia, mở Infinitary ở đó sẽ hiển thị t
 Phía trên cửa sổ hiện tên của máy tính đó sau một chấm; đặt con trỏ lên chấm, hoặc di chuyển tới nó bằng Tab, để đọc “Đang điều khiển” kèm tên đó.
 Các thẻ, tác vụ và cuộc trò chuyện của bạn vẫn ở trên máy tính nơi thuyền phó của bạn sống.
 
-Mỗi máy tính giữ Giao diện, Bàn phím và Bảng riêng của mình.
+Mỗi máy tính có cài đặt Giao diện, Bàn phím và Bảng riêng, cũng như phím đọc chính tả, công tắc và mô hình giọng nói riêng.
 Các chủ đề và phong cách nhạc riêng của bạn là ngoại lệ: mọi máy tính đều hiển thị cùng những chủ đề và phong cách đó, được giữ trên máy tính nơi thuyền phó của bạn sống, và mỗi máy tính vẫn tự chọn cái nó dùng và phát.
 Khi bạn nhờ thuyền phó đổi một trong các cài đặt đó từ một máy tính, thuyền phó đọc và đổi cài đặt trên chính máy tính đó, trừ khi bạn nêu tên máy khác.
 Các mục Cài đặt khác được đọc và thay đổi trên máy tính nơi thuyền phó của bạn sống.
@@ -151,6 +151,17 @@ Trong mọi cửa sổ điều khiển thuyền phó của bạn, máy tính ch�
 
 Không công tắc nào phải chờ công tắc khác.
 Trên máy tính đang chạy thuyền phó của bạn, tắt **Chạy thuyền phó của bạn**, **Có thể chạy thuyền phó của bạn** hoặc **Có thể điều khiển thuyền phó của bạn** sẽ hỏi trước thuyền phó chuyển sang máy tính nào.
+
+### Khung giờ một máy tính nhận công việc {#the-hours-a-computer-takes-work}
+
+Dưới **Có thể nhận công việc**, mỗi máy tính chạy công việc, kể cả máy tính nơi thuyền phó của bạn ở, cho biết khi nào nó nhận công việc ứng dụng tự gửi cho nó: bất kỳ lúc nào, hoặc chỉ trong khung giờ bạn đã đặt cho nó.
+**Đổi khung giờ** mở chúng ngay tại chỗ: chọn các ngày, một giờ **Từ** và một giờ **Đến** cho mỗi khung giờ, rồi nhấn **Lưu khung giờ**; giờ kết thúc trước giờ bắt đầu sẽ kéo qua nửa đêm.
+**Bất kỳ lúc nào** xóa chúng.
+Bạn cũng có thể nói với thuyền phó của bạn, bằng lời của chính bạn, khi nào một máy tính nên nhận công việc, và thuyền phó sẽ đặt đúng khung giờ đó theo lời bạn.
+
+Ngoài khung giờ của nó, ứng dụng không gửi tác vụ mới nào cho máy tính đó: ứng dụng chọn một máy tính khác, hoặc tác vụ chờ và cho biết khi nào khung giờ của máy tính đầu tiên bắt đầu.
+Công việc đã ở đó khi khung giờ của nó kết thúc sẽ chuyển sang một máy tính khác khi hết lượt, hoặc tạm dừng cho đến khi khung giờ bắt đầu lại.
+Một tác vụ bạn gửi đến một máy tính theo tên, hoặc bắt đầu bằng **Bắt đầu ngay**, vẫn được gửi đi vào bất kỳ lúc nào và tiếp tục chạy ở đó cho đến khi xong.
 
 ### Thêm một máy tính chỉ nhận công việc {#add-a-computer-that-only-takes-work}
 
@@ -225,6 +236,10 @@ Khi đó hồ sơ tác vụ cho thấy lượt chạy đang chờ đến lượt
 Tắt nó khi có lượt chạy đang chờ sẽ hỏi trước và cho biết bao nhiêu lượt bắt đầu ngay.
 Các lượt chạy đang diễn ra vẫn tiếp tục trong cả hai trường hợp.
 Sau bản cập nhật bổ sung nó, máy tính nào có thủy thủ đoàn đang có lượt chạy chờ hoặc đang chạy thì vẫn giữ nó bật; các máy còn lại bắt đầu với nó tắt.
+
+Khi một máy tính khác có thể nhận công việc đó ngay, nó không phải chờ hàng giờ.
+Sau khi một lượt chạy đã chờ 30 phút, ứng dụng chuyển tác vụ của nó sang một máy tính nhận công việc, đang trong khung giờ của mình, không có lượt chạy nặng nào và còn chỗ cho nó, trừ khi bạn đã chọn hoặc giữ máy tính của tác vụ hay chỉ dẫn của bạn nói khác.
+Tác vụ chuyển khi hết lượt, lượt chạy của nó giữ nguyên chỗ trong hàng chờ, và **Hoạt động** của tác vụ cho biết nó đã chờ bao lâu và chuyển đến đâu.
 
 ## Dung lượng đĩa trên một máy tính chạy công việc {#disk-space-on-a-computer-that-runs-work}
 

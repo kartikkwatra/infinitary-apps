@@ -2,7 +2,6 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { BITBUCKET, GITHUB_ENTERPRISE, GITLAB } from "@shared/forges";
 import { describe, expect, it, vi } from "vitest";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import {
   BITBUCKET_KEY,
@@ -19,8 +18,6 @@ import {
 import { ForgeSignInStore, type GitHubCli } from "../forge";
 import { SIGN_IN_SEAL_SLOT } from "../forge/signInValues";
 import { hostEnv } from "../hostEnv";
-
-keepCrewGroupsOff();
 
 const HELPER = join(__dirname, "../../../resources/git-credential-infinitary");
 

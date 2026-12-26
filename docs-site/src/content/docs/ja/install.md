@@ -46,7 +46,6 @@ Infinitary は、乗組員のコマンドを、アプリとデスクトップの
 ## iPhone と iPad の場合 {#on-iphone-and-ipad}
 
 iPhone と iPad 版の Infinitary は [App Store](https://apps.apple.com/app/infinitary/id6838484382) で入手できます。
-新しいバージョンをいち早く試すには、[help@getinfinitary.com にメールして TestFlight に参加してください](mailto:help@getinfinitary.com?subject=Infinitary%20TestFlight%20request)。
 コンピューターに接続する方法は、[iPhone と iPad](/ja/iphone-and-ipad/) を参照してください。
 
 ## 必要なもの {#what-you-need}

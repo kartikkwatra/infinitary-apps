@@ -176,6 +176,6 @@ export function pendingCiGate(
  */
 export function waitingReplyNote(host: CardChecksDeps["host"], taskId: string): string {
   return host.cards.threadAwaitingAuthor(taskId)
-    ? " The captain's reply in your card's thread is still unanswered: answer it now with reply, in one line saying what you did and who goes next, naming their message in answers_message, and update the card once the proposed change can be read."
+    ? ` The captain's reply in your card's thread is still unanswered: answer it now with ${appTool("reply")}, in one line saying what you did and who goes next, naming their message in answers_message, and update the card once the proposed change can be read.`
     : "";
 }

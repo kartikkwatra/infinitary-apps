@@ -136,6 +136,14 @@
   "uiTaskFactsPriority": "优先级",
   "uiTaskFactsProgress": "进度",
   "uiTaskFactsProject": "项目",
+  "uiTaskFactsPullChecksFailed": "检查未通过",
+  "uiTaskFactsPullChecksMergedOutside": "检查：已在应用之外合并",
+  "uiTaskFactsPullChecksPassed": "检查已通过",
+  "uiTaskFactsPullChecksRunning": "检查运行中",
+  "uiTaskFactsPullChecksUnread": "尚未读取检查",
+  "uiTaskFactsPullCloses": "合并它会关闭任务",
+  "uiTaskFactsPullMerged": "已合并",
+  "uiTaskFactsPullRequests": "拉取请求",
   "uiTaskFactsReadDaysBefore": "提前 {days} 天读取",
   "uiTaskFactsReadHoursBefore": "提前 {hours} 小时读取",
   "uiTaskFactsReadJustBefore": "就在之前读取",
@@ -151,6 +159,11 @@
   "uiTaskPriorityNormal": "普通",
   "uiTaskPriorityUrgent": "紧急",
   "uiTaskResourceRun": "运行",
+  "uiTaskResourceRunAhead": "前面还有 {ahead} 个",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "other": "{processors} 个处理器 · 申报 {memory} GB"
+  },
   "uiTaskResourceRunDisk": "等待磁盘空间 · 空闲 {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -158,18 +171,42 @@
   },
   "uiTaskResourceRunHigh": "高优先级",
   "uiTaskResourceRunLow": "低优先级",
+  "uiTaskResourceRunPressure": "内存紧张",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "other": "{computer} 上的命令已结束 · 剩余 {processes} 个进程"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "other": "这台电脑上的命令已结束 · 剩余 {processes} 个进程"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "没有读数",
+  "uiTaskResourceRunRunning": "正在 {computer} 上运行",
+  "uiTaskResourceRunRunningHere": "正在这台电脑上运行",
   "uiTaskResourceRunUnavailable": "无法获取 {computer} 上的运行状态",
+  "uiTaskResourceRunUnavailableHere": "无法获取这台电脑上的运行状态",
   "uiTaskResourceRunUrgent": "紧急",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "已等待 {minutes} 分钟"
   },
   "uiTaskResourceRunWaitedUnderMinute": "已等待不到 1 分钟",
+  "uiTaskResourceRunWaiting": "正在排队等待在 {computer} 上运行",
+  "uiTaskResourceRunWaitingHere": "正在排队等待在这台电脑上运行",
   "uiTaskResourceUse": "占用",
+  "uiTaskResourceUseEmpty": "此任务没有正在运行的进程",
+  "uiTaskResourceUseGigabytes": "内存 {memory} GB",
+  "uiTaskResourceUseMegabytes": "内存 {memory} MB",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "other": "{processes} 个进程"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "other": "{used} 个处理器"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "无法获取处理器占用",
+  "uiTaskResourceUseUnavailable": "无法获取占用情况",
   "uiVoiceAbandon": "放弃",
   "uiVoiceAccept": "接受",
   "uiVoiceHint": "输入文字，或按一下/按住右侧 ⌥ 说话",

@@ -6,6 +6,7 @@ import {
   type BatchControl,
   batchAnswerSchema,
   nextBatchAt,
+  pauseAfter,
 } from "./batches";
 import { englishOf, type SaidPart, saidPart } from "./i18n/said";
 import type { RepoView } from "./repos";
@@ -77,7 +78,7 @@ export const batchLines = {
         message: "stop names the open batch's head; the other controls name none",
       }),
     // i18n-exempt: served to the first mate, a model, never shown
-    line: "Control a batched project's batches when asked: start-now forms the next batch at once from the whole line; pause holds new batches past the gap until resume or start-now; resume lets the next one form once the gap passed; stop closes the open batch's pull request at head, its changes go back in line with their approvals, and new batches pause. A held batch takes project-batch-answer instead.",
+    line: "Control a batched project's batches when asked: start-now forms the next batch from the whole line without waiting for the gap; pause holds new batches past the gap until resume or start-now; resume lets the next one form once the gap passed; stop closes the open batch's pull request at head, its changes go back in line with their approvals, and new batches pause. start-now, pause and resume are saved and answered at once, before the batch forms; a start that fails wakes you. A held batch takes project-batch-answer instead.",
     toRequest: (v) => [
       v.repoId,
       v.control === "stop" ? { control: "stop", head: v.head } : { control: v.control },
@@ -85,15 +86,20 @@ export const batchLines = {
     readValue: (c) => ({
       batched: (c as RepoView[])
         .filter((repo) => repo.kind === "project" && repo.delivery === "queue-pr")
-        .map(({ id, name, batchGap, batch }) => {
+        .map(({ id, name, batchGap, batch, batchAsks }) => {
           const open = batch?.open;
+          const start = batchAsks?.waiting.find((ask) => ask.control === "start-now");
           return {
             id,
             name,
             waiting: batch?.line.length ?? 0,
             gap: batchGap ?? null,
             nextBatchAt: (batch && nextBatchAt(batch, batchGap ?? undefined)) ?? null,
-            paused: batch?.paused?.at ?? null,
+            paused: pauseAfter(batch, batchAsks)?.at ?? null,
+            ...(start && !open ? { starting: start.at } : {}),
+            ...(batchAsks?.failed
+              ? { startFailed: { at: batchAsks.failed.at, reason: batchAsks.failed.reason } }
+              : {}),
             open: open
               ? {
                   number: open.number ?? null,

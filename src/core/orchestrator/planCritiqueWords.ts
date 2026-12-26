@@ -1,4 +1,5 @@
 import type { PlanCritiqueFinding } from "@shared/planCritique";
+import { appTool } from "../axi/appToolWords";
 import { constraintText } from "./briefLines";
 import type { SpawnConstraint } from "./intentBrief";
 
@@ -126,7 +127,7 @@ export function renderPlanCritiqueBrief(facts: PlanCritiqueFacts): string {
     facts.plannerReport.trim() || "(the planner has not reported)",
     "",
     // i18n-exempt: served to the critic crewmate, stays English
-    `The planner's task is ${facts.plannerKey}. Its record, read with tasks by that key, names its evidence folder and the computer it is on; read the evidence there, or copy single files with infinitary-files-axi when it is on another computer.`,
+    `The planner's task is ${facts.plannerKey}. Its record, read with ${appTool("tasks")} by that key, names its evidence folder and the computer it is on; read the evidence there, or copy single files with infinitary-files-axi when it is on another computer.`,
     "",
     "Your working copy is a fresh copy of the project's default branch, at the commit it was on when this critique started. Read its AGENTS.md first, especially its principles, and docs/principles.md when it exists. You do not have the planner's session: judge the plan, not the planner's reasoning. Run nothing that writes a file or reaches the network.",
     "",

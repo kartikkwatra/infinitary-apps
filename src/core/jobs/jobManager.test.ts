@@ -8,8 +8,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
+import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { plantProgram, writeLoginShellStub } from "../loginShellStub";
@@ -18,7 +19,6 @@ import { initOverflowDir, removeOverflowFiles } from "../overflow";
 import { windowsBash } from "../pi/windowsBash";
 import { processesFromPs } from "../placed/processResources";
 import { JobEnds } from "../session/conversationRules";
-import { openInMemoryDatabase } from "../storage/db";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { JobStore } from "../storage/jobStore";
 import { TASK_OOM_SCORE_ADJ } from "../taskPrograms";
@@ -482,6 +482,68 @@ describe("JobManager (R2: the exit is the wake)", () => {
       expect(exits).toEqual([]);
       expect(new JobStore(db).rows()).toEqual([]);
     },
+  );
+
+  /**
+   * The ask (INF-17743): a purge ends a purged task's command still inside
+   * its limit, a program it started in a group of its own included, even
+   * when both ignore the termination signal. Another owner's command runs on.
+   */
+  it.skipIf(process.platform === "win32")(
+    "ends an ended owner's command inside its limit, and the groups under it, when asked to",
+    async () => {
+      const cwd = scratchDir("infinitary-job-in-limit-");
+      const other = scratchDir("infinitary-job-in-limit-other-");
+      const { jobs, exits, db } = manager();
+      // A failed assertion leaves no program waiting behind it.
+      onTestFinished(() => {
+        for (const dir of [cwd, other]) writeFileSync(join(dir, "ended"), "");
+      });
+      // A program in a group of its own, as a heavy run takes its place in.
+      const below = [
+        "import os, time",
+        "os.setpgrp()",
+        "open('below-started', 'w').close()",
+        "while not os.path.exists('ended'): time.sleep(0.05)",
+        "open('below-wrote', 'w').close()",
+      ].join("\n");
+      const command = [
+        "trap '' TERM",
+        `{ python3 -c "${below}" & }`,
+        "until [ -e below-started ]; do sleep 0.05; done",
+        "touch started",
+        "until [ -e ended ]; do sleep 0.05; done",
+        "touch wrote",
+        "wait",
+      ].join("; ");
+      const run = jobs.run({ ownerId: "t1", command, cwd, capMs: 60_000 });
+      const kept = jobs.run({
+        ownerId: "t2",
+        command: "until [ -e ended ]; do sleep 0.05; done; echo kept",
+        cwd: other,
+        capMs: 60_000,
+      });
+      await expect.poll(() => existsSync(join(cwd, "started")), { timeout: 10_000 }).toBe(true);
+
+      jobs.killForOwner("t1", { inLimit: true });
+      expect(await run).toMatchObject({ kind: "done", exitCode: null });
+      // The shell's own line names it too, and goes with it.
+      const belowRuns = () =>
+        execFileSync("ps", ["-A", "-o", "command="], { encoding: "utf8" }).includes(
+          "below-started",
+        );
+      await expect.poll(belowRuns, { timeout: 10_000 }).toBe(false);
+      writeFileSync(join(cwd, "ended"), "");
+      writeFileSync(join(other, "ended"), "");
+      expect(await kept).toEqual({ kind: "done", exitCode: 0, output: "kept" });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      expect(existsSync(join(cwd, "wrote"))).toBe(false);
+      expect(existsSync(join(cwd, "below-wrote"))).toBe(false);
+      expect(jobs.hasRunningJobs("t1")).toBe(false);
+      expect(exits).toEqual([]);
+      expect(new JobStore(db).rows()).toEqual([]);
+    },
+    20_000,
   );
 
   it("names an owner's longest-running job, the reading the idle ladder bounds", async () => {

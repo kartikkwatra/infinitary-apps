@@ -53,6 +53,7 @@ import type { SecretCustody } from "../secrets/custody";
 import { keepHalf, keepStandbyLock, readStandbyLock } from "../standby/lock";
 import { git, placeMovedPushes } from "../workspace/git";
 import { initRepository } from "../workspace/objectFormat";
+import { type CopyingGit, endCopyingGit } from "./copyingGit";
 import {
   finishHandOver,
   HANDED_OVER_FILE,
@@ -137,6 +138,8 @@ type Arriving = {
   aside: boolean;
   homeNumber: number | null;
   clones: string[];
+  /** The last git that copied a project here, which may outlive an app that stopped meanwhile. */
+  copying?: CopyingGit;
   /** Set before the first mate is started here: from then on it may run on the placed record. */
   starting?: boolean;
   addresses?: string[];
@@ -173,6 +176,8 @@ export type IncomingHomeMoveOptions = {
   addresses: () => string[];
   /** Whether this computer can start a first mate in the background. */
   background: boolean;
+  /** Whether a first mate started here could update itself; undefined says nothing. */
+  selfUpdate?: () => Promise<boolean | undefined>;
   /**
    * Listens at `addresses` for the old home's reach check
    * (`home-move-reach`), and stops before an arrive places anything.
@@ -434,7 +439,7 @@ export class IncomingHomeMove {
         homeNumber: readHomeNumber(join(this.options.homeData, "devices")),
       };
     signal?.throwIfAborted();
-    if (!this.undo(move)) return null;
+    if (!(await this.undo(move))) return null;
     this.closeReceived(move);
     rmSync(dir, { recursive: true, force: true });
     return null;
@@ -479,7 +484,7 @@ export class IncomingHomeMove {
     if (this.arriving.has(move) || existsSync(join(dir, ARRIVED_FILE))) return { dropped: false };
     if (await this.settleStarting(move, true, signal)) return { dropped: false };
     signal?.throwIfAborted();
-    if (!this.undo(move)) return { dropped: false };
+    if (!(await this.undo(move))) return { dropped: false };
     await this.dropLockMade(move);
     this.closeReceived(move);
     this.closeEarlier(move);
@@ -912,15 +917,22 @@ export class IncomingHomeMove {
 
   /**
    * Undoes an arrive that stopped part way, from what it kept of how far it
-   * went. Answers false, keeping the move's folder, when a step of the
-   * hand-over could not be taken back: the next undo tries it again.
+   * went. Answers false, keeping the move's folder, when a git still copies
+   * a project here or a step of the hand-over could not be taken back: the
+   * next undo tries it again.
    */
-  private undo(move: string): boolean {
+  private async undo(move: string): Promise<boolean> {
     const dir = this.dirOf(move);
     const arrivingFile = join(dir, ARRIVING_FILE);
     if (!existsSync(arrivingFile)) return true;
     const { homeData, homeDir, claudeDir } = this.options;
     const state = JSON.parse(readFileSync(arrivingFile, "utf8")) as Arriving;
+    // Before anything is taken back: a git still writing in a project's folder keeps it from going.
+    if (state.copying && (await endCopyingGit(state.copying)) === "running") {
+      // i18n-exempt: a line of the work log, never shown
+      this.options.log(`could not end the git still copying a project of a move: ${move}`);
+      return false;
+    }
     if (state.login) {
       void this.setAtLogin(state.login.was);
       forgetMoved(homeData);
@@ -1063,6 +1075,7 @@ export class IncomingHomeMove {
 
   private async facts(): Promise<HomeMoveFacts> {
     const { homeData, arrivingDir, free } = this.options;
+    const selfUpdate = await this.options.selfUpdate?.();
     return {
       appVersion: this.options.appVersion,
       freeBytes: freeAt(homeData, free),
@@ -1071,6 +1084,7 @@ export class IncomingHomeMove {
       ownRecord: existsSync(join(homeData, "firstmate.db")),
       firstMateRunning: await this.firstMateRunning(),
       background: this.options.background,
+      ...(selfUpdate === undefined ? {} : { selfUpdate }),
       secrets: { lock: this.options.lock !== undefined, own: keepsSecrets(homeData) },
       leftBytes: this.leftBytes(),
       ...(this.options.homeAtLogin ? { canStartAtLogin: true as const } : {}),
@@ -1153,7 +1167,7 @@ export class IncomingHomeMove {
       const settled = await this.settleStarting(order.move, !this.fromCopy.has(order.move), signal);
       if (settled) return settled;
       signal?.throwIfAborted();
-      if (!this.undo(order.move))
+      if (!(await this.undo(order.move)))
         throw new Error(
           "This computer is still putting back the work it took over, and tries again when asked.",
         );
@@ -1243,6 +1257,10 @@ export class IncomingHomeMove {
             state.clones.push(clone);
             keep();
           },
+          (pid) => {
+            state.copying = { pid, at: Date.now() };
+            keep();
+          },
           this.fromCopy.has(order.move),
         );
         if (to !== project.path) rewriteDatabases(homeData, [project.path], to, fromSep);
@@ -1277,7 +1295,7 @@ export class IncomingHomeMove {
       if (state.login) this.tellMoved(manifest.name);
       await this.startHere(order.move);
     } catch (caught) {
-      this.undo(order.move);
+      await this.undo(order.move);
       throw caught;
     }
     this.options.log(`the first mate moved here from ${manifest.name}`);
@@ -1339,6 +1357,7 @@ export class IncomingHomeMove {
     manifest: HomeMoveManifestHead,
     files: string,
     made: (clone: string) => void,
+    copying: (pid: number) => void,
     fromRemotes = false,
   ): Promise<string> {
     let to = this.landingOfProject(project.path, manifest);
@@ -1349,7 +1368,10 @@ export class IncomingHomeMove {
     mkdirSync(dirname(to), { recursive: true });
     if (project.bundle) {
       const bundle = join(files, ...project.bundle.split("/"));
-      await git(dirname(to), ["clone", bundle, to], { timeoutMs: 30 * 60_000 });
+      await git(dirname(to), ["clone", bundle, to], {
+        timeoutMs: 30 * 60_000,
+        onStart: copying,
+      });
       // Remove the clone's synthetic origin before restoring refs/remotes/origin/*.
       // Otherwise remote removal deletes the very tracking refs we just fetched.
       await git(to, ["remote", "remove", "origin"]);
@@ -1358,9 +1380,13 @@ export class IncomingHomeMove {
       await git(
         to,
         ["fetch", "--no-auto-maintenance", "--update-head-ok", bundle, "+refs/*:refs/*"],
-        { timeoutMs: 30 * 60_000 },
+        { timeoutMs: 30 * 60_000, onStart: copying },
       );
-    } else if (fromRemotes && project.remotes[0] && (await cloned(project.remotes[0], to))) {
+    } else if (
+      fromRemotes &&
+      project.remotes[0] &&
+      (await cloned(project.remotes[0], to, copying))
+    ) {
       // Taking over: cloned again from where it lives, with this computer's own sign-in.
     } else {
       if (fromRemotes && project.remotes.length)
@@ -1394,10 +1420,15 @@ export class IncomingHomeMove {
 }
 
 /** Clones a project again from one of its remotes; false when it could not, leaving nothing. */
-async function cloned(remote: { name: string; url: string }, to: string): Promise<boolean> {
+async function cloned(
+  remote: { name: string; url: string },
+  to: string,
+  copying: (pid: number) => void,
+): Promise<boolean> {
   try {
     await git(dirname(to), ["clone", "--origin", remote.name, remote.url, to], {
       timeoutMs: 30 * 60_000,
+      onStart: copying,
     });
     return true;
   } catch {

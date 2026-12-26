@@ -4,6 +4,7 @@ import {
   type NextTokenScores,
   RECOGNIZER_IDLE_MS,
   RecognizerClient,
+  RecognizerError,
   type RecognizerRequest,
   type RecognizerResponse,
   type StartRecognizer,
@@ -76,6 +77,18 @@ function whisperHearing(
   });
   return { asr, heard };
 }
+
+/**
+ * The errors a card that could not hold the model gave in #1503: the
+ * reporter's own text on a 2 GB NVIDIA card, and the two other first
+ * commands to touch a refused buffer that its reproduction (INF-13500)
+ * read on the same load, depending on which ran first.
+ */
+const OUT_OF_GRAPHICS_MEMORY = [
+  "WebGPU validation failed. [Invalid Buffer (unlabeled)] is invalid. - While encoding [CommandEncoder (unlabeled)].CopyBufferToBuffer([Buffer (unlabeled)], 0, [Invalid Buffer (unlabeled)], 0, 1536000). - While finishing [CommandEncoder (unlabeled)].",
+  'WebGPU validation failed. [Invalid Buffer (unlabeled)] is invalid. - While validating entries[1] as a Buffer. - While validating [BindGroupDescriptor "Softmax"] against [BindGroupLayout (unlabeled)]',
+  "Failed to download data from buffer: BufferManager::Download",
+];
 
 /** A recognizer the test answers by hand, one per start. */
 class FakeRecognizers {
@@ -169,6 +182,22 @@ describe("RecognizerClient", () => {
     await expect(words).rejects.toThrow("no device");
   });
 
+  // #1503: the window words a card that could not hold the model itself, so
+  // the error says so in a typed reason; any other error names none.
+  it("names a graphics card that could not hold the model in the error, and no reason otherwise", async () => {
+    const client = new RecognizerClient(recognizers.start);
+    const failures: Array<RecognizerError["failure"]> = [];
+    for (const message of [...OUT_OF_GRAPHICS_MEMORY, "no device"]) {
+      const words = client.transcribe(new Float32Array(4));
+      const recognizer = recognizers.started[0];
+      recognizer?.reply((recognizer?.sent.length ?? 1) - 1, { type: "error", message });
+      const error = await words.catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(RecognizerError);
+      failures.push((error as RecognizerError).failure);
+    }
+    expect(failures).toEqual(["graphics-memory", "graphics-memory", "graphics-memory", null]);
+  });
+
   it("ignores a released recognizer's late replies and failure", async () => {
     const client = new RecognizerClient(recognizers.start);
     const words = client.transcribe(new Float32Array(4));
@@ -237,6 +266,25 @@ describe("createRecognizerHandler", () => {
       message: "no adapter",
     });
     await expect(handle(transcribe(2))).resolves.toEqual({ id: 2, type: "result", text: "again" });
+  });
+
+  // #1503: a warm-up on a card that could not hold the model failed in
+  // silence, so nothing could move the helper before the recording failed.
+  it("answers a warm-up the graphics card had no memory for as an error, and any other failed warm-up as ready", async () => {
+    const failingWith = (message: string) =>
+      createRecognizerHandler(
+        async () => whisperHearing(() => Promise.reject(new Error(message))).asr,
+      );
+    const [outOfMemory = ""] = OUT_OF_GRAPHICS_MEMORY;
+    await expect(failingWith(outOfMemory)({ id: 1, type: "init" })).resolves.toEqual({
+      id: 1,
+      type: "error",
+      message: outOfMemory,
+    });
+    await expect(failingWith("shader compile failed")({ id: 2, type: "init" })).resolves.toEqual({
+      id: 2,
+      type: "ready",
+    });
   });
 
   it("decodes a recording in the language Whisper hears in it, not the library's English (INF-608)", async () => {

@@ -72,6 +72,41 @@ describe("the batches of a person's own, wired to the task record", () => {
     expect(at.members()).toEqual([PARSER.id]);
   });
 
+  // INF-17161: a start reads ahead what the merge question reads for every kept approval, off the
+  // main thread; a pass that asked it for all of them first would read them all from disk itself.
+  it("asks no approved change's merge question while a start still reads their answers ahead", async () => {
+    let read = () => {};
+    let reading: Promise<void> | undefined = new Promise((resolve) => {
+      read = () => {
+        reading = undefined;
+        resolve();
+      };
+    });
+    const asked: string[] = [];
+    const at = home(undefined, {
+      approvalsRead: () => reading,
+      mergeDecision: (record) => {
+        asked.push(record.id);
+        return undefined;
+      },
+    });
+    at.approve(PARSER, approvalOf(PARSER, { questionHead: PARSER.head }));
+    at.approve(EXPORT, approvalOf(EXPORT, { questionHead: EXPORT.head }));
+    const turn = () => new Promise((resolve) => setImmediate(resolve));
+    await turn();
+    // Each asked for itself alone as it joined the line.
+    expect(asked).toEqual([PARSER.id, EXPORT.id]);
+    asked.length = 0;
+    const pass = at.pass();
+    await turn();
+    expect(asked).toEqual([]);
+    expect(at.members()).toBeUndefined();
+    read();
+    await pass;
+    expect(new Set(asked)).toEqual(new Set([PARSER.id, EXPORT.id]));
+    expect(at.members()).toEqual([PARSER.id, EXPORT.id]);
+  });
+
   // An outside pull request a review task approved on its saved-story card, put in line.
   function outsideApproved(at: ReturnType<typeof home>) {
     const head = "5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a";
@@ -372,6 +407,37 @@ describe("the batches of a person's own, wired to the task record", () => {
     await at.pass();
     expect(at.record().open).toBeUndefined();
     expect(told()).toHaveLength(1);
+  });
+
+  // Intent: INF-17435: "A start that fails says so on the panel and in Activity, and wakes the
+  // first mate if it asked."
+  it("tells the first mate once why the start-now it asked for started no batch, and nobody when the captain pressed it", async () => {
+    const at = home((forge) => standInGit(forge, new Set([PARSER.id, EXPORT.id])));
+    // Paused, so only a Start now takes the line into a batch.
+    await at.batches().control(REPO, { control: "pause" });
+    at.approve(PARSER);
+    await at.pass();
+    expect(await at.batches().control(REPO, { control: "start-now" })).toBeUndefined();
+    await at.pass();
+    const told = () => at.heard.told.map((t) => t.wake);
+    expect(told()).toEqual([]);
+
+    await at.batches().control(REPO, { control: "pause" });
+    at.approve(EXPORT);
+    await at.pass();
+    expect(await at.batches().control(REPO, { control: "start-now" }, true)).toBeUndefined();
+    await at.pass();
+    expect(told()).toEqual([
+      {
+        facts: {
+          kind: "batch-start-failed",
+          project: { id: REPO, name: "meter" },
+          reason:
+            "None of the changes in line could go in a batch, so no batch started. Each change's task says why.",
+        },
+        once: expect.stringMatching(new RegExp(`^batch-start-failed:${REPO}:\\d+$`)),
+      },
+    ]);
   });
 
   it("wakes the one change's own task when a batch of one fails, and tells the first mate nothing", async () => {

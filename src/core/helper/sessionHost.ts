@@ -1,5 +1,5 @@
-import { rm } from "node:fs/promises";
 import { join } from "node:path";
+import { OUTSIDE_FILES_STAY_CHANGE } from "@shared/savedOutsideData";
 import {
   isWorkOrderChannel,
   type PlacedEvent,
@@ -17,10 +17,9 @@ import { HomeLinkStoppedError, HomeRefusalError } from "../devices/homeLink";
 import {
   ClaudeFiles,
   conversationFiles,
-  type DueFile,
-  dueIn,
+  dueAmong,
   dueRule,
-  keptWrites,
+  removeSavedFiles,
 } from "../integrations";
 import type { JobExit } from "../jobs/jobManager";
 import { crewmateResumeToken } from "../orchestrator/crewSession";
@@ -92,6 +91,7 @@ export type { SessionHostOptions } from "./sessionHostOptions";
  */
 
 const JOINED_CREW_PROMPT = contractChange("joined-crew-prompt");
+const OUTSIDE_FILES_STAY = contractChange(OUTSIDE_FILES_STAY_CHANGE);
 
 export class SessionHost {
   private readonly held = new Map<string, Held>();
@@ -619,17 +619,35 @@ export class SessionHost {
    * turns and with nothing of its client's own still running. One open here
    * is let go of first, so no writer holds its files and nothing of them
    * stays in memory, and opened again from them as the home opened it.
-   * The files from outside it names go from the hand-over folder first.
+   * The files from outside it names go from the hand-over folder first,
+   * whatever the conversation is doing, and one that stays holds up none of
+   * its words (`outside-files-stay.md`).
    */
   private async deleteOutside(
     held: Held,
     asked: WorkOrderRequest<"inf:session:delete-outside">[0],
   ): Promise<WorkOrderResponse<"inf:session:delete-outside">> {
     if (held.removed) return { status: "unchanged", files: [] };
+    const handover = join(this.options.tasks.folders(held.task).temp, HANDOVER_IN_DIR_NAME);
+    const stays = await removeSavedFiles(handover, asked.files ?? []);
+    const [first] = stays;
+    // An older home takes any answer for a removal and never asks for the file again.
+    if (first && !listsChange(this.options.homeChanges?.(), OUTSIDE_FILES_STAY)) throw first.error;
+    // i18n-exempt: a line in this computer's own log, read in English like its others
+    for (const { error } of stays)
+      this.log(`${held.task}'s file from outside stays: ${messageOf(error)}`);
+    const answer = asked.filesOnly
+      ? { status: "unchanged" as const, files: [] }
+      : await this.replaceOutside(held, asked);
+    return { ...answer, ...(first ? { stays: stays.map(({ file }) => file) } : {}) };
+  }
+
+  /** The conversation's own words, for `deleteOutside`. */
+  private async replaceOutside(
+    held: Held,
+    asked: WorkOrderRequest<"inf:session:delete-outside">[0],
+  ): Promise<WorkOrderResponse<"inf:session:delete-outside">> {
     const folders = this.options.tasks.folders(held.task);
-    // Files from outside in its hand-over folder go first, whatever its conversation is doing.
-    for (const file of asked.files ?? [])
-      await rm(join(folders.temp, HANDOVER_IN_DIR_NAME, file), { force: true });
     if (conversationWorking(this.facts(held))) return { status: "waiting", files: [] };
     const rule = dueRule(asked.kinds);
     const token = held.session ? crewmateResumeToken(held.session.resume()) : undefined;
@@ -638,13 +656,10 @@ export class SessionHost {
       { dir: folders.sessions, ...(token ? { token } : {}) },
       claude ? await ClaudeFiles.list(claude) : undefined,
     );
-    const due: DueFile[] = [];
-    const kept = keptWrites();
-    for (const file of files) {
-      const found = await dueIn(file, rule, asked.legacy, undefined, kept);
-      if (found) due.push(found);
-    }
-    if (due.length === 0) return { status: "unchanged", files: [] };
+    const { due, unread } = await dueAmong(files, rule, asked.legacy);
+    // i18n-exempt: a line in this computer's own log, read in English like its others
+    if (unread.length > 0) this.log(`${held.task}'s words from outside: ${unread.join("; ")}`);
+    if (due.length === 0) return { status: unread.length > 0 ? "waiting" : "unchanged", files: [] };
     // A turn may have started while the files were read.
     if (conversationWorking(this.facts(held))) return { status: "waiting", files: [] };
     const session = held.session;
@@ -659,8 +674,9 @@ export class SessionHost {
       rule,
       asked.legacy,
     );
-    // A file written again each time its replacement was keeps its words until the home asks again.
-    const status = !finished ? "waiting" : replaced > 0 ? "changed" : "unchanged";
+    // A file it could not read, or that was written again each time its replacement was, keeps its words until the home asks again.
+    const status =
+      !finished || unread.length > 0 ? "waiting" : replaced > 0 ? "changed" : "unchanged";
     let state: PlacedState | undefined;
     // The home opens it again itself, after routing it (`reattach-only-open.md`).
     if (reopen && asked.holdReopen) {

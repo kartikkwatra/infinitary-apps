@@ -2,7 +2,9 @@ import { Worker } from "node:worker_threads";
 import { settingFrom } from "@shared/envSettings";
 import { isAlphaVersion } from "@shared/semver";
 import { NATIVE_SAMPLER_SOURCE } from "./nativeSample";
-import { RECORD_FILE_SOURCE } from "./recordFile";
+import { READY_OF_SOURCE, READY_SAMPLE_MS, READY_SAMPLER_SOURCE } from "./readyTime";
+import { RECORD_WRITER_SOURCE } from "./recordWriter";
+import { SYSTEM_READER_SOURCE } from "./systemReader";
 
 /**
  * The freeze recorder's watchdog (docs/freeze-recorder.md), kept apart from
@@ -13,11 +15,7 @@ import { RECORD_FILE_SOURCE } from "./recordFile";
 
 /** How long the watchdog waits for a call path after the stall ended before writing the line without one. */
 const LATE_NAMES_MS = 1_000;
-/**
- * How often the watchdog reads the whole computer's memory state
- * (./systemMemory.ts), besides once as each stall begins. A macOS reading
- * starts one short sysctl on the watchdog's thread, never the main one.
- */
+/** How often the whole computer's memory state is read (./systemReader.ts), besides once as each stall begins. */
 const SYSTEM_READING_MS = 5_000;
 /**
  * How long a stall lasts with no JavaScript frame read before the main
@@ -67,13 +65,12 @@ export function isFreezeRecorderEnabled(build: {
  * where it is running, reading its stack frames and nothing else: a
  * debugger pause, which this used, read every frame's scopes on the main
  * thread and added tens of milliseconds to the stall it named (INF-4535).
- * Once it has handed over a previous run's
- * unfinished stalls it says `{ recovered: true }`. The incident start is written right after asking for names, in the same
- * turn, so the record's rewrite never delays the request; completion adds the
+ * The incident start goes to the record right after asking for names, in the
+ * same turn, and completion adds the
  * processor time when the next heartbeat arrives, and the stall's length as
  * the gap between the two heartbeats' stamps, so nothing the watchdog does
  * after noticing it counts in it. A gap the watchdog did not see while it
- * lasted, such as one just past the line or one while it was busy, is written
+ * lasted, such as one just past the line, is written
  * complete with no call path when its ending heartbeat arrives. Completion
  * also adds the main thread's garbage
  * collections that heartbeat says ran since the one before, and the
@@ -81,26 +78,29 @@ export function isFreezeRecorderEnabled(build: {
  * context switches across the stall. Each line notes the newest
  * time the computer slept, seen as its wall clock running on past the
  * monotonic one, which stops in sleep, and the newest reading of the whole
- * computer's memory pressure and swap, read here every few seconds and again
+ * computer's memory pressure and swap, read every few seconds and again
  * as each stall begins. A stall that goes on for seconds with no JavaScript
  * frame read is a wait or a call outside JavaScript, so on macOS a thread of
  * its own then samples the main thread's native stack (./nativeSample.ts), and
  * the watchdog puts it on the stall's own line whichever of the two ends
- * first. It is not the watchdog's work: whatever holds the main thread, such
- * as a stuck disk, can hold the watchdog's own write of the record too. A
- * watchdog look that came the line or more past its due time, its own work
- * aside, means the whole process or computer paused, such as for sleep, and
- * the main thread's silence until then is no freeze.
+ * first. As a stall begins it also has a thread of its own read how long the
+ * main thread is ready to run with no processor (./readyTime.ts), which the
+ * completion takes from the memory they share. None of these, nor writing the
+ * record (./recordWriter.ts) or reading the system (./systemReader.ts), is
+ * the watchdog's work: whatever holds the
+ * main thread, such as a stuck disk, can hold those too, and a held watchdog
+ * asks for nothing. A watchdog look that came the line or more past its due
+ * time means the whole process or computer paused, such as for sleep, and the
+ * main thread's silence until then is no freeze.
  */
 export const WATCHDOG_SOURCE = String.raw`
 const { parentPort, Worker, workerData } = require("node:worker_threads");
 const inspector = require("node:inspector");
-const fs = require("node:fs");
 const os = require("node:os");
 const { randomUUID } = require("node:crypto");
-const { execFile } = require("node:child_process");
-const { lateMs, systemMs, nativeAfterMs, samplerSource, armed } = workerData;
-${RECORD_FILE_SOURCE}
+const { lateMs, systemMs, nativeAfterMs, readyEveryMs, samplerSource, writerSource, readerSource, readySource,
+  armed } = workerData;
+${READY_OF_SOURCE}
 
 // Milliseconds on the process's monotonic clock, which every thread reads
 // alike and which stops while the computer sleeps. The main thread stamps
@@ -150,10 +150,18 @@ function readCallPath() {
 const READ_CALL_PATH = "(" + readCallPath.toString() + ")()\n//# sourceURL=infinitary-freeze-capture";
 
 let record = null;
-let lines = [];
-// Each kept line's incident identity, or null for a legacy line, so a rewrite
-// finds an incident's line without parsing every kept one.
-let ids = [];
+// The threads that write the records (./recordWriter.ts) and read the system
+// (./systemReader.ts), started with the record. Whatever can hold a thread,
+// such as a file call, starting a program or building a large file's text, is
+// theirs and never this one's: a stall that comes and goes while this thread
+// is held gets no call path.
+let writer = null;
+let reader = null;
+// The thread that reads whether a stalled main thread is ready to run
+// (./readyTime.ts), and the memory it answers in.
+let readySampler = null;
+const readySlots = new BigInt64Array(new SharedArrayBuffer(8 * 3));
+const readySupported = process.platform === "darwin" || process.platform === "linux";
 // Whether a heartbeat was handled. The main thread posts one only when it
 // ends a silence near the line, carries a changed window state, or is the
 // first; it keeps the newest one's stamp, speed probe and fastest probe in
@@ -162,10 +170,8 @@ let beatHeard = false;
 let fastestProbe = null;
 let windowState = null;
 // The minute pass's step running and the steps whose work is unsettled, as
-// the main thread last said (./passSteps.ts), and what adds to its pass record.
+// the main thread last said (./passSteps.ts).
 let stepMark = null;
-let appendPass = null;
-let passWriting = Promise.resolve();
 let tickAt = monoNow();
 let tickWall = Date.now();
 // The newest time the computer slept: the wall clock ran on while the
@@ -180,17 +186,12 @@ const SAMPLES_KEPT = 20;
 const samples = new Map();
 // The whole computer's memory state, newest first read (./systemMemory.ts).
 let systemMemory = null;
-let systemReading = false;
 // The core process's scheduling priority, nice and (on macOS) QoS band.
 let processScheduling = null;
-let schedulingReading = false;
-// When the watchdog last ran, a look or a message, and the time its own work
-// had taken in all by then, and when its next look was due.
+// When the watchdog last ran, a look or a message, and when its next look was
+// due.
 let lookAt = monoNow();
 let dueAt = lookAt;
-let ownMs = 0;
-let lookOwnMs = 0;
-let owning = false;
 // When the watchdog last found it had itself gone the line without running:
 // the main thread's silence before then is the whole process pausing.
 let pausedAt = 0;
@@ -211,30 +212,15 @@ const heard = () => beatSlot(BEAT_SLOT.at);
 // The wall time of a stamp, for labels only.
 const wallAt = (stamp) => new Date(Date.now() - (monoNow() - stamp)).toISOString();
 
-// Times the watchdog's own synchronous work, such as rewriting a large
-// record, so a look it delays is not taken for the whole process pausing.
-function own(work) {
-  if (owning) return work();
-  owning = true;
-  const from = monoNow();
-  try {
-    return work();
-  } finally {
-    ownMs += monoNow() - from;
-    owning = false;
-  }
-}
-
-// A watchdog that went the line without running, its own work aside, was
-// paused with the whole process or computer, such as for sleep, so the main
-// thread's silence until now is no freeze. A stall already noticed goes on.
+// A watchdog that went the line without running was paused with the whole
+// process or computer, such as for sleep, so the main thread's silence until
+// now is no freeze. A stall already noticed goes on.
 // Only time past its due look counts: it sleeps up to the line on purpose
 // between looks, and a look a millisecond late would otherwise read as a
 // pause and restart the silence it measures.
 function look(now) {
-  const away = now - Math.max(lookAt, dueAt) - (ownMs - lookOwnMs);
+  const away = now - Math.max(lookAt, dueAt);
   lookAt = now;
-  lookOwnMs = ownMs;
   if (record !== null && !stall && away >= record.thresholdMs) pausedAt = now;
 }
 
@@ -256,79 +242,6 @@ function readingsBefore(target, before) {
   target.memoryBefore = before.memory;
 }
 
-const SIZE_UNIT = { K: 1024, M: 1024 * 1024, G: 1024 * 1024 * 1024 };
-const PRESSURE_LEVEL = { 1: "normal", 2: "warn", 4: "critical" };
-
-function readMacMemory(env) {
-  return new Promise((resolve) => {
-    execFile("/usr/sbin/sysctl", ["kern.memorystatus_vm_pressure_level", "kern.memorystatus_level",
-      "vm.swapusage", "vm.compressor_bytes_used"], { env, timeout: 2000 }, (_error, stdout) => {
-      // sysctl exits non-zero when one name is unknown, and still prints the others.
-      const values = {};
-      for (const text of String(stdout || "").split("\n")) {
-        const at = text.indexOf(":");
-        if (at > 0) values[text.slice(0, at).trim()] = text.slice(at + 1).trim();
-      }
-      const reading = {};
-      const pressure = PRESSURE_LEVEL[values["kern.memorystatus_vm_pressure_level"]];
-      if (pressure) reading.pressure = pressure;
-      const available = Number.parseInt(values["kern.memorystatus_level"], 10);
-      if (Number.isFinite(available) && available >= 0) reading.availablePercent = available;
-      const swap = /total = ([\d.]+)([KMG])\s+used = ([\d.]+)([KMG])/.exec(values["vm.swapusage"] || "");
-      if (swap) {
-        reading.swapUsedBytes = Math.round(Number(swap[3]) * SIZE_UNIT[swap[4]]);
-        reading.swapTotalBytes = Math.round(Number(swap[1]) * SIZE_UNIT[swap[2]]);
-      }
-      const compressed = Number.parseInt(values["vm.compressor_bytes_used"], 10);
-      if (Number.isFinite(compressed) && compressed >= 0) reading.compressedBytes = compressed;
-      resolve(reading);
-    });
-  });
-}
-
-async function readLinuxMemory() {
-  const reading = {};
-  try {
-    const info = await fs.promises.readFile("/proc/meminfo", "utf8");
-    const bytes = (name) => {
-      const found = new RegExp("^" + name + ":\\s+(\\d+) kB", "m").exec(info);
-      return found ? Number(found[1]) * 1024 : undefined;
-    };
-    const total = bytes("MemTotal");
-    const available = bytes("MemAvailable");
-    if (total && available !== undefined) reading.availablePercent = Math.round((available / total) * 100);
-    const swapTotal = bytes("SwapTotal");
-    const swapFree = bytes("SwapFree");
-    if (swapTotal !== undefined && swapFree !== undefined) {
-      reading.swapUsedBytes = Math.max(0, swapTotal - swapFree);
-      reading.swapTotalBytes = swapTotal;
-    }
-  } catch {}
-  try {
-    const pressure = await fs.promises.readFile("/proc/pressure/memory", "utf8");
-    const some = /^some avg10=([\d.]+)/m.exec(pressure);
-    const full = /^full avg10=([\d.]+)/m.exec(pressure);
-    if (some && full) reading.pressureStall = { someAvg10: Number(some[1]), fullAvg10: Number(full[1]) };
-  } catch {}
-  return reading;
-}
-
-// One reading at a time; the main thread hears each for its memory record.
-function readSystem() {
-  if (systemReading || !record) return;
-  const read = process.platform === "darwin" ? readMacMemory(record.childEnv || {})
-    : process.platform === "linux" ? readLinuxMemory() : null;
-  if (!read) return;
-  systemReading = true;
-  const readAt = new Date().toISOString();
-  read.then((reading) => {
-    systemReading = false;
-    if (Object.keys(reading).length === 0) return;
-    systemMemory = { readAt, ...reading };
-    parentPort.postMessage({ systemReading: systemMemory });
-  }, () => { systemReading = false; });
-}
-
 function readLoadAvg() {
   if (process.platform !== "darwin" && process.platform !== "linux") return undefined;
   const avg = os.loadavg();
@@ -338,63 +251,6 @@ function readLoadAvg() {
     Math.round(avg[1] * 100) / 100,
     Math.round(avg[2] * 100) / 100,
   ];
-}
-
-// Mach base priority thresholds from XNU (osfmk/kern/sched_prim.h).
-function macQosOfPriority(priority) {
-  if (priority >= 47) return "user-interactive";
-  if (priority >= 37) return "user-initiated";
-  if (priority >= 31) return "default";
-  if (priority >= 20) return "utility";
-  if (priority >= 4) return "background";
-  return "maintenance";
-}
-
-function readMacScheduling(env) {
-  return new Promise((resolve) => {
-    execFile("/bin/ps", ["-o", "pri=,nice=", "-p", String(process.pid)], { env, timeout: 2000 }, (_error, stdout) => {
-      const parts = String(stdout || "").trim().split(/\s+/);
-      const reading = {};
-      const priority = Number.parseInt(parts[0], 10);
-      if (Number.isFinite(priority)) {
-        reading.priority = priority;
-        reading.qos = macQosOfPriority(priority);
-      }
-      const nice = Number.parseInt(parts[1], 10);
-      if (Number.isFinite(nice)) reading.nice = nice;
-      resolve(reading);
-    });
-  });
-}
-
-async function readLinuxScheduling() {
-  const reading = {};
-  try {
-    const stat = await fs.promises.readFile("/proc/self/stat", "utf8");
-    const close = stat.lastIndexOf(")");
-    if (close >= 0) {
-      // After ") ", field 3 is state (index 0); priority is field 18 (index 15), nice is field 19 (index 16).
-      const fields = stat.slice(close + 2).trim().split(/\s+/);
-      const priority = Number.parseInt(fields[15], 10);
-      if (Number.isFinite(priority)) reading.priority = priority;
-      const nice = Number.parseInt(fields[16], 10);
-      if (Number.isFinite(nice)) reading.nice = nice;
-    }
-  } catch {}
-  return reading;
-}
-
-function readScheduling() {
-  if (schedulingReading || !record) return;
-  const read = process.platform === "darwin" ? readMacScheduling(record.childEnv || {})
-    : process.platform === "linux" ? readLinuxScheduling() : null;
-  if (!read) return;
-  schedulingReading = true;
-  read.then((reading) => {
-    schedulingReading = false;
-    if (Object.keys(reading).length === 0) return;
-    processScheduling = reading;
-  }, () => { schedulingReading = false; });
 }
 
 // What the main thread's heartbeats said about the windows and its speed
@@ -420,6 +276,7 @@ function noteContext(line, target) {
   if (Object.keys(scheduling).length > 0) line.scheduling = scheduling;
   if (target.taskWrites !== undefined) line.taskWrites = target.taskWrites;
   if (target.gc) line.gc = { ...target.gc };
+  if (target.ready) line.ready = target.ready;
   if (target.memoryBefore && target.memoryAfter) {
     line.paging = {
       majorFaults: Math.max(0, target.memoryAfter.major - target.memoryBefore.major),
@@ -463,33 +320,10 @@ function ranOf(runs) {
     .sort((a, b) => b.ms - a.ms);
 }
 
-// Replace an incident's snapshot atomically: a crash keeps either its start
-// or its final facts, never half a JSON line. Legacy lines retain their shape.
-function persist(line) {
-  own(() => {
-    const index = line.incidentId ? ids.lastIndexOf(line.incidentId) : -1;
-    if (index < 0) {
-      lines.push(JSON.stringify(line));
-      ids.push(line.incidentId || null);
-    } else lines[index] = JSON.stringify(line);
-    if (lines.length > record.maxLines) {
-      lines = lines.slice(-record.maxLines);
-      ids = ids.slice(-record.maxLines);
-    }
-    try {
-      replaceRecord(record.path, lines);
-    } catch {}
-  });
-}
-
-// The pass record is written off this thread's timer, in turn, so trimming a
-// large file never holds the watch long enough to look like the computer slept.
-function writePass(pass) {
-  const line = { at: pass.at, steps: pass.steps };
-  if (pass.tallied && pass.tallied.length) line.tallied = pass.tallied;
-  if (record.build) line.build = record.build;
-  appendPass ??= appendingTo(record.passPath, record.passMaxLines);
-  passWriting = passWriting.then(() => appendPass(JSON.stringify(line)));
+// Hands the record's thread a stall's newest line, and what to tell the main
+// thread once it is written, if anything.
+function persist(line, say) {
+  writer.postMessage({ line, say });
 }
 
 function write(done) {
@@ -512,8 +346,7 @@ function write(done) {
   if (uncertain) line.uncertain = uncertain;
   noteContext(line, done);
   if (done.endedAt - msOf(done.beat) >= nativeAfterMs) sampleOf(done.beat).line = line;
-  persist(line);
-  parentPort.postMessage(line);
+  persist(line, line);
 }
 
 function persistStarted(target) {
@@ -525,9 +358,8 @@ function persistStarted(target) {
   persist(line);
 }
 
-// Asks for the call path and leaves the start's write to the caller, after
-// the request: a rewrite of a large record takes milliseconds, and a stall
-// just past the line can end within them.
+// Asks for the call path and leaves the start's line to the caller, after the
+// request: a stall just past the line can end within milliseconds.
 function capture(target) {
   if (capturing || !enabled) return;
   capturing = target;
@@ -582,26 +414,58 @@ function hearSampler({ beat, requestedAt, native }) {
   }
   if (!sample.line) return;
   noteSample(sample.line, sample);
-  persist(sample.line);
-  if (native) parentPort.postMessage({ sampled: sample.line });
+  persist(sample.line, native ? { sampled: sample.line } : undefined);
 }
 
-// A sampler that cannot start or fails leaves the record without native
-// samples, and the watch goes on.
-function startSampler() {
-  if (process.platform !== "darwin") return;
+// Starts a thread whose facts the record can go without: one that cannot start
+// or fails leaves them absent, and the watch goes on.
+function startHelper(source, workerData, hear) {
   try {
-    const sampler = new Worker(samplerSource, { eval: true, workerData: { beatClock: record.beatClock,
-      slots: BEAT_SLOT, afterMs: nativeAfterMs, env: record.childEnv || {} } });
-    sampler.on("message", hearSampler);
-    sampler.on("error", () => {});
-    sampler.unref();
-  } catch {}
+    const helper = new Worker(source, { eval: true, workerData });
+    helper.on("message", hear);
+    helper.on("error", () => {});
+    helper.unref();
+    return helper;
+  } catch {
+    return null;
+  }
+}
+
+function hearReader({ systemReading, scheduling }) {
+  if (scheduling) processScheduling = scheduling;
+  if (!systemReading) return;
+  systemMemory = systemReading;
+  // The main thread hears each for its memory record.
+  parentPort.postMessage({ systemReading });
+}
+
+// Takes the record and starts the threads beside this one. A record that
+// cannot be written ends the watch: the writer's failure is left unhandled, so
+// it ends this thread and the recorder with it.
+function takeRecord(given) {
+  record = given;
+  writer = new Worker(writerSource, { eval: true, workerData: record });
+  writer.on("message", (message) => parentPort.postMessage(message));
+  const env = record.childEnv || {};
+  if (process.platform === "darwin") {
+    startHelper(samplerSource, { beatClock: record.beatClock, slots: BEAT_SLOT, afterMs: nativeAfterMs, env },
+      hearSampler);
+  }
+  if (process.platform === "darwin" || process.platform === "linux") {
+    reader = startHelper(readerSource, { everyMs: systemMs, env }, hearReader);
+  }
+  if (readySupported) {
+    readySampler = startHelper(readySource, { beatClock: record.beatClock, atSlot: BEAT_SLOT.at, slots: readySlots,
+      everyMs: readyEveryMs, koffiPath: record.koffiPath }, () => {});
+    if (!readySampler) Atomics.store(readySlots, READY_SLOT.failed, 1n);
+  }
 }
 
 // Ends a stall at the heartbeat that ended it, whose stamp is at.
 function end(done, at, message, probe) {
   done.endedAt = at;
+  // Read now: the next stall's readings take this one's place.
+  done.ready = readyOf(readySlots, done.beat, readySupported);
   done.cpuAfter = message.cpu;
   // The collections the main thread ran since its heartbeat before the stall.
   if (message.gc) done.gc = message.gc;
@@ -620,29 +484,7 @@ parentPort.on("message", (message) => {
   const now = monoNow();
   look(now);
   if (message.record) {
-    record = message.record;
-    own(() => {
-      try {
-        lines = fs.readFileSync(record.path, "utf8").split("\n").filter(Boolean);
-      } catch {}
-      const kept = lines.map((text) => {
-        try { return JSON.parse(text); } catch { return null; }
-      });
-      ids = kept.map((line) => (line && typeof line.incidentId === "string" ? line.incidentId : null));
-      // A previous process never reported recovery. The observation is now,
-      // not an invented stall end, duration, CPU reading or call path.
-      for (const line of kept) {
-        if (!line || line.status !== "started" || typeof line.incidentId !== "string") continue;
-        const interrupted = { ...line, status: "interrupted", interruptedAt: new Date().toISOString() };
-        persist(interrupted);
-        parentPort.postMessage(interrupted);
-      }
-    });
-    parentPort.postMessage({ recovered: true });
-    startSampler();
-    readSystem();
-    readScheduling();
-    setInterval(() => { readSystem(); readScheduling(); }, systemMs);
+    takeRecord(message.record);
     // The watch starts with the record, never at arming: a watchdog armed in
     // a program whose recorder never takes it would otherwise wake that
     // program every line's length for as long as it runs. A sleep before the record
@@ -659,7 +501,7 @@ parentPort.on("message", (message) => {
     return;
   }
   if (message.pass) {
-    if (record && record.passPath) writePass(message.pass);
+    writer.postMessage({ pass: message.pass });
     return;
   }
   const at = msOf(message.at);
@@ -672,8 +514,8 @@ parentPort.on("message", (message) => {
     if (before) readingsBefore(done, before);
     end(done, at, message, probe);
   } else if (record && before && at - Math.max(msOf(before.at), pausedAt) >= record.thresholdMs) {
-    // A gap the watchdog did not see while it lasted, being busy or looking
-    // just before the line: complete at once, with what stood as it began. It
+    // A gap the watchdog did not see while it lasted, such as by looking just
+    // before the line: complete at once, with what stood as it began. It
     // may already have noticed the next stall by then, which goes on: a
     // heartbeat from before a stall never ends it.
     const startedAt = Math.max(msOf(before.at), pausedAt);
@@ -728,13 +570,13 @@ function begin(since, beat) {
   if (loadAvg) stall.loadAvg = loadAvg;
   const step = stepOf(stepMark);
   if (step) stall.step = step;
-  // The start's write follows the request in this same turn, before any
+  // The start's line follows the request in this same turn, before any
   // answer or heartbeat can be handled: native waits may never answer the
   // request, and the whole process may end before another heartbeat.
   capture(stall);
+  if (readySampler) readySampler.postMessage(beat);
   persistStarted(stall);
-  readSystem();
-  readScheduling();
+  if (reader) reader.postMessage("read");
 }
 `;
 
@@ -755,7 +597,11 @@ function startWatchdog(wait: boolean): Worker | undefined {
         lateMs: LATE_NAMES_MS,
         systemMs: SYSTEM_READING_MS,
         nativeAfterMs: NATIVE_SAMPLE_AFTER_MS,
+        readyEveryMs: READY_SAMPLE_MS,
         samplerSource: NATIVE_SAMPLER_SOURCE,
+        writerSource: RECORD_WRITER_SOURCE,
+        readerSource: SYSTEM_READER_SOURCE,
+        readySource: READY_SAMPLER_SOURCE,
         armed: state,
       },
     });

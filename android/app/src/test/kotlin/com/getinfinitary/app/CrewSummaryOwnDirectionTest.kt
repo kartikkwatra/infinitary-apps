@@ -75,7 +75,7 @@ class CrewSummaryOwnDirectionTest(language: String, private val direction: Layou
 
     @Test fun aLongPlansEndLabelsStayAtTheEndsOfItsLine() {
         summary(row("a long plan, clipped"), "crew-summary-plan-dots")
-        // The unmerged tree keeps the labels, whose semantics the dots clear, in the plan's own order.
+        // The unmerged tree keeps the labels, whose semantics the dots clear: the row over the dots, then the row under them.
         val labels = compose.onAllNodes(hasAnyAncestor(hasTestTag("crew-summary-plan-dots")) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true)
         labels.assertCountEquals(12)
         val ends = listOf(labels[0], labels[11])

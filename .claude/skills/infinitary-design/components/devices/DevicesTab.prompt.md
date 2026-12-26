@@ -147,8 +147,17 @@ Under the facts of every device's row, This computer's included, the micro label
   Activity says each change, naming the window it was changed on when that was another computer's: "Mac mini can no longer control your first mate.
   Changed on MacBook Air.", "Mac mini takes no new work.", "Mac mini can take work again."
 
+**Work hours** (the captain's ask: "I should be able to tell you which hours I want a machine to take work").
+Under What it can do and above While it works, on the row of every computer that runs work, one `--text-sm --fg-2` line says when it takes work the app sends it on its own: "Takes work the app sends it on its own at any time", or "Takes work the app sends it on its own only every day from 2:00 AM to 8:00 AM", naming the time zone when it is not the window's own.
+A small secondary Button "Change hours" ends the line, named for a screen reader "Change the hours Mac mini takes work the app sends it on its own".
+It opens the editor in the line's place: "When should Mac mini take work the app sends it on its own?", what happens outside the hours, and the time zone, then for each set of hours seven day checkboxes and core `Input` times From and To, with a ghost "Remove" once there are two or more.
+Under them stand a small secondary "Add hours", the primary "Save hours", a small secondary "Any time" once hours are saved, which clears them, and a ghost "Cancel".
+Opening it moves focus to the first day; Escape, Cancel, Save hours and Any time close it and give focus back to Change hours.
+A set with no day is refused under the editor in `--warn`, "Pick at least one day for each set of hours.", as is a save that fails, and nothing is saved.
+The words never name the setting Automatic.
+
 **While it works** (the captain's ask: "make that off by default, and give a per-machine setting to turn it on. call it "system resource scheduler"").
-Under What it can do on the row of every computer that runs work - This computer, another computer and Running as another user - the micro label "While it works" (`--text-xs --fg-3`, What it can do's shape) holds what that computer does while its crew works.
+Under the work hours line on the row of every computer that runs work - This computer, another computer and Running as another user - the micro label "While it works" (`--text-xs --fg-3`, What it can do's shape) holds what that computer does while its crew works.
 First its awake line, moved from the facts, in `--text-sm --fg-2`, such as "Stays awake while it works"; then one switch row in What it can do's shape: "System resource scheduler", the line "Your crew's heavy runs wait their turn so Mac mini keeps enough processors and memory.", and the core `Switch`, named for a screen reader "System resource scheduler on Mac mini".
 It is off by default, and a group with neither an awake line nor a switch stands nowhere.
 Turning it on happens at once and asks nothing.

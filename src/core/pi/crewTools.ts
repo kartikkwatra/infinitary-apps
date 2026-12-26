@@ -467,8 +467,7 @@ const SHAPE_FIELD_RULES = {
   skipped_plan_because:
     "For a direct build without a chosen basis, which sequences test parts passed. The host shows it unjudged.",
   review_of: "Task whose committed work an independent reviewer checks read-only.",
-  repairs_batch:
-    "True only on the one task you start to repair a project's held batch, as its wake says.",
+  repairs_batch: "True only on the one task you start to repair a project's held batch.",
 } as const satisfies Record<keyof typeof SHAPE_FIELDS, string>;
 
 /** What each wait in spawn_crewmate's `start_after` group means, on the group (v4.13). */
@@ -617,7 +616,7 @@ export const NOTHING_SPAWNED = "Nothing was spawned.";
  * writes a line there naming the task, ended cards included.
  */
 export const FROM_CARD_DESCRIPTION =
-  "Card id whose captain reply this work answers, yours or one a crewmate's report names; the app writes a line there naming the task.";
+  "Card id whose captain reply this work answers, yours or one a crewmate's report names.";
 
 /** A first mate with no way to hand files on refuses files_from in words. */
 function missingHandFiles(): Promise<string> {
@@ -1140,7 +1139,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       stay_from: Type.Optional(
         Type.String({
           description:
-            "Instead of a move, alone: the captain keeps this task where its run waits, by the card or d: id its wake names; a move the captain asks for still goes.",
+            "Instead of a move, alone: keeps this task on its computer, off the moves the app makes itself for Automatic work waiting in line: the card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes. Never keep for a computer's hours: the move card already skips it.",
         }),
       ),
     }),

@@ -33,8 +33,8 @@ export const REBUILD_WORDS = {
     `Rebuild declaration refused: another pull request is this task's current change. Make the task's own change current with ${appTool("check_change")} change first, then declare the rebuild. ${own} stays the task's own branch until then. Nothing moved.`,
   ownRequest: (label: string, branch: string) =>
     `Rebuild declaration refused: ${label} is open for the task's branch ${branch}, and a pull request keeps its branch. Push the rebuilt work to ${branch} instead, for example with git push --force-with-lease origin HEAD:${branch}. Nothing moved.`,
-  changed:
-    "Rebuild declaration refused: the task's record changed while the declaration was read. Read the task's change with check_change, then declare again. Nothing moved.",
+  changed: () =>
+    `Rebuild declaration refused: the task's record changed while the declaration was read. Read the task's change with ${appTool("check_change")}, then declare again. Nothing moved.`,
   bindings: (branch: string, why: string) =>
     `Rebuild declaration refused: the task's working copy could not take ${branch} as the task's branch: ${why} Nothing moved.`,
   /** Replaces a refusal's closing "Nothing moved." when the working copy's marks could not go back. */
@@ -98,7 +98,7 @@ export async function declareRebuild(
       : await resolveCommit(located.dir, `refs/heads/${own}`)) ?? read.delivery?.headSha;
   const refusal = (): string | undefined => {
     const record = options.tasks.get(read.id);
-    if (!record || record.branch !== own) return REBUILD_WORDS.changed;
+    if (!record || record.branch !== own) return REBUILD_WORDS.changed();
     if (record.delivery?.checkTarget) return REBUILD_WORDS.selected(own);
     if (checkedOut !== branch) return REBUILD_WORDS.notCheckedOut(branch, checkedOut);
     // The branches the host keeps tasks from writing to, as it does the default branch.

@@ -368,6 +368,20 @@ export type MergeAuthorization = {
    * a new click does.
    */
   holds?: boolean;
+  /**
+   * A version newer than the one the standing direction answered ended this
+   * approval, so that direction may still approve the change once it is asked
+   * at that version (`MergeDirections.mayApproveAgain`, INF-17450). Absent on
+   * any other end.
+   */
+  newerVersion?: true;
+  /**
+   * Approvals the app took for the task's other changes that new work ended,
+   * one per change, kept once another approval stands in their place: each
+   * still names the story note held for its change's merge (INF-17474). An
+   * end that ends the app's other approvals too drops them.
+   */
+  replaced?: MergeAuthorization[];
   /** What the newest run stopped on while it stands. */
   waiting?: { on: MergeWait; head?: string; at: number };
   /**
@@ -489,8 +503,14 @@ export type PlanCritiqueRun = {
   model?: string;
   /** Findings by seriousness, once its verdict is in. */
   counts?: { serious: number; worthRaising: number };
-  /** Why it did not run: no model could take it, it stopped before reporting, the critic could not read the plan, or the start failed. */
-  notRun?: "no-model" | "stopped" | "blocked" | "failed";
+  /**
+   * Why it did not run: no model could take it, the model picked on the
+   * button cannot take it now (`miss` says why), it stopped before reporting,
+   * the critic could not read the plan, or the start failed.
+   */
+  notRun?: "no-model" | "picked" | "stopped" | "blocked" | "failed";
+  /** Why the model picked on the button, named in `model`, cannot take it now. */
+  miss?: import("@shared/modelSwitch").SwitchMiss;
   /** The words for why it did not run: the critic's own when blocked, else the app's English for the record. */
   why?: string;
   /** The words the captain sent with the press. */

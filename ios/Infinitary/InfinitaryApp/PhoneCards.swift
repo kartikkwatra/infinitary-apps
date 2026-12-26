@@ -274,7 +274,11 @@ struct PhoneCards<Content: View>: View {
                 shown: shown, visible: visible,
                 replyLeaves: replyLeaves,
                 row: row,
-                onTask: { messageContext.openTask = $0 }, onDraft: { messageContext.draft = $0 },
+                onTask: { messageContext.openTask = $0 },
+                onCrewmate: { id, key in
+                    messageContext.voiceTab = .init(task: id, tab: "crewmate"); messageContext.openTask = key
+                },
+                onDraft: { messageContext.draft = $0 },
                 side: Binding(get: { sides[card.id] ?? PhoneCardSide() }, set: { sides[card.id] = $0 }),
                 deckBridge: deckBridge, voice: shown ? voiceHooks : nil)
         }
@@ -822,8 +826,11 @@ struct PhoneCardPane: View {
     let replyLeaves: Bool
     let row: PhoneCardRow
     let onTask: (String) -> Void
+    /// Opens the task record's Crewmate tab, by the task's id and key.
+    let onCrewmate: (String, String) -> Void
     let onDraft: (String) -> Void
     @State var surfaceHeight: CGFloat = 0
+    /// INF-16612: the card version whose working row showed, whose room the foot keeps while that version shows.
     /// INF-4239 piece 4: what is typed into an ask's masked fields, by field; emptied once kept or the card goes.
     @State var secretValues: [String: String] = [:]
     @FocusState var secretFocus: String?
@@ -932,12 +939,13 @@ struct PhoneCardPane: View {
 
     init(card: PhoneCard, session: ReadOnlySession, bodies: PhoneCardBodies?, fill: PhoneJSON, reply: Binding<String>, notes: Binding<[PhoneJSON]>,
          photos: Binding<[PhonePhoto]>, onSeen: @escaping () -> Void, onRead: @escaping () -> Void, onHide: @escaping () -> Void, onSent: @escaping () -> Void, shown: Bool, visible: Bool, replyLeaves: Bool,
-         row: PhoneCardRow, onTask: @escaping (String) -> Void, onDraft: @escaping (String) -> Void,
+         row: PhoneCardRow, onTask: @escaping (String) -> Void, onCrewmate: @escaping (String, String) -> Void,
+         onDraft: @escaping (String) -> Void,
          side: Binding<PhoneCardSide>, deckBridge: PhoneDeckBridge? = nil, voice: PhoneVoiceHooks? = nil) {
         self.card = card; self.session = session; _reply = reply; _notes = notes; _photos = photos
         self.onSeen = onSeen; self.onRead = onRead; self.onHide = onHide; self.onSent = onSent
         self.shown = shown; self.visible = visible; self.replyLeaves = replyLeaves
-        self.row = row; self.onTask = onTask; self.onDraft = onDraft
+        self.row = row; self.onTask = onTask; self.onCrewmate = onCrewmate; self.onDraft = onDraft
         self.bodies = bodies
         self.deckBridge = deckBridge
         self.voice = voice

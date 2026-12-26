@@ -6,6 +6,15 @@ import { PHONE_DOOR_FOLDER } from "../shared/phoneLink";
 export const PERSONAL_WORKSPACE_NAME = "personal";
 
 /**
+ * Where a task browser's download that holds a key stays whole for the
+ * captain, in the task's evidence folder (docs/task-browser.md, "A key in a
+ * download"). Inside that folder it crosses with the task when the task
+ * moves to another computer: a site shows many keys once, so a lost
+ * original could not be had again.
+ */
+export const HELD_DOWNLOADS_DIR = ".held-downloads";
+
+/**
  * Every app-scoped location under Electron's userData dir. Pi is pointed
  * exclusively at these paths - it never reads ~/.pi (docs/architecture.md
  * section 5).
@@ -169,6 +178,8 @@ export type AppPaths = {
    * cache. The frame realm (Phase A item 4) serves it, as it does every panel.
    */
   installedCacheDir: string;
+  /** The public list of shared panels and runbooks as last read, written only by `ListingIndex`. */
+  listingsFile: string;
   /** The app-managed default local-only repo for repo-less tasks. */
   defaultWorkspaceDir: string;
   /** The Firstmate agent's neutral cwd - never a project or worktree. */
@@ -236,6 +247,7 @@ export function appPathsFor(userData: string): AppPaths {
     pluginsDir: join(userData, "plugins"),
     pluginsStagingDir: join(userData, "plugins-staging"),
     installedCacheDir: join(userData, "cache", "installed"),
+    listingsFile: join(userData, "cache", "listings.json"),
     defaultWorkspaceDir: join(userData, "default-workspace"),
     firstmateHomeDir: join(userData, "firstmate", "home"),
     firstmateSessionsDir: join(userData, "firstmate", "sessions"),
@@ -272,9 +284,13 @@ export function readableWorkPath(path: string): boolean {
 }
 
 function readableWorkingData(top: string | undefined, rest: string[], tasks: string): boolean {
-  if (top === local.worktreesDir || top === local.defaultWorkspaceDir || top === local.keptFilesDir)
-    return true;
-  if (top !== tasks) return false;
+  if (top === local.worktreesDir || top === local.defaultWorkspaceDir) return true;
+  const kept = top === local.keptFilesDir;
+  if (!kept && top !== tasks) return false;
+  // A download kept whole for the captain, whose key no crewmate is given. A
+  // closed task's kept evidence may be named evidence-2, so no parent is asked.
+  if (rest.some((part) => part.toLowerCase() === HELD_DOWNLOADS_DIR)) return false;
+  if (kept) return true;
   // An Antigravity session has a link to the account token, a hard link on Windows.
   return !(rest[1]?.toLowerCase() === "sessions" && rest[2]?.toLowerCase() === "antigravity");
 }

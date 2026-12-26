@@ -42,7 +42,7 @@ import {
   rowStep,
   stateWords,
 } from "./panelsWords";
-import { ROW_GAP, SECTION_GAP, SectionLabel } from "./settingRows";
+import { ROW_GAP, SECTION_GAP } from "./settingRows";
 
 /**
  * Settings → Panels (INF-2344; design skill
@@ -298,7 +298,6 @@ export function PanelsTab() {
 
   return (
     <div data-panels-settings="">
-      <SectionLabel>{PANELS_WORDS.heading}</SectionLabel>
       <p
         style={{
           margin: `0 0 ${ROW_GAP}`,

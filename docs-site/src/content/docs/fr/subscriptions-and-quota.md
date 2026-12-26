@@ -218,7 +218,7 @@ Une version plus ancienne d’Infinitary, ou un autre ordinateur qui n’a pas e
 
 ## Modèles de décision {#decision-models}
 
-Dans Réglages → **Intelligence** → **Modèles** → **Décisions**, vous choisissez le modèle qui répond aux questions de décision d’Infinitary, comme le type de travail d’une tâche.
+Dans Réglages → **Intelligence** → **Décisions**, vous choisissez le modèle qui répond aux questions de décision d’Infinitary, comme le type de travail d’une tâche.
 Chaque choix y figure en clair : **Automatique**, votre modèle placé le moins cher ; **Un modèle précis** parmi vos modèles placés ; **Jev** de TypeSafe et **Gemini Decision 1** de Google, chacun avec votre propre clé ; et les modèles de décision d’**OpenRouter** et d’**OpenCode Go**, avec le nombre que chacun propose.
 Un choix que vous ne pouvez pas encore utiliser dit ce qu’il lui faut, comme une clé ou une connexion, et son bouton lance cette étape.
 Quand le choix enregistré ne peut pas encore répondre, la ligne en haut du groupe le dit, avec le modèle qui répond d’ici là.
@@ -358,7 +358,7 @@ Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 ## Utilisation {#usage}
 
 Réglages → **Utilisation** montre ce qu’ont utilisé votre second et votre équipage, dans tous les projets.
-Elle s’ouvre en **$ estimés** ; sous **Afficher l’utilisation en**, vous pouvez passer à **Jetons**.
+Elle s’ouvre en **$ estimés** ; les boutons à côté de **Wrapped** la font passer à **Jetons**.
 Choisissez une **Période** et le type de **Travail** à compter.
 Les dollars estimés donnent une idée de la valeur, ce n’est pas une facture.
 
@@ -427,7 +427,7 @@ Tab atteint chaque interrupteur, et Espace l’active ou le désactive.
 Quand une conversation s’allonge, votre second et votre équipage la résument et continuent à partir du résumé, pour que chaque message coûte moins et tienne encore dans le modèle.
 Sous **Intelligence**, **Résumer les longues conversations à** fixe le moment où cela se produit.
 
-- **Automatique** résume à 300 000 jetons, ou plus tôt quand un modèle facture davantage au-delà d’un seuil plus bas.
+- **Automatique** résume la conversation d’un équipier à 300 000 jetons, et celle de votre second plus tard quand son équipage est nombreux, jusqu’à 500 000. Les deux sont résumées plus tôt quand un modèle facture davantage au-delà d’un seuil plus bas.
 - **150 000 jetons**, **200 000 jetons**, **300 000 jetons** ou **500 000 jetons** résume à ce nombre, ou à la limite propre du modèle si elle est plus petite.
 - **La limite de chaque modèle** ne résume que près de la limite propre de chaque modèle, qui peut atteindre un million de jetons.
 

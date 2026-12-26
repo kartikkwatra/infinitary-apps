@@ -14,6 +14,7 @@ import {
   COMPUTER_RESTARTING,
   COMPUTER_TAILNET,
   COMPUTER_UPDATING,
+  COMPUTER_WORK_HOURS,
   CREW_GROUPING,
   CREW_GROUPING_NONE,
   CREW_GROUPING_NONE_UNREAD,
@@ -163,6 +164,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, COMPUTER_AWAKE) ? [] : ["awake"]),
     // A computer's scheduler switch, which an older view's strict device list and own names cannot read.
     ...(listsChange(hello.changes, LOAD_SCHEDULER) ? [] : ["scheduler"]),
+    // A computer's work hours, which an older view's strict device list and own names cannot read.
+    ...(listsChange(hello.changes, COMPUTER_WORK_HOURS) ? [] : ["workHours"]),
     // A work service that could not join its home, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, WORK_JOINS_HOME) ? [] : ["joinFailed"]),
     // A device's own name under the one the person chose, which an older view's strict device list cannot read.

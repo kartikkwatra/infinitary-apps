@@ -1,4 +1,5 @@
 import * as m from "./i18n/messages.generated.ts";
+import { feedRelativeAge, relativeAge } from "./relativeAge.ts";
 
 export const UPDATE_WORDS = {
   channel: "Update channel",
@@ -87,8 +88,11 @@ export const UPDATE_NOTICES = {
  * (src/renderer/src/app/updateStep.ts), beside the step's button.
  */
 export const UPDATE_STEP_WORDS = {
-  /** When the release source last answered: "Checked just now.", "Checked 5m ago." */
-  checked: (age: string) => (age === "now" ? "Checked just now." : `Checked ${age} ago.`),
+  /** When the release source last answered: "Checked just now.", "Checked 5m ago." in English. */
+  checked: (at: number, now: number) =>
+    relativeAge(at, now).unit === "now"
+      ? m.updateCheckedNow()
+      : m.updateChecked({ age: feedRelativeAge(at, now) }),
   restarts: "Update and restart saves running work first.",
   asksPassword: "Install asks for your password, then Infinitary starts again.",
   replaces: "Install replaces this copy, then Infinitary starts again.",

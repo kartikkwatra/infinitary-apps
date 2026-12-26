@@ -199,6 +199,8 @@ export async function startGitHubStub(
       refresh_token_expires_in: 15_897_600,
     };
   };
+  /** The projects the person starred on GitHub, `owner/name`. */
+  let starred: readonly string[] = [];
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
   /** Further accounts (`addAccount`), by the token each one's sign-in carries. */
   const accounts = new Map<string, StubAccount>();
@@ -438,6 +440,12 @@ export async function startGitHubStub(
               ? { login: account.login, id: account.id }
               : { login: STUB_LOGIN, id: STUB_USER_ID, name: STUB_NAME },
           );
+          return;
+        }
+        // GitHub answers a star with 204 and no body, and none with 404.
+        if (method === "GET" && path.startsWith("/user/starred/")) {
+          if (starred.includes(path.slice("/user/starred/".length))) res.writeHead(204).end();
+          else send(404, { message: "Not Found" });
           return;
         }
         if (method === "GET" && path === "/user/repos") {
@@ -1558,6 +1566,9 @@ export async function startGitHubStub(
         private: project.private === true,
         updatedAt: project.updatedAt ?? "2026-09-20T10:00:00Z",
       }));
+    },
+    setStarred: (next) => {
+      starred = next;
     },
     addAccount: (next) => {
       accounts.set(next.token, { ...next, projects: [...next.projects] });

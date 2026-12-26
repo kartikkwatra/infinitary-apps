@@ -64,6 +64,9 @@ Both login paths bypass the credential cache when taking the before and after re
 Those reads keep prompting disabled; ordinary health and allowance reads retain their modification-date cache.
 A second Sign in while one is open is refused in a sentence, and a sign-in asks macOS nothing itself.
 When that sign-in ends with no reason, as the client's bare "Login failed: " when it cannot reach Claude, the person is told Claude failed: on this computer, to check its internet connection and try again (`claudeLoginUnfinishedText`); on a computer that runs work, to try again with the code Claude's sign-in page shows.
+When the client itself died in Node.js before signing in, its error stream ends in Node's footer ("Node.js v24.14.1") after a stack trace, whose last lines are no reason.
+Then the person is told Claude Code on this computer, or there, stopped with an error before it could sign in, with the stack's error line, such as "Error: Cannot find module ...".
+It also tells them to reinstall or update Claude Code there (`accountsClaudeLoginCrashed`, `accountsClaudeLoginCrashedThere`, #1701).
 Neither sends the person to /login in the Terminal's Claude Code: that signs in `~/.claude`, and every sign-in here goes into the account's own folder.
 
 ### Each Claude account's own folder
@@ -466,7 +469,13 @@ A review's usage row shares its crewmate's task id but names its question, so th
 
 Every Claude session enables auto-compaction through the app's flag settings, including one reopened from a saved conversation.
 `claudeCompactionSettings` sets `autoCompactEnabled: true` and `autoCompactWindow`: the summary point plus the first mate's 8,192-token answer allowance and the client's 13,000-token compaction buffer, 321,192 at the app's own 300,000-token point (`SESSION_COMPACTION_TOKENS`).
-A rolling session reads the point the person chose in Settings → Intelligence when it attaches (`docs/firstmate-runaway-hardening.md`, "Conversation length"); "Each model's limit" sets no window, so the client's own applies, and price steps are Pi's alone to read.
+A rolling session reads the point the person chose in Settings → Intelligence when it attaches (`docs/firstmate-runaway-hardening.md`,
+"Conversation length");
+the first mate's client is started again between turns once its point moved by 25,000 tokens or more,
+since a running client accepts a new window through `applyFlagSettings` and ignores it;
+"Each model's limit" sets no window,
+so the client's own applies,
+and price steps are Pi's alone to read.
 The client clamps that window to the model's own context window, so a smaller model compacts earlier without a second catalog in the app.
 The session environment removes `DISABLE_AUTO_COMPACT`, `DISABLE_COMPACT`, `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE` and `CLAUDE_CODE_BLOCKING_LIMIT_OVERRIDE`, so a person's shell cannot disable or enlarge this app-owned budget.
 The person's Claude configuration stays untouched.
@@ -481,7 +490,11 @@ The client writes each fold's summary itself, with a nine-section prompt built f
 The first mate's seat carries its own summary instructions (`FIRSTMATE_SUMMARY_INSTRUCTIONS`, `src/core/prompts/firstmateSummary.ts`) as `summaryInstructions` on its session spec, and a Claude session hands them to each fold through a `PreCompact` hook's `systemMessage` (`claudeSummaryInstructions`).
 The client adds that text to the end of its summary prompt under "Additional Instructions", on the automatic fold as on `/compact`.
 The summary call also carries the session's system prompt, but a model folding a conversation near 300,000 tokens follows the prompt's nine sections over instructions that only the system prompt holds, so the seat's instructions ride the hook.
-They keep the captain's live asks in the captain's words, promises and waiting steps, work in flight and the captain's rulings, in up to 6,000 tokens, and leave task state to the complete context, the open-work read and the task record.
+They keep the captain's live asks in the captain's words,
+promises and waiting steps,
+work in flight and the captain's rulings,
+in up to 6,000 tokens,
+and leave task state to the context after the fold and the task record.
 Crewmates keep the client's default summary, and Pi writes its own.
 `claudeFirstmateSummary.integration.test.ts` drives the real boxed client through the seat to an automatic fold and finds the instructions at its prompt's end; the words were tuned on the fold summary evaluation (`docs/account-evaluation.md`, "Fold summary evaluation").
 

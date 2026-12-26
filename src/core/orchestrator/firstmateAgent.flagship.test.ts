@@ -738,6 +738,7 @@ describe("the seat seam: the factory comes from the binding (W1 S4)", () => {
       accountId: CLAUDE_ACCOUNT,
       model: { provider: "anthropic-claude", id: "claude-opus" },
       usage: { input: 12, output: 3 },
+      sessionId: claudeSession.sessionId,
     });
     expect(events).toContainEqual({
       type: "turn_end",
@@ -941,6 +942,7 @@ describe("the Claude seat under the agent (W1 S6)", () => {
       accountId: CLAUDE_ACCOUNT,
       model: { provider: "anthropic-claude", id: "claude-opus" },
       usage,
+      sessionId: seat.scripted.harness().options.sessionId,
     });
     expect(events).toContainEqual({ type: "turn_end", taskId: "firstmate", usage });
     await seat.closed();

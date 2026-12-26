@@ -236,6 +236,9 @@ export type SessionReport = {
     /** The captain's replies in card threads, and those the current host never took. */
     recorded_thread_replies: number;
     skipped_thread_replies: number;
+    /** The folds the first mate's recording holds, and those its replayed session went through. */
+    recorded_folds: number;
+    replayed_folds: number;
     settle_timeouts: number;
   };
   metrics: MetricScores;
@@ -478,6 +481,9 @@ class Replay {
   /** The captain's thread replies the replay never delivered, with the crewmate whose card they were under. */
   private readonly skippedReplies: { taskAlias: string | null; text: string }[] = [];
   private readonly opTurns: RecordedFirstmateTurn[] = [];
+  private readonly folds: number[] = [];
+  /** Folds the replayed first mate session; undefined until that session opens. */
+  private foldFirstmate: (() => void) | undefined;
   private readonly captainPlays = new Map<RecordedFirstmateTurn, PlayedTurn>();
   private readonly captainTurnOrder: RecordedFirstmateTurn[] = [];
   private readonly pendingCaptainSteers: string[] = [];
@@ -500,6 +506,8 @@ class Replay {
     skipped_card_resolutions: 0,
     recorded_thread_replies: 0,
     skipped_thread_replies: 0,
+    recorded_folds: 0,
+    replayed_folds: 0,
     settle_timeouts: 0,
   };
   private readonly observed = {
@@ -534,6 +542,7 @@ class Replay {
     this.recorded = recordedTimeline({
       captainTurns: this.captainTurns,
       opTurns: this.opTurns,
+      folds: this.folds,
       crew: this.crew,
       tables: this.tables,
     });
@@ -575,6 +584,8 @@ class Replay {
     const recording = readFirstmateRecording(this.sources.orchestratorFiles, window);
     this.captainTurns.push(...recording.captain);
     this.opTurns.push(...recording.op);
+    this.folds.push(...recording.folds);
+    this.fidelity.recorded_folds = this.folds.length;
     this.fidelity.recorded_captain_turns = this.captainTurns.length;
     this.fidelity.recorded_op_turns = this.opTurns.length;
     for (const [alias, files] of Object.entries(this.sources.crewmateFiles)) {
@@ -749,6 +760,9 @@ class Replay {
     this.streamFirstmate = (text) => {
       const event: SessionEvent = { type: "assistant_delta", taskId: FIRSTMATE_SESSION_ID, text };
       for (const listener of listeners) listener(event);
+    };
+    this.foldFirstmate = () => {
+      for (const listener of listeners) listener({ type: "context_compacted" });
     };
     let streaming = false;
     const endTurn = (closing: { text: string; failed: boolean; error: string | null }) => {
@@ -1294,6 +1308,11 @@ class Replay {
       case "captain":
         await this.ensureRepos(event.turn.fleet);
         await this.firstmate.converse(event.turn.user);
+        return;
+      case "fold":
+        if (!this.foldFirstmate) return;
+        this.foldFirstmate();
+        this.fidelity.replayed_folds += 1;
         return;
       case "crew-start": {
         const recording = this.crew.get(event.alias);

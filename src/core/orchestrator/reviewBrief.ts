@@ -93,6 +93,8 @@ export type ReviewBriefFacts = {
   evidenceDir?: string;
   /** Committed paths at the assigned head, or null when that commit is not local. */
   changedFiles: string[] | null;
+  /** The runbook sections served for the files the change touches (docs/runbooks.md, "Reach by file names"). */
+  changeSections?: string[];
   /**
    * The commits and paths between the version a reviewer conversation last
    * read and the assigned head, read where the working copy lives; absent
@@ -397,6 +399,7 @@ export type ReviewBriefPartKey =
   | "outgrown"
   | "coverage"
   | "checklist"
+  | "changeSections"
   | "verdict"
   | "honor"
   | "history"
@@ -468,6 +471,8 @@ export function reviewBriefParts(
   against: string;
   from: string;
   passed: string | null;
+  /** The code passed at this very version, so the round reads only the live proof. */
+  proofRead: boolean;
 } {
   const words = intent.userWords.trim();
   const standIn = facts.builderGoal?.trim();
@@ -576,6 +581,18 @@ export function reviewBriefParts(
       ],
     },
     {
+      key: "changeSections",
+      // A proof read judges no code, so what to look for in the code is left out.
+      lines:
+        proofRead || !facts.changeSections?.length
+          ? []
+          : [
+              // i18n-exempt: served to the reviewer crewmate in its brief, stays English
+              "Also check this, for the files the change touches:",
+              ...facts.changeSections.flatMap((section) => [section, ""]),
+            ],
+    },
+    {
       key: "verdict",
       lines: [
         `Your verdict is the typed review record on ${appTool("report")}.validation with kind review, head ${facts.headSha} and revision ${validationRevision(facts.validation)}, never a line of the report text. code: clear when nothing needs a fix, findings when at least one finding blocks, blocked when you could not review. findings: one entry per finding - id, severity (error: should absolutely not get merged; warning: worth addressing but can be done in a follow up; info: nice to have), file and line, one sentence of text, and an action. Before choosing the action of a finding a person using the project would notice, list its ways forward, what the code does now among them, and weigh them under the few headings where they differ, each a whole-product quality as the card rules' tradeoff table says; the detail of this change goes in the few words for each way under it. auto-fix: a non-user-visible issue (correctness, error handling, security, performance, mechanical code quality) safely fixable without discussing the author's intent; a noticeable finding whose fix is small and wins or ties under every heading against what the code does now, the small fix's own work not counted against it; or one a project rule, the approved plan or the user's words already answer for this very case, whatever the fix's size and even against a choice the builder gave a reason for, since a builder's easier, cleaner or shorter way never reopens the plan - not one you answer by reading a general goal or plan onto a case it did not name; behavior the approved plan did not ask to change stays as it is on the default branch, so restoring it is such a fix. ask-user: a finding where every way gives something up under some heading; one whose only winning fix is medium or larger, since that work is a cost the captain weighs before it is spent; one whose fix would undo a choice the user made, even if it looks wrong; one that changes what gets built beyond this change, such as starting, adding or dropping other work; one only the captain can approve - legal words, the captain's own accounts, money, outside services or real data - asked as one yes or no; one where the approved plan cannot be built as written, would break a project rule or a standing direction, would lose saved data or weaken security, contradicts another part of itself, or rests on a fact that changed since its approval; and whenever you are in doubt. A project rule makes a finding ask-user only when its sentence, read on the page that owns it, names this very case; quote that sentence in the finding. An ask-user finding on work built from an approved plan quotes the plan's nearest sentence and says why it does not settle this case, or which fact means the plan must change. no-op: an informational note, or a noticeable finding that is minor either way, such as wording a person understands either way, at severity info. An auto-fix or no-op finding a person would notice is settled without asking: its text begins Settled without asking, then says what you found, what the fix is or that it stays a note, and why the captain was not asked - the way that wins under every heading, or the rule, plan or words that answer it, named. A settled fix the builder must make carries warning or error, since an info finding is never sent to the builder; info is only for a settled note. An ask-user finding's text may run past one sentence: it says what the code does now, lists every way forward with a rough size in your own words (what the code does now is sized as no further change), gives each way's level under each heading where the ways differ, and names the way you recommend with one reason and what it gives up, or says you recommend none; an approval names only its yes and its no. risk: level low|medium|high with one sentence why - low: well-bounded, mostly cosmetic, or straightforward with little ambiguity; medium: room to improve but safe to merge first with concerns addressed as follow-ups; high: should not be merged without explicit human approval. A clean change is code clear with no findings. An error, a warning or an ask-user finding blocks; info findings never block, so they ride a clear review: the record refuses clear code beside a finding that blocks, and code findings none of which block. The report text says in plain words what you found, and names each finding settled without asking, with why, so the builder can list it for the captain.`,
@@ -642,5 +659,5 @@ export function reviewBriefParts(
     { key: "delivery", lines: [`Delivery: ${deliveryText(delivery)}.`] },
     { key: "repair", lines: facts.repair ? repairImpactSection(facts.repair) : [] },
   ];
-  return { parts, target, against, from, passed };
+  return { parts, target, against, from, passed, proofRead };
 }

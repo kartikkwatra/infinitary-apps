@@ -17,7 +17,7 @@
 import type { SavedOwnStyle } from "@shared/ambientOwn";
 import { type AmbientStyle, ambientStyleIn, DEFAULT_AMBIENT_STYLE } from "@shared/preferences";
 import { useShellStore } from "../app/store";
-import { useCallStore } from "../call/callController";
+import { anyCallOn, useCallStore, useSharedCall } from "../call/callController";
 import { useCardSound } from "../cards/playingSound";
 import { workingCrew } from "../character/crew/crewSignal";
 import { onCharacterCue } from "../character/emoteSignal";
@@ -75,12 +75,7 @@ function chosenSound(state: ReturnType<typeof useShellStore.getState>): string {
 
 function shouldHush(): boolean {
   const sound = useCardSound.getState();
-  return (
-    useShellStore.getState().recording ||
-    sound.playing ||
-    sound.demo ||
-    useCallStore.getState().state !== "idle"
-  );
+  return useShellStore.getState().recording || sound.playing || sound.demo || anyCallOn();
 }
 
 /**
@@ -235,6 +230,10 @@ export function followAmbientMusic(): void {
   });
   useCallStore.subscribe((state, previous) => {
     if ((state.state === "idle") !== (previous.state === "idle")) follow();
+  });
+  // A call the card overlay holds hushes the window's music as one of its own does.
+  useSharedCall.subscribe((state, previous) => {
+    if ((state.call === null) !== (previous.call === null)) follow();
   });
   usePresence.subscribe((state, previous) => {
     if (state.away !== previous.away) follow();

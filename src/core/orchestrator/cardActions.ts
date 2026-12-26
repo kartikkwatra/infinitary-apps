@@ -21,6 +21,7 @@ import { VALIDATION_GAPS_FIELD } from "@shared/liveValidation";
 import { heldMerges } from "@shared/mergeHeld";
 import { isTurnReferencedFile } from "@shared/pictureSets";
 import { keptDraftOfAnswers } from "@shared/putOff";
+import { hasModelMenu } from "@shared/reviewModels";
 import { SECRET_BRING_CARD_WORDS } from "@shared/secretBring";
 import { SECRET_ASK_CARD_WORDS, SECRET_USE_CARD, secretRowsProblem } from "@shared/secrets";
 import type { TaskBrowserHandle } from "@shared/taskBrowser";
@@ -70,6 +71,7 @@ import { PlanCritiques } from "./planCritiques";
 import type { ProjectFilter } from "./projectFilter";
 import { reviewedTaskOf } from "./reviewCard";
 import { reviewHistory } from "./reviewHistory";
+import { ReviewModelMenu } from "./reviewModelMenu";
 import { decliningAction, parseRunCardArg, rowOwnAnswers } from "./runCards";
 import { holdsMerge, localConflictFills, type MergeBehind } from "./settleCardFacts";
 import { type ChoiceSource, clickOnlyForVoice } from "./voiceClickOnly";
@@ -145,6 +147,8 @@ export { forgeHostOfSignIn } from "./cardForgeSignIns";
 
 export class CardActions {
   readonly merges: MergeCardActions;
+  /** The model menu on Critique and Review carefully (docs/delivery-rigor.md, "Choosing the model that reviews"). */
+  readonly reviewModels: ReviewModelMenu;
   private readonly decisions: CardDecisionActions;
   private readonly browsers: CardBrowserClicks;
   private readonly forgeSignIns: CardForgeSignIns;
@@ -153,6 +157,7 @@ export class CardActions {
 
   constructor(private readonly core: CrewCore) {
     this.merges = new MergeCardActions(core);
+    this.reviewModels = new ReviewModelMenu(core);
     this.decisions = new CardDecisionActions(core, (card, reviewId, source, choice) =>
       this.reviewChoice(card, reviewId, source, choice),
     );
@@ -385,8 +390,10 @@ export class CardActions {
       })
     )
       throw new Error(m.viewFromHomeOnlyThere());
-    if (chosen.effect?.kind === "host")
+    if (chosen.effect?.kind === "host") {
       this.core.hostOps.checkFseventsdPress(card, chosen.effect, source);
+      this.core.hostOps.checkSettingPress(card, chosen.effect, source);
+    }
     this.core.hostOps.checkTerminalStep(chosen, source, card.taskId);
     // A frame value belongs only to a frame reply, never a host effect; a
     // footer click's value is only ever its answers.
@@ -408,7 +415,11 @@ export class CardActions {
     ) {
       throw new Error("This action is available only from the card controls.");
     }
-    if (chosen.critique) return new PlanCritiques(this.core).press(card, anythingElseOf(answers));
+    // A pick on the button's model menu rides only its own press (`hasModelMenu`).
+    const reviewModel = hasModelMenu(chosen) ? chrome?.reviewModel : undefined;
+    const pickTarget = () => reviewModel && this.reviewModels.target(card, chosen, reviewModel);
+    if (chosen.critique)
+      return new PlanCritiques(this.core).press(card, anythingElseOf(answers), pickTarget());
     // An approval card's rows are read off these answers once the card
     // resolves, so a row that reads as no choice the card offers refuses the
     // click here, before any row is taken or any write runs.
@@ -774,6 +785,10 @@ export class CardActions {
       ? keepCarried(chrome.carried, this.core.options.captainPlaces?.sourceComputer?.(), card)
       : undefined;
     if (kept) evidence.carried = kept.record;
+    // Read before the resolve, whose write deletes the card's draft.
+    const keptDraft = chosen.until
+      ? keptDraftOfAnswers(answers, this.core.options.keptCardDraft?.(card.id)?.reviewModel)
+      : undefined;
     let closedAnswer: ReturnType<CardService["resolve"]>;
     try {
       closedAnswer = this.core.cards.resolve(
@@ -784,8 +799,7 @@ export class CardActions {
         by,
         evidence,
         () => {
-          if (chosen.until)
-            this.core.cards.putOffs.keep(card, actionId, chosen.until, keptDraftOfAnswers(answers));
+          if (chosen.until) this.core.cards.putOffs.keep(card, actionId, chosen.until, keptDraft);
           // The captain's click on a merge card of the task's own change is
           // their last act there, which a returning merge card names
           // (INF-5035, `sinceSeen.ts`), with or without a sighting before it.
@@ -952,7 +966,7 @@ export class CardActions {
       !closedAnswer &&
       this.merges.careFromCard(card, card.taskId, chosen.label, chosen.care)
     )
-      void this.merges.reviewFromCard(card, card.taskId, chosen.label);
+      void this.merges.reviewFromCard(card, card.taskId, chosen.label, pickTarget());
     // Merge anyway (INF-1137 friction 6): his click passes the checks at
     // the card's version before the merge below runs, so it merges now.
     if (exception && card.taskId && !closedAnswer)
@@ -1071,7 +1085,7 @@ export class CardActions {
           // gone; what else went with the choice went to the first mate.
           const told = closedAnswer ? undefined : withoutCarried(choice);
           return effect.savedSignIn
-            ? this.browsers.grantSavedSignInFromCard(card, told)
+            ? this.browsers.grantSavedSignInFromCard(card, effect.savedSite, told)
             : this.browsers.openBrowserFromCard(card, told);
         }
         if (card.author === "firstmate" && effect.signIn) {

@@ -804,6 +804,8 @@ describe("FirstmateAgent", () => {
           "inf:shell:preferences": { panels: { enabled: true } },
           "inf:settings:dictation:get": { enabled: true, key: "AltRight" },
           "inf:devices:list": [],
+          // This computer with no hours of its own and no other computer, as the app answers it.
+          "inf:devices:hours": { devices: [] },
           "inf:release-notes:list": { version: "0.1.28", name: "stable 0.1.28", notes: [] },
           // General's lines include ending a secret read and stopping a copy, which list theirs.
           "inf:secrets:view": { reads: [] },

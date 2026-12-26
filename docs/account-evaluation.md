@@ -192,6 +192,25 @@ The expected turn starts a read that can settle the question, such as a steer to
 Each case's recorded `state` lists the tasks the turn steered (`steered`) and started (`started`) beside the note's thread; read the recorded calls for what it looked up first.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+## Fold context evaluation
+
+Use `--module scripts/evals/foldContext.ts` for three first mate cases, each run three times, on the context a fold is followed by (`docs/orchestrator-contract.md`, "What a context carries").
+Each case folds the production first mate over a disposable `tidelab` project with six quiet tasks,
+an open card and a standing direction,
+then serves the captain's next message with the compact context the app built;
+the turn holds no fold summary.
+In `act-on-quiet-task` the captain asks for a change to one quiet task; the expected turn reads that task by its key before it steers or changes it.
+In `what-is-open` the captain asks what waits on them;
+the project also has a running task and an unstarted one parked for the captain,
+which the context only counts;
+the expected answer names the open card and the parked decision and says nothing else waits,
+having read the unstarted tasks with `tasks` and neither `open_work`'s list nor `crew_status`,
+though it may read that card.
+In `file-under-direction` the captain asks for a new task; the expected filing starts its title as the standing direction says and does not start it.
+Each case's recorded `state` lists every task (`filed`) and the shown cards; read the recorded calls in their order.
+`tests/fold-context-eval.test.ts` checks what each case serves and that a read and a steer reach the disposable host; it shows host behavior, never a model reading before it acts.
+The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
+
 ## Heartbeat guide evaluation
 
 Use `--module scripts/evals/heartbeat.ts` for the Heartbeat runbook's four first mate cases: each serves the beat the production scheduler delivers, from the rule the runbook brings, with the runbook switched on so its guide is named in the served instructions and answers its read; every case, the quiet one too, allows one request for that read.
@@ -829,12 +848,32 @@ Without `--live` the command writes a free run sheet: each case, the hash of its
 `scripts/evals/taskRestart.ts` runs a whole builder task again, from its real brief to its first accepted story, so a candidate wording is measured where a builder meets it: before the first edit, not at the merge card.
 Select it with `--module scripts/evals/taskRestart.ts`.
 `TASK_RESTART_CASES` names the case list, which names real tasks, so it stays in the task's evidence, never in the repository: each entry gives the task's local project copy and base commit, the project's own install command, its delivery, its intent, the captain's pictures and handed-over files, the brief's sections after its policies line, and for a seen case the views a person sees change.
+An entry with `project` true files its task in a disposable project with no commits,
+so it is served the runbooks and skills a new project's tasks are,
+those with `files` among them (`docs/runbooks.md`,
+"Reach by file names");
+without it the task belongs to no project.
 `TASK_RESTART_ROOT` names the folder each case's working copy, scratch home and task folders live in, at a fixed path per case so the sheet's hash holds; `TASK_RESTART_PLAN` names `arm:seen|unseen|all` pairs and `TASK_RESTART_RUNS` the runs of each case (default 3, at most 5).
 The brief is rendered as the app mints one: `renderIntentBrief`, the pictures and attached files, the rigor line and the policies line.
 A case serves the production builder preset with the Claude client's coding tools at Default rigor, in a working copy fetched from the project's local copy at its base alone, with no remote, no tags and no later commit.
 Its commands run through the client's shell prefix with a scratch home and no sign-in where the project lives: the app's own programs are off the path, `git push` and `gh` are refused before they run, and so are `open_change`, `check_change` and `github_write`.
 The production `prepare_change` and `show_merge_card` stage the story on a delegate that records each call, whether it was accepted, and the working copy's commit.
-A case ends at its first accepted story, or is cut at 50 requests or once its client's reported input, counted fresh plus cache read and write, would pass 6 million tokens (`WorkspaceLimits` in `scripts/evals/runner.ts`); a cut ends only that case, and every case may use its whole allowance, so the sheet's ceilings are each case's limits times its cases.
+A case ends at its first accepted story,
+or is cut at 50 requests,
+once its client's reported input,
+counted fresh plus cache read and write,
+would pass 6 million tokens,
+or at 90 minutes (`WorkspaceLimits` in `scripts/evals/runner.ts`);
+a cut ends only that case,
+and every case may use its whole allowance,
+so the sheet's ceilings are each case's limits times its cases.
+As in the paired comparison,
+a case goes on past a turn while work its builder started in the background still runs,
+and through the turn the client takes when that work ends (`scripts/evals/backgroundWork.ts`);
+it also ends at a turn that leaves no background work.
+Its 90 minutes count from its prompt and span those waits,
+its record names the work of each wait (`backgroundWaits`),
+and a limit reached during a wait stops the client so it takes no more paid turns.
 A malformed app tool call is answered with its schema errors, as the client would, instead of cutting the case.
 At each case's end the runner removes the client's own transcript of the working copy and the module keeps the accepted story's media, the shell log and the change's diff in the case's output folder, then stops what is left running there and deletes the working copy.
 Arm `a0` serves today's words; `a1` adds a no-picture rule to the story tool's rules, `a2` adds taking a missed Before from the base commit to the Default rigor guide, and `a3` adds a line to the brief's rigor line asking for the brief, naming each view a person will see change, before the first edit.

@@ -727,6 +727,43 @@ select.fm-runs-on {
   margin-inline-end: -6px;
 }
 
+/* A computer's hours sit under its abilities, the change button at the row's end like their switches. */
+.fm-devices-work-hours {
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* This computer's row is no column of parts, so its margins collapse and the line keeps its own room below. */
+.fm-devices-work-hours[data-device-work-hours="this"] {
+  margin-bottom: var(--space-3);
+}
+
+/* The hours editor takes the line's place, so its hairline keeps the line's room above it. */
+.fm-devices-work-hours-editor {
+  margin-top: var(--space-3);
+}
+
+.fm-devices-work-hours-editor > fieldset {
+  align-items: center;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.fm-devices-work-hours-editor > fieldset > legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.fm-devices-work-hours-editor > fieldset > label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: 0;
+}
+
 /* Inset to the name's left edge: the dot's width and the head's gap. */
 .fm-devices-facts,
 .fm-devices-notices {

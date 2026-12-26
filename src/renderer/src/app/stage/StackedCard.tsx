@@ -22,11 +22,13 @@ import { wordedCardText } from "@shared/i18n/said";
 import { CARD_CHOICE_COMMANDS } from "@shared/keyboard";
 import type { FrameAnswers } from "@shared/plugins/bridge";
 import type { Theme } from "@shared/preferences";
+import { hasModelMenu } from "@shared/reviewModels";
 import { secretBringRows } from "@shared/secretBring";
 import { secretKeepFields } from "@shared/secrets";
 import { welcomeStarter, wordedTitle } from "@shared/welcome";
 import {
   type CSSProperties,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -35,7 +37,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { useCallStore } from "../../call/callController";
+import { useArmedAction } from "../../call/callController";
 import { PointAtButton } from "../../cards/AnnotationControls";
 import { AskedLine } from "../../cards/AskedLine";
 import { afterMergeParts } from "../../cards/afterMergeStrip";
@@ -67,6 +69,7 @@ import { playCardSound, stopCardSound, useCardSound } from "../../cards/playingS
 import { QuestionStepper } from "../../cards/QuestionStepper";
 import { QUESTION_EVENT } from "../../cards/questionEvent";
 import { noteAsking, sendFromQuestion } from "../../cards/questionSend";
+import { ReviewModelSplit } from "../../cards/ReviewModelSplit";
 import { revisedLine } from "../../cards/revisedLine";
 import { SecretAskFields } from "../../cards/SecretAskFields";
 import { SecretBringPicks } from "../../cards/SecretBringPicks";
@@ -94,6 +97,7 @@ import {
   sayFolderAdded,
   useFolderPickStore,
 } from "../projectFolder";
+import { homeTakesReviewModels } from "../reviewModelPicks";
 import { withoutKey } from "../stack";
 import { useShellStore } from "../store";
 import { factStripOf } from "./entryView";
@@ -235,7 +239,7 @@ export function StackedCard({
   );
   // The button a call's voice got ready here, lit while it waits for the
   // captain's yes to its read-back (docs/live-voice.md, "Buttons held for the click").
-  const armed = useCallStore((s) => (s.armed?.cardId === card.id ? s.armed.actionId : null));
+  const armed = useArmedAction(card.id);
   // A button done only on that Mac - one that opens one of its Settings
   // sections, or hands the captain a task's browser - says so on rest,
   // before the click; the click sends nothing (`actOnCard`).
@@ -516,7 +520,10 @@ export function StackedCard({
             card.awaiting === "answer";
           const actionOff = answering ? m.shellCardMateAnswering() : offWords;
           const lit = armed === action.id;
-          const choice = (
+          const words = action.confirmDiscard
+            ? m.cardMergeDiscard()
+            : wordedCardText(action.label, card.body, action.labelSaid);
+          const button = (half?: { words: ReactNode; style: CSSProperties }) => (
             <Button
               key={action.id}
               data-voice-armed={lit ? "" : undefined}
@@ -544,6 +551,7 @@ export function StackedCard({
                     }
                   : {}),
                 ...(lit ? { boxShadow: "0 0 0 2px var(--accent), var(--glow-accent)" } : {}),
+                ...half?.style,
               }}
               pending={pending?.actionId === action.id}
               disabled={Boolean(pending)}
@@ -578,12 +586,27 @@ export function StackedCard({
                 void onAction(action.id, "chrome", undefined, collect, card, input);
               }}
             >
-              {action.confirmDiscard
-                ? m.cardMergeDiscard()
-                : wordedCardText(action.label, card.body, action.labelSaid)}
+              {half?.words ?? words}
               <LinkButtonVotes cardId={card.id} actionId={action.id} />
             </Button>
           );
+          // Critique and Review carefully carry their model menu where the
+          // first mate's computer offers it (docs/delivery-rigor.md,
+          // "Choosing the model that reviews").
+          if (hasModelMenu(action) && homeTakesReviewModels(thisMac))
+            return (
+              <ReviewModelSplit
+                key={action.id}
+                cardId={card.id}
+                action={action}
+                label={words}
+                variant={footerVariant(action)}
+                busy={Boolean(pending)}
+              >
+                {button}
+              </ReviewModelSplit>
+            );
+          const choice = button();
           if (
             admin &&
             card.id.startsWith("file-events:home:") &&

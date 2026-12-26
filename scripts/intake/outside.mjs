@@ -16,5 +16,19 @@ export const loginOf = (thing) => thing.user?.login ?? thing.author ?? "";
 export const isAutomation = (thing) =>
   thing.user?.type === "Bot" || /\[bot\]$/.test(loginOf(thing)) || AUTOMATION.has(loginOf(thing));
 
+/** The account a workflow of this repository comments as. */
+export const WORKFLOW_BOT = "github-actions[bot]";
+
+/** Whether a comment's words open with the crewmate line, alone on the first line. */
+export const opensAsCrew = (body, crewmateLine) =>
+  String(body ?? "").replace(/\r\n/g, "\n").trim().split("\n", 1)[0].trim() === crewmateLine;
+
+/**
+ * Whether a comment is a reply GitHub's side of intake posted, marked or a first reply, which counts
+ * as the crew's; every other comment of the same bot, such as a check's note, does not.
+ */
+export const isBotCrewReply = (comment, crewmateLine) =>
+  loginOf(comment) === WORKFLOW_BOT && opensAsCrew(comment.body, crewmateLine);
+
 /** Whether an item's author is an outside person, from GitHub's collaborator permission for that login. */
 export const isOutside = (thing, permission) => !isAutomation(thing) && !WRITES.has(permission);

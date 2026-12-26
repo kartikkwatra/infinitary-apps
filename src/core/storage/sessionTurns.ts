@@ -1,12 +1,7 @@
 import { userTextOf } from "@shared/servedFrame";
 import type { TaskTimeSpan } from "@shared/taskTime";
-import {
-  CLIENT_INTERRUPT_NOTICE,
-  type FollowerRead,
-  type SessionStep,
-  SessionStepper,
-  timeOf,
-} from "./sessionReader";
+import { SessionPlaces } from "./sessionPlaces";
+import { CLIENT_INTERRUPT_NOTICE, type FollowerRead, timeOf } from "./sessionReader";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -29,6 +24,8 @@ export class SessionTurnFold {
   }
 
   private push(entry: JsonRecord): void {
+    // A message counts once, at its first line.
+    if (entry.joined === true) return;
     const at = timeOf(entry) ?? this.clock;
     this.clock = Math.max(this.clock, at);
     if (entry.type === "compaction") {
@@ -88,26 +85,13 @@ const PLACES_MAX = 64;
  * another where it has no such process (`CrewTurnSpans.ahead`).
  */
 export class SessionTurnsReader {
-  private readonly places = new Map<string, { stepper: SessionStepper; fold: SessionTurnFold }>();
+  private readonly places = new SessionPlaces(() => new SessionTurnFold(), PLACES_MAX);
 
   constructor(private readonly stepBytes: number) {}
 
   /** The file's next step; ask again while it answers `more`. */
   read(path: string): SessionTurnsRead {
-    const place = this.places.get(path) ?? {
-      stepper: new SessionStepper(path),
-      fold: new SessionTurnFold(),
-    };
-    this.places.delete(path);
-    this.places.set(path, place);
-    if (this.places.size > PLACES_MAX) {
-      const oldest = this.places.keys().next().value;
-      if (oldest !== undefined) this.places.delete(oldest);
-    }
-    const step: SessionStep = place.stepper.next(this.stepBytes);
-    if (step.restarted) place.fold = new SessionTurnFold();
-    place.fold.add(step.entries);
-    if (step.more) return { more: true };
-    return { more: false, file: step.file, turns: place.fold.turns() };
+    const { fold, more, file } = this.places.step(path, this.stepBytes);
+    return more ? { more } : { more, file, turns: fold.turns() };
   }
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { cardSectionAskSchema, cardSectionDeclarationSchema } from "./cardSections";
+import { fileNameMatcher, fileNamePatternSchema } from "./fileNamePatterns";
 import { RUNBOOK_WAKES } from "./pullComments";
 import { readerOfferDeclarationSchema } from "./readerOffers";
 
@@ -43,6 +44,11 @@ export const runbookMatchSchema = z.strictObject({
   sideEffect: z.array(z.boolean()).optional(),
   /** Whether the task is an unsafe data reader (`shape.unsafe_data_reader`, docs/agents-reach.md). */
   reader: z.array(z.boolean()).optional(),
+  /**
+   * Patterns of file names: the section reaches only a review, and only while
+   * the change it reads touches a match (docs/runbooks.md, "Reach by file names").
+   */
+  changes: z.array(fileNamePatternSchema).max(100).optional(),
 });
 export type RunbookFacts = {
   kind: string;
@@ -55,6 +61,14 @@ export type RunbookFacts = {
   sideEffect?: boolean;
   /** Absent reads as false, as `sideEffect` does. */
   reader?: boolean;
+  /**
+   * The names of the files the task's project tracks, which a runbook's
+   * `files` reads; absent when no runbook asks or they could not be read, and
+   * then a runbook that names `files` does not reach the task.
+   */
+  projectFiles?: readonly string[];
+  /** The files the change under review touches; absent outside a review's brief. */
+  changes?: readonly string[];
 };
 /** One crew section: a text file, served when the task's facts match its selector. */
 export const runbookSectionSchema = z.strictObject({
@@ -112,6 +126,12 @@ export const runbookManifestSchema = z.strictObject({
   skills: z.string().optional(),
   parts: z.string().optional(),
   projects: z.array(z.string()).optional(),
+  /**
+   * Patterns of file names: the crew sections and skills reach only a task
+   * whose project tracks a match, or is new (`projectHoldsFile`,
+   * docs/runbooks.md, "Reach by file names").
+   */
+  files: z.array(fileNamePatternSchema).max(100).optional(),
   replaces: z.string().optional(),
   /** Kept when reading or copying older manifests, never interpreted by the host. */
   naming: z
@@ -308,15 +328,15 @@ export function runbookMatches(
   when: z.infer<typeof runbookMatchSchema> | undefined,
   facts: RunbookFacts,
 ): boolean {
-  return (
-    !when ||
-    Object.entries(when).every(([key, values]) =>
-      (values as readonly (string | boolean)[]).includes(
-        key === "sideEffect" || key === "reader"
-          ? facts[key] === true
-          : (facts[key as keyof RunbookFacts] ?? ""),
-      ),
-    )
+  if (!when) return true;
+  const { changes, ...known } = when;
+  if (changes && !facts.changes?.some(fileNameMatcher(changes))) return false;
+  return Object.entries(known).every(([key, values]) =>
+    (values as readonly (string | boolean)[]).includes(
+      key === "sideEffect" || key === "reader"
+        ? facts[key] === true
+        : ((facts[key as keyof typeof known] as string | undefined) ?? ""),
+    ),
   );
 }
 

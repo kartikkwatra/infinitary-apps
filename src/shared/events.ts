@@ -8,6 +8,7 @@ import { emoteWords, FIRSTMATE_EMOTES } from "./emotes";
 import { saidPartSchema, saidSchema } from "./i18n/said";
 import { lastTurnEligibilitySchema } from "./lastTurn";
 import { slotSchema } from "./modelSlots";
+import { reasoningSchema } from "./reasoning";
 import {
   remoteLoginCopySchema,
   remoteLoginDoingSchema,
@@ -125,6 +126,19 @@ export const usageSchema = usageCountsSchema.extend({
    * read the split; absent when nothing said it. Claude's usage sets it.
    */
   cacheLifetime: z.enum(CACHE_LIFETIMES).optional(),
+  /**
+   * The reasoning level the request ran at, as a card's model chip reads it
+   * (`replyEffort`): the level the provider adapter sent, `off` where it
+   * switched thinking off or the model has none, `default` where the model
+   * keeps its own. Absent where the session cannot tell; Pi and Claude sessions set it.
+   */
+  effort: reasoningSchema.shape.level.optional(),
+  /**
+   * The provider the usage report names for a custom connection's model
+   * (`reportedProviderName`): the name the person stated, else its protocol's.
+   * Absent for every other provider, which the report names by its own id.
+   */
+  providerName: z.string().max(64).optional(),
   /**
    * Each model that served the turn, with its own share, when the session
    * names them (Claude does: a turn can call several). The counts above are
@@ -373,6 +387,15 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     repoId: z.string(),
   }),
   /**
+   * Your asks moved with no board push saying so (docs/task-board.md, "Your
+   * asks"): a release fact came in, or the home caught up after a burst of
+   * board moves. A board showing Your asks reads it again; no feed line.
+   */
+  z.object({
+    type: z.literal("task_asks"),
+    seq: z.number(),
+  }),
+  /**
    * Which runbooks are on may have changed: a switch, a copy, an added or
    * removed runbook, or a built-in turned back on for an offer in use
    * (docs/runbooks.md, "Panels"). A window reads the runbooks again for the
@@ -448,6 +471,8 @@ export const fmEventSchema = z.discriminatedUnion("type", [
     deviceId: z.string().optional(),
     text: z.string(),
     tone: z.enum(["info", "warn"]),
+    /** The line as a saved fact, worded in each reader's language (docs/i18n.md, "Saved facts"); `text` is its English. */
+    said: saidSchema.optional(),
     /** How far the copy of Firstmate has gone there, while it is set up or found again. */
     copy: remoteLoginCopySchema.optional(),
     /**

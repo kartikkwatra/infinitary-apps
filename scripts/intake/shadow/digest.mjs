@@ -128,14 +128,23 @@ export function checkDigest(answer, batch) {
   return { items, unread };
 }
 
+/**
+ * The digest with each item's `actAt`, the newest outside act fetch-items.mjs had read when the
+ * reader saw the item, never the reader's own word. A reply answers no act after it.
+ */
+export function dateDigest(digest, read) {
+  const acts = new Map(read.items.map((item) => [item.number, item.actAt]));
+  return { ...digest, items: digest.items.map((item) => ({ ...item, actAt: acts.get(item.number) ?? null })) };
+}
+
 function main() {
-  const { values } = parseArgs({ options: { answer: { type: "string" }, batch: { type: "string" }, out: { type: "string" } } });
-  if (!values.answer || !values.batch || !values.out) {
-    console.error("Usage: digest.mjs --answer FILE --batch 1,2 --out FILE");
+  const { values } = parseArgs({ options: { answer: { type: "string" }, read: { type: "string" }, batch: { type: "string" }, out: { type: "string" } } });
+  if (!values.answer || !values.read || !values.batch || !values.out) {
+    console.error("Usage: digest.mjs --answer FILE --read ITEMS_FILE --batch 1,2 --out FILE");
     process.exit(2);
   }
   const batch = values.batch.split(",").map(Number);
-  const digest = checkDigest(JSON.parse(readFileSync(values.answer, "utf8")), batch);
+  const digest = dateDigest(checkDigest(JSON.parse(readFileSync(values.answer, "utf8")), batch), JSON.parse(readFileSync(values.read, "utf8")));
   writeFileSync(values.out, `${JSON.stringify(digest, null, 2)}\n`);
   console.log(`Digest: ${digest.items.length} items kept, ${digest.unread.length} left for a later run.`);
   for (const entry of digest.unread) console.log(`Left out #${entry.number ?? "?"}: ${entry.reason}`);

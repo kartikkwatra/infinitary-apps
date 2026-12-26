@@ -1,10 +1,12 @@
 import { symlinkSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import type { Core } from "../../src/core";
 import type { CustodySlot } from "../../src/core/secrets/custody";
 import type { httpSecretBroker } from "../../src/core/secrets/httpBroker";
+import * as m from "../../src/shared/i18n/messages.generated";
+import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
 import { SECRETS_AREAS, SECRETS_WORDS } from "../../src/shared/secrets";
 import type { DisposableCustody, StandInKeyring } from "../helpers/disposableCustody";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -72,6 +74,13 @@ export type SecretsJourney = {
   keyring?: StandInKeyring;
 };
 export type SecretsJourneyGlobal = typeof globalThis & { secretsJourney: SecretsJourney };
+
+/** One answer of a secret's Crew use, by its words, in its opened row or in the Add secret form. */
+export function crewUse(where: Locator, rule: "ask" | "allow"): Locator {
+  return where
+    .getByRole("radiogroup", { name: m.settingsSecretsAlwaysLabel(), exact: true })
+    .getByRole("radio", { name: INTEGRATION_RULE_WORDS[rule], exact: true });
+}
 
 /**
  * INF-1109: inject disposable custody, private fixture file choices and a declared human-confirmation stand-in

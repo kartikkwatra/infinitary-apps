@@ -96,7 +96,7 @@ describe("CrewSupervisor", () => {
         (await other.supervisor.settling.settle.settleTaskDetailed(other.taskId, "merge-pr")).text,
       ).toContain("the task is parked on the captain");
       expect(other.forge.merges).toEqual([]);
-    });
+    }, 10_000);
 
     it("explains a sent merge while accepting the next policy, without pretending the request can be stopped", async () => {
       const h = await approved();

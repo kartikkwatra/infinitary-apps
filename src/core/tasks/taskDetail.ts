@@ -395,9 +395,10 @@ function closingOf(
   if (at == null) return null;
   // A close as done's facts, and whether the captain's word asked it
   // (INF-3169's plan, piece 3): the record lists them in its Delivered row.
-  const facts = deliveryFactsOf(close?.data ?? undefined).map(({ basis, text }) => ({
+  const facts = deliveryFactsOf(close?.data ?? undefined).map(({ basis, text, said }) => ({
     basis,
     text,
+    ...(said ? { said } : {}),
   }));
   const onWord = close?.data?.onWord === true;
   const done = {

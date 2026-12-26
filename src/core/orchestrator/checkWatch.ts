@@ -45,7 +45,9 @@ import { queueAfter, watchTimedOut } from "./watchQueue";
  *   Changed observations reach the crew for judgment.
  *   A refresh that finds the pull request clean at the version its kept
  *   approval waits on the host's branch rules runs that approval (#1170).
- *   Only a running new head arms another watch.
+ *   Only a running new head arms another watch; a pushed branch with no
+ *   pull request has no quiet refresh, so its own checks running at a head
+ *   already recorded arm one too (INF-18094).
  *   A task idle behind another task is not refreshed while it waits.
  *
  * While a watch stands the crewmate is waiting on the host, so the idle
@@ -478,12 +480,17 @@ export class CheckWatcher {
     // A new push whose checks are running gets the existing bounded watch.
     // On a branch-only change a reading with nothing running - no check
     // started, or each waiting for a person - arms none (INF-6241): nothing
-    // would end it but its bound.
-    if (
+    // would end it but its bound. It has no quiet refresh either, so checks of
+    // its own running at a version already on the record get a watch too, or
+    // nothing would read their end (INF-18094).
+    const arms =
       read.kind === "pending" &&
-      read.head !== head &&
-      (after.delivery?.prNumber !== undefined || runningCheck(read))
-    ) {
+      (after.delivery?.prNumber !== undefined
+        ? read.head !== head
+        : read.head !== head
+          ? runningCheck(read)
+          : ownPending(read).length > 0);
+    if (arms) {
       this.host.tasks.delivery.recordChangeEvidence(taskId, {
         ciWatch: armWatch(undefined, read.head, now),
       });
@@ -867,8 +874,18 @@ export class CheckWatcher {
  * pending, the app's own batch check aside, waits in its CI's queue.
  */
 function waitsInItsQueue(read: Extract<WatchedReading, { kind: "pending" }>): boolean {
-  const own = read.pending.filter((check) => check.manual !== true && check.name !== BATCH_CHECK);
-  return !read.noneStarted && own.length > 0 && own.every((check) => check.queued === true);
+  const own = ownPending(read);
+  return own.length > 0 && own.every((check) => check.queued === true);
+}
+
+/**
+ * The version's own checks the reading saw running or queued: neither one
+ * waiting for a person nor the app's batch check, which stays pending for as
+ * long as the version waits in line.
+ */
+function ownPending(read: Extract<WatchedReading, { kind: "pending" }>): WatchedCheck[] {
+  if (read.noneStarted) return [];
+  return read.pending.filter((check) => check.manual !== true && check.name !== BATCH_CHECK);
 }
 
 /** A check the reading saw running or queued, not one waiting for a person to start it. */

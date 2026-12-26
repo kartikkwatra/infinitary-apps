@@ -7,11 +7,14 @@
  * CrewSupervisor through the crew harness with the drafts' real writer
  * (`CardDrafts`) on the same database, beside a real Scheduler wired as the
  * app wires it, and reads the draft every window and phone reads
- * (`inf:cards:drafts`) once the card is back.
+ * (`inf:cards:drafts`) once the card is back. The model picked on a review
+ * button comes back too: "The pick stays with the card's unsent answers"
+ * (INF-17040's approved plan, part review-model-menu).
  */
 
 import type { CardNote } from "@shared/cardNotes";
 import type { Card } from "@shared/cards";
+import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 import { describe, expect, it } from "vitest";
 import {
   askedOn,
@@ -59,6 +62,13 @@ const NOTE: CardNote = {
   excerpt: "Release day",
   comment: "Not a Friday",
   line: 1,
+};
+
+const MODEL_PICK: StoredReviewModelPick = {
+  actionId: "critique",
+  pick: { model: "openai/gpt-6.2-sol" },
+  name: "GPT-6.2 Sol",
+  level: "high",
 };
 
 describe("a put-off card comes back with what the captain left on it", () => {
@@ -162,6 +172,44 @@ describe("a put-off card comes back with what the captain left on it", () => {
     await settle();
     const back = h.shown() as Card;
     expect(h.read()).toMatchObject({ lifecycle: back.lifecycleId, answers: [THURSDAY], words: "" });
+  });
+
+  it("brings back a model picked on the review button alone, put off by a reply or by a Not until click", async () => {
+    for (const way of ["reply", "click"] as const) {
+      const h = await cardUp([
+        SHIP,
+        { id: "later", label: "Not until I say", until: { kind: "word" } },
+      ]);
+      h.cardDrafts.change(h.card.id, {
+        since: 0,
+        ...(h.card.lifecycleId ? { lifecycle: h.card.lifecycleId } : {}),
+        reviewModel: MODEL_PICK,
+      });
+      if (way === "click")
+        h.supervisor.cardActions.act(h.card.id, "later", "chrome", { answers: [] });
+      else {
+        h.supervisor.cardActions.replyToCard(h.card.id, "hold this until I say");
+        await settle();
+        await h.reply.run({
+          card_id: h.card.id,
+          text: "I put it off until you say.",
+          answers_message: askedOn(h.supervisor, h.card.id),
+          puts_off: { kind: "word" },
+        });
+      }
+      await settle();
+      expect(h.shown(), way).toBeUndefined();
+      expect(h.read(), way).toBeUndefined();
+
+      expect(h.supervisor.cards.putOffs.raiseForTask(h.taskId), way).toBe(1);
+      await settle();
+      const back = h.shown() as Card;
+      expect(h.read(), way).toMatchObject({
+        lifecycle: back.lifecycleId,
+        answers: [],
+        reviewModel: MODEL_PICK,
+      });
+    }
   });
 
   it("brings back a Not until click's sent answers as the card's picks, leaving out the words that went", async () => {

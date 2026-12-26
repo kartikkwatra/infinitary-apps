@@ -43,8 +43,10 @@ describe("checkVerdicts", () => {
   it("states that main fails an undiagnosed check too, naming main's version and when it was read", () => {
     const html = checkVerdicts(reading(["unit-tests", "probe-tests"], ["unit-tests"]), now);
     expect(html).toMatch(rowPattern(CHECK_FAILS_ON_MAIN_WORDS, "unit-tests"));
-    expect(html).toContain(
-      `<p class="inf-check-outside" data-check-outside="unit-tests">${failsOnMainSentence({ sha: mainSha, at: now - 5 * 60_000 }, now)}</p>`,
+    expect(html).toMatch(
+      new RegExp(
+        `<p class="inf-check-outside" data-check-outside="unit-tests" data-inf-said="[^"]+">${failsOnMainSentence({ sha: mainSha, at: now - 5 * 60_000 }, now)}</p>`,
+      ),
     );
     expect(failsOnMainSentence({ sha: mainSha, at: now - 5 * 60_000 }, now)).toBe(
       "Main's newest run of this check failed too, at bbbbbbb, read 5m ago, so the failure is outside this change; the app watches main's run of it.",

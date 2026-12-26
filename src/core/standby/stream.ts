@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
-  constants,
   existsSync,
   type FSWatcher,
   lstatSync,
@@ -11,7 +10,7 @@ import {
   watch,
   writeFileSync,
 } from "node:fs";
-import { copyFile, open, readFile } from "node:fs/promises";
+import { open, readFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import {
   STANDBY_APPLY_ORDER,
@@ -43,11 +42,13 @@ import {
   DATABASE_SIDECARS,
   hashFile,
   listRecordInTurns,
+  MOVE_ONLY_ROOTS,
   RECORD_ROOTS,
   SKIPPED_IN_TASK,
   type WalkOptions,
 } from "../homeMove/record";
 import { hostPlatform } from "../platform";
+import { privateCopyApart } from "../storage/privateCopyApart";
 import type { LogFolding } from "../storage/sqliteThread";
 import { type CopyFile, CopySender, CopyStopped } from "./copyPacks";
 import { packPages } from "./keeper";
@@ -1348,7 +1349,7 @@ export class StandbyStream {
     mkdirSync(dirname(own), { recursive: true, mode: 0o700 });
     try {
       try {
-        await copyFile(abs, own, constants.COPYFILE_FICLONE);
+        await privateCopyApart(abs, own);
       } catch {
         sentNow.set(entry.path, null);
         return { kind: "gone", ...base };
@@ -1506,7 +1507,7 @@ export class StandbyStream {
       const pages = new Set(this.pagesPaths());
       const listed = (
         await listRecordInTurns(this.host.userData, this.host.claudeDir, this.walkOptions())
-      ).filter((entry) => !pages.has(entry.path));
+      ).filter((entry) => !pages.has(entry.path) && !MOVE_ONLY_ROOTS.includes(entry.path));
       going();
       this.recordBytes =
         listed.reduce((sum, entry) => sum + entry.size, 0) +
@@ -1578,6 +1579,9 @@ export class StandbyStream {
         stopped,
       });
       try {
+        // Every file is named before any crosses, so the copy lets go of what
+        // an attempt given up before left there before it takes more.
+        const lacking = new Set<CopyFile>();
         for (let start = 0; start < files.length; start += STANDBY_FILES_PER_ORDER) {
           const part = files.slice(start, start + STANDBY_FILES_PER_ORDER);
           const { lacks } = standbyOrders[STANDBY_LACKS_ORDER].response.parse(
@@ -1585,11 +1589,14 @@ export class StandbyStream {
               { files: part.map(({ path, size, sha256 }) => ({ path, size, sha256 })) },
             ]),
           );
-          const lacking = new Set(lacks);
-          for (const [index, file] of part.entries()) {
-            if (lacking.has(index)) await sender.send(file);
-            else counted(file);
+          for (const index of lacks) {
+            const file = part[index];
+            if (file) lacking.add(file);
           }
+        }
+        for (const file of files) {
+          if (lacking.has(file)) await sender.send(file);
+          else counted(file);
         }
         await sender.finish();
       } catch (error) {
@@ -1597,12 +1604,8 @@ export class StandbyStream {
         await sender.settle();
         throw error;
       }
-      const parts = Math.max(1, Math.ceil(files.length / STANDBY_FILES_PER_ORDER));
-      for (let part = 0; part < parts; part++) {
-        const slice = files.slice(
-          part * STANDBY_FILES_PER_ORDER,
-          (part + 1) * STANDBY_FILES_PER_ORDER,
-        );
+      const parts = fullParts(files);
+      for (const [part, slice] of parts.entries()) {
         const answer = standbyOrders[STANDBY_FULL_ORDER].response.parse(
           await this.ask(follower, STANDBY_FULL_ORDER, [
             {
@@ -1610,7 +1613,7 @@ export class StandbyStream {
               seq,
               at,
               part,
-              last: part === parts - 1,
+              last: part === parts.length - 1,
               files: slice.map(({ path, size, sha256 }) => ({ path, size, sha256 })),
             },
           ]),
@@ -1671,6 +1674,35 @@ export class StandbyStream {
     this.suspend();
     this.disposed = true;
   }
+}
+
+/**
+ * The most bytes one order of a full copy puts in place, but for a single
+ * larger file: a copy whose version is from before `StandbyKeeper` copied off
+ * its thread is held for the whole order, and the home drops a computer that
+ * misses a ping, 30 seconds apart. The slowest disk measured took 67 MB a second.
+ */
+export const FULL_PART_BYTES = 1024 * 1024 * 1024;
+
+/** A full copy's files over its `inf:standby:full` orders, in order; one empty order for no file. */
+export function fullParts<T extends { size: number }>(files: readonly T[]): T[][] {
+  const parts: T[][] = [];
+  let part: T[] = [];
+  let bytes = 0;
+  for (const file of files) {
+    if (
+      part.length >= STANDBY_FILES_PER_ORDER ||
+      (part.length > 0 && bytes + file.size > FULL_PART_BYTES)
+    ) {
+      parts.push(part);
+      part = [];
+      bytes = 0;
+    }
+    part.push(file);
+    bytes += file.size;
+  }
+  parts.push(part);
+  return parts;
 }
 
 /**

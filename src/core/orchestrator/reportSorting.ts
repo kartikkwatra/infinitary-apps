@@ -21,6 +21,11 @@ export type TurnActs = {
   /** The relay this turn already woke the first mate for (`TaskRuntime.relayWoken`). */
   relayed?: RelayWoken;
   /**
+   * The review verdict the crewmate knew when it wrote the report (`Reviews.verdictHeard`). A
+   * relay sent mid-turn names none: its report call just kept it (`TaskRuntime.explicitHeard`).
+   */
+  heard?: number | undefined;
+  /**
    * The report is the turn's closing text: the crewmate made no report
    * call this turn (INF-4667's finding 2).
    */
@@ -102,12 +107,12 @@ export class ReportSorting {
     const open = builder !== undefined && this.core.openReviewOf(builder.id) !== undefined;
     const hands = open && !runs;
     if (builder && open && !hands) {
-      const held = this.core.reviews.answerReturn(builder, false);
+      const held = this.core.reviews.answerReturn(builder, false, turn.heard);
       if (held === "held" || held === "backlog") returned = held;
     }
     if (builder && hands) {
       try {
-        returned = await this.core.reviews.returnToReview(builder, report);
+        returned = await this.core.reviews.returnToReview(builder, report, turn.heard);
         if (
           returned === "returned" &&
           !declared?.needsFirstmate &&
@@ -243,6 +248,7 @@ export class ReportSorting {
           ? (this.core.reviews.answerReturn(
               record,
               this.answers(task.id, declared, closingText === true),
+              task.explicitHeard,
             ) ?? "none")
           : "none"),
     };

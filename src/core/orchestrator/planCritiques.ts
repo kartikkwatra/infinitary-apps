@@ -11,6 +11,7 @@ import {
   saidPart,
   wordedLine,
 } from "@shared/i18n/said";
+import { SWITCH_MISS_MESSAGES, type SwitchMiss } from "@shared/modelSwitch";
 import {
   isPlanCritique,
   PLAN_CRITIQUE_ACTION,
@@ -27,6 +28,7 @@ import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { CrewCore } from "./crewCore";
 import { SUPERVISOR_STEER, type TaskRuntime } from "./crewRuntime";
+import type { PickTarget } from "./reviewModelMenu";
 import { deliverableOf } from "./workShape";
 
 type Tasks = Pick<TaskService, "get" | "delivery" | "graph">;
@@ -159,6 +161,11 @@ export function critiqueLine(run: PlanCritiqueRun | undefined, version: string):
     switch (run.notRun) {
       case "no-model":
         return said("cardPlanCritiqueNoModel");
+      case "picked":
+        return said("cardPlanCritiquePickedMiss", {
+          model: run.model ?? "",
+          reason: { m: SWITCH_MISS_MESSAGES[run.miss ?? "unserved"] },
+        });
       case "stopped":
         return said("cardPlanCritiqueStopped");
       case "blocked":
@@ -349,7 +356,12 @@ export class PlanCritiques {
    * back at once. Its choices stay the captain's either way, and the press
    * resolves nothing: its click answers with no choice.
    */
-  press(card: Card, words: string | undefined): Record<string, never> {
+  press(
+    card: Card,
+    words: string | undefined,
+    /** Where the model picked on the button's menu leads; absent for Auto, the app's choice as before. */
+    picked?: Promise<PickTarget>,
+  ): Record<string, never> {
     const planner = this.plannerOf(card);
     const shown = planCritiqueOf(planner)?.shown;
     if (!planner || !shown) return {};
@@ -385,14 +397,28 @@ export class PlanCritiques {
       if (run?.state === "running" && !run.reviewId && run.version === shown.version)
         this.notRun(planner.id, shown, "failed", why, trimmed);
     };
-    void this.core.intake
-      .commissionCritique(planner.id, {
+    // A picked model that cannot take the critique now starts none, and the line says why.
+    const start = async (target: PickTarget | undefined) => {
+      if (target && "miss" in target) {
+        const why = saidPart(SWITCH_MISS_MESSAGES[target.miss]);
+        this.notRun(planner.id, shown, "picked", why, trimmed, {
+          model: target.name,
+          miss: target.miss,
+        });
+        return;
+      }
+      await this.core.intake.commissionCritique(planner.id, {
         started: "critique",
         ...(trimmed ? { words: trimmed } : {}),
-      })
-      .then(
-        () => unstarted(saidPart("recordNoteReviewPlanCritiqueDidNotStart")),
-        (caught: unknown) => unstarted(caught instanceof Error ? caught.message : String(caught)),
+        ...(target && "named" in target ? { named: target.named } : {}),
+        ...(target && "level" in target ? { level: target.level } : {}),
+      });
+      unstarted(saidPart("recordNoteReviewPlanCritiqueDidNotStart"));
+    };
+    void Promise.resolve(picked)
+      .then(start)
+      .catch((caught: unknown) =>
+        unstarted(caught instanceof Error ? caught.message : String(caught)),
       );
     return {};
   }
@@ -403,6 +429,7 @@ export class PlanCritiques {
     notRun: NonNullable<PlanCritiqueRun["notRun"]>,
     why: string | SaidPart,
     words?: string,
+    picked?: { model: string; miss: SwitchMiss },
   ): void {
     const planner = this.tasks.get(plannerId);
     if (!planner || TaskService.isClosed(planner)) return;
@@ -415,6 +442,7 @@ export class PlanCritiques {
       notRun,
       // The English why the record keeps; the card's line words it from notRun.
       why: typeof why === "string" ? why : englishOf(why),
+      ...(picked ?? {}),
       ...(words ? { words } : {}),
       at: this.core.now(),
     });

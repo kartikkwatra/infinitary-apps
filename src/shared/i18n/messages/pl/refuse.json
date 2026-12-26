@@ -44,6 +44,7 @@
   "refuseShowABrowserPageYouControlFirst": "Najpierw pokaż stronę przeglądarki, nad którą masz kontrolę",
   "refuseShowABrowserWithControlAvailableFirst": "Najpierw pokaż przeglądarkę, nad którą można przejąć kontrolę",
   "refuseShowACardBesideABrowserPageFirst": "Najpierw pokaż kartę obok strony przeglądarki",
+  "refuseShowACardWithAModelMenu": "Najpierw pokaż Krytykę na karcie planu lub Przejrzyj starannie na karcie scalenia",
   "refuseShowAStartedTaskThatCanMove": "Najpierw pokaż uruchomione zadanie, które można przenieść na inny komputer",
   "refuseShowAStartedTaskThatCanSwitchModel": "Najpierw pokaż zakładkę „Informacje” uruchomionego zadania, które może zmienić model",
   "refuseShowAStartedTasksRecordFirst": "Najpierw pokaż dziennik uruchomionego zadania",

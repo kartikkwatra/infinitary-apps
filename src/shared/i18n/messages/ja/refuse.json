@@ -41,6 +41,7 @@
   "refuseShowABrowserPageYouControlFirst": "先に操作中のブラウザのページを表示してください",
   "refuseShowABrowserWithControlAvailableFirst": "先に操作できるブラウザを表示してください",
   "refuseShowACardBesideABrowserPageFirst": "先にブラウザのページの横にカードを表示してください",
+  "refuseShowACardWithAModelMenu": "先に計画カードの批評か、マージカードの慎重にレビューを表示してください",
   "refuseShowAStartedTaskThatCanMove": "先に、別のコンピューターへ移せる開始済みのタスクを表示してください",
   "refuseShowAStartedTaskThatCanSwitchModel": "先に、モデルを切り替えられる開始済みタスクの情報を表示してください",
   "refuseShowAStartedTasksRecordFirst": "先に開始済みのタスクの記録を表示してください",

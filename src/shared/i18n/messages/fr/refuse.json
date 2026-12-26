@@ -43,6 +43,7 @@
   "refuseShowABrowserPageYouControlFirst": "Affichez d’abord une page de navigateur dont vous avez le contrôle",
   "refuseShowABrowserWithControlAvailableFirst": "Affichez d’abord un navigateur dont le contrôle est disponible",
   "refuseShowACardBesideABrowserPageFirst": "Affichez d’abord une carte à côté d’une page de navigateur",
+  "refuseShowACardWithAModelMenu": "Affichez d’abord Critiquer sur une carte de plan ou Relire attentivement sur une carte de fusion",
   "refuseShowAStartedTaskThatCanMove": "Affichez d’abord une tâche démarrée qui peut passer sur un autre ordinateur",
   "refuseShowAStartedTaskThatCanSwitchModel": "Affichez d’abord l’onglet Infos d’une tâche démarrée qui peut changer de modèle",
   "refuseShowAStartedTasksRecordFirst": "Affichez d’abord la fiche d’une tâche démarrée",

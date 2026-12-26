@@ -43,6 +43,7 @@
   "refuseShowABrowserPageYouControlFirst": "Mostre primeiro uma página do navegador que você controla",
   "refuseShowABrowserWithControlAvailableFirst": "Mostre primeiro um navegador com controle disponível",
   "refuseShowACardBesideABrowserPageFirst": "Mostre primeiro um cartão ao lado de uma página do navegador",
+  "refuseShowACardWithAModelMenu": "Mostre primeiro Criticar em um cartão de plano ou Revisar com cuidado em um cartão de merge",
   "refuseShowAStartedTaskThatCanMove": "Mostre primeiro uma tarefa iniciada que possa ir para outro computador",
   "refuseShowAStartedTaskThatCanSwitchModel": "Mostre primeiro a Info de uma tarefa iniciada que possa trocar de modelo",
   "refuseShowAStartedTasksRecordFirst": "Mostre primeiro o registro de uma tarefa iniciada",

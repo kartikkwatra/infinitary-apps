@@ -7,9 +7,11 @@ import { readInstalled } from "../../src/core/helper/background";
 import { helperWords } from "../../src/core/helper/words";
 import { WorkingCopies } from "../../src/core/helper/workingCopies";
 import { HERE } from "../../src/shared/deviceNames";
+import { pauseMark } from "../helpers/pauseMark";
 import { processTable } from "../helpers/processTable";
 import { builtAppDir } from "./launch";
 import { endRunWork, home, ME, RUN_START_TIMEOUT_MS, THIS_MAC, user, work } from "./runWork";
+import { MAC_ONLY_TAG } from "./tags";
 import { seedRetainedAccountDirectory } from "./workFixtures";
 
 /**
@@ -113,6 +115,27 @@ test("the app joins a home from Terminal with a typed yes, runs its work with no
     expect(existsSync(me.background.file)).toBe(false);
     expect(me.managerAsked().slice(-me.background.removed.length)).toEqual(me.background.removed);
   });
+});
+
+// INF-17278's approved plan: "the server on a computer that runs work" withdraws its permission to
+// be paused too, as the home's run does (run-command.spec.ts). Its notes go to its work.log.
+test("on a Mac, macOS may not pause the app running work when memory runs out, and its log says so", {
+  tag: MAC_ONLY_TAG,
+}, async () => {
+  test.skip(process.platform !== "darwin", "only macOS pauses a program that allows it");
+  const at = await home(ME.uid + 1);
+  const me = user();
+  expect(await work(["join", await at.link()], me.env, "yes\n").exited).toBe(0);
+  const running = work(["run"], me.env);
+  await expect
+    .poll(running.lines, { timeout: RUN_START_TIMEOUT_MS })
+    .toContain(helperWords.inReach(THIS_MAC, "MacBook Pro")[0]);
+  await expect.poll(() => pauseMark(running.child.pid ?? 0)).toBe(0);
+  await expect
+    .poll(() => readFileSync(join(me.dataDir, "work.log"), "utf8"))
+    .toContain(
+      "[pause] macOS may not pause this server when memory runs out (mark 0x400 before, 0x0 after)",
+    );
 });
 
 test("the home's address changes: a new command finds it as the same computer, and after the home removed it joins it anew", async () => {

@@ -21,7 +21,7 @@ import type { LaunchedApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { holdCpuBusy, homeReading, replayedCpu } from "./placementCpu";
 import { replayedMemory, replayMemoryWithRoom } from "./placementMemory";
-import { projectSettings } from "./projects";
+import { openAddProject, projectSettings } from "./projects";
 import { shownCard } from "./stack";
 
 /**
@@ -142,7 +142,7 @@ async function repoNamed(page: Page, name: string) {
 
 /** Adds `fullName` from `login`'s list in Add project, and returns the added project. */
 async function addFromAccount(page: Page, login: string, fullName: string, hidden: string) {
-  const add = page.locator("[data-add-project]");
+  const add = await openAddProject(page);
   await add.getByRole("button", { name: "GitHub repo", exact: true }).click();
   // The host holds two accounts, so Add project asks which account's list to show.
   const account = add.locator("[data-add-project-account] select");
@@ -274,6 +274,7 @@ test("two GitHub accounts: each project's requests carry its own account, and a 
     const add = page.locator("[data-add-project]");
     const paste = async (fullName: string) => {
       await page.locator("[data-project-back]").click();
+      await openAddProject(page);
       await add.getByRole("button", { name: "GitHub repo", exact: true }).click();
       const link = add.getByPlaceholder("https://github.com/owner/project");
       await link.fill(`https://github.com/${fullName}`);

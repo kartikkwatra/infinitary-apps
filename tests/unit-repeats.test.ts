@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { PROBE_FILES } from "../scripts/affected-probes.ts";
@@ -6,8 +6,8 @@ import {
   cgroupMemoryLimitBytes,
   HEAVY_RUN_NEEDS,
   oneRunMostMib,
-  unitRepeatsNeeds,
   VITEST_RUN_MAX_PROCESSORS,
+  vitestRunNeeds,
 } from "../scripts/heavy-run-place.ts";
 import { MAC_UNIT_FILES } from "../scripts/mac-unit-tests.ts";
 import { unitFiles } from "../scripts/unit-files.ts";
@@ -42,6 +42,7 @@ import {
 } from "../scripts/unit-repeats.ts";
 import { crewCeiling } from "../src/core/crewGroups";
 import { emptyCapacity } from "../src/core/placed/resourceCapacity";
+import { scratchDir } from "./helpers/scratchDirs";
 
 /** The three local rounds, which INF-17739's ruling leaves to the edited files
  * hosted Linux cannot prove. */
@@ -203,36 +204,53 @@ describe("the local rounds' place in the load line", () => {
 
   it("asks for the widest round: the direct readers' or the edited files'", () => {
     const readers = { repeat: files(3, "edited"), once: files(40, "readers"), onMac: [] };
-    expect(localRunNeeds(readers)).toEqual(unitRepeatsNeeds(40));
+    expect(localRunNeeds(readers)).toEqual(vitestRunNeeds(40));
     const edited = { repeat: files(12, "edited"), once: files(5, "readers"), onMac: [] };
-    expect(localRunNeeds(edited)).toEqual(unitRepeatsNeeds(12));
-    expect(localRunNeeds(readers, 1)).toEqual(unitRepeatsNeeds(40, 1));
+    expect(localRunNeeds(edited)).toEqual(vitestRunNeeds(12));
+    expect(localRunNeeds(readers, 1)).toEqual(vitestRunNeeds(40, 1));
   });
 
-  // Peaks on the Mac mini beside the widest round's files and workers: whole runs as the line's end line named them
-  // (INF-15404's own runs, INF-11910's five proof runs and INF-15350's run of 323 direct readers), and one round of one
-  // file that a sampler read the same way. The same 30 files measured 9,802 and 14,300 MiB on two runs, so the band
-  // is as wide as runs of one selection spread.
+  // INF-17598: a run of INF-17716's on the Mac mini on Dec 24 held two files that start the whole core among its 7
+  // edited ones and measured 10,762 MiB; core.boot.test.ts alone measured 6,298.
+  it("asks for the whole cores a round runs, whichever round is wider", () => {
+    const pair = [
+      "src/core/core.lineWait.test.ts",
+      "src/core/core.loadSchedulerOff.integration.test.ts",
+    ];
+    const boot = ["src/core/core.boot.test.ts"];
+    for (const { repeat, once, peakMib } of [
+      { repeat: [...pair, ...files(5, "edited")], once: [], peakMib: 10762 },
+      { repeat: [...pair, ...files(5, "edited")], once: files(8, "readers"), peakMib: 10762 },
+      { repeat: files(8, "edited"), once: [...pair, ...files(5, "readers")], peakMib: 10762 },
+      { repeat: boot, once: files(2, "readers"), peakMib: 6298 },
+    ]) {
+      const { workers, needs } = localRunNeeds({ repeat, once, onMac: [] }, 2);
+      expect({ workers, processors: needs.processors }).toEqual({ workers: 2, processors: 2 });
+      expect(needs.memoryMib).toBeGreaterThanOrEqual(peakMib);
+      expect(needs.memoryMib).toBeLessThanOrEqual(peakMib * 1.5);
+    }
+  });
+
+  // Peaks on the Mac mini since each start runs the test config once, beside the widest round's files and workers, none
+  // of which starts a whole core: whole runs as the line's end line named them on Dec 24, and INF-17803's rounds of files
+  // drawn at random, two of 32, one of 128 and one of 320 quick ones, that a sampler read the same way.
   const measured = [
-    { files: 1, workers: 1, peakMib: 4323 },
-    { files: 1, workers: 1, peakMib: 5010 },
-    { files: 1, workers: 1, peakMib: 5079 },
-    { files: 1, workers: 1, peakMib: 7274 },
-    { files: 7, workers: 2, peakMib: 7723 },
-    { files: 8, workers: 2, peakMib: 8975 },
-    { files: 8, workers: 2, peakMib: 9513 },
-    { files: 19, workers: 2, peakMib: 10012 },
-    { files: 30, workers: 2, peakMib: 9802 },
-    { files: 30, workers: 2, peakMib: 14300 },
-    { files: 64, workers: 2, peakMib: 12593 },
-    { files: 323, workers: 2, peakMib: 12898 },
-    { files: 323, workers: 2, peakMib: 15462 },
+    { files: 3, workers: 2, peakMib: 4750 },
+    { files: 9, workers: 1, peakMib: 4009 },
+    { files: 12, workers: 2, peakMib: 5905 },
+    { files: 26, workers: 1, peakMib: 4220 },
+    { files: 31, workers: 1, peakMib: 4627 },
+    { files: 32, workers: 2, peakMib: 5612 },
+    { files: 32, workers: 2, peakMib: 5869 },
+    { files: 33, workers: 1, peakMib: 6150 },
+    { files: 128, workers: 2, peakMib: 6895 },
+    { files: 320, workers: 2, peakMib: 6141 },
   ];
 
   it.each(measured)(
     "declares close to the $peakMib MiB a run whose widest round held $files files on $workers workers measured",
     ({ files, workers, peakMib }) => {
-      const { needs } = unitRepeatsNeeds(files, workers);
+      const { needs } = vitestRunNeeds(files, workers);
       expect(needs.processors).toBe(workers);
       expect(needs.memoryMib).toBeGreaterThanOrEqual(peakMib * 0.7);
       expect(needs.memoryMib).toBeLessThanOrEqual(peakMib * 1.5);
@@ -245,18 +263,18 @@ describe("the local rounds' place in the load line", () => {
     for (const workers of [1, 2, 8]) {
       let last = 0;
       for (let count = 1; count <= 2000; count++) {
-        const { needs } = unitRepeatsNeeds(count, workers);
+        const { needs } = vitestRunNeeds(count, workers);
         expect(needs.memoryMib).toBeGreaterThanOrEqual(last);
         expect(needs.processors).toBeLessThanOrEqual(most.processors);
         expect(needs.memoryMib).toBeLessThanOrEqual(most.memoryMib);
         last = needs.memoryMib;
       }
     }
-    expect(unitRepeatsNeeds(2000).needs).toEqual(most);
+    expect(vitestRunNeeds(2000, undefined, undefined, 2).needs).toEqual(most);
   });
 
   // INF-16199: the line refuses at once a run that declares more memory than its computer can ever give one run, so
-  // the widest round's 15 GiB could never start on a 16 GiB computer.
+  // the widest round's 8 GiB could never start on an 8 GiB computer.
   describe("on a computer whose line gives one run less than the widest round asks", () => {
     const GIB = 1024 ** 3;
     const MIB = 1024 ** 2;
@@ -282,8 +300,8 @@ describe("the local rounds' place in the load line", () => {
     const lineMostBytes = (totalBytes: number, ceilingBytes?: number) =>
       Math.min(emptyCapacity(8, totalBytes).memoryBytes, ceilingBytes ?? Number.POSITIVE_INFINITY);
 
-    it("asks no more than a 16 GiB Mac or Linux computer's line gives one run, as much of it as fits", () => {
-      const total = 16 * GIB;
+    it("asks no more than an 8 GiB Mac or Linux computer's line gives one run, as much of it as fits", () => {
+      const total = 8 * GIB;
       // An app that peaked at 3 GiB raises the crew's reserve past a fifth of memory.
       const ceiling = crewCeiling(total, 3 * GIB).ceilingBytes;
       for (const [read, most] of [
@@ -301,9 +319,12 @@ describe("the local rounds' place in the load line", () => {
       }
     });
 
-    // Formal verification, bounded check: every file count up to 2000 on one and two workers, on computers of 8 to
-    // 64 GiB, each with no crew ceiling, the crew's ceiling for a small app and for an app at its largest share.
+    // Formal verification, bounded check: every file count up to 2000 on one and two workers, none, one or two of the
+    // files starting the whole core, on computers of 8 to 64 GiB, each with no crew ceiling, the crew's ceiling for a
+    // small app and for an app at its largest share.
     it("never asks past what the line gives one run, and asks a round's whole measure wherever it fits", () => {
+      const widest = HEAVY_RUN_NEEDS["unit-repeats"].memoryMib;
+      const wrong: string[] = [];
       for (const gib of [8, 12, 16, 18, 20, 24, 32, 64]) {
         const total = gib * GIB;
         for (const ceiling of [
@@ -318,17 +339,29 @@ describe("the local rounds' place in the load line", () => {
           const most = lineMostBytes(total, ceiling);
           // The line's words name whole 256 MiB steps.
           const stepsBelow = Math.floor(most / MIB / 256) * 256;
-          for (const workers of [1, 2]) {
-            for (let count = 1; count <= 2000; count++) {
-              const whole = unitRepeatsNeeds(count, workers).needs.memoryMib;
-              const { needs } = unitRepeatsNeeds(count, workers, mostMib);
-              const at = `${count} files on ${workers} workers, ${gib} GiB, ceiling ${ceiling}`;
-              expect(needs.memoryMib * MIB, at).toBeLessThanOrEqual(most);
-              expect(needs.memoryMib, at).toBe(whole * MIB <= most ? whole : stepsBelow);
+          for (const cores of [0, 1, 2]) {
+            for (const workers of [1, 2]) {
+              for (let count = 1; count <= 2000; count++) {
+                const fewer = Math.max(0, cores - 1);
+                const less = vitestRunNeeds(count, workers, undefined, fewer).needs.memoryMib;
+                const whole = vitestRunNeeds(count, workers, undefined, cores).needs.memoryMib;
+                const { needs } = vitestRunNeeds(count, workers, mostMib, cores);
+                const asks = needs.memoryMib;
+                if (
+                  whole < less ||
+                  whole > widest ||
+                  asks * MIB > most ||
+                  asks !== (whole * MIB <= most ? whole : stepsBelow)
+                )
+                  wrong.push(
+                    `${count} files on ${workers} workers holding ${cores} whole cores, ${gib} GiB, ceiling ${ceiling}: asks ${asks} MiB of ${whole}`,
+                  );
+              }
             }
           }
         }
       }
+      expect(wrong).toEqual([]);
     });
   });
 });
@@ -464,6 +497,23 @@ describe("the pull request's direct-reader round", () => {
     expect(owed.run).toContain(["tests", "release-notes.test.ts"].join("/"));
     for (const file of owed.run) expect(PROBE_FILES).toContain(file);
     expect(whole.run.length).toBeGreaterThan(owed.run.length);
+  });
+
+  // The captain's pick "Keep one run on a Mac": read from another folder, a change's list left out
+  // tests/cask-consumers.test.ts, which reaches the edited file through a module's aliased import.
+  it("finds a Mac reader behind an import alias in a checkout other than the folder it started in", () => {
+    const words = ["src", "shared", "updateWords.ts"].join("/");
+    const macReader = ["tests", "cask-consumers.test.ts"].join("/");
+    const checkout = realpathSync(scratchDir("infinitary-other-checkout-"));
+    for (const file of [
+      "tsconfig.node.json",
+      "tsconfig.web.json",
+      words,
+      ["src", "core", "update", "updateChecker.ts"].join("/"),
+      macReader,
+    ])
+      cpSync(resolve(import.meta.dirname, "..", file), join(checkout, file));
+    expect(selectLocalUnits([words], checkout).once).toEqual([macReader]);
   });
 
   // INF-2999: two changes on main edited src/shared/cards.ts and no renderer

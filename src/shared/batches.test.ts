@@ -726,6 +726,8 @@ describe("the controls the Batches panel offers", () => {
     expect(controlsOf(repo({ line: [waiting] }))).toEqual(["start-now", "pause"]);
     expect(controlsOf(repo({ line: [waiting], paused: 5_000 }))).toEqual(["start-now", "resume"]);
     expect(controlsOf(repo({ paused: 5_000 }))).toEqual(["resume"]);
+    // A start already under way is not offered again.
+    expect(controlsOf(repo({ line: [waiting], starting: 6_000 }))).toEqual(["pause"]);
   });
 
   it("offers Stop on a batch whose checks run, and Try again, never Stop, on a held one", () => {

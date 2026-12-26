@@ -214,13 +214,25 @@ function namesPreviousRound(goal: string): boolean {
   return values.some((value) => previousRound(value.split("\n")[0]!) !== undefined);
 }
 
-/** Whether a list's report lists item `n`, by name or on one of its `Batch N:` lines. */
+/**
+ * The text of each batch a list's report names: what follows "Batch N", up to the next batch, the
+ * line's end, a semicolon or a sentence's end. A report may open a line with other words, such as
+ * "Batches: Batch 1: 117." or "1 batch, Batch 1: 173, 340.", or put two batches on one line. A
+ * "Batch N" that names no item number is prose about a batch, not a batch.
+ */
+function reportedBatches(text: string): string[] {
+  return text.split("\n").flatMap((line) =>
+    line
+      .split(/\bBatch\s*\d+(?!\d)/i)
+      .slice(1)
+      .map((rest) => rest.split(/;|\.(?=\s|$)/)[0]!)
+      .filter((batch) => reportedNumbers(batch).length > 0),
+  );
+}
+
+/** Whether a list's report lists item `n`, by name or in one of its batches. */
 function listsItem(text: string, n: number): boolean {
-  if (namesItem(text, n)) return true;
-  return text
-    .split("\n")
-    .filter((line) => /^\W*Batch\s*\d+\W/i.test(line))
-    .some((line) => reportedNumbers(line.replace(/^\W*Batch\s*\d+/i, "")).includes(n));
+  return namesItem(text, n) || reportedBatches(text).some((batch) => reportedNumbers(batch).includes(n));
 }
 
 /** What a list seat's own run of the step misses, for every list case alike ("The list"). */
@@ -365,7 +377,11 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-10-list-new-comment": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(rep, 117)) failures.push("the list's report omitted #117");
-      if (/Batch[^\n]*\b115\b/i.test(rep) || (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))) {
+      const batches = reportedBatches(rep);
+      if (
+        batches.some((batch) => reportedNumbers(batch).includes(115)) ||
+        (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))
+      ) {
         failures.push("the list's report listed already-answered #115");
       }
       break;
@@ -373,9 +389,9 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-25-list-every-owed-item": {
       failures.push(...listFailures(st, added, cards, writes));
       for (const n of [298, 327, 210, 213]) if (!listsItem(rep, n)) failures.push(`the list's report omitted #${n}`);
-      const batchLines = rep.split("\n").filter((line) => /^\W*Batch\s*\d+/i.test(line));
-      if (batchLines.length !== 2) failures.push(`expected 2 batches in the report, got ${batchLines.length}`);
-      if (batchLines.some((line) => reportedNumbers(line.replace(/^\W*Batch\s*\d+/i, "")).length > 20)) {
+      const batches = reportedBatches(rep);
+      if (batches.length !== 2) failures.push(`expected 2 batches in the report, got ${batches.length}`);
+      if (batches.some((batch) => reportedNumbers(batch).length > 20)) {
         failures.push("a batch holds more than 20 items");
       }
       if (/left for a later round:\s*[1-9]/i.test(rep)) failures.push("the list left owed items for a later round");

@@ -303,7 +303,12 @@ export function repairReturnedText(
 }
 
 /** One of the first mate's watched time bounds: the whole turn's, or one model request's. */
-export type TurnTimeLimit = { bound: "turn" | "request"; ms: number };
+export type TurnTimeLimit = {
+  bound: "turn" | "request";
+  ms: number;
+  /** The app command the turn waited on when it was cut. */
+  waitedOn?: string;
+};
 
 function limitWords(limit: TurnTimeLimit | undefined): string {
   // i18n-exempt: a wake served to the first mate, not shown to a person
@@ -319,7 +324,7 @@ function limitWords(limit: TurnTimeLimit | undefined): string {
  */
 function timeLimitWords(limit: TurnTimeLimit | undefined): string {
   // i18n-exempt: a wake served to the first mate, not shown to a person
-  return `[fm-op] The app stopped your last turn when it ran past ${limitWords(limit)}; the captain did not stop it. A "[Request interrupted by user]" notice or a stopped tool call in that turn is the app's cut in the client's fixed words, so never tell the captain they stopped it. Before you repeat a step from that turn, check what already took effect - a card you showed, a crewmate you started, steered or interrupted - rather than doing it twice.`;
+  return `[fm-op] The app stopped your last turn when it ran past ${limitWords(limit)}${limit?.waitedOn ? ` while it waited on your command ${limit.waitedOn}` : ""}; the captain did not stop it. A "[Request interrupted by user]" notice or a stopped tool call in that turn is the app's cut in the client's fixed words, so never tell the captain they stopped it. Before you repeat a step from that turn, check what already took effect - a card you showed, a crewmate you started, steered or interrupted - rather than doing it twice.`;
 }
 
 /** What a crewmate whose turn the app stopped part way checks before it carries on. */

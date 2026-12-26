@@ -36,6 +36,8 @@ With none added there, both refuse it with the words a changed project folder ge
 An `adopt` path reads from the home folder unless it is absolute, and `~` is the home folder, so "projects/meter" means the folder the captain would say.
 A proposal for a folder that is not there is refused before anything is checked or carded.
 The refusal names the folders `locateProject` finds for the path's last part (`src/core/workspace/projectLocator.ts`), each already a project with its id, and tells the first mate to ask on one decision card offering each folder the captain may have meant and a Choose folder action.
+A folder whose read macOS holds for a person's answer is named in the refusal instead of a candidate.
+A proposed folder whose own check macOS holds is refused naming it (`docs/macos-privacy.md`, "A folder the first mate asks about").
 A Choose folder action is an open effect with target `projects` and `folder: true` (`openEffectSchema`, `src/shared/cards.ts`).
 In a window on the first mate's own computer its click opens the system's folder picker and adds the folder picked as Settings -> Projects does (`pickProjectFolder`, `src/renderer/src/app/projectFolder.ts`), and only then sends the click, so the first mate hears it once the project is on the list.
 Cancel keeps the card up and sends nothing, and a refusal shows on the card.
@@ -77,11 +79,16 @@ A project may hold several repositories, and each task works in one of them (`do
 A repository joins a project when it is added, or later by a move ("Moving a repository to another project" below): setup's `project` names the project by its task key, and the repository's tasks take that key.
 `project` and `key` are never both given, and Scratch, the personal workspace and an unknown key are refused in words before anything is cloned, created or linked (`RepoRegistry.joining`).
 The first mate passes `project` to `project-setup`; the setup card then asks "Add {repository} to {project}?", shows a Project fact instead of Task key, and its button reads Add repository.
-Settings' Add a repository button adds to a project at once: it follows the last repository tab on every project's page, a project of one or several, and its form opens inside the page's Repositories panel.
+Settings' Add a repository button adds to a project at once:
+it ends the heading's line of a project of one and follows the last tab of a project of several,
+and its form opens in the page's one panel.
 A repository already added moves to another project with `project-move`, below.
 Delivery, autonomy, rigor, scope and Runs on stay with each repository, and the project's directions reach every repository in it.
 A repository's own `.infinitary/settings.json` may set its scope, standing rigor and Require pull request checks, over the app's saved values and for that repository alone (`docs/project-files.md`, "Settings").
-A project of several has a name of its own, which the Name field in its page's Project box and the first mate's `project-name` action change through `inf:projects:rename` (`RepoRegistry.renameProject`), with one feed line and operation; a project of one is named with its repository and renamed with it.
+A project of several has a name of its own,
+which the Name field in its page's Whole project tab and the first mate's `project-name` action change through `inf:projects:rename` (`RepoRegistry.renameProject`),
+with one feed line and operation;
+a project of one is named with its repository and renamed with it.
 A project that shrinks back to one repository takes that repository's name again, in the same transaction that removes the other (`RepoRegistry.unregister`).
 
 ## Moving a repository to another project
@@ -119,7 +126,12 @@ The setup card names the folder and says it is linked where it is, with no fresh
 ## Choosing a task key
 
 A project's key prefixes every task key it mints, such as `INF` in `INF-12`, and it is chosen once, when the project is added (FI3-1787, step 4 of the Infinitary rename).
-Settings' Add project row has an optional Task key field that the next folder, repository or new project added there takes; `project-setup`'s `key` does the same through the setup card, whose Add project and fresh-clone choice both keep it.
+Settings' Add project,
+one button that opens its choices in place,
+has an optional Task key field that the next folder,
+repository or new project added there takes;
+`project-setup`'s `key` does the same through the setup card,
+whose Add project and fresh-clone choice both keep it.
 With no key, the app derives one from the name (`deriveProjectKey`, `src/core/tasks/projectKey.ts`), as it always has.
 A chosen key is normalized to capitals and refused in words when it is not 2-4 letters or digits, or when any project has it, Scratch and a removed project included, because a closed task's key still names one project (`freeProjectKey`, `src/core/storage/projectStore.ts`).
 The refusal comes before anything is cloned, created or linked, and for a clone it is never turned into a sign-in refusal.

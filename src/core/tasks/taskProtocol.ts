@@ -434,13 +434,7 @@ export class TaskProtocol {
    * thread 340 ms on hosted Linux (INF-15928).
    */
   async boardRead(read?: TaskBoardRead): Promise<TaskBoard> {
-    // A purge calls a build off and a failed part ends it, and either can
-    // happen again; after a few builds the read finishes one at once.
-    let waited = false;
-    for (let builds = 0; builds < BOARD_READ_BUILDS && this.unbuilt(); builds += 1) {
-      await (this.warming ?? this.warm(false)).ended;
-      waited = true;
-    }
+    const waited = await this.built();
     // The answer is sent whole, so it takes a turn of its own, once any push
     // built is out: the last part's turn also builds the push, and asked for
     // on the same turn as the send's, the two shared one, about 190 ms of the
@@ -453,6 +447,38 @@ export class TaskProtocol {
     const turn = waited ? this.nextTurn : this.sendTurn;
     await new Promise<void>((resolve) => turn(resolve));
     return this.board(read);
+  }
+
+  /**
+   * The board for a reader that cannot wait and can go without it: a phone
+   * push's widget facts and the stalled batches look. With no board built it
+   * answers nothing and starts the build a page per turn, as `boardRead`
+   * does, so a later read finds it built; `board` would finish the parts at
+   * once, about 0.6 s of the main thread at the start of a long record in
+   * memory and about 3 s with a cold file cache (INF-17647).
+   */
+  builtBoard(): TaskBoard | undefined {
+    if (this.disposed) return undefined;
+    if (this.unbuilt()) {
+      if (!this.warming) this.warm(false);
+      return undefined;
+    }
+    return this.board();
+  }
+
+  /**
+   * Waits for a board from nothing to be built a page per turn, and answers
+   * whether it waited. A purge calls a build off and a failed part ends it,
+   * and either can happen again; after a few builds the read behind this wait
+   * finishes one at once.
+   */
+  private async built(): Promise<boolean> {
+    let waited = false;
+    for (let builds = 0; builds < BOARD_READ_BUILDS && this.unbuilt(); builds += 1) {
+      await (this.warming ?? this.warm(false)).ended;
+      waited = true;
+    }
+    return waited;
   }
 
   private unbuilt(): boolean {
@@ -550,6 +576,11 @@ export class TaskProtocol {
     );
   }
 
+  /** The views of these rows, in their order, as the board would draw them (Your asks' kept work). */
+  viewsOf(ids: readonly string[]): TaskView[] {
+    return this.foundViews(ids);
+  }
+
   /**
    * The tasks with exactly these keys, live or closed at any age, in one
    * read of the key index: the window's lookup of the keys it draws, never
@@ -612,6 +643,12 @@ export class TaskProtocol {
     const record = this.options.tasks.get(id);
     if (!record) throw new Error(`Unknown task "${id}".`);
     return this.options.transcript?.picture(record, ref) ?? null;
+  }
+
+  /** `projects` for a window, which may ask while the start's first board is built: it waits as `boardRead` does. */
+  async projectsRead(): Promise<ProjectView[]> {
+    await this.built();
+    return this.projects();
   }
 
   projects(): ProjectView[] {
@@ -868,7 +905,7 @@ export class TaskProtocol {
           } finally {
             this.readingFacts = outer;
           }
-        }, [...warming.held.values()]);
+        }, warming.held);
       } catch (error) {
         this.warming = undefined;
         this.rebuildAll = true;
@@ -895,7 +932,11 @@ export class TaskProtocol {
       this.pushQueued = false;
       this.push();
     };
-    warming.cancel = this.nextTurn(step);
+    const begin = () => {
+      if (this.warming === warming) warming.cancel = this.nextTurn(step);
+    };
+    if (this.options.readAhead) void this.options.readAhead.then(begin);
+    else begin();
     return warming;
   }
 
@@ -930,7 +971,7 @@ export class TaskProtocol {
         const part = warming.parts.next();
         if (part.done) return part.value;
       }
-    }, [...warming.held.values()]);
+    }, warming.held);
   }
 
   /** The host's own facts a view reads, which no write of the row reports. */

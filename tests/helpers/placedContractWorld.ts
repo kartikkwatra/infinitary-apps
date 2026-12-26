@@ -140,9 +140,10 @@ export async function placedContractWorld<T extends Pick<ContractWorld, "factory
     ownUid: 501,
   });
   started.pairings.push(pairing);
-  // Orders name the stay they are about, as the app wires it (`homeDevices.ts`).
+  // Orders name the stay they are about and pass its working copy door, as the app wires them (`homeDevices.ts`).
   const devices = new WorkDevices({
     stayFor: (deviceId, task, landing) => stayOn(tasks, task, deviceId, landing),
+    door: (task) => tasks.stays.door(task, "working-copy-order"),
   });
   const accountSelectors = computerSelectors(() => null);
   const placed = new PlacedSessions({

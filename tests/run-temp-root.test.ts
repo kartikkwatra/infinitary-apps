@@ -54,11 +54,14 @@ function runFixture(
     ],
     {
       cwd: repoRoot,
-      // The journey gate checks an inherited hold against the line from its
-      // own process group, and the hold a local vitest run passes on belongs
-      // to that run's gate group, so the line refuses it; with no line the
-      // fixture run starts at once, as in CI (docs/testing.md).
-      env: runner === "vitest" ? childEnv : withoutLoadLine(childEnv),
+      // A fixture run never asks the line for a place of its own: a focused
+      // run holds none to pass on (scripts/vitest-run.ts), and each fixture
+      // run then waited behind the whole line until its time limit. A vitest
+      // fixture still rides a hold this run passes on; the journey gate
+      // checks one against the line from its own process group, which refuses
+      // the hold of this run's gate group, so a Playwright fixture starts at
+      // once, as in CI (docs/testing.md).
+      env: withoutLoadLine(childEnv),
       encoding: "utf8",
       timeout: 90_000,
     },

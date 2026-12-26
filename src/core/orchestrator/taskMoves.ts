@@ -6,6 +6,7 @@ import { resetWhen } from "@shared/modelWhy";
 import { PROVIDER_CATALOG } from "@shared/providers";
 import { moveOutOfReach } from "@shared/recordBar";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
+import type { StayActor } from "@shared/stayDoors";
 import type { MoveOptions, TaskView } from "@shared/tasks";
 import { computerBehind } from "../connection/contractChanges";
 import { formatServedLocalTime } from "../prompts/timeZone";
@@ -14,8 +15,8 @@ import { isDowngrade } from "../routing/routingEngine";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskRecord } from "../storage/taskRecords";
 import { runQueuedTaskAccountSwitch, type SwitchMove, switchTaskAccount } from "./accountSwitch";
-import type { ComputerMoveEligibility } from "./computerMoveEligibility";
-import { ComputerMoves, type ReadMoveOptions } from "./computerMoves";
+import { type ComputerMoveEligibility, moveHoldsLane } from "./computerMoveEligibility";
+import { type AppMoveCheck, ComputerMoves, type ReadMoveOptions } from "./computerMoves";
 import { briefCarriesPictures } from "./crewBrief";
 import type { MoveAsk, MoveTarget, TaskRuntime } from "./crewRuntime";
 import type { CrewmateSpec } from "./crewSession";
@@ -90,7 +91,8 @@ export type TaskMovesHost = {
   runtime(taskId: string): TaskRuntime | undefined;
   releaseSession(runtime: TaskRuntime): void;
   forgetRuntime(taskId: string): void;
-  resumeTask(taskId: string, move?: MoveTarget): Promise<TaskRuntime>;
+  /** Opens the task's conversation, as `actor` passes its door (`StayActor`). */
+  resumeTask(taskId: string, actor: StayActor, move?: MoveTarget): Promise<TaskRuntime>;
   /** Hand an idle crewmate what waits on its lane. */
   deliverPendingToTask(task: TaskRuntime): void;
   /** A lane's due rows go now, resuming the task if need be. */
@@ -180,7 +182,8 @@ export class TaskMoves {
       host,
       moving: this.moving,
       carrying: this.carrying,
-      otherMove: (id) => this.moving.has(id) || this.switches.has(id) || this.isCrossing(id),
+      otherMove: (id) =>
+        this.moving.has(id) || this.switches.has(id) || this.stayRefuses(id, "effort-switch"),
       providerName: (provider) => this.providerName(provider),
     });
   }
@@ -205,6 +208,16 @@ export class TaskMoves {
     const there = machine === LOCAL_MACHINE_ID ? null : machine;
     const pick = await moveAccount(this.options.accounts, taskId, model, undefined, there);
     return { pick, accountId: there ? undefined : pick?.accountId };
+  }
+
+  /**
+   * Whether `actor`'s door refuses it now: the stay is not open, or the move
+   * that landed has not opened its new conversation yet (`moveHoldsLane`).
+   */
+  stayRefuses(taskId: string, actor: StayActor): boolean {
+    const record = this.options.tasks.get(taskId);
+    if (this.options.tasks.stays.door(taskId, actor).kind !== "pass") return true;
+    return moveHoldsLane(record?.shape?.computer_move, false);
   }
 
   isMoving(taskId: string): boolean {
@@ -444,8 +457,7 @@ export class TaskMoves {
     if (!record) return { ok: false, text: `Unknown task "${taskId}".` };
     const handle = `${record.key || record.id} "${record.title}"`;
     // i18n-exempt: a carry-on move's answer, served only to the first mate as a tool answer (docs/i18n.md, "What stays English")
-    if (this.alreadyMoving(taskId, record))
-      return { ok: false, text: `${handle} is already moving.` };
+    if (this.alreadyMoving(taskId)) return { ok: false, text: `${handle} is already moving.` };
     this.waitForTurn(taskId, ask, undefined);
     // i18n-exempt: a carry-on move's answer, served only to the first mate as a tool answer (docs/i18n.md, "What stays English")
     return { ok: true, text: `${handle} carries on at its level once its crewmate's turn ends.` };
@@ -685,8 +697,7 @@ export class TaskMoves {
       return { ok: false, text: `${handle} already moved off ${this.providerName(ask.from)}.` };
     const gone = this.offerGone(plan, ask);
     if (gone) return { ok: false, text: gone };
-    if (this.alreadyMoving(taskId, record))
-      return { ok: false, text: `${handle} is already moving.` };
+    if (this.alreadyMoving(taskId)) return { ok: false, text: `${handle} is already moving.` };
     const to = `${this.host.modelName(choice)} on ${this.providerName(choice.provider)}`;
     const runtime = this.host.runtime(taskId);
     if (runtime && runtime.turn.busy) {
@@ -701,17 +712,17 @@ export class TaskMoves {
   }
 
   /**
-   * A move or switch under way, or a crossing to another computer, which
-   * carries the conversation between computers, so a switch waits for no
-   * turn there and is refused.
+   * A move or switch under way, or a move to another computer. One that holds
+   * the stay carries the conversation between computers, and one that landed
+   * opens its new conversation first, so a switch waits for no turn there and
+   * is refused (the `model-switch` door, docs/helper/stay-holder.md).
    */
-  private alreadyMoving(taskId: string, record: TaskRecord): boolean {
-    const crossing = record.shape?.computer_move && record.shape.computer_move.phase !== "waiting";
+  private alreadyMoving(taskId: string): boolean {
     return (
-      this.isMoving(taskId) ||
+      this.moving.has(taskId) ||
       this.switches.has(taskId) ||
       this.carriedOn.has(taskId) ||
-      crossing === true
+      this.stayRefuses(taskId, "model-switch")
     );
   }
 
@@ -1010,7 +1021,7 @@ export class TaskMoves {
       if (!prepared) return;
       this.host.clearSignInCard(taskId);
       this.options.inbox.movedProvider(taskId, { keepCrashHold: ask.keepCrashHold === true });
-      const resumed = await this.host.resumeTask(taskId, prepared);
+      const resumed = await this.host.resumeTask(taskId, "switch-reopen", prepared);
       // A held lane (a cost limit, an update, a computer out of reach) takes no new turn.
       if (this.carrying.has(taskId) && !this.host.laneHeld(taskId)) this.host.carryOn(resumed);
       else if (deliver) this.host.deliverPendingToTask(resumed);
@@ -1051,12 +1062,10 @@ export class TaskMoves {
     const providerName = this.providerName.bind(this);
     const servedThere = this.servedThere.bind(this);
     const moveToProvider = this.runMove.bind(this);
-    const crossing = (id: string) => this.isCrossing(id);
     const deps = {
       options,
       host,
       moving,
-      crossing,
       effortFor,
       providerName,
       servedThere,
@@ -1150,6 +1159,11 @@ export class TaskMoves {
 
   computerName(id: string): string {
     return this.computers.computerName(id);
+  }
+
+  /** Sets the rule each move the app asked itself is read against again before it lands. */
+  checksAppMoves(check: AppMoveCheck): void {
+    this.computers.appMoveCheck = check;
   }
 
   driveComputerMoves(): Promise<void> {

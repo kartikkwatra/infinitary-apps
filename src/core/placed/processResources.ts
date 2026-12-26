@@ -385,6 +385,19 @@ export async function readProcesses(): Promise<ProcessReading[] | null> {
   return (await readProcessPass()).rows;
 }
 
+/** The task whose declared run (`ProcessRoots.addGroup`) the program is in, unless the group's number was reused. */
+export function declaredGroupOwner(
+  row: ProcessReading,
+  byPid: ReadonlyMap<number, ProcessReading>,
+  groups: ReadonlyMap<number, ProcessGroupOwner>,
+): string | undefined {
+  const group = groups.get(row.group);
+  const leader = byPid.get(row.group);
+  return group && (!leader || leader.group !== row.group || leader.started === group.started)
+    ? group.owner
+    : undefined;
+}
+
 /**
  * Task attribution survives reparenting, but never a changed process birth stamp.
  * A registered root or group decides first; a program outside every such tree
@@ -413,10 +426,8 @@ export class ProcessAttribution {
         if (held?.started === current.started) return held.owner;
         current = byPid.get(current.parent);
       }
-      const group = groups.get(row.group);
-      const leader = byPid.get(row.group);
-      if (group && (!leader || leader.group !== row.group || leader.started === group.started))
-        return group.owner;
+      const declared = declaredGroupOwner(row, byPid, groups);
+      if (declared) return declared;
       // A shell may have exited before this read; its living group members
       // still name the explicit root's group. No unregistered group is guessed.
       const groupRoot = roots.get(row.group);

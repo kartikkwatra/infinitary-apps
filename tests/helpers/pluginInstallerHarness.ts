@@ -6,6 +6,7 @@ import { agreedGrant } from "@core/personal/framedPanels";
 import { PanelPresses } from "@core/personal/panelPresses";
 import { PersonalExtensions } from "@core/personal/personalExtensions";
 import { PersonalStore } from "@core/personal/personalStore";
+import type { ListingIndex } from "@core/plugins/listingIndex";
 import { PluginInstaller } from "@core/plugins/pluginInstaller";
 import { PluginRecords } from "@core/plugins/pluginRecords";
 import type { PluginFetcher } from "@core/plugins/pluginSource";
@@ -54,7 +55,13 @@ export type InstallerHarness = {
  * aside path without granting or declining. Wired as services.ts wires them.
  */
 export async function harness(
-  options: { locks?: () => PolicyLocks; policy?: () => ManagedPolicy; fetch?: PluginFetcher } = {},
+  options: {
+    locks?: () => PolicyLocks;
+    policy?: () => ManagedPolicy;
+    fetch?: PluginFetcher;
+    listings?: ListingIndex;
+    gitAddress?: (address: string) => Promise<string>;
+  } = {},
 ): Promise<InstallerHarness> {
   const root = realpathSync(scratchDir("infinitary-plugin-install-"));
   const paths = appPathsFor(join(root, "user-data"));
@@ -145,6 +152,8 @@ export async function harness(
     panelsOn: () => personal.isEnabled,
     ...(options.policy ? { policy: options.policy } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.listings ? { listings: options.listings } : {}),
+    ...(options.gitAddress ? { gitAddress: options.gitAddress } : {}),
   });
   supervisor.hostOps.setPluginConsent({
     add: (id) => void installer.add(id),

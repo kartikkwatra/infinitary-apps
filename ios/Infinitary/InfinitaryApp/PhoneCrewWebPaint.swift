@@ -24,8 +24,9 @@ extension PhoneCrewPainter {
 
     /// A light's size against the orbits' glyph: a half-size cluster's lights are smaller.
     private static func lightScale(_ glyph: PhoneSceneMotion.Glyph) -> Double {
-        max(0.5, min(1.3, glyph.size / CharacterCatalog.shared.ring["glyphPx"]!))
+        max(0.5, min(1.3, glyph.size / glyphPx))
     }
+    private static let glyphPx = CharacterCatalog.shared.ring["glyphPx"]!
 
     /// How bright a crewmate's state makes its links: working brightest, idle least.
     private static func linkWeight(_ glyph: PhoneSceneMotion.Glyph) -> Double {
@@ -36,32 +37,35 @@ extension PhoneCrewPainter {
 
     /// The web's links, batched by color and a few steps of light so hundreds of links are a few strokes; the inspected
     /// crewmate's own links are drawn brighter over the rest.
-    static func webLinks(_ web: PhoneSceneMotion.Frame.Web, byID: [String: PhoneSceneMotion.Glyph], inspected: String?,
+    static func webLinks(_ web: PhoneSceneMotion.Frame.Web, glyphs: [PhoneSceneMotion.Glyph], inspected: String?,
                          in context: inout ScenePen, palette: CharacterPainter.Palette) {
         let light = lightStage(palette), glowK = PhoneCrewWeb.tuning.nodes.glow
         let hues = [palette.acc, palette.acc.mix(palette.hot, 0.55), palette.hot, palette.acc.mix(palette.quiet, 0.4)]
-        var batches: [Int: Path] = [:], own: [(PhoneSceneMotion.Glyph, PhoneSceneMotion.Glyph)] = []
+        // Each crewmate ends several links, so its part in them is worked out once.
+        let ends = glyphs.map { (point: $0.point, weight: linkWeight($0), work: $0.unknown ? 0 : $0.work, alpha: $0.alpha, scale: lightScale($0)) }
+        let open = inspected.flatMap { id in glyphs.firstIndex { $0.mate.id == id } }
+        var batches: [Int: Path] = [:], own: [(from: Int, to: Int)] = []
         var width = 0.6
         for link in web.links {
-            guard let a = byID[link.from], let b = byID[link.to] else { continue }
-            if let inspected, a.task.id == inspected || b.task.id == inspected, link.kind == .mesh { own.append((a, b)); continue }
-            let alpha = (link.kind == .bridge ? 0.26 : 0.5) * glowK * (linkWeight(a) + linkWeight(b)) / 2 * link.light
+            if let open, link.from == open || link.to == open, link.kind == .mesh { own.append((link.from, link.to)); continue }
+            let a = ends[link.from], b = ends[link.to]
+            let alpha = (link.kind == .bridge ? 0.26 : 0.5) * glowK * (a.weight + b.weight) / 2 * link.light
                 * min(a.alpha, b.alpha) * (light ? 1.35 : 1)
             guard alpha >= 0.01 else { continue }
-            let heat = ((a.unknown ? 0 : a.work) + (b.unknown ? 0 : b.work)) / 2
+            let heat = (a.work + b.work) / 2
             let hue = link.kind == .bridge ? 3 : Int((heat * 2 + 0.5).rounded(.down))
             let step = min(10, max(1, Int((alpha * 16 + 0.5).rounded(.down))))
             batches[hue * 16 + step, default: Path()].move(to: a.point)
             batches[hue * 16 + step]?.addLine(to: b.point)
-            width = max(width, min(1, lightScale(a)))
+            width = max(width, min(1, a.scale))
         }
         var pen = context
         pen.blendMode = light ? .normal : .plusLighter
         for (key, path) in batches.sorted(by: { $0.key < $1.key }) {
             pen.stroke(path, with: .color(hues[key / 16].color(min(1, Double(key % 16) / 16 * palette.boost))), lineWidth: width)
         }
-        for (a, b) in own {
-            let mine = a.task.id == inspected ? a : b
+        for (from, to) in own {
+            let a = glyphs[from], b = glyphs[to], mine = from == open ? a : b
             let color = (mine.work > 0.5 ? palette.hot : palette.acc).mix(light ? lightStageHot : whiteHot, 0.3)
             context.stroke(Path { $0.move(to: a.point); $0.addLine(to: b.point) }, with: .color(color.color(0.75)), lineWidth: 1.1)
         }
@@ -69,11 +73,11 @@ extension PhoneCrewPainter {
 
     /// A finished request's light running along its crewmate's links, and the little light it leaves on the neighbour
     /// it reaches.
-    static func webPulses(_ web: PhoneSceneMotion.Frame.Web, byID: [String: PhoneSceneMotion.Glyph], in context: inout ScenePen,
+    static func webPulses(_ web: PhoneSceneMotion.Frame.Web, glyphs: [PhoneSceneMotion.Glyph], in context: inout ScenePen,
                           palette: CharacterPainter.Palette) {
         let white = lightStage(palette) ? palette.hot : whiteHot
         for pulse in web.pulses {
-            guard let a = byID[pulse.from], let b = byID[pulse.to] else { continue }
+            let a = glyphs[pulse.from], b = glyphs[pulse.to]
             let at = CGPoint(x: a.point.x + (b.point.x - a.point.x) * pulse.t, y: a.point.y + (b.point.y - a.point.y) * pulse.t)
             let alpha = 0.9 * pulse.strength * sin(.pi * min(1, pulse.t * 1.2)) * a.alpha
             glow(white, at: at, radius: 4, alpha: alpha, in: &context)
@@ -115,7 +119,7 @@ extension PhoneCrewPainter {
         }
         if inspected && web > 0.5 && glyph.unfold > 0.5 {
             var opened = glyph
-            opened.px *= n.solidUnderPointerPx / CharacterCatalog.shared.ring["glyphPx"]!
+            opened.px *= n.solidUnderPointerPx / glyphPx
             context.fill(circle(at, opened.size * 0.62), with: .color(palette.bg.color(0.55)))
             draw(opened, now: now, still: still, in: &context, palette: palette)
             return
@@ -141,7 +145,7 @@ extension PhoneCrewPainter {
             let ring = glyph.job > 0.5 ? palette.hot : palette.acc
             glow(ring, at: at, radius: 7 * k, alpha: 0.5 * shown, in: &pen)
             // The hollow ring turns from the crewmate's own phase, as on the desktop and Android; a still frame holds it.
-            let start = still ? 0 : now * CharacterCatalog.shared.wait["arcRate"]! + PhoneCrewWeb.unit(PhoneCrewWeb.seedOf(glyph.task.id), 0) * 2 * .pi
+            let start = still ? 0 : now * CharacterCatalog.shared.wait["arcRate"]! + PhoneCrewWeb.unit(PhoneCrewWeb.seedOf(glyph.mate.id), 0) * 2 * .pi
             var arc = Path()
             arc.addArc(center: at, radius: n.waitRingPx * k, startAngle: .radians(start), endAngle: .radians(start + 2 * .pi * 0.78), clockwise: false)
             pen.stroke(arc, with: .color(ring.color(min(1, 0.85 * shown * palette.boost))), lineWidth: max(0.8, 1.1 * k))

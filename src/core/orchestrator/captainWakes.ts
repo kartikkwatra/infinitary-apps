@@ -263,6 +263,13 @@ export type CaptainFacts =
       reason?: string;
     }
   | {
+      /** The captain pressed a setting's own card (`SettingPressCards`), and how the change went. */
+      kind: "setting-change";
+      outcome: "applied" | "failed";
+      title: string;
+      reason?: string;
+    }
+  | {
       /** The captain replied in a crewmate card's thread: the crewmate's steer. */
       kind: "thread-reply";
       /**
@@ -845,7 +852,11 @@ function renderTakenBack(facts: Extract<WakeFacts, { kind: "taken-back" }>): str
 export const THREAD_BROWSER_HELD =
   "The captain has control of your browser and wrote this from beside its page, where your card stays docked. You cannot see the page or use the browser until they return control: answer from what you know, and revise the card under the same id when the steps or values on it should change.";
 
-export const THREAD_APP_CARD_PREAMBLE = appCardThreadPreamble(THIS_CARD_RELAY);
+export function threadAppCardPreamble(mode?: AppToolWordsMode): string {
+  return appCardThreadPreamble(THIS_CARD_RELAY, mode);
+}
+
+export const THREAD_APP_CARD_PREAMBLE = threadAppCardPreamble("tools");
 
 /**
  * What a thread reply's steer adds when the card had already ended: the
@@ -863,7 +874,7 @@ export const CAPTAIN_WORDS_HEAD = "The captain's words, verbatim:";
 
 export function threadReplyLead(facts: Extract<WakeFacts, { kind: "thread-reply" }>): string {
   return [
-    facts.appCard ? THREAD_APP_CARD_PREAMBLE : threadSteerPreamble(),
+    facts.appCard ? threadAppCardPreamble() : threadSteerPreamble(),
     ...(facts.browserHeld ? [THREAD_BROWSER_HELD] : []),
     ...(facts.ended ? [threadEndedCard(facts.card.messageId)] : []),
     `Card "${facts.card.title}" (${facts.card.id}).${facts.card.messageId !== undefined ? ` This is the captain's message ${facts.card.messageId}${facts.card.lifecycle ? ` in lifecycle ${facts.card.lifecycle}` : ""}; a line on this card answers it only when it names it in answers_message.` : ""}${fromText(facts.from, "wrote it")}`,
@@ -1061,6 +1072,9 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
         : `${CARD_CLOSED_STEER_PREFIX}"${facts.card.title}" (${facts.card.id}) without choosing.`,
   "project-change": (facts) =>
     `The captain answered the app’s project change card “${facts.title}”: ${facts.outcome}.${facts.reason ? ` ${facts.reason}` : ""} Read the current project values before starting work. This is an outcome, not permission for another change.`,
+  "setting-change": (facts) =>
+    // i18n-exempt: a wake served to the first mate, never shown to a person
+    `[fm-op] the captain pressed the app's card "${facts.title}": ${facts.outcome === "applied" ? "the setting is changed" : "nothing changed, and the card is up again with what stands now"}.${facts.reason ? ` ${facts.reason}` : ""} This is an outcome, not permission for another change.`,
   "project-setup": (facts) => renderProjectSetup(facts),
   "forge-sign-in": (facts) =>
     // i18n-exempt: a wake served to the first mate, never shown to a person

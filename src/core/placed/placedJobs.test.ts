@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -12,6 +12,7 @@ import {
   stops,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
   scriptedClaudeCleanup,
   scriptedClaudeWorld,
@@ -131,6 +132,54 @@ describe("a task that runs on a computer that runs work", () => {
       expect(ask).toContain(quoted(unnamedBackgroundWork(computer)));
       expect(ask).not.toContain(unnamedBackgroundWork());
     });
+  });
+
+  // INF-17742: a purge leaves none of a task's command output on the
+  // computer it ran on, nor does a command that outlives the purge write more.
+  it("removes a purged task's long command output there, and a command still running then writes no more", async () => {
+    const project = await gitProject();
+    const at = await world(() => project.forge(Buffer.alloc(0)), { jobs: true });
+    const { repo } = await adoptHere(at.home().repos, project.home);
+    const signals = scratchDir("infinitary-purged-output-");
+    const lines = "seq -f 'Row %g of the hull has 48 rivets.' 1 5000";
+    const lingering = [
+      "trap '' TERM",
+      lines,
+      `touch '${signals}/started'`,
+      `until [ -e '${signals}/purged' ]; do sleep 0.05; done`,
+      lines,
+      `touch '${signals}/wrote'`,
+    ].join("; ");
+    const bash = (command: string, background: boolean) => ({
+      tools: [{ name: "bash", args: { command, background, description: "Count the rivets" } }],
+    });
+    model([
+      bash(lines, false),
+      bash(lingering, true),
+      { text: "Counting." },
+      { text: "Counting." },
+    ]);
+    const requests = api.requests.length;
+    await at.start("t-purged-output", "Count the rivets.", repo.id);
+    const home = at.home();
+    await expect.poll(() => api.requests.length - requests).toBe(3);
+    await expect.poll(() => home.tasks.get("t-purged-output")?.activity).toBe("idle");
+    const file = /full output: ([^\]]+)\]/.exec(said(api.requests[requests + 1]))?.[1] ?? "";
+    expect(readFileSync(file, "utf8")).toContain("Row 1 of the hull has 48 rivets.");
+    await expect.poll(() => existsSync(join(signals, "started"))).toBe(true);
+    const { root } = at.folders("t-purged-output");
+    const outputs = () => (existsSync(dirname(file)) ? readdirSync(dirname(file)) : []);
+    await expect.poll(() => outputs().length).toBe(2);
+
+    await home.supervisor.purgeAllTasks();
+    await expect.poll(() => at.holds()).toEqual({ tasks: [], workingCopies: [] });
+    expect(outputs()).toEqual([]);
+    writeFileSync(join(signals, "purged"), "");
+    await expect.poll(() => existsSync(join(signals, "wrote"))).toBe(true);
+    // The job's end is read after its last output, so nothing more can come.
+    await expect.poll(() => at.runningJobs()).toBe(0);
+    expect(outputs()).toEqual([]);
+    expect(existsSync(root)).toBe(false);
   });
 
   // INF-367: a computer's restart reports each background job it cut off

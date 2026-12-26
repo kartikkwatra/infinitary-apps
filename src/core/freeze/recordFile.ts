@@ -1,13 +1,13 @@
 /**
  * How the freeze recorder writes its records (docs/freeze-recorder.md, "The
- * record" and "The minute pass's steps"), as source its thread runs
- * (./watchdog.ts), which has `fs` in scope. It loads nothing, as the watchdog
- * does.
+ * record", "The minute pass's steps" and "The per-version tally"), as source
+ * the threads that write them run (./recordWriter.ts, ./freezeTally.ts), which
+ * have `fs` in scope. It loads nothing, as the watchdog does.
  *
  * A day of minute passes measured 38 MB on one alpha user's computer, and
  * asking for one text that size while memory was short ended the whole app
  * (INF-17458). So nothing here joins a record: a pass is appended, a trim
- * copies pieces, and a stall's rewrite hands over each line's own bytes.
+ * copies pieces, and a rewrite hands over each line's own bytes.
  */
 // i18n-exempt: code the recorder's thread runs
 export const RECORD_FILE_SOURCE = String.raw`
@@ -15,7 +15,7 @@ const PIECE_BYTES = 256 * 1024;
 
 // Replaces a record atomically: a crash leaves the record as it stood before
 // or whole. The lines go to the disk in one call as bytes of their own, since
-// a call for each held the watch five times as long.
+// a call for each took five times as long.
 function replaceRecord(path, lines) {
   const pieces = lines.map((line) => Buffer.from(line + "\n"));
   const bytes = pieces.reduce((sum, piece) => sum + piece.length, 0);

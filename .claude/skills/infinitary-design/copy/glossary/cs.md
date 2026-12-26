@@ -70,6 +70,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | call (a voice call with the first mate) | hovor | Masculine; kept apart from "volání", one request an integration sends. |
 | call (one request an integration action sends) | volání | Neuter; "{place} volání zastavil". |
 | Can run your first mate, Runs your first mate (a computer's switches) | Může spouštět vašeho prvního důstojníka; Spouští vašeho prvního důstojníka | Same verb as the runner's fixed reason. |
+| Cancel move (a task's move that waits) | Zrušit přesun | The record's button while the move waits. |
 | captain | kapitán | Vocative "kapitáne"; masculine default, see the register. |
 | card | karta | |
 | certificate | certifikát | "certifikát CA" for an organization certificate. |
@@ -84,6 +85,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | collector (an organization's OpenTelemetry collector) | kolektor | Masculine, "kolektor OpenTelemetry"; the product keeps its name, OpenTelemetry Collector. |
 | command search | hledání příkazů | |
 | commit | commit | Masculine, plural "commity", as Czech developers say it. |
+| Community (the Settings section) | Komunita | |
 | computer | počítač | Every computer, never "Mac" in a sentence. |
 | concept / finding | pojem / zjištění | |
 | configuration profile (Mac) | konfigurační profil | As macOS Czech names it; its settings payload is the „datová část nastavení“. |
@@ -158,6 +160,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | hold (on a task) | zadržet | "jakmile už nebude zadržen" instead of a noun. |
 | holds an override passes (named on a task's Activity) | asking first: dotaz předem; the open decisions: otevřená rozhodnutí; the waits: čekání na jinou práci; the open parts: otevřené části; the checks: kontroly; the delivery proof: důkaz doručení; the saved story: uložený příběh; the heavy-run line: fronta náročných běhů; the cost limit: limit nákladů; a retired hold: zadržení, které už neexistuje | Joined as one list in the reader's language on the line. |
 | hook (Claude Code's, run before or after a call) | hook | Masculine, plural "hooky", as Czech developers say it; the setting is „Hooky“. |
+| hours (a computer's, for work the app sends it on its own) | doba | "doba, kdy přijímá práci, kterou mu aplikace sama posílá"; never named by the routing's own name. |
 | How to get it (an ask for a secret) | Jak ho získat | The heading over the steps a crewmate lays out for making or finding a secret. |
 | hub (a company's own service Claude Code access goes through) | hub | Masculine. |
 | idle (a count under Working) | nečinné | The tasks under Working whose row mark is not the ember working mark, such as one waiting for its checks; "Nečinné: 2". |
@@ -190,6 +193,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | managed settings (Claude Code's) | spravovaná nastavení | Plural; "soubor spravovaných nastavení" for managed-settings.json. |
 | manifest (a runbook's runbook.json) | manifest | Masculine. |
 | mark (a place marked on a picture or a page) | značka | "Značka {mark}", "Obrázek se značkami". |
+| marker (a short string a task carries so later work finds it, such as item:2065) | marker | Masculine, plural "markery". Distinct from značka, a place marked on a picture, and štítek, a project's tag. |
 | match (a search result) | shoda | "Žádné shody". |
 | matcher (a Claude Code hook's) | matcher | Masculine; Claude Code's own field name, kept. |
 | maximize (a card) | maximalizovat | "Maximalizovat kartu"; a maximized card is "maximalizovaná karta". |
@@ -206,6 +210,8 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Models board | Tabule modelů | The board of models under Inteligence in the settings. |
 | mount (a FUSE file system's, on Linux) | připojení | Neuter, the Linux sense; "limit připojení" for FUSE's limit. |
 | move (a task to another computer) | přesun, přesunout | |
+| Move to a computer (the button on a task's record) | Přesunout na počítač | Opens the picker beside Přesunout na; its confirm button is Přesunout. |
+| Move without it (a task's move, when the computer it runs on is out of reach) | Přesunout bez toho | The record's button beside Cancel move; "it" is what stays behind on the other computer. |
 | Not now | Teď ne | |
 | note (a comment pointed at part of a card) | připomínka | The queued comment, "Odeslat 2 připomínky"; a note card stays "oznámení". |
 | notification (the system's) | upozornění | macOS and iOS name the setting "Oznámení", which stays as their row's name. |
@@ -215,6 +221,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | on {place} (a host such as GitHub) | ve službě {place} | |
 | Only this time (secrets approval button) | Jen tentokrát | Gives the secret to one run. |
 | out of reach | mimo dosah | Replaces offline and unreachable. |
+| Override (a merge card's state where your words pass a hold) | Výjimka | An exception your words make to a hold. |
 | Overruled (the Wrapped number) | Přehlasováno | The share of decisions where the recommendation was changed. |
 | panel | panel | Masculine, plural "panely". |
 | part (of a task) | část | Plural "části", as in "Sbalit všechny části". |
@@ -296,6 +303,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | squash (the host's merge method) | squash | Kept as GitHub's method name. |
 | standing reply (your words kept on a task, which pass its holds) | trvalá odpověď | |
 | start | spustit | |
+| Start now (a task's or a card's button) | Spustit hned | Quoted „Spustit hned“ mid-sentence. |
 | starter | námět | A button that begins a sentence in the message box. |
 | Startup disk | Spouštěcí disk | The system volume, not a user-chosen disk name. |
 | Steer (button) | Nasměrovat |  |
@@ -326,6 +334,7 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | this computer | tento počítač | Use only on that computer’s own screen in copy specific to that screen. Use its name on other screens, in shared copy and on the docs site. If the name is unknown, use a fallback from the [Vocabulary](../Vocabulary.prompt.md). A blank it fills stands where the nominative or accusative reads ("Programy, které spouští {computer}", "nic neposílá mimo {here}", "přesunul na {computer}"), since a computer's name fills the same blank. |
 | This phone, This iPad (the phone's Settings side) | Tento telefon; Tento iPad | The side of the phone's Settings for the device's own settings; the other side is First mate. |
 | thread (a card's replies) | vlákno | |
+| time zone | časové pásmo | As Settings → Automation names it. |
 | token (a Discord bot's) | token | Masculine, „token bota“; Discord's own word, as on its Reset Token button. |
 | token (a sign-in token a command prints) | token | Masculine; only in the custom API form, plural "tokeny" for counted model tokens. |
 | top bar | horní lišta | Feminine, as the rail's "lišta". |
@@ -353,3 +362,4 @@ A count, a price or a version a person types keeps the form the app reads, such 
 | Wrapped (the Usage view) | Wrapped | The feature's name, never translated. |
 | write (to a host) | zápis | |
 | yes (a person's yes at a computer before another device drives it) | souhlas | „Ano“ alone reads as a button; „souhlasit“ for the verb, „Ukončit každý souhlas“ for End every yes. |
+| Your asks (the task board view of your messages that started work) | Vaše žádosti | |

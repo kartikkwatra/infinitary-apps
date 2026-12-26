@@ -385,6 +385,10 @@ Quand plusieurs endroits fixent une clé, la valeur la plus stricte l’emporte 
 Un endroit qui met une clé à `false` ne réactive jamais ce qu’un autre endroit a désactivé, si bien que la seule façon de lever un réglage est de le supprimer de chaque endroit qui le fixe.
 Pour `allowedApprovalModes`, un mode ne reste autorisé que si chaque endroit qui fixe la clé le liste, `autoReview` réunit les règles de chaque endroit, et `hooks` réunit les hooks de chaque endroit.
 
+Sur un Mac, une clé que fixent à la fois un profil pour tout l’ordinateur et un profil pour un seul compte est la seule exception.
+macOS ne garde pour ce compte que la valeur de l’ordinateur, même plus souple, et ne réunit aucune liste, si bien qu’Infinitary ne voit jamais la valeur du compte.
+Mettez la valeur la plus stricte dans le profil de l’ordinateur ; une clé que seul le profil du compte fixe s’applique toujours à ce compte.
+
 Un endroit qui contient une stratégie mais ne peut pas être lu en entier, comme un fichier qui n’est pas du JSON valide ou une valeur du mauvais type, compte comme désactivant chaque partie et n’autorise que **Demander d’abord**.
 Les Réglages le nomment, pour que vous voyiez quel endroit corriger.
 
@@ -451,8 +455,11 @@ Quand un profil ou une clé du Registre déjà lu une fois ne répond pas en 10 
 - Avec l’accès à distance désactivé, Réglages → **Appareils** indique que votre organisation l’a désactivé, et ne propose aucun moyen de jumeler.
   Les appareils jumelés restent listés, et se reconnectent une fois la stratégie levée, sans nouveau jumelage.
   L’iPhone ou l’iPad de la personne affiche l’ordinateur géré comme hors de portée.
+  Le premier lancement ne propose que **Cet ordinateur** comme endroit où vit le second, avec la ligne de votre organisation en dessous (voir [Premier lancement](/fr/first-launch/#on-a-computer-your-organization-manages)).
 - Quand seuls certains types de connexion à distance sont autorisés, Réglages → **Appareils** nomme les types que votre organisation autorise et ne propose d’ajouter que ceux-là.
   L’interrupteur **Peut contrôler votre second** ou **Peut prendre du travail** d’un ordinateur jumelé apparaît désactivé quand son type est laissé de côté, avec votre organisation pour raison.
+  Le premier lancement ne propose que les choix que ces types laissent ouverts : **Cet ordinateur** toujours, **Un autre ordinateur** et **Un qui tourne déjà** seulement si `computer-windows` est autorisé.
+  Sa ligne sur le déplacement du second plus tard ne s’affiche que si `work-computers` est autorisé.
 - Avec les Diagnostics désactivés, leur ligne dans Réglages → **Général** affiche **Désactivé**, avec l’endroit qui le fixe, à la place de l’interrupteur.
 - Avec les rapports d’utilisation désactivés, leur ligne dans Réglages → **Intelligence** affiche **Désactivé** de la même façon, et ne propose que **Retirer** pour une connexion déjà enregistrée.
 - Avec un accord obligatoire, sa ligne nomme la règle, et chaque accord en cours est listé avec **Retirer tous les accords** à côté.

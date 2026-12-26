@@ -128,7 +128,10 @@ This holds only where the part's delivery is batched pull requests, since the ba
 While that approval holds, the wait and the waits it carries neither hold the part's start nor its close; once an approval ends, the wait on that part holds again.
 The part starts in a working copy built on the approved version, fetched from the prerequisite's pushed branch (`WorkspaceService.approvedBaseAt`), and records it as `built_on`; a part placed on a computer that runs work starts only where its prerequisite's working copy is, so Automatic places it only on that computer or on this one, which fetches the version, and otherwise waits in line (`docs/helper.md`, "Automatic starts").
 Its brief names that version, says it is not merged yet, and tells it not to bring its branch up to date onto the branch work goes into while the prerequisite waits.
-Its review, its line count and its story read its difference against that version while the part's version builds on it and has taken in nothing newer from the default branch, whether or not the prerequisite merged since, since a squash merge never puts that version on the default branch (`TaskGraph.startedOn`, `WorkspaceService.builtOnAt`).
+Its review and its story read its difference against that version while the part's version builds on it and has taken in nothing newer from the default branch,
+whether or not the prerequisite merged since,
+since a squash merge never puts that version on the default branch (`TaskGraph.startedOn`, `WorkspaceService.builtOnAt`).
+Its merge card's line count leaves that version out even after the part took in newer commits or was rebased (`docs/card-authoring.md`, "The host's settle facts").
 A part on a computer that runs work is read there the same way: the revision read carries the approved version and answers the one it read from, and a computer without that change reads from the default branch, so its review brief names no approved version.
 If the prerequisite loses its approval before it merges, the idle ladder tells the part's crewmate once for each approval that ends (`base-approval-ended`), unless the prerequisite closed: a closed prerequisite is never approved again, and the batch line leaves the part out in words while its branch carries that unmerged work.
 The part then follows the part under it ("Following the part under it" below).
@@ -354,7 +357,20 @@ A wait on another task ends the same way when that task closes: one `dependency-
 A baseline wait also resumes sooner, when the own run of the check it names on the branch work goes into passes (`docs/forge.md`, "A main failure's wake").
 A wait the first mate recorded can end sooner: a report from the task it waits on wakes the first mate, which passes on a finding the waiter was held for and removes the link (`docs/report-sort.md`, "A hold on a task's finding ends when that task reports it").
 The wait's end opens a new idle episode, so the turn it starts is the task's own.
-It has two writers on an active row: a crewmate's report that names `check_back` (`TaskService.turns.recordReport`, `docs/report-sort.md` "A check-back on a running job"), and the first mate's hold, `update_task` `hold` (`TaskService.turns.hold`, `docs/report-sort.md` "Holding a started task until a time").
+A captain gate keeps the slot over a check-back reported while it stands;
+the sweep reads that check-back's time beside the gate from `delivery.checkBack` and ends it with the same steer,
+once,
+leaving the gate and its card as they are,
+and a captain gate that leaves first gives the slot back to a check-back still owed (`docs/report-sort.md`,
+"A check-back on a running job").
+The `at-time` gate has three writers on an active row:
+a crewmate's report that names `check_back` (`TaskService.turns.recordReport`,
+`docs/report-sort.md` "A check-back on a running job"),
+the idle ladder giving the slot back to a check-back still owed when a captain gate leaves (`IdleLadder.syncCaptainGate`,
+same section),
+and the first mate's hold,
+`update_task` `hold` (`TaskService.turns.hold`,
+`docs/report-sort.md` "Holding a started task until a time").
 Any turn's start clears it (`TaskService.turns.clearDeclaration`), with the rest of a report's declaration: the task is moving again, so its idle reminders count from that turn.
 A hold that ends sooner on an event names its Automation rule in the gate's `ref`, and that rule's run ends it as its time would (`docs/automation.md`, "A rule that ends a hold").
 A crewmate declares a wait with `waiting_on_captain` (`docs/report-sort.md`); the host does not parse a free-text wait.
@@ -486,11 +502,27 @@ On-request creation and updates still need no declaration, so the first mate can
 This is a generic input requirement, not a rule over plans, titles, parents or sequence labels; automatic scheduling and explicit independent work otherwise behave as before.
 `spawn_crewmate` gained `parent`, `blocked_by`, and `priority`; `after_task` stays as an alias of `blocked_by`.
 `spawn_crewmate`, `create_task` and `update_task` take `result_schema`, the JSON Schema a task's report `result` must fit, `branch_from`, the task whose last commit its working copy starts at, and `merge_from`, two or more tasks whose saved work it combines, each listed task still open or running added as a `blocks` wait; the schema and `merge_from` live on the shape and `branch_from` is a `branch-source` relationship, all change only before the task starts, `merge_from` never beside `branch_from`, and are refused as tool text when they do not hold (`docs/task-record.md`, "A typed result and where a working copy starts").
+`create_task` and `update_task` also take `markers`,
+the strings later work finds the task by,
+which `update_task` sets to exactly the list given,
+and which a closed task carries on through a `replaced-by` link or a stronger-model move's `retry-of` (`docs/task-record.md`,
+"A task's markers").
 A parent still says only what a task is part of and moves no code; `branch_from` and `merge_from`, the first mate's or a program part's (`docs/programs.md`, "Parts that combine"), are the relations that move code, and each task they name is a sibling, never the parent.
 Every write attaches the turn's ask to the task it acts on (P1's attach-first).
 The prompt's class 4 is "spawn or plan"; the C5 dispatch extractor sorts `create_task` with spawn, the graph edits with operate, and `tasks` with the reads.
 
-Crewmates (`src/core/pi/crewmateTaskTools.ts`, the same pair over Claude's tool server in `src/core/claude/claudeTaskTools.ts`): `file_followup` (title, `short_title`, goal, why, `blocks_me`, and for a test failure `test_failure` plus `test_path`) files an on-request task of its own - never a child - joined to the crewmate's task by a `discovered-from` edge and placed in its project and repo, and the first mate hears one `[fm-op]` that names the key, whether it holds the origin up, and the choices.
+Crewmates (`src/core/pi/crewmateTaskTools.ts`,
+the same pair over Claude's tool server in `src/core/claude/claudeTaskTools.ts`):
+`file_followup` (title,
+`short_title`,
+goal,
+why,
+`blocks_me`,
+`markers`,
+and for a test failure `test_failure` plus `test_path`) files an on-request task of its own - never a child - joined to the crewmate's task by a `discovered-from` edge and placed in its project and repo,
+and the first mate hears one `[fm-op]` that names the key,
+whether it holds the origin up,
+and the choices.
 An unsafe data reader's `file_followup` that also names an open `issue` and an `offer` a runbook declares, such as `reproduce` or `plan`, files nothing: the host keeps it as an offer row on the reader's approval card, and the captain's pick files it as that offer's step, which keeps no link to the issue, or files nothing (`docs/agents-reach.md`, "A reader's offer rows").
 The host stores `test_path` and answers with the existing key instead of filing a second open or active row for the same path; a test failure with no path is refused.
 A test that fails outside the crewmate's change is a follow-up only when it also fails on the untouched main line, otherwise one line in the report.

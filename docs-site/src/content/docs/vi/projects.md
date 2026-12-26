@@ -17,9 +17,9 @@ Bạn có thể thêm một dự án theo hai cách.
   Khi yêu cầu của bạn nêu công việc cần làm, thẻ thiết lập sẽ đặt công việc đó lên đầu, gộp các cài đặt được gợi ý vào một dòng, và bắt đầu khi bạn nhấn **Bắt đầu**.
   Khi chưa có công việc nào để bắt đầu, thẻ nêu tên dự án và các cài đặt của nó, và không có gì được thêm cho đến khi bạn nhấn **Thêm dự án**.
 - **Tự thêm.**
-  Mở **Cài đặt → Dự án** và dùng hàng **Thêm dự án** ở cuối danh sách.
+  Mở **Cài đặt → Dự án** và nhấn **Thêm dự án** ở cuối danh sách.
 
-Hàng **Thêm dự án** có bốn nút:
+**Thêm dự án** mở một hàng có bốn nút:
 
 1. **Thư mục trên máy tính này** thêm một thư mục bạn đã có trên máy tính nơi thuyền phó của bạn sống.
    Trên máy tính điều khiển thuyền phó của bạn, nút này nêu tên máy tính đó, chẳng hạn **Thư mục trên Mac mini**, và nhận đường dẫn của thư mục ở đó.
@@ -86,7 +86,7 @@ Việc này không thay đổi đăng nhập của bạn hay các commit trướ
 ## Nhiều kho lưu trữ trong một dự án {#several-repositories-in-one-project}
 
 Một dự án bắt đầu với một kho lưu trữ và có thể chứa thêm.
-Trang của dự án liệt kê chúng dưới **Kho lưu trữ**, mỗi kho có một thẻ mục.
+Trang của dự án có một thẻ mục cho mỗi kho, rồi đến **Toàn bộ dự án** cho những gì chúng dùng chung.
 
 Bạn có thể thêm một kho lưu trữ vào dự án theo hai cách.
 

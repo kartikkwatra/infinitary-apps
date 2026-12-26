@@ -438,6 +438,32 @@ export const callTurnSchema = z.strictObject({
 export type CallTurn = z.infer<typeof callTurnSchema>;
 
 /**
+ * A move the voice made on the card stack, which the window runs as its
+ * command and answers on `inf:call:moved` (docs/live-voice.md, "Moving
+ * through the cards"). `card` is the title words Go to a card looks for.
+ * Only a window whose connection lists `call-voice-moves` hears one.
+ */
+export const callMoveSchema = z.strictObject({
+  kind: z.literal("move"),
+  callId: z.string(),
+  moveId: z.string().min(1).max(128),
+  move: z.enum(VOICE_MOVES),
+  value: voiceViewSchema.optional(),
+  card: z.string().max(200).optional(),
+});
+
+/**
+ * A browser hand-off the voice pressed after the captain's yes: the window
+ * opens the task's browser view as the button's click would. Only a window
+ * whose connection lists `call-voice-held-presses` hears one.
+ */
+export const callBrowserSchema = z.strictObject({
+  kind: z.literal("browser"),
+  callId: z.string(),
+  browser: shellBrowserSchema,
+});
+
+/**
  * What a call says to the one window or phone that started it, unnumbered
  * and never kept (docs/live-voice.md, "Audio"): its state, a piece of the
  * voice's speech, the cut when the captain talks over it, and the words
@@ -472,20 +498,7 @@ export const callLiveSchema = z.discriminatedUnion("kind", [
     /** Requests the call started that have no result yet. */
     open: z.number().int().nonnegative(),
   }),
-  /**
-   * A move the voice made on the card stack, which the window runs as its
-   * command and answers on `inf:call:moved` (docs/live-voice.md, "Moving
-   * through the cards"). `card` is the title words Go to a card looks for.
-   * Only a window whose connection lists `call-voice-moves` hears one.
-   */
-  z.strictObject({
-    kind: z.literal("move"),
-    callId: z.string(),
-    moveId: z.string().min(1).max(128),
-    move: z.enum(VOICE_MOVES),
-    value: voiceViewSchema.optional(),
-    card: z.string().max(200).optional(),
-  }),
+  callMoveSchema,
   /**
    * The button a call's voice got ready on the card in front, which waits for
    * the captain's yes to its read-back (docs/live-voice.md, "Buttons held for
@@ -498,16 +511,7 @@ export const callLiveSchema = z.discriminatedUnion("kind", [
     cardId: z.string().min(1).max(128).nullable(),
     actionId: z.string().min(1).max(128).optional(),
   }),
-  /**
-   * A browser hand-off the voice pressed after the captain's yes: the window
-   * opens the task's browser view as the button's click would. Only a window
-   * whose connection lists `call-voice-held-presses` hears one.
-   */
-  z.strictObject({
-    kind: z.literal("browser"),
-    callId: z.string(),
-    browser: shellBrowserSchema,
-  }),
+  callBrowserSchema,
   /** A turn of the call as it now stands (`call-turns`). */
   z.strictObject({ kind: z.literal("turn"), callId: z.string(), turn: callTurnSchema }),
 ]);

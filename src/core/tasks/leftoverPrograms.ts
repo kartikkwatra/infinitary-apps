@@ -443,6 +443,16 @@ export class LeftoverPrograms {
     return this.sweeps.get(taskId) ?? Promise.resolve();
   }
 
+  /**
+   * Every sweep begun so far, settled, with the jobs it kept recorded: a
+   * first mate's move waits for them at its stop, so each job is named
+   * under the computer it runs on before the record crosses
+   * (docs/leftover-programs.md, "A first mate's move").
+   */
+  async allSettled(): Promise<void> {
+    await Promise.all(this.sweeps.values());
+  }
+
   sweeping(taskId: string): boolean {
     return this.running.has(taskId);
   }

@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} does not send its changes in batches, so nothing was done.",
+  "batchesControlStartCut": "The project's host took too long to answer, so no batch started. The changes keep their place in line.",
   "batchesControlStartEmpty": "{project} has no change in line that can go in a batch now, so no batch started.",
+  "batchesControlStartNone": "None of the changes in line could go in a batch, so no batch started. Each change's task says why.",
   "batchesControlStartOpen": "{project} already has {label} open, so no new batch started. The next one starts once it ends.",
   "batchesControlStartOpenPaused": "{project} already has {label} open, so no new batch started. New batches are paused, so the next one waits until you start it or resume new batches.",
   "batchesControlStopEnded": "That batch is no longer open at that version, so nothing was stopped. The Batches panel shows it as it is now.",
@@ -192,7 +194,11 @@
   "batchesPanelRerunPassed": "rerun passed",
   "batchesPanelResume": "Resume",
   "batchesPanelReviewFix": "Review the fix",
+  "batchesPanelStartFailed": "Start now did not work at {time}. {reason}",
   "batchesPanelStartNow": "Start now",
+  "batchesPanelStarting": "starting",
+  "batchesPanelStartingHeading": "A new batch is starting",
+  "batchesPanelStartingLine": "The next batch is starting, asked for at {time}.",
   "batchesPanelStateChecking": "Checking since {time}",
   "batchesPanelStateCombining": "Combining the changes again on the newest main branch",
   "batchesPanelStateMergeFailing": {

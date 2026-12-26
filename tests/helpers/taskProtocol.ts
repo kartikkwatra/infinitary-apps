@@ -75,6 +75,8 @@ export function taskProtocolFixture(
     sendTurn?: (run: () => void) => () => void;
     /** How many rows a board pushed from nothing reads or views on one turn. */
     boardPage?: number;
+    /** What a board from nothing waits for before its first part (`TaskProtocolOptions.readAhead`). */
+    readAhead?: Promise<void>;
     /** Whether a record's read carries its timeline, as the home's does (`TaskTimeline.history`). */
     timeline?: boolean;
     /** Whether the board follows a language change, as the home's does (`followLanguage`). */
@@ -127,6 +129,7 @@ export function taskProtocolFixture(
     nextTurn: options.nextTurn ?? afterThisTurn,
     sendTurn: options.sendTurn ?? afterThisTurn,
     ...(options.boardPage ? { boardPage: options.boardPage } : {}),
+    ...(options.readAhead ? { readAhead: options.readAhead } : {}),
     ...(options.modelLabel ? { modelLabel: options.modelLabel } : {}),
     ...(options.actions ? { actions: options.actions } : {}),
     ...(options.timeline ? { timeline: new TaskTimeline({ tasks }) } : {}),

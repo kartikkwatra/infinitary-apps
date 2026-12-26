@@ -4,7 +4,7 @@ import { readyPresentation } from "@shared/changePresentation";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import type { FolderRefreshRefusal } from "@shared/folderRefresh";
 import { fixedHoldWords, overridePasses, softHoldWords } from "@shared/holds";
-import { englishOf, said } from "@shared/i18n/said";
+import { englishOf, type SaidPart, said, saidPart } from "@shared/i18n/said";
 import type { MergeReview } from "@shared/mergeReview";
 import { MERGE_HOLD_REFUSAL } from "@shared/plainProblem";
 import { hostedPresentation } from "@shared/presentationDestination";
@@ -30,6 +30,7 @@ import {
   standingAuthorization,
 } from "./mergeAuthorization";
 import type { MergeIssuer } from "./mergeIssuerWords";
+import { reasonOf } from "./mergeOutcome";
 import { asksAbout, openReviewQuestions } from "./reviewCard";
 import type { SettleOutcome, SettleServiceHost } from "./settleHost";
 import type { SettleLease, SettleLocks } from "./settleLocks";
@@ -65,6 +66,13 @@ export function describeStatus(record: TaskRecord): string {
   if (record.status === "open") return failedStartOf(record) ? "could not start" : "queued";
   if (record.status === "active") return record.activity ?? "active";
   return record.closedReason ?? record.status;
+}
+
+/** Why a closed task has nothing left to merge, as Activity says it. */
+function closedReasonSaid(record: TaskRecord): SaidPart {
+  return record.closedReason === "merged" || record.closedReason === "landed"
+    ? saidPart("settleHoldAlreadyMerged")
+    : saidPart("settleHoldClosed");
 }
 
 /**
@@ -291,7 +299,7 @@ export class SettleService {
       return {
         ok: false,
         text: `Cannot merge: task ${taskId} is already ${describeStatus(record)}.`,
-        plain: `it is already ${describeStatus(record)}`,
+        ...reasonOf(closedReasonSaid(record)),
       };
     }
     // The close gate (children, blockers) is settleTaskOnce's single check,
@@ -409,14 +417,14 @@ export class SettleService {
       return {
         ok: false,
         text: `Cannot merge: task ${taskId} is already ${describeStatus(record)}.`,
-        plain: `it is already ${describeStatus(record)}`,
+        ...reasonOf(closedReasonSaid(record)),
       };
     }
     if (!opensPullRequest(this.host.taskDelivery(taskId))) {
       return {
         ok: false,
         text: `Cannot merge: task ${taskId} does not deliver as a pull request; close it with ${seatTool("settle_task")} land.`,
-        plain: "it does not deliver as a pull request",
+        ...reasonOf(saidPart("settleHoldNotPull")),
       };
     }
     // The close gate is settleTaskOnce's single check (WI-12).
@@ -1038,7 +1046,7 @@ export class SettleService {
           this.approvals.endAuthorization(
             taskId,
             "invalidated",
-            "the pull request merged at a different version",
+            saidPart("recordNoteMergeWhyMergedOther"),
             { feed: true },
           );
         }
@@ -1146,7 +1154,9 @@ export class SettleService {
         text: `Task ${taskId} "${record.title}" builds in place on the personal workspace: its changes are already there and committed, so there is nothing to merge, land, or discard. Close it with ${seatTool("settle_task")} done, why finished and evidence once its report is verified${
           this.host.runtimeState(taskId) ? ", or interrupt it with mode cancel to stop it" : ""
         }. ${fixedHoldWords("nothing-to-merge")}`,
-        plain: `it builds in place on your personal workspace, so there is nothing to ${mode === "discard" ? "discard" : "merge"}`,
+        ...reasonOf(
+          saidPart(mode === "discard" ? "settleHoldPersonalDiscard" : "settleHoldPersonalMerge"),
+        ),
       };
     }
     // A discard is the one drop, by its rules (INF-3169's piece 4).
@@ -1169,13 +1179,13 @@ export class SettleService {
         return {
           ok: false,
           text: `Nothing to merge: this task delivers an operation, not code. Verify the effect and close it done, why finished with evidence. ${fixedHoldWords("nothing-to-merge")}`,
-          plain: "it delivers an operation, not code, so there is nothing to merge",
+          ...reasonOf(saidPart("settleHoldOperationTask")),
         };
       if (this.host.deliverableOf(record) === "answer") {
         return {
           ok: false,
           text: `Nothing to ${mode === "merge-pr" ? "merge" : "land"}: task ${taskId} "${record.title}" delivers an answer, not a change - it commits nothing and opens no pull request, and its card is the deliverable. It closes when the captain resolves that card, or with ${seatTool("settle_task")} done, why answered once its answer is handed on. ${fixedHoldWords("nothing-to-merge")}`,
-          plain: "it delivers an answer, not a change, so there is nothing to merge",
+          ...reasonOf(saidPart("settleHoldAnswerTask")),
         };
       }
     }
@@ -1216,7 +1226,7 @@ export class SettleService {
           return {
             ok: false,
             text: `Cannot ${mode} task ${taskId}: ${waited.cancelled} while it waited for its crewmate's turn to end.`,
-            plain: `${waited.cancelled} while its crewmate was working`,
+            ...reasonOf(saidPart("settleHoldMergeWayChanged")),
           };
       }
       return await this.settleTaskOnce(

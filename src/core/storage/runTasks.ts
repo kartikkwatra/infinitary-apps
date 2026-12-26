@@ -1,6 +1,7 @@
 import type { AppDatabase } from "./db";
 import { indexedBy, indexedByBuilt } from "./indexReadiness";
 import { prepared } from "./statements";
+import { everyTask } from "./taskInvariants";
 
 /**
  * The run an event names, as `savedRunOf` (taskOrigin.ts) reads it: a saved
@@ -98,8 +99,9 @@ export function firstRunsOf(
   const sql = `WITH RECURSIVE origin(id, task) AS (
       SELECT value, value FROM json_each(?)
       UNION
-      SELECT origin.id, t.parent_id FROM origin JOIN tasks t ON t.id = origin.task
-      WHERE t.parent_id IS NOT NULL AND ${programPart(true)}
+      SELECT origin.id, t.parent_id
+      FROM origin JOIN tasks t ${indexedByBuilt(db, "tasks_lineage")} ON t.id = origin.task
+      WHERE ${everyTask("t.")} AND t.parent_id IS NOT NULL AND ${programPart(true)}
         AND ${noEarlierRunNote(order, "t.id")}
     )
     SELECT origin.id, ${RUN_RULE} AS ruleId, ${runField("name")} AS name

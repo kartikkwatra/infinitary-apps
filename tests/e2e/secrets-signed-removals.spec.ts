@@ -1,8 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { hostPlatform } from "../../src/core/platform";
 import * as m from "../../src/shared/i18n/messages.generated";
-import { INTEGRATION_RULE_WORDS } from "../../src/shared/integrations";
 import {
   SAVED_DECISION_WORDS,
   SECRET_APPROVAL_CARD_WORDS,
@@ -11,16 +10,13 @@ import {
   secretsNamed,
 } from "../../src/shared/secrets";
 import type { LaunchedApp } from "./launch";
-import { launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
+import { crewUse, launchSecrets, type SecretsJourneyGlobal, secretsArea } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { MAC_ONLY_TAG } from "./tags";
 import { focusOn, pressKey } from "./windowKeys";
 
 const AIR = "MacBook Air";
-/** A secret row's Crew use switch, as each state names itself to assistive tech. */
-const ALWAYS_ON = `${m.settingsSecretsAlwaysLabel()}: ${INTEGRATION_RULE_WORDS.allow}`;
-const ASKS_YOU = `${m.settingsSecretsAlwaysLabel()}: ${INTEGRATION_RULE_WORDS.ask}`;
 const CALENDAR = "Planning calendar";
 const UNTOUCHED = "Release calendar";
 const PHONE = "Planning iPhone";
@@ -138,7 +134,7 @@ for (const fromHome of [false, true])
         await pressKey(summary, "Enter");
       };
       await opened(page, "planning-calendar");
-      const remove = row(page).getByRole("button", { name: ALWAYS_ON, exact: true });
+      const remove = crewUse(row(page), "ask");
       await expect(remove).toBeDisabled();
 
       await pro.page.evaluate(
@@ -204,14 +200,12 @@ for (const fromHome of [false, true])
       }
       const homeSection = settingsSection(pro.page, "secrets");
       const request = async (
-        button: ReturnType<typeof row>,
-        name: string,
+        trigger: Locator,
         confirm: string,
         expectedStatus = m.settingsSecretsRemovalOnMac({ mac: AIR }),
       ) => {
-        const trigger = button.getByRole("button", { name, exact: true });
         await focusOn(trigger);
-        await pressKey(trigger, "Enter");
+        await pressKey(trigger, "Space");
         if (fromHome) {
           await pressKey(
             homeSection
@@ -223,19 +217,20 @@ for (const fromHome of [false, true])
         }
       };
       const startRule = () =>
-        request(row(fromHome ? pro.page : page), ALWAYS_ON, m.settingsSecretsAlwaysOffAnswer());
+        request(
+          crewUse(row(fromHome ? pro.page : page), "ask"),
+          m.settingsSecretsAlwaysOffAnswer(),
+        );
       if (fromHome) {
         const sibling = keyRow(page, "release-calendar");
-        const siblingRemove = sibling.getByRole("button", { name: ALWAYS_ON, exact: true });
-        await pressKey(siblingRemove, "Enter");
+        await pressKey(crewUse(sibling, "ask"), "Space");
         const keepSibling = sibling.getByRole("button", {
           name: m.settingsSecretsAlwaysOffKeep(),
           exact: true,
         });
         await expect(keepSibling).toBeFocused();
         await request(
-          row(pro.page),
-          ALWAYS_ON,
+          crewUse(row(pro.page), "ask"),
           m.settingsSecretsAlwaysOffAnswer(),
           m.settingsSecretsRemovalMacBusy({ mac: AIR }),
         );
@@ -261,7 +256,7 @@ for (const fromHome of [false, true])
       await startRule();
       await pressKey(question, "Enter");
       // The signed removal drops exactly that one secret; the other stays Always allowed.
-      await expect(row(page).getByRole("button", { name: ASKS_YOU, exact: true })).toBeVisible();
+      await expect(crewUse(row(page), "ask")).toBeChecked();
       expect((await homeView()).alwaysAllowed).toEqual(["release-calendar"]);
       expect(await remoteConfirmations()).toBe(2);
 
@@ -274,8 +269,10 @@ for (const fromHome of [false, true])
       const macRow = (where: Page) =>
         devices(where).locator("[data-secret-approval-device]").filter({ hasText: AIR });
       await request(
-        macRow(fromHome ? pro.page : page),
-        SECRETS_WORDS.stopApprovals,
+        macRow(fromHome ? pro.page : page).getByRole("button", {
+          name: SECRETS_WORDS.stopApprovals,
+          exact: true,
+        }),
         SECRETS_WORDS.stopApprovals,
       );
       await expect(

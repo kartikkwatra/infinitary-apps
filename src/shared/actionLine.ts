@@ -59,9 +59,11 @@ export type ActionLine = {
    * A hands line whose card the host writes from the checked request, at
    * any wake (the setup card, docs/fleet.md "Asking the first mate to add a
    * project"): app_change puts it up through its delegate's `propose`, and
-   * only the captain's click on it runs the line's change.
+   * only the captain's click on it runs the line's change. `when-asked`
+   * puts it up only at a wake the captain began, as `handover` does, for a
+   * card that asks their consent to a setting (`SETTING_PRESS_ACTIONS`).
    */
-  proposes?: true;
+  proposes?: true | "when-asked";
   /**
    * The card a hands line offers in place of acting, from the value the
    * Firstmate passed and the line's current value: its words and its one
@@ -199,7 +201,6 @@ export type HandoverOffer = {
     | { addFormCan: "control" | "work" }
     | { update: string }
     | { tailscale: boolean }
-    | { ability: { deviceId: string; ability: "control" | "work"; on: boolean } }
     | { privateSite: string }
     | { signIn: string }
     | { signInOn: { deviceId: string; providerId: string } };

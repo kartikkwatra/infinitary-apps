@@ -98,7 +98,7 @@ Once a computer has joined, opening Infinitary there shows your first mate.
 The top of the window shows that computer's name after a dot; rest on the dot, or reach it with Tab, to read "Controlling" and that name.
 Your cards, tasks and conversation stay on the computer where your first mate lives.
 
-Each computer keeps its own Appearance, Keyboard and Panels.
+Each computer keeps its own Appearance, Keyboard and Panels settings, along with its dictation key, switch and speech model.
 Your own themes and music styles are the exception: every computer shows the same ones, kept on the computer where your first mate lives, and each computer still picks which one it wears and plays.
 When you ask your first mate to change one of those settings from a computer, it reads and changes it on that computer unless you name another.
 Other Settings sections are read and changed on the computer where your first mate lives.
@@ -151,6 +151,17 @@ In any window that controls your first mate, a computer that runs work has two m
 
 No switch waits on another.
 On the computer that runs your first mate, turning off **Runs your first mate**, **Can run your first mate** or **Can control your first mate** first asks which computer your first mate moves to.
+
+### The hours a computer takes work
+
+Under **Can take work**, each computer that runs work, the one your first mate lives on included, says when it takes work the app sends it on its own: at any time, or only in the hours you gave it.
+**Change hours** opens them in place: pick the days, a **From** and a **To** time for each set of hours, and **Save hours**; an end before the start runs past midnight.
+**Any time** clears them.
+You can also tell your first mate, in your own words, when a computer should take work, and it sets the same hours from your words.
+
+Outside its hours, the app sends that computer no new task: it picks another computer, or the task waits and says when the first computer's hours open.
+Work already there when its hours end moves to another computer at its turn's end, or pauses until the hours open again.
+A task you send to a computer by name, or start with **Start now**, still goes at any time and keeps running there until it finishes.
 
 ### Add a computer that only takes work
 
@@ -225,6 +236,10 @@ The task record then shows a run waiting its turn, and it starts by itself once 
 Turning it off while runs wait asks first and says how many start at once.
 Runs already going keep going either way.
 After the update that added it, a computer whose crew had runs waiting or running kept it on; the others start with it off.
+
+When another computer can take that work now, it does not wait for hours.
+After a run has waited 30 minutes, the app moves its task to a computer that takes work, is inside its hours, runs no heavy run and has room for it, unless you chose or kept the task's computer or your directions say otherwise.
+It moves when its turn ends, its run keeps its place in line, and the task's **Activity** says how long it waited and where it went.
 
 ## Disk space on a computer that runs work
 

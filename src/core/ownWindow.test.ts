@@ -1,7 +1,12 @@
 import { OWN_WINDOW_WORDS, type OwnWindowAsked } from "@shared/ownWindow";
 import { describe, expect, it, vi } from "vitest";
 import type { BrowserViewer } from "./browser/browserViews";
-import { OwnWindow, PANEL_CAPTURE_ANSWER_MS, SECRET_COPY_ANSWER_MS } from "./ownWindow";
+import {
+  CONFIRMATION_WINDOW_ANSWER_MS,
+  OwnWindow,
+  PANEL_CAPTURE_ANSWER_MS,
+  SECRET_COPY_ANSWER_MS,
+} from "./ownWindow";
 import type { SecretClipboard } from "./secrets/clipboard";
 
 // INF-3660's plan, the rule the captain approved: a first mate a command started keeps the
@@ -70,6 +75,35 @@ describe("this computer's window, as a first mate a command started asks it", ()
     own.here(again.viewer);
     window.drop();
     expect(own.open()).toBe(true);
+  });
+
+  // Outside issues #791 and #2263: the window a Windows prompt opens over must never cost the
+  // person the prompt, so a window that never answers leaves it standing on its own.
+  it("lets a confirmation go on without a window that never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { own, sent } = firstMate();
+      own.here(connection(["window-confirmation-owner"]).viewer);
+      const over: string[] = [];
+      const confirmation = own.confirmation({
+        available: async () => true,
+        confirm: async () => false,
+        over: (window) => ({
+          available: async () => true,
+          confirm: async () => {
+            over.push(await window().then(String, () => "alone"));
+            return true;
+          },
+        }),
+      });
+      const confirmed = confirmation.confirm("Allow this use of Deploy key");
+      expect(sent.map(({ ask }) => ask)).toEqual([{ kind: "confirmation-window" }]);
+      await vi.advanceTimersByTimeAsync(CONFIRMATION_WINDOW_ANSWER_MS);
+      expect(await confirmed).toBe(true);
+      expect(over).toEqual(["alone"]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // Outside issue #654: beside a command the first mate's program draws no

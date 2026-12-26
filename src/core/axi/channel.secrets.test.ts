@@ -705,13 +705,15 @@ describe("the Secrets command's disposable operation proof", () => {
     await press(SECRETS_WORDS.task);
     await settle(asked.receipt?.request);
     expect(readdirSync(output)).toEqual(["runs.txt"]);
+    // The press draws its card again while its confirmation is open (docs/secrets.md, "Trusted approvals").
+    const drawn = cards.length;
 
     // The task's allowance now covers the run, so a new --id would raise no
     // card: the refused --id answers its refusal without those words.
     expect(await inject("smoke-1")).toEqual({
       receipt: { request: first.receipt?.request, state: "denied" },
     });
-    expect(cards).toHaveLength(2);
+    expect(cards).toHaveLength(drawn);
   });
 
   it("gives a task on another computer the catalog alone: list and show answer, every use is unavailable", async () => {

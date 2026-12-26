@@ -2,6 +2,10 @@ import { KeyedTurns } from "../keyedTurns";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { ContextRow } from "./contextDelivery";
 
+/** The open messages a context lists, with its words about them. */
+export type OpenAskRows = { note?: string; unlisted?: string; rows: ContextRow[] };
+type ReadAhead = { rows: ContextRow[]; asks: OpenAskRows | undefined };
+
 /**
  * Crew rows read together: enough to share a read's statements, and few
  * enough that rows whose pages come off the disk stay inside a turn (32 of
@@ -23,7 +27,8 @@ const KEPT_MS = 1_000;
  * The crew rows of the first mate's next context, read on main-thread turns
  * of their own before the turn that builds and serves it (INF-17270): on a
  * record the captain's size they are half of a context's time, and the start
- * of a turn follows it on the same thread.
+ * of a turn follows it on the same thread. A context built on a fold's lists
+ * every open message, so those are read ahead with them.
  *
  * A context is of one moment, so rows are served only while nothing has been
  * written since their first read; otherwise the context reads them itself.
@@ -31,7 +36,7 @@ const KEPT_MS = 1_000;
 export class ContextReadAhead {
   /** One reading at a time, so two messages' turns keep the order they came in. */
   private readonly line = new KeyedTurns();
-  private kept: { stamp: string; at: number; rows: ContextRow[] } | undefined;
+  private kept: ({ stamp: string; at: number } & ReadAhead) | undefined;
   private warmed = false;
 
   constructor(
@@ -43,6 +48,8 @@ export class ContextReadAhead {
       together<T>(read: () => T): T;
       roster: () => TaskRecord[];
       rows: (records: TaskRecord[]) => ContextRow[];
+      /** The open messages, or undefined while the context lists too few to need a turn. */
+      asks: () => OpenAskRows | undefined;
       /**
        * The context's other long reads. The first of each in a process loads
        * its pages and compiles its statements, together a fifth of a second
@@ -69,12 +76,12 @@ export class ContextReadAhead {
     });
   }
 
-  /** The rows read ahead, once, while they still say what a reading now would. */
-  take(): ContextRow[] | undefined {
+  /** What was read ahead, once, while it still says what a reading now would. */
+  take(): ReadAhead | undefined {
     const kept = this.kept;
     this.kept = undefined;
     if (!kept || performance.now() - kept.at > KEPT_MS) return undefined;
-    return kept.stamp === this.host.stamp() ? kept.rows : undefined;
+    return kept.stamp === this.host.stamp() ? kept : undefined;
   }
 
   /** False when something was written while the rows were read. */
@@ -97,7 +104,13 @@ export class ContextReadAhead {
       if (stopped()) return true;
       if (this.host.stamp() !== stamp) return false;
     }
-    this.kept = { stamp, at, rows };
+    const asks = this.host.together(this.host.asks);
+    if (asks) {
+      await mainThreadTurn();
+      if (stopped()) return true;
+      if (this.host.stamp() !== stamp) return false;
+    }
+    this.kept = { stamp, at, rows, asks };
     return true;
   }
 }

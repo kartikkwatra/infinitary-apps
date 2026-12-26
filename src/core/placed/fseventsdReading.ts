@@ -17,7 +17,8 @@ const units: Partial<Record<string, number>> = {
   T: 1024 ** 4,
 } as const;
 
-function topBytes(value: string | undefined, unit: string | undefined): number | undefined {
+/** A size as top prints it, such as `4214M`, in bytes. */
+export function topBytes(value: string | undefined, unit: string | undefined): number | undefined {
   const result = Math.round(Number(value) * (units[unit ?? ""] ?? Number.NaN));
   return Number.isSafeInteger(result) ? result : undefined;
 }
