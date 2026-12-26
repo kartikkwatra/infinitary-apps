@@ -8,7 +8,7 @@ import type { LoadDemand } from "@shared/load";
  */
 
 /** A run on, or on its way to, that computer. */
-export type RunThere = {
+export type SentLoad = {
   /** What it was sent for: the processors asked and the memory it needs. */
   reserve: LoadDemand;
   /** The most memory it may use there. */
@@ -31,7 +31,7 @@ function heldAt(uses: readonly MemoryUse[], readAt: number): number {
 }
 
 /** `readAt` is when the reading of the computer began. */
-export function stillToTake(runs: readonly RunThere[], readAt: number): LoadDemand {
+export function stillToTake(runs: readonly SentLoad[], readAt: number): LoadDemand {
   const taken = { cpu: 0, memoryBytes: 0 };
   for (const { reserve, ceilingBytes, startedAt, uses } of runs) {
     // From its start on, the reading's idle share counts what it uses.

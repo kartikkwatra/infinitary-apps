@@ -191,11 +191,13 @@ While a run is there, no waiting task is moved to it.
 
 Runs there together are counted by `stillToTake` (`src/core/placed/sentRunRoom.ts`), which comes off the room its reading shows:
 
-- **Memory.** What each run needs less what its programs already held when the reading was taken, so its use is counted once.
+- **Memory.**
+  What each run needs less what its programs already held when the reading was taken, so its use is counted once.
   Each look at a run, every 10 seconds, reads its unit's memory without file cache.
   The least seen from the last look before the reading on counts, since a run may have grown or shrunk after it.
   A run past what it needs is counted at its ceiling, and one still being set up at all it needs.
-- **Processors.** What each run asks, never more than half of the most a lone run could have there, until a reading begins after its command started; from then on the reading's idle share counts it.
+- **Processors.**
+  What each run asks, never more than half of the most a lone run could have there, until a reading begins after its command started; from then on the reading's idle share counts it.
 
 Each ceiling is at most the room left when its run was sent, but the ceilings together can pass the computer's memory, since a run is counted by what it needs.
 Every run there ends itself when under 1 GiB is left, so several can end together, and each takes its old place here.

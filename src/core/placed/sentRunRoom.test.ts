@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type RunThere, stillToTake } from "./sentRunRoom";
+import { type SentLoad, stillToTake } from "./sentRunRoom";
 
 // INA-121: the person's other computer holds "as many as its measured free memory and
 // processor room allow". Its reading and the looks at each run are taken at different
@@ -10,7 +10,7 @@ import { type RunThere, stillToTake } from "./sentRunRoom";
 const MIB = 1024 ** 2;
 const READ_AT = Date.UTC(2027, 0, 5, 9);
 /** A build that needs 3,000 MiB by its measured peaks and declared 6,000. */
-const build = (given: Partial<RunThere>): RunThere => ({
+const build = (given: Partial<SentLoad>): SentLoad => ({
   reserve: { cpu: 3, memoryBytes: 3000 * MIB },
   ceilingBytes: 6000 * MIB,
   startedAt: READ_AT - 60_000,
@@ -21,7 +21,7 @@ const seen = (...looks: [seconds: number, mib: number][]) =>
   looks.map(([seconds, mib]) => ({ at: READ_AT + seconds * 1000, bytes: mib * MIB }));
 
 describe("what runs sent to another computer may still take", () => {
-  it.each<[string, Partial<RunThere>, number, number]>([
+  it.each<[string, Partial<SentLoad>, number, number]>([
     ["is all of it while a run is set up", { startedAt: undefined }, 3, 3000],
     [
       "keeps the processors of a run started since the reading",
