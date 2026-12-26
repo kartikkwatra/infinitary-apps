@@ -80,6 +80,24 @@ describe("a task the captain placed", () => {
   });
 });
 
+// The person's ask: keep both the GitHub runs and the makers' mover, neither undoing the other.
+describe("a run on GitHub", () => {
+  const demand = { cpu: 2, memoryBytes: GIB };
+
+  it("keeps its task here, with another run of it waiting too, until GitHub gives it back", async () => {
+    const w = waitingWorld({ start: NOW });
+    const away = { taskId: "ledger", demand, joined: waited(90), onGithub: { sinceMs: MINUTE } };
+    w.waits(away);
+    w.waits({ taskId: "ledger", demand, joined: waited(40) });
+    await w.look();
+    expect(w.asked).toEqual([]);
+    w.lines.set(null, [{ taskId: "ledger", demand, joined: waited(90) }]);
+    w.clock.now += MINUTE;
+    await w.look();
+    expect(w.asked.map((move) => move.taskId)).toEqual(["ledger"]);
+  });
+});
+
 /**
  * The plan replaced the line's move card only for the moves the app makes, so
  * a task it could not settle is still offered there; the review of that change

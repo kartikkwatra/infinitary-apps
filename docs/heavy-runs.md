@@ -274,8 +274,8 @@ Neither ever stops, pauses or re-queues a running run.
 A crewmate is served the line's instruction (`CREWMATE_LOAD_LINE`) and the load wrapper's words in the secrets line only where the switch is on, read when its conversation starts; the load command stays in every shell, so a background job keeps its cancel line, and its bare help says when that computer's scheduler is off.
 A work computer whose Infinitary does not read the switch (`load-scheduler.md`) keeps its line on, so while its switch reads off the home grants its tasks no load command.
 
-The update that brought the switch turned it off on every computer whose line held nothing then, and kept it on, recorded as set, on one that held a run (the captain's pick, "Off at the update, except a computer whose line holds runs then").
-The first mate's computer decides its own at its first open of that version from its saved holds and restart places (`LoadLine.holdsRun`), and each work computer's from that computer's first answer to the updated home's load order, which says `holds` when that line holds a run or a restart place.
+The update that brought the switch kept it on, recorded as set, on a first mate's computer whose line had served a run before it (`LoadLine.servedBefore`) or kept a restart place, read at its first open of that version, since only a waiting run can go to GitHub ("Running on GitHub").
+On a computer that runs work it stayed on only where the line held a run then, and turned off on the others; the home reads that from the first answer to its load order, which says `holds` when that line holds a run or a restart place.
 Until it decides, the home sends that computer no `scheduler`, so its line stays as it was.
 A computer added later starts off.
 
@@ -803,7 +803,7 @@ It reads the home's resource feed, looks the lines over at most every 15 seconds
   Its place follows Automatic (`TaskPlacement.followsAutomatic`): no computer named for it, its parent or its project.
   It is not kept there ("A keep"), the captain did not move it there, and no move the app asked off that computer was cancelled (`WaitMove.stays`).
   Nothing would hold its move past its turn:
-  no run of it going in the line,
+  no run of it going in the line or on GitHub ("Running on GitHub"),
   and no settling merge,
   open page or open independent review,
   since its waiting run would otherwise leave the line for a move that cannot start.

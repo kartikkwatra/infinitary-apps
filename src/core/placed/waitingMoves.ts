@@ -203,7 +203,7 @@ export class WaitingMoves implements WaitingMovesFeed {
     if (!left) return "destination";
     const demand = record.shape?.wait_move?.demand ?? { cpu: 0, memoryBytes: 0 };
     // A running one already shows in the reading; one still waiting does not.
-    const queued = sent.filter((run) => run.state === "waiting");
+    const queued = sent.filter((run) => run.state === "waiting" && !run.onGithub);
     const free = (key: keyof LoadDemand) =>
       left.room[key] - queued.reduce((sum, run) => sum + run.demand[key], 0);
     return free("cpu") >= demand.cpu && free("memoryBytes") >= demand.memoryBytes
@@ -279,7 +279,8 @@ export class WaitingMoves implements WaitingMovesFeed {
         if (!runs.some((run) => (run.ageMs ?? 0) >= LINE_WAIT_BOUND_MS)) continue;
         const record = this.host.task(taskId);
         if (!record || (record.deviceId ?? null) !== computerId) continue;
-        const waiting = runs.filter((run) => run.state === "waiting");
+        // A run on GitHub still reads as waiting, and its result comes back to the shell here.
+        const waiting = runs.filter((run) => run.state === "waiting" && !run.onGithub);
         const waitedMs = Math.max(
           0,
           ...waiting.map((run) => this.waitedHere(computerId, run, record, now)),

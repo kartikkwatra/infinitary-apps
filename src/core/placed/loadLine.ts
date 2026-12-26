@@ -271,6 +271,8 @@ export class LoadLine {
   private readonly unkept: EndedRuns;
   private readonly front: LoadFront;
   private readonly places: LoadPlaces;
+  /** Whether this computer's line kept a holds file before this open (the scheduler's update rule). */
+  readonly servedBefore: boolean = true;
   private readonly runCalls: LoadRunCalls;
   private readonly claims: LoadClaims;
 
@@ -358,8 +360,8 @@ export class LoadLine {
       this.held = z.array(heldSchema).parse(JSON.parse(readFileSync(options.stateFile, "utf8")));
     } catch (error) {
       this.held = [];
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT")
-        this.fail(new LoadStoreFailure("unreadable", { cause: error }), true);
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") this.servedBefore = false;
+      else this.fail(new LoadStoreFailure("unreadable", { cause: error }), true);
     }
     this.unkept = new EndedRuns(options.endedFile ?? join(dirname(options.stateFile), ENDED_FILE));
     // A file that cannot be removed only takes space: the line reads none of it.
@@ -474,7 +476,7 @@ export class LoadLine {
     return this.held.length > 0;
   }
 
-  /** Whether the line holds a run or a place an app restart ended (the scheduler's update rule). */
+  /** Whether the line holds a run or a place an app restart ended (a work computer's update rule). */
   holdsRun(): boolean {
     return this.held.length > 0 || this.places.anyAway();
   }

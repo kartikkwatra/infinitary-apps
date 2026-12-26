@@ -529,7 +529,7 @@ export async function startHomeDevices(options: {
   });
   schedulerSwitches = await SchedulerSwitches.open({
     path: join(paths.userData, "load", SCHEDULER_FILE),
-    homeBusy: () => loadLine.holdsRun(),
+    homeBusy: () => loadLine.servedBefore || loadLine.holdsRun(),
     computers: () =>
       devices
         .list()

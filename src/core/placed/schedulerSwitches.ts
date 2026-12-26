@@ -25,9 +25,10 @@ type SchedulerFile = z.infer<typeof schedulerFileSchema>;
  * (docs/heavy-runs.md, "When the scheduler is off"), kept on the first mate's
  * computer and set only by the captain's click. Off when never set.
  *
- * The update rule (the captain's off-unless-busy answer): the first open
- * without the file is this version's first, so the home's own switch stays on,
- * recorded, when its line holds a run then, and every computer that already
+ * The update rule: the first open without the file is this version's first, so
+ * the home's own switch stays on, recorded, when its line served a run before
+ * then, since the runs sent to GitHub leave only a line that waits
+ * (docs/heavy-runs.md, "Running on GitHub"), and every computer that already
  * ran work keeps its line until the first line answer this home hears from it
  * decides the same way. A fresh install has no runs and no computers, so
  * everything reads off.
@@ -48,7 +49,7 @@ export class SchedulerSwitches {
 
   static async open(options: {
     path: string;
-    /** Whether the home's own line holds a run or a kept restart place, read at this open. */
+    /** Whether the home's own line ever served a run or keeps a restart place, read at this open. */
     homeBusy: () => boolean;
     /** The computers on the list that run work, read at this open. */
     computers: () => string[];

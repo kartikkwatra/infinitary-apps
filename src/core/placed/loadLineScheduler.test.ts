@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
@@ -108,8 +108,8 @@ describe("a line whose scheduler is off", () => {
   });
 });
 
-// The captain's update answer (existing: off-unless-busy): "Off at the update, except a
-// computer whose line holds runs then", read from the line's own saved files at first open.
+// The person's ask for this copy: keep the switch, and start it on where the line already
+// works, as today. Read from the line's own saved files at first open.
 describe("the update rule on the first mate's computer", () => {
   const firstOpen = (folder: string) =>
     SchedulerSwitches.open({
@@ -122,17 +122,17 @@ describe("the update rule on the first mate's computer", () => {
           groupExists: () => false,
         });
         lines.push(line);
-        return line.holdsRun();
+        return line.servedBefore || line.holdsRun();
       },
       computers: () => [],
     });
 
-  it("keeps the switch on when the saved line holds a run an app restart ended, and off when it holds none", async () => {
+  it("keeps the switch on where the line served a run that has since ended, and off on a fresh install", async () => {
     const { line, claim, rows, clock, folder } = setup({ on: true });
     line.observe(busy, rows(), clock.now);
     expect((await claim("A", 4, 8 * gib)).state).toBe("waiting");
     line.dispose();
-    expect(existsSync(join(folder, "holds.json"))).toBe(true);
+    writeFileSync(join(folder, "holds.json"), "[]");
     expect((await firstOpen(folder)).isOn(null)).toBe(true);
 
     expect((await firstOpen(scratchDir("scheduler-idle-home-"))).isOn(null)).toBe(false);
