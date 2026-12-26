@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import { isAuthFailureMessage } from "@shared/authFailure";
 import { CLAUDE_ACCESS_RENEW_WORDS, claudeAccessRefusedText } from "@shared/claudeAccess";
 import { isCustomApiProvider } from "@shared/customApi";
 import * as m from "@shared/i18n/messages.generated";
 import { saidLine } from "@shared/i18n/said";
 import { FIRSTMATE_SESSION_ID } from "@shared/observe";
-import { isRunawayProviderError } from "@shared/plainProblem";
+import { commandWaitedOn, isRunawayProviderError } from "@shared/plainProblem";
 import { backendForProvider, catalogEntry } from "@shared/providers";
 import { clockTime, type QuotaSnapshotView } from "@shared/quota";
 import { type SeatToolHeard, seatServing } from "../axi/seatCommands";
@@ -45,7 +46,7 @@ import {
   spentAttemptOf,
 } from "./hostCards";
 import type { LocalOrchestratorSeat } from "./localOrchestrator";
-import type { SeatMoveReason, WakeSeat } from "./noticeWakes";
+import type { SeatMoveReason, SeatMover, WakeSeat } from "./noticeWakes";
 import {
   ALLOWANCE_CHECKING_WORDS,
   allowanceCheckedWords,
@@ -58,6 +59,7 @@ import {
   seatSessionSpec,
 } from "./seat";
 import { digestFor, seatBackendOf, seatIdentity } from "./seatDigest";
+import { SeatSummaryPoint } from "./seatSummaryPoint";
 
 /**
  * Consecutive flagship runaways (max_time_limit / token-generation /
@@ -79,7 +81,8 @@ export function formatFlagshipError(
 ): string {
   const trimmed = error.trim();
   if (!trimmed) return "unknown error";
-  if (!model) return trimmed;
+  // The app's own slowness: naming the model would blame it.
+  if (!model || commandWaitedOn(trimmed) !== undefined) return trimmed;
   const name = catalogEntry(model.provider)?.name ?? model.provider;
   const prefix = `${name} ${model.id}: `;
   if (trimmed.startsWith(prefix)) return trimmed;
@@ -114,8 +117,15 @@ type FirstmateSeatHost = {
     commands: boolean,
   ): ReturnType<typeof buildFirstmateTools>;
   sequences(): ServedSequences;
-  /** A new session read no context of this app's: the next input is complete. */
+  /** The app command the running turn waits on, for the line its time limit cuts it with. */
+  waitingOn(): string | undefined;
+  /** What the conversation read is no longer vouched for: the next input is complete. */
   contextChanged(): void;
+  /**
+   * A session opened on this conversation (`seatIdentity`): the same
+   * conversation keeps what it read, and another one reads it all again.
+   */
+  sessionOpened(conversation: string): void;
   onSessionEvent(event: SessionEvent): void;
   /** One delivery attempt of the first mate's inbox lane. */
   drain(): Promise<void>;
@@ -137,6 +147,8 @@ export class FirstmateSeat {
   /** After RUNAWAY_REFUSE_AFTER, idle turns wait for Retry rather than hang. */
   runawayRefused = false;
   private readonly seats: SessionFactories;
+  /** Where this conversation summarizes. */
+  readonly summaryPoint: SeatSummaryPoint;
   /** The tool surface fingerprint of the bound session (R2 contract stamp). */
   toolsSha: string | null = null;
   /** The bound backend's served prompt sha (R2 contract stamp); it differs on Claude. */
@@ -171,11 +183,12 @@ export class FirstmateSeat {
   /** The attached seat: its session's identity on the digest, provider and model. */
   boundSeat: { identity: string; provider: string; model: string } | undefined;
   /**
-   * A move the captain chose, waiting for the attachment that carries it
-   * out: that attachment's first turn gets the `seat-moved` wake.
+   * A move waiting for the attachment that carries it out: that
+   * attachment's first turn gets the `seat-moved` wake, which says who
+   * chose it.
    */
   private pendingMove:
-    | { from: WakeSeat; fromIdentity: string | undefined; reason?: SeatMoveReason }
+    | { from: WakeSeat; fromIdentity: string | undefined; by: SeatMover; reason?: SeatMoveReason }
     | undefined;
 
   constructor(
@@ -183,6 +196,7 @@ export class FirstmateSeat {
     private readonly host: FirstmateSeatHost,
   ) {
     this.localSeat = options.localOrchestrator;
+    this.summaryPoint = new SeatSummaryPoint(options.settings);
     this.seats = options.seats ?? {
       pi: createPiSessionFactory({ agentDir: options.paths.piAgentDir }),
     };
@@ -220,6 +234,18 @@ export class FirstmateSeat {
     this.unsubscribe = undefined;
     this.session?.dispose();
     this.session = undefined;
+  }
+
+  /**
+   * Let go of the session and wait for its last write, so a pass can rewrite
+   * the files this conversation reopens from. What it read is no longer
+   * vouched for then, so the next input is complete.
+   */
+  async releaseForRewrite(): Promise<void> {
+    const session = this.session;
+    this.detach();
+    this.host.contextChanged();
+    await session?.closed().catch(() => {});
   }
 
   /**
@@ -276,6 +302,7 @@ export class FirstmateSeat {
     this.options.settings.setFirstmateAntigravitySession(null);
     // The turns the digest carries across belong to the sessions just forgotten.
     this.options.settings.setFirstmateSeatDigest([]);
+    this.options.settings.setFirstmateReload(null);
     // The Claude seat copies its transcript as the client exits. Wait for that
     // last write, then remove every Firstmate transcript directory. The
     // supervision session retired with S7c; a leftover transcripts dir still goes.
@@ -422,16 +449,28 @@ export class FirstmateSeat {
           : {}),
         instructions: { text: sequences.text, sha: sequences.sha },
         ...(resume ? { resume } : {}),
-        summaryPoint: () => this.options.settings.getSummaryPoint(),
+        summaryRule: (automatic) => this.summaryPoint.rule(automatic),
+        onRequestTokens: (tokens) => {
+          if (writer !== undefined && writer === this.session)
+            this.summaryPoint.requestHeld(tokens);
+        },
+        waitingOn: () => this.host.waitingOn(),
       }),
     );
     if (this.disposed) {
       session.dispose();
       throw new Error(QUIT_STOPPED_ATTACH);
     }
-    // A session opened here - new, resumed or replaced - has read no
-    // context this app can vouch for: its next input is complete.
-    this.host.contextChanged();
+    // A session resumed on the conversation the delivery view was read in
+    // keeps that view; a new id (a fresh start, a move, a context recovery,
+    // a client with no transcript) reads the whole context again, and a
+    // renewal below resets it too.
+    const conversation = seatIdentity(binding.backend, session.sessionId);
+    this.host.sessionOpened(conversation);
+    this.summaryPoint.opened(
+      conversation,
+      resume !== undefined && isDeepStrictEqual(session.resume(), resume),
+    );
     writer = session;
     this.rememberResume(session);
     this.unsubscribe = session.subscribe((event) => this.host.onSessionEvent(event));
@@ -479,7 +518,8 @@ export class FirstmateSeat {
     this.pendingMove = {
       from: { provider: this.providerNameOf(left.provider), model: left.id },
       fromIdentity: seatIdentity(backend, fromId),
-      reason: "unavailable",
+      by: "app",
+      reason: "crew_only",
     };
     this.options.supervisor.cards.hostCards.raiseHostCard(
       firstmateCrewOnlyCard({ provider: this.providerNameOf(left.provider), model: name(model) }),
@@ -504,6 +544,8 @@ export class FirstmateSeat {
     this.rememberResume(session);
     this.noteRenewal(renewal, backend, seat);
     const renewed = { ...seat, identity: seatIdentity(backend, session.sessionId) };
+    this.host.sessionOpened(renewed.identity);
+    this.summaryPoint.opened(renewed.identity, false);
     this.boundSeat = renewed;
     this.announceMove(renewed);
   }
@@ -530,17 +572,18 @@ export class FirstmateSeat {
     this.pendingMove ??= {
       from: { provider: this.providerNameOf(from.provider), model: from.model },
       fromIdentity: seatIdentity(backend, renewal.from),
+      by: "app",
       reason: "instructions",
     };
   }
 
   /**
-   * The attachment that carries out the captain's move (W1 S9): its first
-   * turn gets the typed `seat-moved` wake - and, when the move changed
-   * sessions, the bounded digest of the turns this session has not seen
-   * (the owner's Q4 b, `seatDigest.ts`) - and the feed says where
-   * Firstmate went. The context block every turn carries is the host's
-   * truth either way.
+   * The attachment that carries out a move, the captain's (W1 S9) or the
+   * app's own: its first turn gets the typed `seat-moved` wake - and, when
+   * the move changed sessions, the bounded digest of the turns this session
+   * has not seen (the owner's Q4 b, `seatDigest.ts`) - and the feed says
+   * where Firstmate went. The context block every turn carries is the
+   * host's truth either way.
    */
   private announceMove(seat: { identity: string; provider: string; model: string }): void {
     const move = this.pendingMove;
@@ -555,6 +598,7 @@ export class FirstmateSeat {
           kind: "seat-moved",
           from: move.from,
           to,
+          by: move.by,
           ...(move.reason ? { reason: move.reason } : {}),
           carried,
           recent: carried
@@ -569,6 +613,16 @@ export class FirstmateSeat {
       type: "firstmate_note",
       ...saidLine(seatMovedSaid(to, { reason: move.reason, carried })),
     });
+  }
+
+  /**
+   * The app's own move can still wait here when its account could not
+   * attach. A captain who then picks where the seat goes chose the move, so
+   * the wake must not say the app did; why the seat left stays as it was.
+   * An attach already in flight still opens where the app chose.
+   */
+  private captainChoseWaitingMove(): void {
+    if (this.pendingMove && !this.creating) this.pendingMove.by = "captain";
   }
 
   private providerNameOf(providerId: string): string {
@@ -681,8 +735,10 @@ export class FirstmateSeat {
       this.pendingMove = {
         from: { provider: this.providerNameOf(seat.provider), model: seat.model },
         fromIdentity: seat.identity,
+        by: "captain",
       };
     }
+    this.captainChoseWaitingMove();
     this.options.settings.setFirstmateBinding(model, accountId ?? null);
     // The captain chose the seat outright: a pending way back is moot.
     if (this.options.settings.getFirstmateMovedFrom()) {
@@ -718,6 +774,8 @@ export class FirstmateSeat {
   async admitTurn(initial: ModelSession): Promise<ModelSession | undefined> {
     if (this.runawayRefused) return undefined;
     let session = initial;
+    // The client starts again on the same conversation at the coming prompt.
+    if (this.summaryPoint.moved()) void session.detach();
     // The dev-only local seat (roadmap 1.7) changed while a turn ran: this
     // idle boundary is where the rolling session moves onto it, or off it.
     while (this.seatChanged) {
@@ -1334,9 +1392,11 @@ export class FirstmateSeat {
           model: this.boundSeat.model,
         },
         fromIdentity: this.boundSeat.identity,
+        by: "captain",
         ...(pause ? { reason: pause.class } : {}),
       };
     }
+    this.captainChoseWaitingMove();
     this.paused = undefined;
     this.options.supervisor.cards.hostCards.withdrawFirstmatePauseCards("moved");
     this.options.supervisor.cards.hostCards.withdrawHostCard(FIRSTMATE_MOVE_BACK_CARD_ID, "moved");
@@ -1375,6 +1435,9 @@ export class FirstmateSeat {
 
   /** Auth-vs-generic dispatch for every failure channel (create, throw, provider). */
   raiseSessionFailureCard(message: string): void {
+    // The lane serves the words again by itself (`releaseAfterProviderFailure`),
+    // so the card would ask the captain for nothing; the feed line tells the cut.
+    if (commandWaitedOn(message) !== undefined) return;
     if (isAuthFailureMessage(message) || message.includes("No signed-in model")) {
       const account = this.seatAccount();
       const access = account ? this.options.flagship?.accessOf(account) : undefined;
@@ -1474,6 +1537,8 @@ export class FirstmateSeat {
    * changes the captain's chosen default flagship.
    */
   noteRunaway(error: string): void {
+    // A turn cut while it waited on the app says nothing about the model.
+    if (commandWaitedOn(error) !== undefined) return;
     if (!isRunawayProviderError(error)) {
       this.runawayStreak = 0;
       return;

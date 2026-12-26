@@ -14,7 +14,7 @@ import { StatusDot } from "../../design/core/StatusDot";
 import { TaskPriorityMark } from "../../design/core/TaskPriorityMark";
 import { TaskKeyText } from "../../design/panel/TaskKey";
 import type { CommandKeys } from "../keyHints";
-import { isHeldEntry, pagedIndex, type StackEntry } from "../stack";
+import { isHeldEntry, pagedIndex, panelCardTitle, type StackEntry } from "../stack";
 import "./cardList.css";
 
 /**
@@ -81,7 +81,9 @@ function heldHeading(entry: StackEntry): Omit<RowFacts, "chip" | "projects"> {
   if (entry.recordTaskId) return of(m.uiCardTaskRecord(), entry.recordTaskId);
   if (entry.browserTaskId) return of(m.cardBrowserWord(), entry.browserTaskId);
   if (entry.crewmateTaskId) return of(m.taskTabCrewmate(), entry.crewmateTaskId);
-  if (entry.panelCard) return of(entry.panelCard.title, undefined);
+  if (entry.restartLock)
+    return of(m.secretsRestartTitle({ computer: entry.restartLock.computer }), undefined);
+  if (entry.panelCard) return of(panelCardTitle(entry.panelCard), undefined);
   return of(entry.title || m.cardPastMeta(), undefined);
 }
 

@@ -47,6 +47,7 @@ class CardsNotesJourney : Journey() {
         // anything else on that card is touched.
         requireVisible(By.res("card-title").text(lead), "$lead, the card shown first", REACH_MS)
         showCard(title)
+        waitForShownBodyRevealed()
         annotate(words)
         requireVisible(By.res("note-editor"), "Annotate on a card the pager moved to opens the note editor")
         picture("0-annotate-after-paging")
@@ -69,7 +70,7 @@ class CardsNotesJourney : Journey() {
         assertTrue("The editor $frame covers its part $paragraph", frame.top >= paragraph.bottom - 1)
         val heading = editorHeading()?.height() ?: 0
         assertTrue("The editor opened with no heading in view\n${dump()}", heading > 0)
-        comment.click()
+        comment.tapWhenStill()
         commentAboveKeyboard("note comment under its part")
         if (!CardNodes.waitUntil(WAIT_MS) { editorHeading()?.height() == heading })
             fail("The keyboard left the editor's heading ${editorHeading()} cut, $heading px tall when it opened\n${dump()}")
@@ -103,7 +104,7 @@ class CardsNotesJourney : Journey() {
                 assertTrue("Turned, the app shows the layout read before the turn", device.displayWidth > device.displayHeight)
                 // The turn makes the window again, so the notes card is back on the pager before anything on it is read.
                 requireVisible(By.res(CARD_PAGE), "the notes card on its side", REACH_MS)
-                bodyDrawnAgain("on its side")
+                waitForShownBodyRevealed()
                 CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "point-at") }
                 tap(By.res("point-at"))
                 press(part)
@@ -127,7 +128,7 @@ class CardsNotesJourney : Journey() {
                 device.findObject(By.res(CARD_PAGE))?.visibleBounds?.let { it.height() > it.width() } == true
             }
             if (!upright) fail("The notes card never stood upright again after the turn back\n${dump()}")
-            bodyDrawnAgain("upright")
+            waitForShownBodyRevealed()
         }
 
         CardNodes.reveal(device) { CardNodes.bounds(instrumentation, "card-send") }
@@ -167,25 +168,15 @@ class CardsNotesJourney : Journey() {
         picture("5-note-revealed-on-the-face")
     }
 
-    /**
-     * Waits until the card a turn made again draws its body at its whole height. Until its page says that height, the page
-     * holds a 48 dp place and the card's foot stands under the height the body had before the turn, which the new width
-     * changes, so a control scrolled into view then leaves it as the body draws, and a tap finds nothing: it never scrolls.
-     * The body's last line lies past the page's 48 dp place on both layouts.
-     */
-    private fun bodyDrawnAgain(layout: String) {
-        if (!CardNodes.waitUntil(REACH_MS) { CardNodes.reveal(device) { textBounds(LAST_LINE) } != null })
-            fail("The notes card never drew its body again $layout\n${CardNodes.tree(instrumentation)}")
-    }
-
     /** Long-presses words in the body, so the page selects them, and chooses Annotate from the selection's menu. */
     private fun annotate(words: String) {
         val bounds = CardNodes.reveal(device) { textBounds(words) } ?: run { fail("The card never shows \"$words\"\n${CardNodes.tree(instrumentation)}"); error("unreachable") }
+        waitForPoint(bounds.centerX(), bounds.centerY())
         device.swipe(bounds.centerX(), bounds.centerY(), bounds.centerX(), bounds.centerY(), LONG_PRESS_STEPS)
         repeat(MORE_MENUS) {
-            waitFor(By.text("Annotate"), 2_000)?.let { it.click(); return }
+            waitFor(By.text("Annotate"), 2_000)?.let { it.tapWhenStill(); return }
             val more = waitFor(By.desc("More options"), 1_000) ?: return@repeat
-            more.click()
+            more.tapWhenStill()
         }
         fail("The selection offers no Annotate\n${dump()}")
     }
@@ -230,13 +221,13 @@ class CardsNotesJourney : Journey() {
         val travel = kotlin.math.abs(by) + (SLOP_DP * density).toInt()
         val (from, to) = if (by > 0) frame.top + edge to frame.top + edge + travel else frame.bottom - edge to frame.bottom - edge - travel
         device.swipe(arrayOf(Point(x, from), Point(x, to), Point(x, to)), DRAG_STEPS)
-        device.waitForIdle()
+        CardNodes.awaitSettled()
     }
 
     /** Presses the body's words once the card shows them, and answers where they stood. */
     private fun press(words: String): Rect {
         val bounds = CardNodes.reveal(device) { textBounds(words) } ?: run { fail("The card never shows \"$words\"\n${CardNodes.tree(instrumentation)}"); error("unreachable") }
-        device.click(bounds.centerX(), bounds.centerY())
+        device.tapWhenStill(bounds.centerX(), bounds.centerY())
         return bounds
     }
 
@@ -263,8 +254,6 @@ class CardsNotesJourney : Journey() {
     private companion object {
         /** The notes card's page alone: the lead card's page, `card-card-fm-phone-notes-lead`, peeks in at the screen's edge. */
         const val CARD_PAGE = "card-card-fm-phone-notes"
-        /** The last line of the body the test home's `note-card` gives the notes card. */
-        const val LAST_LINE = "Nothing else waits."
         /** About five milliseconds a step: a press held for a second and a half. */
         const val LONG_PRESS_STEPS = 300
         const val MORE_MENUS = 4

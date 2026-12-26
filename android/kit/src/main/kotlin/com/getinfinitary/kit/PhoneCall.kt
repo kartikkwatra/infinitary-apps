@@ -121,6 +121,14 @@ object PhoneVoiceMoves {
         Regex("[\\p{L}\\p{N}]+").findAll(text.lowercase()).map { it.value }.toList()
 }
 
+/**
+ * Where the phone plays the first mate's voice on a call (`call-output`, `src/shared/liveVoice.ts`): its kind alone, never
+ * a device's name, which the home keeps in the call-start trace.
+ */
+enum class PhoneCallOutput(val wire: String) {
+    Loudspeaker("loudspeaker"), Earpiece("earpiece"), Wired("wired"), Bluetooth("bluetooth"), Other("other"),
+}
+
 /** The home's answer to a call's start. */
 data class PhoneCallStarted(val started: Boolean, val callId: String? = null, val reason: String? = null)
 
@@ -129,8 +137,11 @@ interface PhoneCallLink {
     /** `none`, `ready` or `unavailable`: the live voice model picked on the home. */
     suspend fun liveVoiceState(): String
     suspend fun startCall(card: String?): PhoneCallStarted
-    suspend fun sendSpeech(callId: String, pcm: ByteArray)
+    /** Gives when the home heard the piece, in ms on the home's own clock (`call-speech-heard-at`); null from an older home. */
+    suspend fun sendSpeech(callId: String, pcm: ByteArray): Double?
     suspend fun showOnCall(callId: String, card: String?)
+    /** Where the phone plays the voice now (`inf:call:output`); a home without `call-output` is told nothing. */
+    suspend fun tellOutput(callId: String, output: PhoneCallOutput)
     /** What the phone's run of the voice's move came to (`inf:call:moved`). */
     suspend fun answerMove(callId: String, moveId: String, moved: PhoneVoiceMoved)
     suspend fun endCall(callId: String)
@@ -144,12 +155,15 @@ interface PhoneCallAudio {
     /** Asks once for the microphone; false while the phone keeps it shut. */
     suspend fun allowed(): Boolean
     /**
-     * `hear` gets 16 kHz mono samples in order on the session's thread; `lost` runs when the phone takes the sound away,
-     * as a phone call does.
+     * Opens the sound and returns once the phone's output plays, so the call comes on only when its first reply can be
+     * heard. `hear` gets 16 kHz mono samples in order on the session's thread as the microphone hears them, while the
+     * sound opens too; `lost` runs when the phone takes the sound away, as a phone call does; `played` gets where the
+     * voice plays once the sound opens and again on each change.
      */
-    suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit)
+    suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit, played: (PhoneCallOutput) -> Unit)
     fun play(pcm: ByteArray)
     fun cut()
+    /** Closes the sound, one that is still opening too: the microphone is off here and now, and that `start` fails. */
     fun stop()
     /** The first mate's speech is playing, its quiet moments included. */
     val speaking: Boolean
@@ -215,6 +229,60 @@ class PhoneSpeechGate {
 }
 
 /**
+ * The speech that left the phone and has no answer from the home yet. Past its limit new speech is dropped rather than
+ * heard late (docs/live-voice/phone-speech.md).
+ *
+ * Answers come in order behind whatever the home is sending. So while none comes, the phone cannot tell a stalled upload
+ * from a long board that holds back only the answers, and speech keeps leaving for some seconds more. An answer says when
+ * the home heard its piece. Speech heard late shows an upload slower than speech: more of it would only be heard later
+ * still.
+ */
+internal class PhoneSpeechOnItsWay {
+    private var unanswered = 0
+    /** The pieces that may still leave past the two seconds. */
+    private var more = PATIENCE
+    /**
+     * The least time a piece took to be heard. The phone's clock and the home's share only their pace, so a piece's time
+     * means something only beside this one.
+     */
+    private var quickest = Double.POSITIVE_INFINITY
+
+    /** Whether the next piece may leave; one that does is on its way. */
+    fun leaves(): Boolean {
+        if (unanswered >= PIECES) {
+            if (more == 0) return false
+            more -= 1
+        }
+        unanswered += 1
+        return true
+    }
+
+    /**
+     * The home answered a piece, or the piece failed. `took` is when the home heard it on the home's clock, less when it
+     * left on the phone's, in ms; null from a home that does not say.
+     */
+    fun answered(took: Double? = null) {
+        unanswered -= 1
+        if (took != null) quickest = min(quickest, took)
+        val heardOnTime = took != null && took - quickest < 1000
+        when {
+            // Well under the two seconds, or an upload just slower than speech would earn the six again at every answer.
+            heardOnTime || unanswered < PIECES / 2 -> more = PATIENCE
+            // As many more as left while no answer came, two seconds at most and never past the six: a stall that ends
+            // catches up in them, and an upload that was only ever slow gets next to none.
+            unanswered >= PIECES -> more = minOf(more, PIECES, PATIENCE - more)
+        }
+    }
+
+    private companion object {
+        /** Two seconds of speech. */
+        const val PIECES = 20
+        /** Six seconds more, while no answer comes. The longest wait traced on a real call took 3.2 s of them. */
+        const val PATIENCE = 60
+    }
+}
+
+/**
  * The words of a call as the lines above the message box show them: what the captain was heard to say (empty while only
  * the first mate has spoken) and what the first mate says back, until a recorded round takes their place. One exchange
  * at a time, in memory alone.
@@ -263,7 +331,7 @@ class PhoneCall internal constructor(
     enum class Problem { Dropped, NotStarted, Unavailable, NoModel, Busy, Microphone, Left }
 
     data class Shown(
-        /** `Connecting` until the voice answers and the microphone is open. */
+        /** `Connecting` until the voice answers and the phone's output plays. */
         val stage: Stage = Stage.Idle,
         /** When the call came on, on the call's own clock: the timer counts from here. */
         val liveAt: Long? = null,
@@ -305,8 +373,9 @@ class PhoneCall internal constructor(
         var sound = false
         /** Speech that came before the loudspeaker was open. */
         val early = mutableListOf<ByteArray>()
-        /** Pieces of speech sent that the home has not answered. */
-        var unanswered = 0
+        val onItsWay = PhoneSpeechOnItsWay()
+        /** Where the voice played as the home was last told. */
+        var output: PhoneCallOutput? = null
         /** The newest move's run: moves run one after another, in the order the voice made them. */
         var moving: Job? = null
     }
@@ -365,11 +434,11 @@ class PhoneCall internal constructor(
 
     private suspend fun openSound(call: Attempt, audio: PhoneCallAudio) {
         if (call.over || call.id == null) return
-        if (answered { audio.start({ hear(call, it) }, { lost(call) }) } == null) {
+        if (answered { audio.start({ hear(call, it) }, { lost(call) }, { played(call, it) }) } == null) {
             if (!call.over) endAndFinish(call, Problem.NotStarted)
             return
         }
-        // A hang-up while the sound was opening found nothing open to close.
+        // The hang-up's stop may have come as the sound began to open or just after it had, so this start leaves nothing on.
         if (call.over) return audio.stop()
         call.sound = true
         call.early.forEach(audio::play); call.early.clear()
@@ -387,7 +456,10 @@ class PhoneCall internal constructor(
     fun left() { current?.let { endAndFinish(it, Problem.Left) } }
 
     /** The connection to the home ended, and the home ended the call with it. */
-    internal fun dropped() { current?.let { finish(it, if (_shown.value.stage == Stage.Live) Problem.Dropped else Problem.NotStarted) } }
+    internal fun dropped() { current?.let { finish(it, broken) } }
+
+    /** What a call that broke off says: one that never came on could not start. */
+    private val broken: Problem get() = if (_shown.value.stage == Stage.Live) Problem.Dropped else Problem.NotStarted
 
     /** Mute, or open the microphone again. It may be pressed while the call connects. */
     fun toggleMute() {
@@ -422,7 +494,7 @@ class PhoneCall internal constructor(
         val call = current?.takeIf { it.id == callId } ?: return
         when (live) {
             PhoneCallLive.Connecting, PhoneCallLive.Live -> {}
-            is PhoneCallLive.Ended -> finish(call, ended(live.reason, live = _shown.value.stage == Stage.Live))
+            is PhoneCallLive.Ended -> finish(call, refused(live.reason).let { if (it == Problem.NotStarted) broken else it })
             is PhoneCallLive.Audio -> if (call.sound) audio?.play(live.pcm) else call.early += live.pcm
             PhoneCallLive.Cut -> { call.early.clear(); if (call.sound) audio?.cut() }
             is PhoneCallLive.Heard -> caption { heard(live.text) }
@@ -452,15 +524,22 @@ class PhoneCall internal constructor(
         val id = call.id
         if (call.over || !call.sound || id == null) return
         val piece = gate.hear(samples) ?: return
-        if (call.unanswered >= UNANSWERED_PIECES) return
-        call.unanswered += 1
+        if (!call.onItsWay.leaves()) return
+        val left = now()
         scope.launch {
-            answered { link.sendSpeech(id, piece) }
-            call.unanswered -= 1
+            val heard = answered { link.sendSpeech(id, piece) }
+            call.onItsWay.answered(heard?.let { it - left })
         }
     }
 
-    private fun lost(call: Attempt) { if (!call.over) endAndFinish(call, Problem.Dropped) }
+    private fun lost(call: Attempt) { if (!call.over) endAndFinish(call, broken) }
+
+    private fun played(call: Attempt, output: PhoneCallOutput) {
+        val id = call.id
+        if (call.over || id == null || call.output == output) return
+        call.output = output
+        scope.launch { answered { link.tellOutput(id, output) } }
+    }
 
     private fun tellCard(call: Attempt) {
         val id = call.id ?: return
@@ -480,7 +559,7 @@ class PhoneCall internal constructor(
     private fun finish(call: Attempt, problem: Problem?) {
         if (call.over) return
         call.over = true; call.early.clear(); call.moving = null
-        if (call.sound) { call.sound = false; audio?.stop() }
+        call.sound = false; audio?.stop()
         current = null
         gate = PhoneSpeechGate(); captions = PhoneCallCaptions()
         _shown.value = Shown(problem = problem)
@@ -490,9 +569,6 @@ class PhoneCall internal constructor(
     private fun caption(change: PhoneCallCaptions.() -> Unit) { captions.change(); show { copy(caption = captions.shown) } }
 
     companion object {
-        /** Past two seconds of speech the home has not answered, new speech is dropped rather than heard late. */
-        private const val UNANSWERED_PIECES = 20
-
         /** How long a call has run, as its timer reads: 0:07, 12:40, 1:02:09. */
         fun length(ms: Long): String {
             val whole = maxOf(0, ms / 1000)
@@ -508,9 +584,6 @@ class PhoneCall internal constructor(
             "busy" -> Problem.Busy
             else -> Problem.NotStarted
         }
-
-        private fun ended(reason: String?, live: Boolean): Problem? =
-            refused(reason).let { if (it == Problem.NotStarted && live) Problem.Dropped else it }
     }
 }
 
@@ -518,18 +591,24 @@ class PhoneCall internal constructor(
  * The phone's call over the paired connection. A start, a card and an end are changes; speech is too, but one piece the
  * home is slow to answer, or a voice slow to open, is never a home that stopped answering.
  */
-internal class PhoneSessionCallLink(private val ask: suspend (PhoneRequest, List<JsonElement>, Boolean) -> JsonElement) : PhoneCallLink {
+internal class PhoneSessionCallLink(
+    private val ask: suspend (PhoneRequest, List<JsonElement>, Boolean) -> JsonElement,
+    /** The home's welcome lists `call-output`. */
+    private val takesOutput: () -> Boolean,
+) : PhoneCallLink {
     override suspend fun liveVoiceState(): String = ask(PhoneRequest.`liveVoice`, emptyList(), true)["state"].text ?: throw PhoneError.InvalidReply
     override suspend fun startCall(card: String?): PhoneCallStarted {
         val asked = if (card == null) PhoneJson.obj() else PhoneJson.obj("cardId" to JsonPrimitive(card))
         val answer = ask(PhoneRequest.`callStart`, listOf(asked), false)
         return PhoneCallStarted(answer["started"].flag, answer["callId"].text, answer["reason"].text)
     }
-    override suspend fun sendSpeech(callId: String, pcm: ByteArray) {
-        ask(PhoneRequest.`callAudio`, listOf(JsonPrimitive(callId), JsonPrimitive(Base64.getEncoder().encodeToString(pcm))), false)
-    }
+    override suspend fun sendSpeech(callId: String, pcm: ByteArray): Double? =
+        ask(PhoneRequest.`callAudio`, listOf(JsonPrimitive(callId), JsonPrimitive(Base64.getEncoder().encodeToString(pcm))), false)["heardAt"].numeric
     override suspend fun showOnCall(callId: String, card: String?) {
         ask(PhoneRequest.`callCard`, listOf(JsonPrimitive(callId), card?.let(::JsonPrimitive) ?: JsonNull), true)
+    }
+    override suspend fun tellOutput(callId: String, output: PhoneCallOutput) {
+        if (takesOutput()) ask(PhoneRequest.`callOutput`, listOf(JsonPrimitive(callId), JsonPrimitive(output.wire)), true)
     }
     override suspend fun answerMove(callId: String, moveId: String, moved: PhoneVoiceMoved) {
         ask(PhoneRequest.`callMoved`, listOf(JsonPrimitive(callId), JsonPrimitive(moveId), moved.payload), true)

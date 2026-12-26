@@ -242,6 +242,15 @@ export function hasMemberRefusal(
   );
 }
 
+/** The held members whose approval-ended refusal stands (`hasMemberRefusal`, cause `"approval"`). */
+export function approvalRefused(
+  record: BatchRecord,
+): NonNullable<BatchRecord["repairSet"]>["members"] {
+  return (record.repairSet?.members ?? []).filter((member) =>
+    hasMemberRefusal(record, "approval", member.taskId),
+  );
+}
+
 /**
  * Whether a declared fix that already joined `open.members` holds an active
  * refusal at its joined version: stops per-pass combines and keeps the
@@ -279,11 +288,76 @@ export function awaitedJoins(record: BatchRecord): boolean {
   );
 }
 
+/**
+ * Whether a declared fix joins the held batch at the next pass, as `batches.list` says it
+ * (`fixJoins`): never while a held member's approval-ended refusal stops every combine, since
+ * the fix cannot join until that version is approved again or sent back.
+ */
+export function fixJoinsNext(record: BatchRecord): boolean {
+  return (
+    Boolean(record.open?.hold) && !hasMemberRefusal(record, "approval") && awaitedJoins(record)
+  );
+}
+
+/**
+ * Whether the held version passed its checks and can still merge as it is: a rule of the
+ * default branch or the merges the project allows hold it, and each can end without a new
+ * version. When one cannot, such as a required review that asks for the fix, Try again
+ * brings the approved fix in. A merge the host refused (`detail`) is never sent again at
+ * that version, and a version that waits for its repair's fix (`awaits`) still carries what
+ * was sent back.
+ */
+export function keepsHeldVersion(record: BatchRecord): boolean {
+  const hold = record.open?.hold;
+  if (!hold || record.repairSet?.awaits !== undefined) return false;
+  return hold.reason === "rules" || (hold.reason === "merge-way" && !hold.detail);
+}
+
+/**
+ * Whether an approved declared fix joins the held batch at its next combine. While its
+ * version keeps (`keepsHeldVersion`) the fix waits in line for the next batch instead.
+ */
 export function fixWaits(record: BatchRecord): boolean {
-  if (!record.open?.hold) return false;
+  if (!record.open?.hold || keepsHeldVersion(record)) return false;
   return record.line.some(
     (entry) => declarationsOf(record, entry).length > 0 && !isRefusedFix(record, entry),
   );
+}
+
+/**
+ * Whether a held batch whose early run was dropped goes on held as it was, so its held
+ * version goes back on its branch: no member left or was reworded since it was pushed
+ * (`stale`) and it waits for no fix (`awaits`). Otherwise the next combine, or the awaited
+ * fix's, pushes over the run's commit, and the held version put back would only run checks
+ * it already failed.
+ */
+export function restoresHeldVersion(record: BatchRecord): boolean {
+  return !record.open?.stale && record.repairSet?.awaits === undefined;
+}
+
+/**
+ * The declared fix that joined the open batch of a batch that held and has since left it,
+ * with no version of it in line: its approval moved to a newer version not yet approved,
+ * as one still in its branch check is, or its words changed. Every held change it
+ * repairs still needs it, so no automatic combine goes without it (`Batches.recombine`)
+ * until a version of it is in line, its task closes (`pruned`) or its declaration is
+ * withdrawn. Undefined when no such fix waits, or when no member is left to need it.
+ */
+export function fixLeft(record: BatchRecord): string | undefined {
+  const open = record.open;
+  const rs = record.repairSet;
+  if (!open || !rs || open.members.length === 0) return undefined;
+  if (open.hold === undefined && open.holds === undefined) return undefined;
+  const carries = (change: Pick<BatchChange, "taskId" | "head">, taskId: string) =>
+    declarationsOf(record, change).includes(taskId);
+  return rs.fixes.find(
+    (fix) =>
+      rs.members.some(
+        (member) => carries(member, fix.taskId) && !rs.sentBack.includes(member.taskId),
+      ) &&
+      !open.members.some((member) => carries(member, fix.taskId)) &&
+      !record.line.some((entry) => carries(entry, fix.taskId)),
+  )?.taskId;
 }
 
 /**

@@ -8,6 +8,12 @@ import XCTest
 /// too." Each task board the computer pushed while its crew worked drew Home again from its root, because Home's
 /// readings of the session read the whole board. A board update that changes nothing Home shows changes none of them
 /// (`docs/ios.md`, "Smooth while the crew works"). Runs against the disposable real-core home, as `PhoneReopenTests` does.
+///
+/// INF-16763, the captain: "my ios app is quite jittery - it feels like something is frequently competing on UI thread
+/// causing short freezes all the time." The widget's watch, always on screen, read the board too, and worked out the
+/// widget's record over every task at each push on the main thread; a board update the widget does not show now changes
+/// nothing the watch reads either. Each push also wrote the session's changes still on their way, which Home's root
+/// reads, so all of Home drew again at every push; a push that settles none of them leaves them unwritten.
 @MainActor final class PhoneHomeStillTests: XCTestCase {
     private func home(_ command: String, body: String? = nil) async throws -> [String: Any] {
         let control = try XCTUnwrap(ProcessInfo.processInfo.environment["PHONE_TEST_HOME"])
@@ -27,9 +33,11 @@ import XCTest
         }
     }
 
-    /// Every reading of the session Home's screens make: the card row, the project filter and the shown card's task.
+    /// Every reading of the session Home's screens make: the card row, the project filter, the shown card's task and
+    /// whether a message is still sending.
     private func watchHome(_ session: ReadOnlySession, task: String, changed: @escaping @Sendable () -> Void) {
         withObservationTracking {
+            _ = session.messageSending
             _ = session.stack
             _ = session.projectFocus
             _ = session.projectFilterShown
@@ -87,6 +95,8 @@ import XCTest
 
         let changed = Changed()
         watchHome(session, task: task) { changed.mark() }
+        let widget = Changed()
+        withObservationTracking { _ = PhoneGlanceWatch.facts(session, colors: nil) } onChange: { widget.mark() }
         let seq = session.board?.seq
         var added: [String] = []
         for _ in 0..<3 {
@@ -99,11 +109,15 @@ import XCTest
         }
         XCTAssertNotEqual(session.board?.seq, seq)
         XCTAssertFalse(changed.seen, "A board update Home does not show changed one of Home's readings")
+        XCTAssertFalse(widget.seen, "A board update the widget does not show changed what the widget's watch reads")
         // What Home kept is still what the newest board says.
         let board = try XCTUnwrap(session.board)
         XCTAssertEqual(session.cardTask(task), board.tasks.first { $0.id == task }.map(PhoneCardTask.init))
         XCTAssertEqual(session.projectPills, PhoneProjectFocus.pills(board))
         XCTAssertEqual(session.projectFocus, PhoneProjectFocus.held(session.savedProjectFocus, board: board))
+        XCTAssertEqual(PhoneGlanceWatch.facts(session, colors: nil),
+                       PhoneGlance.of(computer: .init(pin: session.mac.pin, name: session.mac.name), board: board,
+                                      stack: session.openStack, at: .distantPast, colors: nil))
     }
 }
 

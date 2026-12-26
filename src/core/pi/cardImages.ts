@@ -35,6 +35,7 @@ import {
 import type { CardDemo, CardPicture } from "@shared/cards";
 import { hasHook, hasHookClass, hookAttributes, hookValue } from "@shared/codeNames";
 import { Parser } from "htmlparser2";
+import type { ProtectedPlaces } from "../files/fileReach";
 import { readFont } from "../fontFormat";
 import { isGif, MAX_GIF_DEMO_BYTES, readDemoGif } from "../gifFormat";
 import { type PictureFormat, type PictureSize, readPicture } from "../pictureFormat";
@@ -226,6 +227,41 @@ export function cardPictureRoot(spec: {
     : undefined;
 }
 
+/**
+ * Where the first mate's cards name files from (docs/live-prototype-security.md,
+ * "Who may declare"): the evidence folder of each task the card names in
+ * `task_id` or `related`, by absolute path alone, since the first mate has no
+ * working copy. A file's copy is kept and minted under the task whose folder
+ * holds it, as that task's crewmate's would be.
+ */
+export type FirstmateCardFolders = {
+  /** Each task the card names, in the order it names them. */
+  tasks: FirstmateCardTask[];
+  /**
+   * Closed places on this computer (`protectedPlaces`): a card file that
+   * reaches one, a hard link in a named evidence folder included, is refused
+   * as a crewmate's is.
+   */
+  protectedPlaces?: ProtectedPlaces;
+  probe?: MediaProbe;
+  typefaceProbe?: TypefaceProbe;
+};
+
+export type FirstmateCardTask = {
+  taskId: string;
+  /** The name the card gave it, for the refusal's words. */
+  ref: string;
+  /**
+   * `crewmates/<taskId>/evidence` on the computer that keeps the task's
+   * files, when known: here, or on `elsewhere`, where no file is read.
+   */
+  evidenceDir?: string;
+  /** `crewmates/<taskId>/cards` here, where the copies go. */
+  dir: string;
+  /** The computer its files are kept on, when that is not this one. */
+  elsewhere?: string;
+};
+
 export type VerifiedCardBody = { body: string; pictures: CardPicture[] };
 
 type Sized = PictureSize;
@@ -405,6 +441,126 @@ type Verified = { file: string; bytes: Buffer; format: Format; size: Sized };
 
 type PictureHomes = { worktree: string; evidence?: string };
 
+/** The task a file's copy is kept and minted under: its id and its `cards` folder. */
+type CopyOwner = { taskId: string; dir: string };
+
+/**
+ * Where one card may name its files from: `contain` answers the real file a
+ * path names or refuses it, and `ownerOf` the task that file's copy goes
+ * under. A crewmate's card has one owner, its own task; a first mate's has
+ * the task whose evidence folder holds the file.
+ */
+type Homes = {
+  contain(src: string, what: string): Promise<string>;
+  ownerOf(file: string): CopyOwner;
+};
+
+function crewmateHomes(homes: PictureHomes, owner: CopyOwner): Homes {
+  return { contain: (src, what) => containedFile(src, homes, what), ownerOf: () => owner };
+}
+
+/** A task the first mate's card names, its evidence folder resolved through every symlink. */
+export type ResolvedTask = FirstmateCardTask & { realEvidence?: string };
+
+export async function resolvedTasks(
+  folders: Pick<FirstmateCardFolders, "tasks">,
+): Promise<ResolvedTask[]> {
+  return Promise.all(
+    folders.tasks.map(async (task) => {
+      if (task.elsewhere !== undefined || !task.evidenceDir) return task;
+      // A missing evidence folder just means there is nothing to name from it.
+      const real = await realpath(task.evidenceDir).catch(() => undefined);
+      return real ? { ...task, realEvidence: real } : task;
+    }),
+  );
+}
+
+/** The words a first mate card's refusal says of a path outside every folder it may name. */
+// i18n-exempt: a refusal served only to the model that emits the card
+export const OUTSIDE_CARD_FOLDERS = "is outside every folder this card may name";
+
+/** The sentence naming where a first mate card may name files from. */
+function acceptedFolders(tasks: readonly ResolvedTask[]): string {
+  const here = tasks.filter((task) => task.elsewhere === undefined && task.evidenceDir);
+  // i18n-exempt: refusal words served only to the model that emits the card
+  return here.length > 0
+    ? `A first mate card names a file only by its absolute path in the evidence folder of a task it names in task_id or related: ${here.map((task) => `${task.ref} (${task.evidenceDir})`).join(", ")}.`
+    : // i18n-exempt: refusal words served only to the model that emits the card
+      "A first mate card names a file only by its absolute path in the evidence folder of a task it names in task_id or related, and this card names none on this computer.";
+}
+
+/**
+ * The real file a first mate card's path names, held to the evidence folder
+ * of a task the card names on this computer, through every symlink, and
+ * that task. Any other path is refused in words naming the folders it
+ * accepts; a path of a task whose crewmate runs on another computer is
+ * refused with the way out, since its files are not here.
+ */
+export async function firstmateEvidenceFile(
+  src: string,
+  tasks: readonly ResolvedTask[],
+  what: string,
+): Promise<{ file: string; owner: ResolvedTask }> {
+  const elsewhere = tasks.find(
+    (task) =>
+      task.elsewhere !== undefined &&
+      task.evidenceDir !== undefined &&
+      isInside(task.evidenceDir, resolve(src)),
+  );
+  if (elsewhere)
+    throw new Error(
+      // i18n-exempt: a refusal served only to the model that emits the card
+      `${what}: ${src} is kept on ${elsewhere.elsewhere}, where ${elsewhere.ref}'s crewmate runs; ask that task's crewmate to show it on its own card.`,
+    );
+  if (!isAbsolute(src))
+    // i18n-exempt: a refusal served only to the model that emits the card
+    throw new Error(`${what}: ${src} is not an absolute path. ${acceptedFolders(tasks)}`);
+  const file = await realpath(src).catch(() => undefined);
+  const owner =
+    file === undefined
+      ? undefined
+      : tasks.find((task) => task.realEvidence !== undefined && isInside(task.realEvidence, file));
+  if (file !== undefined && owner) return { file, owner };
+  const away = tasks.filter((task) => task.elsewhere !== undefined);
+  const wayOut = away.length
+    ? // i18n-exempt: refusal words served only to the model that emits the card
+      ` ${away.map((task) => task.ref).join(", ")} runs on another computer, where its files are kept: ask that task's crewmate to show them on its own card.`
+    : "";
+  throw new Error(
+    // i18n-exempt: a refusal served only to the model that emits the card
+    `${what}: ${file === undefined ? `file not found: ${src}` : `${src} ${OUTSIDE_CARD_FOLDERS}`}. ${acceptedFolders(tasks)}${wayOut}`,
+  );
+}
+
+/** A crewmate's own homes: its working copy and evidence folder, through every symlink. */
+async function ownHomes(root: CardPictureRoot): Promise<Homes> {
+  const worktree = await realpath(root.worktree);
+  // A missing evidence folder just means there is nothing to name from it.
+  const evidence = root.evidenceDir
+    ? await realpath(root.evidenceDir).catch(() => undefined)
+    : undefined;
+  return crewmateHomes(
+    { worktree, ...(evidence ? { evidence } : {}) },
+    { taskId: root.taskId, dir: root.dir },
+  );
+}
+
+function firstmateHomes(tasks: readonly ResolvedTask[]): Homes {
+  const owners = new Map<string, ResolvedTask>();
+  return {
+    contain: async (src, what) => {
+      const { file, owner } = await firstmateEvidenceFile(src, tasks, what);
+      owners.set(file, owner);
+      return file;
+    },
+    ownerOf: (file) => {
+      const owner = owners.get(file);
+      if (!owner) throw new Error(`Card refused: ${file} was never checked.`);
+      return { taskId: owner.taskId, dir: owner.dir };
+    },
+  };
+}
+
 /**
  * The real file a path names, held to its home: a relative path inside the
  * working copy, an absolute one inside the evidence folder, through every
@@ -437,16 +593,11 @@ export async function containedFile(
   return file;
 }
 
-async function verifyPicture(src: string, alt: string, homes: PictureHomes): Promise<Verified> {
-  if (isAbsolute(src) && !homes.evidence) {
-    throw new Error(
-      "Card picture refused: src must be a path relative to the task's working copy.",
-    );
-  }
+async function verifyPicture(src: string, alt: string, homes: Homes): Promise<Verified> {
   if (!alt.trim()) {
     throw new Error(`Card picture refused: ${src} needs alt text saying what it proves.`);
   }
-  const file = await containedFile(src, homes, "Card picture refused");
+  const file = await homes.contain(src, "Card picture refused");
   const info = await stat(file);
   if (!info.isFile() || info.size > MAX_PICTURE_BYTES) {
     throw new Error(
@@ -494,11 +645,11 @@ function probeAgrees(
 async function verifyDemo(
   src: string,
   poster: Sized,
-  homes: PictureHomes,
+  homes: Homes,
   probe: MediaProbe | undefined,
 ): Promise<VerifiedDemo> {
   const what = "Card demo refused";
-  const file = await containedFile(src, homes, what);
+  const file = await homes.contain(src, what);
   const info = await stat(file);
   if (!info.isFile() || info.size > MAX_DEMO_BYTES) {
     throw new Error(
@@ -566,10 +717,10 @@ const SOUND_REFUSED = "Card sound refused";
  */
 async function verifySound(
   src: string,
-  homes: PictureHomes,
+  homes: Homes,
   probe: MediaProbe | undefined,
 ): Promise<VerifiedSound> {
-  const file = await containedFile(src, homes, SOUND_REFUSED);
+  const file = await homes.contain(src, SOUND_REFUSED);
   const tooLarge = () =>
     new Error(
       `${SOUND_REFUSED}: ${src} must be a regular file no larger than ${MAX_SOUND_CLIP_BYTES / 1024 / 1024}MB; split it, or encode it at a lower bitrate.`,
@@ -850,9 +1001,10 @@ function rewrittenTag(image: FoundImage, src: string, size: Sized): string {
 
 /**
  * Verify, copy and rewrite every picture, demo recording and project font a
- * card body names. `root` is absent where there is no working copy to name a
- * file from (the Firstmate's own cards): a body there may still carry
- * `data:` pictures, and one that names a path is refused.
+ * card body names. `root` is a crewmate's working copy and evidence folder,
+ * or the first mate's `FirstmateCardFolders`; absent where no folder is
+ * known, a body may still carry `data:` pictures, and one that names a path
+ * is refused.
  *
  * Every file is verified before any is copied, so a refused card leaves
  * nothing behind; each copy is written from the bytes that were verified, so
@@ -860,7 +1012,7 @@ function rewrittenTag(image: FoundImage, src: string, size: Sized): string {
  */
 export async function verifyCardImages(
   body: string,
-  root: CardPictureRoot | undefined,
+  root: CardPictureRoot | FirstmateCardFolders | undefined,
   /** A staging caller owns each newly minted picture/recording, including a failed write. */
   onCopy?: (file: string) => void,
 ): Promise<VerifiedCardBody> {
@@ -941,7 +1093,11 @@ export async function verifyCardImages(
             : `${DATA_REFUSED}: there is no working copy here to name a data file from; put the data in the body instead.`,
     );
   }
-  if (!isPictureTaskId(root.taskId)) {
+  if (
+    "tasks" in root
+      ? root.tasks.some((task) => !isPictureTaskId(task.taskId))
+      : !isPictureTaskId(root.taskId)
+  ) {
     throw new Error(
       sounds.length > 0
         ? `${SOUND_REFUSED}: this task cannot keep sound clips.`
@@ -953,12 +1109,7 @@ export async function verifyCardImages(
     );
   }
 
-  const worktree = await realpath(root.worktree);
-  // A missing evidence folder just means there is nothing to name from it.
-  const evidence = root.evidenceDir
-    ? await realpath(root.evidenceDir).catch(() => undefined)
-    : undefined;
-  const homes: PictureHomes = { worktree, ...(evidence ? { evidence } : {}) };
+  const homes = "tasks" in root ? firstmateHomes(await resolvedTasks(root)) : await ownHomes(root);
   const tooMuch = () =>
     new Error(
       `Card picture refused: a card's pictures, recordings, sound clips, fonts and data files may total at most ${MAX_CARD_PICTURE_BYTES / 1024 / 1024}MB; show fewer or smaller ones.`,
@@ -992,7 +1143,7 @@ export async function verifyCardImages(
   const clipFiles = new Map<string, VerifiedSound>();
   for (const { src } of sounds) {
     if (clips.has(src)) continue;
-    const file = await containedFile(src, homes, SOUND_REFUSED);
+    const file = await homes.contain(src, SOUND_REFUSED);
     let clip = clipFiles.get(file);
     if (!clip) {
       clip = await verifySound(src, homes, root.probe);
@@ -1008,7 +1159,7 @@ export async function verifyCardImages(
   const files = new Map<string, VerifiedTypeface>();
   for (const { src } of fonts) {
     if (typefaces.has(src)) continue;
-    const file = await containedFile(src, homes, TYPEFACE_REFUSED);
+    const file = await homes.contain(src, TYPEFACE_REFUSED);
     let typeface = files.get(file);
     if (!typeface) {
       typeface = await readTypeface(src, file);
@@ -1024,7 +1175,7 @@ export async function verifyCardImages(
   const dataByFile = new Map<string, VerifiedData>();
   for (const { src } of data) {
     if (dataFiles.has(src)) continue;
-    const file = await containedFile(src, homes, DATA_REFUSED);
+    const file = await homes.contain(src, DATA_REFUSED);
     let read = dataByFile.get(file);
     if (!read) {
       read = await readDataFile(src, file);
@@ -1035,8 +1186,17 @@ export async function verifyCardImages(
     dataFiles.set(src, read);
   }
 
-  await mkdir(root.dir, { recursive: true });
-  const mint = () => `${root.taskId}-${randomBytes(16).toString("hex")}`;
+  const made = new Set<string>();
+  // Each copy goes under the task its file came from, in that task's own folder.
+  const place = async (file: string): Promise<CopyOwner> => {
+    const owner = homes.ownerOf(file);
+    if (!made.has(owner.dir)) {
+      await mkdir(owner.dir, { recursive: true });
+      made.add(owner.dir);
+    }
+    return owner;
+  };
+  const mint = (owner: CopyOwner) => `${owner.taskId}-${randomBytes(16).toString("hex")}`;
   // One copy per file, however many times the body names it.
   const copies = new Map<string, string>();
   const recordingCopies = new Map<string, CardDemo>();
@@ -1048,8 +1208,9 @@ export async function verifyCardImages(
     const clip = clips.get(src) as VerifiedSound;
     let url = clipCopies.get(clip.file);
     if (!url) {
-      const id = mint();
-      const file = join(root.dir, cardMediaFileName(id, clip.kind));
+      const owner = await place(clip.file);
+      const id = mint(owner);
+      const file = join(owner.dir, cardMediaFileName(id, clip.kind));
       onCopy?.(file);
       await writeFile(file, clip.bytes);
       url = cardMediaUrl(id, clip.kind);
@@ -1065,9 +1226,10 @@ export async function verifyCardImages(
     const recording = recordings.get(poster) as VerifiedDemo;
     let copy = recordingCopies.get(recording.file);
     if (!copy) {
-      const id = mint();
+      const owner = await place(recording.file);
+      const id = mint(owner);
       const { kind } = recording.read;
-      const file = join(root.dir, cardMediaFileName(id, kind));
+      const file = join(owner.dir, cardMediaFileName(id, kind));
       onCopy?.(file);
       await writeFile(file, recording.bytes);
       copy = {
@@ -1095,8 +1257,9 @@ export async function verifyCardImages(
     const picture = verified.get(index) as Verified;
     let id = copies.get(picture.file);
     if (!id) {
-      id = mint();
-      const file = join(root.dir, cardPictureFileName(id, picture.format.extension));
+      const owner = await place(picture.file);
+      id = mint(owner);
+      const file = join(owner.dir, cardPictureFileName(id, picture.format.extension));
       onCopy?.(file);
       await writeFile(file, picture.bytes);
       copies.set(picture.file, id);
@@ -1127,8 +1290,9 @@ export async function verifyCardImages(
     const typeface = typefaces.get(font.src) as VerifiedTypeface;
     let url = typefaceCopies.get(typeface.file);
     if (!url) {
-      const id = contentId(root.taskId, typeface.bytes);
-      keepContentFile(join(root.dir, cardTypefaceFileName(id, typeface.kind)), typeface.bytes);
+      const owner = await place(typeface.file);
+      const id = contentId(owner.taskId, typeface.bytes);
+      keepContentFile(join(owner.dir, cardTypefaceFileName(id, typeface.kind)), typeface.bytes);
       url = cardTypefaceUrl(id, typeface.kind);
       typefaceCopies.set(typeface.file, url);
     }
@@ -1139,8 +1303,9 @@ export async function verifyCardImages(
     const read = dataFiles.get(src) as VerifiedData;
     let url = dataCopies.get(read.file);
     if (!url) {
-      const id = contentId(root.taskId, read.bytes);
-      keepContentFile(join(root.dir, cardDataFileName(id)), read.bytes);
+      const owner = await place(read.file);
+      const id = contentId(owner.taskId, read.bytes);
+      keepContentFile(join(owner.dir, cardDataFileName(id)), read.bytes);
       url = cardDataUrl(id);
       dataCopies.set(read.file, url);
     }

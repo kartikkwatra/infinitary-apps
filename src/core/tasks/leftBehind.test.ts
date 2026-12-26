@@ -203,6 +203,20 @@ describe("what a computer lists", () => {
     expect((await here(tasksDir, null).list()).programs).toEqual([]);
   });
 
+  // INA-37's goal names a program while it still runs: once it ended by
+  // itself, as an idle build daemon does, its task keeps nothing here.
+  it("counts a task clear once the only thing it kept ended", async () => {
+    const tasksDir = scratchDir("infinitary-left-");
+    keepLeftovers(
+      join(tasksDir, FINISHED),
+      [],
+      [{ pid: 4242, name: "java", outcome: "survived", started: STARTED }],
+    );
+    expect((await here(tasksDir, [row(4242, STARTED)]).list()).kept).toEqual([FINISHED]);
+    expect((await here(tasksDir, null).list()).kept).toEqual([FINISHED]);
+    expect((await here(tasksDir, [row(4242, STARTED, true)]).list()).kept).toEqual([]);
+  });
+
   it("runs a kept stop again: one that runs leaves the record, one that fails keeps its new outcome", async () => {
     const tasksDir = scratchDir("infinitary-left-");
     closeOf(tasksDir);

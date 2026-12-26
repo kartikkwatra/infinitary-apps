@@ -136,6 +136,14 @@
   "uiTaskFactsPriority": "우선순위",
   "uiTaskFactsProgress": "진행",
   "uiTaskFactsProject": "프로젝트",
+  "uiTaskFactsPullChecksFailed": "검사 실패",
+  "uiTaskFactsPullChecksMergedOutside": "검사: 앱 밖에서 병합됨",
+  "uiTaskFactsPullChecksPassed": "검사 통과",
+  "uiTaskFactsPullChecksRunning": "검사 실행 중",
+  "uiTaskFactsPullChecksUnread": "검사를 아직 읽지 않음",
+  "uiTaskFactsPullCloses": "병합하면 작업이 닫힘",
+  "uiTaskFactsPullMerged": "병합됨",
+  "uiTaskFactsPullRequests": "끌어오기 요청",
   "uiTaskFactsReadDaysBefore": "{days}일 전에 읽음",
   "uiTaskFactsReadHoursBefore": "{hours}시간 전에 읽음",
   "uiTaskFactsReadJustBefore": "직전에 읽음",
@@ -151,6 +159,11 @@
   "uiTaskPriorityNormal": "보통",
   "uiTaskPriorityUrgent": "긴급",
   "uiTaskResourceRun": "실행",
+  "uiTaskResourceRunAhead": "앞에 {ahead}개",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "other": "프로세서 {processors}개 · {memory}GB 선언"
+  },
   "uiTaskResourceRunDisk": "디스크 공간 대기 중 · {space}GB 여유",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -158,18 +171,42 @@
   },
   "uiTaskResourceRunHigh": "우선순위 높음",
   "uiTaskResourceRunLow": "우선순위 낮음",
+  "uiTaskResourceRunPressure": "메모리 부족",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "other": "{computer}에서 프로그램 종료 · 남은 프로세스 {processes}개"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "other": "이 컴퓨터에서 프로그램 종료 · 남은 프로세스 {processes}개"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "측정값 없음",
+  "uiTaskResourceRunRunning": "{computer}에서 실행 중",
+  "uiTaskResourceRunRunningHere": "이 컴퓨터에서 실행 중",
   "uiTaskResourceRunUnavailable": "{computer}에서 실행 상태를 알 수 없음",
+  "uiTaskResourceRunUnavailableHere": "이 컴퓨터에서 실행 상태를 알 수 없음",
   "uiTaskResourceRunUrgent": "긴급",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
     "other": "{minutes}분째 대기 중"
   },
   "uiTaskResourceRunWaitedUnderMinute": "대기 1분 미만",
+  "uiTaskResourceRunWaiting": "{computer}에서 실행 대기 중",
+  "uiTaskResourceRunWaitingHere": "이 컴퓨터에서 실행 대기 중",
   "uiTaskResourceUse": "사용",
+  "uiTaskResourceUseEmpty": "이 작업에서 실행 중인 프로세스 없음",
+  "uiTaskResourceUseGigabytes": "메모리 {memory}GB",
+  "uiTaskResourceUseMegabytes": "메모리 {memory}MB",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "other": "프로세스 {processes}개"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "other": "프로세서 {used}개"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "프로세서 사용량을 알 수 없음",
+  "uiTaskResourceUseUnavailable": "사용량을 알 수 없음",
   "uiVoiceAbandon": "버리기",
   "uiVoiceAccept": "수락",
   "uiVoiceHint": "입력하거나, 오른쪽 ⌥를 누르거나 누른 채로 말하세요",

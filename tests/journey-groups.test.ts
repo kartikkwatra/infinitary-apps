@@ -13,6 +13,7 @@ import {
   readJourneyTimings,
 } from "../scripts/journey-groups.ts";
 import { hostEnv } from "../src/core/hostEnv.ts";
+import { MIGRATED_DATABASE_FILE } from "./helpers/migratedDatabaseFile";
 import { root } from "./helpers/releaseWorkflows";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -180,7 +181,10 @@ describe("journeyGroup", () => {
 describe("fileArgument", () => {
   // devices.spec.ts ends installed-devices.spec.ts's name: a group holding the
   // one must not run the other.
+  // INF-18205: the listing failed when this file ran before another had built the run's database image,
+  // since journeys load tests/helpers/database.ts outside Vitest. So the image it names is always missing.
   it("selects exactly its own file in Playwright's own listing", () => {
+    const image = join(scratchDir("infinitary-journey-listing-"), "image.db");
     const listed = JSON.parse(
       execFileSync(
         process.execPath,
@@ -191,11 +195,16 @@ describe("fileArgument", () => {
           "--reporter=json",
           fileArgument("tests/e2e/devices.spec.ts"),
         ],
-        { cwd: root, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 },
+        {
+          cwd: root,
+          env: hostEnv({ [MIGRATED_DATABASE_FILE]: image }),
+          encoding: "utf8",
+          maxBuffer: 10 * 1024 * 1024,
+        },
       ),
     ) as { suites: { file: string }[] };
     expect([...new Set(listed.suites.map((suite) => suite.file))]).toEqual(["devices.spec.ts"]);
-  }, 60_000);
+  }, 95_000);
 });
 
 describe("the journey groups command", () => {

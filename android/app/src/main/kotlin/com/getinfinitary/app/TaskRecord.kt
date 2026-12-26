@@ -103,7 +103,6 @@ import com.getinfinitary.kit.PhoneLimits
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.readResult
 import com.getinfinitary.kit.PhonePictureBudget
-import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRecord
 import com.getinfinitary.kit.PhoneRecordWords
 import com.getinfinitary.kit.PhoneRequest
@@ -113,7 +112,6 @@ import com.getinfinitary.kit.PhoneTaskFacts
 import com.getinfinitary.kit.PhoneTaskList
 import com.getinfinitary.kit.TaskEnding
 import com.getinfinitary.kit.sending
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -136,7 +134,6 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
     // The Files tab's thumbnails, kept while another tab shows.
     val thumbnails = remember { mutableStateMapOf<String, ImageBitmap>() }
     val board by session.taskBoard.collectAsState()
-    val reach by session.reach.collectAsState()
     val changesOff by session.changesOff.collectAsState()
     val notice by session.changeNotice.collectAsState()
     var opened by rememberSaveable { mutableStateOf(id) }
@@ -201,18 +198,12 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
     // names `crew` itself, never this, since the computer's revision speaks of the lines it wrote.
     val transcript = crew?.let { PhoneIntentFold.crew(it, intents) }
     val scroll = rememberScrollState()
+    PhoneMotion.Scroll(scroll)
     FollowTheEnd(scroll, shown, transcript, live)
-    // The words stay In reach through a quick reconnect, and the polls while contact was cut failed and left the record
-    // saying the computer is out of reach. Each return reads at once, as the iPhone's record does on its contact, so that
-    // line goes before a sent picture read on the same return lights, instead of up to a second later under a press.
-    val reachCount by session.reachCount.collectAsState()
-    LaunchedEffect(opened, reach, shown, reachCount) {
-        if (reach != PhoneReach.InReach) return@LaunchedEffect
-        // Only the open record polls; the board follows pushes.
-        while (true) {
+    LaunchedEffect(session, opened, shown) {
+        session.follow(pollMs = 1_000) {
             refresh(shown == "crewmate")
             now = System.currentTimeMillis().toDouble()
-            delay(1_000)
         }
     }
 
@@ -255,7 +246,13 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
             }
             return
         }
-        if (liveCards.firstOrNull { it.id == id }?.minimized == true) scope.launch { attempt { session.bringBack(id) } }
+        val live = liveCards.firstOrNull { it.id == id }
+        // A plan card away for its critique is open but off the stack: the computer brings it forward first.
+        if (live?.comesForward(session.taskBoard.value) == true) {
+            if (session.canChange) scope.launch { if (attempt { session.bringForward(id) }.isSuccess) session.show(id) }
+            return
+        }
+        if (live?.minimized == true) scope.launch { attempt { session.bringBack(id) } }
         session.show(id)
     }
 
@@ -298,7 +295,7 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
             }
         }
         if (task == null) {
-            Text(readProblem ?: PhoneMessages.`phoneRecordReading`(), style = PhoneFonts.callout, color = palette.secondary,
+            Text(readProblem ?: PhoneMessages.`phoneRecordReading`(), style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary,
                 modifier = Modifier.padding(PhoneTheme.space4))
             return@Column
         }
@@ -310,7 +307,7 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
             Head(task, now)
             if (tabs.size > 1) Tabs(tabs, shown) { tab = it }
             changesOff?.let { Text(it, style = PhoneFonts.callout, color = palette.secondary) }
-            readProblem?.let { Text(it, style = PhoneFonts.callout, color = palette.warning) }
+            readProblem?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning) }
             val openKey = { key: String ->
                 val linked = board?.tasks?.firstOrNull { it.key == key }
                 if (linked != null) opened = linked.id else if (board?.closedLeftOut != null) { askedKey = key; session.readClosedRows() }
@@ -335,8 +332,8 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                 Modifier.fillMaxWidth().background(palette.panel).padding(PhoneTheme.space4).testTag("record-foot"),
                 verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
             ) {
-                problem?.let { Text(it, style = PhoneFonts.callout, color = palette.warning, modifier = Modifier.testTag("task-problem")) }
-                notice?.let { Text(it.words, style = PhoneFonts.callout, color = palette.warning, modifier = Modifier.testTag("task-change-notice")) }
+                problem?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("task-problem")) }
+                notice?.let { Text(it.words, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("task-change-notice")) }
                 if (crewmate) {
                     val state = PhoneRecord.crewState(task, live)
                     CrewStatus(state, live, now, stopping = stopping, canChange = session.canChange, stop = ::stop)
@@ -371,7 +368,7 @@ fun TaskRecord(session: PhoneSession, id: String, focus: ProjectFocus, onClose: 
                             when (next) {
                                 PhoneRecord.Next.starting -> {}
                                 PhoneRecord.Next.showCard -> run("show-card", listOf(JsonPrimitive(task.id), JsonPrimitive("show-card"))) {
-                                    val card = attempt { PhoneTask.read(session.readDetail(task.id)).waitingCardId }.getOrNull() ?: task.waitingCardId
+                                    val card = attempt { PhoneTask.read(session.readDetail(task.id)).waitingCardId }.getOrNull() ?: task.waitingCardId ?: task.awayCardId
                                     if (card != null) { session.show(card); onClose() } else problem = PhoneMessages.`phoneRecordShowCardRefused`(`computer` = session.mac.value.name)
                                 }
                                 PhoneRecord.Next.answerDone -> change(
@@ -416,14 +413,14 @@ internal fun Head(task: PhoneTask, now: Double) {
                 Text(status.word, style = PhoneFonts.caption, color = fg, modifier = Modifier.testTag("task-record-status"))
             }
             if (status.reason.isNotEmpty()) {
-                Text(status.reason, style = PhoneFonts.caption,
+                Text(status.reason, style = PhoneFonts.caption.ownDirectionFromLeading(),
                     color = if (PhoneRecord.reasonTone(status.reason) == "plain") palette.secondary else palette.muted,
                     modifier = Modifier.align(Alignment.CenterVertically).testTag("task-record-reason"))
             }
             PhoneTaskList.priority(task)?.let { TaskPriorityMark(it, named = true, modifier = Modifier.align(Alignment.CenterVertically)) }
-            Text(task.key, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.align(Alignment.CenterVertically).testTag("task-record-key"))
+            Text(task.key, style = PhoneFonts.mono, color = palette.small, modifier = Modifier.align(Alignment.CenterVertically).testTag("task-record-key"))
         }
-        Text(task.title, style = PhoneFonts.title, color = palette.text, modifier = Modifier.semantics { heading() }.testTag("task-record-title"))
+        Text(task.title, style = PhoneFonts.title.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.semantics { heading() }.testTag("task-record-title"))
     }
 }
 
@@ -440,7 +437,7 @@ internal fun Tabs(tabs: List<PhoneRecord.Tab>, shown: String, pick: (String) -> 
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(tab.label, style = PhoneFonts.subheadline, color = if (on) palette.text else palette.secondary)
-                tab.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.muted) }
+                tab.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.small) }
             }
         }
     }
@@ -459,19 +456,19 @@ internal fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, op
                     .padding(PhoneTheme.space3).testTag("task-record-attention"),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                Text(attention.title, style = PhoneFonts.callout, color = palette.text)
-                if (attention.guidance.isNotEmpty()) Text(attention.guidance, style = PhoneFonts.callout, color = palette.secondary)
+                Text(attention.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text)
+                if (attention.guidance.isNotEmpty()) Text(attention.guidance, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary)
             }
         }
         task.filing?.takeIf { task.status == "open" }?.let { filing ->
             Fact(PhoneMessages.`phoneRecordWhy`(), "task-record-why") {
-                Text(filing.why.ifEmpty { PhoneMessages.`phoneRecordNoReason`() }, style = PhoneFonts.callout, color = palette.text)
+                Text(filing.why.ifEmpty { PhoneMessages.`phoneRecordNoReason`() }, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text)
                 Text(filing.verdict?.let { PhoneMessages.`phoneRecordFirstMateVerdict`(`verdict` = it) } ?: PhoneMessages.`phoneRecordFirstMatePending`(),
                     style = PhoneFonts.callout, color = palette.muted)
             }
         }
         if (attention == null) PhoneRecord.closedLine(task)?.let {
-            Text(it.words(now), style = PhoneFonts.callout, color = palette.muted, modifier = Modifier.testTag("task-record-closed"))
+            Text(it.words(now), style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.muted, modifier = Modifier.testTag("task-record-closed"))
         }
         task.parentId?.let { parent -> board?.tasks?.firstOrNull { it.id == parent } }?.let { parent ->
             Fact(PhoneMessages.`phoneRecordPartOf`(), "task-record-part-of") { Keys(listOf(parent.key), openKey) }
@@ -486,21 +483,21 @@ internal fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, op
         val fold = PhoneRecord.wordsFoldName(task)
         if (task.goal != null || fold != null) {
             Fact(PhoneMessages.`phoneRecordGoal`(), "task-record-goal") {
-                task.goal?.let { goal -> SelectionContainer { Text(goal, style = PhoneFonts.callout, color = palette.text) } }
+                task.goal?.let { goal -> SelectionContainer { Text(goal, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text) } }
                 if (fold != null) Fold(fold, preview = "", tag = "task-record-words") { WordsFold(task, now) }
             }
         }
-        PhoneRecord.projectFact(task, board)?.let { Fact(PhoneMessages.`phoneRecordProject`(), "task-record-project") { Text(it, style = PhoneFonts.callout, color = palette.text) } }
+        PhoneRecord.projectFact(task, board)?.let { Fact(PhoneMessages.`phoneRecordProject`(), "task-record-project") { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text) } }
         PhoneRecord.tagsFact(task, board)?.let { tags ->
             Fact(PhoneMessages.`recordFactTags`(), "task-record-tags-row") {
-                Text(tags, style = PhoneFonts.callout, color = if (task.tags.isNullOrEmpty()) palette.muted else palette.text,
+                Text(tags, style = PhoneFonts.callout.ownDirectionFromLeading(), color = if (task.tags.isNullOrEmpty()) palette.muted else palette.text,
                     modifier = Modifier.testTag("task-record-tags"))
             }
         }
         facts.now?.let { current ->
             Fact(PhoneMessages.`phoneRecordNow`(), "task-record-now") {
                 Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                    Text(current.text, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.weight(1f))
+                    Text(current.text, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                     Age(current.at, now)
                 }
             }
@@ -511,10 +508,10 @@ internal fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, op
             Fold(PhoneMessages.`phoneRecordMore`(), preview = more.preview, tag = "task-record-more") {
                 for (fact in more.facts) {
                     Fact(fact.term, "task-record-more-${fact.id}") {
-                        Text(listOfNotNull(fact.value, fact.source).joinToString("  "), style = PhoneFonts.callout, color = palette.text)
+                        Text(listOfNotNull(fact.value, fact.source).joinToString("  "), style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text)
                     }
                 }
-                if (more.helper.isNotEmpty()) Text(more.helper, style = PhoneFonts.caption, color = palette.muted)
+                if (more.helper.isNotEmpty()) Text(more.helper, style = PhoneFonts.caption, color = palette.small)
             }
         }
     }
@@ -555,7 +552,7 @@ private fun FactStrip(task: PhoneTask, facts: PhoneTaskFacts, now: Double) {
                     change?.let {
                         val url = it.url
                         Text(
-                            it.label ?: it.noun, style = PhoneFonts.callout, color = if (url != null) palette.accent else palette.text,
+                            it.label ?: it.noun, style = PhoneFonts.callout.ownDirection(), color = if (url != null) palette.accent else palette.text,
                             modifier = (if (url != null) Modifier.clickable(role = Role.Button) { runCatching { links.openUri(url) } } else Modifier)
                                 .testTag("task-record-change"),
                         )
@@ -579,7 +576,7 @@ private fun FactStrip(task: PhoneTask, facts: PhoneTaskFacts, now: Double) {
             if (delivery.isNotEmpty()) FactCell(PhoneMessages.`phoneRecordDelivery`()) { Words(delivery, "task-record-delivery") }
             task.runsOn?.let { runsOn -> FactCell(PhoneMessages.`phoneRecordRunsOn`()) { Words(runsOn.label, "task-record-runs-on") } }
         }
-        facts.reason?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("task-record-reasoning-note")) }
+        facts.reason?.let { Text(it, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.testTag("task-record-reasoning-note")) }
     }
 }
 
@@ -595,18 +592,18 @@ private fun Progress(plan: PhoneTask.Plan, taskId: String, now: Double) {
     val fold = if (earlier) null else PhoneTaskFacts.foldPlan(plan.items) { it.state }
     Fact(PhoneMessages.`phoneRecordProgress`(), "task-record-progress") {
         Text(PhoneMessages.`phoneRecordPlanCount`(`done` = counts.done.toString(), `total` = counts.total.toString()),
-            style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("task-record-plan-count"))
+            style = PhoneFonts.micro, color = palette.small, modifier = Modifier.testTag("task-record-plan-count"))
         fold?.let { (folded, _) -> ShowEarlier(folded.size, "task-record-plan-earlier") { earlier = true } }
         for (item in fold?.second ?: plan.items) {
             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 Text(when (item.state) { "done" -> "✓"; "current" -> "●"; "skipped" -> "–"; else -> "○" },
-                    style = PhoneFonts.mono, color = if (item.state == "current") palette.accent else palette.muted)
+                    style = PhoneFonts.mono, color = if (item.state == "current") palette.accent else palette.small)
                 Text(
                     buildAnnotatedString {
                         append(item.label)
                         if (item.state == "skipped") withStyle(SpanStyle(color = palette.muted)) { append(" " + PhoneMessages.`phoneRecordPlanSkipped`()) }
                     },
-                    style = PhoneFonts.callout, color = if (item.state == "current") palette.text else palette.secondary, modifier = Modifier.weight(1f),
+                    style = PhoneFonts.callout.ownDirectionFromLeading(), color = if (item.state == "current") palette.text else palette.secondary, modifier = Modifier.weight(1f),
                 )
                 item.since?.takeIf { item.state == "done" }?.let { Age(it, now) }
             }
@@ -640,9 +637,9 @@ private fun Fold(name: String, preview: String, tag: String, body: @Composable (
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
-            Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.muted)
+            Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.small)
             Text(name, style = PhoneFonts.caption, color = palette.secondary)
-            if (!open && preview.isNotEmpty()) Text(preview, style = PhoneFonts.caption, color = palette.muted, maxLines = 1,
+            if (!open && preview.isNotEmpty()) Text(preview, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.small, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         if (open) Column(Modifier.testTag("$tag-body"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) { body() }
@@ -658,25 +655,25 @@ private fun WordsFold(task: PhoneTask, now: Double) {
     val closed = task.status == "done" || task.status == "dropped"
     task.filing?.takeIf { task.status != "open" }?.let { filing ->
         Fact(PhoneMessages.`phoneRecordWhyFiled`(), "task-record-why-filed") {
-            Text(filing.why.ifEmpty { PhoneMessages.`phoneRecordNoReason`() }, style = PhoneFonts.callout, color = palette.secondary)
+            Text(filing.why.ifEmpty { PhoneMessages.`phoneRecordNoReason`() }, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary)
             if (!closed) Text(filing.verdict?.let { PhoneMessages.`phoneRecordFirstMateVerdict`(`verdict` = it) } ?: PhoneMessages.`phoneRecordFirstMatePending`(),
                 style = PhoneFonts.callout, color = palette.muted)
         }
     }
     task.skippedPlanBecause?.takeIf { it.isNotEmpty() }?.let { skipped ->
-        Fact(PhoneMessages.`phoneRecordWhyNoPlan`(), "task-record-why-no-plan") { Text(skipped, style = PhoneFonts.callout, color = palette.secondary) }
+        Fact(PhoneMessages.`phoneRecordWhyNoPlan`(), "task-record-why-no-plan") { Text(skipped, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary) }
     }
     if (words.isNotEmpty() || asks.isNotEmpty()) {
         Fact(PhoneMessages.`phoneRecordYouSaid`(), "task-record-you-said") {
             if (words.isNotEmpty()) Row(Modifier.height(IntrinsicSize.Min)) {
                 Box(Modifier.width(2.dp).fillMaxHeight().background(palette.line))
                 Spacer(Modifier.width(PhoneTheme.space3))
-                SelectionContainer { Text(words, style = PhoneFonts.callout, color = palette.text) }
+                SelectionContainer { Text(words, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text) }
             }
             for (ask in asks) {
                 Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                    Text(com.getinfinitary.kit.PhoneFormats.relativeAge(ask.at, maxOf(now, ask.at)), style = PhoneFonts.micro, color = palette.muted)
-                    SelectionContainer { Text(ask.text, style = PhoneFonts.callout, color = palette.text) }
+                    Text(com.getinfinitary.kit.PhoneFormats.relativeAge(ask.at, maxOf(now, ask.at)), style = PhoneFonts.micro, color = palette.small)
+                    SelectionContainer { Text(ask.text, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text) }
                 }
             }
         }
@@ -687,7 +684,7 @@ private fun WordsFold(task: PhoneTask, now: Double) {
 private fun Fact(label: String, tag: String, value: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.muted)
+        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.small)
         value()
     }
 }
@@ -720,9 +717,9 @@ private fun CardsContent(session: PhoneSession, task: PhoneTask, now: Double, sh
                 Icon(PhoneIcons.card, contentDescription = null, tint = if (live != null) palette.accent else palette.muted, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(PhoneTheme.space3))
                 Text(if (row.kind == "note") PhoneMessages.`phoneRecordCardNote`() else PhoneMessages.`phoneRecordCardDecision`(),
-                    style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("record-card-kind-${row.id}"))
+                    style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("record-card-kind-${row.id}"))
                 Spacer(Modifier.width(PhoneTheme.space3))
-                Text(row.title, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.weight(1f))
+                Text(row.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(PhoneTheme.space2))
                 Text(
                     when {
@@ -732,7 +729,7 @@ private fun CardsContent(session: PhoneSession, task: PhoneTask, now: Double, sh
                         row.minimized == true -> PhoneMessages.`phoneRecordCardAside`()
                         else -> PhoneMessages.`phoneRecordCardOnStage`()
                     },
-                    style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.widthIn(max = 160.dp).testTag("record-card-state-${row.id}"),
+                    style = PhoneFonts.caption, color = palette.small, modifier = Modifier.widthIn(max = 160.dp).testTag("record-card-state-${row.id}"),
                 )
             }
         }
@@ -777,7 +774,7 @@ private fun ActivityRow(row: PhoneTask.ActivityRow, whole: String?, now: Double,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Age(row.at, now, Modifier.width(30.dp))
-            Text(row.text, style = PhoneFonts.callout, color = palette.text, modifier = Modifier.weight(1f))
+            Text(row.text, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
             row.from?.let { from ->
                 Text(
                     PhoneMessages.`phoneAskedFrom`(`key` = from.key), style = PhoneFonts.caption, color = palette.accent,
@@ -786,17 +783,17 @@ private fun ActivityRow(row: PhoneTask.ActivityRow, whole: String?, now: Double,
                 )
             }
             if (folds) {
-                if (folded.isNotEmpty()) Text("+${folded.size}", style = PhoneFonts.micro, color = palette.muted)
-                Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.muted)
+                if (folded.isNotEmpty()) Text("+${folded.size}", style = PhoneFonts.micro.ownDirection(), color = palette.small)
+                Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.small)
             }
         }
         if (folds && open) {
             Column(Modifier.padding(start = 30.dp + PhoneTheme.space2, bottom = PhoneTheme.space2), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                if (says) SelectionContainer { Text(whole!!, style = PhoneFonts.callout, color = palette.secondary) }
+                if (says) SelectionContainer { Text(whole!!, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary) }
                 for ((at, text) in folded) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                         Age(at, now, Modifier.width(30.dp))
-                        Text(text, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.weight(1f))
+                        Text(text, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -809,35 +806,35 @@ private fun CrewContent(session: PhoneSession, taskId: String, crew: PhoneCrew?,
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3), modifier = Modifier.testTag("crew-transcript")) {
         if (crew == null) return@Column
-        if (crew.earlier > 0) Text(PhoneMessages.`phoneRecordCrewEarlier`(`count` = crew.earlier), style = PhoneFonts.caption, color = palette.muted)
+        if (crew.earlier > 0) Text(PhoneMessages.`phoneRecordCrewEarlier`(`count` = crew.earlier), style = PhoneFonts.caption, color = palette.small)
         if (crew.lines.isEmpty()) Text(PhoneRecordWords.crewEmpty, style = PhoneFonts.callout, color = palette.secondary)
         for (line in crew.lines) {
             Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2), modifier = Modifier.testTag("crew-line-${line.kind}")) {
                 if (line.kind == "sent" && line.from != "captain") {
-                    Text(if (line.from == "firstmate") PhoneRecordWords.crewFirstmate else PhoneRecordWords.crewApp, style = PhoneFonts.caption, color = palette.muted)
+                    Text(if (line.from == "firstmate") PhoneRecordWords.crewFirstmate else PhoneRecordWords.crewApp, style = PhoneFonts.caption, color = palette.small)
                 }
                 if (line.sending) {
-                    Text(PhoneMessages.`phoneCommonSendingEllipsis`(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("crew-sending"))
+                    Text(PhoneMessages.`phoneCommonSendingEllipsis`(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.testTag("crew-sending"))
                 }
-                line.name?.let { Text("$it · ${line.target.orEmpty()}", style = PhoneFonts.mono, color = palette.muted) }
+                line.name?.let { Text("$it · ${line.target.orEmpty()}", style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.small) }
                 if (line.kind == "brief" || line.kind == "report") {
                     var open by remember(line.id) { mutableStateOf(false) }
                     Text(
                         line.summary ?: (if (line.kind == "brief") PhoneRecordWords.crewBrief else PhoneMessages.`phoneRecordReport`()),
-                        style = PhoneFonts.callout, color = palette.accent,
+                        style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.accent,
                         modifier = Modifier.clickable(role = Role.Button) { open = !open },
                     )
-                    if (open) SelectionContainer { Text(line.words, style = PhoneFonts.callout, color = palette.text) }
+                    if (open) SelectionContainer { Text(line.words, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text) }
                 } else {
                     SelectionContainer {
-                        Text(line.words, style = PhoneFonts.callout, color = if (line.kind == "sent" && line.from == "captain") palette.captain else palette.text)
+                        Text(line.words, style = PhoneFonts.callout.ownDirectionFromLeading(), color = if (line.kind == "sent" && line.from == "captain") palette.captain else palette.text)
                     }
                 }
                 if (line.kind == "sent" && line.from == "captain") SentRows(session, line.sentPictures, line.files.orEmpty())
                 line.result?.let { CrewResult(session, taskId, it) }
             }
         }
-        live?.text?.takeIf { it.isNotEmpty() }?.let { Text(it, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("crew-live")) }
+        live?.text?.takeIf { it.isNotEmpty() }?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.testTag("crew-live")) }
     }
 }
 
@@ -872,11 +869,11 @@ private fun CrewResult(session: PhoneSession, taskId: String, result: PhoneCrew.
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
-            Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.muted)
+            Text(if (open) "▾" else "▸", style = PhoneFonts.caption, color = palette.small)
             Text(PhoneMessages.`phoneRecordResultLines`(`count` = result.lines, `preview` = result.preview), style = PhoneFonts.caption,
                 color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
-        if (open) SelectionContainer { Text(text ?: failure ?: PhoneMessages.`phoneRecordReading`(), style = PhoneFonts.mono, color = palette.text) }
+        if (open) SelectionContainer { Text(text ?: failure ?: PhoneMessages.`phoneRecordReading`(), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text) }
     }
 }
 
@@ -929,7 +926,7 @@ private fun CrewStatus(state: PhoneRecord.CrewState, live: PhoneCrewLive?, now: 
         Box(Modifier.size(7.dp).background(dot, CircleShape))
         Text(words, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("crew-status"))
         if (state == PhoneRecord.CrewState.working) {
-            live?.since?.let { since -> Text(PhoneRecord.elapsed(now - since), style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("crew-elapsed")) }
+            live?.since?.let { since -> Text(PhoneRecord.elapsed(now - since), style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("crew-elapsed")) }
             Spacer(Modifier.weight(1f))
             PhoneButton(if (stopping) PhoneRecordWords.crewStopping else PhoneRecordWords.crewStop, enabled = !stopping && canChange, tag = "crew-stop", onClick = stop)
         }
@@ -1016,7 +1013,7 @@ private fun SteerBox(
                 // A picture pasted into the steer joins its photos as the photo button's do, as the iPhone's steer takes one.
                 BasicTextField(
                     rememberFieldState(draft) { draft = it; problem = null }, lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 4),
-                    textStyle = PhoneFonts.callout.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
+                    textStyle = PhoneFonts.callout.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
                     modifier = Modifier.contentReceiver { content ->
                         if (!loading && !busy && canChange && PhonePictureBudget.hasRoom(photos.map { it.data.size }, sets)) takePictures(content, ::addSteerPhotos) else content
                     }.fillMaxWidth().testTag("steer-box").semantics { contentDescription = PhoneRecordWords.crewField }.tabLeavesField().stylusField(LocalStylus.current)
@@ -1032,7 +1029,7 @@ private fun SteerBox(
             ) { Icon(PhoneIcons.send, contentDescription = null, tint = if (sendable) palette.accent else palette.muted, modifier = Modifier.size(18.dp)) }
         }
         val line = if (loading) PhoneMessages.`phoneComposerAddingPhotos`() else problem
-        line?.let { Text(it, style = PhoneFonts.caption, color = if (problem != null) palette.warning else palette.secondary) }
+        line?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = if (problem != null) palette.warning else palette.secondary) }
     }
 }
 
@@ -1061,7 +1058,7 @@ internal fun RecordBar(
         }
         return
     }
-    PhoneRecord.startNotice(task)?.let { Text(it, style = PhoneFonts.callout, color = palette.warning, modifier = Modifier.testTag("record-start-notice")) }
+    PhoneRecord.startNotice(task)?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("record-start-notice")) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         when (end) {
             PhoneRecord.End.dismissQuestion -> PhoneButton(PhoneMessages.`cardDecline`(), enabled = busy == null && canChange, tag = "dismiss-question", onClick = dismiss)

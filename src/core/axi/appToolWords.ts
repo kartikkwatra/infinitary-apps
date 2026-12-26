@@ -8,7 +8,7 @@ import {
 import { SEAT_TOOL_NAMES, type SeatToolName, seatCommandWords } from "./seatRegistry";
 
 /**
- * The one words helper for served mentions of the 25 bridged crewmate app
+ * The one words helper for served mentions of the 27 bridged crewmate app
  * tools (INF-9584 part 3, `served-words`).
  *
  * Until part 6 turns a runtime's switch on, mode is `"tools"` and every
@@ -136,15 +136,15 @@ export function seatWords(text: string): string {
   return storedMode() === "seat" ? inSeatCommands(text) : text;
 }
 
-/** All 25 bridged crewmate app tool names, in registry order. */
+/** All 27 bridged crewmate app tool names, in registry order. */
 export const BRIDGED_APP_TOOL_NAMES: readonly BridgedAppToolName[] = APP_TOOL_COMMANDS.flatMap(
   (entry) => entry.verbs.map((verb) => verb.tool),
 );
 
 /**
  * The 20 snake_case bridged app tool names that never appear as ordinary
- * English words (`report`, `tasks`, `reply` and `knowledge` are excluded
- * because prose uses them as ordinary words too).
+ * English words (`report`, `tasks`, `reply`, `knowledge` and `conversation` are
+ * excluded because prose uses them as ordinary words too).
  */
 export const DISTINCTIVE_BRIDGED_APP_TOOLS: readonly BridgedAppToolName[] =
   BRIDGED_APP_TOOL_NAMES.filter((name) => name.includes("_"));

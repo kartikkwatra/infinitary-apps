@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "copilot-claude-5-6-held-back",
+      "reason": "Internal: the live model catalog check now answers pi.dev's new Claude Opus 5.6 and Sonnet 5.6 rows for Copilot with a held-back entry for the Opus 5.5 and Sonnet 5.5 starters, as it does for Fable 5.1. Only the catalog checks read that list, so Copilot's starting levels and model lists stay as they were."
+    }
+  ]
+}

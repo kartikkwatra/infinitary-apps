@@ -53,6 +53,35 @@ class PhoneBoardTest {
         assertEquals(listOf("c-chart"), PhoneBoard.minimized(shown.tasks.first(), cards).map { it.id })
     }
 
+    /**
+     * INF-17075: a step whose card waits on other work or a tag, and a merge card whose Merge waits on its crewmate's
+     * newer card, ask the captain nothing yet, so neither lists under Waiting on you.
+     */
+    @Test fun aStepHeldOnOtherWorkListsUnderQueuedAndOneThatAsksUnderWaitingOnYou() {
+        val rows = listOf("blocked", "ready", "deferred").mapIndexed { index, step ->
+            task("t-$step", "INF-3$index", "Set the harbour scheduler", "open").also {
+                it["requiredAction"] = mapOf("cardId" to "c-$step", "state" to step)
+            }
+        }
+        val groups = board(rows).groups
+        assertEquals(PhoneTaskGroup.queued, groups["t-blocked"])
+        assertEquals(PhoneTaskGroup.waiting, groups["t-ready"])
+        assertEquals(PhoneTaskGroup.waiting, groups["t-deferred"])
+    }
+
+    @Test fun aHeldMergeCardPutAsideLeavesItsTaskOffWaitingOnYou() {
+        val raw = board(listOf(task("t-jobs", "INF-14", "Keep the harbour jobs", "active", "idle")))
+        val held = PhoneCard.read(json(mapOf(
+            "id" to "c-jobs-merge", "title" to "Keep the harbour jobs", "author" to "crewmate", "taskId" to "t-jobs",
+            "minimized" to true,
+            "body" to """<p class="inf-panel" data-inf-merge-held="[]"><strong>A newer version was pushed after this card went up. Merge returns when this card shows the newer version.</strong></p><p>Kept jobs stay listed where they run.</p>""",
+            "actions" to listOf(mapOf("id" to "discard", "label" to "Discard")),
+        )))
+        assertEquals(PhoneTaskGroup.working, raw.presenting(listOf(held)).groups["t-jobs"])
+        val ready = card("c-jobs-merge", "Keep the harbour jobs", "t-jobs", true)
+        assertEquals(PhoneTaskGroup.waiting, raw.presenting(listOf(ready)).groups["t-jobs"])
+    }
+
     /** INF-1293's mask: while the author still works, putting its card aside does not give the captain the turn. */
     @Test fun aWorkingAuthorKeepsItsTaskUnderWorking() {
         val raw = board(listOf(task("t-chart", "INF-12", "Chart the northern entrance", "active", "running")))
@@ -74,10 +103,11 @@ class PhoneBoardTest {
 
     // INF-3588, the captain's report on INF-3586: a task's row should show its latest available card, and open the task
     // only when no card is up. The row follows the Mac's `openTask` order (src/renderer/src/plugins/point/openTask.ts).
-    private fun row(id: String, kind: String = "work", status: String, waiting: String? = null, step: String? = null): PhoneTask {
+    private fun row(id: String, kind: String = "work", status: String, waiting: String? = null, step: String? = null, away: String? = null): PhoneTask {
         val row = task(id, "INF-21", "Explain the harbour launch window", status, "idle")
         row["kind"] = kind
         if (waiting != null) row["waitingCardId"] = waiting
+        if (away != null) row["awayCardId"] = away
         if (step != null) row["requiredAction"] = mapOf("state" to step)
         return board(listOf(row)).tasks.first()
     }
@@ -143,6 +173,28 @@ class PhoneBoardTest {
         assertEquals(PhoneRowOpening.showCard, PhoneBoard.opening(task, cards, canChange = true))
         assertEquals(PhoneRowOpening.card("c-answer"), PhoneBoard.opening(task, cards, canChange = false))
         assertEquals(PhoneRowOpening.record, PhoneBoard.opening(row("t-harbour", status = "open", step = "blocked"), emptyList(), canChange = true))
+    }
+
+    /**
+     * INF-16580, the captain's "dismiss the plan card and let it come back when critique is done"; its plan: opening the
+     * card early from its task on a phone shows it. Its row asks the computer's show-card move, which brings it forward.
+     * Only the card its task names comes forward: another task's card held for its close-out stays held, as on the Mac.
+     */
+    @Test fun aPlanAwayForItsCritiqueComesForwardFromItsRow() {
+        val harbour = task("t-harbour", "INF-21", "Explain the harbour launch window", "active", "idle")
+        harbour["awayCardId"] = "c-plan"
+        val chart = task("t-chart", "INF-22", "Chart the northern entrance", "active", "running")
+        val tasks = board(listOf(harbour, chart))
+        val task = tasks.tasks.first { it.id == "t-harbour" }
+        val cards = listOf(
+            shown("c-plan", "t-harbour", 1_793_000_001_000, actions = true, extra = mapOf("awaiting" to "close-out")),
+            shown("c-note", "t-harbour", 1_793_000_000_000),
+            shown("c-chart", "t-chart", 1_793_000_002_000, actions = true, extra = mapOf("awaiting" to "close-out")),
+        )
+        assertEquals(listOf("c-plan"), cards.filter { it.comesForward(tasks) }.map { it.id })
+        assertEquals(PhoneRowOpening.showCard, PhoneBoard.opening(task, cards, canChange = true))
+        // Out of reach, the move cannot run, so the row shows what is on the stack.
+        assertEquals(PhoneRowOpening.card("c-note"), PhoneBoard.opening(task, cards, canChange = false))
     }
 
     /**

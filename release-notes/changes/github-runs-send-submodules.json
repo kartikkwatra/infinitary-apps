@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-runs-send-submodules",
+      "reason": "Completes the unreleased note waiting-tests-run-on-github: a working copy with checked-out submodules can now run on GitHub with their files, which that note's words already cover."
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { CacheReading } from "../storage/usageStore";
+import { liveGates } from "../tasks/taskHolds";
 import { COLD_CACHE_SHARE, cacheShare, inLookWindow, LOOK_UNTIL_MINUTES } from "./cacheHour";
 import type { KindWords, TypedWake } from "./wakes";
 
@@ -125,8 +126,8 @@ export function quietLookWait(record: TaskRecord): QuietLookWait | undefined {
   if (watch && watch.head === delivery?.headSha) return { kind: "checks" };
   const run = delivery?.runWatches?.[0];
   if (run) return { kind: "run", name: run.name, runId: run.runId };
-  const gate = record.gate;
-  if (gate?.kind !== "at-time" || gate.until === undefined) return undefined;
+  const gate = liveGates(record).continuation;
+  if (!gate || gate.until === undefined) return undefined;
   const back = delivery?.checkBack;
   if (back && back.until === gate.until)
     return { kind: "check-back", waitingFor: back.waitingFor, until: gate.until };

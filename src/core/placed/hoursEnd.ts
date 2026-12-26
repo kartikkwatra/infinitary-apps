@@ -3,6 +3,7 @@ import { PLACE_SAID } from "@shared/deviceNames";
 import { englishOf, type Said, said } from "@shared/i18n/said";
 import { directionQuote, type HoursWatch } from "@shared/placement";
 import type { Deliverable } from "@shared/routingPolicy";
+import type { WorkHours } from "@shared/workHours";
 import { formatServedLocalTime, timeZoneFact } from "../prompts/timeZone";
 import type { TaskRecord } from "../storage/taskRecords";
 import {
@@ -15,6 +16,7 @@ import {
   quarterHourOf,
   shortNames,
 } from "./computerChoice";
+import { hoursOpen } from "./workHours";
 
 /**
  * Work already on a computer when the standing directions stop allowing it
@@ -25,6 +27,11 @@ import {
  * answer keeps it off the computer it runs on, at a safe pause it moves to
  * a computer the directions allow, or pauses there until one may; a
  * direction may say it finishes there, moves or pauses instead.
+ *
+ * A computer's own work hours (docs/devices.md, "Work hours") are read
+ * before any model and whichever model answers: an Automatic task on a
+ * computer outside its hours is kept off it with no question, and may move
+ * only to a computer inside its own.
  */
 
 /** One task running on the computer asked about. */
@@ -69,6 +76,8 @@ export type HoursEndVerdict = {
   /** The other computers the directions allow it on now, the ones they send it to first. */
   allowed: (string | null)[];
   direction?: string;
+  /** Kept off by its computer's work hours, not a direction's. */
+  workHours?: true;
 };
 
 export const HOURS_END_VERSION = "he2";
@@ -355,6 +364,8 @@ export type HoursEndHost = {
   models: ComputerChoiceModels;
   /** Whether Automatic reads the hours in a direction now (`readsHours`). */
   readsHours(): boolean;
+  /** The hours a computer takes work the app places, null for this one; undefined is any time. */
+  hoursOf(computerId: string | null): WorkHours | undefined;
   /** Every active task. */
   active(): readonly TaskRecord[];
   /** The standing directions that apply to a project's work, each whole. */
@@ -375,7 +386,11 @@ export type HoursEndHost = {
   /** Whether `computerId` can take the task now: its rehearsal there (`ComputerMoveEligibility.landingRefusal`). */
   takes(record: TaskRecord, computerId: string | null): Promise<boolean>;
   /** Asks the move through the move path, which moves it at its own safe pause. */
-  move(record: TaskRecord, to: string | null, direction: string | undefined): Promise<unknown>;
+  move(
+    record: TaskRecord,
+    to: string | null,
+    why: { direction?: string; workHours?: true },
+  ): Promise<unknown>;
   setWatch(taskId: string, watch: HoursWatch | null, line?: { text: string; said: Said }): void;
   /** Lets what waited behind a pause go. */
   deliver(taskId: string): void;
@@ -416,7 +431,10 @@ export class HoursEnd {
     const watch = record.shape?.hours_watch;
     const kept = this.verdicts.get(record.id);
     const verdict =
-      kept?.quarter === quarter && kept.on === (record.deviceId ?? null) ? kept.verdict : undefined;
+      this.byHours(record) ??
+      (kept?.quarter === quarter && kept.on === (record.deviceId ?? null)
+        ? kept.verdict
+        : undefined);
     const automatic = this.host.automatic(record);
     const held = this.host.kept(record);
     const movable = this.host.movable(record);
@@ -441,6 +459,8 @@ export class HoursEnd {
       !base.movedThisQuarter
     )
       for (const computerId of verdict.allowed) {
+        // A direction may allow a computer whose own hours are closed; the next look would move it on again.
+        if (!hoursOpen(this.host.hoursOf(computerId), this.host.now())) continue;
         if (!this.host.inReach(computerId, record.id)) continue;
         if (await this.host.takes(record, computerId)) {
           to = computerId;
@@ -451,24 +471,73 @@ export class HoursEnd {
     return { step, ...(to !== undefined ? { to } : {}), ...(verdict ? { verdict } : {}) };
   }
 
+  /**
+   * The verdict of a computer's own work hours for a task on it: kept off,
+   * allowed only onto computers inside their hours, this one first; none
+   * while its computer's hours are open or it has none, or the captain's
+   * Start now placed it.
+   */
+  private byHours(record: TaskRecord): HoursEndVerdict | undefined {
+    if (record.shape?.hours_watch?.startNow) return undefined;
+    const on = record.deviceId ?? null;
+    const now = this.host.now();
+    if (hoursOpen(this.host.hoursOf(on), now)) return undefined;
+    return {
+      leave: true,
+      after: "move",
+      allowed: this.host
+        .computers()
+        .filter(
+          (computer) =>
+            computer.computerId !== on && hoursOpen(this.host.hoursOf(computer.computerId), now),
+        )
+        .map((computer) => computer.computerId),
+      workHours: true,
+    };
+  }
+
   private async pass(): Promise<void> {
-    const watched = this.host
+    const working = this.host
       .active()
-      .filter(
-        (record) =>
-          record.kind === "work" &&
-          record.sessionFile &&
-          (record.shape?.hours_watch?.watched || record.shape?.hours_watch?.paused),
-      );
+      .filter((record) => record.kind === "work" && record.sessionFile);
+    // A task on a computer outside its own hours is looked at whatever
+    // model answers, and whether or not its start read the clock.
+    const watched = working.filter(
+      (record) =>
+        record.shape?.hours_watch?.watched ||
+        record.shape?.hours_watch?.paused ||
+        (!record.shape?.computer_move &&
+          this.host.automatic(record) &&
+          !this.host.kept(record) &&
+          this.byHours(record) !== undefined),
+    );
+    const quarter = quarterHourOf(this.host.now());
     if (!this.host.readsHours()) {
-      // With the use off nothing is asked, so no pause can end on an answer.
-      for (const record of watched)
-        if (record.shape?.hours_watch?.paused) this.resume(record, false);
+      // With the use off nothing is asked, so no direction's pause can end
+      // on an answer: only the hours decide.
+      for (const record of watched) {
+        const current = this.host.active().find((each) => each.id === record.id);
+        if (!current || current.shape?.computer_move) continue;
+        if (this.byHours(current) !== undefined) {
+          await this.act(current, quarter);
+          continue;
+        }
+        // A pause for a computer's hours says it ends; one a direction's
+        // answer made ends without a word, as no answer can confirm it.
+        const paused = current.shape?.hours_watch?.paused;
+        if (paused) this.resume(current, paused.workHours === true);
+      }
       return;
     }
-    const quarter = quarterHourOf(this.host.now());
     const byComputer = new Map<string | null, TaskRecord[]>();
     for (const record of watched) {
+      // Its own hours decide without a question.
+      if (this.byHours(record)) continue;
+      // A pause its computer's hours made ends when they open, with no model's answer.
+      if (record.shape?.hours_watch?.paused?.workHours) {
+        this.resume(record, true);
+        continue;
+      }
       if (record.shape?.computer_move || !this.host.automatic(record) || this.host.kept(record))
         continue;
       const on = record.deviceId ?? null;
@@ -488,11 +557,16 @@ export class HoursEnd {
       const current = this.host.active().find((each) => each.id === record.id);
       // A task leaving is the move path's until it lands or ends; its watch waits.
       if (!current || current.shape?.computer_move) continue;
-      const { step, to, verdict } = await this.look(current, quarter);
-      if (step === "resume") this.resume(current, true);
-      else if (step === "pause") this.pause(current, verdict?.direction);
-      else if (step === "move" && to !== undefined) await this.moveFor(current, to, quarter);
+      await this.act(current, quarter);
     }
+  }
+
+  /** One look at one task, and the step it takes. */
+  private async act(current: TaskRecord, quarter: number): Promise<void> {
+    const { step, to, verdict } = await this.look(current, quarter);
+    if (step === "resume") this.resume(current, true);
+    else if (step === "pause") this.pause(current, verdict);
+    else if (step === "move" && to !== undefined) await this.moveFor(current, to, quarter);
   }
 
   private async ask(on: string | null, records: TaskRecord[], quarter: number): Promise<void> {
@@ -549,22 +623,33 @@ export class HoursEnd {
    */
   private async moveFor(record: TaskRecord, to: string | null, quarter: number): Promise<void> {
     this.host.setWatch(record.id, { ...record.shape?.hours_watch, moved: quarter });
+    if (this.byHours(record)) {
+      await this.host.move(record, to, { workHours: true });
+      return;
+    }
     const direction = this.verdicts.get(record.id)?.verdict.direction;
-    await this.host.move(record, to, direction ? directionQuote(direction) : undefined);
+    await this.host.move(record, to, direction ? { direction: directionQuote(direction) } : {});
   }
 
-  private pause(record: TaskRecord, direction: string | undefined): void {
+  private pause(record: TaskRecord, verdict: HoursEndVerdict | undefined): void {
     const on = record.deviceId ?? null;
     const computer = this.computerSaid(on);
-    const quoted = direction ? directionQuote(direction) : undefined;
-    const fact = quoted
-      ? said("placeHoursPaused", { computer, direction: quoted })
-      : said("placeHoursPausedPlain", { computer });
+    const quoted = verdict?.direction ? directionQuote(verdict.direction) : undefined;
+    const fact = verdict?.workHours
+      ? said("placeWorkHoursPaused", { computer })
+      : quoted
+        ? said("placeHoursPaused", { computer, direction: quoted })
+        : said("placeHoursPausedPlain", { computer });
     this.host.setWatch(
       record.id,
       {
         ...record.shape?.hours_watch,
-        paused: { on, ...(quoted ? { direction: quoted } : {}), at: this.host.now() },
+        paused: {
+          on,
+          ...(quoted ? { direction: quoted } : {}),
+          ...(verdict?.workHours ? { workHours: true as const } : {}),
+          at: this.host.now(),
+        },
       },
       { text: englishOf(fact), said: fact },
     );
@@ -576,10 +661,11 @@ export class HoursEnd {
   }
 
   private resume(record: TaskRecord, say: boolean): void {
-    const { paused: _was, ...watch } = record.shape?.hours_watch ?? {};
-    const fact = said("placeHoursResumed", {
-      computer: this.computerSaid(record.deviceId ?? null),
-    });
+    const { paused: was, ...watch } = record.shape?.hours_watch ?? {};
+    const computer = this.computerSaid(record.deviceId ?? null);
+    const fact = was?.workHours
+      ? said("placeWorkHoursResumed", { computer })
+      : said("placeHoursResumed", { computer });
     this.host.setWatch(record.id, watch, say ? { text: englishOf(fact), said: fact } : undefined);
     this.host.deliver(record.id);
   }
@@ -594,14 +680,17 @@ export type ComputerSaid = string | typeof PLACE_SAID.this;
  * one (docs/helper.md, "When the hours in a direction end").
  */
 export function hoursMoveLine(
-  hours: { direction?: string },
+  hours: { direction?: string; workHours?: true },
   from: ComputerSaid,
   to: ComputerSaid,
   when: "asked" | "moved",
 ): { text: string; said: Said } {
   const direction = hours.direction ? directionQuote(hours.direction) : undefined;
-  const fact =
-    when === "asked"
+  const fact = hours.workHours
+    ? when === "asked"
+      ? said("placeWorkHoursMoveAsked", { from, to })
+      : said("placeWorkHoursMoved", { from, to })
+    : when === "asked"
       ? direction
         ? said("placeHoursMoveAsked", { from, to, direction })
         : said("placeHoursMoveAskedPlain", { from, to })

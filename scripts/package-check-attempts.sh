@@ -78,5 +78,20 @@ elif [[ "$1" == dnf ]]; then
   set -- "$1" --setopt=minrate=262144 "${@:2}"
   from=" past mirrors slower than 256 KiB/s"
 fi
-printf 'package check: %s exited with status %s; retrying once%s (limit %s)\n' "$1" "$status" "$from" "$limit" >&2
+name="$1"
+if [[ "$1" == pacman && "${2:-}" != -S*y* ]]; then
+  # Arch's repositories drop a package's file once a newer build replaces it,
+  # so a pacman call reading databases synced minutes earlier can find every
+  # mirror answering 404: alpha run 240's Arch ARM64 check synced with
+  # llvm-libs 23.1.7-3 listed, makepkg ran while Arch Linux ARM moved to
+  # 23.1.7-4, and pacman -U then failed on every mirror, as its retry did. So
+  # a retry of a call that does not sync the databases itself first syncs and
+  # upgrades the box, -Syu rather than -Sy so its installed packages match the
+  # databases the call then reads, under the same limit. Its output goes to
+  # stderr, leaving stdout to the call a caller reads.
+  # shellcheck disable=SC2016 # the inner shell expands "$@"
+  set -- bash -c 'pacman -Syu --noconfirm >&2 && exec "$@"' pacman-retry "$@"
+  from+=" after pacman -Syu"
+fi
+printf 'package check: %s exited with status %s; retrying once%s (limit %s)\n' "$name" "$status" "$from" "$limit" >&2
 exec timeout --kill-after=5s "$limit" "$@"

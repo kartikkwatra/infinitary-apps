@@ -488,10 +488,10 @@ export class ProjectFileRules {
   private async approvedCommits(repoDir: string, repoId: string): Promise<Set<string>> {
     const set = new Set<string>();
     for (const merge of this.options.captainMerges(repoId)) {
-      const range = merge.from ? `${merge.from}..${merge.sha}` : merge.sha;
+      const range = merge.from ? `${merge.from}..${merge.sha}:${merge.source ?? ""}` : merge.sha;
       let landed = this.landed.get(range);
       if (!landed) {
-        const read = await commitsLanded(repoDir, merge.sha, merge.from);
+        const read = await commitsLanded(repoDir, merge.sha, merge.from, merge.source);
         if (!read) continue;
         landed = read;
         this.landed.set(range, landed);

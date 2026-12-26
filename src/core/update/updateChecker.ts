@@ -128,6 +128,8 @@ export type UpdateChecker = {
    * with no password"): only a deb or rpm whose package ships the updater.
    */
   passwordFreeOff?: () => Promise<UpdateStatus>;
+  /** Bypass the display cache at the administrator's press and after the rule changes. */
+  readPasswordFree?: () => Promise<boolean | null>;
   /**
    * Gets one exact version ready to install, the version of the computer
    * this app controls (docs/view.md, "Following the home's version"); then
@@ -895,7 +897,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     unfollow: () => {
       followed = undefined;
     },
-    ...(rootUpdater ? { passwordFreeOff } : {}),
+    ...(rootUpdater ? { passwordFreeOff, readPasswordFree: () => readPasswordFree(true) } : {}),
     ...(windowsFollow
       ? { whenFollowable: (ready: () => void) => whenKept(windowsFollow, ready) }
       : {}),

@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { hostEnv } from "../src/core/hostEnv";
 import { pathWithOwnPython } from "./helpers/ownPython";
 import {
+  jobStarts,
   loadYamlFile,
   PUBLICATION_TOKEN,
   PUBLISHES,
@@ -111,9 +112,32 @@ describe("the signed channel workflow", () => {
       expect(workflowValue(publish.if ?? "", { needs })).toBe(result === "success");
     }
     // The windows job, as the linux job, runs whenever the notes and the
-    // phone check it needs passed.
-    expect(jobOf(release, "windows").if).toBeUndefined();
-    expect(jobOf(release, "windows").needs).toEqual(["resolve", "notes", "phone"]);
+    // phone check it needs passed, though the Play job above the phone
+    // check skipped, as it does for every alpha.
+    for (const id of ["windows", "linux"]) {
+      const job = jobOf(release, id);
+      expect(job.needs, id).toEqual(["resolve", "notes", "phone"]);
+      const starts = (notes: string, phone: string) =>
+        jobStarts(
+          job.if ?? "",
+          {
+            needs: {
+              resolve: { result: "success" },
+              notes: { result: notes },
+              phone: { result: phone },
+            },
+          },
+          {
+            success: false,
+            failure: [notes, phone].includes("failure"),
+            always: true,
+            cancelled: false,
+          },
+        );
+      expect(starts("success", "success"), id).toBe(true);
+      expect(starts("failure", "success"), id).toBe(false);
+      expect(starts("success", "skipped"), id).toBe(false);
+    }
     for (const dryRun of ["false", "true"]) {
       const contexts = { needs: { resolve: { outputs: { dry_run: dryRun } } }, vars: {} };
       expect(workflowString(upload["runs-on"] ?? "", contexts)).toBe("ubuntu-24.04");

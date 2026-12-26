@@ -6,11 +6,12 @@ import { describe, expect, it } from "vitest";
 import { CardService } from "../orchestrator/cardService";
 import { CardStore } from "../storage/cardStore";
 import { openInMemoryDatabase } from "../storage/db";
+import type { TaskEvent } from "../storage/taskEventStore";
 import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import { condenseActivity } from "./recordActivity";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
-import { taskTimeFrom } from "./taskTimeRead";
+import { TIME_EVENT_KINDS, taskTimeFrom } from "./taskTimeRead";
 
 // The plan for outside request #457, part time-on-record: where a task's
 // time went, worked out at each read from the records the app keeps, each
@@ -149,16 +150,26 @@ describe("a task's time, read from its records", () => {
 
     const record = tasks.get("harbour");
     if (!record) throw new Error("no record");
-    const time = taskTimeFrom({
-      record,
-      events: tasks.timeline("harbour"),
-      children: tasks.graph.children("harbour"),
-      observations: cardStore.observationsForTask("harbour"),
-      turns: [{ from: at(5), to: at(35) }],
-      runs: [],
-      runningTurnFrom: null,
-      now: at(500),
-    });
+    const timeWith = (events: readonly TaskEvent[]) =>
+      taskTimeFrom({
+        record,
+        events,
+        children: tasks.graph.children("harbour"),
+        observations: cardStore.observationsForTask("harbour"),
+        turns: [{ from: at(5), to: at(35) }],
+        runs: [],
+        runningTurnFrom: null,
+        now: at(500),
+      });
+    const timeline = tasks.timeline("harbour");
+    const time = timeWith(timeline);
+
+    // A close reads only the kinds its time comes from, and keeps the same time.
+    const read = tasks.eventsOfKinds("harbour", TIME_EVENT_KINDS);
+    const kinds: readonly string[] = TIME_EVENT_KINDS;
+    expect(read).toEqual(timeline.filter((event) => kinds.includes(event.kind)));
+    expect(read.length).toBeLessThan(timeline.length);
+    expect(timeWith(read)).toEqual(time);
 
     expect(time).toMatchObject({ from: at(0), to: at(90), open: false });
     expect(minutesOf(time, "working")).toEqual([[5, 35]]);

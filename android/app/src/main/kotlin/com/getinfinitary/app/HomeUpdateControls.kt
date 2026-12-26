@@ -67,9 +67,7 @@ fun HomeUpdateControls(session: PhoneSession, row: Boolean = false) {
     var problem by remember { mutableStateOf<String?>(null) }
     val restarting = restartingNow || notBack
     val name = mac.name
-    val reads = session.homeUpdates && reach == PhoneReach.InReach
-
-    LaunchedEffect(reads) { if (reads) runCatching { session.readHomeUpdate() } }
+    LaunchedEffect(session) { session.follow { if (session.homeUpdates) runCatching { session.readHomeUpdate() } } }
     LaunchedEffect(polls) {
         while (polls) {
             delay(PhoneHomeUpdate.POLL_MS)
@@ -222,14 +220,14 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
             ) {
                 if (tasks.isNotEmpty()) {
                     StopsSection(PhoneMessages.`settingsHomeUpdateStopsTasksLabel`()) {
-                        tasks.forEach { Text(it, style = PhoneFonts.callout, color = palette.secondary) }
+                        tasks.forEach { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary) }
                     }
                 }
                 if (jobsBy.isNotEmpty()) {
                     StopsSection(PhoneMessages.`settingsHomeUpdateStopsJobsLabel`()) {
                         jobsBy.forEach { owner ->
                             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
-                                Text(owner.task, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.weight(1f))
+                                Text(owner.task, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.weight(1f))
                                 Text(PhoneMessages.`settingsHomeUpdateStopsJobCount`(`count` = owner.jobs), style = PhoneFonts.micro, color = palette.warning)
                             }
                         }
@@ -244,7 +242,7 @@ private fun HomeUpdateNames(label: String, tasks: List<String>, jobsBy: List<Pho
 private fun StopsSection(title: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2 / 2)) {
-        Text(title.uppercase(PhoneFormats.locale), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.semantics { heading() })
+        Text(title.uppercase(PhoneFormats.locale), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.semantics { heading() })
         rows()
     }
 }

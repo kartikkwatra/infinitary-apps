@@ -781,6 +781,19 @@ describe("the device's side of the connection", () => {
     await air.until(() => air.link.state().removed);
   });
 
+  // docs/devices.md, "Remove": its farewell goes once it read the frame, though it closes before answering for it.
+  it("lets the home stop listening once the last computer it removed read its removal", async () => {
+    const at = await home({ removalGraceMs: 60_000 });
+    const grant = await at.joinWork();
+    const work = follow(grant);
+    work.link.start();
+    await work.until(() => work.link.state().contact === "in-reach");
+    at.pairing.remove(grant.deviceId, { farewell: true });
+    await work.until(() => work.link.state().removed);
+    await work.until(() => at.connection().listening().length === 0);
+    expect(at.pairing.any()).toBe(false);
+  });
+
   it("learns it was removed while it was away from the home refusing it twice", async () => {
     const at = await home();
     // Another Mac keeps the home listening once this one is gone.

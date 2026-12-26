@@ -18,8 +18,9 @@ import {
 describe("the directions while Automatic reads no hours", () => {
   fakeClockEachTest();
 
+  // INF-16603's plan, part 1: a computer's hours are its device-hours setting, not a pin or a policy.
   const NOTE =
-    "Automatic reads no hours in these directions now, so apply one about where or when work runs yourself: update_task runs_on for where, start_policy on-request for when.";
+    "Automatic reads no hours in these directions now, so apply one about where work runs yourself with update_task runs_on. A computer's hours are its device-hours setting, which Automatic follows: never a runs_on pin, start_policy or keep for them.";
 
   async function served(reads: boolean, direction: boolean): Promise<string> {
     const { agent, specs, knowledge } = setup({

@@ -93,6 +93,8 @@ export function buildPrototypeSrcdoc(
     html: cardBodyMarkup(body, marks).html,
     // Its animations wait until the card is shown, as a scripted page's do.
     held: true,
+    // Hidden until the window's look says otherwise (docs/private-details.md).
+    private: true,
   });
 }
 
@@ -202,7 +204,7 @@ export const MAXIMIZED_PICTURE_HEIGHT_PX = 720;
  * its text; a body with bars is wider by their gutter and moved toward the
  * gutter's side by half of it, so its text keeps its width and stays
  * centered. A bar stays in the bars' column, or moves out beside a part that
- * breaks out past it (an anchor follows its part's translate). A part breaks
+ * breaks out past it, or holds a drawing or picture that does (an anchor follows its part's translate). A part breaks
  * out from the start of its line and its translate takes it back by half its
  * width, the other way where lines run right to left. The risk chart's spacer
  * takes only the part of the chart's box that reaches over the column.
@@ -249,7 +251,11 @@ export const CARD_MAXIMIZED_STYLE = `
     width: calc(100vw - 2 * var(--space-3)); ${BREAKOUT}
   }
   ${READING} [data-inf-bar] {
-    inset-inline-start: min(calc(var(--space-1) - 2px), calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px));
+    inset-inline-start: min(
+      calc(var(--space-1) - 2px),
+      calc(anchor(start) - ${CHANGE_GUTTER_PX + 2}px),
+      calc(var(--inf-wide, 99999px) - ${CHANGE_GUTTER_PX + 2}px)
+    );
   }
   ${READING} [data-inf-inset] {
     width: max(0px, calc(var(--inf-inset-width, 0px) - var(--space-1) - (100vw - 100%) / 2));
@@ -270,7 +276,7 @@ export const CARD_CHANGES_STYLE = `
     position: absolute; inset-inline-start: calc(var(--space-1) - 2px); width: 2px;
     top: anchor(top); bottom: anchor(bottom);
     position-visibility: anchors-visible;
-    border-radius: var(--radius-pill); background: var(--accent); pointer-events: none;
+    background: var(--accent); pointer-events: none;
   }
 `;
 

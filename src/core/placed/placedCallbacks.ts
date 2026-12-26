@@ -147,6 +147,15 @@ async function answerInWords(
       const { model } = request as InvokeRequest<"inf:work:speed">[0];
       return (await callbacks?.requestedSpeed?.(model)) ?? "standard";
     }
+    case "inf:work:persistent-note": {
+      const { model, selection } = request as InvokeRequest<"inf:work:persistent-note">[0];
+      callbacks?.onPersistent?.(model, selection);
+      return { ok: true };
+    }
+    case "inf:work:persistent": {
+      const { model } = request as InvokeRequest<"inf:work:persistent">[0];
+      return (await callbacks?.persistent?.(model)) ?? null;
+    }
     // A call nobody here can decide does not run.
     case "inf:work:action-gate": {
       const { action, approval } = request as InvokeRequest<"inf:work:action-gate">[0];

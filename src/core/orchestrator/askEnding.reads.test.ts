@@ -1,8 +1,9 @@
 import type { Card } from "@shared/cards";
 import type Database from "better-sqlite3";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -46,29 +47,13 @@ function fixture() {
 
 /** Count rows actually returned by SQLite, not calls to a particular helper. */
 function askReads(db: Database.Database, run: () => void): string[] {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as Database.Statement;
-  const { get, all } = statement;
   const ids: string[] = [];
   const record = (source: string, row: unknown) => {
     if (/\bFROM captain_asks\b/i.test(source) && row && typeof row === "object" && "id" in row)
       ids.push(String(row.id));
   };
-  statement.get = function (...args: unknown[]) {
-    const row = get.apply(this, args as never);
-    record(this.source, row);
-    return row;
-  };
-  statement.all = function (...args: unknown[]) {
-    const rows = all.apply(this, args as never);
-    for (const row of rows) record(this.source, row);
-    return rows;
-  };
-  try {
-    run();
-  } finally {
-    statement.get = get;
-    statement.all = all;
-  }
+  for (const { source, rows } of statementsDuring(db, run).runs)
+    for (const row of rows) record(source, row);
   return ids;
 }
 
@@ -101,26 +86,7 @@ it("reads each ask once in a turn-end sweep and sees the next saved change", () 
     const before = f.ending.openThreads();
     expect(before.map((thread) => thread.ask.id)).toEqual(expected);
     expect(before.every((thread) => f.ending.state(thread).kind === "working")).toBe(true);
-    // Compare equal work on the same record; timing is evidence, never a budget assertion.
-    const samples: number[] = [];
-    outsideCensus(() => {
-      for (let sample = 0; sample < 20; sample += 1) {
-        const start = performance.now();
-        f.check.endTurn({ asks: [], held: false, unread: [] });
-        samples.push(performance.now() - start);
-      }
-    });
     const reads = askReads(f.db, () => f.check.endTurn({ asks: [], held: false, unread: [] }));
-    console.info(
-      "Turn-end sweep receipt",
-      JSON.stringify({
-        messages: expected.length,
-        tasks: groups.length,
-        askRowsRead: reads.length,
-        samplesMs: samples,
-        pendingWakes: f.inbox.allFor(FIRSTMATE_RECIPIENT).length,
-      }),
-    );
     expect(reads.toSorted()).toEqual(expected.toSorted());
     expect(f.inbox.allFor(FIRSTMATE_RECIPIENT)).toEqual([]);
     // No long-lived cache: just-accepted messages whose work completed leave the very next sweep.
@@ -132,18 +98,6 @@ it("reads each ask once in a turn-end sweep and sees the next saved change", () 
     );
     expect(groups[0]!.every((id) => f.tasks.capture.getAsk(id)?.answeredAt !== null)).toBe(true);
     expect(f.ending.openThreads().map((thread) => thread.ask.id)).toEqual(groups.slice(1).flat());
-    console.info(
-      "Accepted-answer receipt",
-      JSON.stringify({
-        answered: groups[0]!.map((id) => ({
-          id,
-          card: f.tasks.capture.getAsk(id)?.answerCardId,
-          finalized: f.tasks.capture.getAsk(id)?.answeredAt !== null,
-        })),
-        remainingThreads: f.ending.openThreads().length,
-        pendingWakes: f.inbox.allFor(FIRSTMATE_RECIPIENT).length,
-      }),
-    );
   } finally {
     f.db.close();
   }
@@ -167,6 +121,72 @@ it("lists each unended message as its own thread, and an open turn only while it
     f.tasks.capture.markAnswered("plan", "card-plan");
     f.tasks.capture.closeAsk("newest", "closed");
     expect(f.ending.openThreads()).toEqual([f.ending.thread("newest")]);
+  } finally {
+    f.db.close();
+  }
+});
+
+it("walks only the messages whose work moved since the last turn's end", () => {
+  const f = fixture();
+  try {
+    for (let n = 0; n < 6; n += 1) {
+      seedTask(f.tasks, { id: `work-${n}`, title: `Work ${n}`, status: "running" });
+      f.message(`first-${n}`, `work-${n}`, "Trace the stall.");
+      f.message(`second-${n}`, `work-${n}`, "Show the timing.");
+    }
+    const walks = vi.spyOn(f.tasks.capture, "askCoverage");
+    const walkedAtTurnEnd = () => {
+      walks.mockClear();
+      f.check.endTurn({ asks: [], held: false, unread: [] });
+      return walks.mock.calls.flatMap(([ids]) => [...ids]).toSorted();
+    };
+    expect(walkedAtTurnEnd()).toHaveLength(12);
+    expect(walkedAtTurnEnd()).toEqual([]);
+    f.tasks.note("work-2", "Still tracing", { news: false, feed: false });
+    expect(walkedAtTurnEnd()).toEqual(["first-2", "second-2"]);
+    f.tasks.close("work-4", { status: "done", reason: "answered", actor: "host" });
+    expect(walkedAtTurnEnd()).toEqual(["first-4", "second-4"]);
+    expect(f.tasks.capture.getAsk("first-4")?.delivery).toBe("retrying");
+    expect(f.tasks.capture.getAsk("second-4")?.delivery).toBe("retrying");
+    // Attaching a message writes its task, so the task's other messages are read again too.
+    f.message("newest", "work-0", "Name the cause.");
+    expect(walkedAtTurnEnd()).toEqual(["first-0", "newest", "second-0"]);
+  } finally {
+    f.db.close();
+  }
+});
+
+// The choice's work leaves the message's thread by a write to a task the
+// thread never held, so only the card tells the turn's end to read it again.
+it("reads a message again when the card its work was chosen on goes up on other work", () => {
+  const f = fixture();
+  try {
+    const raise = (task: string) =>
+      f.tasks.capture.recordCardRaised(task, { cardId: "plan", kind: "decision", title: "Plan" });
+    seedTask(f.tasks, { id: "study", title: "Study the stall", status: "running" });
+    seedTask(f.tasks, { id: "other", title: "Other work", status: "running" });
+    f.message("m1", "study", "Find out why it stalls.");
+    raise("study");
+    seedTask(f.tasks, {
+      id: "fix",
+      title: "Fix the stall",
+      status: "running",
+      shape: { kind: "implement", basis: f.tasks.get("study")?.key },
+    });
+    f.tasks.capture.saveOrigin("fix", {
+      kind: "chose",
+      cardId: "plan",
+      card: "Plan",
+      choice: "Fix it",
+    });
+    f.tasks.close("study", { status: "done", reason: "answered", actor: "host" });
+    const turnEnds = () => {
+      f.check.endTurn({ asks: [], held: false, unread: [] });
+      return f.tasks.capture.getAsk("m1")?.delivery;
+    };
+    expect(turnEnds()).toBe("covered");
+    raise("other");
+    expect(turnEnds()).toBe("retrying");
   } finally {
     f.db.close();
   }

@@ -205,10 +205,6 @@ describe("editing a started task's shape", () => {
       "A model can only be named on open work that no crewmate has taken.",
     ],
     [
-      { reasoning: "high" as const },
-      "A reasoning effort can only be named on open work that no crewmate has taken.",
-    ],
-    [
       { runsOn: { ask: "this-mac", words: "This Mac" } },
       "Where a task runs can change only before it starts; a started task finishes where it started.",
     ],
@@ -231,6 +227,83 @@ describe("editing a started task's shape", () => {
 
     expect(tasks.updateFields("build", { speed: "fast" }, "captain")).toEqual(["crew speed fast"]);
     expect(tasks.get("build")?.shape?.override_speed).toBe("fast");
+  });
+
+  // Outside request #1964, part 2: a started task's effort changes, and its next reopen opens at it.
+  it("names and clears a reasoning effort on started work", () => {
+    const { tasks } = setup();
+    started(tasks);
+
+    expect(tasks.updateFields("build", { reasoning: "high" }, "firstmate")).toEqual([
+      "reasoning high",
+    ]);
+    expect(tasks.get("build")?.shape?.override_reasoning).toBe("high");
+    expect(tasks.updateFields("build", { reasoning: null }, "firstmate")).toEqual([
+      "reasoning follows Models",
+    ]);
+    expect(tasks.get("build")?.shape?.override_reasoning).toBeUndefined();
+  });
+
+  // INF-16713's approved plan, part persistent-level, items 2-3: update_task reasoning takes
+  // Persistent, saved as Max with its mark so an older version runs Max.
+  it("names Persistent on started work as Max with its mark, and any other effort clears the mark and its time budget", () => {
+    const { tasks } = setup();
+    started(tasks);
+
+    expect(tasks.updateFields("build", { reasoning: "persistent" }, "firstmate")).toEqual([
+      "reasoning persistent",
+    ]);
+    expect(tasks.get("build")?.shape).toMatchObject({
+      override_reasoning: "max",
+      override_persistent: true,
+    });
+    const since = tasks.placement.persistentSince("build", 5_000);
+    expect(since).toBe(5_000);
+    expect(tasks.placement.persistentSince("build", 9_000)).toBe(5_000);
+    expect(tasks.updateFields("build", { reasoning: "persistent" }, "firstmate")).toEqual([]);
+    expect(tasks.get("build")?.shape?.persistent_since).toBe(5_000);
+    expect(tasks.updateFields("build", { reasoning: "max" }, "firstmate")).toEqual([
+      "reasoning max",
+    ]);
+    expect(tasks.get("build")?.shape?.override_reasoning).toBe("max");
+    expect(tasks.get("build")?.shape?.override_persistent).toBeUndefined();
+    expect(tasks.get("build")?.shape?.persistent_since).toBeUndefined();
+  });
+
+  it.each([
+    [
+      "finished work",
+      (tasks: TaskService) => {
+        started(tasks);
+        tasks.close("build", { status: "done", reason: "settled", actor: "host" });
+      },
+    ],
+    [
+      "dropped work",
+      (tasks: TaskService) => {
+        started(tasks);
+        tasks.close("build", { status: "dropped", reason: "cancelled", actor: "host" });
+      },
+    ],
+    [
+      "a question",
+      (tasks: TaskService) =>
+        seedTask(tasks, {
+          id: "build",
+          title: "Is the export done?",
+          status: "running",
+          kind: "question",
+        }),
+    ],
+  ])("refuses a reasoning effort on %s", (_name, seed) => {
+    const { tasks } = setup();
+    seed(tasks);
+    const before = tasks.get("build");
+
+    expect(() => tasks.updateFields("build", { reasoning: "high" }, "firstmate")).toThrow(
+      "A reasoning effort can only be named on work that is open or started, never on finished or dropped work or on a question, decision or operation.",
+    );
+    expect(tasks.get("build")).toEqual(before);
   });
 
   it("refuses crew speed on finished work", () => {

@@ -1,11 +1,11 @@
 import type { BatchChange, BatchRecord } from "@shared/batches";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { encode } from "@toon-format/toon";
-import { receiptAt } from "../batches/line";
-import { goesBehind, lineBehind } from "../batches/lineBehind";
+import { receiptAt, standing } from "../batches/line";
 import type { InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { liveFirstmateTask } from "../tasks/firstmateTasks";
+import { liveGate, liveGates } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { keyOrId } from "../tasks/taskWriter";
 import { batchTakes } from "./batchMembership";
@@ -140,7 +140,7 @@ export type StandingRow =
              * The task out of the line it waits behind, by key (`lineBehind`), with the changes
              * in line between and where that task's own kept merge stopped.
              */
-            behind?: { key: string; via?: string[]; stop?: KeptMergeStop };
+            behind?: { taskId: string; key: string; via?: string[]; stop?: KeptMergeStop };
           }
         | {
             /** Its kept approval stands with no change in the line or the open batch. */
@@ -219,8 +219,8 @@ function parkedPart(tasks: TaskService, record: TaskRecord): Unmarked | undefine
 
 /**
  * A started, idle task out of the backlog whose newest report declared a
- * work wait with no end: nothing typed ends it. A gate (a dated hold, an
- * allowance, a card for the captain) is a typed end, so a gated task is not
+ * work wait with no end: nothing typed ends it. A live gate (a dated hold or
+ * a card for the captain) is a typed end, so a gated task is not
  * one. A turn that failed after that report ends the wait, as the idle
  * ladder reads a declared wait (`IdleLadder.declaredWait`). Until the idle
  * ladder reaches its last rung (its stall card) the ladder itself wakes the
@@ -228,7 +228,7 @@ function parkedPart(tasks: TaskService, record: TaskRecord): Unmarked | undefine
  * is one no wake reports.
  */
 function openEndedWait(tasks: TaskService, record: TaskRecord): Unmarked | undefined {
-  if (record.activity !== "idle" || record.backlogSince != null || record.gate) return;
+  if (record.activity !== "idle" || record.backlogSince != null || liveGate(record)) return;
   if ((record.recoveryRung ?? 0) < 3) return;
   const report = tasks.lastReportEntries(record.id).at(-1);
   const wait = report?.declared.workWait;
@@ -304,15 +304,16 @@ function passedOverChanges(
     return task === undefined || TaskService.isClosed(task);
   };
   for (const { name, record, formed, carried } of projects.values()) {
+    const line = standing(record, closed);
     for (const change of record.line) {
       // An entry saved before admission times were kept is judged by its approval, the earliest
       // it could have joined: it may be listed though it joined later, but never missed.
       if ((change.admitted ?? change.at) >= formed || carried.has(change.taskId)) continue;
-      if (receiptAt(record, change.taskId, change.head)) continue;
-      const on = goesBehind(change, record.line);
-      if (on !== undefined && !closed(on)) {
-        const behind = lineBehind(record, change.taskId, closed);
-        if (!behind || restsOnChecks(host.tasks.get(behind.taskId)?.delivery)) continue;
+      const place = line.passedOver(change);
+      if (!place) continue;
+      const { behind } = place;
+      if (behind) {
+        if (restsOnChecks(host.tasks.get(behind.taskId)?.delivery)) continue;
         found.set(change.taskId, {
           project: name,
           change,
@@ -407,9 +408,10 @@ function passedOver(
     project: line.project,
     place: "line",
     ...(line.change.admitted !== undefined ? { inLineSince: line.change.admitted } : {}),
-    ...(chain && behindKey
+    ...(chain && behindId && behindKey
       ? {
           behind: {
+            taskId: behindId,
             key: behindKey,
             ...(chain.length > 1 ? { via: chain.slice(0, -1) } : {}),
             ...(behindStop ? { stop: behindStop } : {}),
@@ -426,8 +428,8 @@ function passedOver(
  * its time. A shorter hold is a check-back its time soon ends.
  */
 function heldRow(tasks: TaskService, record: TaskRecord): Unmarked | undefined {
-  const gate = record.gate;
-  if (record.backlogSince != null || gate?.kind !== "at-time" || gate.until === undefined) return;
+  const gate = liveGates(record).continuation;
+  if (record.backlogSince != null || !gate || gate.until === undefined) return;
   const since = tasks.turns.holdSetAt(record);
   if (since === undefined || gate.until - since <= HELD_ROW_MS) return;
   return {
@@ -450,7 +452,7 @@ function heldRow(tasks: TaskService, record: TaskRecord): Unmarked | undefined {
  * `blocks` link, or when it went idle for a wait no link names.
  */
 function linkedWait(host: StandingWorkHost, record: TaskRecord): Unmarked | undefined {
-  if (record.activity !== "idle" || record.backlogSince != null || record.gate) return;
+  if (record.activity !== "idle" || record.backlogSince != null || liveGate(record)) return;
   const { tasks } = host;
   const waited = host.waits.unstartedWaits(record);
   if (waited.length === 0 || host.waits.underwayWaits(record).length > 0) return;
@@ -486,7 +488,7 @@ function linkedWait(host: StandingWorkHost, record: TaskRecord): Unmarked | unde
  * waiting on its crewmate are no watcher: each is a move nobody made.
  */
 function idleRow(host: StandingWorkHost, record: TaskRecord, now: number): Unmarked | undefined {
-  if (record.activity !== "idle" || record.backlogSince != null || record.gate) return;
+  if (record.activity !== "idle" || record.backlogSince != null || liveGate(record)) return;
   const since = record.idleSince;
   if (since == null || now - since < IDLE_ROW_MS) return;
   const { tasks } = host;
@@ -542,7 +544,7 @@ function savedPlan(tasks: TaskService, record: TaskRecord): boolean {
   return plan?.status === "done" && plan.shape?.deliverable === "answer";
 }
 
-export function standingWork(host: StandingWorkHost, now: number): StandingWork {
+export function standingInventory(host: StandingWorkHost, now: number): StandingWork {
   const { tasks } = host;
   const found: Unmarked[] = [];
   const filedForLater = { under3Days: 0, days3To14: 0, over14Days: 0 };
@@ -594,16 +596,39 @@ export function standingWork(host: StandingWorkHost, now: number): StandingWork 
   marked.sort(
     (a, b) => Number(b.new) - Number(a.new) || a.since - b.since || a.key.localeCompare(b.key),
   );
-  const rows = marked.slice(0, STANDING_ROW_CAP);
-  return { rows, more: marked.length - rows.length, filedForLater, savedPlans };
+  return { rows: marked, more: 0, filedForLater, savedPlans };
 }
 
+export function standingWork(host: StandingWorkHost, now: number): StandingWork {
+  const list = standingInventory(host, now);
+  const rows = list.rows.slice(0, STANDING_ROW_CAP);
+  return { ...list, rows, more: list.rows.length - rows.length };
+}
+
+export type StandingAudit = {
+  openAsks: number;
+  groups: {
+    row?: StandingRow;
+    evidence: {
+      open_asks: string[];
+      work: string[];
+      blocks: string[];
+      signals: string[];
+      previous_inspection?: string;
+    };
+  }[];
+};
 /**
  * The list in the first mate's context format (TOON), each title as the
  * context serves it and each wait's reason between reader-data marks, with
  * the one reminder after them.
  */
-export function standingWorkText(tasks: TaskService, list: StandingWork, now: number): string {
+export function standingWorkText(
+  tasks: TaskService,
+  list: StandingWork,
+  now: number,
+  audit?: StandingAudit,
+): string {
   const iso = (at: number) => new Date(at).toISOString();
   const title = (task: { taskId: string; title: string }) =>
     servedTaskTitle({ id: task.taskId, title: task.title }, tasks.graph, "line");
@@ -676,7 +701,7 @@ export function standingWorkText(tasks: TaskService, list: StandingWork, now: nu
         };
     }
   };
-  const rows = list.rows.map((row) => ({
+  const detail = (row: StandingRow) => ({
     kind: row.kind,
     task: row.key,
     title: title(row),
@@ -684,10 +709,17 @@ export function standingWorkText(tasks: TaskService, list: StandingWork, now: nu
     waited: formatDurationShort(now - row.since),
     new: row.new,
     ...fields(row),
-  }));
+  });
+  const rows = audit
+    ? audit.groups.map((g) => ({ ...g.evidence, ...(g.row ? detail(g.row) : {}) }))
+    : list.rows.map(detail);
   const standing_work = {
-    // i18n-exempt: sent to the first mate in English; a heartbeat's History shows it as sent
-    note: `Waiting work: parked parts, waits nothing ends, holds over a day, waits on unstarted work, work idle over ${IDLE_ROW_MS / 3_600_000} hours that nothing runs or watches, approved changes a newer batch formed without (in its line, or out of it with the kept merge's stop and the red checks in the host's own reading), and tasks assigned to you that you have not closed, rows marked new first, then oldest first. A row is new when it joins the list and again at 1, 3 and 7 days, then every 7 days. Reading it grants no permission.`,
+    ...(audit ? { open_ask_count: audit.openAsks } : {}),
+    note: audit
+      ? // i18n-exempt: the audit prompt is served to the first mate in English
+        "Due handoffs grouped by cause. Open requests locate work but grant no authority. A previous inspection is not a receipt."
+      : // i18n-exempt: the standing inventory is served to the first mate in English
+        `Waiting work: parked parts, waits nothing ends, holds over a day, waits on unstarted work, work idle over ${IDLE_ROW_MS / 3_600_000} hours that nothing runs or watches, approved changes a newer batch formed without (in its line, or out of it with the kept merge's stop and the red checks in the host's own reading), and tasks assigned to you that you have not closed, rows marked new first, then oldest first. A row is new when it joins the list and again at 1, 3 and 7 days, then every 7 days. Reading it grants no permission.`,
     rows,
     ...(list.more > 0 ? { more: list.more } : {}),
     filed_for_later: {

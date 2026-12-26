@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "waiting-tests-run-on-github",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "A build or test stuck waiting can run on GitHub instead",
+      "body": "A crewmate can declare that a build or test needs only your project's files. One that has waited 2 minutes for your computer runs on a GitHub Codespace when the decision model says it would finish sooner there, and its log, exit code and files come back. It needs GitHub CLI's Codespaces permission and a private repository named infinitary-runs, and stops before GitHub's free monthly core-hours run out.",
+      "noPicture": "The change is when and where a build or test runs; the screens gain only a status line and a Settings row.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noDocsSite": "No page covers heavy runs or the line they wait in."
+    }
+  ],
+  "exclusions": []
+}

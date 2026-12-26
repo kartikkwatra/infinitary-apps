@@ -1,19 +1,4 @@
 ---
-source:
-  start:
-    "e463f02983938130"
-  "#share-a-card":
-    "4e31fa48fac0f0a7"
-  "#after-you-share":
-    "3ddb13ffc16c7402"
-  "#what-people-with-the-link-can-do":
-    "cf608332f2306fd0"
-  "#what-came-in-from-the-link":
-    "684ca5c38af7a9cb"
-  "#free-links":
-    "f0e2ca74a5aec849"
-  "#sealed-so-we-cannot-read-it":
-    "2d608dd67a1b25da"
 title: カードをリンクで共有する
 description: カードを誰にでもウェブページとして送り、読んでもらい、投票やメモを残してもらい、その内容を Infinitary で確かめ、用が済んだらリンクを終了します。
 ---
@@ -89,6 +74,7 @@ iPhone、iPad、Android スマートフォンでは、**共有…** はカード
 
 カードはあなたのコンピューターで、リンクの `#` のあとに含まれる鍵で封をされます。
 ブラウザーはその部分を決して送らないので、共有サービスが保管するのは自分では開けないものだけです。
+ブラウザーが初めてリンクを開くと、そのページがそれを伝え、共有サービスは閲覧者を1人と数えます。アドレスも、リンクやブラウザーを示すものも含みません。
 [コンピューターから送られるもの](/ja/what-leaves-your-computer/#a-card-you-share-as-a-link)を参照してください。
 
 組織は `disableCardSharing` で共有をオフにできます。[組織で Infinitary を管理する](/ja/manage-in-your-organization/)を参照してください。

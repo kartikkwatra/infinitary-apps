@@ -9,7 +9,7 @@ import { startMockProvider } from "./mockProvider";
 import { heroShot, regionShot } from "./pictures";
 import { promptInput } from "./prompt";
 import { showCard, shownCard } from "./stack";
-import { runFromSearch } from "./windowKeys";
+import { runFromSearch, someoneAtWindow } from "./windowKeys";
 
 /**
  * An app open on another computer follows the version of the computer it
@@ -118,16 +118,6 @@ async function tabTo(page: Page, target: Locator): Promise<void> {
   throw new Error("Tab never reached the control");
 }
 
-/**
- * Someone came to the app's window there: it is in front, so the app is in
- * use whatever its words, and only a press of Update app starts it again.
- */
-async function inFront(view: LaunchedApp): Promise<void> {
-  await view.app.evaluate(({ BrowserWindow }) => {
-    BrowserWindow.getAllWindows()[0]?.emit("focus");
-  });
-}
-
 /** Words typed here and not sent, while the first mate's computer is away. */
 async function wordsLeft(page: Page): Promise<void> {
   const input = promptInput(page);
@@ -206,7 +196,7 @@ test("an app on another computer gets the first mate's computer's version by its
     await home.close();
     view = await launchApp({ userDataDir: viewDir, env: viewEnv(installs) });
     opened.push(view);
-    await inFront(view);
+    await someoneAtWindow(view.app, view.page);
     await wordsLeft(view.page);
     home = await homeAgain();
     opened.push(home);

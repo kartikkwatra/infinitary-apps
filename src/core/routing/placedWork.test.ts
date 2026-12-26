@@ -6,6 +6,7 @@ import { computerSelectors } from "../../../tests/helpers/accountSelectors";
 import { fakeCrewmate, setup } from "../../../tests/helpers/crewHarness";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { AT, CODEX, FINISHED, GROK, row, snapshot } from "../../../tests/helpers/placedWorkRecord";
+import { watchStatements } from "../../../tests/helpers/statementRuns";
 import { AccountSelectors, SelectionMarks } from "../computers/accountChoice";
 import { AutomaticPlacement } from "../placed/automaticPlacement";
 import { ComputerResourceFeed } from "../placed/computerResourceFeed";
@@ -725,16 +726,13 @@ describe("INF-443 learned placed-work ranking", () => {
     // allowance prices again for each model and its account selection.
     const score = vi.spyOn(w.scores, "score");
     const prices = vi.spyOn(w.settings, "getAllowancePrices");
-    const statement = Object.getPrototypeOf(w.db.prepare("SELECT 1"));
-    const originalGet = statement.get;
     const sums = new Map<string, number>();
-    statement.get = function (this: { source: string }, ...args: unknown[]) {
-      if (this.source.includes("SUM(cost) AS logged")) {
+    const restore = watchStatements(w.db.prepare("SELECT 1"), ({ method, source, args }) => {
+      if (method === "get" && source.includes("SUM(cost) AS logged")) {
         const key = JSON.stringify(args);
         sums.set(key, (sums.get(key) ?? 0) + 1);
       }
-      return originalGet.apply(this, args);
-    };
+    });
     try {
       const preview = router.preview(
         "Build",
@@ -772,7 +770,7 @@ describe("INF-443 learned placed-work ranking", () => {
       );
       expect(next?.candidates?.[0]?.charge?.windows[0]?.points).toBeGreaterThan(before!);
     } finally {
-      statement.get = originalGet;
+      restore();
       score.mockRestore();
       prices.mockRestore();
       work.mockRestore();

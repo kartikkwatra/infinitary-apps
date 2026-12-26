@@ -5,7 +5,7 @@ import { backendForProvider } from "@shared/providers";
 import type { ComputerSignIns } from "@shared/signIns";
 import { CUT_OFF_REFUSED, CUT_OFF_SIGNED_OUT } from "../accounts/credentialHealth";
 import type { AccountAttachment, SignInHold } from "../orchestrator/crewSupervisorOptions";
-import { accountKey, accountKeyOn } from "../placed/placedAccounts";
+import { accountKey, accountKeyOn, accountOnKey } from "../placed/placedAccounts";
 import {
   type AccountPool,
   AccountSelector,
@@ -63,7 +63,8 @@ export type ReportedAccounts = AccountPool &
  * work's: each row's on switch, sign-in, pin and Use on; a missing or
  * outdated client (the row's `detail`) and a standing refusal or lost
  * sign-in withhold it; a standing spent allowance reads as no room
- * (`heldSpent`), whatever the reading says; its allowance reading is read
+ * (`heldSpent`), whatever the reading says, and the models one holds are
+ * named (`heldModels`) for each pick to weigh; its allowance reading is read
  * by the one staleness rule (`readingNow`) and each account's model list
  * is the facts' own. An account the facts do not list is none of its own.
  */
@@ -104,6 +105,10 @@ export function reportedAccountPool(
       const account = row(accountId);
       return account !== undefined && standingCutOff(account, now())?.class === "no_headroom";
     },
+    heldModels: (accountId) =>
+      (row(accountId)?.modelHolds ?? [])
+        .filter((hold) => hold.resetsAt > now())
+        .map((hold) => hold.model),
     markSelected: (accountId) => marks.mark(accountKeyOn(deviceId, accountId)),
     limitedToSync: (accountId) => row(accountId)?.useOn,
     quota: { latest: () => readingNow(facts()?.quota, now()) },
@@ -282,6 +287,8 @@ export function selectorsAttachment(
   | "offersModel"
   | "activeAccount"
   | "signInHold"
+  | "runOutTarget"
+  | "onlyHeld"
 > {
   const home = selectors.at(null);
   return {
@@ -300,6 +307,14 @@ export function selectorsAttachment(
     activeAccount: (providerId, deviceId) =>
       selectors.at(deviceId ?? null).activeAccount(providerId),
     signInHold: (deviceId) => selectors.signInHold(deviceId ?? null),
+    onlyHeld: (taskId, provider, model, deviceId) =>
+      selectors.at(deviceId ?? null).onlyHeld(provider, model, taskId),
+    runOutTarget: (taskId, provider, fromKey, model) => {
+      const { deviceId, accountId } = accountOnKey(fromKey);
+      const selector = selectors.at(deviceId);
+      const to = selector.runOutTarget(provider, accountId, model, selector.projectOf(taskId));
+      return to ? accountKeyOn(deviceId, to) : undefined;
+    },
   };
 }
 

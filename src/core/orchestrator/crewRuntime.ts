@@ -2,6 +2,7 @@ import type { AttachmentRef, SentFile } from "@shared/attachments";
 import type { CutOff } from "@shared/authFailure";
 import type { KeptValidationInput } from "@shared/liveValidation";
 import type { Slot } from "@shared/modelSlots";
+import type { SpentHold } from "@shared/modelSwitch";
 import type { InterruptEventData, SteerEventData } from "@shared/provenance";
 import { type AppToolWordsMode, withAppToolWords } from "../axi/appToolWords";
 import type { OrderTooLongError } from "../connection/orderFrame";
@@ -69,6 +70,7 @@ export type LaneHold =
   | { kind: "model"; cause: ModelWaitCause }
   | { kind: "account"; model?: string; limit?: string }
   | { kind: "update" }
+  /** Its computer, or that computer's catching up with the builder a review reads (`ReviewReads.awaitsBuilder`). */
   | { kind: "out-of-reach" }
   /** Its computer waits for its person's yes (docs/managed-policy.md, "A yes on this computer"). */
   | { kind: "local-yes"; computer: string }
@@ -184,16 +186,33 @@ export type MoveAsk = {
    * for this task: a crash hold stays (`InboxStore.movedProvider`).
    */
   keepCrashHold?: true;
+  /**
+   * Carry the task on at its own level where it runs (docs/task-record.md,
+   * "Carrying on at the same level"): another account serving its model
+   * with room first, else its own shape routed again, refused when that
+   * serves below the level its newest routing row served. Names no model or
+   * level of its own.
+   */
+  carryOn?: true;
+  /** The spent allowance that held the task as a carry-on was asked, which the move's lines name. */
+  ranOut?: SpentHold;
 };
 
 export type MoveTarget = {
   model: { provider: string; id: string };
   accountId?: string;
   thinkingLevel: NonNullable<CrewmateSpec["thinkingLevel"]>;
+  /** One offered rung lower for Quick care, as a reopen asks it (`reopenedOn`). */
+  quick?: true;
   providerName: string;
   /** Open a new conversation instead of resuming the prior session token. */
   fresh?: true;
 };
+
+/** Whether the running turn leaves its task as it was: a quiet look, or a priority notice alone. */
+export function isQuietTurn(task: Pick<TaskRuntime, "quietLook" | "priorityTurn">): boolean {
+  return task.quietLook !== undefined || task.priorityTurn === true;
+}
 
 /**
  * Runs `work` in the words the task's open conversation names the app's
@@ -248,6 +267,11 @@ export type TaskRuntime = {
   explicitSummary?: string;
   /** What `explicitReport` declared about whose turn follows it (FI3-435). */
   explicitDeclared?: ReportDeclaration;
+  /**
+   * The review verdict its crewmate knew at its newest report call (`Reviews.verdictHeard`): each
+   * call sets it, and it is read only for a turn that made one, so no turn has to clear it.
+   */
+  explicitHeard?: number;
   /**
    * The relay this turn already woke the first mate for, when its report
    * was made (INF-3926's finding 2): the request, the report it rode, when,
@@ -383,6 +407,11 @@ export type TaskRuntime = {
    */
   quietLook?: number;
   /**
+   * The running turn reads only a priority notice (`priorityNotice.ts`), so
+   * it leaves the task as it was, as a look does. Cleared as `quietLook` is.
+   */
+  priorityTurn?: true;
+  /**
    * The turns in a row an interrupt ended after their quiet check, until
    * the crewmate is at work again: the next quiet wake names them.
    */
@@ -409,6 +438,8 @@ export type TaskRuntime = {
   heldComputers?: HeldDirections;
   /** The captain's time zone line this conversation holds, held the same way (`timeZoneNoteFor`). */
   heldTimeZone?: HeldDirections;
+  /** What its open conversation's newest crew request went at under Persistent (`timeBudgetNoteFor`). */
+  persistentSent?: "persistent" | "max";
   /** Its open conversation's shell has the files command, which that paragraph names (`crewmateCopiesFiles`). */
   copiesFiles?: boolean;
   /**
@@ -422,6 +453,11 @@ export type TaskRuntime = {
   fold?: FoldToTell;
   /** The fold line steered into the running turn, which a turn's end never hands back as guidance. */
   foldSteer?: string;
+  /**
+   * A fold line went into the running turn after a fold Pi retries, and the
+   * crewmate has made no tool call since (`CrewSessions.hearFold`).
+   */
+  retryFoldSteered?: true;
   /**
    * The conversation a turn was last handed to: on a computer that cannot
    * say it folded, every later turn of it names a fold as possible.

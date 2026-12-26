@@ -8,7 +8,13 @@ import { answerCall, type CallbackReach, type CallingTask } from "../placed/plac
 import type { CrewmateToolDelegate } from "./tools";
 
 const TASK = "task-crossing";
-const EVERY_CHANGE = ["followup-build-rows", "report-waits-on", "tasks-tag", "tasks-side-effect"];
+const EVERY_CHANGE = [
+  "followup-build-rows",
+  "report-waits-on",
+  "tasks-tag",
+  "tasks-side-effect",
+  "task-markers",
+];
 
 /**
  * A computer that runs work, asking a home over the wire: each request is
@@ -166,6 +172,39 @@ describe("a crewmate tool on a computer that runs work", () => {
     expect(heard).toEqual([{ status: "open", side_effect: true }]);
   });
 
+  // INF-16593's plan, part task-markers: a follow-up's markers and the tasks
+  // tool's marker filters cross whole, so the home files and lists by them.
+  it("brings a follow-up's markers and a tasks query's marker filters to the home", async () => {
+    const heard: unknown[] = [];
+    const { computer } = crossing(
+      {
+        onFollowup: (input) => {
+          heard.push(input);
+          return "Filed INF-16702.";
+        },
+        onQueryTasks: (input) => {
+          heard.push(input);
+          return { rows: [], total: 0 };
+        },
+      },
+      EVERY_CHANGE,
+    );
+
+    await computer.onFollowup?.({
+      title: "Count long presses once",
+      goal: "A long press counts once.",
+      why: "Issue 2065",
+      markers: ["item:2065"],
+    });
+    await computer.onQueryTasks?.({ marker: "item:2065" });
+    await computer.onQueryTasks?.({ marker_prefix: "item:", status: "live" });
+    expect(heard).toEqual([
+      expect.objectContaining({ markers: ["item:2065"] }),
+      { marker: "item:2065" },
+      { marker_prefix: "item:", status: "live" },
+    ]);
+  });
+
   // docs/helper.md, "A crewmate tool there": a binding's members cross by
   // their dotted slot, and the home calls each on its own binding.
   it("brings a knowledge read and record to the home's knowledge binding, each on that binding", async () => {
@@ -308,6 +347,21 @@ describe("a crewmate tool on a computer that runs work", () => {
       Promise.resolve().then(() => computer.onQueryTasks?.({ status: "open", side_effect: true })),
     ).rejects.toThrow(
       "the computer where your first mate lives runs an older Infinitary that cannot list tasks by side_effect.",
+    );
+    expect(
+      await computer.onFollowup?.({
+        title: "Reproduce",
+        goal: "Done",
+        why: "Issue",
+        markers: ["item:412"],
+      }),
+    ).toBe(
+      "Refused: the computer where your first mate lives runs an older Infinitary that does not take this follow-up's markers. Nothing was filed.",
+    );
+    await expect(
+      Promise.resolve().then(() => computer.onQueryTasks?.({ marker_prefix: "item:" })),
+    ).rejects.toThrow(
+      "the computer where your first mate lives runs an older Infinitary that cannot list tasks by marker.",
     );
     expect(asked).toEqual([]);
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-crew-update-no-run-card",
+      "reason": "Repo rule only: docs/outside-intake.md and CONTRIBUTING.md say the crew's update of an outside pull request with main runs its checks without a new run card once the checks were allowed; no app behavior changes."
+    }
+  ]
+}

@@ -19,6 +19,7 @@ import {
   bootAsked,
   helpWords,
   MAC_DAEMONS_DIR,
+  readLinger,
   runStartAtBoot,
   startEntryInPlace,
 } from "./startAtBoot";
@@ -61,6 +62,19 @@ export function windowsSchtasks(env: NodeJS.ProcessEnv, packaged: boolean): Scht
   );
 }
 
+function program(name: "SYSTEMCTL" | "LOGINCTL" | "LAUNCHCTL", command: string) {
+  const path = app.isPackaged ? undefined : settingFrom(process.env, name)?.trim();
+  const found = path || findOnPath(command, hostEnv());
+  return found ? systemSystemctl(found) : null;
+}
+
+export async function needsLinger(dataDir: string): Promise<boolean> {
+  return (
+    ownStartEntry(dataDir) === "linux-unit" &&
+    (await readLinger(program("LOGINCTL", "loginctl"), userInfo().username)) === "no"
+  );
+}
+
 export async function answerBootCommand(
   asked: { boot: string[] | null; help: string[] | null },
   dataDir: string,
@@ -94,11 +108,6 @@ export async function answerBootCommand(
   }
   const words = bootAsked(asked.boot ?? []);
   if (!words) return { code: 2, out: "", error: `${BOOT_WORDS.usage.join("\n")}\n` };
-  const program = (name: "SYSTEMCTL" | "LOGINCTL" | "LAUNCHCTL", command: string) => {
-    const path = app.isPackaged ? undefined : settingFrom(env, name)?.trim();
-    const found = path || findOnPath(command, hostEnv());
-    return found ? systemSystemctl(found) : null;
-  };
   const flavor = ownRunFlavor();
   const platform = hostPlatform();
   return runStartAtBoot(words, {

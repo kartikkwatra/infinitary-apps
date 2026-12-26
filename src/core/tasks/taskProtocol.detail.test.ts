@@ -760,6 +760,7 @@ describe("the task protocol (task-system P3)", () => {
             kind: "pull-request",
             basis: "checked",
             text: "Its own pull request #55 is still open",
+            said: { m: "recordDeliveredOwnPullOpen", a: { change: "#55" } },
           },
           {
             kind: "work",
@@ -775,6 +776,7 @@ describe("the task protocol (task-system P3)", () => {
             kind: "pull-request",
             basis: "unread",
             text: "Its own pull request #54 could not be read",
+            said: { m: 54 },
           },
         ],
       },
@@ -786,7 +788,12 @@ describe("the task protocol (task-system P3)", () => {
       note: "finished on the captain's word",
       onWord: true,
       facts: [
-        { basis: "checked", text: "Its own pull request #55 is still open" },
+        {
+          basis: "checked",
+          text: "Its own pull request #55 is still open",
+          said: { m: "recordDeliveredOwnPullOpen", a: { change: "#55" } },
+        },
+        // Saved before its sentence kept a fact: its English alone.
         {
           basis: "checked",
           text: "1 commit not on the main branch and uncommitted edits, saved",
@@ -795,6 +802,7 @@ describe("the task protocol (task-system P3)", () => {
           basis: "stated",
           text: "Result named by the first mate: The meter reads on time.",
         },
+        // A fact this version cannot read leaves the English saved beside it.
         { basis: "unread", text: "Its own pull request #54 could not be read" },
       ],
     });

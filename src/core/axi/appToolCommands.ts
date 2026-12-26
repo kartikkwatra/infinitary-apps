@@ -76,6 +76,8 @@ type FieldDescriptor = {
   readonly required: boolean;
   readonly schema: JsonSchema;
   readonly description?: string;
+  /** The schema's own short label, which a template shows when the description is too long for it. */
+  readonly title?: string;
   readonly values?: readonly string[];
   /** A small object's fields, each also taken as a flag of its own (`flatFields`). */
   readonly flat?: readonly FlatField[];
@@ -88,6 +90,7 @@ type FlatField = {
   readonly kind: "string" | "integer" | "number" | "boolean";
   readonly required: boolean;
   readonly description?: string;
+  readonly title?: string;
   readonly values?: readonly string[];
 };
 
@@ -378,6 +381,7 @@ function flatFields(
       kind,
       required: required.has(name),
       ...(typeof child.description === "string" ? { description: child.description } : {}),
+      ...(typeof child.title === "string" ? { title: child.title } : {}),
       ...(values ? { values } : {}),
     });
   }
@@ -404,6 +408,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
     const flag = fieldToFlag(name);
     const { kind, itemKind, oneOrMany } = classifyField(schema);
     const description = typeof schema.description === "string" ? schema.description : undefined;
+    const title = typeof schema.title === "string" ? schema.title : undefined;
     const values = allowedValues(schema);
     let noFlag: string | undefined;
     let fileFlag: string | undefined;
@@ -449,6 +454,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
       required: requiredSet.has(name),
       schema,
       ...(description ? { description } : {}),
+      ...(title ? { title } : {}),
       ...(values ? { values } : {}),
       ...(flat ? { flat } : {}),
     });
@@ -660,7 +666,8 @@ function parseScalar(
  * for `user_words`), and any other key refuses the call, naming where the key
  * belongs when it is a field inside one of the verb's fields. A model that
  * has read a verb's flags writes a whole call in their spelling, and without
- * this the call runs with those fields missing.
+ * this the call runs with those fields missing. On a verb with a JSON field
+ * named input, an object naming none of the verb's fields is that field.
  */
 export function parseAppToolParams(
   _commandName: string,
@@ -715,8 +722,22 @@ export function parseAppToolParams(
       // i18n-exempt: served to the crew in English
       invalid(`${source} must be one JSON object`, shapeHelp);
     }
+    const inputField = fields.find((entry) => entry.name === "input" && entry.kind === "json");
+    const knownKey = (k: string) =>
+      fields.some((entry) => entry.name === k || entry.kebab === k || entry.flag === `--${k}`);
+    const keys = Object.keys(parsed);
+    // A model reads `--input` as the action's input on a verb with a field named
+    // input, such as use-integration, far more often than as the whole call. An
+    // object that names none of the verb's fields cannot be the whole call, so it
+    // is that field's value; one naming any field stays the whole call.
+    const asInputField =
+      inputField !== undefined &&
+      keys.length > 0 &&
+      !keys.some(knownKey) &&
+      !Object.hasOwn(args.flags, inputField.flag);
+    if (asInputField) params[inputField.name] = parsed;
     const writtenAs = new Map<string, string>();
-    for (const [k, v] of Object.entries(parsed)) {
+    for (const [k, v] of asInputField ? [] : Object.entries(parsed)) {
       if (v === undefined) continue;
       const field =
         fields.find((entry) => entry.name === k) ??
@@ -1091,7 +1112,9 @@ function usageForVerb(verb: string, fields: readonly FieldDescriptor[], files: b
  * small object its flag per field; a shown switch its bare flag; and a shown
  * list its flag twice, since a session that copies the template has no help
  * read to learn any of these forms from. A seat without `files` is offered no
- * file form in its template, as in its help.
+ * file form in its template, as in its help. A name `field.key` shows a JSON object's own field: an
+ * object whose whole shape is past the cap shows those of its fields, then `...` for the rest, since
+ * a first mate shown only `--shape <json>` gave shape's review_of and runs_on_ask at the call's top.
  */
 export function verbCallTemplate(
   commandName: string,
@@ -1100,32 +1123,52 @@ export function verbCallTemplate(
   shows: readonly string[] = [],
   showsWhenNeeded: readonly string[] = [],
   files = true,
+  dropped?: TemplateDrop[],
 ): string {
   const parts = [commandName, verb];
+  const collect =
+    dropped &&
+    ((drop: Omit<TemplateDrop, "command" | "verb">) =>
+      dropped.push({ command: commandName, verb, ...drop }));
   const bracketed: string[] = [];
   // A shown field the schema lacks is left out: the next-call fork reads a recorded session's own
   // version of each tool, which may predate the field.
   for (const field of buildFieldDescriptors(parameters, files)) {
-    const needed = !field.required && showsWhenNeeded.includes(field.name);
-    const shown = !field.required && (needed || shows.includes(field.name));
+    const inside = (names: readonly string[]) =>
+      names
+        .filter((name) => name.startsWith(`${field.name}.`))
+        .map((name) => name.slice(field.name.length + 1));
+    const keys = [...inside(shows), ...inside(showsWhenNeeded)];
+    const always = shows.includes(field.name) || inside(shows).length > 0;
+    const needed =
+      !field.required &&
+      !always &&
+      (showsWhenNeeded.includes(field.name) || inside(showsWhenNeeded).length > 0);
+    const shown = !field.required && (needed || always);
     if (!field.required && !shown) continue;
     const flags: string[] = [];
     if (shown && field.flat) {
       // A small object shows its flag per field, which needs no JSON quoting in the shell.
-      for (const entry of field.flat) flags.push(`${entry.flag} ${templatePlaceholder(entry)}`);
+      for (const entry of field.flat)
+        flags.push(`${entry.flag} ${templatePlaceholder(entry, true, collect)}`);
     } else if (shown && field.kind === "json") {
       const shape = shapeText(field.schema);
       // A shape past the cap, such as a story's or a card action's, is help's to give whole.
-      // Past the cap the field's own flag with the JSON placeholder, as usage writes a JSON field.
+      // Past the cap the field's own flag with the JSON placeholder, as usage writes a JSON field,
+      // unless the entry names some of the object's fields: then its JSON flag with those and `...`.
+      const some =
+        shape.length > TEMPLATE_SHAPE_MAX ? someFieldsShape(field.schema, keys) : undefined;
       flags.push(
         shape.length <= TEMPLATE_SHAPE_MAX
           ? `${field.jsonFlag ?? field.flag} <${shape}>`
-          : `${field.flag} ${templatePlaceholder(field, files)}`,
+          : some
+            ? `${field.jsonFlag ?? field.flag} <${some}>`
+            : `${field.flag} ${templatePlaceholder(field, files, collect)}`,
       );
     } else if (shown && field.kind === "boolean") {
       flags.push(field.flag);
     } else {
-      const placeholder = templatePlaceholder(field, files);
+      const placeholder = templatePlaceholder(field, files, collect);
       flags.push(`${field.flag} ${placeholder}`);
       // A shown list gives its flag twice, as help's flag forms say to repeat it once per item, so a
       // session copying the template sends two items as two flags, not as one joined value.
@@ -1138,6 +1181,26 @@ export function verbCallTemplate(
   }
   // Flags passed only when they apply follow the ones every call sends.
   return [...parts, ...bracketed].join(" ");
+}
+
+/**
+ * An object's shape with only its fields named in `keys`, in the schema's order, and `...` for the
+ * fields it leaves out; nothing when it names none of the object's fields.
+ */
+function someFieldsShape(schema: JsonSchema, keys: readonly string[]): string | undefined {
+  if (!isRecord(schema.properties)) return undefined;
+  const properties = Object.fromEntries(
+    Object.entries(schema.properties).filter(([name]) => keys.includes(name)),
+  );
+  if (Object.keys(properties).length === 0) return undefined;
+  const required = requiredNames(schema);
+  const some = shapeText({
+    type: "object",
+    properties,
+    required: Object.keys(properties).filter((name) => required.has(name)),
+  });
+  // i18n-exempt: TypeScript-style notation served to the crew
+  return `${some.slice(0, -1)}; ...}`;
 }
 
 /**
@@ -1163,6 +1226,9 @@ export function ruleFlag(parameters: JsonSchema, name: string, files = true): st
  */
 export const TEMPLATE_PLACEHOLDER_MAX = 64;
 
+/** A shown field whose description a template left out for its bare name, and that description's length. */
+export type TemplateDrop = { command: string; verb: string; field: string; length: number };
+
 /**
  * The longest JSON shape a template shows; a longer one is `<json|@file>`, so one rarely passed
  * field, such as merge-card's story, does not lengthen every turn's prompt by its whole schema.
@@ -1174,24 +1240,27 @@ export const TEMPLATE_SHAPE_MAX = 200;
  * `TEMPLATE_PLACEHOLDER_MAX` characters. A text or number placeholder is the field's own
  * description, word for word, when it fits in `TEMPLATE_PLACEHOLDER_MAX` characters and has no
  * character the double-quoted shell word or the angle brackets around it would change; otherwise
- * the field's name. A tools session reads that description in the schema, and a commands session
- * shown only `<text>` wrote progress's first note at three times the tools length (INF-13677).
+ * the field's schema title when that fits, or else the field's name. A tools session reads that
+ * description in the schema, and a commands session shown only `<text>` wrote progress's first note
+ * at three times the tools length (INF-13677); shown `<origin>`, a Pi first mate named a card the
+ * captain had replied under, which origin refuses (INF-16711).
  */
 function templatePlaceholder(
-  field: Pick<FieldDescriptor, "kind" | "name" | "description" | "values">,
+  field: Pick<FieldDescriptor, "kind" | "name" | "description" | "title" | "values">,
   files = true,
+  dropped?: (drop: Omit<TemplateDrop, "command" | "verb">) => void,
 ): string {
   if (field.kind === "boolean") return "<true|false>";
   const values = field.kind !== "json" ? field.values?.join("|") : undefined;
   if (values && values.length <= TEMPLATE_PLACEHOLDER_MAX) return `<${values}>`;
   if (field.kind === "json") return files ? "<json|@file>" : "<json>";
+  const fits = (text: string | undefined): text is string =>
+    !!text && text.length <= TEMPLATE_PLACEHOLDER_MAX && !/["<>$`\\\n\r]/.test(text);
   const description = field.description?.trim();
-  const words =
-    description &&
-    description.length <= TEMPLATE_PLACEHOLDER_MAX &&
-    !/["<>$`\\\n\r]/.test(description)
-      ? description
-      : field.name;
+  const title = field.title?.trim();
+  const words = fits(description) ? description : fits(title) ? title : field.name;
+  if (description && words === field.name)
+    dropped?.({ field: field.name, length: description.length });
   return field.kind === "string" || field.kind === "scalar-array" ? `"<${words}>"` : `<${words}>`;
 }
 

@@ -303,11 +303,12 @@ struct PhoneSpokenMark: View {
 }
 
 /// The line under the message box after a call that ended without the captain, or could not start, with the one thing to
-/// do about it. It stays until they call again or send a message.
+/// do about it. It stays until they dismiss it, call again or send a message.
 struct PhoneCallNotice: View {
     let problem: PhoneCall.Problem
     let computer: String
     let again: () -> Void
+    let dismiss: () -> Void
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -319,6 +320,10 @@ struct PhoneCallNotice: View {
                 Button(button, action: press).buttonStyle(PhoneChoiceStyle(.secondary)).fixedSize()
                     .accessibilityIdentifier("call-problem-action")
             }
+            Button(action: dismiss) {
+                Image(systemName: "xmark").font(PhoneFont.callout).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+            }.buttonStyle(.plain).foregroundStyle(PhoneTheme.muted)
+                .accessibilityLabel(PhoneMessages.phoneNoticeDismiss()).accessibilityIdentifier("call-problem-dismiss")
         }
     }
 

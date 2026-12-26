@@ -71,6 +71,7 @@ In your first week of sharing, the limit is 3 links of up to 7 days; the Share p
 
 The card is sealed on your computer with a key that is part of the link, after the `#`.
 Browsers never send that part, so the share service keeps only what it cannot open.
+The first time a browser opens a link, its page says so, and the share service counts one viewer, with no address and nothing that names the link or the browser.
 See [What leaves your computer](/what-leaves-your-computer/#a-card-you-share-as-a-link).
 
 An organization can turn sharing off with `disableCardSharing`; see [Manage Infinitary in your organization](/manage-in-your-organization/).

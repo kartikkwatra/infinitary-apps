@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { takeOverWhy } from "../devices/FirstMateSwitcher";
+import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import { joinedWhen } from "./devicesWords";
 import { ROW_GAP, SECTION_GAP, SectionLabel } from "./settingRows";
 
@@ -254,7 +255,7 @@ export function TwoHomesNote({ name, other }: { name: string; other: string | nu
 
 /**
  * Two first mates answer with this one's number (docs/devices.md, "Two homes
- * with one number"), on the home's Devices: merges, pushes and secret uses
+ * with one number"), in Devices: merges, pushes and secret uses
  * wait until the captain keeps one. Keep this one gives it the next number,
  * so the other steps down once it hears it; Keep the other steps this one
  * down to it.
@@ -266,6 +267,8 @@ export function KeepHomeQuestion({
   other: { deviceId: string; name: string };
   localOnly?: boolean;
 }) {
+  const home = useFirstMateName();
+  const here = useHereAs();
   const [keeping, setKeeping] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const keep = (choice: string) => {
@@ -279,22 +282,25 @@ export function KeepHomeQuestion({
   };
   return (
     <KeepHomeQuestionView
+      home={home}
       other={other.name}
       localOnly={localOnly === true}
       keeping={keeping}
-      said={said}
+      said={said && here(said)}
       onKeep={(here) => keep(here ? "here" : other.deviceId)}
     />
   );
 }
 
 export function KeepHomeQuestionView({
+  home,
   other,
   keeping,
   said,
   localOnly,
   onKeep,
 }: {
+  home?: string | null;
   other: string;
   keeping: string | null;
   said: string | null;
@@ -308,7 +314,9 @@ export function KeepHomeQuestionView({
         <div className="fm-devices-row">
           <span className="fm-devices-dot" data-tone="danger" />
           <span className="fm-devices-text">
-            <span className="fm-devices-name">{m.settingsKeepHomeSay({ other })}</span>
+            <span className="fm-devices-name">
+              {home ? m.settingsKeepHomeBoth({ home, other }) : m.settingsKeepHomeSay({ other })}
+            </span>
             <span className="fm-devices-question">{m.settingsKeepHomeWaits()}</span>
             {said && (
               <span className="fm-devices-question" role="status" data-keep-home-said="">
@@ -334,7 +342,7 @@ export function KeepHomeQuestionView({
             pending={keeping === "here"}
             onClick={() => onKeep(true)}
           >
-            {m.settingsKeepHomeHere()}
+            {home ? m.settingsKeepHomeOther({ other: home }) : m.settingsKeepHomeHere()}
           </Button>
         </div>
       </div>

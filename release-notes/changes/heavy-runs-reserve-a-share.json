@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-runs-reserve-a-share",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Heavy runs wait less while the computer has memory to spare",
+      "body": "The line of heavy runs now sets aside 60% of the memory a run asks for, instead of all of it. A run that uses more gets its whole request from then on. The memory the line always keeps free now also covers the one run that may need the rest.",
+      "noPicture": "It changes how soon runs start, with no new view.",
+      "noDocsSite": "No docs page describes how the line sizes a heavy run or how much swap crewmates' programs may use.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

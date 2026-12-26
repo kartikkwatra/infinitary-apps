@@ -7,6 +7,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { access } from "node:fs/promises";
 import { userInfo } from "node:os";
 import { basename, dirname, join } from "node:path";
 import {
@@ -41,6 +42,21 @@ export const STOPS_FILE_NAME = "stops.json";
  */
 export function keptRoot(tasksDir: string): string {
   return join(dirname(tasksDir), "kept");
+}
+
+/**
+ * Both kept roots of the data folder a computer's task folders sit in: its
+ * first mate's (`<data>/kept`, beside `crewmates`) and its work's
+ * (`<data>/work/kept`, beside `work/tasks`). After a first mate's move one
+ * computer's jobs from both are listed under one entry, by their kept
+ * folder's name (`keptJobId`; docs/leftover-programs.md, "A first mate's
+ * move"), so a new kept folder takes a name free in both.
+ */
+export function keptRootsBeside(tasksDir: string): [own: string, other: string] {
+  const data = dirname(tasksDir);
+  const other =
+    basename(data) === "work" ? join(dirname(data), "kept") : join(data, "work", "kept");
+  return [keptRoot(tasksDir), other];
 }
 
 /** The answer the task command gets: the stops now, or why one was refused. */
@@ -86,6 +102,14 @@ export function stopsFile(taskFolder: string): string {
   return join(taskFolder, STOPS_FILE_NAME);
 }
 
+/** Whether a task's folder holds a stops file, read off the main thread. */
+export function holdsStops(taskFolder: string): Promise<boolean> {
+  return access(stopsFile(taskFolder)).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The task's stops, oldest first; a missing or unreadable file holds none. */
 export function readStops(taskFolder: string): TaskStopsFile {
   let text: string;
@@ -102,6 +126,11 @@ export function readStops(taskFolder: string): TaskStopsFile {
   }
 }
 
+/** A stops file as it is written. */
+export function stopsText(file: TaskStopsFile): string {
+  return `${JSON.stringify(file)}\n`;
+}
+
 function writeStops(taskFolder: string, file: TaskStopsFile): void {
   mkdirSync(taskFolder, { recursive: true, mode: 0o700 });
   const path = stopsFile(taskFolder);
@@ -110,7 +139,7 @@ function writeStops(taskFolder: string, file: TaskStopsFile): void {
     return;
   }
   const next = `${path}.next`;
-  writeFileSync(next, `${JSON.stringify(file)}\n`, { mode: 0o600 });
+  writeFileSync(next, stopsText(file), { mode: 0o600 });
   chmodSync(next, 0o600);
   renameSync(next, path);
 }
@@ -143,20 +172,27 @@ export function handOverStops(
   fromFolder: string,
   toFolder: string,
 ): { stops: number; keeps: number } {
-  const { stops, keeps = [] } = readStops(fromFolder);
-  if (stops.length === 0 && keeps.length === 0) return { stops: 0, keeps: 0 };
-  const target = readStops(toFolder);
+  const from = readStops(fromFolder);
+  if (from.stops.length === 0 && (from.keeps ?? []).length === 0) return { stops: 0, keeps: 0 };
+  writeStops(toFolder, joinedStops(readStops(toFolder), from));
+  rmSync(stopsFile(fromFolder), { force: true });
+  return { stops: from.stops.length, keeps: (from.keeps ?? []).length };
+}
+
+/**
+ * `target`'s stops and keeps, then `from`'s after them, each of `from`'s
+ * taking the next id of `target`'s count. A keep's kept folder stays as it is.
+ */
+export function joinedStops(target: TaskStopsFile, from: TaskStopsFile): TaskStopsFile {
   let next = target.next;
-  const moved = stops.map((stop) => ({ ...stop, id: `s${next++}` }));
-  const movedKeeps = keeps.map((keep) => ({ ...keep, id: `s${next++}` }));
-  const targetKeeps = [...(target.keeps ?? []), ...movedKeeps];
-  writeStops(toFolder, {
+  const moved = from.stops.map((stop) => ({ ...stop, id: `s${next++}` }));
+  const movedKeeps = (from.keeps ?? []).map((keep) => ({ ...keep, id: `s${next++}` }));
+  const keeps = [...(target.keeps ?? []), ...movedKeeps];
+  return {
     next,
     stops: [...target.stops, ...moved],
-    ...(targetKeeps.length > 0 ? { keeps: targetKeeps } : {}),
-  });
-  rmSync(stopsFile(fromFolder), { force: true });
-  return { stops: moved.length, keeps: movedKeeps.length };
+    ...(keeps.length > 0 ? { keeps } : {}),
+  };
 }
 
 /**
@@ -259,12 +295,12 @@ export function taskStopsCommand(
       // back on a computer it left counts its ids from 1 again there, while a
       // job it kept on leaving still has its folder: a new job takes the
       // next id whose folder is free, never another job's.
-      const keptAt = (n: number) =>
-        join(keptRoot(dirname(taskFolder)), `${basename(taskFolder)}-s${n}`);
+      const roots = keptRootsBeside(dirname(taskFolder));
+      const name = (n: number) => `${basename(taskFolder)}-s${n}`;
       let next = file.next;
-      while (existsSync(keptAt(next))) next += 1;
+      while (roots.some((root) => existsSync(join(root, name(next))))) next += 1;
       const id = `s${next}`;
-      const folder = keptAt(next);
+      const folder = join(roots[0], name(next));
       mkdirSync(folder, { recursive: true, mode: 0o700 });
       const keep: TaskKeep = {
         id,

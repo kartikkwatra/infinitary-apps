@@ -111,7 +111,7 @@ fun FocusRow(session: PhoneSession, focus: ProjectFocus, openFilter: () -> Unit)
                 .clickable(role = Role.Button, onClick = openFilter).padding(start = PhoneTheme.space3),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(pill.name, style = PhoneFonts.subheadline, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Text(pill.name, style = PhoneFonts.subheadline.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false))
             IconButton(
                 onClick = { focus.choose(null) },
@@ -181,7 +181,7 @@ private fun FilterChoice(name: String, counts: String, chosen: Boolean, tag: Str
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(name, style = PhoneFonts.body, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(counts, style = PhoneFonts.caption, color = palette.secondary)
         }
         if (chosen) Icon(PhoneIcons.check, contentDescription = null, tint = palette.accent, modifier = Modifier.size(18.dp))

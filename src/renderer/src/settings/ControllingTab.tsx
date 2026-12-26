@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "../design";
-import type { ViewMac } from "../devices/viewWords";
+import { changesOff, type ViewMac } from "../devices/viewWords";
 import { joinedWhen } from "./devicesWords";
 import { ReachAnotherAddress } from "./ReachAnotherAddress";
 import "./devices.css";
@@ -48,7 +48,10 @@ export function ControllingTab({
         />
       )}
       {mac.carriedOn && <CarriedOnNote name={mac.name} />}
-      {mac.twoHomes && <TwoHomesNote name={mac.name} other={mac.twoHomes.name} />}
+      {/* The link remembers a split even after it was resolved. In reach, only the live question stands. */}
+      {mac.twoHomes && (!mac.moveFromView || changesOff(mac)) && (
+        <TwoHomesNote name={mac.name} other={mac.twoHomes.name} />
+      )}
       {mac.steppedDown && <SteppedDownNote steppedDown={mac.steppedDown} now={Date.now()} />}
       {mac.takeOver && <TakeOverSection name={mac.name} offer={mac.takeOver} />}
     </>

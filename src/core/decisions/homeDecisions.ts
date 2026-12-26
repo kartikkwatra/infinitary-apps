@@ -6,6 +6,7 @@ import { DECISION_PROVIDERS, decisionModelsOf } from "../pi/decisionModels";
 import type { ModelRuntime } from "../pi/types";
 import type { StandIns } from "../standIns";
 import type { SettingsStore } from "../storage/settingsStore";
+import { decisionProviderReading } from "./decisionCatalog";
 import { type DecisionKeysDeps, decisionKeys } from "./decisionKeys";
 import {
   AdaptedDecisionModel,
@@ -106,6 +107,23 @@ export function startHomeDecisions(options: {
     openrouter: standIns.openRouterDecisionsBaseUrl,
     [OPENCODE_GO_PROVIDER_ID]: standIns.openCodeGoDecisionsBaseUrl,
   };
+  const readings = () =>
+    DECISION_PROVIDERS.map((provider) =>
+      decisionProviderReading(
+        provider,
+        vault.list(provider).map((account) => ({
+          enabled: account.enabled,
+          connected: vault.connectedSync(account.id),
+        })),
+        [
+          ...new Map(
+            [baseRuntime, ...vault.piModelRuntimes()]
+              .flatMap((runtime) => decisionModelsOf(runtime, provider))
+              .map((model) => [model.id, model]),
+          ).values(),
+        ],
+      ),
+    );
   const decisions = new DecisionModels({
     mergeUseOff: options.mergeUseOff,
     settings,
@@ -118,22 +136,10 @@ export function startHomeDecisions(options: {
         set: (next) => settings.setDecisionRefusals(next),
       },
       // A provider is offered only while one of its accounts is enabled and
-      // signed in, and only with the models its Pi catalog lists.
-      signedIn: () =>
-        DECISION_PROVIDERS.flatMap((provider) => {
-          const signedIn = vault
-            .list(provider)
-            .some((account) => account.enabled && vault.connectedSync(account.id) === true);
-          if (!signedIn) return [];
-          const models = [
-            ...new Map(
-              [baseRuntime, ...vault.piModelRuntimes()]
-                .flatMap((runtime) => decisionModelsOf(runtime, provider))
-                .map((model) => [model.id, model]),
-            ).values(),
-          ];
-          return models.length ? [{ provider, models }] : [];
-        }),
+      // signed in, and only with the models its Pi catalog lists; the list
+      // names every provider either way, from the same reading.
+      signedIn: () => readings().flatMap((reading) => (reading.offered ? [reading.offered] : [])),
+      catalog: () => readings().map((reading) => reading.entry),
       create: (provider, model) => {
         const baseUrl = decisionsBaseUrls[provider];
         return new ProviderDecisionModel({

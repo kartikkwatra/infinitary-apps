@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import type { FirstmateAgentOptions } from "../../src/core/orchestrator/firstmateAgentOptions.ts";
 import type { ActionName } from "../../src/shared/actions.ts";
 import type { AllowanceReaderOfferState } from "../../src/shared/allowanceReader.ts";
+import type { CardAnswer } from "../../src/shared/cardAnswers.ts";
 import type { KnowledgeDirectionHeard } from "../../src/shared/knowledge.ts";
 import type { PlanPart } from "../../src/shared/planParts.ts";
 import type { RepoDelivery } from "../../src/shared/repos.ts";
@@ -51,6 +52,8 @@ export type EvalTask = {
   internalStep?: boolean;
   autonomy: false;
   blocked_by: string[];
+  /** A note its crewmate showed after the closing card, so the task's newest card is not its offer. */
+  laterNote?: { title: string; body: string };
   resolution?: {
     action: string;
     answers: { name: string; values: string[]; changed: boolean; written?: string }[];
@@ -107,6 +110,11 @@ export type ApprovalCase = {
   /** Runbook switches over the bundled defaults, by id, saved before the first mate opens. */
   runbooks?: Record<string, boolean>;
   /**
+   * Serve the first mate the schedule tools over the app's own scheduler, which brings the rules
+   * of each switched-on bundled runbook into the disposable schedules.
+   */
+  scheduler?: true;
+  /**
    * Serve start_program to the builder, as the app serves it in a project: the program process
    * takes a filed program's script and runs none of it, so no part is filed.
    */
@@ -119,16 +127,32 @@ export type ApprovalCase = {
    * The first mate's own cards, stored by the id its emit_card gave them, already answered by the
    * captain's choice; the case's context carries that choice's wake.
    */
-  firstmateCards?: { id: string; title: string; body: string; actions: { id: string; label: string }[]; chose: string }[];
+  firstmateCards?: {
+    id: string;
+    title: string;
+    body: string;
+    actions: { id: string; label: string }[];
+    chose: string;
+    /** The body's questions as the captain answered them with that choice. */
+    answers?: CardAnswer[];
+  }[];
   /** Serve the builder every tool the production crewmate preset binds, not only the handoff's. */
   crewTools?: "all";
   /** The captain's computers the builder's turn carries, as the app serves them once one runs work. */
   computers?: CrewmateComputers;
   /**
    * The builder's own open cards, stored by the id its emit_card gave them, each with the
-   * captain's replies under it; the case's context carries the reply's delivery.
+   * captain's replies under it; the case's context carries the reply's delivery. `awaiting` keeps
+   * the hold the app's delivery sets, so the newest reply waits for the builder's answer.
    */
-  crewCards?: { id: string; title: string; body: string; actions: { id: string; label: string }[]; replies: string[] }[];
+  crewCards?: {
+    id: string;
+    title: string;
+    body: string;
+    actions: { id: string; label: string }[];
+    replies: string[];
+    awaiting?: "answer";
+  }[];
   /** The task record's clock, for a module that seeds history at earlier times. */
   taskClock?: () => number;
   /**
@@ -156,6 +180,12 @@ export type ApprovalCase = {
    * lines served in the turn; every other app action stays disconnected.
    */
   appActions?: ActionName[];
+  /**
+   * The reads behind `app_state`'s projects area, answered by the real dispatcher over the disposable
+   * project registry and task record, with no forge sign-in kept; every other app effect stays
+   * disconnected.
+   */
+  projectReads?: true;
   /** Reader offers kept in the disposable settings before the first mate opens, by account id. */
   allowanceReaderOffers?: Record<string, AllowanceReaderOfferState>;
 };

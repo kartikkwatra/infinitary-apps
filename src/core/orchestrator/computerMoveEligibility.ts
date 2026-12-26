@@ -1,16 +1,17 @@
 import { existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { COMPUTER, HERE } from "@shared/deviceNames";
-import { englishOf, said } from "@shared/i18n/said";
+import { englishOf, type Said, said, saidLine } from "@shared/i18n/said";
 import { offeringKey, parseOfferingKey } from "@shared/modelSlots";
 import { resetWhen } from "@shared/modelWhy";
 import type { ComputerMove } from "@shared/placement";
-import { leftBehindLine, moveOutOfReach } from "@shared/recordBar";
+import { leftBehindSaid, moveOutOfReach, moveOutOfReachSaid } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import type { ComputerMoveView, TaskView } from "@shared/tasks";
 import { takesNoNewWorkWords } from "@shared/workComputer";
 import { seatTool } from "../axi/appToolWords";
 import type { MoveRefusal } from "../placed/automaticPlacement";
+import type { ComputerSaid } from "../placed/hoursEnd";
 import { spentWhereServed } from "../routing/spentAllowance";
 import type { TaskRecord } from "../storage/taskRecords";
 import { reviewOpen } from "../tasks/movingOffLine";
@@ -29,6 +30,7 @@ import { defaultTaskBranch } from "../workspace/taskBranches";
 import { checkedOutHead } from "./checkedOutHead";
 import type { TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { type MovePath, waitsFor } from "./moveCrossing";
 import { readsBuilder } from "./reviewCopy";
 import { describeStatus } from "./settleService";
 
@@ -40,25 +42,23 @@ import { describeStatus } from "./settleService";
 export const ANSWER_BOUND = 15 * 60 * 1000;
 
 /**
- * A move to another computer holds its task's lane from the moment its work
- * starts its rehearsal at the safe pause (`crossing`, set once the move's
- * look finds nothing it waits for, before the rehearsal's read) until it has moved, its new
- * conversation opened there and its dependencies installed (`restartFrom`,
- * `preparing`, `reopenMovedTask`). A move still waiting for a safe pause
- * holds nothing: what it waits for, such as the task's own review, may
- * need the crewmate's next turn (INF-7437). Read by `CrewFacts.laneHold`
- * and by the record's footer, so both say one span.
+ * A move to another computer holds its task's lane while it holds the
+ * task's stay (`taken`: from its safe pause, before its rehearsal's read,
+ * until it lands or stays; docs/helper/stay-holder.md), and in the
+ * stay it lands in until its new conversation opened there and its
+ * dependencies installed (`restartFrom`, `preparing`, `reopenMovedTask`). A
+ * move still waiting for a safe pause holds nothing: what it waits for,
+ * such as the task's own review, may need the crewmate's next turn
+ * (INF-7437). Read by `CrewFacts.laneHold` and by the record's footer, so
+ * both say one span.
  */
-export function moveHoldsLane(move: ComputerMove | undefined, crossing: boolean): boolean {
-  return (
-    crossing ||
-    move?.phase === "moving" ||
-    move?.restartFrom !== undefined ||
-    move?.preparing === true
-  );
+export function moveHoldsLane(move: ComputerMove | undefined, taken: boolean): boolean {
+  return taken || move?.restartFrom !== undefined || move?.preparing === true;
 }
 
 type EligibilityHost = {
+  /** The computer as a saved fact's blank names it. */
+  computerSaid(id: string): ComputerSaid;
   now(): number;
   runtime(taskId: string): TaskRuntime | undefined;
   isPersonalTask(taskId: string): boolean;
@@ -68,7 +68,8 @@ type EligibilityHost = {
   modelName(model: { provider: string; id: string }): string;
   beingUpdated(deviceId: string): boolean;
   waitsOnAwaySource(record: TaskRecord): boolean;
-  isCrossing(taskId: string): boolean;
+  /** Whether the task's own move holds its stay (`StayHolder`). */
+  moveHoldsStay(taskId: string): boolean;
   laneHeld(taskId: string): boolean;
   /** A switch to another model runs for the task now (`TaskMoves.runMove`). */
   switchingModel(taskId: string): boolean;
@@ -112,21 +113,25 @@ export class ComputerMoveEligibility {
       // A move waiting on a computer gone out of reach offers to go without it.
       const leftBehind =
         home && this.host.waitsOnAwaySource(record)
-          ? leftBehindLine(
-              this.computerName(move.from),
-              home.sha,
-              { at: home.at, now: this.host.now() },
-              HERE.this,
+          ? saidLine(
+              leftBehindSaid(this.computerName(move.from), home.sha, {
+                at: home.at,
+                now: this.host.now(),
+              }),
             )
           : undefined;
+      const waits = move.phase === "waiting" ? this.pauseWaits(record.id) : [];
       return {
         computerMove: {
           from: this.computerName(move.from),
           to: this.computerName(move.to),
           state: move.phase,
-          waitingFor: move.phase === "waiting" ? this.pauseBlockers(record.id) : [],
+          waitingFor: waits.map(englishOf),
+          ...(waits.length ? { waitingForSaid: waits } : {}),
           ...(move.problem ? { problem: move.problem } : {}),
-          ...(leftBehind ? { leftBehind, toId: move.to } : {}),
+          ...(leftBehind
+            ? { leftBehind: leftBehind.text, leftBehindSaid: leftBehind.said, toId: move.to }
+            : {}),
           ...this.messagesFact(record.id, move),
         },
       };
@@ -164,7 +169,7 @@ export class ComputerMoveEligibility {
    * waits.
    */
   private messagesFact(taskId: string, move: ComputerMove): Pick<ComputerMoveView, "messages"> {
-    if (moveHoldsLane(move, this.host.isCrossing(taskId))) return { messages: "wait" };
+    if (moveHoldsLane(move, this.host.moveHoldsStay(taskId))) return { messages: "wait" };
     if (move.phase === "waiting" && !this.host.laneHeld(taskId) && !this.isAway(move.from, taskId))
       return { messages: "reach" };
     return {};
@@ -183,6 +188,17 @@ export class ComputerMoveEligibility {
   /** The bulk view needs eligibility, not a refusal sentence for each row. */
   moveBlocker(record: TaskRecord, replacing = false): (() => string) | undefined {
     const handle = () => `${record.key || record.id} "${record.title}"`;
+    // Never started, its place is its Runs on, which the first mate can still change.
+    if (
+      record.kind === "work" &&
+      record.status === "open" &&
+      !record.placement &&
+      !record.branch &&
+      !record.sessionFile
+    )
+      // i18n-exempt: a refusal served to the first mate; the window offers no Move for a task that has not started
+      return () =>
+        `${handle()} has not started, so it starts where its Runs on says; change that with ${seatTool("update_task")} runs_on.`;
     if (record.kind !== "work" || record.status !== "active" || TaskService.isClosed(record))
       return () =>
         `${handle()} is ${describeStatus(record)}; only started work moves to another computer.`;
@@ -248,7 +264,7 @@ export class ComputerMoveEligibility {
       return { kind: "placement", text: takesNoNewWorkWords(name) };
     // Reach first: a computer out of reach has no version to read until it is back.
     if (machines.ready(to, record.id) !== true)
-      return { kind: "reach", text: moveOutOfReach(name), unanswered: true };
+      return { kind: "reach", ...saidLine(moveOutOfReachSaid(name)), unanswered: true };
     if (machines.takesMoves?.(to) !== true || !machines.moveIn)
       return {
         kind: "build",
@@ -274,7 +290,7 @@ export class ComputerMoveEligibility {
       if (spent)
         return {
           kind: "allowance",
-          text: englishOf(
+          ...saidLine(
             spent.resetsAt !== undefined
               ? said("crewmateMoveSpentThere", {
                   model: this.host.modelName(model),
@@ -426,21 +442,39 @@ export class ComputerMoveEligibility {
    */
   moveWouldWaitFor(taskId: string): string[] {
     const record = this.options.tasks.get(taskId);
-    return record ? this.lastingBlockers(record) : [];
+    return record ? this.lastingWaits(record).map(englishOf) : [];
   }
 
-  /** The safe pause's blockers that outlast the crewmate's turn: its merge, its page and its review. */
-  private lastingBlockers(record: TaskRecord): string[] {
-    const blockers: string[] = [];
-    if (record.pendingSettle) blockers.push(MERGE_SETTLES);
+  /**
+   * The safe pause's blockers that outlast the crewmate's turn: its merge,
+   * its page and its review. Off a computer out of reach, the page and the
+   * review stay behind with it, as the crossing map says of the page.
+   */
+  private lastingWaits(record: TaskRecord, path: MovePath = this.pathOf(record)): Said[] {
+    const blockers: Said[] = [];
+    if (record.pendingSettle) blockers.push(said("crewmateMoveMergeSettles"));
     // A live page, or one in the captain's hands, never moves or closes under the captain.
+    const page = waitsFor("browserPage", path);
     if (
-      this.options.browsers?.fact(record.id)?.state === "open" ||
-      this.options.browsers?.withCaptain(record.id) === true
+      page &&
+      (this.options.browsers?.fact(record.id)?.state === "open" ||
+        this.options.browsers?.withCaptain(record.id) === true)
     )
-      blockers.push("its browser is closed");
-    if (reviewOpen(this.options.tasks, record.id)) blockers.push(...this.reviewWaits(record.id));
+      blockers.push(page);
+    if (path !== "away" && reviewOpen(this.options.tasks, record.id))
+      blockers.push(...this.reviewWaits(record.id));
     return blockers;
+  }
+
+  /**
+   * How the task leaves the computer it runs on, for the crossing map: off
+   * one out of reach only while a move asked that way still finds it so.
+   */
+  pathOf(record: TaskRecord): MovePath {
+    const move = record.shape?.computer_move;
+    const from = move?.from ?? this.computerOf(record);
+    if (move?.away && this.isAway(from, record.id)) return "away";
+    return from === RUNS_ON_THIS_MAC ? "home" : "computer";
   }
 
   /**
@@ -450,7 +484,7 @@ export class ComputerMoveEligibility {
    * the builder's live validation (docs/delivery-rigor.md, "A pass goes
    * directly to the builder"), which the builder runs while its move waits.
    */
-  private reviewWaits(taskId: string): string[] {
+  private reviewWaits(taskId: string): Said[] {
     const waits = this.options.tasks.graph
       .children(taskId)
       .filter((child) => child.shape?.kind === "review" && !TaskService.isClosed(child))
@@ -460,64 +494,66 @@ export class ComputerMoveEligibility {
         if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
           return REVIEW_FINISHES;
         if (this.options.tasks.lastReportEntries(review.id).at(-1)?.declared.needsFirstmate)
-          return englishOf(said("crewmateMoveReviewAsksFirstmate"));
+          return "crewmateMoveReviewAsksFirstmate";
         const assigned = review.delivery?.headSha;
         if (assigned && review.delivery?.passedHead === assigned)
-          return englishOf(said("crewmateMoveReviewReadsValidation"));
+          return "crewmateMoveReviewReadsValidation";
         return REVIEW_FINISHES;
       });
-    return [...new Set(waits)];
+    return [...new Set(waits)].map((name) => said(name));
   }
 
+  /** `pauseWaits` in English, for the words the first mate reads. */
   pauseBlockers(taskId: string): string[] {
+    return this.pauseWaits(taskId).map(englishOf);
+  }
+
+  /** What still stops the move's safe pause, each as the fact its record words. */
+  private pauseWaits(taskId: string): Said[] {
     const record = this.options.tasks.get(taskId);
     if (!record) return [];
     const move = record.shape?.computer_move;
-    // Off a computer out of reach, nothing there can be waited for: its
-    // turn, its commands, its page and its review stay behind with it.
-    if (move?.away && this.isAway(move.from, taskId)) {
-      const blockers = record.pendingSettle ? [MERGE_SETTLES] : [];
-      if (
-        move.to !== RUNS_ON_THIS_MAC &&
-        (this.host.beingUpdated(move.to) || this.options.machines?.ready(move.to, taskId) !== true)
-      )
-        blockers.push(`${this.computerName(move.to)} is in reach`);
-      return blockers;
-    }
+    // What the move waits for of the task's own stores is the crossing map's;
+    // off a computer out of reach nothing there can be waited for, so its
+    // turn, its commands and its page stay behind with it.
+    const path = this.pathOf(record);
+    const away = path === "away";
     const runtime = this.host.runtime(taskId);
-    const blockers: string[] = [];
+    const blockers: Said[] = [];
     // Its heavy runs there leave that computer's line only once it answered (`SourceConfirmations`).
-    if (move?.unconfirmed)
+    if (!away && move?.unconfirmed)
       blockers.push(
-        englishOf(said("crewmateMoveSourceConfirms", { computer: this.computerName(move.from) })),
+        said("crewmateMoveSourceConfirms", { computer: this.host.computerSaid(move.from) }),
       );
-    if (runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
-      blockers.push("its crewmate's current turn ends");
+    const turn = waitsFor("crewTurn", path);
+    if (turn && runtime && (runtime.turn.busy || runtime.session?.isStreaming() === true))
+      blockers.push(turn);
     // A switch to another model goes first at a turn's end, in place; the
     // move to another computer waits for the pause after it.
-    if (record.shape?.model_switch || this.host.switchingModel(taskId))
-      blockers.push("its switch to another model ends");
+    const modelSwitch = waitsFor("modelSwitch", path);
+    if (modelSwitch && (record.shape?.model_switch || this.host.switchingModel(taskId)))
+      blockers.push(modelSwitch);
+    const commands = waitsFor("runningCommands", path);
     if (
-      this.options.hasRunningJobs?.(taskId) === true ||
-      this.host.clientJobStart(taskId) !== undefined ||
-      this.host.clientTaskCount(taskId) > 0
+      commands &&
+      (this.options.hasRunningJobs?.(taskId) === true ||
+        this.host.clientJobStart(taskId) !== undefined ||
+        this.host.clientTaskCount(taskId) > 0)
     )
-      blockers.push("the commands it started finish");
-    blockers.push(...this.lastingBlockers(record));
-    for (const id of move ? [move.from, move.to] : []) {
+      blockers.push(commands);
+    blockers.push(...this.lastingWaits(record, path));
+    // Off a computer out of reach only the destination is waited for.
+    for (const id of move ? (away ? [move.to] : [move.from, move.to]) : []) {
       if (id === RUNS_ON_THIS_MAC) continue;
       if (this.host.beingUpdated(id) || this.options.machines?.ready(id, taskId) !== true)
-        blockers.push(`${this.computerName(id)} is in reach`);
+        blockers.push(said("crewmateMoveComputerInReach", { computer: this.computerName(id) }));
     }
     return blockers;
   }
 }
 
-/** The pause blocker a settling merge names, off a computer in reach or out of it. */
-const MERGE_SETTLES = "its merge is settled";
-
-/** The pause blocker an open review names while it still reads the change. */
-const REVIEW_FINISHES = "its independent review finishes";
+/** The wait an open review names while it still reads the change. */
+const REVIEW_FINISHES = "crewmateMoveReviewFinishes";
 
 /** `dir`, or its nearest folder that exists, whose disk a working copy there goes on. */
 function existingParent(dir: string): string {

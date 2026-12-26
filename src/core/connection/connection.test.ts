@@ -21,7 +21,7 @@ import {
 } from "../../../tests/helpers/connectionHome";
 import { pausedDevice } from "../../../tests/helpers/pausedDevice";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { claimLink, HomeKeyMismatchError, type PairRefusedError } from "../devices/dial";
+import { claimLink, dialHome, HomeKeyMismatchError, type PairRefusedError } from "../devices/dial";
 import { createKeyIdentity } from "../devices/identity";
 import { DevicePairing, type DevicePairingOptions } from "../devices/pairing";
 import type { CoreDispatch } from "../dispatcher";
@@ -420,6 +420,51 @@ describe("the home's connection", () => {
     expect(await phone.closed).toBe(CONNECTION_CLOSE.unpaired);
   });
 
+  // docs/devices.md, "Remove": a computer removed in reach keeps a farewell until it heard.
+  it("stops listening once the last removed computer's work read its removal frame", async () => {
+    const at = await home({ removalGraceMs: 60_000 });
+    const gone = await at.join("work", "Mac mini");
+    const work = await connectClient(gone, { changes: [REMOVAL_NOTICE] });
+
+    at.pairing.remove(gone.deviceId, { farewell: true });
+    await work.unpaired;
+    await expect.poll(() => at.connection.listening()).toEqual([]);
+    expect(at.pairing.any()).toBe(false);
+  });
+
+  it("stops listening once the last removed computer's work echoed its unpaired close", async () => {
+    const at = await home();
+    const gone = await at.join("work", "Mac mini");
+    const work = await connectClient(gone);
+
+    at.pairing.remove(gone.deviceId, { farewell: true });
+    expect(await work.closed).toBe(CONNECTION_CLOSE.unpaired);
+    await expect.poll(() => at.connection.listening()).toEqual([]);
+    expect(at.pairing.any()).toBe(false);
+  });
+
+  it("keeps listening for the last removed computer whose connection was lost as it was removed", async () => {
+    const at = await home();
+    const gone = await at.join("work", "Mac mini");
+    let socket: Awaited<ReturnType<typeof dialHome>> | undefined;
+    const work = await connectClient(gone, {
+      open: async () => {
+        socket = await dialHome(gone);
+        return socket;
+      },
+    });
+
+    // Reading nothing more, it never answers the close; then its connection is lost.
+    socket?.pause();
+    at.pairing.remove(gone.deviceId, { farewell: true });
+    socket?.terminate();
+    expect(await work.closed).toBe(1006);
+    await at.connection.settled();
+    expect(at.connection.listening()).toEqual([at.at]);
+    // Dialing again, it is refused, which it reads as removed.
+    await expect(connectClient(gone)).rejects.toThrow("refused: 401");
+  });
+
   it("refuses a device removed while its connection was being admitted", async () => {
     const at = await home();
     const kept = await at.join("view", "Kept Mac");
@@ -472,6 +517,30 @@ describe("the home's connection", () => {
     expect(b.pushes).toEqual(a.pushes);
   });
 
+  // INF-17629, alpha 257's stalls: a card list of 164 cards runs to 2.4 MB, and the home read all of it
+  // again for each window it was sent to and three times more for its length.
+  it("encodes and measures a card list once, however many windows it goes to", async () => {
+    const at = await home();
+    const windows = [
+      await connectClient(await at.join()),
+      await connectClient(await at.join()),
+      await connectClient(await at.join()),
+    ];
+    const encoding = vi.spyOn(Buffer, "from");
+    const measuring = vi.spyOn(Buffer, "byteLength");
+    at.events.emit("inf:cards", []);
+    const reads = (calls: readonly (readonly unknown[])[]) =>
+      calls.filter(([text]) => typeof text === "string" && text.includes('"inf:cards"')).length;
+    const encoded = reads(encoding.mock.calls);
+    const measured = reads(measuring.mock.calls);
+    encoding.mockRestore();
+    measuring.mockRestore();
+
+    const heard = await Promise.all(windows.map((one) => one.push(() => true)));
+    expect(heard).toEqual(Array(3).fill({ seq: 1, channel: "inf:cards", payload: [] }));
+    expect({ encoded, measured }).toEqual({ encoded: 1, measured: 1 });
+  });
+
   it("hands a returning device exactly the pushes it missed, then carries on", async () => {
     const at = await home();
     const grant = await at.join();
@@ -493,6 +562,36 @@ describe("the home's connection", () => {
     changed(at.events);
     await back.push((push) => push.seq === cursor.seq + 3);
     expect(back.pushes).toHaveLength(3);
+  });
+
+  // INF-16773's fix 3, the captain's "the computer marks which events refresh
+  // Activity, so phones keep no list of their own": the stamp comes from the
+  // computer's own rule, live and on a replay.
+  it("stamps the event pushes that change Activity, live and on a replay", async () => {
+    const at = await home();
+    const grant = await at.join();
+    const first = await connectClient(grant);
+    changed(at.events);
+    await first.push(() => true);
+    const cursor = first.cursor();
+    const step = {
+      type: "personalized",
+      actor: "captain",
+      text: "window wash 48% → 76%",
+      run: { id: "run-1" },
+    } as const;
+    at.events.emit("inf:event", step);
+    at.events.emit("inf:event", { ...step, run: { id: "run-1", withdrawn: true } });
+    at.events.emit("inf:event", { type: "past_card_shown", cardId: "card-1" });
+    await first.push((push) => push.seq === cursor.seq + 3);
+    const stamps = (pushes: { seq: number; changesFeed?: true }[]) =>
+      pushes.filter((push) => push.seq > cursor.seq).map((push) => push.changesFeed ?? false);
+    expect(stamps(first.pushes)).toEqual([true, true, false]);
+    await first.close();
+
+    const back = await connectClient(grant, { cursor });
+    expect(back.welcome.catchUp).toBe("replay");
+    expect(stamps(back.pushes)).toEqual([true, true, false]);
   });
 
   // INF-3750's option C, the captain's "Start all four": a returning view is sent only the
@@ -1058,7 +1157,13 @@ describe("the home's connection", () => {
     await first.close();
     await second.close();
     await expect.poll(() => heard.at(-1)?.contact).toBe("gone");
-    expect(heard.map((contact) => contact.contact)).toEqual(["in-reach", "in-reach", "gone"]);
+    // The first one's going is told as still in reach: its version no longer counts (INF-17219).
+    expect(heard.map((contact) => contact.contact)).toEqual([
+      "in-reach",
+      "in-reach",
+      "in-reach",
+      "gone",
+    ]);
 
     // Removed while connected: cut, and gone.
     const again = await connectClient(air);

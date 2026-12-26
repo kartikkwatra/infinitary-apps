@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "idle-reading-survives-disk-wait",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A busy disk no longer hides a Linux computer's resource reading",
+      "body": "On Linux, when one processor core did nothing but wait for the disk for a moment, a computer's readings could show as unavailable until the next one, and heavy runs waiting there did not start meanwhile. The reading is now kept.",
+      "noPicture": "No screen changes: the usual figures stay where a reading was unavailable.",
+      "noDocsSite": "The docs site describes the readings and not this fault; nothing there changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

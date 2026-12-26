@@ -66,6 +66,28 @@ class PhoneWordsTest {
     }
 
     /**
+     * INF-17447's goal: the phone reads where a task runs in the app's language from the place facts the Mac sends beside
+     * its English (`taskPlace`), and an older Mac's place with no facts, or facts this catalog cannot word, as the Mac
+     * wrote it. The words beside the facts are German, as `wordsAPremiumWaitFromItsFact` does, to see which of the two it
+     * read. The scene's key is the Mac's own words, so changing the language regroups no crew.
+     */
+    @Test fun readsWhereATaskRunsFromItsFacts() {
+        val places = (json(listOf(
+            mapOf("name" to "Läuft als Builder", "where" to "als Builder", "reach" to "out-of-reach", "said" to mapOf(
+                "name" to mapOf("m" to "placeRunningAs", "a" to mapOf("user" to "Builder")),
+                "where" to mapOf("m" to "placeAs", "a" to mapOf("user" to "Builder")))),
+            mapOf("name" to "Mac mini", "where" to "auf Mac mini", "reach" to "connecting", "said" to mapOf(
+                "name" to "Mac mini", "where" to mapOf("m" to "placeOn", "a" to mapOf("computer" to "Mac mini")))),
+            mapOf("name" to "Läuft als Builder", "where" to "als Builder", "reach" to "in-reach", "said" to mapOf(
+                "name" to mapOf("m" to "noSuchMessage"), "where" to mapOf("m" to "noSuchMessage"))),
+            mapOf("name" to "Mac mini", "where" to "auf Mac mini", "reach" to "out-of-reach"),
+        )) as JsonArray).map(PhoneTask.Place::read)
+        assertEquals(listOf("as Builder", "on Mac mini", "als Builder", "auf Mac mini"), places.map { it.where })
+        assertEquals(listOf("Running as Builder", "Mac mini", "Läuft als Builder", "Mac mini"), places.map { it.name })
+        assertEquals(listOf("Läuft als Builder", "Mac mini", "Läuft als Builder", "Mac mini"), places.map { it.key })
+    }
+
+    /**
      * INF-11056: a note's Done or Got it reads in the phone's language from the fact the Mac sends beside it, whatever
      * language the Mac wrote it in, and as the Mac wrote it when it sent no fact. The words beside the fact are French,
      * to see which of the two it read.

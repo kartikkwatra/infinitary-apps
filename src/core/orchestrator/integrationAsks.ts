@@ -1,5 +1,5 @@
 import type { Card } from "@shared/cards";
-import * as m from "@shared/i18n/messages.generated";
+import { englishOf, type Said, said } from "@shared/i18n/said";
 import type { IntegrationApprovalChoice, IntegrationRule } from "@shared/integrations";
 import {
   type BuildRowAsk,
@@ -334,6 +334,27 @@ export class IntegrationAsks {
     return result;
   }
 
+  /**
+   * An unsafe data reader's report declared its work finished, so no page it
+   * waited to open is still wanted (docs/agents-reach.md, "Web pages"): each
+   * retires, never opened, and leaves its card. Its writes, integration calls
+   * and offer rows stay where they are, since each still asks the captain; a
+   * card left with none comes down, and the next card of its chain comes up.
+   * Answers the pages retired.
+   */
+  retirePages(taskId: string, why: string): WebReadAsk[] {
+    const pages = waitingPages(this.options.tasks.get(taskId)?.delivery?.writeAsks);
+    if (pages.length === 0) return [];
+    const refused = this.options.tasks.delivery.refuseWriteAsks(
+      taskId,
+      pages.map((ask) => ({ askId: ask.id, why })),
+    );
+    for (const card of new Set(refused.map(({ ask }) => cardOf(ask))))
+      if (this.up(card)) this.showAsks(taskId, card);
+    this.showWaiting(taskId);
+    return refused.flatMap(({ ask }) => (ask.kind === "web" ? [ask] : []));
+  }
+
   /** The captain's rule now for the action a place's question is about, when its connection is still the one asked. */
   private actionRule(ask: IntegrationAsk): IntegrationRule | undefined {
     return this.options.integrations?.actionRule?.(ask.integration, ask.connection, ask.action);
@@ -435,7 +456,7 @@ export class IntegrationAsks {
     if (panel) this.options.panelAskAnswered?.(askId, declined);
     const tell = (sent: WriteAskSent) => {
       if (sent.ask)
-        this.options.tasks.note(rowId, writeSentLine(sent), {
+        this.options.tasks.note(rowId, writeSentSaid(sent), {
           news: false,
           feed: true,
           actor: "host",
@@ -484,27 +505,38 @@ export class IntegrationAsks {
   }
 }
 
-/** The task's timeline line for a kept write the captain's click took. */
+/** The task's timeline line for a kept write the captain's click took, in English (`writeSentSaid`). */
 export function writeSentLine(sent: WriteAskSent): string {
+  return englishOf(writeSentSaid(sent));
+}
+
+/** `writeSentLine` as the fact the task's record saves, worded in the reader's language. */
+export function writeSentSaid(sent: WriteAskSent): Said {
   // A Build row's line names its title, as its card did, never the call.
   const title = sent.ask?.kind === "build" ? sent.ask.title : sent.call;
   if (sent.outcome.kind === "filed")
     return sent.outcome.started
-      ? m.feedBuildRowStarted({ title, task: sent.outcome.task })
-      : m.feedBuildRowKept({ title, task: sent.outcome.task });
-  if (sent.ask?.kind === "build") return m.feedBuildRowNotFiled({ title });
+      ? said("feedBuildRowStarted", { title, task: sent.outcome.task })
+      : said("feedBuildRowKept", { title, task: sent.outcome.task });
+  if (sent.ask?.kind === "build") return said("feedBuildRowNotFiled", { title });
+  const { call, place } = sent;
   switch (sent.outcome.kind) {
     case "answered":
-      return `Sent ${sent.call} to ${sent.place} once, on the captain's click: it answered ${sent.outcome.status}.`;
+      return said("recordNoteMergeWriteAnswered", {
+        call,
+        place,
+        status: String(sent.outcome.status),
+      });
     case "ran":
-      return `Ran ${sent.call} on ${sent.place} once, on the captain's click.`;
+      return said("recordNoteMergeWriteRan", { call, place });
     case "allowed":
-      // i18n-exempt: words served to the crew, which stay English
-      return `The captain allowed ${sent.call} on ${sent.place} for the rest of this task, asked ahead${sent.allowance ? `, for ${sent.allowance.words}` : ""}. Nothing ran.`;
+      return sent.allowance
+        ? said("recordNoteMergeWriteAllowedFor", { call, place, words: sent.allowance.words })
+        : said("recordNoteMergeWriteAllowed", { call, place });
     case "unknown":
-      return `Sent ${sent.call} to ${sent.place} once, on the captain's click; what came of it is unknown (${sent.outcome.why}). It is never sent again.`;
+      return said("recordNoteMergeWriteUnknown", { call, place, why: sent.outcome.why });
     default:
-      return `The captain's click on ${sent.call} sent nothing: ${sent.outcome.why}`;
+      return said("recordNoteMergeWriteRefused", { call, why: sent.outcome.why });
   }
 }
 
@@ -526,6 +558,23 @@ function withoutJoined(body: string): string {
 /** The waiting asks a crewmate's approval card lists as rows, and its click answers, in arrival order. */
 export function listedOn(asks: readonly WriteAsk[] | undefined, cardId: string): WriteAsk[] {
   return waitingOn(asks, cardId);
+}
+
+/** The pages an unsafe data reader still waits to open (`WebReadAsk`), on any of its cards. */
+export function waitingPages(asks: readonly WriteAsk[] | undefined): WebReadAsk[] {
+  return (asks ?? []).filter(
+    (ask): ask is WebReadAsk => ask.kind === "web" && ask.sentAt === undefined,
+  );
+}
+
+/**
+ * Whether a reader's approval card asks the captain only to open pages: a
+ * close of its task retires them, never opened, so the card holds no close
+ * (`DoneClose`), while a write, a call or an offer row on it still does.
+ */
+export function asksOnlyPages(asks: readonly WriteAsk[] | undefined, cardId: string): boolean {
+  const listed = waitingOn(asks, cardId);
+  return listed.length > 0 && listed.every((ask) => ask.kind === "web");
 }
 
 function closedCardWhy(by: "crewmate" | "duplicate"): string {

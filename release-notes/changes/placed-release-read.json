@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-release-read",
+      "reason": "Reconnecting a work computer reads fewer task records without changing which tasks resume or when they are ready."
+    }
+  ]
+}

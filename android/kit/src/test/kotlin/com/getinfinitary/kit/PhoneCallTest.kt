@@ -4,11 +4,15 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,6 +20,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.Base64
 
 /**
  * A call from the phone (docs/live-voice.md, "From a phone"), the iPhone's `PhoneCallTests`: the captain's "it should
@@ -39,10 +44,12 @@ class PhoneCallTest {
             startCards += card; started += "call-${started.size + 1}"
             return CompletableDeferred<PhoneCallStarted>().also(starts::add).await()
         }
-        override suspend fun sendSpeech(callId: String, pcm: ByteArray) { spoke += pcm }
+        override suspend fun sendSpeech(callId: String, pcm: ByteArray): Double? { spoke += pcm; return null }
         override suspend fun showOnCall(callId: String, card: String?) { cards += card }
         val moved = mutableMapOf<String, PhoneVoiceMoved>()
         override suspend fun answerMove(callId: String, moveId: String, moved: PhoneVoiceMoved) { this.moved[moveId] = moved }
+        val outputs = mutableListOf<String>()
+        override suspend fun tellOutput(callId: String, output: PhoneCallOutput) { outputs += "$callId ${output.wire}" }
         override suspend fun endCall(callId: String) { ended += callId }
     }
 
@@ -51,19 +58,23 @@ class PhoneCallTest {
         val asked = ArrayDeque<CompletableDeferred<Boolean>>()
         val opening = ArrayDeque<CompletableDeferred<Unit>>()
         var open = false
+        /** On from the moment the sound starts to open, as a phone's is. */
+        var microphone = false
         var hear: ((FloatArray) -> Unit)? = null
         var lost: (() -> Unit)? = null
+        var output: ((PhoneCallOutput) -> Unit)? = null
         val played = mutableListOf<Int>()
         override val speaking = false
         override val level = 0.0
         override suspend fun allowed(): Boolean = CompletableDeferred<Boolean>().also(asked::add).await()
-        override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit) {
-            CompletableDeferred<Unit>().also(opening::add).await()
-            open = true; this.hear = hear; this.lost = lost
+        override suspend fun start(hear: (FloatArray) -> Unit, lost: () -> Unit, played: (PhoneCallOutput) -> Unit) {
+            microphone = true; this.hear = hear; this.lost = lost; output = played
+            try { CompletableDeferred<Unit>().also(opening::add).await() } catch (error: Throwable) { microphone = false; throw error }
+            open = true
         }
         override fun play(pcm: ByteArray) { played += pcm[0].toInt() }
         override fun cut() {}
-        override fun stop() { open = false }
+        override fun stop() { open = false; microphone = false }
     }
 
     private class Bench {
@@ -95,6 +106,180 @@ class PhoneCallTest {
     }
 
     private fun silent(pcm: ByteArray) = pcm.all { it == 0.toByte() }
+
+    // INF-16277's plan, part iphone-call-speaker: the phone tells the home "their output kind at the call's start and on
+    // each change (loudspeaker, earpiece, wired, Bluetooth, other; never a device name)".
+    @Test fun tellsTheHomeWhereTheVoicePlaysAtTheStartAndOnEachChange() {
+        val bench = Bench()
+        bench.connect()
+        bench.sound.output?.invoke(PhoneCallOutput.Loudspeaker)
+        bench.sound.output?.invoke(PhoneCallOutput.Loudspeaker)
+        bench.sound.output?.invoke(PhoneCallOutput.Bluetooth)
+        bench.settle()
+        bench.call.hangUp()
+        bench.sound.output?.invoke(PhoneCallOutput.Wired)
+        bench.settle()
+        assertEquals(listOf("call-1 loudspeaker", "call-1 bluetooth"), bench.home.outputs)
+        bench.close()
+    }
+
+    // The same part: "follow docs/contract.md for any new call field", so a home whose welcome lacks `call-output`, which
+    // answers no such request, is never asked it.
+    @Test fun tellsWhereTheVoicePlaysOnlyToAHomeThatKeepsIt() = runTest {
+        for (takes in listOf(true, false)) {
+            val computer = StandInComputer(mapOf(PhoneRequest.`callOutput`.raw to StandInComputer.json(mapOf("ok" to true))))
+            val session = PhoneSession(
+                mac = JoinedMac(listOf("192.168.1.20:47623"), "a".repeat(43), "phone-1", "Studio"),
+                dialer = { computer },
+                scope = backgroundScope, appVersion = "1.0.0",
+                now = { testScheduler.currentTime }, wall = { testScheduler.currentTime }, random = { 1.0 },
+                decoding = StandardTestDispatcher(testScheduler),
+            )
+            session.start(); runCurrent()
+            while (computer.sent.isEmpty()) { advanceTimeBy(1_000); runCurrent() }
+            val lists = listOf(PhoneContract.callsOffered) + if (takes) listOf(PhoneContract.callOutput) else emptyList()
+            computer.welcome(seq = 0, catchUp = "reload", changes = lists); runCurrent()
+            repeat(3) { computer.answer(); runCurrent() }
+            assertTrue("Out of reach, a home that keeps it: $takes", session.reach.value == PhoneReach.InReach)
+            val told = backgroundScope.launch { session.callLink.tellOutput("call-1", PhoneCallOutput.Earpiece) }
+            runCurrent(); computer.answer(); runCurrent()
+            val asked = computer.invokes.filter { it["channel"].text == PhoneRequest.`callOutput`.raw }
+                .map { invoke -> (invoke["args"] as JsonArray).joinToString(" ") { (it as JsonPrimitive).content } }
+            assertEquals("A home that keeps it: $takes", if (takes) listOf("call-1 earpiece") else emptyList(), asked)
+            assertTrue("Still waiting, a home that keeps it: $takes", told.isCompleted)
+            computer.inbox.close(); runCurrent()
+            session.stop(); runCurrent()
+        }
+    }
+
+    /** A phone on a call with a computer that answers its speech only when told to, as when the answers wait behind a long board. */
+    private class Spoken(private val test: TestScope) {
+        private val computer = StandInComputer(mapOf(
+            PhoneRequest.`callShown`.raw to StandInComputer.json(mapOf("shown" to true)),
+            PhoneRequest.`liveVoice`.raw to StandInComputer.json(mapOf("state" to "ready")),
+            PhoneRequest.`callStart`.raw to StandInComputer.json(mapOf("started" to true, "callId" to "call-1")),
+        ))
+        private val sound = Sound()
+        private val session = PhoneSession(
+            mac = JoinedMac(listOf("192.168.1.20:47623"), "a".repeat(43), "phone-1", "Studio"),
+            dialer = { computer },
+            scope = test.backgroundScope, appVersion = "1.0.0",
+            now = { test.testScheduler.currentTime }, wall = { test.testScheduler.currentTime }, random = { 1.0 },
+            decoding = StandardTestDispatcher(test.testScheduler),
+        )
+        private val speech get() = computer.invokes.filter { it["channel"].text == PhoneRequest.`callAudio`.raw }
+        /** When the computer heard each piece, on a clock of its own that only keeps the phone's pace. */
+        private val heardAt = mutableListOf<Long>()
+        private var said = 0
+        private var answered = 0
+        /** The pieces of speech the computer heard, in order. */
+        val heard: List<String> get() = speech.map { it["args"].list.last().text.orEmpty() }
+
+        init {
+            session.call.audio = sound
+            session.start(); test.runCurrent()
+            while (computer.sent.isEmpty()) { test.advanceTimeBy(1_000); test.runCurrent() }
+            computer.welcome(seq = 0, catchUp = "reload", changes = listOf(PhoneContract.callsOffered)); test.runCurrent()
+            repeat(3) { computer.answer(); test.runCurrent() }
+            session.call.start(null); test.runCurrent()
+            computer.answer(only = PhoneRequest.`liveVoice`.raw); test.runCurrent()
+            sound.asked.removeFirst().complete(true); test.runCurrent()
+            computer.answer(only = PhoneRequest.`callStart`.raw); test.runCurrent()
+            sound.opening.removeFirst().complete(Unit); test.runCurrent()
+        }
+
+        /** Says pieces unlike any other and gives them as the computer would hear them. */
+        fun speak(pieces: Int): List<String> = List(pieces) {
+            test.advanceTimeBy(100)
+            said += 1
+            val samples = FloatArray(1600) { said / 1000f }
+            sound.hear?.invoke(samples); test.runCurrent()
+            while (heardAt.size < speech.size) heardAt += test.testScheduler.currentTime + 7_000_000
+            Base64.getEncoder().encodeToString(PhoneSpeechGate.pcm16(samples))
+        }
+        /** The computer answers what it heard, or only the first pieces of it, saying when it heard each. */
+        fun answer(first: Int = Int.MAX_VALUE) {
+            for (at in answered until minOf(speech.size.toLong(), answered + first.toLong()).toInt()) {
+                computer.frame("t" to "result", "id" to speech[at]["id"].whole, "ok" to true, "value" to StandInComputer.json(mapOf("ok" to true, "heardAt" to heardAt[at])))
+                answered += 1
+            }
+            test.runCurrent()
+        }
+        fun close() { computer.inbox.close(); test.runCurrent(); session.stop(); test.runCurrent() }
+    }
+
+    // Two traced calls lost up to three seconds of speech right after the 20th piece, as a lab call does while the home's
+    // answers wait behind a long board. The second long board finds the phone as patient as the first.
+    @Test fun everyPieceOfSpeechLeavesWhileTheHomesAnswersAreLate() = runTest {
+        val spoken = Spoken(this)
+        val said = mutableListOf<String>()
+        repeat(2) {
+            said += spoken.speak(70)
+            assertEquals(said, spoken.heard)
+            spoken.answer()
+        }
+        spoken.close()
+    }
+
+    // A lab call lost 2.5 s of speech behind two long answers in a row: the few answers between them read as a slow
+    // upload, though the home had heard every piece on time.
+    @Test fun everyPieceLeavesWhenAFewAnswersComeBetweenTwoLongOnes() = runTest {
+        val spoken = Spoken(this)
+        val said = spoken.speak(48).toMutableList()
+        spoken.answer(first = 11)
+        said += spoken.speak(50)
+        assertEquals(said, spoken.heard)
+        spoken.close()
+    }
+
+    // Speech the home never answers would pile up for as long as the stall lasts, and all be heard that late.
+    @Test fun speechStopsLeavingEightSecondsIntoAStallAndLeavesAgainAfterIt() = runTest {
+        val spoken = Spoken(this)
+        val stalled = spoken.speak(100)
+        assertEquals(stalled.take(80), spoken.heard)
+        spoken.answer()
+        val later = spoken.speak(1)
+        assertEquals(stalled.take(80) + later, spoken.heard)
+        spoken.close()
+    }
+
+    /**
+     * Says `pieces` over an upload that carries `share` of a piece in the time it takes to say one, after a stall that
+     * lasts `stall` pieces, to a home that says when it heard each or one that does not. Gives, piece by piece, whether
+     * it left and how many were then on their way.
+     */
+    private fun spoken(pieces: Int, share: Double, stall: Int = 0, says: Boolean): List<Pair<Boolean, Int>> {
+        val speech = PhoneSpeechOnItsWay()
+        val onTheirWay = ArrayDeque<Int>()
+        var carried = 0.0
+        return List(pieces) { piece ->
+            val left = speech.leaves()
+            if (left) onTheirWay += piece
+            carried = if (piece < stall || onTheirWay.isEmpty()) 0.0 else carried + share
+            while (carried >= 1 && onTheirWay.isNotEmpty()) {
+                carried -= 1
+                val took = (piece - onTheirWay.removeFirst()) * 100.0
+                speech.answered(if (says) took + 7_000_000 else null)
+            }
+            left to onTheirWay.size
+        }
+    }
+
+    // A lab call over a slow Tailscale upload ran a minute late and then ended by itself while nothing held its speech
+    // back. The speech on its way is what the person is heard late by.
+    @Test fun anUploadSlowerThanSpeechHoldsNoMoreThanTwoSecondsForLong() {
+        for (share in listOf(0.2, 0.45, 0.7, 0.9)) for (says in listOf(true, false)) {
+            val minutes = spoken(3000, share, says = says)
+            assertTrue("$share $says", minutes.maxOf { it.second } <= 30)
+            assertTrue("$share $says", minutes.drop(600).maxOf { it.second } <= 20)
+            // It still sends all the upload carries.
+            assertTrue("$share $says", minutes.count { it.first } >= share * 3000 - 1)
+        }
+    }
+
+    @Test fun aStallOfFiveSecondsLosesNothing() {
+        for (says in listOf(true, false)) assertTrue("$says", spoken(200, share = 5.0, stall = 50, says = says).all { it.first })
+    }
 
     private enum class Event { Press, Yes, No, Named, HangUp, Left, Drop, Mute, Speak }
 
@@ -267,11 +452,12 @@ class PhoneCallTest {
                 }
                 val said = bench.home.spoke.drop(sent).any { !silent(it) }
                 assertEquals("speech sent after $at", event == Event.Speak && wasOpen && mutePresses % 2 == 0, said)
-                if (event in setOf(Event.HangUp, Event.Left, Event.Drop))
-                    assertFalse("still on after $event in $at", call.on || bench.sound.open)
+                if (event in setOf(Event.HangUp, Event.Left, Event.Drop)) assertFalse("still on after $event in $at", call.on)
+                if (!call.on) assertFalse("the microphone is on with no call after $event in $at", bench.sound.microphone)
             }
             while (bench.owes) bench.answer()
-            assertEquals("the microphone is open as the call is on after $at", call.on, bench.sound.open)
+            assertEquals("the sound is open as the call is on after $at", call.on, bench.sound.open)
+            assertEquals("the microphone is on as the call is after $at", call.on, bench.sound.microphone)
             // The home ends a call itself when its phone goes; every other call hung up here is ended there.
             call.hangUp(); bench.settle()
             if (!dropped && Event.No !in tail) assertEquals("ended at the home after $at", bench.home.started.toSet(), bench.home.ended.toSet())
@@ -335,6 +521,8 @@ class PhoneCallTest {
         assertNull(problem { answers(true, true, true, true); push(PhoneCallLive.Ended("hung-up")) })
         assertEquals(PhoneCall.Problem.Left, problem { answers(true, true, true, true); call.left() })
         assertEquals(PhoneCall.Problem.Dropped, problem { answers(true, true, true, true); sound.lost?.invoke() })
+        // The phone took the sound away while it opened, so the call never came on.
+        assertEquals(PhoneCall.Problem.NotStarted, problem { answers(true, true, true); sound.lost?.invoke() })
     }
 
     @Test fun speechThatArrivesBeforeTheLoudspeakerOpensIsPlayedOnceItDoesUnlessTheCaptainTalkedOverIt() {

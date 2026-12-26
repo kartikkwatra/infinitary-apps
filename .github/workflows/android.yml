@@ -17,7 +17,9 @@ name: android
 # Without them every job downloads its plugins and libraries from public repositories, any of which can answer a burst
 # with 429 Too Many Requests, and even with them Gradle asks again for a file it recorded missing once a day has passed,
 # so every job's builds give a refused download minutes to recover.
-run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.affected && inputs.parts == '' && 'android · affected request' || 'android' }}
+# A request of no named parts that runs the journeys takes the affected or the whole-request title, so the repeat
+# guard finds it (scripts/phone-repeat-request.ts); every other run keeps the workflow's name.
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.parts == '' && inputs.journeys && (inputs.affected && 'android · affected request' || 'android · whole request') || 'android' }}
 on:
   workflow_dispatch:
     inputs:
@@ -165,14 +167,16 @@ jobs:
       # Play requires 16 KB pages of an app targeting Android 15 or later; this reads every native library in the APK.
       - name: Check every native library loads on 16 KB pages
         run: node scripts/android-alignment.ts android/app/build/outputs/apk/debug/app-debug.apk
-      # The emulator jobs never write a cache and restore main's, written by this job, so the fill also builds and
-      # downloads what connectedDebugAndroidTest reads beyond the build: the instrumented test APK's libraries and AGP's
-      # test platform. Without them each emulator job fetches those from Maven Central, which can answer 429. A fill
-      # whose build failed keeps no Gradle cache, so it fetches nothing more.
-      - name: Fetch what the emulator journeys read, for main's cache
+      # The emulator jobs and the release bundle's build never write a cache and restore main's, written by this job, so
+      # the fill also builds and downloads what connectedDebugAndroidTest and bundleRelease read beyond the build: the
+      # instrumented test APK's libraries and AGP's test platform, and what only a release build resolves: the Compose
+      # group mapping produceReleaseComposeMapping reads and the lint lintVitalAnalyzeRelease runs. Without them each of
+      # those jobs fetches them from Maven Central, which can answer 429. A fill whose build failed keeps no Gradle
+      # cache, so it fetches nothing more.
+      - name: Fetch what the emulator journeys and the release bundle read, for main's cache
         if: ${{ inputs.fill && github.ref == 'refs/heads/main' && steps.build.outcome == 'success' }}
         working-directory: android
-        run: ./gradlew --stacktrace :app:fetchJourneyInputs
+        run: ./gradlew --stacktrace :app:fetchJourneyInputs :app:bundleRelease
       - name: Save the Robolectric framework from main
         # Only a build that passed ran every JVM test, so only it holds the whole framework. One that failed at a refused
         # download holds at most the framework restored from an older key, which a save would keep under this key, and
@@ -219,6 +223,10 @@ jobs:
     name: ${{ format('{0} · Choose the Android journeys (Linux)', inputs.trigger || 'Manual request') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # The repeat guard reads the branch's earlier runs and their jobs.
+    permissions:
+      actions: read
+      contents: read
     outputs:
       jobs: ${{ steps.choose.outputs.jobs }}
       count: ${{ steps.choose.outputs.count }}
@@ -298,6 +306,20 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      # Before any emulator job starts, a request of no named parts is refused on any branch but main when the branch's
+      # earlier request of the same inputs at this version passed or failed (fix 3 of the Dec 23 daily velocity review),
+      # and on a tmp/ branch while its newest such request failed at any version (fix 4 of the Dec 22 review;
+      # docs/testing.md, "A retry after a failed phone request"). The checks job and the release bundle's launch do not
+      # wait on it.
+      - id: repeat-guard
+        name: Refuse a repeat whole request
+        if: github.event_name == 'workflow_dispatch' && inputs.parts == '' && github.ref != 'refs/heads/main'
+        env:
+          CHECK: android
+          BRANCH: ${{ github.ref_name }}
+          SELECTION: ${{ toJSON(inputs) }}
+          RUNS_TOKEN: ${{ github.token }}
+        run: node scripts/phone-repeat-request.ts
       - id: choose
         env:
           BASE: ${{ inputs.base || 'origin/main' }}
@@ -310,8 +332,29 @@ jobs:
             node scripts/affected-android.ts --base "$BASE" --parts "$PARTS"
           fi
 
-  journeys:
+  # The emulator's SDK packages come from the Actions cache, which the daily fill (check-images.yml) keeps; this job
+  # fills it first only when this version's package list has no entry yet, so a branch that changes the packages
+  # installs them once here rather than in each journeys job.
+  sdk:
     needs: request
+    if: ${{ needs.request.outputs.count != '' && needs.request.outputs.count != '0' }}
+    name: ${{ format('{0} · Android emulator SDK packages', inputs.trigger || 'Manual request') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: ./.github/actions/android-sdk
+        with:
+          fill: true
+
+  journeys:
+    needs: [request, sdk]
     if: ${{ needs.request.outputs.count != '' && needs.request.outputs.count != '0' }}
     name: ${{ format('{0} · Android journeys (emulator; job {1}/{2})', inputs.trigger || 'Manual request', matrix.number, needs.request.outputs.count) }}
     runs-on: ubuntu-24.04
@@ -388,11 +431,11 @@ jobs:
         run: |
           [ -x /usr/sbin/sshd ] || { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends openssh-server; }
       # The emulator action installs its SDK packages with no second try, so a download that arrives corrupt would fail
-      # the job before the emulator boots. This installs the same packages first, trying each failed install again, and
-      # the action's own install then downloads nothing.
-      - name: Install the emulator's SDK packages
+      # the job before the emulator boots. The sdk job installed them, trying each failed install again, and saved them
+      # in the Actions cache, so the action's own install finds each one current and downloads nothing.
+      - name: Restore the emulator's SDK packages
         if: ${{ steps.remaining.outputs.classes != '' }}
-        run: node scripts/android-sdk-install.ts
+        uses: ./.github/actions/android-sdk
       # The base shape's emulator is the action's own default one. A tier's AVD is made here with its memory, screen and
       # refresh rate (scripts/android-devices.ts), and the action keeps an AVD that exists.
       - name: Make the emulator shape's AVD
@@ -440,5 +483,15 @@ jobs:
         with:
           name: ${{ format('android-journeys-job-{0}', matrix.number) }}
           path: android/app/build/journey-results/
+          retention-days: 3
+          if-no-files-found: ignore
+      # A class runs on through an adb drop, so a job that passed keeps each drop's record too (scripts/android-journeys.ts).
+      - name: Keep the adb link records
+        if: ${{ always() && (steps.emulator.outcome == 'success' || steps.emulator.outcome == 'failure') }}
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('android-adb-link-job-{0}', matrix.number) }}
+          path: android/app/build/adb-link-records/
           retention-days: 3
           if-no-files-found: ignore

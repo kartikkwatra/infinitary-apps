@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 
 /**
  * Join by its address (docs/android.md, "Joining by its address"): one field for the account and computer, such as
- * kun@studio, and an optional port, with the computers on this network under them; then, as the join needs them, the
+ * you@desktop, and an optional port, with the computers on this network under them; then, as the join needs them, the
  * computer's fingerprint asked once, and the password typed once or this phone's key to copy. The link the computer
  * answers is never shown: the phone joins with it, and the sheet closes.
  */
@@ -174,7 +174,7 @@ private fun Typing(
     val submit = { if (address.isNotBlank()) onSubmit(address, port) }
     Text(PhoneMessages.`phoneAddressTypingHelp`(), style = PhoneFonts.callout, color = palette.secondary)
     PhoneField(
-        address, { address = it }, "kun@studio", tag = "ssh-address", singleLine = true,
+        address, { address = it }, "you@desktop", tag = "ssh-address", singleLine = true,
         keyboard = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Go), onDone = submit,
     )
     PhoneField(
@@ -217,7 +217,7 @@ private fun Typing(
                     Icon(PhoneIcons.computer, contentDescription = null, tint = palette.accent.copy(alpha = alpha), modifier = Modifier.size(24.dp))
                     Spacer(Modifier.size(PhoneTheme.space3))
                     Column(Modifier.weight(1f)) {
-                        Text(computer.name, style = PhoneFonts.body, color = palette.text.copy(alpha = alpha))
+                        Text(computer.name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text.copy(alpha = alpha))
                         if (computer.swept) Text(PhoneMessages.`phoneAddressSweptLine`(), style = PhoneFonts.caption, color = palette.secondary.copy(alpha = alpha))
                         else Text(computer.host, style = PhoneFonts.mono, color = palette.secondary.copy(alpha = alpha))
                     }
@@ -242,7 +242,7 @@ private fun Typing(
         SshNearby.Sweep.NoNetwork ->
             Text(PhoneMessages.`phoneAddressNoNetwork`(), style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag("ssh-swept"))
     }
-    problem?.let { Text(it, style = PhoneFonts.callout, color = palette.warning, modifier = Modifier.testTag("ssh-problem")) }
+    problem?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("ssh-problem")) }
     Choices {
         PhoneButton(PhoneMessages.`phoneCommonContinue`(), primary = true, enabled = address.isNotBlank(), tag = "ssh-continue", onClick = submit)
     }
@@ -325,7 +325,7 @@ private fun Step(
 
 @Composable
 private fun Problem(join: AddressJoin) {
-    join.problem?.let { Text(it, style = PhoneFonts.callout, color = LocalPalette.current.warning, modifier = Modifier.testTag("ssh-problem")) }
+    join.problem?.let { Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = LocalPalette.current.warning, modifier = Modifier.testTag("ssh-problem")) }
 }
 
 @Composable

@@ -339,15 +339,15 @@ function isListType(type: string): boolean {
 
 describe("task command help gives back what each typed tool's schema gives", () => {
   /**
-   * Formal verification (bounded check): every flag of every one of the 25
+   * Formal verification (bounded check): every flag of every one of the 26
    * bridged tools, as a crewmate on commands is served them, at every depth,
    * in concise help and in `--full` help.
    * Rule: a verb's help gives back each of its schema's fields with its type,
    * whether it is required, each allowed value and each limit, required
    * flags first, and no field is left out (INF-11338).
    */
-  it("gives back every field, requirement, allowed value and limit of all 25 tools, concise and full", async () => {
-    expect(VERBS).toHaveLength(25);
+  it("gives back every field, requirement, allowed value and limit of all 27 tools, concise and full", async () => {
+    expect(VERBS).toHaveLength(27);
     let jsonFlags = 0;
     for (const { command, verb, spec } of VERBS) {
       for (const argv of [
@@ -576,11 +576,11 @@ describe("task command help gives back what each typed tool's schema gives", () 
 
   /**
    * Intent: INF-13056's approved plan, part concise-help: concise help is a
-   * fraction of the text a session on tools reads for the same 25 tools. The
+   * fraction of the text a session on tools reads for the same 27 tools. The
    * plan's 0.4 rested on an estimate of the first sentences' length; the
    * first sentences these descriptions have make 0.6 the bound that holds.
    */
-  it("keeps the 25 verbs' concise help within 0.6 times the bridged tools' text", async () => {
+  it("keeps the 27 verbs' concise help within 0.6 times the bridged tools' text", async () => {
     const toolText = crewmateToolsFor("tools")
       .filter((tool) => isBridgedAppTool(tool.name))
       .reduce(

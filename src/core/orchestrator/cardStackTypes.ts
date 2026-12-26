@@ -8,7 +8,9 @@ import type {
 } from "@shared/cards";
 import type { CrewResponse } from "@shared/crewResponses";
 import type { FmEvent } from "@shared/events";
+import type { KeptCardDraft } from "@shared/putOff";
 import type { StepRunner } from "../freeze/passSteps";
+import type { CardSliceRead } from "../storage/cardSearch";
 import type { CardStore } from "../storage/cardStore";
 import type { TaskService } from "../tasks/taskService";
 import type { AskEnding } from "./askEnding";
@@ -46,6 +48,8 @@ export type CardServiceHost = {
   step?: StepRunner;
   tasks: TaskService;
   cardStore: CardStore;
+  /** Reads the card search off this thread; absent, `cardStore` reads it here. */
+  cardSlices?: CardSliceRead | undefined;
   /** A card placed, revised or gone on a task: the ladder's captain gate follows. */
   syncCaptainGate(taskId: string, now: number): void;
   /** An answer task closes on its card's resolution (Task B); whether it did. */
@@ -83,6 +87,14 @@ export type CardServiceHost = {
    * from typed facts, never the card's words.
    */
   reworkHold?(card: Card): ReworkVerdict | undefined;
+  /**
+   * Whether a plan card the Critique press sent away still waits for its
+   * critique (`critiqueHolds` in `critiqueHold.ts`); `closeOut` says its
+   * planner's close-out asks, which ends the wait once the verdict is in.
+   */
+  critiqueHold?(card: Card, closeOut: boolean): boolean;
+  /** A plan card its Critique press sent away reached the stage: the send-away ends (`endCritiqueAway`). */
+  critiqueBack?(card: Card): void;
   /** Read the task's change now if the read after its crewmate's turn is still owed (INF-6241). */
   readAfterTurn?(taskId: string): void;
   /**
@@ -130,6 +142,14 @@ export type CardServiceHost = {
    * recommendation (`CardActions.recommendAgain`).
    */
   recommendAgain?: (card: Card) => void;
+  /**
+   * What the captain left on an open card's draft as its author puts it off,
+   * read before the resolve deletes it (`CardDrafts.kept`); absent, nothing
+   * is kept.
+   */
+  keptDraft?: (cardId: string) => KeptCardDraft | undefined;
+  /** A put-off card came back: what the captain left on it becomes its new opening's draft (`CardDrafts.giveBack`). */
+  giveBackDraft?: (cardId: string, lifecycle: string | undefined, draft: KeptCardDraft) => void;
   /** The app build every observation is stamped with (docs/card-evidence.md). */
   build?: string;
   /**

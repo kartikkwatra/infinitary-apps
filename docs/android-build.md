@@ -19,7 +19,7 @@ The same run draws each screen's pictures into `android/app/build/outputs/robora
 `PhoneScreensTest` covers joining and the workspace, `PhoneHomeCardScreensTest` covers the Home card stage, and `PhoneSettingsScreensTest` covers Settings and its computer and appearance pages.
 All three use `PhoneScreenFixture` for their Compose rule and stand-in session.
 `./gradlew :app:connectedDebugAndroidTest` runs the emulator journeys on a running emulator or a connected phone.
-`./gradlew :app:fetchJourneyInputs` builds and downloads every file those journeys read with no device, which the Android check's fill on `main` runs after a passing build so its Gradle cache holds them (`docs/testing.md`, "The Android check on request").
+`./gradlew :app:fetchJourneyInputs` builds and downloads every file those journeys read with no device, which the Android check's fill on `main` runs after a passing build, with `:app:bundleRelease`, so its Gradle cache holds what the journeys and the release launch check's build read (`docs/testing.md`, "The Android check on request").
 
 ## Tailscale
 
@@ -59,6 +59,30 @@ Every message reaches Android as a string resource, compiled and checked by Andr
 - A resource keeps English's kind in every language: a message English words by count is a `<plurals>` everywhere, so a language that words it one way, as Korean does, gives it one `other` form.
 - Each blank is `%N$s`, where `N` is the blank's place in English's sorted blanks, so a translation that reorders its words keeps its fills.
 - The count is a blank too: the app writes its digits with ICU, as the desktop's `Intl` does, where Java's `%d` would write Arabic in Arabic-Indic digits the desktop never shows.
+- In a right-to-left language each blank filled with words,
+  a name or a title,
+  is set apart in its own direction (`PhoneWords.apart`,
+  U+2068 to U+2069),
+  as the iPhone's `String(format:)` does,
+  so an Arabic line that opens with an English name still reads right to left;
+  a count,
+  words all in Arabic,
+  and what holds only a number or a time stay bare.
+  An Arabic message whose own first letter is not Arabic, such as one that opens with Infinitary's name, is led by a right-to-left mark (U+200F), so it reads right to left among written words too.
+  Words that leave the phone, such as a quoted note, carry no such marks.
+- Words that a person,
+  the first mate or the crew wrote,
+  and the names they gave things,
+  take their direction from their own first letter,
+  and from left to right when they hold none,
+  as all the iPhone's text does.
+  Their text names it with `ownDirectionFromLeading`, so every line still begins at the app's leading side, or with `ownDirection` where the words are centered.
+  The app's own wording takes neither,
+  and a line that joins it to written words keeps the app's direction and sets the written words apart,
+  with `PhoneWords.led` where a key or a name leads them,
+  as a Tasks row does its key and title.
+  A line that read left to right around the app's Arabic would lose its order where it wraps, on Android before 16.
+  `WrittenWordsOwnDirectionTest` reads them as drawn on Home, a card's face and back, the conversation, Tasks, a task's record and Activity, in English and Arabic.
 - Each message is a function on `PhoneMessages`, such as `` PhoneMessages.`fileCancel`(`name` = name) ``, backquoted because some blanks are Kotlin keywords.
   A word is a getter, never a stored value, because Android changes the app's language without a new process.
 - The debug build turns on Android's pseudo-locales (`isPseudoLocalesEnabled`), `en-XA` and `ar-XB`, which the resource compiler writes from the English `strings.xml` at build time: under `en-XA` every catalog word reads bracketed and accented, so the `languages` journey finds a word that skipped the catalog by its missing brackets, as the iPhone's does under Apple's pseudo-languages.

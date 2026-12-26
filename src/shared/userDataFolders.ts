@@ -47,6 +47,13 @@ const NAMED_IN_ORDER: readonly Spelling[] = ["fm", "inf"];
  */
 export const BUILD_FLAVOR_KEY = "infinitaryBuildFlavor";
 /**
+ * The package.json key a build of someone's own copy is stamped with: which
+ * build of that release it is (`own-main-build/build-patched.sh`). It stays
+ * out of the version, which updates, release notes and paired computers
+ * compare and which holds three numbers.
+ */
+export const PATCHED_BUILD_KEY = "infinitaryPatchedBuild";
+/**
  * The same stamp as Firstmate 3000 named it before the Infinitary rename,
  * still read, so a development package never opens the release folder
  * whichever name stamped it.

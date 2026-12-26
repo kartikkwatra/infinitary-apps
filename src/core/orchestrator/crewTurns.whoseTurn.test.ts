@@ -1251,6 +1251,7 @@ describe("a turn cut by a close still reaches the usage ledger", () => {
       taskId,
       model: { provider: "fm-mock", id: "mock-1" },
       usage,
+      sessionId: crewmate.sessionId,
     });
     // Only the usage: the closed task's feed and record are not the cut
     // turn's to change.

@@ -1,7 +1,7 @@
 import type { ChangeRequestKind } from "@shared/forgeKinds";
 import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import type { MergeReview } from "@shared/mergeReview";
+import { type MergeReview, skippedRuleWords } from "@shared/mergeReview";
 import type { FeedbackAskFacts, ForgeWriteAsk, IntegrationAsk, WriteAsk } from "@shared/writeAsk";
 import { gitlabReleaseFileCalls } from "../forge";
 import { escapeCardText } from "./cardText";
@@ -75,7 +75,7 @@ export function skipRulesStrip(review: MergeReview, place: string): string {
   const rows = [
     ...skips.rules.map(
       (rule) =>
-        `<li data-inf-skip="rule">${escapeCardText(rule.rule)} <span class="inf-muted">· ${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
+        `<li data-inf-skip="rule">${escapeCardText(skippedRuleWords(rule))} <span class="inf-muted">· ${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
     ),
     ...skips.failedChecks.map(
       (name) =>
@@ -92,7 +92,7 @@ export function skipRulesStrip(review: MergeReview, place: string): string {
   return [
     '<div class="inf-call" data-inf-call="merge">',
     `<div class="inf-call-k">${escapeCardText(m.cardSkipStripHeading({ place }))}</div>`,
-    `<div class="inf-call-line" data-inf-call-line>#${review.number} at ${escapeCardText(review.headSha.slice(0, 7))} · squash · skipping</div>`,
+    `<div class="inf-call-line" data-inf-call-line>${escapeCardText(m.cardSkipStripCallLine({ change: `#${review.number}`, version: review.headSha.slice(0, 7) }))}</div>`,
     rows.length ? `<ul>${rows.join("")}</ul>` : "",
     `<p class="inf-muted">${escapeCardText(notes.join(" "))}</p>`,
     "</div>",

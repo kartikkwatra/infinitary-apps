@@ -28,6 +28,30 @@ enum phoneTestSession {
     }
 }
 
+// Unlike a tap, a test-home read is safe to repeat. Return its last value for the journey's failure message.
+@MainActor func readPhoneUntil<Value>(_ timeout: TimeInterval, interval: TimeInterval = 0.25,
+                                      read: @MainActor () async throws -> Value,
+                                      until: (Value) -> Bool) async throws -> Value {
+    var deadline = PhoneWaitDeadline(timeout)
+    var value = try await read()
+    while !until(value), !deadline.expired() {
+        try await Task.sleep(for: .seconds(interval))
+        value = try await read()
+    }
+    return value
+}
+
+// A negative assertion must observe the entire interval, including a last reading past the real hold's end.
+@MainActor func staysTrue(_ seconds: TimeInterval, _ why: String, holds: @MainActor () async throws -> Bool) async throws {
+    let end = ContinuousClock.now.advanced(by: .seconds(seconds))
+    while true {
+        let last = ContinuousClock.now >= end
+        guard try await holds() else { XCTFail(why); return }
+        if last { return }
+        try await Task.sleep(for: .seconds(PhoneWaitDeadline.tick))
+    }
+}
+
 @MainActor extension XCUIElement {
     func waitForPresence(timeout: TimeInterval) -> Bool {
         waitForPhonePredicate(NSPredicate { _, _ in self.exists }, object: self, timeout: timeout) == .completed
@@ -103,8 +127,9 @@ struct PhoneSteadyTarget {
 /// from the first read, while the screen inside it changed for half a second, and the tap that fell in that half second
 /// never focused the field. So the target holds still once its frame and the screen's pixels inside it read the same
 /// twice in a row, or its frame holds still while the screen's picture alternates (`PhoneSteadyTarget`, INF-4886).
-@MainActor func waitForSteadyTarget(_ element: XCUIElement, timeout: TimeInterval = 10) {
-    _ = waitForTarget(element, timeout: timeout) { _ in true }
+/// Returns the reading it settled on, or its last reading when it failed.
+@discardableResult @MainActor func waitForSteadyTarget(_ element: XCUIElement, timeout: TimeInterval = 10) -> PhoneTargetReading? {
+    waitForTarget(element, timeout: timeout) { _ in true }
 }
 
 /// INF-1477 / INF-1541 piece 1: XCTest no longer waits out a view's entrance either, and a control that has just appeared
@@ -303,8 +328,12 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
     // known interruption before observing focus; send no tap beyond tapOnPhone's proven second one, and no priming text.
     // INF-1525: the guide rises with the keyboard, after the tap returns, so look for it only once
     // the keyboard or the guide is up; reading it at once missed it and typing found no focus.
+    // INF-17139: the guide takes the keys' place only as the keyboard finishes rising. In phone run 51471799742 the keys
+    // read first and the guide came up to 0.45 s later, so one look then missed it, and the panel card's keyboard check
+    // found no keys to measure from. Without the guide, the keys must hold still before the last look for it.
     let guide = app.staticTexts["Speed up your typing by sliding your finger across the letters to compose a word."]
-    XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in app.keyboards.firstMatch.exists || guide.exists },
+    var keys = PhoneSteadyTarget()
+    XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in guide.exists || keys.read(readPhoneTarget(app.keyboards.firstMatch)) != nil },
         object: input, timeout: 10), .completed, app.debugDescription)
     if guide.exists {
         tapOnPhone(app.buttons["Continue"])

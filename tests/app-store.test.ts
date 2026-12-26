@@ -88,8 +88,8 @@ describe("the App Store listing", () => {
   });
 
   // The languages whose listing links the English Get help and landing pages until the landing page carries them and
-  // the docs site has their pages (docs/i18n.md, "Adding a language", step 8).
-  const linksEnglishPages = ["pl"];
+  // the docs site has their pages (docs/i18n.md, "Adding a language", step 9).
+  const linksEnglishPages = ["pl", "cs"];
 
   it("names every page a listing links, each once", () => {
     const pages = listingPages(config);
@@ -393,6 +393,49 @@ describe("the App Store evidence", () => {
       status: "fail",
       detail: "The TestFlight run's first attempt did not upload 123.1",
     });
+  });
+
+  // The ask (a repo rule): a release of a commit whose phone checks already passed runs none of them again, so its
+  // build's phone check is the earlier run's on that commit.
+  it("reads the earlier run's phone check for a release that dealt no job, its rerun job's first log among them", async () => {
+    const earlier = { ...release, id: 46180000000, run_number: 22, conclusion: "failure" };
+    const dealtJob = (job: (typeof firstAttempt)[number]) => / of 7:/.test(job.name);
+    const reused = firstAttempt.filter((job) => !dealtJob(job));
+    // Job 2 of 7 failed once after its sample passed; its rerun ran only what was left, under a new id.
+    const newest = firstAttempt
+      .filter(dealtJob)
+      .map((job) => (job.id === 141097538516 ? { ...job, id: 141099999999 } : job));
+    const every = [
+      ...newest,
+      ...ended(firstAttempt.filter(dealtJob), "(job 2 of 7: iPad)", "failure"),
+    ];
+    const at =
+      (runs: (typeof release)[], passed = newest) =>
+      async (path: string) => {
+        if (path.includes(`/runs/${earlier.id}/jobs?filter=all`))
+          return { status: 200, body: { jobs: every } };
+        if (path.includes(`/runs/${earlier.id}/jobs`))
+          return { status: 200, body: { jobs: passed } };
+        return github({ jobs: reused, latest: reused, runs })(path);
+      };
+    const kept = readLog({ ...logs, 141099999999: "" });
+    expect(await phoneCheckLayer(at([release, earlier]), kept, repository, "123.1", 100)).toEqual({
+      id: "phone-check",
+      status: "pass",
+      detail:
+        "TestFlight run 46183227321 uploaded 123.1, Apple confirmed it on TestFlight, and the phone check of run 46180000000 on the same commit passed all 7 phone check jobs, iphone sample and ipad sample among them",
+    });
+    const none = {
+      status: "fail",
+      detail: "The TestFlight run's first attempt does not hold every dealt phone check job",
+    };
+    for (const read of [
+      at([release, { ...earlier, head_sha: "a66274774bf4a8879358161e818fc2db21f696fb" }]),
+      at([release, earlier], ended(newest, "(job 2 of 7: iPad)", "failure")),
+      at([release]),
+    ]) {
+      expect(await phoneCheckLayer(read, kept, repository, "123.1", 100)).toMatchObject(none);
+    }
   });
 
   // Testers having the build is the desktop phone order's reading (scripts/phone-order.ts, testFlightBuilds).

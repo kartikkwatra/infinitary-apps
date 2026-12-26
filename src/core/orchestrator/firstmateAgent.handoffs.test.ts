@@ -1,6 +1,7 @@
 import { ACTIONS } from "@shared/actions";
-import type { Card } from "@shared/cards";
+import { type Card, FIRSTMATE_CARD_META } from "@shared/cards";
 import { cardChannels } from "@shared/channels/cards";
+import type { DeviceView } from "@shared/devices";
 import { inLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedCardText, wordSaidMarks } from "@shared/i18n/said";
@@ -10,6 +11,8 @@ import { SECRETS_AREAS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmateHarness";
 import { asAView } from "../askedFromAView";
+import type { CoreDispatch } from "../dispatcher";
+import { SettingPressCards } from "./settingPressCards";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -200,11 +203,10 @@ describe("FirstmateAgent", () => {
     await tick();
   });
 
-  // docs/devices.md, "What a computer can do": the first mate's offer to turn a switch off opens
-  // that computer's row with its question, through the card click and the window's reading of it.
-  it("hands turning off a computer's switch to Settings -> Devices, carrying the switch through the click", async () => {
-    const { agent, session, specs, supervisor } = setup();
-    const devices = [
+  // The approved plan: "Make each a card the first mate puts up when the captain asks, whose press
+  // runs the change under the captain's own consent", through the first mate's tool and the click.
+  it("puts up the card that turns a computer's switch, and only the captain's press turns it", async () => {
+    const devices: DeviceView[] = [
       {
         id: "studio-1",
         kind: "mac",
@@ -213,30 +215,76 @@ describe("FirstmateAgent", () => {
         abilities: { control: { on: true }, work: { on: true } },
       },
     ];
-    const asked: string[] = [];
-    agent.bindAppDispatch(async (channel) => {
-      asked.push(channel);
-      return (channel === "inf:devices:list" ? devices : true) as never;
+    const asked: unknown[] = [];
+    const dispatch = (async (channel: string, args: unknown[], actor?: { kind: string }) => {
+      if (channel === "inf:devices:set-ability") asked.push([actor?.kind, ...args]);
+      return channel === "inf:devices:list" ? devices : { ok: true };
+    }) as unknown as CoreDispatch;
+    const { agent, session, specs, supervisor } = setup({
+      settingPress: (crew) => {
+        const press = new SettingPressCards({
+          facts: {
+            devices: () => devices,
+            homeName: () => "Mac mini",
+            abilitiesUnreadable: () => false,
+            keepsCopy: () => false,
+            scheduler: { isOn: () => true, canTurn: () => true, waiting: () => 0 },
+            keptJobs: () => [],
+          },
+          raise: (card, options) => crew.cards.hostCards.raiseHostCard(card, options),
+        });
+        press.bindDispatch(dispatch, () => true);
+        crew.hostOps.setSettingPress(press);
+        return press;
+      },
     });
+    agent.bindAppDispatch(dispatch);
     await agent.converse("stop Studio controlling my first mate");
     const appChange = specs[0]?.tools.find((entry) => entry.name === "app_change");
     if (!appChange) throw new Error("Missing app_change");
     const value = { deviceId: "studio-1", ability: "control", on: false };
-    expect(
-      (await appChange.run({ action: "device-ability", value, evidence: "the captain asked" }))
-        .text,
-    ).toMatch(/offered on/);
+    await appChange.run({ action: "device-ability", value, evidence: "the captain asked" });
     const offered = supervisor.cards
       .snapshot()
       .find((card) => card.title === "Stop Studio controlling your first mate?") as Card;
-    const open = offered.actions.find((action) => action.default);
-    const answer = supervisor.cardActions.act(offered.id, open?.id ?? "");
-    expect(answer).toEqual({ effect: { kind: "open", target: "devices", ability: value } });
-    expect(cardChannels["inf:cards:act"].response.parse(answer)).toEqual(answer);
-    expect(asked).not.toContain("inf:devices:set-ability");
+    const press = offered.actions.find((action) => action.default);
+    expect(asked).toEqual([]);
+    supervisor.cardActions.act(offered.id, press?.id ?? "");
+    await tick();
+    expect(asked).toEqual([["captain", "studio-1", "control", false]]);
     session.emitTurnEnd("Offered.");
     session.resolveNextPrompt();
     await tick();
+  });
+
+  // docs/devices.md, "What a computer can do": a card an earlier version saved opens that
+  // computer's row with its switch's question, so the click still carries the switch.
+  it("carries a computer's switch through the click on a card saved before its press turned it", () => {
+    const { supervisor } = setup();
+    const ability = { deviceId: "studio-1", ability: "control" as const, on: false };
+    supervisor.cards.hostCards.raiseHostCard({
+      id: "app-device-ability-studio-1",
+      title: "Stop Studio controlling your first mate?",
+      meta: FIRSTMATE_CARD_META,
+      body: "<p>Settings asks first.</p>",
+      actions: [
+        {
+          id: "open-settings",
+          label: "Open Studio",
+          default: true,
+          effect: { kind: "open", target: "devices", ability },
+        },
+        { id: "not-now", label: "Not now" },
+      ],
+    });
+    const answer = supervisor.cardActions.act("app-device-ability-studio-1", "open-settings");
+    expect(cardChannels["inf:cards:act"].response.parse(answer)).toEqual({
+      effect: {
+        kind: "open",
+        target: "devices",
+        ability: { deviceId: "studio-1", ability: "control", on: false },
+      },
+    });
   });
 
   it("hands adding a Mac by its address, and updating Firstmate on any computer, to Settings -> Devices", async () => {

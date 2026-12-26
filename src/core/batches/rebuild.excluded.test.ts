@@ -17,7 +17,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { createForgeResolver } from "../forge";
 import { batchPlaceAttempt } from "../orchestrator/batchPlaceAttempt";
 import { createChangeDelivery } from "../orchestrator/changeDelivery";
-import { candidateHead } from "../orchestrator/mergeAuthorization";
+import { candidateHead, REPAIR_WHILE_BATCH_RUNS } from "../orchestrator/mergeAuthorization";
 import { openInMemoryDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -683,8 +683,13 @@ describe("reconciling an already-directed exclusion", () => {
       }
       // A fresh click at the same head does not inherit the old click's retired-target restriction.
       seedDelivery(tasks, taskId, { mergeAuthorization: { ...kept, id: "fresh-click" } });
-      await service.checkTool.checkForCrew(taskId, { conflictRepair });
-      expect(candidateHead(saved())).toBe(late.head);
+      const fresh = await service.checkTool.checkForCrew(taskId, { conflictRepair });
+      // The batch whose checks run still carries the approved version, so there the repair waits
+      // for that batch (docs/forge.md, "A repair while its batch runs").
+      if (place === "batch") {
+        expect(fresh).toContain(REPAIR_WHILE_BATCH_RUNS(head, late.head));
+        expect(candidateHead(saved())).toBe(head);
+      } else expect(candidateHead(saved())).toBe(late.head);
     },
   );
 

@@ -1,3 +1,4 @@
+import { said } from "@shared/i18n/said";
 import { appTool } from "../axi/appToolWords";
 import type { StartProgramInput } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -83,7 +84,11 @@ export class CrewmatePrograms {
         tasks.graph.linkWaits(origin.id, [filed.id], "crewmate");
         // The automation run the task's work came from reaches its program too.
         const run = tasks.capture.automationRun(origin.id);
-        tasks.note(filed.id, `started while working on "${origin.title}" (${keyOf(origin)})`, {
+        const started = said("recordNoteCrewProgramStartedWhileWorking", {
+          title: origin.title,
+          key: keyOf(origin),
+        });
+        tasks.note(filed.id, started, {
           news: true,
           ...(run ? { data: { [RUN_NOTE_KEY]: run } } : {}),
           actor: "crewmate",

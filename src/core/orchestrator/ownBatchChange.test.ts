@@ -5,6 +5,7 @@ import { BATCH_STATUS_WORDS } from "@shared/batches";
 import type { ChangePresentation } from "@shared/changePresentation";
 import { softHoldWords } from "@shared/holds";
 import { servedNumber } from "@shared/i18n/format";
+import { englishOf } from "@shared/i18n/said";
 import type { HostedPresentationDestination } from "@shared/presentationDestination";
 import type { CheckedOut as CheckedOutReading } from "@shared/workCopies";
 import { describe, expect, it, type MockInstance, vi } from "vitest";
@@ -357,6 +358,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: BATCH_MERGE_WORDS.needsCard,
       plain: "it joins its batch from its merge card",
+      plainSaid: { m: "settleHoldBatchNeedsCard" },
     });
     expect(at.line()).toEqual([]);
     expect(at.open()).toBeUndefined();
@@ -739,6 +741,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Approved and in the batch being opened: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with that batch once its checks pass, as one commit of its own.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
     await at.pass();
@@ -767,6 +770,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Approved and in line: ${BATCH_WAITING_WORDS.toLowerCase()}. The change merges with this project's next batch, as one commit of its own.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
   });
@@ -858,6 +862,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet - ${BATCH_WAITING_WORDS}: the change is in batch #31, whose checks have not passed yet.`,
       plain: BATCH_WAITING_WORDS.toLowerCase(),
+      plainSaid: { m: "settleHoldBatchWaiting" },
       stop: "queue",
     });
     // Its own check reading carries its place in the batch, kept on the task for the merge card.
@@ -878,6 +883,13 @@ describe("the merge of a change that joins a batch", () => {
     expect(await at.service.merges.merge(TASK, guard)).toEqual({
       ok: true,
       text: "Merged with batch #31 on GitHub. https://github.com/acme/meter/pull/31",
+      textSaid: {
+        m: "recordClosedMergeLineAt",
+        a: {
+          line: { m: "mergedWithBatchOn", a: { change: "#31", place: "GitHub" } },
+          url: "https://github.com/acme/meter/pull/31",
+        },
+      },
       line: "Merged with batch #31 on GitHub",
       lineSaid: { m: "mergedWithBatchOn", a: { change: "#31", place: "GitHub" } },
       receipt: { head: HEAD, sha: commit },
@@ -1015,6 +1027,7 @@ describe("the merge of a change that joins a batch", () => {
     ).toEqual({
       ok: false,
       text: "Cannot merge yet: the captain's newer words wait for the crewmate's declaration.",
+      plainSaid: { m: "settleHoldGuidance" },
       stop: "guidance",
     });
     expect(
@@ -1056,6 +1069,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge: the change was left out of its batch because ${LEFT_OUT_WORDS.conflict}.`,
       plain: LEFT_OUT_WORDS.conflict,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "conflict",
     });
   });
@@ -1081,6 +1095,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet: the change was left out of its batch because ${reason}. Nothing can be done yet, since the branch work goes into does not hold that change; the merge goes on once that batch merges or that change leaves it.`,
       plain: reason,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "queue",
     });
   });
@@ -1117,8 +1132,9 @@ describe("the merge of a change that joins a batch", () => {
     });
     expect(await at.service.merges.merge(TASK, guard)).toEqual({
       ok: false,
-      text: `Cannot merge yet: the change was left out of its batch because ${reason}. Its crewmate was told to rebuild it on its batch's version ${on} (branch ${branch}) and declare that push with check_change conflictRepair, giving ${on} as newBase; the rebuilt version then goes in line right behind that batch's changes and first in the next batch.`,
+      text: `Cannot merge yet: the change was left out of its batch because ${reason}. Its crewmate was told to rebuild it on its batch's version ${on} (branch ${branch}) and declare that push with check_change conflictRepair, giving ${on} as newBase; the rebuilt version then goes in line behind that batch's changes and those already waiting, for the next batch.`,
       plain: reason,
+      plainSaid: { m: "settleHoldBatchLeftOut" },
       stop: "queue",
     });
   });
@@ -1135,6 +1151,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: "Cannot merge yet - the checks of its batch, #31, failed: unit-tests. Its crewmate reads them there and repairs the change in a new version.",
       plain: "the checks of its batch failed",
+      plainSaid: { m: "settleHoldBatchChecksFailed" },
       notGreen: true,
       stop: "checks",
     });
@@ -1183,6 +1200,7 @@ describe("the merge of a change that joins a batch", () => {
       ok: false,
       text: `Cannot merge yet - the change was sent back from its batch #31: ${reason} Its crewmate repairs it in a new version.`,
       plain: "it was sent back from its batch",
+      plainSaid: { m: "settleHoldBatchSentBack" },
       notGreen: true,
       stop: "checks",
     });
@@ -1756,7 +1774,7 @@ describe("a change whose crewmate renamed its task's branch", () => {
 
 describe("the words a batch gives a task", () => {
   it("tells a left-out change's task what to do next in words that name no tool of one host", () => {
-    expect(BATCH_WORDS.leftOut(LEFT_OUT_WORDS.moved)).toBe(
+    expect(englishOf(BATCH_WORDS.leftOut(LEFT_OUT_WORDS.moved))).toBe(
       "This change was left out of its batch because its pushed branch is no longer at the approved version, so the batch could not carry what was approved. Bring the branch up to date and show a new version; the other changes went on.",
     );
   });

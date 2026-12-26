@@ -27,6 +27,13 @@ export type StageHold = {
    * at every close-out, so a restart holds it the same way.
    */
   forChecks?: ReworkHold;
+  /**
+   * A plan card the captain's Critique press sent away, held until its
+   * critique is in (docs/delivery-rigor.md, "Critiquing a plan"). Derived
+   * again from the planner's record (`PlanCritiqueRun.awayAt`) at every
+   * close-out and recheck, so a restart derives it again (`critiqueHolds`).
+   */
+  forCritique?: true;
 };
 
 type Part = keyof StageHold;
@@ -73,6 +80,11 @@ export class CardStage {
   /** The merge cards held for their new version's checks. */
   forChecks(): string[] {
     return [...this.holds].filter(([, hold]) => hold.forChecks).map(([id]) => id);
+  }
+
+  /** The plan cards held for their critique. */
+  forCritique(): string[] {
+    return [...this.holds].filter(([, hold]) => hold.forCritique).map(([id]) => id);
   }
 
   /** The story notes held for their task's merge. */

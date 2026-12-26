@@ -197,11 +197,10 @@ struct PhoneBrowserStrip: View {
         // Home draws the strip from the first cards read, and a record's read is refused until contact is in reach and
         // cut off by a reconnect. The board can land before that reach, or come back unchanged, so it alone does not say
         // when to ask again.
-        .task(id: Reading(row: PhoneRecord.browserLineRead(session.board?.tasks.first { $0.id == attachment["taskId"].text }),
-                          inReach: session.contact == "in-reach")) { await read() }
+        .task(id: PhoneRecord.browserLineRead(session.board?.tasks.first { $0.id == attachment["taskId"].text })) {
+            await session.follow { await read() }
+        }
     }
-
-    private struct Reading: Equatable { let row: String; let inReach: Bool }
 
     private func read() async {
         guard attachment["kind"].text == "browser", let id = attachment["taskId"].text,

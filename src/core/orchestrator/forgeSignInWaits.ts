@@ -1,5 +1,6 @@
 import type { Card } from "@shared/cards";
 import { deviceForgeGateRef } from "@shared/deviceSetup";
+import { accountWaitTarget, hostOfSignInKey } from "@shared/forgeAccounts";
 import { forgeSignInCardId } from "@shared/forges";
 import { FORGE_SIGN_IN_WAITING_ACTION } from "./hostCards";
 
@@ -28,12 +29,17 @@ function standsFor(card: Card): Stands | undefined {
       };
     }
     const host = effect.signIn;
-    if (!host || card.id !== forgeSignInCardId(host)) continue;
-    return {
-      gate: `forge-sign-in:${host}`,
-      host,
-      waiting: action.id === FORGE_SIGN_IN_WAITING_ACTION,
-    };
+    if (!host) continue;
+    const waiting = action.id === FORGE_SIGN_IN_WAITING_ACTION;
+    if (card.id === forgeSignInCardId(host))
+      return { gate: `forge-sign-in:${host}`, host, waiting };
+    // A wait for one account by its number (`accountWaitTarget`): its card's id names that number,
+    // and its action the account's own sign-in, or the host's while that account is not held.
+    const forgeHost = hostOfSignInKey(host);
+    const account = forgeSignInCardId(`${forgeHost}#`);
+    if (!card.id.startsWith(account) || card.id.length === account.length) continue;
+    const target = accountWaitTarget(forgeHost, card.id.slice(account.length));
+    return { gate: `forge-sign-in:${target}`, host: forgeHost, waiting };
   }
   return undefined;
 }

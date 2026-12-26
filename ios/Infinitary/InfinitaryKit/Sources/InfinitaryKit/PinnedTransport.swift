@@ -144,7 +144,7 @@ public final class PinnedTransport: NSObject, URLSessionDelegate, URLSessionTask
                 return try await pair(link, at: address, name: name, again: true)
             }
             if refusal == "malformed" {
-                throw PhoneError.refused(PhoneMessages.phonePairUpdateMac())
+                throw PhoneError.refused(PhoneMessages.phonePairUpdateComputer())
             }
             if refusal == "expired" || refusal == "used" || refusal == "unknown" {
                 throw PhoneError.refused(PhoneMessages.phonePairLinkSpent())

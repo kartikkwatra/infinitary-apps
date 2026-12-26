@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "main-thread-file-waits",
+      "reason": "The repository checks blocking file calls and utility process stops. Only tests still used the removed synchronous transcript search."
+    }
+  ]
+}

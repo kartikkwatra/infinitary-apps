@@ -209,7 +209,7 @@ function definitionOf(
       );
     const modelOwn = objectOr(raw.infinitary);
     for (const key of Object.keys(modelOwn))
-      if (!["cacheRetention", "reasoningProfile", "compaction"].includes(key))
+      if (!["cacheRetention", "reasoningProfile", "compaction", "provider"].includes(key))
         warn("unused", `infinitary.${key}`, id);
     const context = positive(raw.contextWindow);
     const output = positive(raw.maxTokens);
@@ -221,6 +221,9 @@ function definitionOf(
     if (modelOwn.reasoningProfile !== undefined && typeof modelOwn.reasoningProfile !== "string")
       throw new Invalid();
     const reasoningProfile = (modelOwn.reasoningProfile as string | undefined)?.slice(0, 512);
+    if (modelOwn.provider !== undefined && typeof modelOwn.provider !== "string")
+      throw new Invalid();
+    const providerName = ((modelOwn.provider as string | undefined) ?? "").trim();
     const { maxTokensField, ...compat } = { ...providerCompat, ...objectOr(raw.compat) };
     const requestFields = requestFieldsOf(protocol, maxTokensField, raw, (key) =>
       warn("unused", key, id),
@@ -252,6 +255,7 @@ function definitionOf(
       input,
       ...(label ? { name: cutText(label, 128) } : {}),
       ...(cost ? { cost } : {}),
+      ...(providerName ? { providerName: cutText(providerName, 64) } : {}),
       ...(cacheRetention ? { cacheRetention } : {}),
       ...(reasoningProfile ? { reasoningProfile } : {}),
       ...(statedReasoning ? { statedReasoning } : {}),

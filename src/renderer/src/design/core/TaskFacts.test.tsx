@@ -1,9 +1,10 @@
+import { inLanguage, setCurrentLanguage } from "@shared/i18n/current";
 import { modelNames } from "@shared/modelDisplayName";
 import { TASK_FACTS, taskFactsOf } from "@shared/taskFacts";
 import type { TaskDetail } from "@shared/tasks";
 import { ElementType, parseDocument } from "htmlparser2";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { RecordPaneChrome } from "../../cards/RecordPaneChrome";
 import { CrewSummary } from "../../character/crew/CrewSummary";
 import { TaskFactRows, TaskFactStrip } from "./TaskFacts";
@@ -111,6 +112,46 @@ const task = {
 const modelName = modelNames([
   { provider: "openrouter", id: "google/gemini-3-pro-image", label: "Google: Nano Banana Pro" },
 ]);
+
+// INF-17283: "In every language, the desktop task record's Delivered row and
+// Pull requests row show their labels and their fixed words in that language."
+it("words the Pull requests row's label and each line in the window's language", () => {
+  const url = "https://github.com/demo/repo/pull";
+  const several = {
+    ...task,
+    delivery: {
+      ...task.delivery,
+      pullRequests: [
+        { number: 51, url: `${url}/51`, ci: "green", merged: true },
+        { number: 52, url: `${url}/52`, ci: "green" },
+        { number: 53, url: `${url}/53`, ci: "red" },
+        { number: 54, url: `${url}/54` },
+        { number: 55, url: `${url}/55`, ci: "merged" },
+        { number: 57, url: `${url}/57`, ci: "pending", closes: true },
+      ],
+    },
+  } as TaskDetail;
+  const html = inLanguage("de", () =>
+    renderToStaticMarkup(
+      <TaskFactRows facts={taskFactsOf(several, modelName)} omitStrip pullRequests />,
+    ),
+  );
+  const labels: string[] = [];
+  const lines: string[][] = [];
+  walk(parseDocument(html) as unknown as Node, (node) => {
+    if (node.attribs?.["data-task-fact-label"] !== undefined) labels.push(textOf(node));
+    if (node.attribs?.["data-task-pull-request"]) lines.push((node.children ?? []).map(textOf));
+  });
+  expect(labels).toContain("Pull Requests");
+  expect(lines).toEqual([
+    ["#51", "zusammengeführt"],
+    ["#52", "Überprüfungen erfolgreich"],
+    ["#53", "Überprüfungen fehlgeschlagen"],
+    ["#54", "Überprüfungen noch nicht gelesen"],
+    ["#55", "Überprüfungen: außerhalb der App zusammengeführt"],
+    ["#57", "Überprüfungen laufen", "Zusammenführen schließt die Aufgabe"],
+  ]);
+});
 
 describe("one task's facts on the crew summary and the task record", () => {
   it("are the same values, the record adding the details the summary leaves out, its fact strip after its rows", () => {
@@ -277,6 +318,38 @@ describe("one task's facts on the crew summary and the task record", () => {
       expect(textOf(planAge as Node)).toBe("5m");
       expect(Object.fromEntries(factsOf(html)).now).toBe("Opened pull request #57.");
     }
+  });
+
+  // The ask: the desktop's short ages, and the lines built on them, read in the window's language.
+  describe("in German", () => {
+    afterEach(() => setCurrentLanguage("en"));
+    const agesOf = (html: string) => {
+      const ages: string[] = [];
+      walk(parseDocument(html) as unknown as Node, (node) => {
+        if (node.attribs?.["data-task-fact-age"] !== undefined) ages.push(textOf(node));
+      });
+      return ages;
+    };
+
+    it("says how old Now and Progress are, and how long ago the checks finished", () => {
+      const finished = (ago: number) =>
+        taskFactsOf(
+          {
+            ...task,
+            delivery: { ...task.delivery, ci: "green", ciFinishedAt: now - ago },
+          } as unknown as TaskDetail,
+          modelName,
+        );
+      setCurrentLanguage("de");
+      const summary = <TaskFactRows facts={finished(0)} planView="dots" strip="summary" />;
+      expect(agesOf(renderToStaticMarkup(summary))).toEqual(["2 Min.", "5 Min."]);
+      expect(agesOf(renderToStaticMarkup(<TaskFactStrip facts={finished(6 * 60_000)} />))).toEqual([
+        "vor 6 Min.",
+      ]);
+      expect(agesOf(renderToStaticMarkup(<TaskFactStrip facts={finished(20_000)} />))).toEqual([
+        "gerade eben",
+      ]);
+    });
   });
 
   it("cuts a long plan on the summary's line and lists it whole on the record (INF-484 move 5)", () => {

@@ -99,7 +99,7 @@ export const LISTING_LIMITS = { "title.txt": 30, "short-description.txt": 80, "f
 
 /** Play folder, Android locale and catalog tag (packaging/play-store/README.md). */
 export const LISTING_LANGUAGES = [
-  ["en-US", "en-US", "en"], ["ar", "ar", "ar"], ["de-DE", "de-DE", "de"],
+  ["en-US", "en-US", "en"], ["ar", "ar", "ar"], ["cs-CZ", "cs-CZ", "cs"], ["de-DE", "de-DE", "de"],
   ["es-ES", "es-ES", "es"], ["fr-FR", "fr-FR", "fr"], ["ja-JP", "ja-JP", "ja"],
   ["ko-KR", "ko-KR", "ko"], ["pl-PL", "pl-PL", "pl"], ["pt-BR", "pt-BR", "pt-BR"],
   ["ru-RU", "ru-RU", "ru"], ["vi", "vi", "vi"], ["zh-CN", "zh-Hans-CN", "zh-Hans"],

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import type { AccountRecord } from "../../src/core/pi/accountRecord.ts";
 import type { AccountModel, Options } from "./runner.ts";
 import { COMPARE_LIMITS, COMPARE_MODEL } from "./claudeCodeCompareScore.ts";
 import { type GateRequest, type InputGate, startInputGate } from "./inputGate.ts";
@@ -18,6 +19,20 @@ export function checkCompareRoles(roles: Record<string, AccountModel>) {
   if (!builder || !firstmate || builder.accountId !== firstmate.accountId ||
     Object.values(roles).some((role) => role.backend !== "claude" || role.model !== COMPARE_MODEL))
     throw new Error("The comparison needs one Claude account and Opus 5.5 in both roles");
+}
+
+/** What says an account's registry row is still the same enabled sign-in. */
+const SIGN_IN = ["id", "providerId", "kind", "enabled", "createdAt", "login"] as const satisfies readonly (keyof AccountRecord)[];
+
+/**
+ * The named account's sign-in as the app's account registry states it. The running app keeps every
+ * account's spent allowances, holds and selection marks in the same file and writes them all day, so
+ * a paired run that lasts hours reads only this from it.
+ */
+export function comparedSignIn(registry: string, accountId: string): string {
+  const { accounts } = JSON.parse(registry) as { accounts: AccountRecord[] };
+  const row = accounts.find(({ id }) => id === accountId);
+  return JSON.stringify(row ? SIGN_IN.map((field) => row[field]) : null);
 }
 
 /** The filing and building seats spend the same Infinitary trial budget. */

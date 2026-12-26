@@ -1,6 +1,8 @@
 import { isHostAssessment } from "@shared/planCritique";
 import type { CrewMachines } from "../placed/crewMachines";
+import { openedByTask, otherChangeNumbers, otherChangeRepoId } from "../storage/changeProjection";
 import type { TaskRecord } from "../storage/taskRecords";
+import type { TaskService } from "../tasks/taskService";
 import type { UnmergedWork } from "../workspace/unmergedWork";
 import { unpushedCommits } from "./checkedOutHead";
 
@@ -30,6 +32,8 @@ export function startedVersion(record: TaskRecord): string | undefined {
   return record.shape?.built_on?.head;
 }
 
+type PullRead = { tasks: Pick<TaskService, "changeFor" | "changesFor">; batch: number | undefined };
+
 /**
  * What a task's working copy holds of its own (#1112, INF-15700). A copy
  * that starts on another task's version (`startedVersion`) holds each of
@@ -44,7 +48,7 @@ export function startedVersion(record: TaskRecord): string | undefined {
 export async function ownWork(
   record: TaskRecord,
   work: UnmergedWork,
-  machines: Pick<CrewMachines, "unpushed"> | undefined,
+  machines?: Pick<CrewMachines, "unpushed">,
 ): Promise<UnmergedWork> {
   const started = startedVersion(record);
   // While its checks follow a change it selected, `headSha` is that change's
@@ -56,4 +60,38 @@ export async function ownWork(
   // the reading as read leaves those out, so the smaller count stands.
   const own = Math.min(work.unlandedCommits, past?.commits.length ?? 0);
   return { dirty: work.dirty, unlandedCommits: own };
+}
+
+/**
+ * The task's own pull requests: each one it opened that has not merged -
+ * its own branch's, which its record names while it is the current change
+ * and its own change keeps after, and one its `open_change` opened on
+ * another branch (`openedByTask`) or in another project the app manages,
+ * where nothing else opens one (INF-2510). A pull request it only reviewed
+ * or checked is someone else's, even while it is the current change. The
+ * open batch's pull request in its project is the batch's, whichever task
+ * read it: a close sends nothing to it, and only the batch's recorded
+ * repair waits on its hold (`unansweredBatch`).
+ */
+export function ownPullNumbers(record: TaskRecord, { tasks, batch }: PullRead): Set<number> {
+  const numbers = new Set<number>();
+  const others = new Set(otherChangeNumbers(record));
+  const opened = (number: number, repoId: string | null): boolean =>
+    repoId !== record.repoId || openedByTask(record, number, repoId);
+  const current = record.delivery?.prNumber;
+  if (
+    current !== undefined &&
+    (!others.has(current) || opened(current, otherChangeRepoId(record, current) ?? record.repoId))
+  )
+    numbers.add(current);
+  const own = tasks.changeFor(record.id);
+  for (const change of tasks.changesFor(record.id)) {
+    const number = change.handle?.number;
+    if (number === undefined || change.receipt?.outcome === "merged") continue;
+    if ((change.id === own?.id && !others.has(number)) || opened(number, change.repoId))
+      numbers.add(number);
+  }
+
+  if (batch !== undefined && otherChangeRepoId(record, batch) === undefined) numbers.delete(batch);
+  return numbers;
 }

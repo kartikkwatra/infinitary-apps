@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-stuck-stop-sweep-waits",
+      "reason": "Internal: a test of a move off a computer stuck stopping now lets each of its sweeps start only after the moves the last one started have ended, as the time between the app's sweeps does, so a sweep that came while a failed pack was still cleaning up no longer leaves the test waiting for a notice no later sweep would say; nothing in the app changes."
+    }
+  ]
+}

@@ -732,8 +732,8 @@
       "facts": {
         "key": "INF-1887",
         "status": {
-          "mark": "waiting",
-          "word": "Waiting on you",
+          "mark": "queued",
+          "word": "Queued",
           "reason": "Waiting for prerequisites"
         },
         "title": "Show the crewmate's checks on the phone",
@@ -744,7 +744,7 @@
         "delivery": null,
         "browser": null,
         "priority": "Urgent",
-        "label": "Waiting on you · Waiting for prerequisites"
+        "label": "Queued · Waiting for prerequisites"
       }
     },
     {
@@ -874,8 +874,8 @@
       "facts": {
         "key": "INF-1887",
         "status": {
-          "mark": "waiting",
-          "word": "Waiting on you",
+          "mark": "queued",
+          "word": "Queued",
           "reason": "Its card comes up once a tag matching ^v[0-9]+\\.[0-9]+\\.[0-9]+$ holds its work"
         },
         "title": "Show the crewmate's checks on the phone",
@@ -886,7 +886,7 @@
         "delivery": null,
         "browser": null,
         "priority": "Urgent",
-        "label": "Waiting on you · Its card comes up once a tag matching ^v[0-9]+\\.[0-9]+\\.[0-9]+$ holds its work"
+        "label": "Queued · Its card comes up once a tag matching ^v[0-9]+\\.[0-9]+\\.[0-9]+$ holds its work"
       }
     },
     {
@@ -946,8 +946,8 @@
       "facts": {
         "key": "INF-1887",
         "status": {
-          "mark": "waiting",
-          "word": "Waiting on you",
+          "mark": "queued",
+          "word": "Queued",
           "reason": "Its card comes up once a tag holds its work"
         },
         "title": "Show the crewmate's checks on the phone",
@@ -958,7 +958,7 @@
         "delivery": null,
         "browser": null,
         "priority": "Urgent",
-        "label": "Waiting on you · Its card comes up once a tag holds its work"
+        "label": "Queued · Its card comes up once a tag holds its work"
       }
     },
     {
@@ -1022,8 +1022,8 @@
       "facts": {
         "key": "INF-1887",
         "status": {
-          "mark": "waiting",
-          "word": "Waiting on you",
+          "mark": "queued",
+          "word": "Queued",
           "reason": "Its card comes up once this work is done: INF-1880, INF-1881"
         },
         "title": "Show the crewmate's checks on the phone",
@@ -1034,7 +1034,7 @@
         "delivery": null,
         "browser": null,
         "priority": "Urgent",
-        "label": "Waiting on you · Its card comes up once this work is done: INF-1880, INF-1881"
+        "label": "Queued · Its card comes up once this work is done: INF-1880, INF-1881"
       }
     },
     {
@@ -1095,8 +1095,8 @@
       "facts": {
         "key": "INF-1887",
         "status": {
-          "mark": "waiting",
-          "word": "Waiting on you",
+          "mark": "queued",
+          "word": "Queued",
           "reason": "Its card comes up after a workflow run succeeds"
         },
         "title": "Show the crewmate's checks on the phone",
@@ -1107,7 +1107,7 @@
         "delivery": null,
         "browser": null,
         "priority": "Urgent",
-        "label": "Waiting on you · Its card comes up after a workflow run succeeds"
+        "label": "Queued · Its card comes up after a workflow run succeeds"
       }
     },
     {

@@ -1023,6 +1023,25 @@ export class ChangePresentations {
   }
 
   /**
+   * Takes back a branch confirmation its batch did not take, such as one whose write at the
+   * project's batches was dropped unrun (`BatchTurnDropped`): the completion goes back to
+   * `before`, so the merge card reads the story as not confirmed and opening it again
+   * confirms it and sends it to the batch again.
+   */
+  async unconfirmBranch(
+    taskId: string,
+    branch: string,
+    before: ChangePresentationRecord["completion"],
+  ): Promise<void> {
+    await this.serial(taskId, () =>
+      this.save(taskId, branch, (kept) => {
+        const { completion: _confirmed, ...rest } = this.required(kept);
+        return before ? { ...rest, completion: before } : rest;
+      }),
+    );
+  }
+
+  /**
    * A batch of one carries its change's story whole as its description, the
    * words around it included, so a story the host's description limit cannot
    * hold is refused at confirmation, as a pull request of the change's own is

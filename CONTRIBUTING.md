@@ -22,6 +22,11 @@ The maintainers' crew reviews an outside pull request only when it answers an is
 The project's checks run on an outside pull request only after the crew has read the change and a maintainer has approved its runs, for each new version, and every one of them runs on GitHub's machines; how an outside pull request is checked and merged is in `docs/public-ci.md`, "Outside contributors".
 A pull request adds a release note under `release-notes/changes/` when people using the app will notice the change, or an exclusion with a reason when they will not; a note for a feature, improvement or removal also names the docs site pages the pull request updated in `docsSite`, or says why none needs to in `noDocsSite`. The release-note check fails until it has them (`docs/release-notes.md`).
 
+## Sharing a panel or runbook
+
+Listing a panel or runbook for others is a pull request into the `registry` branch, not `main`: [that branch's page](https://github.com/infinitary-labs/infinitary-apps/tree/registry) says how.
+Of the rules on this page only the Contributor License Agreement above applies to it: it needs no issue first, no release note and no Careful review.
+
 ## Infinitary's Careful review
 
 Raise an outside pull request with Infinitary at the Careful rigor level: an independent review, and live validation that the review accepted, of the pull request's newest version.
@@ -34,7 +39,7 @@ A record written by another tool does not count (`docs/public-ci.md`, "The Caref
 
 Open an issue from one of its forms: a problem, an idea or a question.
 Inside the app, `/feedback` in the message box writes a problem or an idea for you, with the app's diagnostics and no personal details.
-An issue opened from a form or with `/feedback`, and a new pull request from your own copy of the project, is labeled `needs triage` until the maintainers' crew answers, usually within two working days. Each answer opens with a line saying an AI agent working for the project's maintainer wrote it; a plain answer goes out under the maintainer's standing direction, and anything unusual waits for the maintainer.
+An issue opened from a form or with `/feedback`, and a new pull request from your own copy of the project, is labeled `needs triage` until the maintainers' crew answers, usually within two working days. Each answer opens with a line saying an AI agent working for the project's maintainer wrote it; a plain answer goes out under the maintainer's standing direction or, for an issue's first answer while GitHub posts those (`docs/outside-intake.md`, "On GitHub"), once the project's scripted checks pass it, and anything unusual waits for the maintainer.
 
 The answer says what happens next, with a label:
 
@@ -42,12 +47,13 @@ The answer says what happens next, with a label:
 - `released`: the release named in the answer holds the work, and the answer thanks you and closes the issue if it is still open.
 - `pr-welcome`: the maintainers will not plan the issue themselves, but a pull request for it is welcome; the issue stays open.
 - `waiting on author`: the answer asks you for something, such as more detail, the steps for a problem that did not happen when the maintainers' crew tried it, or a change. Your reply, or a new version of your pull request, puts it back in line.
+- `needs reproduce` or `needs maintainer`: the maintainers' crew takes the issue from here, to make the problem happen or to answer what the first reading could not; the next answer takes the label off.
 - `duplicate`, declined or answered: the issue or pull request is closed, and the answer says why.
 
 A pull request also waits on you while its "Contributor License Agreement" or "PR raised with Infinitary's Careful review" check fails; each check's comment says what it needs.
-Once a maintainer approves its runs, a check that fails on your version labels it `waiting on author` with one automatic comment linking each failed check's log; the comment says when `main` is failing too, so a failure may not be yours. A new push, or a rerun that passes, puts it back in line.
+Once a maintainer approves its runs, a check that fails on your version labels it `waiting on author` with one automatic comment linking each failed check's log; the comment says when `main` is failing too, so a failure may not be yours. A new push, a rerun that passes, or an update the maintainers' crew pushes to your branch whose checks all pass, puts it back in line.
 When every check that failed also fails on `main`, the comment says so and nothing waits on you: a maintainer can run them again once `main` passes.
-Leave "Allow edits by maintainers" on: the crew reviews a pull request only when it is on, and once your pull request is accepted, the maintainers' crew may bring it up to date with `main` on your own branch, so it still merges as yours. The crew does this only when the update leaves your change's behavior as it was, says what it changed in a comment first, and the "PR raised with Infinitary's Careful review" check reads that comment, so you need not raise the update again. Anything more comes back to you as a request.
+Leave "Allow edits by maintainers" on: the crew reviews a pull request only when it is on, and once your pull request is accepted, the maintainers' crew may bring it up to date with `main` on your own branch, so it still merges as yours. The crew does this only when the update leaves your change's behavior as it was, says what it changed in a comment first, and the "PR raised with Infinitary's Careful review" check reads that comment, so you need not raise the update again, and its checks run without a new approval when the maintainers already allowed your version's checks and the update changes no check file beyond what `main` holds. Anything more comes back to you as a request.
 Once a maintainer approves your pull request, it may wait for the project's next batch of changes: you see the approving review at once, the batch's own pull request links yours, and yours reads merged once that batch merges, with your commits on `main` unchanged under a merge commit. A push after the approval leaves the approved commits in the batch and the newer ones in your pull request for a new review.
 Something that waits on you gets one reminder after 14 days, and closes 14 days after that reminder; you are welcome to pick it up again in a new one that links the old.
 Each account without write access to the project may have at most 3 pull requests open at a time, drafts not counted, so please finish or close one before opening a fourth.

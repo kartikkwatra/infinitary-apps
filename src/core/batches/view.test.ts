@@ -1,4 +1,11 @@
-import { type BatchRecord, type BatchTrial, FINISHED_BATCH_KEPT_MS } from "@shared/batches";
+import {
+  type BatchHoldOpen,
+  type BatchRecord,
+  type BatchTrial,
+  batchHoldFactsOf,
+  batchHoldState,
+  FINISHED_BATCH_KEPT_MS,
+} from "@shared/batches";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import type { RepoView } from "@shared/repos";
 import { describe, expect, it } from "vitest";
@@ -515,6 +522,53 @@ describe("batches.list", () => {
     // No hold, no repair.
     const { hold: _hold, ...checking } = open;
     expect(one({ ...RECORD, open: { ...checking, repair: "t-repair" } })?.repair).toBeNull();
+  });
+
+  // Intent: outside request #1514, as INF-13559 reproduced it: while a held member's approval
+  // ended, no combine can carry the declared fix, so `batches.list` must not say it joins next,
+  // or the stuck rule and Settings read the batch as being fixed while nothing moves it.
+  it("says no fix joins a held batch while a member's approval-ended refusal stands", () => {
+    const open = RECORD.open as NonNullable<BatchRecord["open"]>;
+    const fixInLine = {
+      taskId: "t-repair",
+      branch: "inf/repair",
+      head: "7777777777777777777777777777777777777777",
+      title: "test(chart): wait for the legend to draw",
+      body: "",
+      at: NOW - 60_000,
+    };
+    const refused: BatchRecord = {
+      ...RECORD,
+      repairSet: {
+        held: [HEAD],
+        members: [
+          {
+            taskId: "t-parser",
+            head: "4444444444444444444444444444444444444444",
+            refusal: {
+              head: "4444444444444444444444444444444444444444",
+              reason: "its approval ended while the batch was held",
+              at: NOW - 30_000,
+              cause: "approval",
+            },
+          },
+        ],
+        sentBack: [],
+        fixes: [{ taskId: "t-repair" }],
+      },
+      line: [fixInLine],
+      open: { ...open, repair: "t-repair" },
+    };
+    const view = batchesView(sources([{ ...METER, batch: refused }])).repos[0]?.open;
+    expect(view?.fixJoins).toBe(false);
+    // The same rule the Batches panel and Settings read then calls the idle repair stalled.
+    expect(
+      batchHoldState(
+        batchHoldFactsOf(view as BatchHoldOpen, { reason: "checks", checks: ["lint"] }, [
+          { id: "t-repair", status: "active", activity: "idle", waitingCardId: null },
+        ]),
+      ),
+    ).toBe("stalled");
   });
 
   // The plan's words for the early run (docs/forge.md, "A held batch"): the panel says the fix is checked before approval.

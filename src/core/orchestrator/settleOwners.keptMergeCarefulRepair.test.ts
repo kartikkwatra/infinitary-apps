@@ -11,6 +11,7 @@
  * (tests/helpers/crewHarnessGit.ts) is a real project folder.
  */
 
+import { EMPTY_BATCH_RECORD } from "@shared/batches";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import {
@@ -43,7 +44,11 @@ fakeCrewTimersEachTest();
 const ATTESTATION = "current-version Careful attestation requires review and accepted proof";
 
 /** The captain's kept approval of a reviewed, proven Careful version, then its repair declared. */
-async function declared(story: "names the record" | "asked for the record") {
+async function declared(
+  story: "names the record" | "asked for the record",
+  /** Where the repair sits: the default branch's newest commit, or a version of a batch that has ended. */
+  sits: "the default branch" | "an ended batch" = "the default branch",
+) {
   const h = await kept();
   editPolicies(h, { rigor: "reviewed" });
   seedDelivery(h.tasks, h.taskId, {
@@ -67,8 +72,13 @@ async function declared(story: "names the record" | "asked for the record") {
   Object.assign(h.forge, {
     checksReadRecord: async () => true,
     changeFor: async () => ({ ...(change as ForgeChange), headSha: REPAIRED, base: "main" }),
-    branchHead: async () => NEW_BASE,
+    branchHead: async () => (sits === "the default branch" ? NEW_BASE : "mainmovedon004"),
   });
+  if (sits === "an ended batch")
+    h.repos.recordBatch(record.repoId as string, {
+      ...EMPTY_BATCH_RECORD,
+      endedVersions: [{ head: NEW_BASE, at: Date.now(), tasks: [] }],
+    });
   let said: string | undefined;
   let deferred = false;
   await repairTurn(h, async () => {
@@ -94,5 +104,15 @@ describe("an approved Careful repair declared where the checks name the record",
     expect(d.said).toContain(ATTESTATION);
     expect(d.approval?.attestationHead).toBe(REPAIRED);
     expect(d.deferred).toBe(false);
+  });
+
+  // Intent: INF-17264 reads an approved change from a version of a batch that has ended, and
+  // leaves where a repair may sit as it was: that version is no longer a branch to merge from.
+  it("refuses a repair that sits on a version of a batch that has ended", async () => {
+    const d = await declared("names the record", "an ended batch");
+    expect(d.said).toContain(
+      "could not verify the repaired head and its base at the approved destination",
+    );
+    expect(d.approval?.repair).toBeUndefined();
   });
 });

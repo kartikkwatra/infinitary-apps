@@ -57,6 +57,8 @@ export type OpenTurnAsk = {
   correctionOf?: string | undefined;
   /** Spoken on a call with the first mate (docs/live-voice.md). */
   spoken?: true | undefined;
+  /** The call's turn it was spoken in (docs/live-voice.md, "Turns"). */
+  callTurn?: string | undefined;
 };
 
 export type EndTurnInput = {
@@ -152,6 +154,7 @@ export class AskCapture {
       ...(input.typedUnder ? { typedUnder: input.typedUnder } : {}),
       ...(input.correctionOf ? { correctionOf: input.correctionOf } : {}),
       ...(input.spoken ? { spoken: true as const } : {}),
+      ...(input.callTurn ? { callTurn: input.callTurn } : {}),
     });
     this.currentAskId = record.id;
     return record;
@@ -235,11 +238,11 @@ export class AskCapture {
    * messages; and every one `read` only when it left its source to the turn,
    * or runs outside every action's pin.
    */
-  credited(read: Iterable<string>): readonly string[] {
-    const named = this.namedAsks();
-    if (named.length) return named;
-    const scope = this.actionAsk.getStore();
-    return !scope || scope.omitted ? [...read] : [];
+  credited(
+    read: Iterable<string>,
+    source: { messages: readonly string[]; omitted: boolean } | undefined = this.actionSource(),
+  ): readonly string[] {
+    return !source || source.omitted ? [...read] : source.messages;
   }
 
   /**

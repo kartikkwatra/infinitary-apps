@@ -75,8 +75,12 @@ export type FirstmateLaneHost = {
   ): Promise<void>;
   /** The coalescing re-poke drains through the agent's own `drainInbox`, as every other drain does. */
   drain(): Promise<void>;
-  /** The app's own source facts, read now (`./sourceFactsRead`). */
-  sourceFacts(): Promise<SelfSourceFacts | undefined>;
+  /**
+   * The app's own source facts (`./sourceFactsRead`): for a drain holding
+   * the captain's rows, the newest read's while its stamp holds, as a
+   * live captain message takes; otherwise a walk under the current stamp.
+   */
+  sourceFacts(forCaptain: boolean): Promise<SelfSourceFacts | undefined>;
 };
 
 /**
@@ -162,12 +166,18 @@ export class FirstmateLane {
     this.clearCoalesceTimer();
     // Without a source reader the drain goes on in the same tick, as turn order relies on.
     const sourceFacts = this.host.options.selfSourceFactsAsync
-      ? await this.host.sourceFacts()
+      ? await this.host.sourceFacts(rows.some((row) => row.origin === "captain"))
       : undefined;
     if (this.host.disposed() || this.host.running()) return;
     // A quit that lands while the drain waits ends it before it reads the
     // lane again: the rows stay undelivered for the next boot.
-    const session = await this.host.seat.ensureSession();
+    let session = await this.host.seat.ensureSession();
+    // After the attach and before another, as a captain's message reads them (`converseInWords`).
+    if (session && this.host.options.mainThreadTurn) {
+      await this.host.context.ahead.read(() => this.host.disposed() || this.host.running());
+      if (this.host.disposed() || this.host.running()) return;
+      session = await this.host.seat.ensureSession();
+    }
     if (this.host.disposed() || !session || session.isStreaming() || this.host.running()) return;
     // Paused (no account can serve): rows stay queued for a later drain.
     const admitted = await this.host.seat.admitTurn(session);

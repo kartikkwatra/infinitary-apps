@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { englishOf } from "@shared/i18n/said";
 import { taskBrowserLimit } from "../../src/core/browser/browserLimit";
 import type { ConnectionGuardOptions } from "../../src/core/browser/connectionGuard";
 import type { BrowserNode } from "../../src/core/browser/outline";
@@ -380,6 +381,8 @@ export function harness(
     now?: () => number;
     workingCopy?: string;
     chooseFiles?: HostTaskBrowser["chooseFiles"];
+    /** How the host opens an app link the captain allowed; a host that cannot when absent. */
+    openApp?: HostTaskBrowser["openApp"];
     serve?: TaskBrowsersOptions["serve"];
     privateSites?: TaskBrowsersOptions["privateSites"];
     /** Set when the host should open no page, as one that cannot start a browser. */
@@ -446,6 +449,7 @@ export function harness(
       return page;
     },
     ...(options.chooseFiles ? { chooseFiles: options.chooseFiles } : {}),
+    ...(options.openApp ? { openApp: options.openApp } : {}),
     kept: {
       forget: async (pick, origins) => {
         await kept.cookies.remove(pick(kept.cookies.cookies));
@@ -462,7 +466,8 @@ export function harness(
     host,
     ...(options.workingCopy ? { workingCopy: () => options.workingCopy } : {}),
     evidenceDir: (taskId) => join(evidence, taskId),
-    note: (taskId, text) => notes.push(`${taskId}: ${text}`),
+    note: (taskId, line) =>
+      notes.push(`${taskId}: ${typeof line === "string" ? line : englishOf(line)}`),
     onChange: (taskId) => {
       changes.push(taskId);
       options.onChange?.(taskId);

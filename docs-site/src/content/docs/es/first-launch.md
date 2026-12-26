@@ -1,27 +1,4 @@
 ---
-source:
-  start:
-    "58f760ea0cb8cda0"
-  "#what-the-window-shows":
-    "a42188c82c0713ad"
-  "#connect-a-subscription":
-    "4bd296e5db7148ca"
-  "#set-it-up-on-another-computer":
-    "7d5b8745b4e7e204"
-  "#with-commands":
-    "854ccbe3edcaf9a2"
-  "#if-your-first-mate-already-lives-on-another-computer":
-    "d8878be2e3628b82"
-  "#the-diagnostics-notice":
-    "1391c90b9f61dd6d"
-  "#what-greets-you-after-sign-in":
-    "b46ed796cb1e9b44"
-  "#your-first-crewmate":
-    "fcdc6b0e84fb759e"
-  "#add-your-first-project":
-    "c9e6ee30d7a4c9d6"
-  "#later-launches":
-    "929dc9f5544022f1"
 title: Primer inicio
 description: Lo que Infinitary muestra la primera vez que lo abres, cómo elegir dónde vive tu primer oficial, cómo conectar una suscripción y cómo agregar tu primer proyecto.
 ---
@@ -58,6 +35,25 @@ Debajo de las opciones, tu primer oficial dice que puedes mudarlo a otra computa
 
 El cuadro de mensaje de abajo todavía no admite escritura y dice «Primero conecta una suscripción».
 Nada más funciona hasta que una suscripción pueda responder a tu primer oficial.
+
+### En una computadora que administra tu organización {#on-a-computer-your-organization-manages}
+
+En una computadora que administra tu organización, el primer inicio puede ofrecer menos de tres opciones.
+
+Si tu organización desactivó el acceso remoto, **Esta computadora** es la única opción.
+Debajo, en lugar de la frase sobre mudar a tu primer oficial más tarde, la línea de tu organización dice:
+
+> Establecido por tu organización · Conexiones desde otros dispositivos: Desactivado.
+> Solo la ventana y la línea de comandos de esta computadora llegan a tu primer oficial.
+
+<img class="picture-dark" src="/pictures/first-launch-remote-off-dark.webp" alt="El primer inicio en una computadora administrada: el primer oficial, sus palabras de bienvenida y la pregunta de dónde debe vivir, sobre una sola opción, Esta computadora, con la línea Establecido por tu organización · Conexiones desde otros dispositivos: Desactivado debajo." width="924" height="497" />
+<img class="picture-light" src="/pictures/first-launch-remote-off-light.webp" alt="El primer inicio en una computadora administrada: el primer oficial, sus palabras de bienvenida y la pregunta de dónde debe vivir, sobre una sola opción, Esta computadora, con la línea Establecido por tu organización · Conexiones desde otros dispositivos: Desactivado debajo." width="924" height="497" />
+
+Si tu organización permite solo algunos tipos de conexión, el primer inicio ofrece las opciones que esos tipos permiten.
+**Esta computadora** se ofrece siempre.
+**Otra computadora** y **Una que ya funciona** se ofrecen solo cuando tu organización permite ventanas de otras computadoras.
+La frase sobre mudar a tu primer oficial más tarde aparece solo cuando tu organización permite trabajo en otras computadoras.
+Cuando falta una opción o esa frase, la línea de tu organización nombra los tipos permitidos.
 
 ## Conectar una suscripción {#connect-a-subscription}
 

@@ -63,14 +63,19 @@ function nextCharacter(words: string, at: number): number {
 
 /**
  * Narrows `node` to the last whole word that fits beside the ellipsis, or
- * leaves it whole when every word fits or the first is too wide. The node's
- * one child is its text, and its box is laid out one line, cut by its own
- * width (`overflow: hidden`, `white-space: nowrap`).
+ * leaves it whole when every word fits or the first is too wide. The node
+ * holds its text, in one run or in several of their own ink, and its box is
+ * laid out one line, cut by its own width (`overflow: hidden`,
+ * `white-space: nowrap`).
  */
 export function cutAtWholeWord(node: HTMLElement): void {
   node.style.maxWidth = "";
-  const text = node.firstChild;
-  if (!(text instanceof Text) || text !== node.lastChild || !text.data) return;
+  const runs: Text[] = [];
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) runs.push(walk.currentNode as Text);
+  const words = runs.map((run) => run.data).join("");
+  const first = runs[0];
+  if (!first || !words) return;
   const range = document.createRange();
   if (typeof range.getBoundingClientRect !== "function") return;
   // Measured with nothing cut, so the range reads each character where it lies.
@@ -79,12 +84,18 @@ export function cutAtWholeWord(node: HTMLElement): void {
     const room = node.getBoundingClientRect().width;
     if (!(room > 0)) return;
     const widthTo = (end: number) => {
-      range.setStart(text, 0);
-      range.setEnd(text, end);
+      range.setStart(first, 0);
+      let left = end;
+      const run = runs.find((each) => {
+        if (left <= each.length) return true;
+        left -= each.length;
+        return false;
+      });
+      if (run) range.setEnd(run, left);
       return range.getBoundingClientRect().width;
     };
-    if (widthTo(text.length) <= room + LAYOUT_UNIT_PX) return;
-    const ends = wordEnds(text.data);
+    if (widthTo(words.length) <= room + LAYOUT_UNIT_PX) return;
+    const ends = wordEnds(words);
     const ellipsis = ellipsisWidth(node);
     // How many cuts fit: the widths only grow along the line.
     let low = 0;
@@ -97,7 +108,7 @@ export function cutAtWholeWord(node: HTMLElement): void {
     const end = ends[low - 1];
     if (end === undefined) return;
     const shown = widthTo(end);
-    const next = widthTo(nextCharacter(text.data, end)) - shown;
+    const next = widthTo(nextCharacter(words, end)) - shown;
     node.style.maxWidth = `${shown + ellipsis + next / 2}px`;
   } finally {
     node.style.textOverflow = "";

@@ -177,16 +177,19 @@ struct PhoneTasks: View {
         // list has let go of it, so the view does too, as the Mac's panel does; otherwise it would keep the search open
         // and narrow again by itself if the row came back.
         .onChange(of: list.board != nil && tag != nil && list.tag == nil) { _, stale in if stale { tag = nil } }
-        .task(id: "\(query)|\(session.contact)") {
+        .task(id: query) {
             earlier = []; problem = nil
             let requested = query
-            guard !requested.isEmpty, session.contact == "in-reach" else { return }
-            guard requested.utf16.count <= 200 else { problem = PhoneMessages.phoneTasksSearchTooLong(); return }
-            do {
-                let found: [PhoneTask] = try await session.request(.search, args: [requested])
-                guard !Task.isCancelled, query == requested else { return }
-                earlier = found
-            } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+            guard !requested.isEmpty else { return }
+            await session.follow {
+                problem = nil
+                guard requested.utf16.count <= 200 else { problem = PhoneMessages.phoneTasksSearchTooLong(); return }
+                do {
+                    let found: [PhoneTask] = try await session.request(.search, args: [requested])
+                    guard !Task.isCancelled, query == requested else { return }
+                    earlier = found
+                } catch { if !Task.isCancelled { problem = error.localizedDescription } }
+            }
         }
         // INF-3764: Done opened or a search reads the closed rows the first board read left out. Only a list on screen
         // asks, and only it reads the board for it (INF-2764).
@@ -597,7 +600,7 @@ struct PhoneTasks: View {
         Task {
             do {
                 let answer: PhoneAnswer = try await session.request(.run, args: [task.id, "show-card"])
-                if answer.ok, let card = try await session.readDetail(task.id).waitingCardId {
+                if answer.ok, let card = try await session.readDetail(task.id).waitingCardId ?? task.awayCardId {
                     messageContext.restoring = card; return
                 }
             } catch {}

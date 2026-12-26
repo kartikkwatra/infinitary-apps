@@ -36,6 +36,7 @@ export function receiptOf(ask: AskRecord): FmEvent {
     ...(files && words !== undefined ? { files, words } : {}),
     ...(through ? { through } : {}),
     ...(ask.spoken ? { spoken: true as const } : {}),
+    ...(ask.callTurn ? { callTurn: ask.callTurn } : {}),
     askId: ask.id,
     sentAt: ask.at,
   };
@@ -83,25 +84,6 @@ export function takenBackOf(tasks: TaskService, askIds: Iterable<string>): strin
     if (tasks.capture.getAsk(id)?.takenBackAt !== undefined) return id;
   }
   return undefined;
-}
-
-/**
- * The asks the take-back gate counts a tool call as credited to: the messages
- * `ask_id` names, alone or in a list; none for an empty `ask_id`; none for a
- * filing that names an `origin` and no message, whose work answers a run,
- * click or report; and every message the turn read otherwise. The delivery
- * record saves a call for the same messages (`AskCapture.credited`), so the
- * undo a take back asks for never lists work this gate let through, and the
- * gate never refuses work the record would save for another message alone.
- */
-export function creditedAsks(params: unknown, read: ReadonlySet<string>): readonly string[] {
-  const named = typeof params === "object" && params !== null ? params : {};
-  const { ask_id: declared, origin } = named as Record<string, unknown>;
-  if (typeof declared === "string") return declared ? [declared] : [];
-  if (Array.isArray(declared))
-    return [...new Set(declared.filter((id): id is string => typeof id === "string" && id !== ""))];
-  if (declared === undefined && typeof origin === "string" && origin) return [];
-  return [...read];
 }
 
 // i18n-exempt: served to the first mate as a refusal, never shown to a person

@@ -136,6 +136,14 @@ const CALLS: Record<string, { params: Record<string, unknown>; callback: string 
     callback: "onReviseRequiredAction",
   },
   tasks: { params: { status: "live", limit: 5 }, callback: "onQueryTasks" },
+  conversation: {
+    params: { since: "2026-12-14T09:00:00Z", until: "2026-12-21T09:00:00Z", limit: 5 },
+    callback: "onReadConversation",
+  },
+  sql: {
+    params: { query: "SELECT state, count(*) AS n FROM v_tasks_v1 GROUP BY state" },
+    callback: "onSql",
+  },
   knowledge: { params: { action: "search", query: "wake queue" }, callback: "knowledge.read" },
   record_knowledge: {
     params: {
@@ -252,6 +260,23 @@ describe("the crewmate tool spec", () => {
       expect(words).toContain("or time alone. The app wakes you then;");
       expect(words).toContain("never start a background sleep to wait");
       expect(words).not.toContain("start a background sleep.");
+    }
+  });
+
+  // Source: INF-13176's approved plan, part check-back-wakes-under-card (#1318):
+  // "the check_back description says a check-back hides no card".
+  it("tells Pi and Claude crewmates alike that a check-back wakes them while their card waits", () => {
+    const delegate = crewmateToolDelegate();
+    const pi = createCrewmateTools(delegate).find((tool) => tool.name === "report") as PiTool;
+    const claude = claudeCrewmateTools(delegate).find(
+      (tool) => tool.name === "report",
+    ) as ClaudeTool;
+    for (const schema of [pi.parameters, claudeSchema(claude)]) {
+      const words = (schema as { properties: Record<string, { description?: string }> }).properties
+        .check_back?.description;
+      expect(words).toContain(
+        "It wakes you even while your card waits on the captain: a check-back hides no card.",
+      );
     }
   });
 

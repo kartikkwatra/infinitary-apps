@@ -1,0 +1,14 @@
+{
+  "privateDetailsFocusAddress": "Địa chỉ mạng đã ẩn. Nhấn {key} để hiện.",
+  "privateDetailsFocusEmail": "Email đã ẩn. Nhấn {key} để hiện.",
+  "privateDetailsFocusKey": "Khóa đã ẩn. Nhấn {key} để hiện.",
+  "privateDetailsOutsideAddress": "[địa chỉ mạng đã ẩn]",
+  "privateDetailsOutsideEmail": "[email đã ẩn]",
+  "privateDetailsOutsideKey": "[khóa đã ẩn]",
+  "privateDetailsPointAddress": "Địa chỉ mạng đã ẩn. Bấm để hiện.",
+  "privateDetailsPointEmail": "Email đã ẩn. Bấm để hiện.",
+  "privateDetailsPointKey": "Khóa đã ẩn. Bấm để hiện.",
+  "privateDetailsStandInAddress": "Địa chỉ {number}",
+  "privateDetailsStandInEmail": "Email {number}",
+  "privateDetailsStandInKey": "Khóa {number}"
+}

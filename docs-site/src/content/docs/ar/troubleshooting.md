@@ -1,38 +1,17 @@
 ---
-source:
-  start:
-    "d3d868fc33767f98"
-  "#a-subscription-needs-you-to-sign-in-again":
-    "f42f9260cfecf48f"
-  "#your-plans-allowance-ran-out":
-    "80737f491e714212"
-  "#your-first-mate-is-not-answering":
-    "5387c94a2c8542df"
-  "#a-crewmate-is-waiting":
-    "cc82fce1890bbc60"
-  "#the-checks-failed-on-a-pull-request":
-    "573940ba47c96c3d"
-  "#another-computer-is-out-of-reach":
-    "d9438a4e80f53599"
-  "#a-computer-is-listed-twice":
-    "289823aac24ea8ee"
-  "#the-window-stops-answering":
-    "a961dd55a956a04f"
-  "#infinitary-could-not-start":
-    "82b30c6b83923d17"
-  "#reset-from-a-terminal":
-    "196f96bf9df428dd"
-  "#macos-asks-about-other-apps-data":
-    "200e1559573a7d1b"
-  "#claude-code-is-missing":
-    "c6c5482eb9430d5e"
-  "#still-stuck":
-    "0226f3408ff7aff0"
 title: حل المشكلات
 description: مشكلات شائعة في Infinitary، والكلمات التي يعرضها التطبيق لكل منها، وما عليك فعله.
 ---
 
 تبدأ كل مشكلة أدناه بالكلمات التي يعرضها لك Infinitary.
+
+## لا يستجيب Infinitary {#infinitary-is-not-answering}
+
+انتظر ما دامت الخطوات تتغير. بعد 30 ثانية في خطوة واحدة أو 3 دقائق إجمالاً، جرّب إعادة التشغيل. إن لم تنجح، جرّب التشغيل هنا.
+إذا أفادت النافذة برفض الاتصال المحلي بعد بدء التشغيل، فتحقق من أن برنامج الحماية يسمح بالاتصال المحلي لتطبيق Infinitary.
+
+يشمل نسخ التفاصيل حتى 50 سطرًا من run.log. يفتح الإبلاغ عن هذه المشكلة مسودة لمراجعتها وإرسالها بحساب GitHub.
+راجع السجل المنسوخ بحثًا عن بيانات خاصة قبل مشاركته. لا تتضمن مسودة البلاغ العام على GitHub السجل.
 
 ## اشتراك يحتاج إلى أن تسجّل الدخول مجددًا {#a-subscription-needs-you-to-sign-in-again}
 
@@ -50,6 +29,8 @@ description: مشكلات شائعة في Infinitary، والكلمات التي
 يعرض نائب القبطان بطاقة عنوانها «استنفد نائب القبطان رصيده».
 الرد على فرد من الطاقم يعمل على ذلك الاشتراك يظهر بعبارة «حُفظ، ولم يُرسل بعد»، مع موعد تجدد الرصيد.
 يستأنف العمل من تلقاء نفسه بعد تجدد الرصيد.
+حين يكون موعد التجدد بعيدًا، يمكن لنائب القبطان أن يواصل العمل الذي بدأ قبل ذلك، بحساب آخر أو بنموذج آخر في المستوى نفسه.
+اطلب منه أن ينتظر، أو أن يسألك أولًا، إن كنت تفضّل ذلك.
 
 للمتابعة في وقت أقرب:
 

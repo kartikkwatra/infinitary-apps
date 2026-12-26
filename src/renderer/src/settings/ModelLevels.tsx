@@ -1,6 +1,6 @@
 import type { CrewSpeed } from "@shared/crewSpeed";
 import * as m from "@shared/i18n/messages.generated";
-import type { ReasoningChoice, Slot, SlotModelView } from "@shared/modelSlots";
+import type { ReasoningPick, Slot, SlotModelView } from "@shared/modelSlots";
 import { offeringKey, SLOTS } from "@shared/modelSlots";
 import { reasoningWord } from "@shared/reasoning";
 import { levelDefaultReasoning } from "@shared/routingPolicy";
@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { Button, IconButton, Input, SlotBadge, Switch, useRestLabel } from "../design";
 import { thisDesktop } from "../design/core/desktop";
 import { fixedKeys } from "../design/core/fixedKeys";
+import { useRestLabelWith } from "../design/core/restLabel";
 import {
   alwaysUseBanner,
   chipDisplayParts,
@@ -125,6 +126,7 @@ const BOARD_HINT_ID = "models-board-hint";
 function PillName({
   words,
   note,
+  onKeyDown,
   ...props
 }: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "aria-describedby" | "aria-description"> & {
   /** The pill's own words: its provider, and "new" on a new model. */
@@ -132,7 +134,7 @@ function PillName({
   note: string | undefined;
 }) {
   const wordsId = useId();
-  const rest = useRestLabel(note, { fact: true });
+  const rest = useRestLabelWith(note, { fact: true }, { onKeyDown });
   return (
     <>
       <button type="button" {...props} aria-describedby={`${wordsId} ${BOARD_HINT_ID}`} {...rest} />
@@ -203,7 +205,7 @@ export function ModelLevels({
   /** Resolves false when the write was refused, so a move stops after its first half. */
   onSetSlotMembership: (key: string, slot: Slot, on: boolean) => Promise<boolean>;
   onSetSpeed?: (key: string, speed: CrewSpeed) => Promise<boolean>;
-  onSetReasoning?: (key: string, slot: Slot, value: ReasoningChoice | null) => Promise<boolean>;
+  onSetReasoning?: (key: string, slot: Slot, value: ReasoningPick | null) => Promise<boolean>;
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [addingTo, setAddingTo] = useState<Slot | null>(null);
@@ -304,6 +306,9 @@ export function ModelLevels({
     const onKey = (pressed: KeyboardEvent) => {
       if (!state.dragging || state.cancelled) return;
       if (pressed.key === "Escape") {
+        // Escape cancels the drag alone, not Settings around it.
+        pressed.stopPropagation();
+        pressed.preventDefault();
         state.cancelled = true;
         setDrag(null);
       } else if (pressed.key === "Alt") {
@@ -331,15 +336,17 @@ export function ModelLevels({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("keyup", onKey, true);
     };
     press.current = state;
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("keyup", onKey);
+    // Capture: the app's own Escape listens on the window too, registered
+    // first, so only a capture listener hears the key before it.
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("keyup", onKey, true);
   };
 
   const planOver = (target: LevelTarget): DropPlan | null =>
@@ -394,6 +401,14 @@ export function ModelLevels({
             openedFrom.current = level;
             focusPanel.current = opening && event.detail === 0;
             setSelectedKey(opening ? key : null);
+          }}
+          onKeyDown={(event) => {
+            // Levels the pointer opened leave focus here, outside their
+            // panel, so the pill closes them before Settings hears Escape.
+            if (event.key !== "Escape" || selectedKey !== key || event.isPropagationStopped())
+              return;
+            event.stopPropagation();
+            setSelectedKey(null);
           }}
         >
           {face(model)}

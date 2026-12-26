@@ -324,6 +324,33 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
         "The captain answered the app’s project change card “Run infinitary on Builder”: not-now. Read the current project values before starting work. This is an outcome, not permission for another change.",
     },
   ],
+  "setting-change": [
+    {
+      name: "applied",
+      wake: {
+        facts: {
+          kind: "setting-change",
+          outcome: "applied",
+          title: "Turn off the System resource scheduler on Studio?",
+        },
+      },
+      words:
+        '[fm-op] the captain pressed the app\'s card "Turn off the System resource scheduler on Studio?": the setting is changed. This is an outcome, not permission for another change.',
+    },
+    {
+      name: "nothing changed",
+      wake: {
+        facts: {
+          kind: "setting-change",
+          outcome: "failed",
+          title: "Turn off the System resource scheduler on Studio?",
+          reason: "What this card said has changed, so nothing was done.",
+        },
+      },
+      words:
+        '[fm-op] the captain pressed the app\'s card "Turn off the System resource scheduler on Studio?": nothing changed, and the card is up again with what stands now. What this card said has changed, so nothing was done. This is an outcome, not permission for another change.',
+    },
+  ],
   "answer-missing": [
     {
       name: "a reply under a card the crewmate owns",
@@ -365,7 +392,7 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
         },
       },
       words:
-        '[fm-op] Nothing took effect after the captain\'s message, so they have no answer yet. Their words, verbatim: "Is the wakes split done?". It was filed on task 479823ee "Restructure the wakes file". Your card was refused because the crewmate\'s card is already on screen for that work: write on it with emit_card and its id. Show them the answer now with emit_card and answering true, or answer in the card\'s thread; a reaction may stand in only when the message asks for nothing. It was not a reply under a card, so it has no number for answers_message: leave answers_message out, and name the message with ask_id "ask-10". Starting, steering, stopping or closing work and changing settings are refused this turn.',
+        '[fm-op] Nothing took effect after the captain\'s message, so they have no answer yet. Their words, verbatim: "Is the wakes split done?". It was filed on task 479823ee "Restructure the wakes file". Your card was refused because the crewmate\'s card is already on screen for that work. They typed this to you, so a line on that card does not answer it: send your card again with emit_card and answering true. A reaction may stand in only when the message asks for nothing. It was not a reply under a card, so it has no number for answers_message: leave answers_message out, and name the message with ask_id "ask-10". Starting, steering, stopping or closing work and changing settings are refused this turn.',
     },
     {
       name: "a refused card",

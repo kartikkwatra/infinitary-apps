@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "crew-prompt-no-pause",
+      "kind": "improvement",
+      "title": "Long conversations on Codex, Grok and similar subscriptions no longer pause the app",
+      "body": "When a crewmate's or the first mate's conversation grows long on Codex, Grok, Kimi Code, Copilot, OpenCode Go, OpenRouter or a custom provider, especially one holding many pictures, Infinitary no longer stops answering for a moment each time a new message is sent to it.",
+      "area": "crewmates",
+      "noPicture": "Every view looks the same; the change removes a short pause each time a long conversation goes on.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noDocsSite": "No docs site page describes how a conversation's messages are recorded, and every view shows the same as before."
+    }
+  ]
+}

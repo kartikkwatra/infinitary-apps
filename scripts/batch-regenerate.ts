@@ -2,16 +2,19 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { git } from "./review-records.ts";
 
 /**
- * A merge batch regenerates the phone's generated files, the app parts list
- * and the published contract itself, before its checks run (docs/testing.md, "The swept batch";
- * the captain's pick in the daily velocity review, and the app parts list
- * since INF-6259's weekly audit). Each approved change regenerated them from
- * its own base, so changes combined in one batch can leave a generated file
- * out of step with the sources they changed together, which `pnpm check`
- * then fails. batch-checks.yml's first job runs this on the batch's
- * version:
+ * A merge batch regenerates the phone's generated files, the app parts list,
+ * the published contract, the seats' call templates, the migration order and
+ * the review fingerprints itself, before its checks run (docs/testing.md, "The swept batch"; the captain's pick in the
+ * daily velocity review, the app parts list since INF-6259's weekly audit
+ * the seats' call templates since INF-16913's, the review
+ * fingerprints since INF-17300's plan). Each approved change
+ * regenerated them from its own base, so changes combined in one batch can
+ * leave a generated file out of step with the sources they changed together,
+ * which `pnpm check` then fails. batch-checks.yml's first job runs this on
+ * the batch's version:
  *
  *   node scripts/batch-regenerate.ts --out <folder>
  *
@@ -48,15 +51,20 @@ export const BATCH_GENERATORS = [
   "scripts/generate-phone-scene.ts",
   "scripts/generate-phone-cards.ts",
   "scripts/generate-phone-settings.ts",
+  "scripts/generate-seat-templates.ts",
+  "scripts/migration-order.ts",
+  "scripts/generate-review-fingerprints.ts",
 ] as const;
 
 /**
  * What the batch runs a generator with, beside its path. The message
  * compiler's bare run would also lay out the catalogs and glossaries, which
- * are each change's own and not marked generated.
+ * are each change's own and not marked generated; the migration order's only
+ * checks.
  */
 export const BATCH_GENERATOR_ARGUMENTS: Partial<Record<(typeof BATCH_GENERATORS)[number], readonly string[]>> = {
   "scripts/generate-messages.ts": ["--phone"],
+  "scripts/migration-order.ts": ["--write"],
 };
 
 /**
@@ -71,14 +79,6 @@ export const REGENERATED_SUBJECT = "chore(batch): regenerate the generated files
 
 /** The attribute the project marks its generated files with, as the app reads it. */
 const GENERATED_ATTRIBUTE = "linguist-generated";
-
-function git(root: string, args: string[]): string {
-  return execFileSync("git", ["-C", root, ...args], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    maxBuffer: 64 * 1024 * 1024,
-  });
-}
 
 /** Whether a commit's words carry the regenerated commit's trailer on a line of its own. */
 export function isRegenerated(message: string): boolean {

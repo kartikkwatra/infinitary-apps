@@ -2,9 +2,20 @@
   "nowPanelAllTags": "Tất cả nhãn",
   "nowPanelBoardAllProjects": "Tất cả dự án",
   "nowPanelBoardAnotherTask": "tác vụ khác",
+  "nowPanelBoardAskDone": "Xong {done}/{total}",
+  "nowPanelBoardAskFold": {
+    "plural": "count",
+    "other": "{count} đã xong"
+  },
   "nowPanelBoardAskQueue": "Khởi chạy tự động? {key} có thể bắt đầu ngay và sẽ dùng hạn mức gói của bạn.",
   "nowPanelBoardAskStart": "Khởi chạy {key} ngay? Tác vụ sẽ dùng hạn mức gói của bạn; các mục đang chờ sẽ được kiểm tra lại trước.",
   "nowPanelBoardAskStartAgain": "Khởi chạy lại {key}? Thủy thủ phụ trách sẽ tiếp tục trong cùng cuộc trò chuyện và dùng hạn mức gói của bạn.",
+  "nowPanelBoardAskedAt": "Bạn đã yêu cầu · {when}",
+  "nowPanelBoardAsksHint": "Phím mũi tên di chuyển · {enter} mở",
+  "nowPanelBoardAsksLabel": {
+    "plural": "count",
+    "other": "Yêu cầu của bạn, {count} tin nhắn"
+  },
   "nowPanelBoardBroughtCard": "Đã đưa thẻ gộp lên phía trước. Chỉ nút trên chính thẻ đó mới thực hiện gộp.",
   "nowPanelBoardCancel": "Hủy",
   "nowPanelBoardCannotMove": "Bảng này không thể di chuyển tác vụ tại đây.",
@@ -30,6 +41,7 @@
   "nowPanelBoardEarlierCapped": "Tìm kiếm dừng ở các kết quả mới nhất. Nhập thêm mã hoặc tiêu đề để thu hẹp.",
   "nowPanelBoardEarlierReading": "Đang tìm các tác vụ cũ hơn…",
   "nowPanelBoardEarlierUnavailable": "Hiện không thể xem kết quả cũ hơn. Xong · 7 ng vẫn liệt kê các tác vụ trong tuần này.",
+  "nowPanelBoardEmptyAsks": "Không tin nhắn nào của bạn có việc trên bảng",
   "nowPanelBoardEmptyBacklog": "Không có gì trong kho chờ",
   "nowPanelBoardEmptyDropped": "Không có gì bị bỏ qua tuần này",
   "nowPanelBoardEmptyEarlier": "Không có tác vụ cũ hơn nào khớp",
@@ -105,6 +117,11 @@
   "nowPanelBoardQueueLabel": "Xếp hàng",
   "nowPanelBoardRange": "{first}–{last} trên {total}",
   "nowPanelBoardReadOnly": "Chỉ đọc",
+  "nowPanelBoardReleaseInApp": "Có trong ứng dụng của bạn",
+  "nowPanelBoardReleaseNone": "Chưa có trong bản phát hành nào",
+  "nowPanelBoardReleaseNotInApp": "Chưa có trong ứng dụng của bạn · bạn đang dùng {version}",
+  "nowPanelBoardReleaseNotOn": "Có trong ứng dụng của bạn · chưa có trên {names}",
+  "nowPanelBoardReleaseTag": "Trong {tag}",
   "nowPanelBoardShowAll": {
     "plural": "count",
     "other": "Hiện tất cả {count}"
@@ -119,6 +136,7 @@
   "nowPanelBoardTileVerdict": "Thuyền phó: {verdict}",
   "nowPanelBoardUnpinDetail": "Đưa lại về đúng trạng thái trong Tác vụ · áp dụng ngay",
   "nowPanelBoardUnqueueLabel": "Đưa về kho chờ",
+  "nowPanelBoardViewAsks": "Yêu cầu của bạn",
   "nowPanelBoardViewBacklog": "Kho chờ",
   "nowPanelBoardViewBoard": "Bảng",
   "nowPanelBoardViewEarlier": "Kết quả cũ hơn",

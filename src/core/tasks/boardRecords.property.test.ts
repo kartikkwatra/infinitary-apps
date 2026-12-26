@@ -30,6 +30,7 @@ const NO_FACTS: LiveFacts = {
   repo: undefined,
   posture: undefined,
   place: undefined,
+  lineWait: undefined,
   computerMove: undefined,
   startAttempt: undefined,
 };

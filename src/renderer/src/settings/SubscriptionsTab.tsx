@@ -25,16 +25,19 @@ import {
 import { codeRanOut, orderedAccounts, type SignInView } from "../accounts/signInFlow";
 import { choicesForUseOn, savingUseOn, useUseOnProjects } from "../accounts/UseOnPanel";
 import { useCommandKeys } from "../app/keyHints";
+import { usePrivateVersion, withStandIns } from "../app/PrivateText";
 import { useShellStore } from "../app/store";
 import { Button, Switch } from "../design";
 import { type AccountActions, AccountGroup, LABEL_STYLE } from "./AccountGroup";
 import { openReaderSheet, useReaderSheet } from "./AllowanceReaderSheet";
 import { HOME_GROUP } from "./accountArrival";
-import { clockOf, rowView } from "./accountRows";
+import { clockOf, computerTabWhy, groupRowView, rowView } from "./accountRows";
 import { CostLimitRow } from "./CostLimitRow";
 import { ComputerAccountGroups } from "./DeviceSignIns";
+import { DECISIONS_ITEM } from "./decisionsLanding";
 import { FIRSTMATE_SELECT_STYLE, FirstmateModelRow, SettingRow } from "./GeneralTab";
 import { ImageGenerationSection } from "./ImageGenerationSection";
+import { LIVE_VOICE_ITEM } from "./liveVoiceLanding";
 import { ModelsSection } from "./ModelsSection";
 import { checkModels, offersModelCheck, useModelChecks } from "./modelChecks";
 import { PolicyLockedLine, PolicyLockedValue, useManagedPolicy } from "./policyLock";
@@ -176,6 +179,7 @@ export function FirstmateAccountSelect({
   onChoose: (accountId: string) => void;
 }) {
   const current = choices.some((choice) => choice.id === chosen) ? (chosen as string) : "";
+  usePrivateVersion();
   return (
     <select
       aria-label={m.settingsSubscriptionsFirstmateAccountLabel()}
@@ -193,7 +197,9 @@ export function FirstmateAccountSelect({
       ) : null}
       {choices.map((choice) => (
         <option key={choice.id} value={choice.id} disabled={choice.unavailable !== undefined}>
-          {choice.unavailable ? `${choice.label} · ${choice.unavailable}` : choice.label}
+          {withStandIns(
+            choice.unavailable ? `${choice.label} · ${choice.unavailable}` : choice.label,
+          )}
         </option>
       ))}
     </select>
@@ -220,6 +226,21 @@ const NO_ACCOUNTS: AccountView[] = [];
 function webSearchAccountsKey(accounts: readonly AccountView[]): string {
   return accounts
     .map((account) => `${account.providerId}:${account.id}:${account.enabled ? 1 : 0}`)
+    .join(",");
+}
+
+/** Whether a setting's first read has answered: with its value, or with the error a failed read leaves. */
+function answered(read: { value: unknown; error: string | null }): boolean {
+  return read.value !== null || read.error !== null;
+}
+
+/** Live voice's and Decisions' reason to read again: an account, its switch or its sign-in changed. */
+function liveVoiceAccountsKey(accounts: readonly AccountView[]): string {
+  return accounts
+    .map(
+      (account) =>
+        `${account.providerId}:${account.id}:${account.enabled ? 1 : 0}:${account.connected ? 1 : 0}`,
+    )
     .join(",");
 }
 
@@ -250,12 +271,21 @@ export function SubscriptionsTab() {
   const policy = useManagedPolicy();
   const personalOff = policy?.effective.disablePersonalResources === true;
   // The channel reads the switch off under the policy, so its saved value is
-  // read again once the policy changes either way.
+  // read again at every policy that arrives, never only when personalOff
+  // changes: a policy that lifts as the tab opens may never be drawn here.
   const refreshPersonal = personalSave.refresh;
   useEffect(() => {
-    void personalOff;
+    void policy;
     void refreshPersonal();
-  }, [personalOff, refreshPersonal]);
+  }, [policy, refreshPersonal]);
+  // A sign-in made with Settings open, here or from a locked row's Connect,
+  // names its decision models at once rather than at the next poll.
+  const decisionsAccountsKey = liveVoiceAccountsKey(accounts);
+  const refreshDecisions = decisionSave.refresh;
+  useEffect(() => {
+    void decisionsAccountsKey;
+    void refreshDecisions();
+  }, [decisionsAccountsKey, refreshDecisions]);
   const routingSave = useSettingSave(() => window.infinitary.settings.getRouting());
   const slots = slotSave.value;
   const decisions = decisionSave.value;
@@ -288,9 +318,6 @@ export function SubscriptionsTab() {
   const [enterpriseHost, setEnterpriseHost] = useState<string | undefined>(undefined);
   const [refreshing, setRefreshing] = useState(false);
   const refreshInFlight = useRef(false);
-  // A computer that runs work signs in on its own; once one is listed,
-  // this Mac's accounts sit under their own label.
-  const [grouped, setGrouped] = useState(false);
 
   const refresh = useCallback(() => {
     void window.infinitary.auth
@@ -551,6 +578,17 @@ export function SubscriptionsTab() {
       ? readerSheetAccount(s.settingsItem.item)
       : undefined,
   );
+  // Call with no voice picked lands on the Live voice list, and Secrets' kept decision
+  // model key on the Decisions list: each group takes the focus itself.
+  const liveVoiceArrival = useShellStore(
+    (s) =>
+      s.settingsItem?.section === "subscriptions" &&
+      (s.settingsItem.item === LIVE_VOICE_ITEM || s.settingsItem.item === DECISIONS_ITEM),
+  );
+  useEffect(() => {
+    if (!liveVoiceArrival) return;
+    useShellStore.getState().clearSettingsItem();
+  }, [liveVoiceArrival]);
   useEffect(() => {
     if (readerArrival === undefined) return;
     useShellStore.getState().clearSettingsItem();
@@ -756,42 +794,57 @@ export function SubscriptionsTab() {
             </div>
           )}
         </div>
-        {grouped && (
-          <div style={{ ...LABEL_STYLE, marginBottom: ROW_GAP }} data-sign-ins-group="this-mac">
-            {place.This}
-          </div>
-        )}
-        <AccountGroup
-          group={HOME_GROUP}
-          accounts={accounts}
-          providers={providers}
-          quotaRow={quotaRowFor}
-          flows={flows}
-          busyProviderId={busyProvider}
-          busyAccountId={busyAccount}
-          actions={actions}
-          extras={(account) => ({
-            isFlagship: flagshipAccountId === account.id,
-            hasModels: hasModels(account.providerId),
-            refreshing,
-            onRetry: refreshQuota,
-            onShowModels: () => {
-              setModelsOpen(true);
-              setModelsFocus(account.id);
-            },
-            onResetSlots: () => {
-              void slotSave.save(() => window.infinitary.models.resetSlots(account.providerId));
-            },
-            ...(offersModelCheck(account)
-              ? { onCheckModels: () => void checkModels(account) }
-              : {}),
-            ...(modelChecks[account.id] ? { modelCheck: modelChecks[account.id] } : {}),
-          })}
-          foot={{ providers }}
-          inviteRename={inviteRename}
+        <ComputerAccountGroups
+          home={{
+            label: place.This,
+            why: computerTabWhy(
+              accounts.map((account) =>
+                groupRowView(account, quotaRowFor(account), Date.now(), false),
+              ),
+              null,
+            ),
+            panel: (tabbed) => (
+              <>
+                <AccountGroup
+                  group={HOME_GROUP}
+                  accounts={accounts}
+                  providers={providers}
+                  quotaRow={quotaRowFor}
+                  flows={flows}
+                  busyProviderId={busyProvider}
+                  busyAccountId={busyAccount}
+                  actions={actions}
+                  extras={(account) => ({
+                    isFlagship: flagshipAccountId === account.id,
+                    hasModels: hasModels(account.providerId),
+                    refreshing,
+                    onRetry: refreshQuota,
+                    onShowModels: () => {
+                      setModelsOpen(true);
+                      setModelsFocus(account.id);
+                    },
+                    onResetSlots: () => {
+                      void slotSave.save(() =>
+                        window.infinitary.models.resetSlots(account.providerId),
+                      );
+                    },
+                    ...(offersModelCheck(account)
+                      ? { onCheckModels: () => void checkModels(account) }
+                      : {}),
+                    ...(modelChecks[account.id] ? { modelCheck: modelChecks[account.id] } : {}),
+                  })}
+                  foot={{ providers, setup: { onInstalled: refresh } }}
+                  inviteRename={inviteRename}
+                  framed={!tabbed}
+                />
+                {/* On the tabs, the first mate's computer's own connections sit in its panel. */}
+                <div className={tabbed ? "fm-computer-custom" : undefined}>
+                  <CustomApiAccountsSection />
+                </div>
+              </>
+            ),
+          }}
         />
-        <ComputerAccountGroups onGroups={setGrouped} />
-        <CustomApiAccountsSection />
         <IntelligenceBoard
           firstmateModel={
             <FirstmateModelRow
@@ -814,11 +867,13 @@ export function SubscriptionsTab() {
             />
           }
           models={
-            // Whenever any model can be placed, a custom API's alone included.
-            routing?.dormantPins?.length ||
-            (snapshot && snapshot.providers.length > 0) ||
-            (slots && slots.models.length + slots.byName.length > 0) ? (
+            // The slots and pins say whether the Live voice list sits inside the Models board
+            // or alone, so the block waits for both: a list drawn alone and then again inside
+            // the board loses the focus Call puts on it, which falls to the page.
+            answered(slotSave) && answered(routingSave) ? (
               <ModelsSection
+                accountsKey={liveVoiceAccountsKey(accounts)}
+                decisionsError={decisionSave.error}
                 saving={slotSave.saving || decisionSave.saving || routingSave.saving}
                 slots={slots}
                 routing={routing}
@@ -836,7 +891,11 @@ export function SubscriptionsTab() {
                   slotSave.save(() => window.infinitary.models.setSpeed(key, speed))
                 }
                 onSetReasoning={(key, slot, level) =>
-                  slotSave.save(() => window.infinitary.models.setReasoning(key, slot, level))
+                  slotSave.save(() =>
+                    level === "persistent"
+                      ? window.infinitary.models.setPersistentReasoning(key, slot)
+                      : window.infinitary.models.setReasoning(key, slot, level),
+                  )
                 }
                 onResetSlots={() => {
                   void slotSave.save(() => window.infinitary.models.resetSlots());
@@ -892,7 +951,6 @@ export function SubscriptionsTab() {
           }
         />
         <SettingError error={slotSave.error} surface="model-slots" />
-        <SettingError error={decisionSave.error} surface="decisions" />
         {error && (
           <div
             role="alert"

@@ -2,7 +2,13 @@ package com.getinfinitary.app.journeys
 
 import android.graphics.Rect
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.core.view.children
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Direction
@@ -22,12 +28,15 @@ import kotlin.math.abs
  * Completion: the tab is absent with no panel; a library file the build did not make leaves the panel's place saying so
  * and none of its code runs; the panel draws, reads the board and the computer's music, follows a write, runs one press
  * exactly once, comes back to a computer that started again with a re-read, stays folded across a relaunch, shows the
- * computer's stop as a dot on the title's line whose details hold Retry, and leaves with the tab once removed; its title
+ * computer's stop as a dot on the title's line whose details hold Retry, and leaves with the tab once removed; as on the
+ * desktop, it starts no sound before its first tap, which the computer keeps as its press, so its page after the
+ * relaunch may start sound with no tap while its note on Home still may not (docs/live-prototype-security.md, "Sound"); its title
  * row's buttons ask it and put its note on Home, which follows a write while it shows, counts a second put-up and leaves
  * on Hide; its taps open the seeded task's record and start a message; the self-deciding panel opens the tab only once it
  * says it shows, and its frame reaches neither the message bridge, the network, the parent page's origin nor a socket;
  * the runbook and Automation panels draw with Tasks and Activity left out; the desk's unasked change writes
- * nothing and its tap queues the task naming the panel; Batches' Pause and Resume change the computer's record.
+ * nothing and its tap queues the task naming the panel; Batches' Pause and Resume change the computer's record; a panel whose page's process ended twice on another tab and twice while the app was
+ * away draws again each time with no Retry, and one whose page ends twice in view offers Retry, which draws it.
  *
  * Where Android departs from the iPhone (docs/android.md, "Panels"): a tablet opens in the wide layout and stays there,
  * so on it every step reads the sidebar's Panels choice (`tabRes`), where the iPad turns to its side for two sidebar
@@ -61,6 +70,7 @@ class PanelsTabJourney : TalkJourney() {
         requireThat(title.contains("TALLY"), "Its title: $title")
         requireThat(pageParts().none { it.words.equals("yours", ignoreCase = true) }, "The captain's own panel names no owner")
         requireWordsOnPage("Tally 0", "The panel draws", 60_000)
+        requireWordsOnPage("Sound refused", "A panel never tapped in starts no sound as its page loads", 20_000)
         requireSoon("The panel reads the computer's board", 20_000) { pageParts().any { it.words.endsWith(" tasks", ignoreCase = true) } }
         appearances("panels", header("phone-tally"), "the tally's title")
 
@@ -75,6 +85,10 @@ class PanelsTabJourney : TalkJourney() {
         pressPage("Add one")
         requireWordsOnPage("Tally 42", "The press adds one", 20_000)
         requireThat(home("panel-state", method = "GET").optInt("tally") == 42, "One press, one call on the computer")
+        // The tap reached the computer as the panel's press, which it keeps for the panel's later pages.
+        requireSoon("The computer keeps the tap in the panel's page as its press") {
+            home("panel-state", method = "GET").optBoolean("pressed")
+        }
         verifyPanelAfterReread()
 
         tap(header("phone-tally"))
@@ -88,6 +102,8 @@ class PanelsTabJourney : TalkJourney() {
         picture("panels-folded")
         tap(header("phone-tally"))
         requireWordsOnPage("Tally 42", "Opened again, the panel draws", 60_000)
+        requireWordsOnPage("Sound allowed", "The pressed panel's page after the relaunch starts sound with no tap in it", 20_000)
+        verifyPanelPageEnds()
         verifyPanelCards()
         verifyPanelDraftAndSettings()
         pressCtrl(KeyEvent.KEYCODE_4)
@@ -101,10 +117,10 @@ class PanelsTabJourney : TalkJourney() {
         requireThat(abs(mark.visibleBounds.centerY() - titleRow.visibleBounds.centerY()) <= 2,
             "The dot sits on the title's line: ${mark.visibleBounds} beside ${titleRow.visibleBounds}")
         picture("panels-stopped")
-        mark.click()
+        mark.tapWhenStill()
         val retry = requireVisible(By.res("panel-status-phone-tally/retry"), "the details' Retry", 20_000)
         picture("panels-stopped-details")
-        retry.click()
+        retry.tapWhenStill()
         requireThat(waitForGone(By.res("panel-status-phone-tally"), 30_000), "Retry took the dot away")
         var retried = JSONObject()
         requireSoon("Retry lifted the stop on the computer: $retried") { retried = home("panel-state", method = "GET"); retried.isNull("stopped") }
@@ -162,6 +178,69 @@ class PanelsTabJourney : TalkJourney() {
         home("panel-automation-off")
         requireThat(waitForGone(panelsTabSelector(), 30_000), "The tab leaves once no rule is saved")
         verifyPanelPresses()
+    }
+
+    /**
+     * "On my phone - why all these?": every panel offered Retry once its page's process had ended twice out of sight. Ends
+     * the process Android draws the app's pages in, as Android does under memory pressure (docs/android.md, "Panels").
+     */
+    private fun verifyPanelPageEnds() {
+        repeat(2) { time ->
+            val page = panelPage()
+            pressCtrl(KeyEvent.KEYCODE_2)
+            requireSoon("Ctrl+2 leaves Panels") { !selected(panelsTabSelector()) }
+            endProcess(page)
+            pressCtrl(KeyEvent.KEYCODE_4)
+            requireDrawnAgain(page, "Ended on another tab, time ${time + 1}")
+        }
+        repeat(2) { time ->
+            val page = panelPage()
+            device.pressHome()
+            waitForStop()
+            endProcess(page)
+            bringBack()
+            requireDrawnAgain(page, "Ended while the app was away, time ${time + 1}")
+        }
+        picture("panels-ended-out-of-sight")
+
+        val first = panelPage()
+        endProcess(first)
+        requireDrawnAgain(first, "Ended in view once")
+        endProcess(panelPage())
+        requireVisible(By.res("panel-unresponsive-phone-tally"), "Retry, once the page ended twice in view", 20_000)
+        picture("panels-page-stopped-twice")
+        tap(By.text("Retry"))
+        requireWordsOnPage("Tally 42", "Retry draws the panel", 60_000)
+    }
+
+    /** The panel's page as its window draws it. */
+    private fun panelPage(): WebView {
+        var found: WebView? = null
+        requireSoon("The window draws no panel page") {
+            instrumentation.runOnMainSync {
+                val window = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()?.window
+                found = window?.let { pageIn(it.decorView) }
+            }
+            found != null
+        }
+        return found!!
+    }
+
+    private fun pageIn(view: View): WebView? {
+        if (view is WebView) return view.takeIf { it.isShown }
+        return (view as? ViewGroup)?.children?.firstNotNullOfOrNull(::pageIn)
+    }
+
+    private fun endProcess(page: WebView) {
+        var ended = false
+        instrumentation.runOnMainSync { ended = page.webViewRenderProcess?.terminate() == true }
+        requireThat(ended, "The page's process could not be ended")
+    }
+
+    /** The panel's drawing is back on a new page, with no Retry in its place. */
+    private fun requireDrawnAgain(old: WebView, why: String) {
+        requireSoon("$why: the panel never drew afresh", 60_000) { panelPage() !== old && pageAt("Tally 42") != null }
+        requireThat(!exists(By.res("panel-unresponsive-phone-tally")), "$why: the panel offers Retry")
     }
 
     /**
@@ -239,6 +318,7 @@ class PanelsTabJourney : TalkJourney() {
         requireWords(By.res("panel-card-title"), "Tally note", "The note's title")
         requireWordsOnPage("Note from button", "The note's page draws", 60_000)
         requireWordsOnPage("Put up 1 times", "The note counts one put-up")
+        requireWordsOnPage("Sound refused", "A panel's card waits for a tap on every load, its panel pressed or not", 20_000)
         appearances("panel-card-home", By.res("panel-card-title"), "the note's title")
 
         // The card's page hears the computer's pushes while it shows, as its panel's page does.
@@ -355,23 +435,19 @@ class PanelsTabJourney : TalkJourney() {
     private fun pressPage(words: String) = pressPage(Regex("^" + Regex.escape(words) + "$"))
 
     private fun pressPage(words: Regex) {
-        var place: Rect? = null
-        requireSoon("Nothing on the page says $words", 30_000) {
-            place = pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place
-            place != null
-        }
-        repeat(6) {
-            val at = place!!
-            if (at.top >= 0 && at.bottom <= device.displayHeight - BOTTOM_ROOM) {
-                device.click(at.centerX(), at.centerY())
-                device.waitForIdle()
+        for (attempt in 0..6) {
+            // Resume can first appear in Pause's old place, before the paused sentence pushes it down.
+            // Compare the named row itself half a second apart, even when the surrounding page is already still.
+            val at = stableTarget(interval = 500, timeout = 30_000) {
+                pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place
+            }
+            if (attempt == 6 || (at.top >= 0 && at.bottom <= device.displayHeight - BOTTOM_ROOM)) {
+                device.tapWhenStill(at.centerX(), at.centerY())
+                CardNodes.awaitSettled()
                 return
             }
             runCatching { device.findObject(By.res("panels-list").scrollable(true))?.scroll(Direction.DOWN, 0.4f) }
-            place = pageParts().firstOrNull { words.matches(it.words) && it.place.height() > 0 }?.place ?: at
         }
-        device.click(place!!.centerX(), place!!.centerY())
-        device.waitForIdle()
     }
 
     companion object {

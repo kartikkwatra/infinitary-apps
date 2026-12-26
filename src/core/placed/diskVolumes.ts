@@ -1,10 +1,11 @@
 import { clearTimeout, setTimeout } from "node:timers";
 import { Worker } from "node:worker_threads";
-import type { DiskLocation } from "@shared/diskResources";
+import type { DiskLocation, DiskResources } from "@shared/diskResources";
 import { hostEnv } from "../hostEnv";
 import { READ_VOLUME, READ_VOLUMES } from "./diskVolumeProbe";
 
 export type VolumeSpace = {
+  diskName?: DiskResources["volumes"][number]["panelDisk"];
   device: bigint;
   mountIdentity: string;
   volumeIdentity: string;
@@ -63,10 +64,14 @@ export function pathAnswer(message: unknown): [string, PathReading] | undefined 
 function readPath(path: string): Promise<PathReading> {
   return new Promise((resolve) => {
     const worker = new Worker(READ_VOLUME, { eval: true, workerData: path, env: hostEnv() });
-    worker.unref();
     worker.once("message", resolve);
     worker.once("error", () => resolve(undefined));
     worker.once("exit", () => resolve(undefined));
+    // The caller's budget timer holds the process while it waits; the thread holds none, so a
+    // read on a slow mount ends with the process once its call under way returns, which Node's
+    // exit waits for. After the listener: adding a worker's first "message" listener refs it
+    // again in Node.
+    worker.unref();
   });
 }
 
@@ -136,9 +141,11 @@ export class DiscoveryProbes {
 export function threadDiscovery(): DiskDiscovery {
   return new DiscoveryProbes((paths, message, exited) => {
     const worker = new Worker(READ_VOLUME, { eval: true, workerData: paths, env: hostEnv() });
-    worker.unref();
     worker.on("message", message);
     worker.once("exit", exited);
+    // A probe holds no process, as its time limit's timer holds none. After the listener: adding
+    // a worker's first "message" listener refs it again in Node.
+    worker.unref();
     return () => void worker.terminate();
   }).discover;
 }
@@ -189,7 +196,6 @@ class VolumeThread {
       thread: new Worker(READ_VOLUMES, { eval: true, env: hostEnv() }),
       held: null,
     };
-    slot.thread.unref();
     const answer = (reading: PathReading) => {
       const held = slot.held;
       slot.held = null;
@@ -207,6 +213,10 @@ class VolumeThread {
     };
     slot.thread.once("error", gone);
     slot.thread.once("exit", gone);
+    // No read keeps the process alive, as its budget's timer keeps none: a
+    // read held on a mount that stopped answering never ends. After the
+    // listeners: adding a worker's first "message" listener refs it again in Node.
+    slot.thread.unref();
     this.slot = slot;
     return slot;
   }

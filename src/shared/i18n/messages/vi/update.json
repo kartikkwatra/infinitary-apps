@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "Bản cập nhật đang được cài đặt.",
   "updateCaskFailed": "Homebrew không nâng cấp được Infinitary, nên không có gì thay đổi. Chạy {command} trong Terminal để xem lý do.",
   "updateChannelNotRecorded": "Infinitary không thể ghi nhận kênh cập nhật, nên chưa có gì được cài đặt.",
+  "updateChecked": "Đã kiểm tra {age} trước.",
+  "updateCheckedNow": "Vừa kiểm tra xong.",
   "updateDownloadChecksum": "Bản tải xuống không khớp với mã kiểm tra đã công bố, nên chưa có gì được cài đặt.",
   "updateDownloadNoWrite": "Infinitary không thể ghi vào {folder}. Hãy chuyển ứng dụng sang một thư mục bạn sở hữu, chẳng hạn thư mục chính của bạn, rồi thử lại.",
   "updateDownloadRefused": "Bản tải xuống không bắt đầu (máy chủ trả lời {status}). Hãy thử lại sau.",

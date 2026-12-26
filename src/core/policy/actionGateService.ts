@@ -11,6 +11,7 @@ import {
 } from "../decisions/actionReview";
 import type { TaskEvent } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
+import { captainSentWords } from "../tasks/crewTranscript";
 import { actionKey, gateOrder, keyOf, recordsStep, verdictOf } from "./actionOrder";
 import { stricterApproval } from "./sessionPolicy";
 
@@ -58,11 +59,8 @@ function lineText(line: CrewLine): string | undefined {
   }
 }
 
-/** The captain's own words: the task's ask and each line they sent it. */
-export function captainWords(task: TaskRecord, lines: readonly CrewLine[]): string {
-  const sent = lines.flatMap((line) =>
-    line.kind === "sent" && line.from === "captain" ? [line.text] : [],
-  );
+/** The captain's own words: the task's ask and each line they sent it (`captainSentWords`). */
+export function captainWords(task: TaskRecord, sent: readonly string[]): string {
   return [task.intent?.userWords ?? "", ...sent]
     .filter((words) => words.trim() !== "")
     .join("\n\n");
@@ -300,7 +298,7 @@ export class ActionGate {
         tool: action.tool,
         input: action.input,
         goal: task.goal ?? task.title,
-        captain: captainWords(task, lines),
+        captain: captainWords(task, captainSentWords(lines)),
         transcript: transcriptTail(lines),
         trusted,
         rules: approval.autoReview ?? { environment: [], allow: [], soft_deny: [], hard_deny: [] },

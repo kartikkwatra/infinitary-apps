@@ -5,11 +5,12 @@ import {
   type BatchHoldRow,
   type BatchSendBack,
 } from "@shared/batches";
-import type { Said } from "@shared/i18n/said";
+import { type Said, saidPart } from "@shared/i18n/said";
 import type { RepoView } from "@shared/repos";
 import { Batches, type BatchesOptions } from "../batches/batches";
 import { StalledBatches } from "../batches/stalled";
 import type { WorkflowRun } from "../forge";
+import { currentRequest } from "../session/requestLimit";
 import { answerAsks } from "../storage/decisionStore";
 import type { InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, TaskRecord } from "../storage/taskRecords";
@@ -77,13 +78,14 @@ export function createOwnBatches(owners: {
     };
   };
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
+  approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
   firstmate: () => Pick<FirstmateAgent, "notifyOp"> | undefined;
   /** A line for the Activity feed, as a fact so it follows the language. */
   note: (fact: Said) => void;
   /** The open batch's checks reading changed (`Batches.checksReading`). */
   checksRead?: (repoId: string) => void;
   /** The combine, the push and the read of merged commits; git's own where left out. */
-  git?: Pick<BatchesOptions, "combine" | "push" | "landed" | "branchName">;
+  git?: Pick<BatchesOptions, "combine" | "push" | "landed" | "branchName" | "leftovers">;
   /**
    * What the stuck rule reads (`batchHoldState`): `batches.list`'s answer
    * and the board's rows, or null before the board is read. Absent, no
@@ -149,12 +151,28 @@ export function createOwnBatches(owners: {
     repos: owners.repos,
     forgeFor,
     now: owners.ticker.now,
+    request: currentRequest,
+    // A pass asks the merge question for every approved change, and each answer reads the
+    // project, whose row holds the whole batch, and its standing directions: one projection
+    // reads each once for the pass.
+    readApprovals: (read) => tasks.readProjection(read),
+    ...(owners.approvalsRead ? { approvalsRead: owners.approvalsRead } : {}),
     approved: (taskId, head, repo) => {
       const kept = approval(taskId, head);
       const record = tasks.get(taskId);
       if (!kept) return false;
       const place = approvedWhere(kept, repo);
       return place === true ? covers(record, kept, head) : place;
+    },
+    repairedTo: (taskId, head) => {
+      const record = tasks.get(taskId);
+      const top = standingAuthorization(record?.delivery);
+      if (!record || TaskService.isClosed(record) || !top) return undefined;
+      const carried = [top, ...(top.queued ?? [])].find(
+        (entry) =>
+          batchTakes(tasks, record, entry) && entry.lineage.some((step) => step.fromHead === head),
+      );
+      return carried ? candidateHead(carried) : undefined;
     },
     // The captain's words hold the task's kept merge, which its standing approval keeps
     // whichever of its approvals covers this version (FI3-662).
@@ -344,7 +362,7 @@ export function createOwnBatches(owners: {
           .settling.approvals.endAuthorization(
             change.taskId,
             "invalidated",
-            `its change was sent back from its batch: ${reason}`,
+            saidPart("recordNoteMergeWhySentBack", { reason }),
             { feed: true },
           );
       }
@@ -456,7 +474,7 @@ export function createOwnBatches(owners: {
           facts: { ...facts, fix: target?.key || taskId },
         });
     },
-    repairRefused: ({ repo, open, kind, taskId, head, reason, cause, base, trial }) => {
+    repairRefused: ({ repo, open, kind, taskId, head, reason, cause, base, trial, repairOnly }) => {
       const label =
         open.number === undefined
           ? undefined
@@ -479,7 +497,8 @@ export function createOwnBatches(owners: {
         ...(trial ? { trial } : {}),
       };
       const target = tasks.get(taskId);
-      if (target && !TaskService.isClosed(target)) owners.inbox.enqueue(taskId, { facts });
+      if (!repairOnly && target && !TaskService.isClosed(target))
+        owners.inbox.enqueue(taskId, { facts });
       const repair = open.repair ? tasks.get(open.repair) : undefined;
       if (repair && repair.id !== taskId && !TaskService.isClosed(repair))
         owners.inbox.enqueue(repair.id, {
@@ -511,6 +530,21 @@ export function createOwnBatches(owners: {
             members: open.members.map((member) => tasks.get(member.taskId)?.key ?? member.taskId),
           },
           once: `batch-no-checks:${repo.id}:${open.head}`,
+        },
+        "agent",
+      ),
+    // The first mate's start-now was answered before the batch formed, so one that started none
+    // reaches it here.
+    startFailed: ({ repo, reason, at }) =>
+      owners.firstmate()?.notifyOp(
+        {
+          facts: {
+            kind: "batch-start-failed",
+            project: { id: repo.id, name: repo.name },
+            // i18n-exempt: ends a host's or git's own words as a sentence of the wake
+            reason: /[.!?]$/.test(reason) ? reason : `${reason}.`,
+          },
+          once: `batch-start-failed:${repo.id}:${at}`,
         },
         "agent",
       ),
@@ -579,7 +613,7 @@ export function createOwnBatches(owners: {
       ),
     note: owners.note,
     ...(owners.checksRead ? { checksRead: owners.checksRead } : {}),
-    taskNote: (taskId, text) => tasks.note(taskId, text, { news: true }),
+    taskNote: (taskId, line) => tasks.note(taskId, line, { news: true }),
     ...owners.git,
   });
   owners.ticker.register("batches", TICK_PERIOD_MS, () => batches.sweep());

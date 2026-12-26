@@ -1,16 +1,21 @@
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { UseOnLeftOut } from "@shared/accountUseOn";
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { QuotaSnapshotView } from "@shared/quota";
 import { afterEach, describe, expect, it } from "vitest";
-import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { fakeSessionFactory } from "../../../tests/helpers/fakeSession";
+import { removeLater, scratchDir } from "../../../tests/helpers/scratchDirs";
 import { type AccountBackend, statusFromHealth } from "../accounts/accountBackend";
 import type { CredentialHealth } from "../accounts/credentialHealth";
 import { claudeAvailableModels } from "../claude/claudeModels";
 import { resetStoreLeasesForTest } from "../claude/claudeStoreLease";
 import { AccountVault } from "../pi/accountVault";
-import { bindHere, CLAUDE_LOGIN_HERE } from "./conversations";
+import { ShellGroups } from "../placed/shellGroups";
+import { bindHere, CLAUDE_LOGIN_HERE, startConversations } from "./conversations";
+import { PlacedTasks } from "./placedTasks";
 
 /**
  * The binding a computer that runs work makes when the account the home
@@ -152,4 +157,58 @@ describe("binding Antigravity work on a computer that runs work", () => {
     const binding = await bindHere({ backend: "antigravity", project: "acme-api" }, accounts);
     expect(binding).toEqual({ backend: "antigravity", accountId: id });
   });
+});
+
+// INF-17279's report, piece 2: when a group goes, in every order of events, is
+// `shellGroupsHere.bounded.test.ts`'s fact; this holds the run to handing its own groups over.
+describe("the shell groups of a computer's own run", () => {
+  it("are forgotten for a closed task at its clean-up", async () => {
+    const groups = new ShellGroups();
+    const dataDir = scratchDir("groups-run-");
+    const tasks = new PlacedTasks(dataDir);
+    // Saved as closed, so the clean-up needs no close order, whose sweep reads the real process table.
+    tasks.saveState("task-hull", { turn: 0, seq: 0, kept: 0, closed: true });
+    const run = await startConversations({
+      dataDir,
+      tasks,
+      watchFactories: () => ({ claude: fakeSessionFactory("claude") }),
+      ask: async () => ({}),
+      belowUi: false,
+      shellGroups: groups,
+      log: () => {},
+    });
+    try {
+      groups.add(60001, "task-hull");
+      groups.add(60002, "task-keel");
+      await run.host.answer("inf:session:clean-temp", [{ orderId: "clean-1", task: "task-hull" }]);
+      expect(groups.of(60001)).toBeUndefined();
+      expect(groups.of(60002)?.owner).toBe("task-keel");
+    } finally {
+      await run.close();
+    }
+  });
+});
+
+// INF-17742: earlier versions wrote every task's long command output to one
+// shared temporary folder, where a purge cannot tell whose it is.
+it("removes the command output earlier versions left in the temporary folder as its work starts", async () => {
+  const shared = join(tmpdir(), "infinitary-overflow");
+  mkdirSync(shared, { recursive: true });
+  removeLater(shared);
+  writeFileSync(join(shared, "job-output-30d411a0.txt"), "48 rivets");
+  writeFileSync(join(shared, "task-report-7c1e09b2.txt"), "48 rivets");
+  const dataDir = scratchDir("earlier-output-run-");
+  const run = await startConversations({
+    dataDir,
+    tasks: new PlacedTasks(dataDir),
+    watchFactories: () => ({ claude: fakeSessionFactory("claude") }),
+    ask: async () => ({}),
+    belowUi: false,
+    log: () => {},
+  });
+  try {
+    expect(readdirSync(shared)).toEqual(["task-report-7c1e09b2.txt"]);
+  } finally {
+    await run.close();
+  }
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BatchChange } from "@shared/batches";
+import { fetchFailureKind } from "../workspace/fetchFailure";
 import { APP_GIT_IDENTITY, generatedPaths, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
 
 const CONFLICT = 1;
@@ -36,6 +37,17 @@ export async function mergedTree(
   } catch (caught) {
     if ((caught as { code?: unknown }).code === CONFLICT) return null;
     throw caught;
+  }
+}
+
+/** `mergedTree`, where a clash is no refusal: git's own tree, its clash markers left in the clashing files. */
+export async function markedTree(repoDir: string, ours: string, theirs: string): Promise<string> {
+  try {
+    return await git(repoDir, ["merge-tree", "--write-tree", "--no-messages", ours, theirs]);
+  } catch (caught) {
+    const { code, stdout } = caught as { code?: unknown; stdout?: unknown };
+    if (code !== CONFLICT) throw caught;
+    return String(stdout).split("\n")[0] as string;
   }
 }
 
@@ -219,6 +231,22 @@ export function unread(caught: unknown): null {
   return null;
 }
 
+/**
+ * One read from where the project lives, tried once more when the time limit cut it: a single
+ * slow answer otherwise ended a whole pass, and the pass after it read everything again.
+ */
+export async function readRemote(
+  repoDir: string,
+  args: readonly string[],
+  timeoutMs = REMOTE_TIMEOUT_MS,
+): Promise<string> {
+  const read = () => git(repoDir, [...args], { env: { GIT_TERMINAL_PROMPT: "0" }, timeoutMs });
+  return read().catch((caught: unknown) => {
+    if (fetchFailureKind(caught) !== "timeout") throw caught;
+    return read();
+  });
+}
+
 /** One remote advertisement rechecks the exact carrier refs together, including a fork's pull ref. */
 export async function stackRefsStand(
   dir: string,
@@ -231,10 +259,7 @@ export async function stackRefsStand(
   );
   try {
     const rows = (
-      await git(dir, ["ls-remote", "--refs", "--", remote, ...refs], {
-        env: { GIT_TERMINAL_PROMPT: "0" },
-        timeoutMs,
-      })
+      await readRemote(dir, ["ls-remote", "--refs", "--", remote, ...refs], timeoutMs)
     ).split("\n");
     const advertised = new Set(rows);
     return entries.every((c, i) => advertised.has(`${c.head}\t${refs[i]}`));

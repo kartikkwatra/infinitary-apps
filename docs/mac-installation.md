@@ -106,4 +106,9 @@ It never edits the contents of a signed file.
 Copying a disk-image app carries the direct receipt, so another installation's Homebrew registration or shared channel file cannot force that copy through Homebrew.
 The installed-app checker routes a Homebrew receipt to the existing cask reader and a direct receipt to the native updater.
 The native adapter checks ownership again before checking, downloading or installing, so ownership cannot silently change under existing consent.
-A missing, unreadable or unknown receipt permits neither native replacement nor a guessed Homebrew command; Settings explains that reinstalling through either supported method preserves saved work.
+A missing,
+unreadable or unknown receipt permits neither native replacement nor a guessed Homebrew command;
+Settings explains that reinstalling through either supported method preserves saved work,
+and a Mac controlling that copy's computer says the same on its row instead of up to date (docs/view.md,
+"Updating the first mate's computer").
+The copy a first mate moved onto a Mac starts from, which Infinitary places in that account's `~/Applications` itself, carries the direct receipt (docs/devices.md, "The first mate's copy on a Mac").

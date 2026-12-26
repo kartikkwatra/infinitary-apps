@@ -68,7 +68,7 @@
    Type: one line beside a dot or an icon); the row keeps one line's height. */
 [data-feed-row] {
   display: grid;
-  grid-template-columns: var(--feed-dot) minmax(0, 1fr) var(--feed-time);
+  grid-template-columns: var(--feed-dot) minmax(0, 1fr) minmax(var(--feed-time), max-content);
   column-gap: var(--space-3);
   align-items: center;
   min-height: calc(var(--text-sm) * var(--leading-body));
@@ -101,6 +101,7 @@
   line-height: var(--leading-body);
   text-box: trim-both ex alphabetic;
   text-align: end;
+  white-space: nowrap;
 }
 /* Cut sideways only: the descenders below the trimmed box stay drawn. */
 .line {

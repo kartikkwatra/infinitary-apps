@@ -7,7 +7,9 @@ import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmate
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appToolCommandsOn } from "../axi/appToolSwitch";
 import { withAppToolWords } from "../axi/appToolWords";
+import { SEAT_TOOL_NAMES } from "../axi/seatRegistry";
 import type { SessionSpec } from "../session/session";
+import { AgentSql } from "../sql/agentSql";
 import { seedProject } from "../workspace/seedProject";
 
 // Intent: INF-9584's approved plan, part 6 (`switch`): the first mate keeps
@@ -43,9 +45,10 @@ describe("the first mate's words", () => {
 // Intent: INF-10069's approved plan, part `firstmate-commands`: the first mate's tools become
 // commands behind "the same per-runtime switch as crewmates", with what it is served "unchanged
 // with it off", and "served words name commands". Its first rule, checked over every runtime, build
-// and setting below: it is served commands exactly when its runtime's switch is on. INF-9709's seat
-// answer `first-mate-stays` keeps it off in release builds while INF-14533's `claude-release` turns
-// Claude crewmates on there, so a release build serves a Claude first mate its tools.
+// and setting below: it is served commands exactly when its runtime's switch is on. INF-15553's
+// answer `switch-now`, "Switch Claude now; Pi after its title fix passes a rerun", turns it on in
+// release builds for a Claude first mate, and for a Pi one since INF-16711's rerun passed, so only
+// the setting `none` still serves a first mate its tools.
 describe("a first mate whose runtime's switch is on", () => {
   /** What the first mate on `backend` is served by an app whose switch reads `build`. */
   async function served(
@@ -79,23 +82,18 @@ describe("a first mate whose runtime's switch is on", () => {
   });
 
   it("is served commands exactly then, and the same words as before the switch otherwise", async () => {
-    const VERSIONS = { "0.8.19": false, "0.8.19-alpha.193": true, "0.8.19-beta.1": false };
-    const SETTINGS: Record<string, string[]> = {
-      "": [],
-      all: ["claude", "pi"],
-      claude: ["claude"],
-      pi: ["pi"],
-    };
+    const VERSIONS = ["0.8.19", "0.8.19-alpha.193", "0.8.19-beta.1"];
+    const SETTINGS = ["", "all", "claude", "pi", "none"];
     for (const backend of ["claude", "pi"] as const) {
       const before = words(await served(backend));
-      for (const [version, alpha] of Object.entries(VERSIONS))
-        for (const [setting, names] of Object.entries(SETTINGS)) {
+      for (const version of VERSIONS)
+        for (const setting of SETTINGS) {
           const env: Record<string, string> = setting
             ? { INFINITARY_APP_TOOL_COMMANDS: setting }
             : {};
           const now = words(await served(backend, { version, env }));
           const at = `${backend} ${version} ${setting}`;
-          if (alpha || names.includes(backend)) {
+          if (setting !== "none") {
             expect(
               now.tools.map((tool) => tool.name),
               at,
@@ -154,11 +152,17 @@ describe("a first mate whose runtime's switch is on", () => {
     }
     const help = await run("infinitary-task-axi update --help");
     expect(help).toContain("infinitary-task-axi tasks with projects");
+    // A name with an underscore is never an ordinary word; the others count only in a tool's wording.
+    const names = SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|");
     // The instructions' list gives each command beside its tool's name, as "tool: `command`".
+    const bare = new RegExp(
+      `(?<!-axi )\\b(?:(?:tasks|knowledge|integrations) (?:tool|query)|tasks (?:by key|with projects)|(?:one|never|[Uu]se) personalize|${names})\\b(?!: \`)`,
+      "g",
+    );
     for (const text of [spec.instructions.base, help, ...refusals])
-      expect(text).not.toMatch(
-        /(?<!-axi )\b(?:(?:tasks|knowledge|integrations) (?:tool|query)|tasks (?:by key|with projects)|(?:one|never|[Uu]se) personalize|crew_status|app_state|update_task)\b(?!: `)/,
-      );
+      expect(
+        [...text.matchAll(bare)].map((m) => text.slice(Math.max(0, m.index - 60), m.index + 60)),
+      ).toEqual([]);
   });
 
   it("starts a crewmate on the brief it would have had", async () => {
@@ -221,5 +225,49 @@ describe("the first mate's reads of a project", () => {
     expect(typed.tools.map((tool) => tool.name)).not.toContain("read_project_file");
     expect(typed.tools.map((tool) => tool.name)).not.toContain("search_project");
     expect(typed.instructions.base).not.toContain("infinitary-project-axi");
+  });
+});
+
+// Intent: INF-16650's plan, part 1 (`agent-sql`): the first mate holds `infinitary-task-axi sql`
+// only where its seat serves commands, with no `--out` and no typed tool.
+describe("the first mate's record query", () => {
+  const agentSql = new AgentSql({
+    service: {
+      query: async () => ({
+        columns: ["project_key", "merged"],
+        rows: [
+          { project_key: "INF", merged: 41 },
+          { project_key: "MTR", merged: 3 },
+        ],
+        truncated: false,
+        elapsedMs: 9,
+      }),
+    },
+    holds: () => ({ held: {}, mark: "" }),
+  });
+
+  it("is a verb of its command tool that answers a table, and absent without commands", async () => {
+    const on = setup({ appToolCommands: () => true, agentSql });
+    await on.agent.converse("how many tasks merged last week in each project?");
+    const spec = on.specs[0] as SessionSpec;
+    expect(spec.instructions.base).toContain("`infinitary-task-axi sql --query");
+    expect(spec.tools.map((tool) => tool.name)).not.toContain("sql");
+    const command = spec.tools.find((tool) => tool.name === "app_command");
+    const answer = await command?.run({
+      command:
+        "infinitary-task-axi sql --query \"SELECT project_key, COUNT(*) AS merged FROM v_tasks_v1 WHERE closed_reason = 'merged' GROUP BY project_key\"",
+    });
+    expect(answer?.text).toContain("row_count: 2");
+    expect(answer?.text).toContain("rows[2]{project_key,merged}:");
+    expect(answer?.text).toContain("INF,41");
+    await expect(
+      command?.run({ command: "infinitary-task-axi sql --query 'SELECT 1 AS n' --out rows.jsonl" }),
+    ).rejects.toThrow("Unknown flag: --out");
+
+    const off = setup({ appToolCommands: () => false, agentSql });
+    await off.agent.converse("how many tasks merged last week in each project?");
+    const typed = off.specs[0] as SessionSpec;
+    expect(typed.tools.map((tool) => tool.name)).not.toContain("sql");
+    expect(typed.instructions.base).not.toContain("infinitary-task-axi sql");
   });
 });

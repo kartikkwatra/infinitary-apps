@@ -2,7 +2,7 @@ import InfinitaryKit
 import SwiftUI
 import UIKit
 
-/// INF-1183: Join by its address. One field for the account and computer, such as kun@studio, and
+/// INF-1183: Join by its address. One field for the account and computer, such as you@desktop, and
 /// an optional port, with the computers on this network under them (INF-1312); then, as the join needs them, the computer's fingerprint asked once, and the
 /// password typed once or this phone's key to copy. The link the computer answers is never shown.
 struct PhoneAddressSheet: View {
@@ -44,7 +44,7 @@ struct PhoneAddressSheet: View {
         Group {
             Text(PhoneMessages.phoneAddressTypingHelp())
                 .font(PhoneFont.callout).foregroundStyle(PhoneTheme.secondary)
-            TextField("kun@studio", text: $address)
+            TextField("you@desktop", text: $address)
                 .textFieldStyle(.phone).keyboardType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .submitLabel(.go).onSubmit(submit)

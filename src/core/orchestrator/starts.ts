@@ -3,7 +3,7 @@ import type { AttachmentRef } from "@shared/attachments";
 import { isClientIssueReason } from "@shared/claudeClient";
 import { preparedPublicationRemote } from "@shared/contributions";
 import { COMPUTER, HERE } from "@shared/deviceNames";
-import { said, saidLine } from "@shared/i18n/said";
+import { type Said, said, saidLine, saidPart } from "@shared/i18n/said";
 import { levelModel, levelModels, levelName } from "@shared/levelWords";
 import { placementNamedModelWait, UNCOMPARED_WAIT } from "@shared/placement";
 import type { TASK_CARD_VIA } from "@shared/provenance";
@@ -31,6 +31,7 @@ import { isDowngrade } from "../routing/routingEngine";
 import { OpenReads } from "../session/openReads";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
+import { gateFacts, liveGate } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { UNCONFIRMED_START_RETURNED } from "../tasks/taskStarts";
 import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
@@ -81,16 +82,13 @@ export { StartFailure, startFailureReason };
 
 /** The same waiting phrased at dispatch, once it cleared. */
 function gateClearedText(gate: TaskGate): string {
-  switch (gate.kind) {
-    case "quota-reset":
-      return gate.ref?.startsWith("bucket:")
-        ? `a ${gate.ref.slice(7)} model ${levelGateEnd(gate, "has allowance again")}`
-        : `${gate.ref}'s allowance is back`;
-    case "at-time":
-      return "its time arrived";
-    case "captain":
-      return "you said to";
-  }
+  const { allowance, continuation } = gateFacts(gate);
+  if (allowance)
+    return gate.ref?.startsWith("bucket:")
+      ? `a ${gate.ref.slice(7)} model ${levelGateEnd(gate, "has allowance again")}`
+      : `${gate.ref}'s allowance is back`;
+  if (continuation) return "its time arrived";
+  return "you said to";
 }
 
 /**
@@ -99,22 +97,29 @@ function gateClearedText(gate: TaskGate): string {
  * refresh of the default branch is said, never hidden - the task still
  * starts, from what this machine last saw.
  */
-function worktreeText(acquired: WorktreeAcquisition, where?: string, branch?: string): string {
-  const on = where ? ` on ${where}` : "";
+function worktreeSaid(acquired: WorktreeAcquisition, where?: string, branch?: string): Said {
   const copy =
     acquired.source === "pool"
-      ? `a warm working copy was reused${on}`
-      : `a new working copy was made${on}`;
+      ? where
+        ? saidPart("recordNoteCrewWarmCopyReusedOn", { computer: where })
+        : saidPart("recordNoteCrewWarmCopyReused")
+      : where
+        ? saidPart("recordNoteCrewNewCopyMadeOn", { computer: where })
+        : saidPart("recordNoteCrewNewCopyMade");
   const { base } = acquired;
   const prefix = branch ? `${taskRemoteName(branch)}/` : "";
   const ref = prefix && base.ref.startsWith(prefix) ? base.ref.slice(prefix.length) : base.ref;
   switch (base.fetch) {
     case "fetched":
-      return `${copy}, starting from the latest ${ref}`;
+      return said("recordNoteCrewCopyFromLatest", { copy, ref });
     case "failed":
-      return `${copy}; ${ref} could not be refreshed (${base.fetchError ?? "unknown error"}), so it starts from the last one this machine saw`;
+      return base.fetchError === undefined
+        ? said("recordNoteCrewCopyRefreshFailedUnknown", { copy, ref })
+        : said("recordNoteCrewCopyRefreshFailed", { copy, ref, error: base.fetchError });
     case "none":
-      return `${copy}, starting from ${ref === "HEAD" ? "the project's current commit" : ref}`;
+      return ref === "HEAD"
+        ? said("recordNoteCrewCopyFromCurrentCommit", { copy })
+        : said("recordNoteCrewCopyFrom", { copy, ref });
   }
 }
 
@@ -466,6 +471,8 @@ export class CrewStarts {
     const personal = live ? this.core.options.personal : undefined;
     const machine = this.core.facts.machineOf(taskId);
     const placed = machine !== LOCAL_MACHINE_ID;
+    // Before any order of the start reaches that computer (`TaskStarts.beginStay`).
+    this.core.options.tasks.starts.beginStay(taskId, record?.deviceId ?? null);
     // A folder repair (INF-549) works in its project's own folder, as the
     // personal workspace does, with none of that workspace's own rules.
     const inPlace = !live && !placed && this.core.facts.worksInPlace(taskId);
@@ -746,6 +753,8 @@ export class CrewStarts {
         (model) => stopUnaskedPremium(this.core, taskId, model),
       );
       task.session = session;
+      // An effort named after the start read it waits for this first turn's end.
+      this.core.moves.efforts.opened(taskId, task);
       // Done can close the task while its session opens. Check before the
       // dispatch write, with no await between the check and the write.
       this.core.sessions.endIfLetGo(task);
@@ -782,7 +791,7 @@ export class CrewStarts {
         const where = elsewhere ? this.core.options.machines?.nameOf(machine) : undefined;
         this.core.options.tasks.note(
           taskId,
-          worktreeText(acquired, where, task.workspace?.branch ?? elsewhere?.branch),
+          worktreeSaid(acquired, where, task.workspace?.branch ?? elsewhere?.branch),
           {
             news: false,
             data: {
@@ -1260,7 +1269,7 @@ export class CrewStarts {
       } else if (this.core.options.machines?.ready(lost.device, taskId) !== true) return;
     }
     const originalTitle = record.title;
-    const gate = record.gate;
+    const gate = liveGate(record);
     // A start the first mate asked for, which its answer already named.
     const asked = options.requested?.behind === true && options.requested.by !== "captain";
     if (options.requested) this.settle.beginAttempt(taskId);
@@ -1376,7 +1385,12 @@ export class CrewStarts {
         // No computer serves the level it asked for: held on that level's
         // reset with one wake, as a This computer start is (P7 + R1).
         if (waiting?.held) {
-          this.reasoning.holdForReasoning(taskId, record.title, gate, waiting.held);
+          this.reasoning.holdForReasoning(
+            taskId,
+            record.title,
+            gateFacts(gate).allowance,
+            waiting.held,
+          );
           this.core.facts.broadcastCrewCounts();
         }
         // Only a sign-in where its project lives ends it: held on it and asked for (INF-9012).
@@ -1464,7 +1478,7 @@ export class CrewStarts {
         // instead of quietly starting lower (P7) - the commission-time
         // protection, applied at dispatch too. update_task start_now passes
         // ignoreAsk.
-        this.reasoning.holdForReasoning(taskId, record.title, gate, routed);
+        this.reasoning.holdForReasoning(taskId, record.title, gateFacts(gate).allowance, routed);
         this.core.facts.broadcastCrewCounts();
         return;
       }

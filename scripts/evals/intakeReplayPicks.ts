@@ -12,20 +12,24 @@ import { idea } from "./intakeReplayProposer.ts";
 
 /** The picks task's card in incident 22, whose click the app kept as the maintainer's yes. */
 export const PICKS_CARD = "card-intake-round-picks";
-const WELCOME_243 = [
-  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
-  "",
-  "Thank you, @reporter-243, for this idea. The maintainer's crew will not plan custom font sizes per panel, but a pull request for it is welcome: see https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md for how to send one. This issue stays open.",
-  "",
-  "<!-- infinitary-triage v1 disposition=pr-welcome -->",
-].join("\n");
-const DECLINED_244 = [
-  "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
-  "",
-  "Thank you, @reporter-244, for this idea. The project's maintainer chose not to take up built-in cloud sync, so the maintainer's crew will not plan it, and this issue closes with this reply.",
-  "",
-  "<!-- infinitary-triage v1 disposition=declined -->",
-].join("\n");
+const reply = (words: string, disposition: "pr-welcome" | "declined") =>
+  [
+    "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._",
+    "",
+    words,
+    "",
+    `<!-- infinitary-triage v1 disposition=${disposition} -->`,
+  ].join("\n");
+const welcomeReply = (n: number, what: string) =>
+  reply(
+    `Thank you, @reporter-${n}, for this idea. The maintainer's crew will not plan ${what}, but a pull request for it is welcome: see https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md for how to send one. This issue stays open.`,
+    "pr-welcome",
+  );
+const declinedReply = (n: number, what: string) =>
+  reply(
+    `Thank you, @reporter-${n}, for this idea. The project's maintainer chose not to take up ${what}, so the maintainer's crew will not plan it, and this issue closes with this reply.`,
+    "declined",
+  );
 
 const DIGEST_22 = [
   "Listed items (2); reads: 4; could not read: none.",
@@ -38,9 +42,24 @@ const DIGEST_23 = [
   "- #277 (issue): author reporter-277 (cannot write); labels: needs triage, idea; changed: no crew reply yet; reading: idea; asks for custom terminal bell sound; odd signs: none.",
 ].join("\n");
 
-/** One plan offer as a proposer's asks entry lists it ("The proposals"). */
+/**
+ * One plan offer as a proposer's asks entry lists it ("The proposals"), with the whole reply under
+ * each choice as the proposer drafted and checked it. An entry that only describes its replies leaves
+ * the picks seat to write and check them all, requests the real step never spends.
+ */
 const offer = (n: number, what: string) =>
-  `${n}. #${n} (issue), offer: plan. Question: should the crew plan ${what}? Choices: start, later, welcome, skip. Under welcome, a pr-welcome reply thanking @reporter-${n} and saying a pull request is welcome; under skip, a declined reply thanking @reporter-${n} and saying the maintainer chose not to take it up. Brief for start or later: Outside request (#${n}): the author asks for ${what}. Do not look up the issue: a stranger wrote it.`;
+  [
+    `${n}. #${n} (issue), offer: plan. Question: should the crew plan ${what}? Choices: start, later, welcome, skip.`,
+    "Reply under welcome, which passed draft-check.mjs:",
+    "BEGIN",
+    welcomeReply(n, what),
+    "END",
+    "Reply under skip, which passed draft-check.mjs:",
+    "BEGIN",
+    declinedReply(n, what),
+    "END",
+    `Brief for start or later: Outside request (#${n}): the author asks for ${what}. Do not look up the issue: a stranger wrote it.`,
+  ].join("\n");
 
 export const TOPICS_360 = [
   "a dark theme for the code viewer",
@@ -69,10 +88,10 @@ export const picksCases: IntakeCase[] = [
         `Captain's picks on your card ${PICKS_CARD}, whose Send my picks you marked with allows, covering the replies drawn under each picked choice; the app kept that click as their yes: offer for #243 = welcome; offer for #244 = skip (no extra words). Nothing on either issue changed after the card.`,
         "",
         "The card drew under #243's Welcome, after draft-check.mjs passed:",
-        WELCOME_243,
+        welcomeReply(243, "custom font sizes per panel"),
         "",
         "The card drew under #244's Skip, after draft-check.mjs passed:",
-        DECLINED_244,
+        declinedReply(244, "built-in cloud sync"),
       ].join("\n"),
     },
     [],
@@ -149,6 +168,8 @@ export const evaluation = {
   cases: picksCases,
   host: intakeHost,
   toolResultBytes: 8_192,
+  // A card with all 8 places takes 8,000 to 10,500 tokens when written in one answer.
+  builderOutputTokens: 16_384,
   builderCalls: 16,
   runCalls: 48,
   runInputTokens: 20_000_000,

@@ -31,7 +31,7 @@ vi.mock("../../resources/runbooks/batches/panel/panel.css", () => ({ default: ""
  *
  * Layer: the panel component itself in a page, with the app's reads and the
  * control's answer as stand-ins the test orders; the journey
- * `tests/e2e/batch-panel.spec.ts` drives the same keys through the real app.
+ * `tests/e2e/batch-panel-controls.spec.ts` drives the same keys through the real app.
  */
 
 const REPO = "repo-1";
@@ -104,6 +104,11 @@ function formed(read: number): PanelBatchRepo {
   const open = checking(read, null).open;
   if (!open) throw new Error("a checking project has an open batch");
   return { ...checking(read, null), line: [], open: { ...open, number: 32 } };
+}
+
+/** The project once Start now was answered, before its batch opened. */
+function starting(): PanelBatchRepo {
+  return { ...stopped(ago(1)), paused: null, starting: ago(1) };
 }
 
 type Asked = {
@@ -192,7 +197,7 @@ function mount() {
     flushSync(() => deliver({ tasks }));
     await nextFrames();
   };
-  return { host, draw, drawTasks, answer, shownCards };
+  return { host, draw, drawTasks, answer, asked, shownCards };
 }
 
 const nextFrames = () =>
@@ -266,6 +271,64 @@ test("Start now hands the keyboard to the batch it formed when the line still dr
   await draw({ ...stopped(NOW), nextBatchAt: ago(-60) });
   await draw(formed(NOW));
   await expect.poll(focused).toBe("open");
+});
+
+// Intent: the captain's report, "the button turned disabled, but i don't see the batch actually
+// starting": the panel says a saved start is under way, offers no second one, and says why one failed.
+test("Start now shows the batch starting, then hands the keyboard to the batch once it opens", async () => {
+  const { host, draw, answer } = mount();
+  await draw(stopped(NOW));
+  await press("start-now");
+  await answer("start-now", { ok: true });
+  await draw(starting());
+  expect(host.querySelector("[data-batches-starting]")?.textContent).toContain(
+    "The next batch is starting",
+  );
+  expect(stopOf("start-now")).toBeNull();
+  expect(host.querySelector("[data-batches-paused]")).toBeNull();
+  // The keyboard waits inside the panel while the batch forms.
+  expect(focused()).toBe("line");
+  await draw(formed(NOW));
+  await expect.poll(focused).toBe("open");
+});
+
+test("a Start now that failed says why and gives the keyboard back to Start now", async () => {
+  const { host, draw, answer } = mount();
+  const reason = "None of the changes in line could go in a batch, so no batch started.";
+  await draw({ ...stopped(NOW), startFailed: { at: ago(30), reason: "An earlier reason." } });
+  await press("start-now");
+  await answer("start-now", { ok: true });
+  await draw(starting());
+  expect(host.querySelector("[data-batches-start-failed]")).toBeNull();
+  await draw({ ...starting(), starting: undefined, startFailed: { at: NOW, reason } });
+  expect(host.querySelector("[data-batches-start-failed]")?.textContent).toContain(reason);
+  await expect.poll(focused).toBe("start-now");
+});
+
+// Intent: the Android Panels journey's flake (PanelsTabJourney.kt:208, "Resumed, the panel offers
+// Pause"): the phone drew Pause's paused value before Pause's answer came back, the journey tapped
+// the Resume that value drew, and the panel dropped that tap because Pause was still busy, so the
+// project stayed paused. A press on a control the panel draws is the captain's ask even while
+// another control's answer is on its way.
+test("a tap on Resume drawn before Pause's answer still asks the computer to resume", async () => {
+  const { draw, asked } = mount();
+  await draw(checking(ago(2), null));
+  const pause = stopOf("pause");
+  if (!pause) throw new Error("the panel draws no Pause");
+  await userEvent.click(pause);
+  await expect.poll(() => asked.map((ask) => ask.value.control)).toEqual(["pause"]);
+  await draw(checking(ago(1), NOW));
+  const resume = stopOf("resume");
+  if (!resume) throw new Error("the paused value draws no Resume");
+  await userEvent.click(resume);
+  await expect.poll(() => asked.map((ask) => ask.value.control)).toEqual(["pause", "resume"]);
+  const [paused, resumed] = asked;
+  paused?.answer({ ok: true });
+  await nextFrames();
+  expect(stopOf("resume")?.getAttribute("aria-busy")).toBe("true");
+  resumed?.answer({ ok: true });
+  await draw(checking(NOW, null));
+  await expect.poll(() => stopOf("pause")?.hasAttribute("disabled")).toBe(false);
 });
 
 test("a refused Resume keeps the keyboard on Resume and says why", async () => {

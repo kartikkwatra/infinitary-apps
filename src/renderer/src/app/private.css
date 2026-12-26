@@ -1,0 +1,45 @@
+/* Personal details hidden on screen (privateOnScreen.ts, docs/private-details.md):
+   a bar over the words, in the window and, the same way, in every card's page
+   (FRAME_PRIVATE_SCRIPT). The words stay in the page for copying, selecting and
+   assistive technology; only their drawing is covered. */
+::highlight(inf-private) {
+  background-color: var(--fg-3);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+}
+/* A field holding a detail draws dots until it has the focus. */
+[data-inf-private-field] {
+  -webkit-text-security: disc;
+}
+/* A figure's text draws its fill whatever the highlight's color says, so the
+   text element (a <text> or its <tspan>) holding a hidden detail draws no
+   words while its bar covers it. */
+[data-inf-private-figure] {
+  /* biome-ignore lint/complexity/noImportantStyles: a figure may set its text's fill inline, which only !important outranks */
+  fill: transparent !important;
+  /* biome-ignore lint/complexity/noImportantStyles: as above, for its stroke */
+  stroke: transparent !important;
+}
+/* A bar or a stand-in can be pressed to show its words. */
+:root[data-inf-private-pointing],
+:root[data-inf-private-pointing] * {
+  cursor: pointer;
+}
+/* A stand-in reads as a chip, so its words are never taken for the real name. */
+[data-inf-private-stand-in] {
+  cursor: pointer;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--bg-3);
+  color: var(--fg-2);
+}
+/* The real words beside a stand-in, read by assistive technology and never drawn. */
+.inf-private-real {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

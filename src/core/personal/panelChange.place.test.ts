@@ -48,6 +48,7 @@ const DEVICES: { id: string; asker: PanelChangeAsker; windowOf: WindowOfView }[]
 /** A value for each window's own line that says which fields it sets (`ActionLine.sets`). */
 const VALUES: Partial<Record<(typeof PANEL_CHANGE_NAMES)[number], Record<string, unknown>>> = {
   panel: { reset: true },
+  dictation: { enabled: false },
   "ambient-music": { on: true },
   "card-size": { keepMaximized: true },
 };

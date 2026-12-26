@@ -17,6 +17,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.getinfinitary.app.CardAlerts
+import com.getinfinitary.kit.HomeControl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -25,7 +26,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import java.io.File
-import java.net.Socket
 import java.net.URL
 import java.util.regex.Pattern
 import android.view.InputDevice
@@ -36,7 +36,8 @@ import android.view.MotionEvent
  * the journey joins, the waits and the helpers the iPhone's `PhoneJourney` gives its parts. Each journey class is one
  * part of `scripts/android-test-plan.ts` and runs from its own fresh test home through `scripts/android-journeys.ts`,
  * which names the home to the test through two instrumentation arguments: `joinLink`, an `infinitary://join` link that
- * joins once, and `control`, the home's control address. Both reach the emulator through `adb reverse`.
+ * joins once, and `control`, the home's control address. Both name the emulator's 127.0.0.1, which the runner's bridge
+ * (`EmulatorLoopbackBridge` in the kit's test fixtures) carries to the computer over the emulator's network.
  *
  * The app is driven through UiAutomator, since a card's body lives in a WebView that Compose's own test rule cannot
  * read, and the app's tags are the resource names its Compose tree publishes (`testTagsAsResourceId`).
@@ -70,7 +71,9 @@ abstract class Journey {
         // hides its fields from the next class; Back closes the keyboard first.
         if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
             device.pressBack()
-            device.waitForIdle()
+            assertTrue("The previous keyboard stayed open", CardNodes.waitUntil(WAIT_MS) {
+                !device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
+            })
         }
     }
 
@@ -81,37 +84,9 @@ abstract class Journey {
      */
     protected fun home(command: String, method: String = "POST", body: String? = null, at: String = control): JSONObject {
         val target = URL("${at.trimEnd('/')}/$command")
-        val payload = if (method == "GET") ByteArray(0) else (body ?: "{}").toByteArray()
-        // A plain socket: the app's network policy, which this process shares, refuses cleartext HTTP to 127.0.0.1.
-        Socket(target.host, target.port).use { socket ->
-            socket.soTimeout = CONTROL_BUDGET_MS
-            val request = buildString {
-                append("$method ${target.path} HTTP/1.1\r\nHost: ${target.host}:${target.port}\r\nConnection: close\r\n")
-                if (method != "GET") append("Content-Type: application/json\r\nContent-Length: ${payload.size}\r\n")
-                append("\r\n")
-            }
-            socket.getOutputStream().apply { write(request.toByteArray()); write(payload); flush() }
-            val raw = socket.getInputStream().readBytes().toString(Charsets.UTF_8)
-            val status = raw.substringBefore("\r\n").split(" ").getOrNull(1)?.toIntOrNull()
-            val said = decodeChunks(raw.substringAfter("\r\n\r\n"), raw.substringBefore("\r\n\r\n").contains("chunked", ignoreCase = true))
-            assertEquals("The test home refused $command: $said", 200, status)
-            return JSONObject(said)
-        }
-    }
-
-    /** An HTTP/1.1 body, whole or in chunks. */
-    private fun decodeChunks(body: String, chunked: Boolean): String {
-        if (!chunked) return body
-        val out = StringBuilder()
-        var rest = body
-        while (true) {
-            val size = rest.substringBefore("\r\n").trim().toIntOrNull(16) ?: break
-            if (size == 0) break
-            rest = rest.substringAfter("\r\n")
-            out.append(rest.take(size))
-            rest = rest.drop(size + 2)
-        }
-        return out.toString()
+        val answer = HomeControl.ask(target, method, if (method == "GET") "" else body ?: "{}", CONTROL_BUDGET_MS)
+        assertEquals("The test home refused $command: ${answer.body}", 200, answer.status)
+        return JSONObject(answer.body)
     }
 
     /**
@@ -127,13 +102,10 @@ abstract class Journey {
         val launched = intent.component!!.className
         val replaced = openWindows(launched).keys
         instrumentation.targetContext.startActivity(intent)
-        val deadline = SystemClock.uptimeMillis() + LAUNCH_MS
-        while (true) {
-            val open = openWindows(launched)
-            if (replaced.none { it in open } && open.any { (window, stage) -> stage == Stage.RESUMED && window !in replaced }) break
-            if (SystemClock.uptimeMillis() >= deadline) fail("The app's new window never replaced the one it showed: $open")
-            SystemClock.sleep(100)
-        }
+        if (!CardNodes.waitUntil(LAUNCH_MS, 100) {
+                val open = openWindows(launched)
+                replaced.none { it in open } && open.any { (window, stage) -> stage == Stage.RESUMED && window !in replaced }
+            }) fail("The app's new window never replaced the one it showed: ${openWindows(launched)}")
         assertTrue("The app never came forward", device.wait(Until.hasObject(By.pkg(PACKAGE).depth(0)), LAUNCH_MS))
     }
 
@@ -160,17 +132,14 @@ abstract class Journey {
 
     /** Waits until no window of the app is started, as the iPhone's journey waits for the app to leave the front. */
     protected fun waitForStop(timeout: Long = WAIT_MS) {
-        val deadline = SystemClock.uptimeMillis() + timeout
-        while (SystemClock.uptimeMillis() < deadline) {
+        assertTrue("The app's window never stopped", CardNodes.waitUntil(timeout, 100) {
             var shown = true
             instrumentation.runOnMainSync {
                 val monitor = ActivityLifecycleMonitorRegistry.getInstance()
                 shown = listOf(Stage.STARTED, Stage.RESUMED, Stage.PAUSED).any { monitor.getActivitiesInStage(it).isNotEmpty() }
             }
-            if (!shown) return
-            SystemClock.sleep(100)
-        }
-        fail("The app's window never stopped")
+            !shown
+        })
     }
 
     /** Starts the app on the join screen: the first thing a person sees before they have a computer. */
@@ -199,9 +168,8 @@ abstract class Journey {
         }
         val confirm = waitFor(By.res("join-confirm")) ?: waitFor(By.text(Pattern.compile("Join [^?]+")))
         assertNotNull("The app never asked to join", confirm)
-        confirm!!.click()
+        confirm!!.tapWhenStill()
     }
-
 
     /** The test home's counters, as the iPhone's `home("state", method: "GET")`. */
     protected fun state(): JSONObject = home("state", method = "GET")
@@ -216,7 +184,7 @@ abstract class Journey {
         } else {
             tap(By.res("tab-$name"))
         }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
     }
 
     /** Whether the screen is wide enough for the sidebar, where the strip's tabs are the sidebar picker's and Home is always shown. */
@@ -245,7 +213,7 @@ abstract class Journey {
             // The pager is drawn again as the row of cards changes, and a node gone by then throws before any touch is
             // sent (UiObject2.getAccessibilityNodeInfo), so the next turn of the loop finds the pager again.
             try {
-                pager.children.filter { it.isClickable }.lastOrNull()?.click()
+                pager.children.filter { it.isClickable }.lastOrNull()?.tapWhenStill()
             } catch (_: StaleObjectException) {
                 return@repeat
             }
@@ -261,6 +229,23 @@ abstract class Journey {
     /** The row's place as its pager names it, such as 2 of 3; null while the pager is not drawn. */
     private fun rowPlace(): String? =
         runCatching { device.findObject(By.res("card-pager-count"))?.text }.getOrNull()
+
+    protected fun <T : Any> eventually(why: String, timeout: Long = WAIT_MS, check: () -> T?): T =
+        CardNodes.readUntil(timeout) { check()?.takeUnless { it == false } } ?: throw AssertionError("$why\n${dump()}")
+
+    protected fun waitForRow(title: String, atPlace: () -> Boolean) {
+        assertTrue("The row never settled on $title", CardNodes.waitUntil(WAIT_MS) {
+            atPlace() && device.hasObject(By.res("card-title").text(title)) && CardNodes.settled()
+        })
+    }
+
+    protected fun waitForShownBodyRevealed(timeout: Long = REACH_MS, page: String? = null) {
+        CardNodes.waitForDrawn(timeout) { marker ->
+            val target = By.res(marker)
+            if (page != null) target.hasDescendant(By.res(page))
+            device.hasObject(target)
+        }
+    }
 
     /** The shown card's title, or null. */
     protected fun card(): UiObject2? = waitFor(By.res("card-title"), 5_000)
@@ -306,10 +291,7 @@ abstract class Journey {
         requireVisible(side, "the switch's This phone side")
         val deadline = SystemClock.uptimeMillis() + SETTINGS_ROW_MS
         while (SystemClock.uptimeMillis() < deadline && exists(firstMate)) {
-            val before = placeOf(side)
-            SystemClock.sleep(STILL_MS)
-            val place = placeOf(side)
-            if (place == null || place != before) continue
+            val place = stillRow(side, deadline) ?: break
             val down = SystemClock.uptimeMillis()
             touch(MotionEvent.ACTION_DOWN, place, down)
             val under = placeOf(side)?.contains(place.centerX(), place.centerY()) == true
@@ -322,11 +304,7 @@ abstract class Journey {
     /** True once something matches, without waiting longer than the app takes to draw. */
     protected fun exists(selector: BySelector): Boolean = device.hasObject(selector)
 
-    protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 {
-        val target = waitFor(selector, timeout) ?: fail("Nothing to tap: $selector\n${dump()}").let { error("unreachable") }
-        target.click()
-        return target
-    }
+    protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 
     /**
      * What `use` reads from or does to the node `find` answers, found again whenever the app replaced that node first, as
@@ -351,12 +329,12 @@ abstract class Journey {
      * Taps a control the app may draw again between its find and the tap, such as the message area's newest round, which
      * the conversation page read at each reach replaces with the page's own round.
      */
-    protected fun tapRedrawn(selector: BySelector, timeout: Long = WAIT_MS) {
+    protected fun tapRedrawn(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 {
         val deadline = SystemClock.uptimeMillis() + timeout
-        withLatest("$selector", timeout, find = {
+        return withLatest("$selector", timeout, find = {
             waitFor(selector, maxOf(0L, deadline - SystemClock.uptimeMillis()))
                 ?: fail("Nothing to tap: $selector\n${dump()}").let { error("unreachable") }
-        }) { it.click() }
+        }) { target -> target.also { it.tapWhenStill() } }
     }
 
     /**
@@ -371,10 +349,7 @@ abstract class Journey {
         requireVisible(row, "the Settings row $tag")
         val deadline = SystemClock.uptimeMillis() + SETTINGS_ROW_MS
         while (SystemClock.uptimeMillis() < deadline) {
-            val before = placeOf(row)
-            SystemClock.sleep(STILL_MS)
-            val place = placeOf(row)
-            if (place == null || place != before) continue
+            val place = stillRow(row, deadline) ?: break
             val down = SystemClock.uptimeMillis()
             touch(MotionEvent.ACTION_DOWN, place, down)
             val under = placeOf(row)?.contains(place.centerX(), place.centerY()) == true
@@ -382,6 +357,35 @@ abstract class Journey {
             if (under && waitForGone(row)) return
         }
         fail("The Settings row $tag opened no page\n${dump()}")
+    }
+
+    /**
+     * A long press as a person makes one: the finger goes down on `target` and lifts once `shows` has appeared, or once
+     * `timeout` is spent with nothing shown. Compose counts a long press from when the app's main thread reads the down,
+     * and an up it reads before then makes the press a tap. UiAutomator's `longClick` lifts one and a half long press
+     * timeouts after the down it sent, whatever the app is doing, so a main thread busy as the press went down and until
+     * past that lift read the down and the lift together and took the press for a tap (INF-16624: frames of over 700 ms on
+     * the tablet's stage).
+     */
+    protected fun longPressUntil(target: BySelector, why: String, shows: BySelector, showsWhy: String, timeout: Long = WAIT_MS) {
+        val place = withLatest(why, timeout, find = { requireVisible(target, why, timeout) }) { it.whenStill().visibleBounds }
+        val down = SystemClock.uptimeMillis()
+        touch(MotionEvent.ACTION_DOWN, place, down)
+        val shown = try {
+            waitFor(shows, timeout) != null
+        } finally {
+            touch(MotionEvent.ACTION_UP, place, down)
+        }
+        if (!shown) fail("Never showed: $showsWhy\n${dump()}")
+    }
+
+    private fun stillRow(row: BySelector, deadline: Long): Rect? {
+        var last: Rect? = null
+        val held = CardNodes.waitUntil(deadline - SystemClock.uptimeMillis(), STILL_MS) {
+            val place = placeOf(row)
+            (place != null && place == last && CardNodes.settled()).also { last = place }
+        }
+        return last.takeIf { held }
     }
 
     /** Where what matches stands on the screen, or null while it is not shown or is drawn again. */
@@ -445,12 +449,12 @@ abstract class Journey {
                 val now = found() ?: return node
                 when (whole(now)) {
                     true -> return now
-                    null -> device.waitForIdle()
+                    null -> CardNodes.awaitSettled()
                     false -> {
                         val sheet = device.findObject(By.res("settings-sheet")) ?: return now
                         sheet.setGestureMarginPercentage(0.25f)
                         sheet.scroll(Direction.DOWN, 0.3f)
-                        device.waitForIdle()
+                        CardNodes.awaitSettled()
                     }
                 }
             }
@@ -476,37 +480,7 @@ abstract class Journey {
         repeat(SETTINGS_SCROLLS) { if (!settingsScroll(forward = true)) return }
     }
 
-    /**
-     * Pages the open Settings sheet a step, false once it is at that end. The sheet animates a step, so the step waits
-     * until the sheet's parts stand still on two readings in a row, at most a second: a reading taken mid-step sees rows
-     * the next step carries past unread. The end is read from the sheet's offered actions, since a step's answer can say
-     * no while the sheet still moves on.
-     */
-    private fun settingsScroll(forward: Boolean): Boolean {
-        val action = if (forward) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
-        val page = settingsSheet() ?: return false
-        if (page.actionList.none { it.id == action }) return false
-        val before = settingsPlaces()
-        page.performAction(action)
-        val deadline = SystemClock.uptimeMillis() + SCROLL_SETTLE_MS
-        var last = before
-        var moved = false
-        while (SystemClock.uptimeMillis() < deadline) {
-            SystemClock.sleep(SCROLL_READ_MS)
-            val now = settingsPlaces()
-            if (now != before) moved = true
-            if (moved && now == last) break
-            last = now
-        }
-        return true
-    }
-
-    /** Where the open Settings sheet's parts stand on screen, which changes while the sheet scrolls. */
-    private fun settingsPlaces(): List<Int> {
-        val page = settingsSheet() ?: return emptyList()
-        val bounds = Rect()
-        return (0 until page.childCount).mapNotNull { index -> page.getChild(index)?.let { it.getBoundsInScreen(bounds); bounds.top } }
-    }
+    private fun settingsScroll(forward: Boolean): Boolean = settingsSheet()?.let { CardNodes.scroll(it, forward) } ?: false
 
     protected fun settingsSheet(): AccessibilityNodeInfo? {
         val automation = instrumentation.uiAutomation
@@ -537,7 +511,7 @@ abstract class Journey {
         if (before != null && changes) {
             if (!CardNodes.waitUntil(WAIT_MS) { resumedActivity().let { it != null && it !== before } }) fail("The activity was never made again after night mode turned $asked\n${dump()}")
         }
-        device.waitForIdle()
+        CardNodes.awaitSettled()
     }
 
     protected fun settingsWindows(): Int = instrumentation.uiAutomation.windows.count { findSettings(it.root) != null }
@@ -585,10 +559,6 @@ abstract class Journey {
         const val SHEET_SCROLLS = 6
         const val SETTINGS_SCROLLS = 20
         const val SETTINGS_NUDGES = 4
-        /** The longest a step of the Settings sheet is waited for; a refused step moves nothing and waits it all. */
-        private const val SCROLL_SETTLE_MS = 1_000L
-        /** How far apart the sheet's places are read while a step settles: under a frame would read one frame twice. */
-        private const val SCROLL_READ_MS = 50L
         /** The longest a turn of the row is waited for; on a busy emulator a turn takes about a second. */
         private const val TURN_MS = 5_000L
         private const val CONTROL_BUDGET_MS = 60_000

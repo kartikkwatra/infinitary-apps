@@ -9,11 +9,14 @@ import {
   type IntegrationClientView,
 } from "@shared/integrations";
 import { NO_MCP_POLICY, serverAllowed, toolDenied } from "@shared/mcpPolicy";
+import { ANSWER_CHANGED, actionWatchEvent, lookAtAction } from "../../answerWatch";
 import type {
+  IntegrationActionSpec,
   IntegrationAnswer,
   IntegrationCaller,
   IntegrationConfirmed,
   IntegrationConnection,
+  IntegrationEventSpec,
   IntegrationLook,
 } from "../../binding";
 import { serverBlockedWords, toolDeniedWords } from "../../heldWords";
@@ -462,6 +465,21 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
   /** Whether the sign-in granted Drive's permission (the captain's answer 2a on INF-6447). */
   const hasDrive = (record: { scopes: readonly string[] } | undefined) =>
     record?.scopes.includes(DRIVE_SCOPE) === true;
+  const actionsOf = (record: { scopes: readonly string[] }): IntegrationActionSpec[] => [
+    ...GMAIL_ACTIONS,
+    ...CALENDAR_ACTIONS,
+    ...(hasDrive(record)
+      ? DRIVE_WIDE_ACTIONS
+      : DRIVE_WIDE_ACTIONS.map((spec) => ({ ...spec, unavailable: WITHOUT_DRIVE }))),
+  ];
+  /**
+   * A watch on its reads looks inside the five minutes Google's other events
+   * keep, shared by every turned-on watch (the captain's pick on INF-7264).
+   */
+  const eventsOf = (record: { scopes: readonly string[] }): IntegrationEventSpec[] => {
+    const watch = actionWatchEvent(actionsOf(record), { every: 5, shared: true });
+    return [GMAIL_MESSAGE_EVENT, CALENDAR_CHANGED_EVENT, ...(watch ? [watch] : [])];
+  };
   /**
    * Whether the home's policy allows none of the services a sign-in reaches
    * (all five before one is made, Gmail and Calendar for one without Drive):
@@ -941,14 +959,8 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
         // A sign-in made with Infinitary's retired client has nothing to renew it.
         health: !record.client && !runClient ? "needs_reauth" : record.health,
         ...(everyServiceBlocked(record) ? { blocked: true as const } : {}),
-        actions: [
-          ...GMAIL_ACTIONS,
-          ...CALENDAR_ACTIONS,
-          ...(hasDrive(record)
-            ? DRIVE_WIDE_ACTIONS
-            : DRIVE_WIDE_ACTIONS.map((spec) => ({ ...spec, unavailable: WITHOUT_DRIVE }))),
-        ],
-        events: [GMAIL_MESSAGE_EVENT, CALENDAR_CHANGED_EVENT],
+        actions: actionsOf(record),
+        events: eventsOf(record),
       };
     },
     /**
@@ -1037,6 +1049,13 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     ): Promise<IntegrationLook> => {
       const record = store.read();
       if (!record) throw new Error(SIGN_IN_AGAIN);
+      if (event === ANSWER_CHANGED)
+        return lookAtAction(
+          eventsOf(record).find((spec) => spec.name === ANSWER_CHANGED),
+          (action, input) => self.call(action, input, { kind: "firstmate" }),
+          cursor,
+          filter,
+        );
       return event === CALENDAR_CHANGED_EVENT.name
         ? lookForCalendar(calendar.tools(), record.account, cursor, options.now, filter)
         : lookForMail(gmail.tools(), record.account, cursor, options.now, filter);

@@ -1,4 +1,5 @@
 import * as m from "./i18n/messages.generated";
+import { type Said, said } from "./i18n/said";
 
 /**
  * Where a kept rule applies, as the Keep card names it: a project by its
@@ -66,6 +67,18 @@ export const CORRECTION_OFFER_WORDS = {
 /** The kept confirmation; a project the app no longer knows reads as this project. */
 export function keptProjectDirection(project: string | undefined, text: string): string {
   return project ? m.correctionKept({ project, text }) : m.correctionKeptHere({ text });
+}
+
+/**
+ * `keptDirection` as a fact, for its line on a task's record, which the
+ * record words in the reader's language (docs/i18n.md, "Saved facts").
+ */
+export function keptDirectionSaid(reach: KeepReach | undefined, text: string): Said {
+  if (reach?.kind === "everywhere") return said("correctionKeptEverywhere", { text });
+  if (reach?.kind === "first-mate") return said("correctionKeptFirstMate", { text });
+  return reach?.name
+    ? said("correctionKept", { project: reach.name, text })
+    : said("correctionKeptHere", { text });
 }
 
 /** The kept confirmation at the reach the captain's Keep saved. */

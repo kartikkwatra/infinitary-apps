@@ -19,8 +19,8 @@ import {
   firstMatePlace,
   fromHomeWords,
   googleUpdateThereWords,
-  JOIN_RUNS_WORK,
   joinRefusalWords,
+  joinRunsWorkWords,
   leftLine,
   namedNoticeWords,
   notSentWords,
@@ -218,10 +218,8 @@ describe("controlling another Mac", () => {
       expect(words).not.toMatch(NEVER);
   });
 
-  // INF-5355's review, the captain's answer share-checks-and-keep-card: a first mate's card for
-  // an act Settings shows only on its own computer - moving it, keeping a copy, keeping one of two,
-  // its Secrets - stays up on a computer that controls it and names where to choose it.
-  it("keeps a card for an act only the first mate's computer has, and names that computer", () => {
+  // Without move-from-a-view the handover must stay available on the first mate's computer.
+  it("names the first mate's computer for a Devices handover on an older pairing", () => {
     const fromHome = {
       effect: { kind: "open", target: "devices", item: "mini", fromHome: true } as const,
     };
@@ -343,9 +341,9 @@ describe("joining another Mac at first launch", () => {
       "To keep your first mate on this computer instead, cancel and set it up here.",
     );
     expect(confirm).toContain("Control it from here");
-    expect(confirm).not.toContain(JOIN_RUNS_WORK);
+    expect(confirm).not.toContain(joinRunsWorkWords());
     expect(render({ step: "confirm", address: "192.168.1.20", runsWork: true })).toContain(
-      JOIN_RUNS_WORK,
+      joinRunsWorkWords(),
     );
     expect(
       render({ step: "confirm", address: "192.168.1.20", runsWork: false, alsoPrivate: true }),
@@ -500,7 +498,7 @@ describe("joining another computer by its address at first launch", () => {
     expect(confirm).toContain(
       "Your first mate stays on the computer at <code>studio</code>. Control it from here?",
     );
-    expect(confirm).toContain(JOIN_RUNS_WORK);
+    expect(confirm).toContain(joinRunsWorkWords());
     const refused = render({
       step: "refused",
       refused: "unreachable",

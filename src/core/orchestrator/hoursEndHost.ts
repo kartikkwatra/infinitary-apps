@@ -19,6 +19,7 @@ export function hoursEndOf(
     zone: () => clock.zone(),
     models: hours.models,
     readsHours: () => options.automaticReadsHours?.() === true,
+    hoursOf: (computerId) => hours.hoursOf(computerId),
     active: () => options.tasks.listActive(),
     directions: (repoId) => hours.directions(repoId ?? ""),
     describe: (record) => ({
@@ -46,7 +47,7 @@ export function hoursEndOf(
           false,
         )
         .catch(() => ({ kind: "reach" as const, text: "" }))),
-    move: (record, to, direction) =>
+    move: (record, to, why) =>
       crew.moves.requestComputerMove(
         record.id,
         to ?? RUNS_ON_THIS_MAC,
@@ -54,7 +55,7 @@ export function hoursEndOf(
         [],
         false,
         undefined,
-        direction ? { direction } : {},
+        why,
       ),
     setWatch: (taskId, watch, line) => options.tasks.placement.setHoursWatch(taskId, watch, line),
     deliver: (taskId) => crew.watch.deliverLane(taskId),

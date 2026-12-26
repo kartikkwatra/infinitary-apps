@@ -78,6 +78,7 @@ export function startHomePlacedSessions({
         .list()
         .filter((device) => deviceRunsWork(device.kind))
         .map((device) => device.id),
+    knowsComputers: () => devices.knowsComputers(),
     devicePlace: (deviceId) => devices.placeOf(deviceId),
     projectName: (repoId) => repos.get(repoId)?.name,
     // A placed task's branch and kept work come into its project's own
@@ -87,6 +88,7 @@ export function startHomePlacedSessions({
     refreshDefaultBranch: (repoDir) => workspace.dispatchBase(repoDir),
     folderMissing,
     projectOrigin: (repoId) => repos.get(repoId)?.origin,
+    projectAccount: (repoId) => repos.get(repoId)?.forgeAccount,
     workingBranch: (repoId, taskId) =>
       branchWorkGoesInto(taskId ? tasks.get(taskId) : undefined, repos.get(repoId)),
     projects: () => repos.list().map((repo) => repo.id),

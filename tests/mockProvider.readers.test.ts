@@ -11,7 +11,11 @@ import { encode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { SEAT_COMMAND_TOOL_NAME, seatCommandsNote } from "../src/core/axi/seatCommands";
 import { BROWSER_COMMAND } from "../src/core/browser/commandWords";
-import { DELIVERY_CHANGES, DELIVERY_COMPLETE } from "../src/core/orchestrator/contextDelivery";
+import {
+  DELIVERY_CHANGES,
+  DELIVERY_COMPACT,
+  DELIVERY_COMPLETE,
+} from "../src/core/orchestrator/contextDelivery";
 import { IN_TURN } from "../src/core/orchestrator/openWork";
 import { renderWake } from "../src/core/orchestrator/wakes";
 import { backgroundJobReceipt } from "../src/core/pi/bashWords";
@@ -41,6 +45,7 @@ import {
   indexTaskId,
   lookUpTask,
   providerMessages,
+  providerToolCalls,
   servedInstructions,
   sinceLastUser,
   spawnedTaskOf,
@@ -232,6 +237,109 @@ describe("calledTool reads a first mate's command as a call of the tool it runs"
     expect(toolCallCount(body, "create_task")).toBe(1);
     expect(toolCallCount(body, "emit_card")).toBe(2);
     expect(toolCallCount(body, "close_card")).toBe(0);
+  });
+});
+
+// Intent: INF-15554's brief: "Make providerToolCalls in tests/e2e/providerRequest.ts read a first
+// mate's command lines as the calls they run, as firstmateToolNames and calledTool do", since a
+// release build now serves a Claude first mate commands (docs/axi-commands.md, "The switch").
+describe("providerToolCalls reads a first mate's command as the call it runs", () => {
+  const ask = { role: "user", content: "file the gauge repair" };
+  const line = (command: string, id: string) => [
+    chatCall(SEAT_COMMAND_TOOL_NAME, { command }, id),
+    chatResult("ok", id),
+  ];
+
+  it("reads --input whole and each flag as its field, in each command of a joined line", () => {
+    const body = JSON.stringify({
+      messages: [
+        ask,
+        ...line(
+          `infinitary-card-axi emit --input '{"title":"Mock answer","body":"<p>Filed.</p>"}' && infinitary-task-axi create --title 'Repair the gauge' --short-title 'Gauge repair' --blocked-by-json '["INF-7"]'`,
+          "call_1",
+        ),
+      ],
+    });
+    expect(providerToolCalls(body)).toEqual([
+      { name: "emit_card", args: { title: "Mock answer", body: "<p>Filed.</p>" } },
+      {
+        name: "create_task",
+        args: { title: "Repair the gauge", short_title: "Gauge repair", blocked_by: ["INF-7"] },
+      },
+    ]);
+  });
+
+  it("on Anthropic's wire, under the name Claude's client serves the command tool by", () => {
+    const body = JSON.stringify({
+      messages: [
+        { role: "user", content: [{ type: "text", text: ask.content }] },
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "tool_use",
+              id: "toolu_1",
+              name: `${CLAUDE_SEAT_TOOL_PREFIX}${SEAT_COMMAND_TOOL_NAME}`,
+              input: { command: "infinitary-card-axi close --card-id card-1" },
+            },
+          ],
+        },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: "ok" }] },
+      ],
+    });
+    expect(providerToolCalls(body)).toEqual([{ name: "close_card", args: { card_id: "card-1" } }]);
+  });
+
+  it("reads no call of a help read, or of a line the command tool runs nothing of", () => {
+    const body = JSON.stringify({
+      messages: [
+        ask,
+        ...line("infinitary-task-axi create --help --full", "call_1"),
+        ...line("infinitary-card-axi emit --input @card.json", "call_2"),
+        ...line(
+          "infinitary-card-axi close --card-id card-1 && infinitary-card-axi emit --input '{\"title\": '",
+          "call_3",
+        ),
+        ...line("infinitary-card-axi close --card-id card-1 && rm -rf crew", "call_4"),
+      ],
+    });
+    expect(providerToolCalls(body)).toEqual([]);
+  });
+
+  // Intent: docs/architecture.md's one owner every reader calls: calledTool and providerToolCalls
+  // read each line the same way, so neither counts a call the other misses.
+  it("agrees with calledTool and toolCallCount on every line, run or refused", () => {
+    const lines: [command: string, closes: number][] = [
+      ["infinitary-card-axi close --card-id card-1", 1],
+      ["infinitary-card-axi close --card-id card-1; infinitary-card-axi close --card-id card-2", 2],
+      ["infinitary-card-axi close --help", 0],
+      ["infinitary-card-axi close --card-id card-1 && rm -rf crew", 0],
+      ["infinitary-card-axi close --card-id card-1 && infinitary-card-axi emit --input '{'", 0],
+      ["infinitary-card-axi close --card-id card-1 | tee card.txt", 0],
+    ];
+    for (const [command, closes] of lines) {
+      const body = JSON.stringify({ messages: [ask, ...line(command, "call_1")] });
+      const read = providerToolCalls(body).filter((call) => call.name === "close_card").length;
+      expect(read, command).toBe(closes);
+      expect(toolCallCount(body, "close_card"), command).toBe(closes);
+      expect(calledTool(body, "close_card"), command).toBe(closes > 0);
+    }
+  });
+
+  it("keeps a line that names no first mate command, and a typed call, as they were made", () => {
+    const report = "infinitary-task-axi report --text 'Counted the bolts.'";
+    const body = JSON.stringify({
+      messages: [
+        ask,
+        ...line(report, "call_1"),
+        chatCall("emit_card", { title: "Typed" }, "call_2"),
+        chatResult("ok", "call_2"),
+      ],
+    });
+    expect(providerToolCalls(body)).toEqual([
+      { name: SEAT_COMMAND_TOOL_NAME, args: { command: report } },
+      { name: "emit_card", args: { title: "Typed" } },
+    ]);
   });
 });
 
@@ -684,6 +792,28 @@ describe("newestOpenAsk names the message the served turn carries", () => {
         ),
       ),
     ).toBe("5ca3c26b");
+  });
+
+  // INF-16820: a fold's complete context lists the messages as lines, in their own section.
+  it("reads the lines a context after a fold lists, until a row takes a line's place", () => {
+    const words = "Read the gas meter, then the water meter";
+    const line = { ask_id: "5ca3c26b", words, state: IN_TURN };
+    const older = { ask_id: "0b1c2d3e", words: "Oil the hinge", state: IN_TURN };
+    const folded = {
+      delivery: DELIVERY_COMPACT,
+      open_asks_note: note,
+      open_ask_lines: [
+        line,
+        older,
+        { ask_id: earlier.ask_id, words: "Carry the crates", state: earlier.state },
+      ],
+    };
+    const started = { ask_id: "aa009ef0", sent: "2026-12-10T21:16:30.112Z", state: IN_TURN };
+    expect(newestOpenAsk(served(complete([started]), folded))).toBe("5ca3c26b");
+    expect(
+      newestOpenAsk(served(folded, changes({ changed: [{ ...inTurn, state: "working" }] }))),
+    ).toBe("0b1c2d3e");
+    expect(newestOpenAsk(served(folded, changes({ removed: ["5ca3c26b"] })))).toBe("0b1c2d3e");
   });
 
   // askCapture.ts cuts ids from a UUID's hex digits, so some read as a

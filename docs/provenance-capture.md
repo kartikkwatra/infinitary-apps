@@ -74,6 +74,10 @@ The data is `DecisionRecord` (`src/shared/provenance.ts`, zod schema):
 | `served.steers` | captain words steered into the running turn, located the same way |
 | `disposition` | `outcome` (`clean` / `failed` / `unreported`), the redacted error, what happened to the inbox rows (`acked` / `released` / `reassigned` / `none`), the asks and where they attached, Pi tool call ids (the exact join to arguments and results in the session), card ids emitted, tasks touched, and for a triage the verdict, the `supervision_outcomes` row id and the first mate's lane row an escalation handed off (the id the consuming first mate decision lists on its wake segment) |
 
+A Pi session keeps, with its prompt, the live messages the prompt was appended to, and fingerprints them when its owner reads its served state (`ServedPrefix`, `src/core/pi/servedPrefix.ts`), through the digest a Claude-served seat uses (`PrefixDigest`, section 4).
+Nothing is serialized while Pi serves the prompt: the digest reads the messages ahead, one per turn of the event loop, while the model answers, so the read hashes only what is left.
+The failed-turn thinking strip is the one change made to a message in place after it is served, so it lets go of the digest whenever it changes anything.
+
 The record copies no served text and none of the captain's words: the exact input lives once, in the producer's own Pi session (durable, never pruned), and the record points at it and fingerprints it.
 A decision is anchored only to natural durable tasks: a wake row's task ref, an ask's attached task, or a task acted on by a tool.
 A taskless operational wake that touches no task does not invent a synthetic task, anchor, table or persistence shape, so it writes no `decided` event; its served input remains self-describing in the Pi session.
@@ -106,7 +110,7 @@ The seat preset sets one (`firstmateContractStamp` in `src/core/orchestrator/sea
 The crewmate preset sets one too (`crewmateContractStamp` in `src/core/orchestrator/crewSession.ts`: the version `crewmate`, the sha of the prompt exactly as served, the tool surface's sha, `tools`, each tool's own sha, and `build`, the app builds that wrote them when known), so a Claude crewmate's conversation starts over when an upgrade changed what it was started under (`docs/claude-client.md`).
 The backend adds `instructions_sha` when captain-served instructions are on the session (`docs/sequences.md`) and writes the stamp in its own dialect, again whenever any field changes, never when it is the session's newest one already:
 
-- **Pi**: an `fm-contract` custom entry in the session JSONL, `{version, prompt_sha, instructions_sha?, tools_sha}` (`src/core/pi/session.ts`).
+- **Pi**: an `fm-contract` custom entry in the session JSONL, `{version, prompt_sha, instructions_sha?, tools_sha}` (`recordContract`, `src/core/pi/rollingSession.ts`).
   The dispatch extractor carries `version`, `prompt_sha` and `instructions_sha` into its records, not `tools_sha` (`docs/dispatch-extractor.md`).
 - **Claude**: a `contract` line in the record's sidecar, the same fields (below).
 

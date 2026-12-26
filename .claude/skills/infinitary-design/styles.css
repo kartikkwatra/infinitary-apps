@@ -114,11 +114,22 @@
 /* The lit quote (class inf-lit): the one passage a card asks the reader to notice, such as the
    captain's own message on the unanswered-message notice; its micro label is inf-quote-k. */
 .fm-card-md blockquote.inf-lit {
+  position: relative;
   padding: var(--space-2) var(--space-3);
-  border-inline-start: 2px solid var(--accent);
+  padding-inline-start: calc(var(--space-3) + 2px);
+  border: 0;
   background: var(--accent-dim);
   border-radius: var(--radius-s);
   color: var(--fg-1);
+}
+/* Its accent edge stops where the corners begin, so it stays straight (README, "Accent edges"). */
+.fm-card-md blockquote.inf-lit::before {
+  content: "";
+  position: absolute;
+  inset-block: var(--radius-s);
+  inset-inline-start: 0;
+  width: 2px;
+  background: var(--accent);
 }
 .fm-card-md blockquote p {
   margin: 0;

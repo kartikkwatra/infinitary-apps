@@ -28,9 +28,7 @@
  *     request the merge commit that carries it with the contributor's own
  *     commits - is covered by a note or an exclusion as `check` counts it for
  *     the alpha, and the ledger passes `ledgerProblems`, with each docs site
- *     page a note names edited by the change that adds the note. A branch
- *     built on a batch's version, as a held batch's fix is, skips `change` in
- *     its own check (ci.yml), so the batch is where its note is read.
+ *     page a note names edited by the change that adds the note.
  *
  *   node scripts/release-notes.ts check --source <sha> [--channel alpha|stable]
  *       [--version <v>] [--promoted-from <alpha>] [--reviewed <sha>] [--rehearsal]

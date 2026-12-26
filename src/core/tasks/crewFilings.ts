@@ -1,8 +1,10 @@
 import type { GateRecord } from "@shared/actionGate";
+import { said, saidLine } from "@shared/i18n/said";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { PlanItem } from "@shared/taskPlan";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
+import { markersRefusal, TaskMarkerRefusal } from "./taskMarkers";
 import { RUN_NOTE_KEY } from "./taskOrigin";
 import type { TaskService } from "./taskService";
 import { keyOrId, type TaskWriter } from "./taskWriter";
@@ -36,6 +38,8 @@ export type FileFollowupInput = {
   testPath?: string;
   /** The shape it is filed with, such as a reader's Build row's (docs/agents-reach.md, "A reader's offer rows"); absent, it is sorted when it starts. */
   shape?: WorkShape;
+  /** Strings later work finds it by, checked by `markersRefusal` (docs/task-record.md, "A task's markers"). */
+  markers?: readonly string[];
 };
 
 export type FileFollowupResult = {
@@ -133,6 +137,9 @@ export class CrewFilings {
     if (input.testFailure && !testPath) {
       throw new Error("test_path is required when the follow-up is a test failure.");
     }
+    const markersRefused = input.markers ? markersRefusal(input.markers) : undefined;
+    // i18n-exempt: served to the model as a tool answer
+    if (markersRefused) throw new TaskMarkerRefusal(`Nothing was filed. ${markersRefused}`);
     const run = this.writer.write((): FileFollowupResult => {
       if (testPath) {
         const existing = this.writer.store.openByTestPath(testPath);
@@ -172,23 +179,37 @@ export class CrewFilings {
       if (testPath) this.writer.patch(record.id, { testPath });
       if (lead) this.tasks.capture.saveOrigin(record.id, lead, marked);
       this.tasks.graph.insertLink(record.id, origin.id, "discovered-from", actor, at);
+      const line = saidLine(
+        said("recordNoteTaskFiledWhileWorking", {
+          title: origin.title,
+          key: keyOrId(origin),
+          why: input.why,
+        }),
+      );
       this.writer.addEvent({
         taskId: record.id,
         at,
         actor,
         kind: "note",
-        text: `filed while working on "${origin.title}" (${keyOrId(origin)}): ${input.why}`,
+        text: line.text,
         data: {
           why: input.why,
           originId: origin.id,
           news: true,
           ...(run ? { [RUN_NOTE_KEY]: run } : {}),
+          said: line.said,
         },
         ref: origin.id,
         feed: false,
       });
       if (input.blocksOrigin)
         this.tasks.graph.insertLink(record.id, origin.id, "blocks", actor, at, true);
+      if (input.markers?.length)
+        this.tasks.replaceMarkers(
+          record.id,
+          input.markers,
+          actor === "firstmate" ? "firstmate" : "crewmate",
+        );
       return { record: this.writer.mustGet(record.id), duplicate: false };
     });
     return run();

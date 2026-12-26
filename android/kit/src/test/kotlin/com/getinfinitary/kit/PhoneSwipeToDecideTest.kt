@@ -24,13 +24,14 @@ class PhoneSwipeToDecideTest {
 
     private fun action(
         id: String, label: String, default: Boolean = false, declines: Boolean = false, danger: Boolean = false,
-        variant: String? = null, effect: Map<String, Any>? = null, critique: Boolean = false,
+        variant: String? = null, effect: Map<String, Any>? = null, critique: Boolean = false, confirmDiscard: Boolean = false,
     ): JsonElement = json(buildMap {
         put("id", id); put("label", label)
         if (default) put("default", true)
         if (declines) put("declines", true)
         if (danger) put("danger", true)
         if (critique) put("critique", true)
+        if (confirmDiscard) put("confirmDiscard", true)
         variant?.let { put("variant", it) }
         effect?.let { put("effect", it) }
     })
@@ -79,9 +80,11 @@ class PhoneSwipeToDecideTest {
         }
     }
 
-    /** The real merge card (crewmateCards.ts): Discard carries only `danger: true`. */
+    /** The merge card as the computer sends it (crewmateCards.ts): Discard is marked danger and never `declines`. */
     @Test fun aMergeCardsDiscardOpensAOneRowRedMenu() {
-        val discard = action("discard", "Discard", declines = true, danger = true)
+        val discard = action(
+            "discard", "Discard", danger = true, confirmDiscard = true, effect = mapOf("kind" to "settle", "mode" to "discard"),
+        )
         val merge = action("merge", "Merge", default = true, effect = mapOf("kind" to "merge"))
         val merging = card(actions = listOf(discard, merge))
         assertEquals(PhoneSwipeOutcome.PressAction(merge), PhoneSwipeDecision.resolve(merging, main, PhoneSwipeCardState()))
@@ -102,8 +105,11 @@ class PhoneSwipeToDecideTest {
         )
     }
 
-    /** #426: a throw only decides, so the plan's Critique is in no menu and its tap flies nothing off. */
-    @Test fun critiqueIsNeverThrownAndItsTapLeavesTheCard() {
+    /**
+     * #426: a throw only decides, so the plan's Critique is in no menu; its tap sends the card away until its critique is
+     * in (the captain's choice on the critiqued plan's card), so it flies the card down as any other button does.
+     */
+    @Test fun critiqueIsNeverThrownAndItsTapFliesTheCardDown() {
         val abandon = action("abandon", "Abandon", declines = true)
         val later = action("defer", "Save and defer")
         val critique = action("critique", "Critique", critique = true)
@@ -114,7 +120,7 @@ class PhoneSwipeToDecideTest {
             PhoneSwipeOutcome.OpenMenu(listOf(PhoneSwipeMenuRow(later, false), PhoneSwipeMenuRow(abandon, false))),
             PhoneSwipeDecision.resolve(plan, other, PhoneSwipeCardState()),
         )
-        assertNull(PhoneSwipeDecision.tapDirection(critique, plan))
+        assertEquals(PhoneSwipeTapDirection.Downward, PhoneSwipeDecision.tapDirection(critique, plan))
         val lone = card(actions = listOf(abandon, critique, approve))
         assertEquals(PhoneSwipeOutcome.PressAction(abandon), PhoneSwipeDecision.resolve(lone, other, PhoneSwipeCardState(showsBack = true)))
     }
@@ -128,7 +134,7 @@ class PhoneSwipeToDecideTest {
     /** INF-14156: a note's button takes no press until its body draws, so a throw toward it waits too and says why. */
     @Test fun aNoteThrowWaitsForItsBody() {
         val note = card(noteDone = "Got it")
-        val undrawn = PhoneSwipeCardState(revealed = false)
+        val undrawn = PhoneSwipeCardState(revealed = PhoneCardDraw.of(supported = true, drawn = false, stopped = false).ready)
         assertEquals(PhoneSwipeOutcome.Resist(PhoneSwipeBlockReason.Unavailable), PhoneSwipeDecision.resolve(note, main, undrawn))
         assertEquals(PhoneSwipeWait.Loading, PhoneSwipeWait.of(note, undrawn, inReach = true))
         assertEquals(PhoneSwipeOutcome.PutAside, PhoneSwipeDecision.resolve(note, other, undrawn))

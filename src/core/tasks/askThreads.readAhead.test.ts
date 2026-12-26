@@ -2,6 +2,7 @@ import type Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { askEndingOf } from "../orchestrator/askEnding";
 import { seedTask } from "./seedTask";
 import { TaskService } from "./taskService";
@@ -113,24 +114,7 @@ const KINDS = Object.keys(HOPS) as Hop[];
 
 /** Each statement the reads in `read` ran, by its text, as SQLite runs it. */
 function statementsRun(db: Database.Database, read: () => void): string[] {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as Database.Statement;
-  const { get, all } = statement;
-  const sources: string[] = [];
-  statement.get = function (...args: unknown[]) {
-    sources.push(this.source);
-    return get.apply(this, args as never);
-  };
-  statement.all = function (...args: unknown[]) {
-    sources.push(this.source);
-    return all.apply(this, args as never);
-  };
-  try {
-    read();
-  } finally {
-    statement.get = get;
-    statement.all = all;
-  }
-  return sources;
+  return statementsDuring(db, read).runs.map((run) => run.source);
 }
 
 /** The reads the walk makes for one task alone, which the read-ahead replaces. */

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "six-late-fault-rows",
+      "reason": "Three reach rows and three journey request rows make the branch check pick tests and journeys it missed before; this changes only how the project checks itself."
+    }
+  ]
+}

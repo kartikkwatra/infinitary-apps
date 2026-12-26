@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { FramePartsReader } from "./frameParts";
 import { replacedFrame } from "./journal";
-import { type FrameAbout, LEAST_TRIP_MS, Outbox, PHONE_PART_BYTES } from "./outbox";
+import { encodedOnce, type FrameAbout, LEAST_TRIP_MS, Outbox, PHONE_PART_BYTES } from "./outbox";
 
 /**
  * A socket that records what the outbox writes and pings, and answers only
@@ -453,6 +453,45 @@ describe("the order the outbox writes frames in", () => {
       replacedFrame(1, channelIn("inf:replaced", "fm")),
       pushed(2),
     ]);
+  });
+});
+
+// INF-17629: every window sent the same list shares one encoding of it.
+describe("one push's bytes shared by several devices", () => {
+  it("reaches each device whole at its own pace, in pieces, in parts and as its own reading", () => {
+    const text = JSON.stringify({
+      t: "push",
+      seq: 1,
+      channel: "inf:cards",
+      payload: "Zürich – 東京 ".repeat(40),
+    });
+    const older = JSON.stringify({
+      t: "push",
+      seq: 1,
+      channel: "inf:cards",
+      payload: "Zürich ".repeat(40),
+    });
+    const about = { seq: 1, channel: "inf:cards", spelling: "inf" } as FrameAbout;
+    const quick = outbox({ pieceBytes: 64, aheadTrips: 2 });
+    const slow = outbox({ pieceBytes: 48, aheadTrips: 0 });
+    const parted = outbox({ pieceBytes: 32, aheadTrips: 2 });
+    parted.out.parts = true;
+    const old = outbox({ pieceBytes: 64, aheadTrips: 2 });
+
+    const encoded = encodedOnce();
+    for (const { out } of [quick, slow, parted]) out.send(encoded(text), undefined, about);
+    old.out.send(encoded(older), undefined, about);
+    quick.socket.answerAll();
+    // The slow device's rest is still waiting once the quick one was written all of it.
+    expect(slow.out.waiting).toBeGreaterThan(0);
+    parted.socket.answerAll();
+    old.socket.answerAll();
+    slow.socket.answerAll();
+
+    expect(framesRead(quick.socket, false)).toEqual([text]);
+    expect(framesRead(parted.socket, true)).toEqual([text]);
+    expect(framesRead(old.socket, false)).toEqual([older]);
+    expect(framesRead(slow.socket, false)).toEqual([text]);
   });
 });
 

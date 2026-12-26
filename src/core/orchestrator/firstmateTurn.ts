@@ -1,7 +1,7 @@
 import type { AttachmentRef } from "@shared/attachments";
 import { type CutOff, isAuthFailureMessage } from "@shared/authFailure";
 import type { TurnFailureReason } from "@shared/diagnostics";
-import { isRunawayProviderError } from "@shared/plainProblem";
+import { commandWaitedOn, isRunawayProviderError } from "@shared/plainProblem";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { TurnOrigin } from "./askCapture";
 import type { ReplyFacts } from "./replyLine";
@@ -80,6 +80,34 @@ export function beginTurn(turn: FirstmateTurn): void {
   turn.read.clear();
 }
 
+/** What a command that outlives its turn keeps of it: the turn, and the captain's messages it held. */
+export type LateTurn = { turn: FirstmateTurn; messages: readonly string[] };
+
+/** The turn as it stands, for a command that outlives it: nothing written here reaches a later turn. */
+export function keptTurn(turn: FirstmateTurn, messages: readonly string[]): LateTurn {
+  return {
+    messages,
+    turn: {
+      ...turn,
+      read: new Set(turn.read),
+      sourcesRead: [...turn.sourcesRead],
+      toldChoices: [...turn.toldChoices],
+      pendingReads: [],
+      tools: [],
+      replyFacts: {},
+    },
+  };
+}
+
+/** The captain's messages accepted as steers that the session has not marked read, each once. */
+export function unreadSteerAsks(
+  steers: readonly { askId?: string }[],
+  read: ReadonlySet<string>,
+): string[] {
+  const unread = steers.flatMap(({ askId }) => (askId && !read.has(askId) ? [askId] : []));
+  return [...new Set(unread)];
+}
+
 /** One conclusion for every owner settling a running turn. */
 export type TurnEnd =
   | { kind: "clean"; failure?: never }
@@ -125,7 +153,8 @@ export function turnFailureReason(
   // code out of the position the auth classifier reads.
   const message = error ?? "";
   if (isAuthFailureMessage(message) || message.includes("No signed-in model")) return "sign_in";
-  if (isRunawayProviderError(message)) return "time_limit";
+  if (isRunawayProviderError(message) || commandWaitedOn(message) !== undefined)
+    return "time_limit";
   return providerFailed ? "provider" : "error";
 }
 

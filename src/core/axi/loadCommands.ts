@@ -14,12 +14,19 @@ export type LoadOp =
   | "load.groups"
   | "load.cancel"
   | "load.peak"
-  | "load.own";
+  | "load.own"
+  | "load.program"
+  | "load.leave";
 export type LoadConnection = {
   call: (
     command: string,
     op: LoadOp,
-    input: LoadClaim | LoadReceipt | { hold: string } | { caller: number } | Record<string, never>,
+    input:
+      | (LoadClaim & { command?: string; leave?: string })
+      | LoadReceipt
+      | { hold: string; argv?: string[]; bring?: string }
+      | { caller: number; code?: number }
+      | Record<string, never>,
   ) => Promise<ChannelReply<IntegrationChannelAnswer>>;
 };
 
@@ -138,6 +145,14 @@ export function peakLine(peak: LoadPeak): string {
     : `${measured}; processes its program left still run in its group, so its peak may still rise and the run stays in this computer's line until they end; ${LOAD_COMMAND} cancel ${peak.id} stops them`;
 }
 
+/**
+ * The help line a task reads while its computer's line is off (docs/heavy-runs.md,
+ * "When the scheduler is off"), since the command stays in every shell for cancel.
+ */
+// i18n-exempt: command help served to a model in English
+export const SCHEDULER_OFF_HELP =
+  "This computer's System resource scheduler is off, so a run started here begins at once without waiting its turn, and keeps its id, cancel and peak line.";
+
 export function loadAxi(
   version: string,
   connect: () => Promise<LoadConnection>,
@@ -157,7 +172,7 @@ export function loadAxi(
         await connection.call("load", "load.read", {}),
       ) as Partial<LoadSnapshot>;
       // i18n-exempt: command help served to a model in English
-      return `${encode(read)}\n${encode({ help: [...(read.runs ?? []).flatMap(programEnded), `Use ${LOAD_COMMAND} run --processors <number> --memory-mib <number> -- <program> [arguments]`, "The caller declares the whole run's needs, including processes it starts outside its tree.", `Use ${LOAD_COMMAND} cancel <id> to stop one of this task's runs, waiting or running, or one of its background jobs whose start named this command, by that id; never stop a run by its command text or a process number.`] })}\n`;
+      return `${encode(read)}\n${encode({ help: [...(read.runs ?? []).flatMap(programEnded), ...(read.scheduler === "off" ? [SCHEDULER_OFF_HELP] : []), `Use ${LOAD_COMMAND} run --processors <number> --memory-mib <number> -- <program> [arguments]`, "The caller declares the whole run's needs, including processes it starts outside its tree.", `Use ${LOAD_COMMAND} cancel <id> to stop one of this task's runs, waiting or running, or one of its background jobs whose start named this command, by that id; never stop a run by its command text or a process number.`] })}\n`;
     },
     commands: {
       // i18n-exempt: command help served to a model in English
@@ -181,10 +196,10 @@ export function loadAxi(
       },
       // i18n-exempt: command help served to a model in English
       peak: {
-        usage: "peak --caller <pid>",
+        usage: "peak --caller <pid> [--code <exit code>]",
         description:
           "The run wrapper's request, once its program ends, for the run's measured peak memory beside its declaration, which it prints as its last line. A first line `cancelled: true` tells the wrapper its task's cancel ended the run while its program ran; the wrapper does not print it.",
-        flags: { "--caller": "value" },
+        flags: { "--caller": "value", "--code": "value" },
         run: async (args, connection) => {
           const caller = Number(args.flags["--caller"]);
           if (args.positional.length || !Number.isSafeInteger(caller) || caller <= 0)
@@ -192,8 +207,13 @@ export function loadAxi(
               "Name the run's caller by its positive process number.",
               "VALIDATION_ERROR",
             );
+          const code =
+            args.flags["--code"] === undefined ? undefined : Number(args.flags["--code"]);
           const peak = answered(
-            await connection.call(`peak:${caller}`, "load.peak", { caller }),
+            await connection.call(`peak:${caller}`, "load.peak", {
+              caller,
+              ...(code !== undefined && Number.isSafeInteger(code) ? { code } : {}),
+            }),
           ) as LoadPeak;
           // i18n-exempt: a marker line the run wrapper reads and never prints
           return `${peak.cancelled ? "cancelled: true\n" : ""}${peakLine(peak)}\n`;
@@ -212,6 +232,42 @@ export function loadAxi(
             commands: string[];
           };
           return commands.map((command) => `${command}\n`).join("");
+        },
+      },
+      // i18n-exempt: command help served to a model in English
+      program: {
+        usage: "program --hold <hold> -- <program> [arguments]",
+        description:
+          "The run wrapper's request for a run declared able to leave this computer: the words GitHub would run.",
+        flags: { "--hold": "value" },
+        run: async (args, connection) => {
+          const hold = args.flags["--hold"];
+          if (typeof hold !== "string" || !hold || args.positional.length === 0)
+            throw new AxiError("Name the hold and the program after --.", "VALIDATION_ERROR");
+          return output(
+            await connection.call(`program:${hold}`, "load.program", {
+              hold,
+              argv: args.positional,
+            }),
+          );
+        },
+      },
+      // i18n-exempt: command help served to a model in English
+      leave: {
+        usage: "leave <id> --bring <path|none>",
+        description:
+          "Declare one of this task's runs, waiting in line, able to run on GitHub: it needs nothing but the project's files and public downloads. --bring names a file or folder to bring back, relative to the run's folder, and repeats; none brings back only the log and exit code.",
+        flags: { "--bring": "values" },
+        run: async (args, connection) => {
+          const [hold, ...rest] = args.positional;
+          const named = args.flags["--bring"];
+          const bring = Array.isArray(named) ? named.join(":") : named;
+          if (!hold || rest.length || typeof bring !== "string" || !bring)
+            throw new AxiError(
+              `Name one waiting run by its id and what to bring back: ${LOAD_COMMAND} leave <id> --bring <path|none>.`,
+              "VALIDATION_ERROR",
+            );
+          return output(await connection.call(`leave:${hold}`, "load.leave", { hold, bring }));
         },
       },
       // i18n-exempt: command help served to a model in English
@@ -264,10 +320,17 @@ export function loadAxi(
         },
       },
       run: {
-        usage: "run --processors <number> --memory-mib <number> -- <program> [arguments]",
+        usage:
+          "run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]",
         description:
-          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration; a later declaration of the same work may use it.",
-        flags: { "--processors": "value", "--memory-mib": "value" },
+          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration; a later declaration of the same work may use it. --can-leave with --bring says the run may run on GitHub if it waits long; --here keeps it on this computer whatever INFINITARY_LOAD_LEAVE says.",
+        flags: {
+          "--processors": "value",
+          "--memory-mib": "value",
+          "--can-leave": "switch",
+          "--bring": "values",
+          "--here": "switch",
+        },
         run: async () => {
           throw new AxiError(
             "Run this through the supplied infinitary-load-axi launcher.",
@@ -277,7 +340,7 @@ export function loadAxi(
       },
       claim: {
         usage:
-          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>]",
+          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--command <digest>] [--leave <paths|none>]",
         description:
           "The run wrapper's admission request. It registers only its live process group; it cannot release a running hold.",
         flags: {
@@ -286,6 +349,8 @@ export function loadAxi(
           "--memory-mib": "value",
           "--parent": "value",
           "--caller": "value",
+          "--command": "value",
+          "--leave": "value",
         },
         run: async (args, connection) => {
           const pid = Number(args.flags["--pid"]);
@@ -306,11 +371,14 @@ export function loadAxi(
               "Name the caller by its positive process number.",
               "VALIDATION_ERROR",
             );
+          const { "--command": command, "--leave": leave } = args.flags;
           const reply = await connection.call(`claim:${pid}:${parent ?? ""}`, "load.claim", {
             pid,
             demand: parsed.data,
             ...(typeof parent === "string" ? { parent } : {}),
             ...(caller !== undefined ? { caller } : {}),
+            ...(typeof command === "string" ? { command } : {}),
+            ...(typeof leave === "string" ? { leave } : {}),
           });
           return `${output(reply)}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n`;
         },

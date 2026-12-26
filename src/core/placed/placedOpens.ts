@@ -13,6 +13,7 @@ import {
 import { crewmateResumeToken } from "../orchestrator/crewSession";
 import { errorText } from "../personal/errorText";
 import { compactionNow } from "../session/compaction";
+import { onConversationTurn } from "../session/conversationTurns";
 import type { ControlProfile, SessionBackend, SessionSpec } from "../session/session";
 import {
   FRESH_OPEN,
@@ -392,25 +393,33 @@ export class PlacedOpens {
     const reopening: Promise<boolean> = asking
       .then(async (answer) => {
         if (!answer) return false;
-        // Nothing opened on the routed pick there: the next open routes among the rest.
-        if ("notOpened" in answer && ours()) progress.routed?.passOver();
-        if (!("state" in answer)) return letGo();
-        const { state } = answer;
-        placed.reopenOwed = state.streaming;
-        const spec = await reopenedSpec(progress, state, {
-          ours,
-          letGo,
-          refuse: () => this.reach.refuseHeld(placed.task, true),
-          kept: () => this.reach.host()?.modelKept?.(placed.task, deviceId),
+        // Each held conversation's answer can come at once; `events` waits for this one's take.
+        const taking = onConversationTurn(placed.task, async () => {
+          // Nothing opened on the routed pick there: the next open routes among the rest.
+          if ("notOpened" in answer && ours()) progress.routed?.passOver();
+          if (!("state" in answer)) return letGo();
+          const { state } = answer;
+          placed.reopenOwed = state.streaming;
+          const spec = await reopenedSpec(progress, state, {
+            ours,
+            letGo,
+            refuse: () => this.reach.refuseHeld(placed.task, true),
+            kept: () => this.reach.host()?.modelKept?.(placed.task, deviceId),
+          });
+          if (spec === false || !ours()) return false;
+          if (spec) placed.spec = spec;
+          const replacement = answer.browserlessReplacement ?? refresh?.revocation;
+          if (replacement)
+            this.options.browsers?.()?.legacyRefreshed?.(deviceId, placed.task, replacement);
+          session.reopened(state);
+          if (!session.letGo) this.reach.host()?.reopened(placed.task);
+          return true;
         });
-        if (spec === false || !ours()) return false;
-        if (spec) placed.spec = spec;
-        const replacement = answer.browserlessReplacement ?? refresh?.revocation;
-        if (replacement)
-          this.options.browsers?.()?.legacyRefreshed?.(deviceId, placed.task, replacement);
-        session.reopened(state);
-        if (!session.letGo) this.reach.host()?.reopened(placed.task);
-        return true;
+        placed.taking = taking.then(
+          () => {},
+          () => {},
+        );
+        return taking;
       })
       .catch((caught: unknown) => {
         this.reach.log(`could not open ${placed.task} there again: ${errorText(caught)}`);

@@ -71,7 +71,21 @@ type Listing = {
 };
 
 /** An answer worked out from a listing, and whether a later read of that listing may reuse it. */
-type Worked = { tag: string | undefined; settled: boolean };
+/** `at` is the tag's commit time in milliseconds, beside its name. */
+type Worked = { tag: string | undefined; at?: number; settled: boolean };
+
+/** An answer's tag with its time, when a tag holds the work and its time is known. */
+function answerOf(worked: {
+  tag: string | undefined;
+  at?: number;
+}): { tag: string; at: number } | undefined {
+  return worked.tag !== undefined ? { tag: worked.tag, at: worked.at ?? 0 } : undefined;
+}
+
+/** A held commit's time, in milliseconds (`heldCommitTimes` reads seconds). */
+function timeOf(times: ReadonlyMap<string, number>, commit: string): number {
+  return (times.get(commit) ?? 0) * 1000;
+}
 
 /**
  * The one reader of which tag first holds merged work (docs/task-record.md,
@@ -99,7 +113,10 @@ export class TagReader {
    * each time: one process per wait every five minutes, all started in one
    * turn (INF-15439).
    */
-  private readonly answers = new Map<string, { signature: string; tag: string | undefined }>();
+  private readonly answers = new Map<
+    string,
+    { signature: string; tag: string | undefined; at?: number }
+  >();
 
   constructor(
     private readonly workspace: {
@@ -118,6 +135,15 @@ export class TagReader {
     commits: readonly string[],
     expression: string,
   ): Promise<string | undefined> {
+    return (await this.firstHoldingAt(folder, commits, expression))?.tag;
+  }
+
+  /** `firstHolding`'s tag with its commit's time, in milliseconds. */
+  async firstHoldingAt(
+    folder: string,
+    commits: readonly string[],
+    expression: string,
+  ): Promise<{ tag: string; at: number } | undefined> {
     const listing = await this.listing(folder);
     const key = [folder, expression, ...[...new Set(commits)].sort()].join("\0");
     const kept = this.answers.get(key);
@@ -125,18 +151,22 @@ export class TagReader {
       // Read again: it moves to the end, last to be dropped.
       this.answers.delete(key);
       this.answers.set(key, kept);
-      return kept.tag;
+      return answerOf(kept);
     }
     const worked = await this.work(folder, listing, commits, expression);
     if (worked.settled) {
       this.answers.delete(key);
-      this.answers.set(key, { signature: listing.signature, tag: worked.tag });
+      this.answers.set(key, {
+        signature: listing.signature,
+        tag: worked.tag,
+        ...(worked.at !== undefined ? { at: worked.at } : {}),
+      });
       if (this.answers.size > TAG_ANSWERS_KEPT) {
         const oldest = this.answers.keys().next().value;
         if (oldest !== undefined) this.answers.delete(oldest);
       }
     }
-    return worked.tag;
+    return answerOf(worked);
   }
 
   /**
@@ -186,11 +216,15 @@ export class TagReader {
     const held = asked.filter((tipsOf) => tipsOf !== undefined);
     if (held.length === asked.length) {
       const first = present.find((tag) => held.every((tipsOf) => tipsOf.has(tag.commit)));
-      return { tag: first?.name, settled: present.length === tags.length };
+      return {
+        tag: first?.name,
+        ...(first ? { at: timeOf(times, first.commit) } : {}),
+        settled: present.length === tags.length,
+      };
     }
     found: for (const tag of present) {
       for (const commit of commits) if (!(await holds(folder, commit, tag.commit))) continue found;
-      return { tag: tag.name, settled: false };
+      return { tag: tag.name, at: timeOf(times, tag.commit), settled: false };
     }
     return { tag: undefined, settled: false };
   }

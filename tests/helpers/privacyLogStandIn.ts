@@ -1,8 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { shellWord } from "../../src/core/devices/shellWord";
+import { captureAttribution, captureContext, captureResult } from "./captureLogLines";
 import { scratchDir } from "./scratchDirs";
 
 /**
@@ -70,5 +71,50 @@ export function standInPrivacyLog(): {
     program,
     ask: (folder) => writeFile(asked, `${folder}\n`),
     answer: (value) => writeFile(answered, `${value === "allowed" ? 2 : 0}\n`),
+  };
+}
+
+/**
+ * A stand-in for macOS's log reader that starts a program in `dir` on
+ * `record(dir)`, as a crewmate's command would, and prints the lines macOS
+ * logs when a program opens the microphone on the app's permission. Nothing
+ * opens a real device. `ended` answers the program's exit status once it is
+ * gone, 137 when it was killed.
+ */
+export function standInRecorderLog(): {
+  program: string;
+  record: (dir: string) => Promise<void>;
+  ended: () => string | undefined;
+} {
+  const dir = scratchDir("infinitary-recorder-log-");
+  const program = join(dir, "log");
+  const asked = join(dir, "ask");
+  const status = join(dir, "status");
+  execFileSync("/usr/bin/mkfifo", [asked]);
+  // Numbers no process has, which the script replaces with the app's and the program's.
+  const opened = { responsible: 7_000_001, accessing: 7_000_002, program: "/opt/example/recorder" };
+  const request = "210.7";
+  const [before, rest] = captureAttribution({ request, ...opened }).split(`${opened.responsible}`);
+  const [middle, after] = (rest ?? "").split(`${opened.accessing}`);
+  writeFileSync(
+    program,
+    [
+      "#!/bin/sh",
+      `read dir < ${shellWord(asked)}`,
+      'cd "$dir" || exit 1',
+      "/bin/sleep 600 > /dev/null 2>&1 &",
+      "recorder=$!",
+      `printf '%s\\n' ${shellWord(captureContext({ request, ...opened }))}`,
+      `printf '%s%s%s%s%s\\n' ${shellWord(before ?? "")} "$PPID" ${shellWord(middle ?? "")} "$recorder" ${shellWord(after ?? "")}`,
+      `printf '%s\\n' ${shellWord(captureResult(request, 2))}`,
+      `wait "$recorder"; printf %s "$?" > ${shellWord(status)}`,
+      `read never < ${shellWord(asked)}`,
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  return {
+    program,
+    record: (folder) => writeFile(asked, `${folder}\n`),
+    ended: () => (existsSync(status) ? readFileSync(status, "utf8") : undefined),
   };
 }

@@ -28,8 +28,9 @@ import {
 import { MergeReadings } from "../decisions/mergeReadings";
 import { currentChange } from "../storage/changeProjection";
 import type { DecisionStore, MergeFactsDigest, MergeReceipt } from "../storage/decisionStore";
-import type { DirectionApproval, TaskRecord } from "../storage/taskRecords";
+import type { DirectionApproval, MergeAuthorization, TaskRecord } from "../storage/taskRecords";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { MergeQuestionReads, type MergeReadsAhead } from "./mergeQuestionReads";
 import { mergesInOwnBatch } from "./workShape";
 
 export type MergeDecisionInputs = {
@@ -51,7 +52,7 @@ export type MergeDecisionInputs = {
   onUnreadable?(direction: MergeDirection): void;
   /** Every current direction, whatever it applies to: what a read ahead reads (`readAhead`). */
   everyDirection?(): MergeDirection[];
-};
+} & MergeReadsAhead;
 type Host = Pick<CrewSupervisorOptions, "tasks" | "repos" | "copiesOf" | "now">;
 /** What the question read of the offered card: its words and the risk radar it declared. */
 type OfferedCard = { title: string; text: string; risk?: RiskDeclaration };
@@ -136,10 +137,18 @@ export class SupersededMergeOffer extends Error {}
 /**
  * What a direction-issued approval becomes once the facts its answer read
  * changed: it stands on the answer at the same version, ends in words that
- * say what changed, or is asked again on the next run because another
- * offer or a further change took this question's place.
+ * say what changed, naming when only a newer version ended it, or is asked
+ * again on the next run because another offer or a further change took this
+ * question's place.
  */
-export type MergeRecheck = { stands: DirectionApproval } | { ends: string } | "again";
+export type MergeRecheck =
+  | { stands: DirectionApproval }
+  | { ends: string; newerVersion?: true }
+  | "again";
+
+/** Only a direction heard from the person themself permits a merge (docs/decision-models.md). */
+const permitsMerges = (d: MergeDirection): boolean =>
+  Boolean(d.heard) && d.origin === "captain-turn";
 
 /** Each change between two digests of what the merge question read, in the catalog's words. */
 export function mergeFactChanges(
@@ -187,6 +196,7 @@ function recheckEnd(changes: string, receipt: MergeReceipt | undefined): string 
 export class MergeDirections {
   private readonly pending = new Map<string, { head: string }>();
   private readonly readings: MergeReadings;
+  private readonly reads: MergeQuestionReads;
   constructor(
     private readonly host: Host,
     private readonly input: MergeDecisionInputs,
@@ -197,6 +207,14 @@ export class MergeDirections {
       () => (this.host.now ? this.host.now() : Date.now()),
       input.onUnreadable ? (d) => input.onUnreadable?.(d) : undefined,
     );
+    this.reads = new MergeQuestionReads(host.tasks, this, input);
+  }
+  /**
+   * What `current` reads for every approval standing at a start, while it is still being read
+   * ahead (`MergeQuestionReads`): whoever asks `current` for all of them waits for it first.
+   */
+  approvalsRead(): Promise<void> | undefined {
+    return this.reads.out();
   }
   enabled() {
     return this.input.models.allowsUse("merge");
@@ -295,6 +313,11 @@ export class MergeDirections {
     };
   }
 
+  /** The change `current` reads the ledger for, as the ledger names it; undefined where it reads nothing. */
+  ledgerTarget(record: TaskRecord, review?: string): string | undefined {
+    return target(record, review)?.key;
+  }
+
   current(record: TaskRecord, review?: string, at?: string): MergeReceipt | "checking" | undefined {
     const t = target(record, review);
     if (!t || (at && t.head !== at) || !this.enabled()) return undefined;
@@ -313,11 +336,33 @@ export class MergeDirections {
     const d = facts.directions.find(
       (d) => d.id === receipt.direction?.id && d.revision === receipt.direction.revision,
     );
-    if (!d || (receipt.choice.startsWith("merge:") && (!d.heard || d.origin !== "captain-turn")))
-      return undefined;
+    if (!d || (receipt.choice.startsWith("merge:") && !permitsMerges(d))) return undefined;
     return receipt.choice === `merge:d:${d.id}` || receipt.choice === `ask:d:${d.id}`
       ? receipt
       : undefined;
+  }
+
+  /**
+   * Whether the direction behind an approval a newer version ended may still
+   * approve that version once its crewmate offers it (INF-17450): the merge
+   * question decides this task, and the direction still applies. An answer
+   * needs no reading here, since the merge card it is about takes the place
+   * of the note that waits on this.
+   */
+  mayApproveAgain(record: TaskRecord, ended: MergeAuthorization): boolean {
+    if (!ended.newerVersion || !ended.direction) return false;
+    if (!mergeQuestionDecides(this.host.tasks.policiesOf(record), this.enabled())) return false;
+    const { id } = ended.direction;
+    try {
+      // The ended approval's own project: the task may have another project's change selected now.
+      return this.input
+        .directions(ended.target.repoId)
+        .some((d) => d.id === id && permitsMerges(d));
+    } catch {
+      // Directions that cannot be read approve nothing, and a card release at
+      // start reads this: its note shows instead of stopping the start.
+      return false;
+    }
   }
 
   offer(
@@ -351,7 +396,8 @@ export class MergeDirections {
     const invalidated = { ends: englishOf(said("mergeDirectionInvalidated")) };
     if (!this.enabled()) return { ends: englishOf(said("mergeDirectionUseOff")) };
     const t = target(record, review);
-    if (!t || t.head !== approval.head) return invalidated;
+    if (!t) return invalidated;
+    if (t.head !== approval.head) return { ...invalidated, newerVersion: true };
     const receipt = this.input.ledger.merge(record.id, t.key);
     if (!receipt || receipt.row !== approval.row || receipt.head !== t.head) return invalidated;
     let facts: ReturnType<MergeDirections["facts"]>;

@@ -1,6 +1,5 @@
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { feedRelativeAge } from "@shared/relativeAge";
 import { checksUpdates, type UpdateStatus } from "@shared/update";
 import {
   UPDATE_NOTICES,
@@ -147,7 +146,7 @@ export function updateStep(
   const checked =
     status.checkedAt === undefined
       ? null
-      : UPDATE_STEP_WORDS.checked(feedRelativeAge(status.checkedAt, pressed.now));
+      : UPDATE_STEP_WORDS.checked(status.checkedAt, pressed.now);
   const offered = status.updateAvailable ? status.latestVersion : null;
   if (offered) return offeredStep(status, pressed, offered, { reading, checked, problem });
   if (reading)

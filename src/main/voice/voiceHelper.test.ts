@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { RECOGNIZER_IDLE_MS, recognizerPlaceFor } from "@shared/voiceRecognizer";
+import { RECOGNIZER_IDLE_MS, RecognizerError, recognizerPlaceFor } from "@shared/voiceRecognizer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 class FakeChild extends EventEmitter {
@@ -22,7 +22,7 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => ({ utilityProcess: { fork: fixture.fork } }));
 
-import { createVoiceHelper } from "./voiceHelper";
+import { createVoiceHelper, type VoiceHelperOptions } from "./voiceHelper";
 
 function forked(index: number): FakeChild {
   const child = fixture.children[index];
@@ -67,6 +67,7 @@ describe("the voice helper process", () => {
     expect(fixture.fork).toHaveBeenCalledWith(options.entryPath, [options.modelsDir], {
       serviceName: "Infinitary Voice",
       stdio: "inherit",
+      env: expect.any(Object),
     });
     const child = forked(0);
     expect(child.sent[0]).toMatchObject({ type: "transcribe", audio });
@@ -106,5 +107,104 @@ describe("the voice helper process", () => {
     void helper.warmUp().catch(() => {});
     helper.release();
     expect(forked(0).ended).toHaveBeenCalledOnce();
+  });
+});
+
+/** The environment the helper at `index` was started with. */
+function startedEnv(index: number): NodeJS.ProcessEnv {
+  const options = fixture.fork.mock.calls[index]?.[2] as { env: NodeJS.ProcessEnv } | undefined;
+  if (!options) throw new Error(`No helper process ${index} was started.`);
+  return options.env;
+}
+
+/** Lets the helper's promise chain run to its next wait. */
+async function settle(): Promise<void> {
+  for (let turn = 0; turn < 10; turn++) await Promise.resolve();
+}
+
+// #1503: on a computer with a 2 GB NVIDIA card beside Intel graphics, the
+// speech library takes the discrete card, cannot fit the model there, and
+// dictation failed every time while the Intel graphics could hold it.
+describe("a graphics card too small for the model", () => {
+  /** The reporter's own error on that card. */
+  const OUT_OF_MEMORY =
+    "WebGPU validation failed. [Invalid Buffer (unlabeled)] is invalid. - While encoding [CommandEncoder (unlabeled)].CopyBufferToBuffer([Buffer (unlabeled)], 0, [Invalid Buffer (unlabeled)], 0, 1536000). - While finishing [CommandEncoder (unlabeled)].";
+  const HIDE_NVIDIA = { VK_LOADER_DRIVERS_DISABLE: "*nvidia*,*nouveau*" };
+
+  function helperWith(otherCard: VoiceHelperOptions["otherCard"]) {
+    return createVoiceHelper({
+      entryPath: "/app/out/main/voiceHelper.js",
+      modelsDir: "/data/models",
+      otherCard,
+    });
+  }
+
+  it("starts the helper again on the other card, runs the request there, and keeps that card for the run", async () => {
+    const helper = helperWith(() => HIDE_NVIDIA);
+    const warm = helper.warmUp();
+    forked(0).reply(0, { type: "error", message: OUT_OF_MEMORY });
+    await settle();
+    expect(forked(0).ended).toHaveBeenCalledOnce();
+    expect(startedEnv(1)).toMatchObject(HIDE_NVIDIA);
+    expect(forked(1).sent[0]).toMatchObject({ type: "init" });
+    forked(1).reply(0, { type: "ready" });
+    await warm;
+
+    vi.advanceTimersByTime(RECOGNIZER_IDLE_MS);
+    expect(forked(1).ended).toHaveBeenCalledOnce();
+    const words = helper.transcribe(new Float32Array(8));
+    expect(startedEnv(2)).toMatchObject(HIDE_NVIDIA);
+    forked(2).reply(0, { type: "result", text: "Polish words" });
+    await expect(words).resolves.toBe("Polish words");
+  });
+
+  it("moves a recording that waited behind the failed warm-up to the other card", async () => {
+    const helper = helperWith(() => HIDE_NVIDIA);
+    const warm = helper.warmUp();
+    const audio = new Float32Array([0.5, -0.5]);
+    const words = helper.transcribe(audio);
+    forked(0).reply(0, { type: "error", message: OUT_OF_MEMORY });
+    await settle();
+    const moved = forked(1);
+    expect(moved.sent.map((each) => each.type).sort()).toEqual(["init", "transcribe"]);
+    for (const [index, each] of moved.sent.entries()) {
+      moved.reply(
+        index,
+        each.type === "init" ? { type: "ready" } : { type: "result", text: "on the Intel card" },
+      );
+    }
+    await warm;
+    await expect(words).resolves.toBe("on the Intel card");
+    expect(moved.sent.find((each) => each.type === "transcribe")?.audio).toEqual(audio);
+    expect(fixture.fork).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the card has no memory for the model where there is no other card", async () => {
+    const helper = helperWith(() => null);
+    const words = helper.transcribe(new Float32Array(8));
+    forked(0).reply(0, { type: "error", message: OUT_OF_MEMORY });
+    const error = await words.catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(RecognizerError);
+    expect((error as RecognizerError).failure).toBe("graphics-memory");
+    expect(fixture.fork).toHaveBeenCalledOnce();
+  });
+
+  it("moves only once: the other card failing too says so", async () => {
+    const helper = helperWith(() => HIDE_NVIDIA);
+    const words = helper.transcribe(new Float32Array(8));
+    forked(0).reply(0, { type: "error", message: OUT_OF_MEMORY });
+    await settle();
+    forked(1).reply(0, { type: "error", message: OUT_OF_MEMORY });
+    const error = await words.catch((caught: unknown) => caught);
+    expect((error as RecognizerError).failure).toBe("graphics-memory");
+    expect(fixture.fork).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the card for any other error", async () => {
+    const helper = helperWith(() => HIDE_NVIDIA);
+    const words = helper.transcribe(new Float32Array(8));
+    forked(0).reply(0, { type: "error", message: "no adapter" });
+    await expect(words).rejects.toThrow("no adapter");
+    expect(fixture.fork).toHaveBeenCalledOnce();
   });
 });

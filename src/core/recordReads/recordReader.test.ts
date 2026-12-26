@@ -13,16 +13,16 @@ import { selectTasks } from "../storage/taskSelection";
 import { seedTask } from "../tasks/seedTask";
 import { queryTasksAsync } from "../tasks/taskQuery";
 import { TaskService } from "../tasks/taskService";
-import type { RecordChild, RecordParent } from "./protocol";
+import type { RecordAnswer, RecordChild, RecordParent, RecordRead } from "./protocol";
 import { RECORD_READER_TIMEOUTS, RecordReader } from "./recordReader";
 
 /** The transport boundary only: readiness and replies are controlled by each case. */
 class Peer implements HostChildProcess {
   readonly pid = undefined;
   readonly sent: RecordParent[] = [];
-  readonly kill = vi.fn(() => {
-    for (const exit of this.exits) exit(null);
-  });
+  opened = false;
+  ended = false;
+  readonly kill = vi.fn(() => this.exit());
   private message: (message: unknown) => void = () => {};
   private readonly exits: ((code: number | null) => void)[] = [];
   postMessage(message: unknown) {
@@ -35,7 +35,12 @@ class Peer implements HostChildProcess {
     this.exits.push(listener);
   }
   emit(message: RecordChild) {
+    if (message.type === "ready") this.opened = true;
     this.message(message);
+  }
+  exit() {
+    this.ended = true;
+    for (const exit of this.exits) exit(null);
   }
 }
 
@@ -124,15 +129,14 @@ describe("record reader failure boundaries", () => {
         const selecting = accounts.selectForSpawn("decision", CODEX.provider);
         const resuming = accounts.reselectForResume("resume", "unavailable");
         const routing = router.prepare();
-        const peer = peers[0];
-        if (!peer) throw new Error("reader did not open its transport");
-        if (phase === "answer") {
-          peer.emit({ type: "ready" });
-          await vi.advanceTimersByTimeAsync(0);
-        }
-        await vi.advanceTimersByTimeAsync(
-          phase === "open" ? RECORD_READER_TIMEOUTS.openMs : RECORD_READER_TIMEOUTS.answerMs,
-        );
+        if (!peers[0]) throw new Error("reader did not open its transport");
+        if (phase === "open") await vi.advanceTimersByTimeAsync(RECORD_READER_TIMEOUTS.openMs);
+        // Each hung process ends only what it was reading, so the next one hangs too until none waits.
+        else
+          for (const hung of peers) {
+            hung.emit({ type: "ready" });
+            await vi.advanceTimersByTimeAsync(RECORD_READER_TIMEOUTS.answerMs);
+          }
         await failedSearch;
         const [data, account, resumed, prepared] = await Promise.all([
           preparing,
@@ -155,8 +159,9 @@ describe("record reader failure boundaries", () => {
           )?.result.choice,
         ).toMatchObject({ provider: CODEX.provider, id: CODEX.id });
         expect(synchronous).not.toHaveBeenCalled();
-        expect(peer.kill).toHaveBeenCalledTimes(1);
+        for (const hung of peers) expect(hung.kill).toHaveBeenCalledTimes(1);
 
+        const before = peers.length;
         const recovered = queryTasksAsync(
           tasks,
           { text: "Audit" },
@@ -165,7 +170,7 @@ describe("record reader failure boundaries", () => {
           undefined,
           reach,
         );
-        const next = peers[1];
+        const next = peers[before];
         if (!next) throw new Error("reader did not reopen after failure");
         next.emit({ type: "ready" });
         await vi.advanceTimersByTimeAsync(0);
@@ -243,3 +248,159 @@ describe("the record reader's process at rest", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+// INF-17287's goal: a past window's read "answers on a record the captain's size while the disk is
+// busy, or its refusal says what passes, and one slow read no longer ends the other reads waiting".
+describe("a read past its limit", () => {
+  it("is refused with what passes, and the window's search waiting behind it is answered", async () => {
+    vi.useFakeTimers();
+    const { reader, peers } = readerOverPeers();
+    try {
+      const week = { since: AT - 7 * 86_400_000, until: AT };
+      const review = reader.windowUsage({ ...week, taskIds: ["audit"], totals: true });
+      const refused = expect(review).rejects.toThrow(/over 10 seconds.*A shorter window passes/);
+      const search = reader.closed({ text: "release notes", recentFrom: AT, limit: 50 });
+      peers[0]?.emit({ type: "ready" });
+      await vi.advanceTimersByTimeAsync(RECORD_READER_TIMEOUTS.answerMs);
+      await refused;
+      expect(peers[0]?.kill).toHaveBeenCalledTimes(1);
+
+      peers[1]?.emit({ type: "ready" });
+      await vi.advanceTimersByTimeAsync(0);
+      const [read] = lastBatch(peers[1]);
+      expect(read?.request).toMatchObject({ kind: "closed", input: { text: "release notes" } });
+      peers[1]?.emit({ type: "answer", id: read?.id ?? -1, answer: { ids: ["INF-9443"] } });
+      expect(await search).toEqual({ ids: ["INF-9443"] });
+    } finally {
+      await reader.dispose();
+    }
+  });
+
+  // The rule, for every order of events up to the bound: when a read passes its limit or its process
+  // stops, only what that process was reading is refused, and every other read still gets its own
+  // answer; crewmates' starts and other reads take turns, so neither waits for two of the other's.
+  it("ends only itself, in every order of 7 starts, searches, answers, limits and stops", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setImmediate", "clearImmediate"] });
+    let cases = 0;
+    const explore = async (order: readonly Event[]): Promise<void> => {
+      const next = await play(order, order.length === EVENTS);
+      if (order.length === EVENTS) cases++;
+      else for (const event of next) await explore([...order, event]);
+    };
+    await explore([]);
+    expect(cases).toBeGreaterThan(4_000);
+  });
+});
+
+const EVENTS = 7;
+type Event = "start" | "search" | "open" | "answer" | "limit" | "stop";
+
+/** Plays one order of events on a fresh reader, checks every read after each, and answers which may come next. */
+async function play(order: readonly Event[], drain: boolean): Promise<Event[]> {
+  const { reader, peers } = readerOverPeers();
+  const settled = new Map<string, string>();
+  const expected = new Map<string, string>();
+  const asked: string[] = [];
+  let batches = 0;
+  let reading: { id: number; name: string }[] = [];
+  let lastKind: string | undefined;
+  const kindOf = (name: string | undefined) => name?.split(" ")[0];
+
+  const ask = (kind: "start" | "search") => {
+    const name = `${kind} ${asked.length}`;
+    asked.push(name);
+    const read =
+      kind === "start"
+        ? reader
+            .placed({ rows: [], now: AT, observations: [], prices: { [name]: 1 } })
+            .then((answer) => Object.keys(answer.prices).join())
+        : reader
+            .closed({ text: name, recentFrom: AT, limit: 1 })
+            .then((answer) => answer.ids.join());
+    read.then(
+      (answer) => settled.set(name, `${settled.get(name) ?? ""}answered ${answer}`),
+      () => settled.set(name, `${settled.get(name) ?? ""}refused`),
+    );
+  };
+  const happen = async (event: Event) => {
+    const peer = peers.at(-1);
+    if (event === "start" || event === "search") ask(event);
+    if (event === "open") peer?.emit({ type: "ready" });
+    for (const { id, name } of event === "answer" ? reading : []) {
+      const answer: RecordAnswer =
+        kindOf(name) === "start"
+          ? {
+              data: { work: [], samples: [], charges: {} },
+              prices: { [name]: 1 },
+              learning: { readings: [], cycles: [] },
+            }
+          : { ids: [name] };
+      peer?.emit({ type: "answer", id, answer });
+    }
+    if (event === "limit") vi.advanceTimersByTime(RECORD_READER_TIMEOUTS.answerMs);
+    if (event === "stop") peer?.exit();
+    if (event === "answer" || event === "limit" || event === "stop") {
+      for (const { name } of reading)
+        expected.set(name, event === "answer" ? `answered ${name}` : "refused");
+      reading = [];
+    }
+    vi.advanceTimersByTime(0);
+    for (let tick = 0; tick < 4; tick++) await null;
+    const sent = peers.flatMap((each) => each.sent.filter((message) => message.type === "batch"));
+    for (const batch of sent.slice(batches)) {
+      if (reading.length) throw new Error(`${order}: sent a read while another ran`);
+      reading = batch.reads.map(({ id, request }) => ({ id, name: nameOf(request) }));
+      const kind = kindOf(reading[0]?.name);
+      const kept = asked.filter(
+        (name) => !expected.has(name) && !reading.some((read) => read.name === name),
+      );
+      if (kind === lastKind && kept.some((name) => kindOf(name) !== kind))
+        throw new Error(`${order}: two of one kind in a row while the other waited`);
+      lastKind = kind;
+    }
+    batches = sent.length;
+    if (JSON.stringify([...settled].sort()) !== JSON.stringify([...expected].sort()))
+      throw new Error(
+        `${order}: at ${event}, reads settled as ${JSON.stringify([...settled])}, not ${JSON.stringify([...expected])}`,
+      );
+  };
+  const opening = () => {
+    const peer = peers.at(-1);
+    return peer !== undefined && !peer.ended && !peer.opened;
+  };
+  try {
+    for (const event of order) await happen(event);
+    while (drain && (opening() || reading.length)) await happen(opening() ? "open" : "answer");
+    if (drain && settled.size !== asked.length)
+      throw new Error(`${order}: ${asked.length - settled.size} reads never settled`);
+    return [
+      "start",
+      "search",
+      ...(opening() ? (["open"] as const) : []),
+      ...(reading.length ? (["answer", "limit", "stop"] as const) : []),
+    ];
+  } finally {
+    await reader.dispose();
+  }
+}
+
+function nameOf(request: RecordRead): string {
+  if (request.kind === "placed") return Object.keys(request.input.prices).join();
+  if (request.kind === "closed") return request.input.text;
+  throw new Error(`unexpected ${request.kind} read`);
+}
+
+function readerOverPeers(): { reader: RecordReader; peers: Peer[] } {
+  const peers: Peer[] = [];
+  const spawn = () => {
+    const peer = new Peer();
+    peers.push(peer);
+    return peer;
+  };
+  return { reader: new RecordReader({ spawn }, "record.sqlite"), peers };
+}
+
+function lastBatch(peer: Peer | undefined): { id: number; request: RecordRead }[] {
+  const batch = peer?.sent.findLast((message) => message.type === "batch");
+  return batch?.type === "batch" ? batch.reads : [];
+}

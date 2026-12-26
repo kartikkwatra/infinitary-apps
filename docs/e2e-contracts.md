@@ -21,7 +21,7 @@ A real guard that grows stronger then meets the same valid input it meets in use
   Every call a stand-in model makes (`ScriptedCall`, `tests/helpers/scriptedCalls.ts`: the mock provider, `scriptFirstmateTurn`, the Ollama fixture through `nativeCall`, the Claude seat harness) takes its name and arguments from the tools the app actually serves - the first mate's as `FirstmateAgent` builds them, `CREWMATE_TOOLS`, the coding builtins - and an `app_change` value from its action-catalog line.
   A retired tool, argument or action fails `pnpm typecheck` in the PR checks, not only the Mac e2e run.
   Write a call where the type reaches it (a typed array, `satisfies ScriptedCall`), never as a widened `{ name: string }`.
-  A scenario names the first mate's tools whichever way its build serves them (`docs/axi-commands.md`, "The first mate's commands"): where a request offers the command tool, the mock provider sends a scripted first mate call as that tool's command, `calledTool` counts a command as a call of the tool it runs, and `firstmateToolNames` reads the tools the instructions list (`tests/e2e/providerRequest.ts`; `tests/mockProvider.readers.test.ts`).
+  A scenario names the first mate's tools whichever way its build serves them (`docs/axi-commands.md`, "The first mate's commands"): where a request offers the command tool, the mock provider sends a scripted first mate call as that tool's command, `calledTool` counts a command as a call of the tool it runs, `providerToolCalls` reads it as that call with its arguments, and `firstmateToolNames` reads the tools the instructions list (`tests/e2e/providerRequest.ts`; `tests/mockProvider.readers.test.ts`).
 - **A deliberately invalid input is its own named refusal test.**
   A wrong or missing title, a head this Mac lacks, a moved head and failing checks each have a case in `settle-effects.spec.ts` and `tests/githubStub.test.ts`, never an accidentally malformed happy path.
 - **A request the script does not recognize fails in a way that names it.**
@@ -196,6 +196,15 @@ A script that resolves a frame inside the window takes its selector from `cardBo
 The `e2e-frame-door` Biome rule (`tests/lint/e2e-frame-door.grit`, in `pnpm check`) refuses `frameLocator`, `contentFrame` and any string naming an `iframe` in a `*.spec.ts`; the helper files under `tests/e2e/` are the door's own.
 A spec whose subject is a frame it builds itself, or the iframes an attack plants, says so in `// biome-ignore lint/plugin/e2e-frame-door: <why>`.
 New surfaces that draw a frame get a helper in `frames.ts` or beside their subject, never a selector in a spec.
+
+## A page the app replaces
+
+The app loads a new page in its window at some moments of its own,
+such as the late welcome of the command it started,
+and a read in flight then fails with its page's context destroyed,
+which stops `expect.poll` instead of letting it look again.
+A poll that can meet such a moment reads through `unlessReplaced(read, replaced)` (`tests/e2e/replacedPage.ts`), which answers `replaced` for that failure alone and throws any other.
+A journey whose window opens beside a command waits for the command's welcome with `untilWelcomed(page)` in the same file, which allows for that new page.
 
 ## Input waits for focus
 
@@ -425,13 +434,28 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   `INFINITARY_COMPUTER_SIZE=16gb/8` stands in the computer's memory and processors, so every runner runs the four task browsers a 16 GB computer does, where a small runner's own size would allow one or two (`docs/task-browser.md`, "What a crewmate has"); a spec names another size in `env`.
   Quota fixtures ride `INFINITARY_QUOTA_FIXTURE_DIR`.
   A seeded Grok API key's allowance read goes to a local port nothing listens on (`INFINITARY_GROK_KEY_URL`), never to xAI; a spec that serves that read names its own stub in `env` (`quota-live-sensor.spec.ts`, `docs/quota.md`).
-  So does a seeded Codex, Grok subscription or Kimi Code sign-in's (`INFINITARY_CODEX_USAGE_URL`, `INFINITARY_GROK_USAGE_URL`, `INFINITARY_KIMI_USAGE_URL`), never to ChatGPT, Grok or Kimi with a made-up token; `quota-live-sensor.spec.ts` names its own stubs for Grok's and Kimi's.
-  A seeded sign-in of every Pi provider but Amazon Bedrock (Codex, Grok, Kimi, Copilot, OpenRouter and OpenCode Go) sends its turns, the address its own token names and Grok's pictures to that port too, each at its own path (`INFINITARY_PROVIDER_ORIGIN`, `src/core/pi/providerAddress.ts`), never to the provider with a made-up sign-in: the first mate runs on a seeded Grok subscription by default, even beside the mock provider.
-  The journey runner's setup (`tests/e2e/globalSetup.ts`) names these addresses, the allowance reads' among them, for a work computer's helper a spec runs in its own process, with the Codex and Grok model lists it reads beside each allowance (`tests/e2e/closedProviders.ts`).
-  A packaged launch reads none of these settings, so its entry moves every provider's address to that port in the app's process before the app loads (`closedProvidersScript`).
-  A spec that serves a turn points the provider at its stand-in in `modelsJson`, or in a helper's `pi-base/models.json`, and that address wins; a Copilot subscription's turns go where its own token says, which is that port.
-  `tests/e2e-provider-addresses.bounded.test.ts` runs every case: each kind of launch, what its `models.json` says, each provider, sign-in and listed model, Grok's pictures and the allowance reads.
-  `tests/e2e-launch.test.ts` checks every provider the sensor polls, in `hermeticEnv` and in a packaged launch's entry, so a provider added without an address in either fails there.
+  So does a seeded Kimi Code or Grok subscription sign-in's (`INFINITARY_GROK_USAGE_URL`,
+  `INFINITARY_KIMI_USAGE_URL`),
+  never to Grok or Kimi with a made-up token;
+  `quota-live-sensor.spec.ts` names its own stubs for Grok's and Kimi's.
+  Every other address a run could reach is closed by one owner,
+  `tests/helpers/closedRun.ts`:
+  the unit setup,
+  the journey runner's setup (`tests/e2e/globalSetup.ts`) and `hermeticEnv` each call `closedRunEnv` and add nothing of their own,
+  so a work computer's helper a spec runs in its own process is closed the same way as the launched app (INF-16544).
+  A network fence (`tests/helpers/networkFence.cjs`,
+  loaded through `NODE_OPTIONS=--require`,
+  in a packaged launch's entry too) refuses Node's `net`,
+  `tls` and `dns` for any address that is not this computer's own;
+  Chromium gets `--host-resolver-rules`,
+  which keep `localhost` and `*.localhost` names,
+  and git and curl a dead proxy through `all_proxy` alone,
+  since electron-builder's downloader sends every request to `http_proxy` and `HTTPS_PROXY` whatever `NO_PROXY` says.
+  A test that reaches a real service on purpose names it by building its environment with `unfenced` (`tests/helpers/closedRun.ts`).
+  A provider's turns, its model lists and its pictures therefore never leave, with no setting of the app for it.
+  A live lane (`LIVE_LANES` in `closedRun.ts`) opts out by its own switch; a spec that serves an answer names that setting in `env`, which wins.
+  `tests/helpers/closedRun.test.ts` fails on a `StandIns` key with no closed value.
+  A spec that serves a turn points the provider at its stand-in in `modelsJson`, or in a helper's `pi-base/models.json`, and that address wins.
   An OpenCode Go key's allowance read goes to that same unused port (`INFINITARY_OPENCODE_GO_USAGE_URL`), never to OpenCode; `opencode-go.spec.ts` names its own stub.
   A seeded Copilot sign-in's allowance read goes there too (`INFINITARY_COPILOT_USAGE_URL`), never to GitHub with a made-up token; `quota-live-sensor.spec.ts` and `copilot-sign-in.spec.ts` serve it from the stand-in in `tests/e2e/copilotAllowance.ts`, and `computer-keys.spec.ts` names its own.
   A seeded Claude login's allowance read goes there too (`INFINITARY_CLAUDE_USAGE_URL`), never to Anthropic with a made-up token; `quota-live-sensor.spec.ts` and `claude-seat-cutoff.spec.ts` name their own stubs.

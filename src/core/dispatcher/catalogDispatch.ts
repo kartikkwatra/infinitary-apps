@@ -43,6 +43,7 @@ import {
 } from "@shared/windowAsks";
 import { addedPrivateSite } from "../browser/privateSites";
 import { keepSeveralTimes } from "../connection/automationCompatibility";
+import { contractChange } from "../connection/contractChanges";
 import type { CoreServices } from "../coreServices";
 import { unstepped } from "../freeze/passSteps";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
@@ -64,13 +65,17 @@ export type CoreHandlers = {
  * Where the captain's words for a direction change were heard is who asked,
  * never what the request says (docs/knowledge.md, "Heard from the
  * captain"): the captain's own window, or the words the first mate cited,
- * which `heardDirection` checked before the actor carried them.
+ * which `heardDirection` checked before the actor carried them. The first
+ * mate's own Start now also wakes it when it fails (docs/forge.md, "Batch
+ * controls"); the captain's shows on the panel alone.
  */
 export function heardFromActor<A extends readonly unknown[]>(
   channel: string,
   args: A,
   actor: ActionActor,
 ): A {
+  if (channel === "inf:repos:batch-control" && actor.kind === "firstmate")
+    return [...args, true] as unknown as A;
   if (channel !== "inf:knowledge:direction:set") return args;
   const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
   const heard: KnowledgeDirectionHeard | undefined =
@@ -80,11 +85,15 @@ export function heardFromActor<A extends readonly unknown[]>(
 
 /**
  * Lines whose trail only the first mate writes: the captain's own card
- * moves (the window's minus and show, the phone's, the command's) leave no
- * line, so they run on their direct path, never queued behind Settings
- * writes or reading the stack's places before and after.
+ * moves and view switches leave no line. The direct card moves also avoid
+ * the Settings queue and the reads of the stack before and after.
  */
-const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set(["show-card", "card-aside"]);
+const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set([
+  "show-card",
+  "card-aside",
+  "card-view",
+]);
+const CARD_VIEW_FOLLOWS = contractChange("card-view-follows");
 
 /** The catalog lines a request runs for this actor, which `createCoreDispatcher` orders. */
 export function catalogLines(channel: CoreInvokeChannel, actor: ActionActor): ActionName[] {
@@ -171,7 +180,19 @@ export function createCatalogDispatch({
     const call = (asked: string, callArgs: readonly unknown[]): Promise<unknown> =>
       window && isWindowChannel(asked)
         ? viewWindows
-            .ask(window, asked, callArgs, asked === channel ? changes : undefined)
+            .ask(
+              window,
+              asked,
+              callArgs,
+              asked === channel ? changes : undefined,
+              windowAction === "card-view"
+                ? {
+                    change: CARD_VIEW_FOLLOWS,
+                    // i18n-exempt: app_change refusal for the first mate, never shown
+                    unavailable: `Infinitary on ${window.name} must be connected and updated before its card view can be switched.`,
+                  }
+                : undefined,
+            )
             .then(({ result, before }) => {
               if (asked === channel && before !== undefined) windowBefore = before;
               return result;
@@ -183,10 +204,12 @@ export function createCatalogDispatch({
                 `handler:${asked}`,
                 () => {
                   // Judged on the rule as it stands, in the same step as the change.
-                  if (asked === channel)
+                  if (asked === channel) {
+                    if (actor.kind === "captain") actor.stillStands?.();
                     keepSeveralTimes(channel, callArgs, actor, (id) =>
                       services.scheduler.saved(id),
                     );
+                  }
                   return (handlers[asked as keyof CoreHandlers] as (...a: unknown[]) => unknown)(
                     ...callArgs,
                   );

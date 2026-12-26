@@ -21,13 +21,15 @@ object PhoneCardLinks {
     /** One length in the Share sheet's Link lasts list: open to pick now, or listed with the day it opens. */
     data class Length(val days: Int, val open: Boolean, val words: String)
 
-    data class Allowance(val inUse: Int, val links: Int, val days: Int, val grows: Double?) {
+    /** [unlimited]: the share service counts no open links for this first mate; an older computer never says so. */
+    data class Allowance(val inUse: Int, val links: Int, val days: Int, val grows: Double?, val unlimited: Boolean = false) {
         companion object {
             fun read(value: JsonElement?): Allowance = Allowance(
                 inUse = value["inUse"].whole ?: 0,
                 links = value["links"].whole ?: PhoneContract.shareLinks,
                 days = value["days"].whole ?: PhoneContract.shareDays,
                 grows = value["grows"].numeric,
+                unlimited = value["unlimited"].flag,
             )
         }
     }
@@ -206,6 +208,9 @@ object PhoneCardLinks {
     private val CONTROLS = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]+")
     private val SPACES = Regex(" {2,}")
 
+    /** The marks that order a right-to-left language's line on the screen (`PhoneWords`), which a typed name never holds (`plainName`). */
+    private const val MARKS = "\u200F\u2068\u2069"
+
     /**
      * A typed name with its control and format characters - line breaks, direction overrides and isolates - made spaces,
      * so a name cannot start a line of its own or turn "(name not checked)" around.
@@ -232,7 +237,7 @@ object PhoneCardLinks {
      * behind "> ", so no line break in the note can end the marking.
      */
     fun noteQuote(note: Note): String =
-        (listOf(PhoneMessages.`cardLinkNoteQuote`(`who` = voterWords(note.voter, onScreen = false))) + note.text.split(LINES).map { "> $it" })
+        (listOf(PhoneMessages.`cardLinkNoteQuote`(`who` = voterWords(note.voter, onScreen = false)).filterNot { it in MARKS }) + note.text.split(LINES).map { "> $it" })
             .joinToString("\n")
 
     /** The quote after what is already typed, a blank line between them. */
@@ -267,8 +272,9 @@ object PhoneCardLinks {
         }
     }
 
-    /** The allowance line: links in use, and in the first week how it grows. */
+    /** The allowance line: links in use, without a limit when the service counts none, and in the first week how it grows. */
     fun allowanceWords(allowance: Allowance): String {
+        if (allowance.unlimited) return PhoneMessages.`cardShareAllowanceUnlimited`(`count` = allowance.inUse)
         val inUse = PhoneMessages.`cardShareAllowance`(`inUse` = number(allowance.inUse), `links` = number(allowance.links))
         if (allowance.links >= PhoneContract.shareLinks) return inUse
         val links = number(allowance.links)

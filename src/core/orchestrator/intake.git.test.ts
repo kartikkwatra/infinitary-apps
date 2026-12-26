@@ -11,7 +11,6 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTLE_FACT_VALUE_CLASS } from "@shared/cards";
-import { RIGOR_REFERENCE_WORD, RIGOR_WORDS } from "@shared/vocabulary";
 import { describe, expect, it, vi } from "vitest";
 import {
   completionBody,
@@ -117,8 +116,11 @@ describe("the task graph (task-system P2)", () => {
       // (INF-3709's plan: counts and durations on rest).
       emit();
       await tick();
+      // Each of the strip's own words carries its fact (INF-17000).
+      const finishedAge =
+        /passed<\/span><span class="inf-foot-age"> · <span data-inf-said="[^"]+">6m ago<\/span><\/span>/;
       expect(body()).toContain('<a href="https://github.com/o/r/pull/55">#55</a>');
-      expect(body()).toContain('passed<span class="inf-foot-age"> · 6m ago</span>');
+      expect(body()).toMatch(finishedAge);
       expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
       expect(body()).not.toContain("not read yet");
       expect(cards().filter((card) => card.title === "The smoke test is fixed")).toHaveLength(1);
@@ -130,7 +132,7 @@ describe("the task graph (task-system P2)", () => {
       });
       emit();
       await tick();
-      expect(body()).toContain('passed<span class="inf-foot-age"> · 6m ago</span>');
+      expect(body()).toMatch(finishedAge);
       expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
       expect(body()).not.toContain('data-fact="check-rounds"');
       expect(body()).not.toContain('data-fact="look-rounds"');
@@ -258,8 +260,10 @@ describe("the task graph (task-system P2)", () => {
       expect(completion).not.toContain("No button on this card");
       await tick();
       const body = cards().find((card) => card.title === "The meter is fixed")?.body ?? "";
-      expect(body).toContain(
-        `<span data-fact="care"><span class="${SETTLE_FACT_VALUE_CLASS}">${RIGOR_WORDS.quick}</span> ${RIGOR_REFERENCE_WORD}</span>`,
+      expect(body).toMatch(
+        new RegExp(
+          `<span data-fact="care"><span class="${SETTLE_FACT_VALUE_CLASS}"><span data-inf-said="[^"]+">Quick rigor</span></span></span>`,
+        ),
       );
       expect(body).toContain(
         `<span data-fact="change"><span class="${SETTLE_FACT_VALUE_CLASS}">fm/task-${taskId}</span></span>`,

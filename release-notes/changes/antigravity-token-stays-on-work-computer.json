@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-token-stays-on-work-computer",
+      "kind": "fix",
+      "area": "devices",
+      "title": "An Antigravity task on another computer no longer sends its sign-in to your first mate's computer",
+      "body": "When a crewmate on Antigravity works on another of your computers, your first mate keeps a copy of its conversation. That copy could include the Antigravity account's sign-in file. The sign-in now stays on the computer doing the work, and the conversation is still copied in full.",
+      "noPicture": "No screen changes: the copied conversation leaves out the sign-in file.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -3,12 +3,14 @@ import { taskStatusSchema } from "@shared/tasks";
 import type { TaskQueryInput } from "../tasks/taskQuery";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
+import { everyTask } from "./taskInvariants";
+import { markerSelectionClause } from "./taskMarkerStore";
 
 /** The compact selection for `tasks`; bodies are loaded only for its page. */
 export type TaskSelection = { ids: string[]; total: number; order?: string[] };
 export type TaskSelectionInput = Pick<
   TaskQueryInput,
-  "status" | "text" | "side_effect" | "snapshot"
+  "status" | "text" | "side_effect" | "snapshot" | "since" | "until" | "marker" | "marker_prefix"
 > & {
   projectId?: string;
   parentId?: string;
@@ -53,10 +55,12 @@ export function selectTasks(db: AppDatabase, input: TaskSelectionInput): TaskSel
         : input.status
           ? [input.status]
           : taskStatusSchema.options;
-  const where = ["status IN (SELECT value FROM json_each(?))"];
-  const params: string[] = [JSON.stringify(statuses)];
+  const where = ["status IN (SELECT value FROM json_each(?))", everyTask()];
+  const params: (string | number)[] = [JSON.stringify(statuses)];
   if (input.projectId) {
-    where.push("project_id = ?");
+    // `+` keeps a window on the selection index's time range: left to choose,
+    // SQLite takes the project's own index and reads each of its task rows.
+    where.push(input.since === undefined ? "project_id = ?" : "+project_id = ?");
     params.push(input.projectId);
   }
   if (input.parentId) {
@@ -68,6 +72,21 @@ export function selectTasks(db: AppDatabase, input: TaskSelectionInput): TaskSel
       // i18n-exempt: SQL, never shown to a person
       `id ${input.side_effect ? "IN" : "NOT IN"} (SELECT task_id FROM task_placement_requests WHERE json_type(value_json, '$.side_effect') = 'true')`,
     );
+  }
+  if (input.since !== undefined) {
+    where.push("updated_at >= ?");
+    params.push(input.since);
+  }
+  if (input.until !== undefined) {
+    where.push("updated_at <= ?");
+    params.push(input.until);
+  }
+  if (input.marker !== undefined || input.marker_prefix !== undefined) {
+    const clause = markerSelectionClause(
+      input.marker !== undefined ? { marker: input.marker } : { prefix: input.marker_prefix ?? "" },
+    );
+    where.push(clause.sql);
+    params.push(...clause.params);
   }
   const needle = input.text?.trim();
   if (needle) {
@@ -82,13 +101,16 @@ export function selectTasks(db: AppDatabase, input: TaskSelectionInput): TaskSel
   ).all(...params) as Match[];
   // Ordering these compact matches in the reader avoids a SQLite temporary
   // sort of the wide record projection; page, total and kept order share this read.
+  // A review window reads newest first, as a person reads back over a week.
   matches.sort(
-    (a, b) =>
-      STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
-      a.priority - b.priority ||
-      b.updated_at - a.updated_at ||
-      a.created_at - b.created_at ||
-      a.seq - b.seq,
+    input.since !== undefined
+      ? (a, b) => b.updated_at - a.updated_at || a.created_at - b.created_at || a.seq - b.seq
+      : (a, b) =>
+          STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+          a.priority - b.priority ||
+          b.updated_at - a.updated_at ||
+          a.created_at - b.created_at ||
+          a.seq - b.seq,
   );
   const ids = matches.slice(input.skip, input.skip + input.limit).map((row) => row.id);
   return {

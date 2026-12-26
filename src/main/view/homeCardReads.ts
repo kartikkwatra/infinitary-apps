@@ -4,9 +4,11 @@ import { CARD_DRAFTS } from "@shared/cardDrafts";
 import { homeTakesChoiceAttachments } from "@shared/choiceCarried";
 import { hasSince16, readsSeenUpdate } from "@shared/contractFeatures";
 import type { ThisMac } from "@shared/devices";
+import { REVIEW_MODEL_MENU } from "@shared/reviewModels";
 import { CREWMATE_TAB_FILES } from "./crewmateTabFiles";
 
 const CARD_DRAFTS_CHANGE = contractChange(CARD_DRAFTS);
+const REVIEW_MODEL_MENU_CHANGE = contractChange(REVIEW_MODEL_MENU);
 
 /** What a view's cards ask of the first mate there, as `ThisMac` carries it (docs/view.md, "What the cards there read"). */
 export type HomeCardReads = Pick<
@@ -17,6 +19,7 @@ export type HomeCardReads = Pick<
   | "crewmateFiles"
   | "seenUpdates"
   | "cardDrafts"
+  | "reviewModelMenu"
 >;
 
 /**
@@ -36,5 +39,6 @@ export function homeCardReads(
     ...(listsChange(changes, CREWMATE_TAB_FILES) ? { crewmateFiles: true } : {}),
     ...(readsSeenUpdate(version ?? undefined, changes ?? undefined) ? { seenUpdates: true } : {}),
     ...(listsChange(changes, CARD_DRAFTS_CHANGE) ? { cardDrafts: true } : {}),
+    ...(listsChange(changes, REVIEW_MODEL_MENU_CHANGE) ? { reviewModelMenu: true } : {}),
   };
 }

@@ -12,6 +12,7 @@ import type { ServedPool } from "../routing/computerPool";
 import type { PersonalVersion } from "../session/personalSet";
 import type { ModelSession, SessionFactories } from "../session/session";
 import type { LandingCheck } from "../workspace/landingRehearsal";
+import type { ApprovedVersion } from "../workspace/stackedBase";
 import type { DependencyInstall } from "../workspace/workspaceService";
 import type { PlacedCopy } from "./placedCopies";
 import type { MoveCheckInput } from "./placedRehearsal";
@@ -315,7 +316,10 @@ export type CrewMachines = {
    * false while it is not connected (`ComputerBehindError`).
    */
   listsChange?(machine: string, change: ContractChangeName): boolean;
-  /** Individually correlated responses, saved immediately at home. */
+  /**
+   * Individually correlated responses, saved immediately at home; true while the computer is
+   * out of reach, whose turns wait for any update it needs once it is back.
+   */
   takesResponses?(machine: string): boolean;
   /**
    * Whether the computer's crewmates read a shared-card write's typed result
@@ -390,7 +394,16 @@ export type CrewMachines = {
     freshReading?: boolean,
     /** The version a reviewer conversation last read: the answer names the commits and paths since. */
     since?: string,
+    /** Approved versions the change may be built on, for the line count alone (`findsReplays`). */
+    countFrom?: readonly ApprovedVersion[],
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">>;
+  /**
+   * Whether the computer finds approved versions a rebase replayed under a
+   * change (`replayed-line-count.md`), so `revision`'s `countFrom` may name
+   * versions beyond a last answer's `commitsUnder`; false while the home
+   * cannot tell.
+   */
+  findsReplays?(machine: string): boolean;
   /**
    * Whether the computer takes a task with no project (`speaksSeed`); absent
    * where the home cannot tell.
@@ -495,16 +508,12 @@ export type CrewMachines = {
   /** Removes a working copy a move left there (`PlacedCopies.retireMoved`); `stay` names the move on each try. */
   retireMoved?(machine: string, taskId: string, stay: number): Promise<void>;
   /**
-   * A moved task's conversation starts over where it runs now: what this Mac
-   * kept of an earlier conversation on a computer that runs work - the newest
-   * event, the callbacks answered - is set aside, so the new one's numbers
-   * start fresh. Asked at every move, one off this Mac included, just
-   * before its commit: it refuses while that conversation is still held
-   * here, and answers the step that sets the place aside, taken only once
-   * the commit is written. A move that does not commit keeps the place, so
-   * the computer it stays on is read on from its next event.
+   * Refuses a move's commit while the task's conversation on the computer
+   * it leaves is still held here. Nothing is set aside: the commit begins
+   * the task's next stay, and what this Mac kept of the one before is set
+   * aside at its next read (`loadPlaced`, docs/helper.md "A task's stay").
    */
-  forgetExecution?(taskId: string): () => void;
+  heldForMove?(taskId: string): void;
   /**
    * A closed task's working copy there retired now, for a close that waits
    * on it (`PlacedSessions.retireClosedCopy`); `discard` is the person's own.

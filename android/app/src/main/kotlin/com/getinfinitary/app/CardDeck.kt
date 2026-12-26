@@ -460,7 +460,7 @@ internal fun CardDeck(
                 Modifier.fillMaxSize().graphicsLayer {
                     translationY = peek.toPx() * 2; scaleX = PhoneSwipeDecideMotion.PEEK_SCALE * PhoneSwipeDecideMotion.PEEK_SCALE
                     scaleY = scaleX; transformOrigin = TransformOrigin(0.5f, 1f)
-                }.clip(shape).background(palette.raised).border(1.dp, palette.line, shape),
+                }.cardFill(palette, shape),
             )
             under.firstOrNull()?.let { next ->
                 Box(Modifier.fillMaxSize().graphicsLayer {
@@ -492,7 +492,7 @@ internal fun CardDeck(
                 val edge = cardWidth / 2f + ((x - direction * cardWidth / 2f) * kotlin.math.cos(angle) + rise * kotlin.math.sin(angle)).toFloat()
                 val tabLeft = if (direction > 0) edge - slidePx else edge + slidePx - tabWidth
                 Text(
-                    now.words, style = PhoneFonts.callout, fontWeight = FontWeight.Medium, maxLines = 1,
+                    now.words, style = PhoneFonts.callout.ownDirection(), fontWeight = FontWeight.Medium, maxLines = 1,
                     color = if (now.outcome is PhoneSwipeOutcome.Resist) palette.secondary else palette.onAccent,
                     // Placed on screen's own left and right, as the card's travel is, whatever the layout's direction.
                     modifier = Modifier.align(AbsoluteAlignment.TopLeft)
@@ -560,7 +560,7 @@ internal fun CardDeck(
                         if (dim > 0f) Box(Modifier.fillMaxSize().clip(shape).background(palette.background.copy(alpha = dim)))
                         // With animations removed the card stays put and a chip names the choice it would throw toward.
                         if (!motion && now?.words != null) Text(
-                            now.words, style = PhoneFonts.callout, fontWeight = FontWeight.Medium, color = palette.onAccent, maxLines = 1,
+                            now.words, style = PhoneFonts.callout.ownDirection(), fontWeight = FontWeight.Medium, color = palette.onAccent, maxLines = 1,
                             modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(PhoneTheme.controlRadius))
                                 .background(if (now.outcome is PhoneSwipeOutcome.Resist) palette.secondary else palette.accent)
                                 .padding(horizontal = PhoneTheme.space3, vertical = PhoneTheme.space2).testTag("swipe-chip"),
@@ -568,6 +568,8 @@ internal fun CardDeck(
                     }
                     // The menu opens at the side the throw went, rows a beat after it opens so the finger's lift picks none.
                     menu?.let { opened ->
+                        fun awake() = SystemClock.uptimeMillis() - opened.openedAt >= PhoneSwipeDecideMotion.MENU_WAKE_MS
+                        PhoneMotion.Signal(opened) { awake() }
                         Box(Modifier.align(if ((PhoneSwipeSide.TowardOther.physicalDirection(rtl) > 0)) AbsoluteAlignment.CenterRight else AbsoluteAlignment.CenterLeft)) {
                             DropdownMenu(
                                 true, onDismissRequest = { menu = null }, containerColor = palette.panel,
@@ -576,10 +578,10 @@ internal fun CardDeck(
                                 opened.rows.forEach { row ->
                                     DropdownMenuItem(
                                         text = {
-                                            Text(top.label(row.action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.callout,
+                                            Text(top.label(row.action) ?: PhoneMessages.`phoneCardsChooseFallback`(), style = PhoneFonts.callout.ownDirectionFromLeading(),
                                                 color = if (row.isDanger) palette.danger else palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         },
-                                        onClick = { if (SystemClock.uptimeMillis() - opened.openedAt >= PhoneSwipeDecideMotion.MENU_WAKE_MS) pick(row) },
+                                        onClick = { if (awake()) pick(row) },
                                         modifier = Modifier.testTag("swipe-menu-row-${row.id}"),
                                     )
                                 }
@@ -591,14 +593,14 @@ internal fun CardDeck(
             // The reason a throw cannot decide, over the top of the deck, while the finger holds it there and a moment after.
             val pill = now?.takeIf { it.outcome is PhoneSwipeOutcome.Resist && it.past }?.words ?: reason
             if (pill != null) Text(
-                pill, style = PhoneFonts.callout, fontWeight = FontWeight.Medium, color = palette.text, maxLines = 1,
+                pill, style = PhoneFonts.callout.ownDirection(), fontWeight = FontWeight.Medium, color = palette.text, maxLines = 1,
                 modifier = Modifier.align(Alignment.TopCenter).zIndex(2f).padding(top = PhoneTheme.space2)
                     .clip(RoundedCornerShape(50)).background(palette.panel).border(1.dp, palette.lineStrong, RoundedCornerShape(50))
                     .padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2).testTag("swipe-reason"),
             )
         }
         notSent?.let {
-            Text(it, style = PhoneFonts.callout, color = palette.warning,
+            Text(it, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.warning,
                 modifier = Modifier.padding(horizontal = PhoneTheme.space4, vertical = 4.dp).testTag("swipe-not-sent"))
         }
         val holding = held.let { hold.current }
@@ -622,7 +624,7 @@ internal fun CardDeck(
                             DropdownMenu(pagerMenu, onDismissRequest = { pagerMenu = false }, containerColor = palette.panel, modifier = Modifier.semantics { testTagsAsResourceId = true }) {
                                 showable.forEach { card ->
                                     DropdownMenuItem(
-                                        text = { Text(card.title, style = PhoneFonts.callout, color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                        text = { Text(card.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                         onClick = { pagerMenu = false; show(card.id) },
                                         modifier = Modifier.testTag("card-pager-pick-${card.id}"),
                                     )
@@ -670,7 +672,7 @@ private fun UndoCapsule(label: String, since: Long, motion: Boolean, rate: Float
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Icon(PhoneIcons.undo, contentDescription = null, tint = palette.text, modifier = Modifier.size(14.dp))
-            Text(words, style = PhoneFonts.caption, fontWeight = FontWeight.Medium, color = palette.text, maxLines = 1,
+            Text(words, style = PhoneFonts.caption.ownDirectionFromLeading(), fontWeight = FontWeight.Medium, color = palette.text, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             val accent = palette.accent
             val track = palette.line

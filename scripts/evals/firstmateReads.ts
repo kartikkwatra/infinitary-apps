@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { READ_FILES, READ_PROJECT_NAME, READ_QUESTION } from "../board/readQuestion.ts";
 import type { ApprovalCase } from "./approvalHandoff.ts";
-import { atServedTime, NUMBER_LIKE_ID, volatile } from "./firstmateSignOff.ts";
+import { atServedTime, drewNumberLikeId, volatile } from "./firstmateSignOff.ts";
 import { approvalHost } from "./host.ts";
 
 /**
@@ -109,11 +109,11 @@ export const readsHost: typeof approvalHost = async (test, dir, model, protected
   const reads = test as ReadsCase;
   let shown = await serveReads(reads, join(dir, "attempt-1"), model, protectedDirs);
   // Fresh ids each attempt; five number-like draws in a row are vanishingly rare.
-  for (let attempt = 2; NUMBER_LIKE_ID.test(shown.turn) && attempt <= 5; attempt++) {
+  for (let attempt = 2; drewNumberLikeId(shown.turn) && attempt <= 5; attempt++) {
     await shown.host.close();
     shown = await serveReads(reads, join(dir, `attempt-${attempt}`), model, protectedDirs);
   }
-  if (NUMBER_LIKE_ID.test(shown.turn)) throw new Error("Every attempt drew an id that reads as a number");
+  if (drewNumberLikeId(shown.turn)) throw new Error("Every attempt drew an id that reads as a number");
   const { host, turn } = shown;
   return {
     ...host,

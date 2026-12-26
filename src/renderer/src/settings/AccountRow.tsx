@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { SpendLine } from "../accounts/AccountSpend";
 import { rowSaysMonth } from "../accounts/accountSpendWords";
 import { menuItemForUseOn, type UseOnOffer, UseOnPanel, UseOnTag } from "../accounts/UseOnPanel";
+import { PrivateText } from "../app/PrivateText";
 import type { RowMenuItem } from "../design";
 import { Button, Input, QuotaMicroMeter, RowMenu, StatusDot } from "../design";
 import { useOverflowTitle } from "../design/core/overflowTitle";
@@ -20,7 +21,7 @@ import {
   readerItem,
   useReaderSheet,
 } from "./AllowanceReaderSheet";
-import { ownFolderSignIn, rowView } from "./accountRows";
+import { groupRowView } from "./accountRows";
 import { BudgetLine, BudgetSheet, budgetItem, useBudgetSheet } from "./BudgetSheet";
 import type { ModelCheckLine } from "./modelChecks";
 import { OneActiveStop } from "./OneActiveStop";
@@ -375,15 +376,7 @@ export function AccountRow({
   const budgetOpen = useBudgetSheet((state) => state.open === account.id);
   // On a computer that runs work, its terminal is not the person's: a row
   // there names that computer's sign-in instead (below).
-  const terminalThere =
-    place !== undefined &&
-    (account.claudeLogin === "terminal" || account.antigravityLogin === "terminal");
-  const { claudeLogin: _terminal, antigravityLogin: _agyTerminal, ...withoutLogin } = account;
-  // The once-more sign-in into a folder of its own still shows its button there.
-  const view = ownFolderSignIn(
-    rowView(terminalThere ? withoutLogin : account, quotaRow, Date.now()),
-    account,
-  );
+  const view = groupRowView(account, quotaRow, Date.now(), place !== undefined);
   // Its words say "this computer" of the computer the account is on.
   if (view.stateText)
     view.stateText = place === undefined ? here(view.stateText) : hereAs(view.stateText, place);
@@ -551,7 +544,7 @@ export function AccountRow({
                 <span className="fm-subs-label">
                   <span className="fm-subs-name" data-account-name="">
                     <span className="fm-subs-prov-inline">{providerName} · </span>
-                    {account.label}
+                    <PrivateText text={account.label} />
                   </span>
                   {/* A one-at-a-time provider's account in use shows by its lit stop, in a group. */}
                   {account.pinned && !isOneActiveProvider(account.providerId) && (

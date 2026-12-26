@@ -6,7 +6,7 @@ import { scratchDir } from "./scratchDirs";
 
 /**
  * The project the combine's tests run real git on (src/core/batches/combine.test.ts
- * and combine.held.test.ts): where it lives, its folder at home and a
+ * and the tests beside it): where it lives, its folder at home and a
  * crewmate's working copy, and the approved changes pushed to it.
  */
 
@@ -96,3 +96,46 @@ export const PARSER = {
 };
 
 export const AT = Date.UTC(2026, 10, 11, 18, 30);
+
+export const CONTRIBUTOR = "Lin Contributor";
+
+/**
+ * A contributor's three commits, pushed only as the host's pull request ref
+ * `refs/pull/7/head`, as GitHub keeps a fork's branch in the project, and the
+ * approved change the review put in line for them. Answers it with the three
+ * commits, oldest first.
+ */
+export function outsidePull(at: Host): { change: BatchChange; commits: string[] } {
+  run(at.work, "fetch", "--quiet", "origin");
+  run(at.work, "checkout", "--quiet", "-B", "patch-1", "origin/main");
+  const commits: string[] = [];
+  for (const [index, words] of ["add a total row", "typo", "Total row: handle empty"].entries()) {
+    write(at.work, "src/report.ts", `export const rows = ['date', 'total', 'sum${index}'];\n`);
+    run(at.work, "add", "-A");
+    run(
+      at.work,
+      "-c",
+      `user.name=${CONTRIBUTOR}`,
+      "-c",
+      "user.email=lin@example.org",
+      "commit",
+      "-m",
+      words,
+    );
+    commits.push(run(at.work, "rev-parse", "HEAD"));
+  }
+  run(at.work, "push", "--quiet", "origin", "HEAD:refs/pull/7/head");
+  return {
+    commits,
+    change: {
+      taskId: "task-review",
+      branch: "patch-1",
+      head: commits.at(-1) as string,
+      title: "feat(report): add a total row",
+      body: "- A report ends with its total.",
+      at: 3_000,
+      number: 7,
+      fork: "lin/meter",
+    },
+  };
+}

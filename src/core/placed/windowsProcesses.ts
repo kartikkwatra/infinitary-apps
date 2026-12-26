@@ -104,9 +104,15 @@ const PARAMETERS_CURRENT_DIRECTORY = 0x38;
 /** The longest path `QueryFullProcessImageNameW` and a working folder can hold, in characters. */
 const PATH_CHARACTERS = 32_768;
 
+const WINDOWS_BIRTH = "win:";
+
 /** A Windows birth stamp: its 100 ns ticks since 1601, which the system never repeats for a number. */
 export function windowsBirth(createTime: bigint): string {
-  return `win:${createTime}`;
+  return `${WINDOWS_BIRTH}${createTime}`;
+}
+
+export function isWindowsBirth(started: string): boolean {
+  return started.startsWith(WINDOWS_BIRTH);
 }
 
 /**

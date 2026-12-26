@@ -6,6 +6,8 @@
  * in-flight task though 94 were live, and relisted 662 items. Every answer below has the shape
  * the command printed on the live record, with keys and statuses from that record and goals cut
  * to their first lines.
+ * What a finished step and a waiting task say of an item is INF-15909's approved plan, part
+ * intake-send: a round lists items with news in the task record.
  */
 
 import { describe, expect, it } from "vitest";
@@ -292,6 +294,56 @@ describe("in-flight.mjs, the items live intake tasks already hold", () => {
     expect(() => inFlightFrom(stale)).toThrow(
       "tasks-drafts-2 holds no task list (This list's earlier read is no longer retained. Read it again from its first page, without next.): read it again from its first page",
     );
+  });
+
+  it("names items a finished step has news on, never one whose step merged", () => {
+    const news = [
+      "shown: 3",
+      "total: 3",
+      "tasks[3]{key,status,title,closed_reason,updated_at}:",
+      '  INF-15101,done,Reproduce the blank card,answered,"2026-12-23T19:10:00.000Z"',
+      '  INF-15102,done,Fix the frozen composer,merged,"2026-12-23T20:00:00.000Z"',
+      '  INF-15103,done,Tidy the intake notes,answered,"2026-12-23T21:00:00.000Z"',
+    ].join("\n");
+    const lists = { ...LISTS, "tasks-drafts-1": NONE, "tasks-asks-1": NONE };
+    const newsSince = "2026-12-23T17:00:00Z";
+    expect(inFlightFrom(answers(lists), { newsSince }).reads).toEqual([
+      {
+        file: "tasks-news-1",
+        command: `infinitary-task-axi tasks --status closed --text "Outside request (#" --since ${newsSince} --limit 100`,
+      },
+    ]);
+    const listed = { ...lists, "tasks-news-1": news };
+    expect(inFlightFrom(answers(listed), { newsSince }).reads.map((read) => read.file)).toEqual([
+      "goal-INF-15101",
+      "goal-INF-15103",
+    ]);
+    const all = answers({
+      ...listed,
+      "goal-INF-15101": goal("INF-15101", "Outside request (#1602): the card stays blank."),
+      "goal-INF-15103": goal("INF-15103", "Tidy the notes that name Outside request (#1603)."),
+    });
+    const result = inFlightFrom(all, { newsSince });
+    expect(result.reads).toEqual([]);
+    expect(result.news).toEqual([{ number: 1602, at: "2026-12-23T19:10:00.000Z" }]);
+  });
+
+  it("names the items live waiting tasks carry in their titles, and each task whose title names none", () => {
+    const waiting = [
+      "shown: 3",
+      "total: 3",
+      "tasks[3]{key,status,title}:",
+      '  INF-15201,open,"Thank and close #1540 and #1541"',
+      '  INF-15202,open,"Thank the reporter"',
+      '  INF-15203,dropped,"Thank and close #1542"',
+    ].join("\n");
+    const lists = { ...LISTS, "tasks-drafts-1": NONE, "tasks-asks-1": NONE };
+    const result = inFlightFrom(answers({ ...lists, "tasks-waiting-1": waiting }), {
+      waitingTasks: true,
+    });
+    expect(result.reads).toEqual([]);
+    expect(result.waiting).toEqual([1540, 1541]);
+    expect(result.unnamed).toEqual(["INF-15202"]);
   });
 
   it("refuses an answer the command refused", () => {

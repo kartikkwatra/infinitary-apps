@@ -1,18 +1,20 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EvalCall, EvalRun } from "./approvalHandoff.ts";
-import { type ComparisonCall, type ComparisonTrial, COMPARE_LIMITS, groupBy } from "./claudeCodeCompareScore.ts";
+import type { BackgroundWait } from "./backgroundWork.ts";
+import { type ComparisonCall, type ComparisonTrial, COMPARE_CLIENT_CHANGED, COMPARE_LIMITS, groupBy } from "./claudeCodeCompareScore.ts";
 import type { GateRequest } from "./inputGate.ts";
 import type { Sheet } from "./runner.ts";
 
 type Interval = [number, number];
 type Frame = { type: string; at: number; request: number; callId?: string; toolName?: string };
 export type ComparisonReceipt = { messageId?: string; at?: string; summary?: true; tools?: (string | undefined)[] };
-type CaseReading = { ending: string; reason?: string; endedAtStory?: boolean; wallMs: number; frames: Frame[] };
+type CaseReading = { ending: string; reason?: string; endedAtStory?: boolean; wallMs: number; frames: Frame[]; backgroundWaits?: BackgroundWait[] };
 type GateReading = { requests: GateRequest[]; trialMs: number; totals: { overBound: number; reserved: number; closedBy?: string } };
 const interrupted = new Set([
   "provider failure", "no observed model request", "signed_out", "no_headroom", "refused",
   "infrastructure failure", "Claude crewmate client ended", "run budget", "missing served-model evidence", "round input limit",
+  COMPARE_CLIENT_CHANGED,
 ]);
 const bounded = new Set(["case call limit", "model call limit", "input token limit", "trial time limit"]);
 
@@ -87,8 +89,11 @@ function phase(reading: CaseReading, gate: GateReading, receipts: ComparisonRece
     knownMessages.every((id) => requestByMessage.has(id)) && gate.totals.overBound === 0 &&
     gate.totals.reserved === 0 && requests.every(({ settled }) => settled === "usage" || settled === "upstream-error");
   const toolIntervals = tools.spans.map(({ interval }) => interval);
-  const modelMs = Math.max(0, unionMs(modelIntervals.concat(toolIntervals)) - unionMs(toolIntervals));
+  const busy = modelIntervals.concat(toolIntervals);
+  const modelMs = Math.max(0, unionMs(busy) - unionMs(toolIntervals));
+  const waits = (reading.backgroundWaits ?? []).map(({ from, to }): Interval => [from, to]);
   return { calls, complete, modelMs: tools.complete ? modelMs : null, toolMs: tools.complete ? unionMs(toolIntervals) : null,
+    waitMs: unionMs(busy.concat(waits)) - unionMs(busy),
     counted: requests.reduce((sum, request) => sum + (request.counted ?? request.bound ?? 0), 0) };
 }
 
@@ -110,6 +115,7 @@ export function readComparisonTrialFiles(folder: string) {
       let wallMs = 0;
       let modelMs: number | null = 0;
       let toolMs: number | null = 0;
+      let waitMs = 0;
       let firstmateMs = 0;
       let countedInput = 0;
       let notStarted = false;
@@ -141,11 +147,12 @@ export function readComparisonTrialFiles(folder: string) {
         else {
           modelMs = reading.modelMs;
           toolMs = reading.toolMs;
+          waitMs = reading.waitMs;
           acceptance = read<{ acceptance: ComparisonTrial["acceptance"] }>(join(folder, seat.id, "grade.json"))?.acceptance ?? "not-run";
         }
       }
       if (countedInput >= COMPARE_LIMITS.inputTokens || wallMs >= COMPARE_LIMITS.caseMs) ending = "capped";
-      return { task, repeat: Number(repeat), side, ending, acceptance, usageComplete, calls, wallMs, modelMs, toolMs, firstmateMs, countedInput, notStarted, commands, builderCommands };
+      return { task, repeat: Number(repeat), side, ending, acceptance, usageComplete, calls, wallMs, modelMs, toolMs, waitMs, firstmateMs, countedInput, notStarted, commands, builderCommands };
     });
   return { trials, version: sheet.version, clientVersion: sheet.comparison.clientVersion,
     design: sheet.comparison.design, expectedPairs: sheet.comparison.expectedPairs,

@@ -78,23 +78,20 @@ export const PROJECT_POLICY_WORDS = {
     return m.settingsProjectsReviewGate();
   },
   /**
-   * What the Merges need a review row says under its name: on, that the
-   * crew's pull requests open as drafts the merge click sends for review,
-   * and where the app found the rule when it found it; off, that they open
-   * ready for review.
+   * What Merges need a review does: on, that the crew's pull requests open
+   * as drafts the merge click sends for review; off, that they open ready
+   * for review.
    */
-  reviewGate: (record: ReviewGateRecord | undefined) => {
-    if (record?.state !== "on") return m.settingsProjectsReviewGateOff();
+  reviewGate: (record: ReviewGateRecord | undefined) =>
+    record?.state === "on" ? m.settingsProjectsReviewGateOn() : m.settingsProjectsReviewGateOff(),
+  /** Since when, and where the app found the rule, when it found it itself. */
+  reviewGateFound: (record: ReviewGateRecord | undefined) => {
+    if (record?.state !== "on") return undefined;
     const date = formatDate(record.at, { month: "short", day: "numeric" });
-    const found =
-      record.from === "rules"
-        ? m.settingsProjectsReviewGateRules({ date })
-        : record.from === "pull" && record.task
-          ? m.settingsProjectsReviewGatePull({ date, task: record.task })
-          : undefined;
-    return found
-      ? `${m.settingsProjectsReviewGateOn()} ${found}`
-      : m.settingsProjectsReviewGateOn();
+    if (record.from === "rules") return m.settingsProjectsReviewGateRules({ date });
+    return record.from === "pull" && record.task
+      ? m.settingsProjectsReviewGatePull({ date, task: record.task })
+      : undefined;
   },
   /** The Disclose AI assistance row's name and its switch's (docs/forge.md, "Disclosing AI assistance"). */
   get disclosureTitle() {

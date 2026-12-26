@@ -587,7 +587,12 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
         id: USE_SAVED_SIGN_IN_ACTION,
         label: savedSignInLabel("aurora.example"),
         default: true,
-        effect: { kind: "open", target: "browser", savedSignIn: true },
+        effect: {
+          kind: "open",
+          target: "browser",
+          savedSignIn: true,
+          savedSite: "aurora.example",
+        },
       },
     ]);
     await h.endTurn();
@@ -602,10 +607,12 @@ describe('the captain takes a task\'s browser over (docs/task-browser.md, "Takin
         browser: { taskId: h.taskId, session: "run-1", generation: 2, cardId: card?.id },
       },
     });
-    expect(h.browsers.grantSavedSignIn).toHaveBeenCalledWith(h.taskId, {
-      session: "run-1",
-      generation: 2,
-    });
+    // #1695: the click asks for the sign-in the button named.
+    expect(h.browsers.grantSavedSignIn).toHaveBeenCalledWith(
+      h.taskId,
+      { session: "run-1", generation: 2 },
+      "aurora.example",
+    );
     expect(h.browsers.takeControl).not.toHaveBeenCalled();
     await tick();
     expect(h.saved()).toBeUndefined();

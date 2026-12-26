@@ -105,6 +105,7 @@ export const PANEL_READ_NAMES = [
   "tasks.board",
   "tasks.detail",
   "tasks.search",
+  "tasks.asks",
   "feed.recent",
   "forge.changes",
   "automation.list",
@@ -407,6 +408,12 @@ export const personalExtensionViewSchema = z.object({
    * Allow, which puts up its add card.
    */
   asksMore: z.literal(true).optional(),
+  /**
+   * The captain has pressed in its page before (docs/live-prototype-security.md,
+   * "Sound"): the window hands its pages sound, so they may start it with no
+   * press of their own. Never on a draft.
+   */
+  pressed: z.literal(true).optional(),
   title: z.string().min(1).max(40),
   sharedData: z.literal(true).optional(),
   placement: personalPlacementSchema,

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { freshDatabase, rowsRead } from "../../../tests/helpers/database";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { IdleLadder, type IdleLadderHost } from "../orchestrator/idleLadder";
 import { TaskEventStore } from "../storage/taskEventStore";
@@ -385,21 +386,10 @@ describe("task projection reads", () => {
         now += 1_000;
         tasks.note("builder", `Ran check ${step} of the refresh fix.`, { news: false });
       }
-      const ran: { source: string; args: unknown[] }[] = [];
-      const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as {
-        get: (this: { source: string }, ...args: unknown[]) => unknown;
-      };
-      const { get } = statement;
-      statement.get = function (this: { source: string }, ...args: unknown[]) {
-        ran.push({ source: this.source, args });
-        return get.apply(this, args);
-      };
-      let latest: ReturnType<TaskService["restartObservation"]>;
-      try {
-        latest = tasks.restartObservation("builder");
-      } finally {
-        statement.get = get;
-      }
+      const { result: latest, runs } = statementsDuring(db, () =>
+        tasks.restartObservation("builder"),
+      );
+      const ran = runs.filter((run) => run.method === "get");
       expect(latest?.text).toBe("Carried on after the app reopened.");
       // The index whose rows are the restart notes alone, read from the schema the migration wrote.
       const restartIndexes = (

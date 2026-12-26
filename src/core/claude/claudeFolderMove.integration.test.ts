@@ -10,7 +10,7 @@ import { appPathsFor } from "../paths";
 import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
 import { boundTool } from "../session/tools";
 import { resetStoreLeasesForTest } from "./claudeStoreLease";
-import { locateClaudeTranscript } from "./claudeTranscript";
+import { locateClaudeTranscriptAsync } from "./claudeTranscript";
 import { createClaudeSessionFactory } from "./session";
 
 /**
@@ -124,7 +124,7 @@ function lastRequestUserTexts(): string[] {
 
 async function transcriptLanded(folder: string, cwd: string, sessionId: string): Promise<void> {
   for (let i = 0; i < 200; i++) {
-    if (locateClaudeTranscript({ configDir: folder, cwd, sessionId })) return;
+    if (await locateClaudeTranscriptAsync({ configDir: folder, cwd, sessionId })) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
   throw new Error(`the client wrote no transcript of ${sessionId} in ${folder}`);
@@ -154,9 +154,9 @@ describe("a live Claude session whose account moves into its own folder, on the 
       expect(sent.filter((text) => text.includes("Remember the word cobalt."))).toHaveLength(1);
       expect(sent.filter((text) => text.includes("And the number 42."))).toHaveLength(1);
       expect(sent.filter((text) => text.includes("Which word and number?"))).toHaveLength(1);
-      expect(locateClaudeTranscript({ configDir: m.own, cwd: m.box.cwd, sessionId: id })).not.toBe(
-        null,
-      );
+      expect(
+        await locateClaudeTranscriptAsync({ configDir: m.own, cwd: m.box.cwd, sessionId: id }),
+      ).not.toBe(null);
       await m.close(session);
     },
     15_000,

@@ -7,6 +7,7 @@ import { hostEnv } from "../hostEnv";
 import type { IntegrationBinding } from "./binding";
 import { INFINITARY_COMMAND } from "./commandWords";
 import {
+  discordIntegration,
   forgeHostIntegration,
   githubIntegration,
   googleIntegration,
@@ -67,6 +68,13 @@ function registered(): Record<IntegrationKind, IntegrationBinding> {
       now: Date.now,
       changed: () => {},
     }),
+    discord: discordIntegration({
+      root: join(root, "integrations"),
+      keys: integrationKeys().keys,
+      now: Date.now,
+      changed: () => {},
+      version: "0.0.0-test",
+    }),
     mcp: mcpIntegration({
       root: join(root, "integrations"),
       env: () => hostEnv(),
@@ -101,15 +109,12 @@ describe("every integration takes several accounts unless its binding says why n
     expect(bindings.map(refusal).filter(Boolean)).toEqual([]);
   });
 
-  it("names the kinds that hold one connection and what lets each take several", () => {
+  it("names the kinds that hold one connection", () => {
     const held = Object.values(registered())
       .filter((binding) => binding.one)
-      .map((binding) => [binding.kind, binding.one?.until ?? "for good"]);
-    // Only the inbox and the stand-in hold one for good (the approved plan's part 1).
-    expect(Object.fromEntries(held)).toEqual({
-      github: "code-host-accounts",
-      inbox: "for good",
-      "stand-in": "for good",
-    });
+      .map((binding) => binding.kind);
+    // Only the inbox and the stand-in hold one for good (the approved plan's part 1);
+    // Google's and GitHub's accounts each got a sign-in of their own in its parts 2 and 3.
+    expect(held.sort()).toEqual(["inbox", "stand-in"]);
   });
 });

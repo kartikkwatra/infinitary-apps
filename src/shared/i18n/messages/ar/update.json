@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "التحديث قيد التثبيت بالفعل.",
   "updateCaskFailed": "تعذّر على Homebrew ترقية Infinitary، لذا لم يتغير شيء. شغّل {command} في Terminal لمعرفة السبب.",
   "updateChannelNotRecorded": "تعذّر على Infinitary تسجيل قناة التحديث، لذا لم يُثبَّت شيء.",
+  "updateChecked": "تم التحقق قبل {age}.",
+  "updateCheckedNow": "تم التحقق الآن.",
   "updateDownloadChecksum": "لم يطابق التنزيل المجموع الاختباري المنشور له، لذا لم يُثبَّت شيء.",
   "updateDownloadNoWrite": "لا يستطيع Infinitary الكتابة في {folder}. انقل التطبيق إلى مجلد تملكه، مثل مجلد المنزل، ثم حاول مرة أخرى.",
   "updateDownloadRefused": "لم يبدأ التنزيل (أجاب الخادم بـ {status}). حاول مرة أخرى لاحقًا.",

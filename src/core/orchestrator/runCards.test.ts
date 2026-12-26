@@ -265,6 +265,23 @@ describe("a run's card", () => {
     expect(stack).not.toContain(kept.cardId);
   });
 
+  // INF-16969, the captain's pick on INF-16680's review: a question with its
+  // own style sheet is a row like any other, and the row leaves the sheet
+  // out, since one sheet would restyle every row of the run card.
+  it("draws a question with its own style sheet as a row, without the sheet", async () => {
+    const h = await crew(1);
+    const sheet = "<style>p{font-size:20px;color:red}</style>";
+    const styled = await h.ask(0, RUN, { ...question(0), body: `${sheet}${question(0).body}` });
+    const stack = h.cards();
+    expect(stack.map((entry) => entry.id)).not.toContain(styled.cardId);
+    const card = runCardOf(stack);
+    expect(card?.body).toContain(`data-inf-run-row="${styled.cardId}"`);
+    expect(card?.body).toContain(question(0).body);
+    expect(card?.body).not.toContain("<style");
+    // The record keeps the card's own body whole.
+    expect(h.supervisor.cards.get(styled.cardId)?.body).toBe(`${sheet}${question(0).body}`);
+  });
+
   it("refuses a click on an offer the card no longer shows", async () => {
     const h = await crew(2);
     const one = await h.ask(0, RUN);

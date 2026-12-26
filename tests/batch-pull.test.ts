@@ -222,9 +222,9 @@ describe("batch-checks.yml", () => {
     expect(withAndroid("failure")).toBe(false);
     expect(withAndroid("failure", confirmedRun.needs)).toBe(false);
     expect(ends({ ...passedRun.needs, "android-paths": seen("", "failure") })).toBe(false);
-    // A held batch's repair skips the release notes check on its own branch
-    // (ci.yml), so the batch passes only with its own notes job, which no
-    // confirm of test files stands in for.
+    // A held batch's repair reads only its own note on its branch (ci.yml),
+    // so the batch passes only with its own notes job, which reads every
+    // change's and which no confirm of test files stands in for.
     for (const needs of [passedRun.needs, confirmedRun.needs])
       for (const result of ["failure", "skipped", "cancelled"])
         expect(ends({ ...needs, notes: { result } }), result).toBe(false);

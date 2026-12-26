@@ -22,10 +22,12 @@ import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { createClaudeSessionFactory } from "../claude/session";
 import { protectedPlaces } from "../files/fileReach";
 import { ForgeSignInStore } from "../forge";
+import { accountCommitNames } from "../forge/commitAs";
 import { captureLoginPath, hostEnv } from "../hostEnv";
 import { PlanRefusals } from "../image/imageService";
 import { JobManager } from "../jobs/jobManager";
 import { Ticker } from "../orchestrator/ticker";
+import { removeEarlierCommandOutput } from "../overflow";
 import type { AccountVault } from "../pi/accountVault";
 import type { MediaProbe, TypefaceProbe } from "../pi/cardImages";
 import { createPiSessionFactory } from "../pi/sessionFactory";
@@ -34,6 +36,7 @@ import { type AccountPool, AccountSelector } from "../routing/accountRouter";
 import { exaFreeUrl } from "../search/exaSearch";
 import type { SessionBinding, SessionFactories } from "../session/session";
 import { placedLeftovers } from "../tasks/leftoverPrograms";
+import { RESTING_PASS_MS, RestingTaskFiles } from "../tasks/restingTaskFiles";
 import { sessionCommitName } from "../workspace/commitName";
 import type { ComputerAccounts } from "./accounts";
 import { ComputerBrowsers, type ComputerBrowsersOptions } from "./browsers";
@@ -174,6 +177,7 @@ async function pickHere(
           withheldReason: (id) => vault.withheldReason(id),
           markSelected: (id) => vault.markSelected(id),
           heldSpent: (id) => vault.heldSpent(id),
+          heldModels: (id) => vault.heldModels(id),
         }
       : vault;
   const selector = new AccountSelector({
@@ -330,21 +334,28 @@ export async function startConversations(options: {
   ticker.start();
   // Its clones and pushes answer where a project lives with this
   // computer's own sign-in there, when it has one, through its git endpoint.
+  const gitRoute = await options.gitRoute?.catch(() => undefined);
   const copies = new WorkingCopies(options.dataDir, {
+    ...(gitRoute ? { gitCreated: gitRoute.endpoint } : {}),
     signedInTo: (host) =>
       new ForgeSignInStore(computerForgesDir(options.dataDir)).hosts().includes(host),
+    signedInAs: (host, account) =>
+      new ForgeSignInStore(computerForgesDir(options.dataDir))
+        .accounts(host)
+        .some((held) => held.user === account),
     knownHosts: () => computerKnownHosts(options.dataDir),
   });
   // Here a task owns the branch the home named for its working copy, and a
   // project's working branch is the one the home named with it, both kept
   // in this computer's own data: the repository's branch mark is the crew's
   // to write.
-  (await options.gitRoute?.catch(() => undefined))?.attach({
+  gitRoute?.attach({
     ownedBranches: async (task) => {
       const branch = await copies.branchOf(task).catch(() => null);
       return branch ? [branch] : [];
     },
     workingBranches: (forgeHost, repository) => copies.workingBranchesOf(forgeHost, repository),
+    accountFor: (owner, forgeHost, repository) => copies.accountFor(owner, forgeHost, repository),
   });
   copies.sweep();
   const tasks = options.tasks;
@@ -404,13 +415,22 @@ export async function startConversations(options: {
   await rm(secretRunsDir, { recursive: true, force: true }).catch((error: unknown) =>
     log(`could not remove the Secrets runs an earlier start left: ${messageOf(error)}`),
   );
+  await removeEarlierCommandOutput().catch((error: unknown) =>
+    // i18n-exempt: a line in this computer's own log, read in English like its others
+    log(`could not remove the command output an earlier version left: ${messageOf(error)}`),
+  );
   const claudeFolders = claudeFoldersHere(options.dataDir, defaultClaudeConfigDir);
   const forgeStore = new ForgeSignInStore(computerForgesDir(options.dataDir));
   host = new SessionHost({
     tasks,
     copies,
-    commitName: (cwd, taskId) =>
-      sessionCommitName(cwd, { taskId }, (host) => forgeStore.commitIdentity(host)),
+    ...(options.load ? { stayBegan: options.load.beganStay.bind(options.load) } : {}),
+    commitName: async (cwd, taskId) =>
+      sessionCommitName(
+        cwd,
+        { taskId },
+        accountCommitNames(forgeStore, await copies.accountOfTask(taskId)),
+      ),
     secretRunsDir,
     ...(options.commandFolders ? { commandFolders: options.commandFolders } : {}),
     personal: new PersonalCopy(join(options.dataDir, "personal")),
@@ -432,6 +452,11 @@ export async function startConversations(options: {
         speedCapabilities: async (accountId, id) => {
           const accounts = await options.signedIn?.();
           return accountId ? accounts?.speedCapabilities?.(accountId, id) : undefined;
+        },
+        persistentOffered: async (accountId, id) => {
+          const accounts = await options.signedIn?.();
+          const until = accountId ? accounts?.persistentUntil?.(accountId, id) : undefined;
+          return until !== undefined && until > Date.now();
         },
         onServedSpeed: (accountId, id, speed) =>
           void options
@@ -512,7 +537,8 @@ export async function startConversations(options: {
     runningJobCount: (task) => jobs.runningJobCount(task),
     oldestRunningJob: (task) => jobs.oldestRunningJob(task),
     killJobs: (task) => jobs.killForOwner(task),
-    // The app's own sign-ins and keys here, which a card's files never copy.
+    ...(options.shellGroups ? { shellGroups: options.shellGroups } : {}),
+    // A card must respect the same closed places as the files command on this computer.
     protectedPlaces: protectedPlaces({
       userData: dirname(options.dataDir),
       home: hostEnv().HOME ?? homedir(),
@@ -532,6 +558,7 @@ export async function startConversations(options: {
             grantAppTools: (task, appTools, appHome) =>
               browsers.grantAppTools(task, appTools, appHome),
             close: (task) => browsers.close(task),
+            pageKeys: browsers.browsers.pageKeys,
           },
         }
       : {}),
@@ -543,6 +570,19 @@ export async function startConversations(options: {
     log,
   });
   const held = host;
+  const restingTaskFiles = new RestingTaskFiles({
+    tasks: () =>
+      tasks
+        .list()
+        .filter((task) => !tasks.state(task).closed)
+        .map((task) => ({ id: task, ...tasks.folders(task) })),
+    lastWorked: (task) => tasks.lastWorked(task),
+    working: (task) => held.working(task) || jobs.hasRunningJobs(task),
+    ...copies.restingFiles(),
+    now: ticker.now,
+  });
+  void restingTaskFiles.settle();
+  ticker.register("resting-task-files", RESTING_PASS_MS, () => restingTaskFiles.sweep());
   return {
     host: held,
     ...(browsers ? { browsers } : {}),

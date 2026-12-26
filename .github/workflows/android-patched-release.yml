@@ -1,0 +1,113 @@
+name: Patched Android release
+
+# Builds, signs and publishes this fork's patched Android app from the fork's main: the stable version it is based on
+# plus the fork's own patches, which are merged into main. It runs on GitHub's hosted Ubuntu, not on a person's
+# computer. Only a manual dispatch from main runs it, and it publishes a GitHub release marked Latest, which Obtainium
+# offers as an update. A push never runs it, so pushing main publishes nothing.
+#
+# The APK is signed with the repository's committed debug key (android/app/debug.keystore, the key every debug build
+# uses and the one Firebase's API key restriction already lists), so a patched build installs over the stable one.
+# The key's password is the public "android" in android/app/build.gradle.kts; no secret is involved.
+#
+# The version code is STABLE_CODE times 1000 plus the build number, so every build from main is above the last
+# android-patches build (version code 8024, 0.8.20.4) and each later build of the same stable version is higher.
+# To move to a new stable release: merge its tag into main and change STABLE_VERSION and STABLE_CODE below.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number after the stable version, from 1 to 999; the first build from main is 1
+        required: true
+        type: number
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-patched-release
+  cancel-in-progress: false
+
+env:
+  STABLE_VERSION: 0.8.22
+  STABLE_CODE: 8022
+
+jobs:
+  release:
+    name: Build, sign and publish the patched Android APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - id: version
+        name: Number this build
+        env:
+          BUILD: ${{ inputs.build }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "Publish from main only; this run is on $GITHUB_REF" >&2
+            exit 1
+          fi
+          case "$BUILD" in
+            ''|*[!0-9]*) echo "The build number must be a whole number, not $BUILD" >&2; exit 1 ;;
+          esac
+          build=$(( 10#$BUILD ))
+          if [ "$build" -lt 1 ] || [ "$build" -gt 999 ]; then
+            echo "The build number must be from 1 to 999, not $build" >&2
+            exit 1
+          fi
+          echo "name=${STABLE_VERSION}.${build}" >> "$GITHUB_OUTPUT"
+          echo "code=$(( STABLE_CODE * 1000 + build ))" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      # Gradle asks Maven Central again for a file it recorded missing; give a refused download minutes to recover.
+      - name: Give a refused download minutes to recover
+        run: |
+          home="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$home"
+          printf 'systemProp.org.gradle.internal.repository.%s\n' \
+            "max.tentatives=7" "initial.backoff=5000" >> "$home/gradle.properties"
+      - uses: ./.github/actions/android-tailscale
+      # The release build type signs with the upload key only when one is given, so this build is unsigned and the
+      # next steps align and sign it.
+      - name: Build the release APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: ./gradlew --stacktrace :app:assembleRelease "-Pinfinitary.versionCode=$VERSION_CODE" "-Pinfinitary.versionName=$VERSION_NAME"
+      - name: Align for 16 KB pages and sign with the debug key
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          tools="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
+          unsigned="$(ls android/app/build/outputs/apk/release/*.apk | head -1)"
+          mkdir -p dist
+          out="dist/infinitary-android-$NAME.apk"
+          "$tools/zipalign" -P 16 -f 4 "$unsigned" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks android/app/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out "$out" "$RUNNER_TEMP/aligned.apk"
+          "$tools/zipalign" -c -P 16 4 "$out"
+          "$tools/apksigner" verify --verbose --print-certs "$out" | head -8
+          "$tools/aapt2" dump badging "$out" | head -1
+          cp LICENSE dist/LICENSE
+          cp ios/Infinitary/InfinitaryApp/Fonts/Font-licenses.txt dist/Font-licenses.txt
+      - name: Publish the release as Latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.version.outputs.name }}
+          CODE: ${{ steps.version.outputs.code }}
+        run: |
+          gh release create "android-v$NAME" "dist/infinitary-android-$NAME.apk" dist/LICENSE dist/Font-licenses.txt \
+            --target "$GITHUB_SHA" --latest \
+            --title "Infinitary for Android $NAME" \
+            --notes "Built from this fork's main at commit $GITHUB_SHA: stable $STABLE_VERSION line plus this fork's patches. Version code $CODE. Signed with the repository's debug key, so it installs over the earlier builds."

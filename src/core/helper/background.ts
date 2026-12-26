@@ -248,9 +248,24 @@ export function runAgentEnv(label: string, env: Readonly<Record<string, string>>
  * The ends of `<app> run` its Linux unit never starts again, since the same
  * version started again only ends the same way: a settings file to fix, 78
  * (`RUN_SETTINGS_EXIT`), and a data folder this version refuses until a
- * person acts, 65 (`RUN_REFUSED_EXIT`, both src/main/runCommand.ts).
+ * person acts, 65 (`RUN_REFUSED_EXIT`, both src/main/runCommand.ts). A run a
+ * Mac's agent started ends them with 0 instead (`agentRunExit`).
  */
 export const BOOT_UNIT_KEEPS_STOPPED: readonly number[] = [78, 65];
+
+/**
+ * The code a run its own agent started, under `manager`, exits with for an
+ * end with `code`. launchd starts a run that failed again ten seconds later
+ * and cannot spare one code as the Linux unit spares `BOOT_UNIT_KEEPS_STOPPED`
+ * (`bootPlist`), so under launchd those ends exit 0, which it leaves as it
+ * leaves a clean stop; the agent stays, so the next login starts the run
+ * once, as the Linux unit's next start does. Every other end keeps its code:
+ * an update's 75 and a crash are still started again.
+ */
+export function agentRunExit(code: number, manager: ServiceManager | null): number {
+  if (!manager || !("launchctl" in manager)) return code;
+  return BOOT_UNIT_KEEPS_STOPPED.includes(code) ? 0 : code;
+}
 
 /**
  * The service `infinitary start-at-boot` sets up (docs/run.md, "Starting at
@@ -284,7 +299,8 @@ export function bootUnit(options: {
  * keeps the keychain's lock per session (the captain's choice on INF-1659).
  * It is kept to the logged-in session, never a remote connection's. A failure
  * starts it again, an update's exit 75 among them, so the new version runs; a
- * clean stop (exit 0) does not. It runs at the priority of an app the person
+ * clean stop (exit 0) does not, nor a refusal only a person clears, which its
+ * run ends with 0 (`agentRunExit`). It runs at the priority of an app the person
  * started, as the home's own work does (INF-247). What it says goes to `log`.
  * The window's own agent for the run it starts is this one too, in the same
  * file while Start at login is on (`startRunAgent`, ./runAgent.ts).

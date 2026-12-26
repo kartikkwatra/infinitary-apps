@@ -132,6 +132,88 @@ describe("a kept github_write goes on the app's approval card", () => {
   });
 });
 
+// The captain, of a card asking to allow a check's start on {owner}/{repo}: why
+// do these runs ask, when a standing direction already allows them?
+describe("a shipping task starts its own project's check", () => {
+  const start = (project: string) => ({
+    method: "POST" as const,
+    path: `/repos/${project}/actions/workflows/verify.yml/dispatches`,
+    body: '{"ref":"fm/task-1","inputs":{"all_journeys":"true"},"return_run_details":true}',
+  });
+  const SENT = "POST /repos/octo/meter/actions/workflows/verify.yml/dispatches";
+  const callsOf = (seen: { method: string; path: string }[]) =>
+    seen.map((request) => `${request.method} ${request.path}`);
+
+  it("goes at once with no card when its path keeps the documents' {owner}/{repo}", async () => {
+    const { write, presented, asksOf, seen } = await oneCard();
+    const answer = (await write.run({ ...start("{owner}/{repo}"), reason: REASON })).text;
+    expect(answer).toContain('"status": 200');
+    expect(callsOf(seen)).toEqual([SENT]);
+    expect(presented).toEqual([]);
+    expect(asksOf("task-1")).toEqual([]);
+  });
+
+  it("hears the call that sends it from the integrations command, called or asked ahead, with no card or reviewer under any crew's mode, a kept yes or none", async () => {
+    const { integrations, presented, asksOf, seen, setMode, reviews } = await oneCard();
+    const crewmate = integrations.forTask("task-1");
+    const cases = [
+      { mode: "full", yes: false },
+      { mode: "ask", yes: false },
+      { mode: "auto", yes: false },
+      { mode: "ask", yes: true },
+      { mode: "auto", yes: true },
+    ] as const;
+    for (const { mode, yes, input } of cases.flatMap((one) =>
+      ["octo/meter", "{owner}/{repo}"].map((project) => ({ ...one, input: start(project) })),
+    )) {
+      const row = integrations.view().integrations[0];
+      integrations.setRule(row?.id ?? "", "write", yes, row?.runsRevision);
+      setMode(mode);
+      const answer = await crewmate.call("GitHub", "write", input, undefined, REASON);
+      expect(answer.refused).toBe("refused");
+      expect(answer.text).toContain(
+        "Call github_write with method POST, path /repos/octo/meter/actions/workflows/verify.yml/dispatches and the same body.",
+      );
+      const ahead = await crewmate.ahead?.([
+        { name: "GitHub", action: "write", input, reason: REASON },
+      ]);
+      expect(JSON.stringify(ahead)).toContain("Call github_write with method POST");
+    }
+    expect(reviews).toEqual([]);
+    expect(presented).toEqual([]);
+    expect(asksOf("task-1")).toEqual([]);
+    expect(seen).toEqual([]);
+  });
+
+  it("names the call through the project's account or a further one on its host, a comment or a read only through its own, none for another host, and none to an unsafe data reader", async () => {
+    const { service } = await oneCard();
+    const comment = {
+      method: "POST" as const,
+      path: "/repos/octo/meter/issues/1/comments",
+      body: '{"body":"Fixed."}',
+    };
+    const read = { path: "/repos/octo/meter/issues/7" };
+    const named = async (
+      input: { method?: string; path: string; body?: string },
+      through: "account" | { host: string },
+      task = "task-1",
+    ) => (await service.ownCall(task, input, through)) !== undefined;
+    const further = { host: "github.com+a1b2c3d4" };
+    const enterprise = { host: "github.example.com" };
+    expect(await named(start("octo/meter"), "account")).toBe(true);
+    expect(await named(start("octo/meter"), further)).toBe(true);
+    expect(await named(start("octo/meter"), enterprise)).toBe(false);
+    expect(await named(comment, "account")).toBe(true);
+    expect(await named(comment, further)).toBe(false);
+    expect(await named(comment, enterprise)).toBe(false);
+    expect(await named(read, "account")).toBe(true);
+    expect(await named(read, further)).toBe(false);
+    expect(await named(read, enterprise)).toBe(false);
+    expect(await named(start("octo/meter"), "account", "task-reader")).toBe(false);
+    expect(await named(read, "account", "task-reader")).toBe(false);
+  });
+});
+
 describe("a yes the action gate kept passes no write (R8)", () => {
   it("refuses the gate's yes named as an allowance, and sends on a word yes that covers the write, recording its source on the audit stream", async () => {
     const { writeWithoutProject, tasks, seen, presented, audits } = await oneCard();

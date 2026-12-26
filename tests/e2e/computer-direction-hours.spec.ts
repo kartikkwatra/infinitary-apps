@@ -2,7 +2,6 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { openDatabase } from "../../src/core/storage/db";
 import { KnowledgeStore } from "../../src/core/storage/knowledgeStore";
-import { HERE } from "../../src/shared/deviceNames";
 import * as m from "../../src/shared/i18n/messages.generated";
 import {
   AUTOMATIC_COMPUTER,
@@ -28,7 +27,8 @@ import { DIRECTION_HOURS_MARKER, directionHours } from "./scenarios/directionHou
  * on"): with only this computer and a direction that gives it hours, the
  * computer question is asked about the one computer, and a task its answer
  * keeps off it for now waits whatever its room, quoting the direction in
- * its wait and on the computer's Settings -> Devices row.
+ * its wait and on the computer's Settings -> Devices row. The wait names
+ * the computer as this computer, in lowercase mid-sentence (INF-16954).
  *
  * Real: the direction as the app stores it, the question as the app sends
  * it through the person's own model, the placement and every surface.
@@ -115,7 +115,7 @@ test("a task the directions keep off the only computer for now waits, quoting th
   const detail = () =>
     page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), id) as Promise<TaskDetail>;
 
-  const held = placementDirectedHoldWait(HERE.This, DIRECTION).words;
+  const held = placementDirectedHoldWait(null, DIRECTION).words;
   await expect.poll(async () => (await detail()).runsOn?.reason, { timeout: 60_000 }).toBe(held);
   const waiting = await detail();
   expect(waiting).toMatchObject({ status: "open", startedAt: null });

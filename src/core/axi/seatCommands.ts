@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { AxiError } from "axi-sdk-js";
 import { Type } from "typebox";
 import { pageToolAnswers } from "../session/answerPages";
+import { COMMAND_WAIT_MS, isStillRunning } from "../session/stillRunning";
 import { validateToolArgs } from "../session/toolArgs";
 import { type BoundTool, boundTool, type ToolOutput } from "../session/tools";
 import { answerAppToolOp } from "./appToolCalls";
@@ -12,6 +13,7 @@ import {
   type JsonSchema,
   parseAppToolParams,
   ruleFlag,
+  type TemplateDrop,
   verbCallTemplate,
 } from "./appToolCommands";
 import { type AppToolVerbDef, appToolCommandSpec } from "./appToolRegistry";
@@ -319,8 +321,18 @@ async function runLine(
   const steps: SeatCommandStep[] = [];
   const answers: { name: string; output: ToolOutput; refusal?: unknown }[] = [];
   let failed = false;
+  let stopped = false;
+  let skipped = 0;
+  const startedAt = Date.now();
   for (const step of plan) {
-    if (step.after === "&&" && failed) continue;
+    // Later commands may need the answer not here yet, and a line of slow ones would hold the turn.
+    stopped = answers.some(({ output }) => isStillRunning(output));
+    stopped ||= Date.now() - startedAt >= COMMAND_WAIT_MS;
+    if (stopped) break;
+    if (step.after === "&&" && failed) {
+      skipped += 1;
+      continue;
+    }
     signal?.throwIfAborted();
     const name = [step.command, step.verb].filter(Boolean).join(" ");
     const base = { command: step.command, ...(step.verb ? { verb: step.verb } : {}) };
@@ -351,9 +363,17 @@ async function runLine(
               `[${name}${refusal === undefined ? "" : ", refused"}]\n${output.text}`,
           ),
           // i18n-exempt: served to the first mate in English
-          ...(answers.length < plan.length
-            ? [`${plan.length - answers.length} did not run: && waits on the one before.`]
+          ...(stopped
+            ? [
+                // i18n-exempt: served to the first mate in English
+                `Not run, since this line has taken long enough: ${plan
+                  .slice(steps.length + skipped)
+                  .map((step) => [step.command, step.verb].filter(Boolean).join(" "))
+                  .join(", ")}. Run each again once what it needs has answered.`,
+              ]
             : []),
+          // i18n-exempt: served to the first mate in English
+          ...(skipped > 0 ? [`${skipped} did not run: && waits on the one before.`] : []),
         ].join("\n\n");
   // A runtime marks a thrown answer as an error, as it did when the tool itself threw.
   if (answers.every((answer) => answer.refusal !== undefined))
@@ -426,7 +446,7 @@ export function seatServing(
  * written for commands alone; the words around the list say only how a
  * command is run, the template line in the crew's words.
  */
-export function seatCommandsNote(tools: readonly BoundTool[]): string {
+export function seatCommandsNote(tools: readonly BoundTool[], dropped?: TemplateDrop[]): string {
   const held = new Map(tools.map((tool) => [tool.name, tool]));
   const lines = SEAT_COMMAND_TABLE.commands.flatMap((def) =>
     def.verbs.flatMap((entry: AppToolVerbDef) => {
@@ -440,6 +460,7 @@ export function seatCommandsNote(tools: readonly BoundTool[]): string {
         entry.shows,
         entry.showsWhenNeeded,
         SEAT_COMMAND_TABLE.files,
+        dropped,
       );
       // A rule line opens with its flag: "Required for when-ready" alone under create did not
       // say it was blocked_by's, and queued pieces came without it.

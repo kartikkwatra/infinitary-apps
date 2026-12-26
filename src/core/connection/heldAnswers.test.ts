@@ -3,9 +3,11 @@ import { seedTask } from "@core/tasks/seedTask";
 import { TaskProtocol } from "@core/tasks/taskProtocol";
 import { TaskService } from "@core/tasks/taskService";
 import type { DeviceGrant } from "@shared/devices";
+import type { TaskBoard, TaskBoardRead } from "@shared/tasks";
 import { afterEach, describe, expect, it } from "vitest";
 import { home } from "../../../tests/helpers/connectionHome";
 import { pickFrom, seededRandom } from "../../../tests/helpers/seededRandom";
+import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import { dialHome } from "../devices/dial";
 import { HomeLink } from "../devices/homeLink";
 import type { CoreDispatch } from "../dispatcher";
@@ -143,6 +145,43 @@ describe("a read the view already holds", () => {
     expect(third?.parsed.held).toBe(true);
     expect(again).toEqual(changed);
     expect(again).toEqual(JSON.parse(JSON.stringify(detail("harbour"))));
+  });
+
+  // INF-17207: a board carries the moment it was read, so no answer has the
+  // digest of the one before; keeping it wrote and digested a long record's
+  // whole board on the main thread at each read for nothing.
+  it("asks for the board whole each time, naming no digest of one it could never hear again", async () => {
+    const f = taskProtocolFixture();
+    f.tasks.create({
+      id: "harbour",
+      title: "Chart the harbour soundings",
+      prompt: "Match every sounding to the survey.",
+      repoId: "r1",
+    });
+    const dispatch = (async (channel, args) => {
+      if (channel === "inf:tasks:board") {
+        f.tick();
+        return f.protocol.boardRead((args as [TaskBoardRead?])[0]);
+      }
+      throw new Error(`Rejected ${channel}`);
+    }) as CoreDispatch;
+    const at = await home({ dispatch });
+    const view = viewLink(await at.join());
+    await inReach(view.link);
+
+    const first = await view.link.invoke("inf:tasks:board", []);
+    const again = await view.link.invoke("inf:tasks:board", []);
+    await view.link.invoke("inf:tasks:board", [{ closed: false }]);
+    await view.link.invoke("inf:tasks:board", [{ closed: false }]);
+
+    const asked = view.sent.filter((frame) => frame.t === "invoke");
+    expect(asked).toHaveLength(4);
+    for (const frame of asked) expect(frame).not.toHaveProperty("held");
+    // Nothing was written between the two, and the answers still differ.
+    expect(again).not.toEqual(first);
+    expect((again as TaskBoard).tasks).toEqual(JSON.parse(JSON.stringify(f.fresh().tasks)));
+    f.protocol.dispose();
+    f.db.close();
   });
 
   it("names no digest to a home that does not list the change, which answers every read whole", async () => {

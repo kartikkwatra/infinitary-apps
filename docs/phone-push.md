@@ -60,6 +60,10 @@ A `pushes.json` or `push-fcm.json` that cannot be read is never written over, an
 
 A second `CardNotifier` (`src/core/notifications.ts`) sits beside the Mac's own on the same `inf:cards` broadcast seam (`cardNotifiers`, `src/core/phonePush.ts`), so a phone hears exactly the moments the Mac's notifications show: a new card on the stage, or a card whose author answered the captain's reply.
 A body revision, an ended card and the cards found at start are not news.
+Nor is a note Infinitary writes from its own copy: the startup note and the first crewmate's note (`Card.appNote`, #656).
+Such a note asks nothing of the person, so neither notifier shows its arrival.
+The first mate's answer to a reply under it is news as under any card.
+The phone apps need no change for this: their alerts come from these pushes, and their in-app notice shows only inside the open app.
 
 - It follows the phone's own notification setting alone: a phone whose setting is off hands no registration ("What the phone hands its computer"), so nothing goes to it.
   The Notifications switch (Settings → General) covers only the notifications computers post, this one's and each view's (`docs/view.md`, "Notifications"), and no phone push or withdrawal reads it.
@@ -203,7 +207,12 @@ The facts are read from the board and the newest cards broadcast as each push or
 
 The glance takes only the room the push's own words leave inside Apple's 4,096 bytes (`fittedGlance`): it keeps its counts and drops rows from the end, working tasks first and then cards, and is left out only when even its counts do not fit.
 A withdrawal fits the pushes still to go first, then the glance, then the pushes that went before, so the glance never crowds out a push still to go.
-A board that cannot be read is one log line, and the push goes without a glance.
+A board that cannot be read is one log line,
+and the push goes without a glance;
+so does a push before the first board is built,
+with no log line,
+since finishing that board at once could hold the computer's main thread for seconds at the start of a long record (`TaskProtocol.builtBoard`,
+`docs/task-record.md`).
 
 On the phone, the notification part writes a card push's glance to the widget's push slot, and the app's `PhoneAppDelegate` a withdrawal's, each named for the computer whose key opened it, only while the app shows that computer, since the widget follows it, and only when its facts are newer than the slot holds of that computer, since Apple may deliver an older push after a newer one (`PhoneGlanceStore.keepPushed`); either then asks iOS to draw the widget again.
 A push opened by a record from before a key per computer names no computer and writes nothing, and a glance a phone cannot read leaves the card's words and the withdrawal as they are.

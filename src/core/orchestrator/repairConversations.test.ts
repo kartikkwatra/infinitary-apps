@@ -268,6 +268,28 @@ describe("a repair of an approved change while its builder rests (INF-10951 part
     supervisor.disposeAll();
   });
 
+  // Outside request #1964, part 2's approved plan: "A rested builder's kept
+  // conversation level, which a repair reopens, takes the new effort too".
+  it("brings the builder back at the effort the task was given after it rested, not its kept level", async () => {
+    const harness = await resting();
+    const { supervisor, taskId } = harness;
+    expect(harness.builderOpen.level).not.toBe("low");
+    harness.tasks.updateFields(taskId, { reasoning: "low" }, "firstmate");
+
+    await supervisor.steer.steerCrewmate(taskId, "Also rename the meter.", "captain", {
+      via: CREWMATE_TAB_VIA,
+    });
+    const builder = () => harness.opened[0];
+    await vi.waitFor(() => expect(builder()?.promptCalls).toHaveLength(1));
+    expect(harness.lastOpen()).toMatchObject({
+      model: DEEP,
+      level: "low",
+      resume: "/tmp/s1.jsonl",
+      fresh: false,
+    });
+    supervisor.disposeAll();
+  });
+
   it("brings the builder back on its own level when the repair's model left every level since", async () => {
     let normalHeld = true;
     const harness = await resting({ held: (model) => normalHeld || model.id !== NORMAL.id });

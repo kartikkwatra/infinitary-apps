@@ -472,6 +472,52 @@ describe("CheckWatcher on a branch-only change (INF-6241)", () => {
     await at.at(minutes(1) + 1_000);
     expect(at.watch() !== undefined).toBe(arms);
   });
+
+  // INF-18094: checks first seen running at a version already on the record were read once, so
+  // INF-17001 heard nothing for seven hours after they passed.
+  it("reads its checks running at a version already recorded until they end, and wakes once", async () => {
+    const at = branchOnly();
+    at.answer(() => {
+      seedDelivery(at.tasks, "t1", { ciAt: at.start + (at.reads.at(-1) ?? 0) });
+      return {
+        kind: "pending",
+        head: HEAD,
+        change: "fm/task-t1",
+        branch: true,
+        pending: [{ name: "linux", state: "pending" }],
+      };
+    });
+    at.tasks.turns.markIdle("t1", { at: at.start + minutes(1) });
+    for (let minute = 2; minute <= 20; minute++) await at.at(minutes(minute));
+    expect(at.steers).toEqual([]);
+    at.answer(at.finishedAt(HEAD));
+    for (let minute = 21; minute <= 30; minute++) await at.at(minutes(minute));
+    expect(at.steers.map((wake) => wake.facts)).toEqual([
+      expect.objectContaining({ kind: "checks-settled", outcome: "finished", head: HEAD }),
+    ]);
+    expect(at.watch()).toBeUndefined();
+  });
+
+  // INF-18094: the app's batch check stays pending for as long as an approved version waits in
+  // line, so a watch on it alone would only run to its bound.
+  it("arms no watch at a recorded version whose only pending check is the app's batch check", async () => {
+    const at = branchOnly();
+    at.answer(() => {
+      seedDelivery(at.tasks, "t1", { ciAt: at.start + minutes(1) + 1_000 });
+      return {
+        kind: "pending",
+        head: HEAD,
+        change: "fm/task-t1",
+        branch: true,
+        someFinished: true,
+        pending: [{ name: "infinitary/queue", state: "pending" }],
+      };
+    });
+    at.tasks.turns.markIdle("t1", { at: at.start + minutes(1) });
+    await at.at(minutes(1) + 1_000);
+    expect(at.reads).toHaveLength(1);
+    expect(at.watch()).toBeUndefined();
+  });
 });
 
 describe("CheckWatcher at a version the captain's approval covers (INF-4018)", () => {
@@ -844,6 +890,158 @@ describe("CheckWatcher while a kept merge waits on the branch's rules (#1170)", 
     watched.answer(passed(HEAD, "clean"));
     await watched.at(CHECK_REFRESH_MS);
     expect(watched.kept).toEqual(["t1"]);
+  });
+});
+
+/**
+ * The approved plan for a CI that takes few runs at once (docs/forge.md, "The
+ * check watch"): time a run waits in its CI's queue while another run of the
+ * project runs does not count toward the two-hour bound; with nothing else
+ * running it does, and every watch ends 24 hours after it began.
+ */
+describe("CheckWatcher while its run waits in its CI's queue", () => {
+  const queued = (since: number): WatchedReading => ({
+    kind: "pending",
+    head: HEAD,
+    change: "PR #7",
+    pending: [{ name: "linux-checks", state: "pending", queued: true, queuedAt: since }],
+  });
+  const running: WatchedReading = {
+    kind: "pending",
+    head: HEAD,
+    change: "PR #7",
+    pending: [{ name: "linux-checks", state: "pending" }],
+  };
+
+  it("does not time out a run waiting behind another run past two hours, and wakes when its checks finish", async () => {
+    const others: number[] = [];
+    const { start, answer, at, steers, watch } = setup({
+      othersRunning: async (_taskId, own, now) => {
+        others.push(now);
+        expect(own).toEqual({ head: HEAD });
+        return true;
+      },
+    });
+    answer(queued(start));
+    for (let minute = 1; minute <= 180; minute++) await at(minutes(minute));
+    expect(steers).toEqual([]);
+    expect(watch()?.queue).toMatchObject({ waitedMs: minutes(180), heldMs: minutes(180) });
+    expect(others.length).toBeGreaterThan(0);
+    answer({
+      kind: "finished",
+      head: HEAD,
+      change: "PR #7",
+      checks: [{ name: "linux-checks", state: "success" }],
+    });
+    await at(minutes(182));
+    expect(steers).toHaveLength(1);
+    expect(steers[0]?.facts).toMatchObject({ kind: "checks-settled", outcome: "finished" });
+    expect(watch()).toBeUndefined();
+  });
+
+  it("still ends a run waiting with nothing else running at two hours, saying it never started", async () => {
+    const { start, answer, at, steers, watch } = setup({ othersRunning: async () => false });
+    answer(queued(start));
+    for (let minute = 1; minute <= 120; minute++) await at(minutes(minute));
+    expect(steers).toHaveLength(1);
+    expect(renderWake(steers[0] as TypedWake)).toBe(
+      "The checks on PR #7 at cafe000 have not started after 2h: waited 2h in its CI's queue; linux-checks (pending). The app stopped watching them: read the project's runs and runners with read_workflow, and report a blocker if no machine takes them.",
+    );
+    expect(watch()).toBeUndefined();
+  });
+
+  // The captain's choice on the review of the CI queue reading: a two-job run whose light job
+  // passed while its heavy job waits counts as waiting, but it did start, so its wake says the
+  // checks are still going and names the wait, never that they have not started.
+  it("does not say checks have not started when one of the version's checks already finished", async () => {
+    const { start, answer, at, steers } = setup({ othersRunning: async () => false });
+    answer({
+      ...(queued(start) as Extract<WatchedReading, { kind: "pending" }>),
+      someFinished: true,
+    });
+    for (let minute = 1; minute <= 120; minute++) await at(minutes(minute));
+    expect(steers).toHaveLength(1);
+    expect(renderWake(steers[0] as TypedWake)).toBe(
+      "The checks on PR #7 at cafe000 are still running after 2h (waited 2h in its CI's queue): linux-checks (pending). The app stopped watching them: read them with check_change, and report a blocker if they never finish.",
+    );
+  });
+
+  it("names the wait apart from the run when a run that waited behind another runs past its bound", async () => {
+    const { start, answer, at, steers } = setup({ othersRunning: async () => true });
+    answer(queued(start));
+    for (let minute = 1; minute <= 100; minute++) await at(minutes(minute));
+    answer(running);
+    for (let minute = 101; minute <= 230; minute++) await at(minutes(minute));
+    expect(steers).toHaveLength(1);
+    // Two hours of running after 1h 40m held in the queue: 3h 40m in all.
+    expect(renderWake(steers[0] as TypedWake)).toBe(
+      "The checks on PR #7 at cafe000 are still running after 3h 40m (waited 1h 40m in its CI's queue, ran 2h): linux-checks (pending). The app stopped watching them: read them with check_change, and report a blocker if they never finish.",
+    );
+  });
+
+  it("asks nothing of the project's other runs while its own run runs", async () => {
+    const othersRunning = vi.fn(async () => true);
+    const { at } = setup({ othersRunning });
+    for (let minute = 1; minute <= 30; minute++) await at(minutes(minute));
+    expect(othersRunning).not.toHaveBeenCalled();
+  });
+
+  // The formal rule: the check watch never ends as timed out while its run has not started and
+  // another run of the project is running, and every watch ends within 24 hours of its start (one
+  // two-minute read after it). Seeded cases over the real watcher: each varies a run's day as
+  // spans of waiting behind another run, waiting with nothing else running, and running, and how
+  // much of it waits behind another run, so some cases wait long enough to meet the 24 hours.
+  it("never times out a run waiting behind another run, and ends every watch by 24 hours (seeded)", async () => {
+    let seed = 0x5eed_7dc9;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+    type Span = "held" | "alone" | "running";
+    let reachedLimit = 0;
+    for (let c = 0; c < 60; c++) {
+      // A third of the cases wait behind another run all day, but for a few short spans.
+      const heldShare = [1 / 3, 0.97, 1][c % 3] as number;
+      const spans: { until: number; kind: Span }[] = [];
+      for (let until = 0; until < 26 * 60; ) {
+        // Spans of 2 minutes to 5 hours, the long ones a queue behind a heavy run.
+        until += 2 * (1 + Math.floor(random() ** 2 * 150));
+        const pick = random();
+        const kind: Span =
+          pick < heldShare ? "held" : pick < (1 + heldShare) / 2 ? "alone" : "running";
+        spans.push({ until, kind });
+      }
+      let minute = 0;
+      const kindAt = () => spans.find((span) => minute <= span.until)?.kind ?? "running";
+      const { start, answer, at, steers } = setup({
+        othersRunning: async () => kindAt() === "held",
+      });
+      answer(() => (kindAt() === "running" ? running : queued(start)));
+      let ended: { minute: number; kind: Span } | undefined;
+      for (minute = 2; minute <= 26 * 60 && !ended; minute += 2) {
+        await at(minutes(minute));
+        if (steers.length > 0) ended = { minute, kind: kindAt() };
+      }
+      const why = `case ${c}: ${JSON.stringify(spans)}`;
+      expect(ended, why).toBeDefined();
+      expect(ended?.minute, why).toBeLessThanOrEqual(24 * 60 + 2);
+      expect(steers[0]?.facts, why).toMatchObject({ outcome: "timed-out" });
+      if ((ended?.minute ?? 0) < 24 * 60) expect(ended?.kind, why).not.toBe("held");
+      else reachedLimit++;
+    }
+    // The 24 hours were met, not only stated: some cases ran the watch to its limit.
+    expect(reachedLimit).toBeGreaterThan(0);
+  });
+
+  it("ends every watch 24 hours after it began, however long its run waits", async () => {
+    const { start, answer, at, steers, watch } = setup({ othersRunning: async () => true });
+    answer(queued(start));
+    for (let minute = 2; minute <= 24 * 60; minute += 2) await at(minutes(minute));
+    expect(steers).toHaveLength(1);
+    expect(steers[0]?.facts).toMatchObject({ outcome: "timed-out", notStarted: true });
+    expect(watch()).toBeUndefined();
   });
 });
 

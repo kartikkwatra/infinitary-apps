@@ -2,7 +2,7 @@ import {
   type Browser,
   type BrowsersCore,
   bareAddress,
-  loadOwn,
+  loadWithinBound,
   pageAddress,
   siteOf,
 } from "./browserRecord";
@@ -109,7 +109,7 @@ export class PageOutages {
           if (this.core.browsers.get(taskId) !== browser) return;
           if (answerTarget(now)?.origin !== outage.origin) return;
           const entry = browser.current;
-          const loaded = await loadOwn(entry, entry.page.load(now));
+          const loaded = await loadWithinBound(this.core.timer, entry, entry.page.load(now));
           if (!loaded.ok) entry.moved = undefined;
         });
         await this.checkAnswers(taskId, browser, { wake: false });

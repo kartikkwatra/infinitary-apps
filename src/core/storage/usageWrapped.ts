@@ -11,6 +11,7 @@ import {
   type UsageWrappedQuery,
   wholeShares,
 } from "@shared/usageWrapped";
+import { declaredChoice } from "./cardRowEnding";
 import { CardStore, type ResolutionHead } from "./cardStore";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
@@ -140,9 +141,10 @@ export function nameUsageWrapped(wrapped: UsageWrapped, names: UsageNames): Usag
 /**
  * The cards the captain answered in the period with one of the choices
  * they offered, as the closing offer showed them (`resolutionHeadsSince`),
- * each kept or changed (`keptRecommendation`). A choice the first mate or a
- * crewmate made is recorded as `script:<id>` and so matches no offered
- * action; a card put away, read or withdrawn closes on no action at all.
+ * each kept or changed (`keptRecommendation`). A choice the first mate, a
+ * crewmate or the app made is no answer of the captain's, nor is a card put
+ * away, read or withdrawn, even with a reason spelled like one of its
+ * actions (`declaredChoice`).
  * Only a card that reads as a decision counts (`cardPresentation`): one the
  * host authored, such as a stalled task's Nudge or an approval, is an
  * attention the crew recommended nothing on.
@@ -188,12 +190,13 @@ function decisionsSince(
   let kept = 0;
   let changed = 0;
   for (const head of new CardStore(db).resolutionHeadsSince(from ?? 0)) {
-    if (!head.actions.some((action) => action.id === head.action)) continue;
+    const action = declaredChoice(head.ending, head.actions);
+    if (action === undefined) continue;
     const card = cardOf(head.cardId);
     if (!card || cardPresentation({ author: card.author, actions: head.actions }) !== "decision")
       continue;
     const verdict = keptRecommendation({
-      action: head.action,
+      action,
       actions: head.actions,
       ...(card.answers ? { answers: card.answers } : {}),
       proposed: card.answers?.some((answer) => answer.changed)

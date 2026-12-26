@@ -148,6 +148,7 @@ describe("FirstmateAgent provenance (R2)", () => {
       error: null,
       via: "tool",
       decision: record.decision,
+      said: { m: "recordInterruptRequested" },
     });
   });
 
@@ -357,6 +358,7 @@ describe("FirstmateAgent provenance (R2)", () => {
       error: null,
       via: "shell",
       decision: null,
+      said: { m: "recordCancelRequested" },
     });
     // Request, then effect.
     const kinds = tasks.timeline("t2").map((event) => event.kind);

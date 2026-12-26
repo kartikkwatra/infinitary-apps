@@ -100,9 +100,13 @@ export function keepLeftovers(
   if (keptStops.length === 0 && keptPrograms.length === 0) return false;
   const before = readKept(taskFolder);
   const taken = new Set(before.stops.map((stop) => stop.id));
+  const known = new Set(before.programs.map(({ pid, started }) => `${pid} ${started}`));
   writeKept(taskFolder, {
     stops: [...before.stops, ...keptStops.filter((stop) => !taken.has(stop.id))],
-    programs: [...before.programs, ...keptPrograms],
+    programs: [
+      ...before.programs,
+      ...keptPrograms.filter(({ pid, started }) => !known.has(`${pid} ${started}`)),
+    ],
   });
   return true;
 }
@@ -183,10 +187,22 @@ export class LeftBehindHere {
       task,
       kept: readKept(join(this.options.tasksDir, task)),
     }));
-    const rows =
-      kept.some((entry) => entry.kept.programs.length > 0) &&
-      ((await (this.options.processes ?? readProcesses)()) ?? []);
-    const alive = new Map((rows || []).filter((row) => !row.exited).map((row) => [row.pid, row]));
+    const rows = kept.some((entry) => entry.kept.programs.length > 0)
+      ? await (this.options.processes ?? readProcesses)()
+      : null;
+    const alive = new Map((rows ?? []).filter((row) => !row.exited).map((row) => [row.pid, row]));
+    // A program left running, such as an idle build daemon, often ends by
+    // itself: a task that keeps nothing else is clear, and the home stops naming it.
+    const clear = new Set(
+      kept
+        .filter(
+          ({ kept }) =>
+            rows !== null &&
+            kept.stops.length === 0 &&
+            kept.programs.every(({ pid, started }) => alive.get(pid)?.started !== started),
+        )
+        .map(({ task }) => task),
+    );
     return {
       stops: kept.flatMap(({ task, kept }) =>
         kept.stops.map((stop) => ({
@@ -209,7 +225,7 @@ export class LeftBehindHere {
         .runs()
         .filter((run) => TASK_ID.test(run.taskId) && this.finished(run.taskId))
         .map((run) => ({ task: run.taskId, id: run.id, state: run.state, demand: run.demand })),
-      kept: indexed,
+      kept: indexed.filter((task) => !clear.has(task)),
     };
   }
 

@@ -15,6 +15,7 @@ import {
   computerChoiceOptions,
   computerChoiceQuestions,
 } from "../placed/computerChoice";
+import { githubRunQuestion } from "../placed/githubRunChoice";
 import { KIND_QUESTIONS } from "../routing/decisionKindClassifier";
 import { ACTION_REVIEW_QUESTION } from "./actionReview";
 import { CARD_READINGS } from "./cardReader";
@@ -109,6 +110,7 @@ const ASKED: Record<DecisionUseId, Record<string, DecisionQuestion>[]> = {
   ],
   "inside-job": [{ job: INSIDE_JOB_QUESTION }],
   "action-review": [{ review: ACTION_REVIEW_QUESTION }],
+  "github-runs": [{ where: githubRunQuestion() }],
 };
 
 /** The options a question builds from the person's own computers or models. */

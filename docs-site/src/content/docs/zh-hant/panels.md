@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: 面板
 description: 面板位於視窗的左右兩側，顯示你的任務、船員的動態，以及任何你請大副建置的內容。
 ---
@@ -120,6 +99,9 @@ Infinitary 會先問你：**移除** 會把面板連同它儲存的資料一起�
 告訴大副它應該顯示什麼，例如「幫我做一個顯示東京天氣的面板」。
 船員會用程式本身的元件來建置它，所以它看起來和 Infinitary 的其他部分一致。
 
+也許已經有人做好了：請大副在大家共享的面板裡找一找。
+這類面板的卡片會寫出作者的 GitHub 帳號以及面板讀取什麼；在你按下 **加入** 之前，什麼都不會加入。
+
 船員完成三項任務之後，左側欄頂端會出現一個空白的 **建立你自己的面板** 方塊。
 點按它，就會在訊息框裡開始這個請求。
 點按它的 **隱藏**，就會把它永久收起來。
@@ -143,6 +125,13 @@ Infinitary 會先問你：**移除** 會把面板連同它儲存的資料一起�
 面板會為每個檔案保留自己的副本，最多 2 GB，最舊的先刪。
 移除面板時，它的副本也會刪除。
 在 iPhone 或 iPad 上，檔案會改在手機內建的檢視器中開啟，和[卡片上的檔案](/zh-hant/iphone-and-ipad/#open-a-cards-files)一樣。
+
+## 面板能讀取什麼 {#what-a-panel-can-read}
+
+面板只讀取你加入它時卡片上寫出的內容，例如你的任務或每個任務用掉的 token。
+面板也能讀取你的卡片和你在上面的選擇、你在卡片上的回答、你卡片下的討論串，以及你傳給大副的訊息。
+在你選擇 **加入** 之前，卡片會逐一寫出這些內容；想要其中某項的新版本會再問一次。
+面板從不讀取卡片的完整內容或你的設定。
 
 ## 來自你的專案的面板 {#panels-from-your-projects}
 

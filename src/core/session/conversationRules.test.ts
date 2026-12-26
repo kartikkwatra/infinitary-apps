@@ -78,6 +78,10 @@ class World {
 
   homeUp = true;
   home: ReturnType<World["startHome"]>;
+  /** Lets the home's start tell its next page of the last run's ends, while one waits. */
+  homeTurn: (() => void) | undefined;
+  /** Each run of the home: the rows its start found, and every end it told, in order. */
+  readonly homeRuns: { found: string[]; told: string[] }[] = [];
   homeRunning = new Map<string, string>();
 
   workUp = true;
@@ -100,12 +104,42 @@ class World {
     return items.length === 0 ? undefined : items[Math.floor(this.random() * items.length)];
   }
 
+  /**
+   * The home's start tells the last run's ends as the app's does
+   * (`recoverAtBoot`), a page per turn, here one end a page, with the
+   * generated steps between pages; a stop between them abandons the rest.
+   */
   private startHome(): { ends: JobEnds; store: JobStore; inbox: InboxStore } {
     const store = new JobStore(this.db);
     const inbox = new InboxStore(this.db);
-    const ends = new JobEnds({ store, tell: (end) => hear(inbox, end), now: () => this.clock });
-    ends.recover();
+    const run = { found: store.rows().map((row) => row.id), told: [] as string[] };
+    this.homeRuns.push(run);
+    const ends = new JobEnds({
+      store,
+      tell: (end) => {
+        run.told.push(end.jobId);
+        return hear(inbox, end);
+      },
+      now: () => this.clock,
+    });
+    this.homeTurn = undefined;
+    void ends.recoverInTurns(
+      () =>
+        new Promise<void>((go) => {
+          this.homeTurn = go;
+        }),
+      1,
+    );
     return { ends, store, inbox };
+  }
+
+  /** The home's start tells its next page, if one waits. */
+  homeNextTurn(): void {
+    const go = this.homeTurn;
+    if (!this.homeUp || !go) return;
+    this.trace.push("home's next turn");
+    this.homeTurn = undefined;
+    go();
   }
 
   private startWork(): { ends: JobEnds; store: JobRowStore } {
@@ -189,8 +223,10 @@ class World {
       if (!side.up) return;
       this.trace.push(`${owner}'s client ends`);
       side.ends.clientEnded(owner);
-    } else if (roll < 0.74) {
+    } else if (roll < 0.66) {
       this.deliver();
+    } else if (roll < 0.74) {
+      this.homeNextTurn();
     } else if (roll < 0.76) {
       this.expire();
     } else if (roll < 0.86) {
@@ -221,7 +257,7 @@ class World {
     call.answer(told);
   }
 
-  /** A request's deadline withdraws it unanswered (`SessionHost.withDeadline`). */
+  /** A request's deadline withdraws it unanswered (`SessionHostAsks.withDeadline`). */
   expire(): void {
     const call = this.pick(this.wire);
     if (!this.workUp || !call) return;
@@ -249,7 +285,10 @@ class World {
         if (this.random() < 0.5) this.inFlight.push(call.end);
         if (clean) call.answer("later");
       }
-    } else this.homeUp = false;
+    } else {
+      this.homeUp = false;
+      this.homeTurn = undefined;
+    }
   }
 
   start(work: boolean): void {
@@ -285,6 +324,10 @@ class World {
         });
       }
       for (const owner of work ? WORK_TASKS : HOME_TASKS) side.ends.clientEnded(owner);
+    }
+    for (let round = 0; round < 50 && this.homeTurn; round++) {
+      this.homeNextTurn();
+      await new Promise((go) => setImmediate(go));
     }
     // What its deadline left unanswered goes at the work computer's next start.
     for (let round = 0; round < 50 && (this.wire.length > 0 || this.workRows() > 0); round++) {
@@ -333,6 +376,14 @@ describe("a background job's end", () => {
         .filter(([id, owed]) => (counts.get(id) ?? 0) !== owed)
         .map(([id, owed]) => `${id}: owed ${owed}, heard ${counts.get(id) ?? 0}`);
       expect(wrong, `case ${at}: ${world.trace.join("; ")}`).toEqual([]);
+      // Each run of the home told the rows its start found first, oldest
+      // first, whatever this run saw meanwhile (INF-17511's ask).
+      for (const run of world.homeRuns) {
+        const found = run.told.slice(0, run.found.length);
+        expect(found, `case ${at}: ${world.trace.join("; ")}`).toEqual(
+          run.found.slice(0, found.length),
+        );
+      }
       // Nothing is left to tell on either computer.
       expect(world.home.store.rows(), `case ${at}`).toEqual([]);
       expect(world.work.store.rows(), `case ${at}: ${world.trace.join("; ")}`).toEqual([]);

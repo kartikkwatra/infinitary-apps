@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
+import { readdir, readFile } from "node:fs/promises";
 import { delimiter, join } from "node:path";
 import { hostEnv } from "./hostEnv";
 import { hostPlatform } from "./platform";
@@ -46,11 +47,19 @@ export const DESKTOP_RESERVE_BYTES = 1 * GIB;
 /** The share of the ceiling where the kernel starts slowing the crew's programs. */
 export const HIGH_SHARE = 0.9;
 /**
- * Swap the crew may use, as a share of its ceiling: enough to page out idle task
- * memory, never enough that a runaway fills swap and stalls the computer for
- * minutes before anything is stopped (#759's comment, about 12 minutes).
+ * Swap the crew may use, as a share of its ceiling: task programs page out idle
+ * memory, and take what runs past their line reservations need at once. With
+ * compressed swap (zswap, zram) each GiB swapped still keeps about 0.28 GiB in
+ * memory. A larger share lets a runaway stall the computer longer before it is
+ * stopped (#759's comment, about 12 minutes).
  */
-export const SWAP_SHARE = 1 / 8;
+export const SWAP_SHARE = 1 / 3;
+/**
+ * The most of the computer's swap the crew may use, so a runaway task leaves the
+ * desktop the rest and cannot by itself bring free swap near the 10% at which
+ * earlyoom acts.
+ */
+export const SWAP_TOTAL_MAX_SHARE = 0.5;
 /**
  * The most of memory the app's own share of the reserve may claim, so a
  * ceiling sized from a growing app never comes down far enough to stop every
@@ -74,9 +83,10 @@ export type CrewCeiling = {
  * measured `appPeakBytes` at most: the computer's memory less a reserve of the
  * larger of 1.5 GiB, a fifth of memory, or the app's peak with room for the
  * desktop beside it, that last share never past half of memory (INF-11789,
- * the captain's "Hold them at a ceiling").
+ * the captain's "Hold them at a ceiling"). `swapTotalBytes` is the computer's
+ * swap, which bounds the crew's.
  */
-export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
+export function crewCeiling(totalBytes: number, appPeakBytes = 0, swapTotalBytes = 0): CrewCeiling {
   const appShare = Math.min(
     appPeakBytes + DESKTOP_RESERVE_BYTES,
     totalBytes * APP_RESERVE_MAX_SHARE,
@@ -90,7 +100,9 @@ export function crewCeiling(totalBytes: number, appPeakBytes = 0): CrewCeiling {
     reserveBytes,
     ceilingBytes,
     highBytes: Math.floor(ceilingBytes * HIGH_SHARE),
-    swapMaxBytes: Math.floor(ceilingBytes * SWAP_SHARE),
+    swapMaxBytes: Math.floor(
+      Math.min(ceilingBytes * SWAP_SHARE, swapTotalBytes * SWAP_TOTAL_MAX_SHARE),
+    ),
   };
 }
 
@@ -156,7 +168,7 @@ export type CrewHost = {
   ) => Promise<{ ok: boolean; out: string }>;
 };
 
-const CGROUP_ROOT = "/sys/fs/cgroup";
+export const CGROUP_ROOT = "/sys/fs/cgroup";
 
 const localHost = (): CrewHost => ({
   platform: hostPlatform(),
@@ -184,6 +196,11 @@ let starting: Promise<CrewGroups> | undefined;
 /** The groups as the last start found them; off until one has finished. */
 export function crewGroups(): CrewGroups {
   return current;
+}
+
+/** The groups once a start under way has finished; a run that starts none answers at once. */
+export function crewGroupsSettled(): Promise<CrewGroups> {
+  return starting ?? Promise.resolve(current);
 }
 
 /** The crew's memory ceiling where the groups are on, which the heavy-run line keeps to. */
@@ -231,13 +248,19 @@ function ownCgroup(host: CrewHost): string | undefined {
     .trim();
 }
 
+function meminfo(host: CrewHost, field: "MemTotal" | "SwapTotal"): number | undefined {
+  // i18n-exempt: a pattern for a line of the kernel's memory file
+  const line = new RegExp(`^${field}:\\s+(\\d+) kB`, "m");
+  const kib = host.read("/proc/meminfo")?.match(line)?.[1];
+  return kib ? Number(kib) * 1024 : undefined;
+}
+
 /**
  * The memory the groups below `cgroup` can have: installed memory, or the
  * lowest limit set on the way down to it, such as a container's.
  */
 function memoryAbove(host: CrewHost, cgroup: string): number | undefined {
-  const kib = host.read("/proc/meminfo")?.match(/^MemTotal:\s+(\d+) kB/m)?.[1];
-  let total = kib ? Number(kib) * 1024 : undefined;
+  let total = meminfo(host, "MemTotal");
   const parts = cgroup.split("/").filter(Boolean);
   for (let depth = 0; depth <= parts.length; depth++) {
     const limit = numberIn(host.read(join(CGROUP_ROOT, ...parts.slice(0, depth), "memory.max")));
@@ -272,7 +295,7 @@ async function detect(host: CrewHost): Promise<CrewGroups> {
   if (totalBytes === undefined) return { kind: "off", why: "memory-not-delegated" };
   const app = ownCgroup(host);
   const appFolder = app ? join(CGROUP_ROOT, app) : undefined;
-  const ceiling = crewCeiling(totalBytes, appMemory(host, appFolder));
+  const ceiling = crewCeiling(totalBytes, appMemory(host, appFolder), meminfo(host, "SwapTotal"));
   const set = await host.run(
     "systemctl",
     ["--user", "set-property", "--runtime", CREW_SLICE, ...crewSliceProperties(ceiling)],
@@ -341,7 +364,11 @@ export async function refreshCrewCeiling(
 ): Promise<number | undefined> {
   const groups = current;
   if (groups.kind !== "on") return undefined;
-  const next = crewCeiling(groups.totalBytes, appMemory(host, groups.appFolder));
+  const next = crewCeiling(
+    groups.totalBytes,
+    appMemory(host, groups.appFolder),
+    meminfo(host, "SwapTotal"),
+  );
   if (next.reserveBytes < groups.reserveBytes + RESERVE_STEP_BYTES) return groups.ceilingBytes;
   const set = await host.run(
     "systemctl",
@@ -417,6 +444,56 @@ export function inTaskGroup(
 /** Where a task's slice and a program's scope sit in the cgroup file system. */
 export function taskFolder(crewFolder: string, owner: string): string {
   return join(crewFolder, taskSlice(owner));
+}
+
+const TASK_SLICE = /^infinitary-crew-([A-Za-z0-9_]+)\.slice$/;
+
+/** The tasks with a slice in the crew's folder, by the word their units carry (`ownerWord`). */
+export async function sliceOwners(crewFolder: string): Promise<string[]> {
+  const names = await readdir(crewFolder).catch(() => []);
+  return names.flatMap((name) => TASK_SLICE.exec(name)?.[1] ?? []);
+}
+
+/**
+ * Every program in the task's slice, however deep: one that detached, or
+ * that made a group of its own inside, stays in it. Empty once the slice is
+ * gone; null when it could not be read.
+ */
+export function slicePrograms(crewFolder: string, owner: string): Promise<number[] | null> {
+  return groupPrograms(taskFolder(crewFolder, owner));
+}
+
+/** Every program in a cgroup folder, however deep, as `slicePrograms` answers it. */
+export async function groupPrograms(group: string): Promise<number[] | null> {
+  const pids: number[] = [];
+  const walk = async (folder: string): Promise<void> => {
+    const listed = await readFile(join(folder, "cgroup.procs"), "utf8");
+    pids.push(...listed.split("\n").filter(Boolean).map(Number));
+    for (const entry of await readdir(folder, { withFileTypes: true }))
+      if (entry.isDirectory()) await walk(join(folder, entry.name)).catch(goneOnly);
+  };
+  try {
+    await walk(group).catch(goneOnly);
+    return pids;
+  } catch {
+    return null;
+  }
+}
+
+/** A group systemd removed while it was read held no program any more. */
+function goneOnly(error: unknown): void {
+  const code = (error as NodeJS.ErrnoException).code;
+  if (code !== "ENOENT" && code !== "ENODEV") throw error;
+}
+
+/**
+ * The task whose slice the program is in, by its word. The innermost one
+ * counts: a crewmate that tests Infinitary itself has a crew inside its slice.
+ */
+export async function sliceOwnerOf(pid: number): Promise<string | undefined> {
+  const path = await readFile(`/proc/${pid}/cgroup`, "utf8").catch(() => "");
+  const words = path.split(/[/\n]/).flatMap((part) => TASK_SLICE.exec(part)?.[1] ?? []);
+  return words.at(-1);
 }
 
 export function scopeFolder(crewFolder: string, program: CrewProgram): string {

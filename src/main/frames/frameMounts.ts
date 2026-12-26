@@ -246,8 +246,10 @@ export class FrameMountRegistry {
     if (request.kind === "card") {
       ({ html, scripts } = guardFrameScripts(html));
     } else {
+      // A Windows checkout can bundle this script with CRLF endings, and the browser hashes a script's text only
+      // after its parser has made each CRLF or lone CR an LF, so any other bytes would pin a hash it refuses (#1539).
       templateScript = request.template.script
-        ? guardScript("classic", request.template.script)
+        ? guardScript("classic", request.template.script.replace(/\r\n?/g, "\n"))
         : undefined;
       scripts = templateScript ? [templateScript] : [];
     }
@@ -267,6 +269,8 @@ export class FrameMountRegistry {
       ...(votes ? { script: FRAME_VOTE_AUTHOR_SCRIPT } : {}),
       // A card's page waits to run its scripts until the card is shown.
       ...(kind === "card" ? { held: true } : {}),
+      // A window's page hides personal details until its look says otherwise (docs/private-details.md).
+      private: true,
     });
     const mountId = (this.options.newId ?? randomUUID)();
     this.documents.set(mountId, { body, csp, kind });
@@ -364,6 +368,7 @@ export class FrameMountRegistry {
       config: { ...request.config, module },
       bootIntegrity: library?.pins[FRAME_LIB_BOOT] ?? boot,
       ...(library ? { libHost } : {}),
+      private: true,
     });
     this.documents.set(mountId, {
       body,

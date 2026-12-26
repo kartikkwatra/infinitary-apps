@@ -166,6 +166,14 @@
   "uiTaskFactsPriority": "الأولوية",
   "uiTaskFactsProgress": "التقدّم",
   "uiTaskFactsProject": "المشروع",
+  "uiTaskFactsPullChecksFailed": "فشلت الفحوصات",
+  "uiTaskFactsPullChecksMergedOutside": "الفحوصات: دُمج خارج التطبيق",
+  "uiTaskFactsPullChecksPassed": "نجحت الفحوصات",
+  "uiTaskFactsPullChecksRunning": "الفحوصات قيد التشغيل",
+  "uiTaskFactsPullChecksUnread": "لم تُقرأ الفحوصات بعد",
+  "uiTaskFactsPullCloses": "دمجه يُغلق المهمة",
+  "uiTaskFactsPullMerged": "دُمج",
+  "uiTaskFactsPullRequests": "طلبات السحب",
   "uiTaskFactsReadDaysBefore": "قُرئ قبل {days} ي",
   "uiTaskFactsReadHoursBefore": "قُرئ قبل {hours} س",
   "uiTaskFactsReadJustBefore": "قُرئ قبل قليل",
@@ -181,6 +189,16 @@
   "uiTaskPriorityNormal": "عادية",
   "uiTaskPriorityUrgent": "عاجلة",
   "uiTaskResourceRun": "التشغيل",
+  "uiTaskResourceRunAhead": "أمامه في الدور: {ahead}",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "zero": "{processors} معالج · {memory} غيغابايت مُعلنة",
+    "one": "{processors} معالج · {memory} غيغابايت مُعلنة",
+    "two": "{processors} معالج · {memory} غيغابايت مُعلنة",
+    "few": "{processors} معالج · {memory} غيغابايت مُعلنة",
+    "many": "{processors} معالج · {memory} غيغابايت مُعلنة",
+    "other": "{processors} معالج · {memory} غيغابايت مُعلنة"
+  },
   "uiTaskResourceRunDisk": "بانتظار مساحة على القرص · المتاح: {space} غيغابايت",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -193,6 +211,7 @@
   },
   "uiTaskResourceRunHigh": "أولوية عالية",
   "uiTaskResourceRunLow": "أولوية منخفضة",
+  "uiTaskResourceRunPressure": "ضغط على الذاكرة",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "zero": "انتهى البرنامج على {computer} · بقيت {processes} عملية",
@@ -202,7 +221,20 @@
     "many": "انتهى البرنامج على {computer} · بقيت {processes} عملية",
     "other": "انتهى البرنامج على {computer} · بقيت {processes} عملية"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "zero": "انتهى البرنامج على هذا الحاسوب · بقيت {processes} عملية",
+    "one": "انتهى البرنامج على هذا الحاسوب · بقيت عملية واحدة",
+    "two": "انتهى البرنامج على هذا الحاسوب · بقيت عمليتان",
+    "few": "انتهى البرنامج على هذا الحاسوب · بقيت {processes} عمليات",
+    "many": "انتهى البرنامج على هذا الحاسوب · بقيت {processes} عملية",
+    "other": "انتهى البرنامج على هذا الحاسوب · بقيت {processes} عملية"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "القراءات غير متاحة",
+  "uiTaskResourceRunRunning": "يعمل على {computer}",
+  "uiTaskResourceRunRunningHere": "يعمل على هذا الحاسوب",
   "uiTaskResourceRunUnavailable": "حالة التشغيل غير متاحة على {computer}",
+  "uiTaskResourceRunUnavailableHere": "حالة التشغيل غير متاحة على هذا الحاسوب",
   "uiTaskResourceRunUrgent": "عاجلة",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
@@ -214,7 +246,32 @@
     "other": "ينتظر منذ {minutes} دقيقة"
   },
   "uiTaskResourceRunWaitedUnderMinute": "ينتظر منذ أقل من دقيقة",
+  "uiTaskResourceRunWaiting": "بانتظار الدور للتشغيل على {computer}",
+  "uiTaskResourceRunWaitingHere": "بانتظار الدور للتشغيل على هذا الحاسوب",
   "uiTaskResourceUse": "الاستهلاك",
+  "uiTaskResourceUseEmpty": "لا عمليات قيد التشغيل لهذه المهمة",
+  "uiTaskResourceUseGigabytes": "{memory} غيغابايت في الذاكرة",
+  "uiTaskResourceUseMegabytes": "{memory} ميغابايت في الذاكرة",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "zero": "{processes} عملية",
+    "one": "عملية واحدة",
+    "two": "عمليتان",
+    "few": "{processes} عمليات",
+    "many": "{processes} عملية",
+    "other": "{processes} عملية"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "zero": "{used} معالج",
+    "one": "{used} معالج",
+    "two": "{used} معالج",
+    "few": "{used} معالجات",
+    "many": "{used} معالجًا",
+    "other": "{used} معالج"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "استهلاك المعالج غير متاح",
+  "uiTaskResourceUseUnavailable": "الاستهلاك غير متاح",
   "uiVoiceAbandon": "التخلي",
   "uiVoiceAccept": "قبول",
   "uiVoiceHint": "اكتب، أو اضغط على ⌥ الأيمن أو استمر بالضغط للتحدث",

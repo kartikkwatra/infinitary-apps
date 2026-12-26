@@ -112,7 +112,7 @@ const COMMANDS: Record<string, AxiCommand<FilesConnection>> = {
   ls: {
     usage: "ls <computer>:<folder>",
     description:
-      "One folder's names on another computer, with each one's kind, size and when it changed. The app's own sign-ins and keys show as protected.",
+      "One folder's names on another computer, with each one's kind, size and when it changed. Closed folders and files show as protected. Inside app data, name the record or a task or project folder directly.",
     run: async (args, connection) =>
       renderFilesReply(
         "ls",

@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import type { AddedListing } from "@shared/listings";
 import type { ManagedPolicy } from "@shared/managedPolicy";
 import type { PluginCapabilities } from "@shared/plugins/manifest";
 import type { AppDatabase } from "../storage/db";
@@ -36,6 +37,8 @@ export type StagedPlugin = {
   panels?: Record<string, PluginCapabilities>;
   /** The registry an npm pack named, under an administrator's install sources; absent where npm's own settings chose. */
   registry?: string;
+  /** Where it was listed, for one added by its listing; `spec` then names the listed commit. */
+  listing?: AddedListing;
   stagedAt: number;
 };
 
@@ -56,6 +59,8 @@ export type PluginRecord = {
   panels: Record<string, PluginCapabilities> | null;
   /** The registry an npm item was packed from, when the app named one (`StagedPlugin.registry`). */
   registry: string | null;
+  /** The listing it was added by (`StagedPlugin.listing`); null for one added by its address. */
+  listing: AddedListing | null;
   installedAt: number | null;
   updatedAt: number;
   pending: StagedPlugin | null;
@@ -72,6 +77,7 @@ type Row = {
   capabilities_json: string | null;
   panels_json: string | null;
   registry: string | null;
+  listing_json: string | null;
   installed_at: number | null;
   updated_at: number;
   pending_json: string | null;
@@ -187,13 +193,13 @@ export class PluginRecords {
     const at = this.now();
     this.db
       .prepare(
-        `INSERT INTO plugins (id, kind, source, spec, pinned, name, version, capabilities_json, panels_json, registry, installed_at, updated_at, pending_json)
-         VALUES (@id, @kind, @source, @spec, @pinned, @name, @version, @capabilities, @panels, @registry, @at, @at, NULL)
+        `INSERT INTO plugins (id, kind, source, spec, pinned, name, version, capabilities_json, panels_json, registry, listing_json, installed_at, updated_at, pending_json)
+         VALUES (@id, @kind, @source, @spec, @pinned, @name, @version, @capabilities, @panels, @registry, @listing, @at, @at, NULL)
          ON CONFLICT (id) DO UPDATE SET
            kind = excluded.kind, source = excluded.source, spec = excluded.spec, pinned = excluded.pinned,
            name = excluded.name, version = excluded.version,
            capabilities_json = excluded.capabilities_json, panels_json = excluded.panels_json,
-           registry = excluded.registry,
+           registry = excluded.registry, listing_json = excluded.listing_json,
            installed_at = COALESCE(plugins.installed_at, excluded.installed_at),
            updated_at = excluded.updated_at, pending_json = NULL`,
       )
@@ -208,6 +214,7 @@ export class PluginRecords {
         capabilities: JSON.stringify(staged.capabilities),
         panels: staged.panels ? JSON.stringify(staged.panels) : null,
         registry: staged.registry ?? null,
+        listing: staged.listing ? JSON.stringify(staged.listing) : null,
         at,
       });
     this.addedChanged();
@@ -248,6 +255,7 @@ function fromRow(row: Row): PluginRecord {
       ? (JSON.parse(row.panels_json) as Record<string, PluginCapabilities>)
       : null,
     registry: row.registry ?? null,
+    listing: row.listing_json ? (JSON.parse(row.listing_json) as AddedListing) : null,
     installedAt: row.installed_at,
     updatedAt: row.updated_at,
     pending: row.pending_json ? (JSON.parse(row.pending_json) as StagedPlugin) : null,

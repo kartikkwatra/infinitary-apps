@@ -137,16 +137,22 @@ export type TaskProtocolOptions = {
    * (`TaskView.place`); absent for a task this Mac runs.
    */
   place?: (record: TaskRecord) => TaskPlace | undefined;
+  /** Its heavy run's wait in a computer's line (`TaskView.lineWait`). */
+  lineWait?: (record: TaskRecord) => TaskView["lineWait"];
   /**
    * Whether started work may move to another computer, and the move that
    * stands (`TaskView.movable`, `TaskView.computerMove`; docs/helper.md,
    * "Moving a started task"), and a switch to another model that waits or
-   * runs (`TaskView.modelSwitch`), and whether the record's model menu may
-   * switch it (`TaskView.modelSwitchable`).
+   * runs (`TaskView.modelSwitch`), whether the record's model menu may
+   * switch it (`TaskView.modelSwitchable`), and a change of its effort that
+   * waits or runs (`TaskView.effortSwitch`).
    */
   computerMove?: (
     record: TaskRecord,
-  ) => Pick<TaskView, "movable" | "computerMove" | "modelSwitch" | "modelSwitchable">;
+  ) => Pick<
+    TaskView,
+    "movable" | "computerMove" | "modelSwitch" | "modelSwitchable" | "effortSwitch"
+  >;
   /** An accepted start the board should show before the row is claimed. */
   startAttempt?: (taskId: string) => { phase: "preparing" | "checking"; since: number } | undefined;
   /** The event seam every FmEvent crosses (feed persistence, Observe, clients). */
@@ -156,10 +162,30 @@ export type TaskProtocolOptions = {
   now?: () => number;
   coalesceMs?: number;
   /**
+   * Rewords and pushes the board when the process's language changes. The
+   * language is the process's own, so only a protocol whose owner disposes
+   * it with its record listens: one left undisposed over a closed record
+   * would throw inside every later language change.
+   */
+  followLanguage?: boolean;
+  /**
    * Runs a part of a board pushed from nothing on the main thread's next
    * turn (`setImmediate` by default) and answers how to call it off.
    */
   nextTurn?: (run: () => void) => () => void;
+  /**
+   * Sends a board a push built, or answers a read of a built board, on a
+   * later turn of the main thread, one past the next due timers
+   * (`onTurnAfterTimers` by default), and answers how to call it off
+   * (`TaskProtocol.push`, `TaskProtocol.boardRead`).
+   */
+  sendTurn?: (run: () => void) => () => void;
+  /**
+   * Settles once the rows the start's first board reads are in memory
+   * (`startReadsAhead`): a board built from nothing waits for it, so none of
+   * its parts waits for the disk.
+   */
+  readAhead?: Promise<void>;
   /** How many rows a board from nothing reads or views on one turn (`BOARD_PAGE_ROWS` by default). */
   boardPage?: number;
 };

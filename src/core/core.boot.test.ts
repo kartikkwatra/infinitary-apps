@@ -164,6 +164,18 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
         if (state === "failed") await expect(earlier).rejects.toThrow("configured reader failed");
         else expect((await earlier).map((task) => task.id)).toEqual(["archived-audit"]);
         expect(windowSearch).toHaveBeenCalledTimes(state === "absent" ? 0 : 1);
+        // So does the first mate's card search (`open_work` search).
+        const shown = booted.services.supervisor.cards.addFirstmateCard({
+          id: "audit-export",
+          title: "Send the audit export?",
+          body: "<p>The export is drafted.</p>",
+          actions: [{ id: "send", label: "Send it", default: true }],
+        } as never);
+        const cardSearch = vi.spyOn(booted.services.recordReader, "cards");
+        const cards = booted.services.supervisor.cards.search(["AUDIT"], 20);
+        if (state === "failed") await expect(cards).rejects.toThrow("configured reader failed");
+        else expect((await cards).map((card) => card.id)).toEqual([shown]);
+        expect(cardSearch).toHaveBeenCalledTimes(state === "absent" ? 0 : 1);
         seedTask(tasks, {
           id: "ranking",
           title: "Audit the next session",

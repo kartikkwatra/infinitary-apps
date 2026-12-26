@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-close-ends-its-programs",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A closed task's programs end with it on Linux",
+      "body": "Closing a task now also ends the servers and build daemons it started outside its own folders. One that another task or program is connected to, that has a window open or that may belong to a job you asked to keep stays running, and the task's timeline says why. Programs still running from tasks that closed earlier are named there too.",
+      "noPicture": "The only visible part is one more sentence on a closed task's timeline.",
+      "noDocsSite": "No docs page describes which programs a close ends.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

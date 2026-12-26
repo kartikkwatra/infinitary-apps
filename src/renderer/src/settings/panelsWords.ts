@@ -10,9 +10,6 @@ import type { PanelArrangement } from "@shared/preferences";
  */
 
 export const PANELS_WORDS = {
-  get heading() {
-    return m.settingsPanelsHeading();
-  },
   get intro() {
     return m.settingsPanelsIntro();
   },

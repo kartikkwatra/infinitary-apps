@@ -27,6 +27,7 @@ import {
 } from "@shared/homeMove";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { isHalfKey, isLockKey } from "../standby/sealedSecrets";
+import type { KeptJobs } from "../tasks/keptJobs";
 import { git } from "../workspace/git";
 import { ARRIVE_STEPS_ASK_MS, askArriveSteps } from "./arriveSteps";
 import { type DialFound, devicesDialAt, devicesLines } from "./devicesReach";
@@ -159,6 +160,13 @@ export type OutgoingHost = {
   ) => { deviceId: string; key: string; cert: string };
   removeMovedHome: (deviceId: string) => void;
   /**
+   * The home's record of kept jobs (`KeptJobs`): at the stop the jobs this
+   * computer runs itself are named under the entry `addMovedHome` made, and
+   * a move that does not finish names them its own again
+   * (docs/leftover-programs.md, "A first mate's move").
+   */
+  keptJobs?: Pick<KeptJobs, "leave" | "stay">;
+  /**
    * What the window `addMovedHome` added keeps on once the first mate runs
    * at the destination (`MoveLeave`, `src/shared/firstMateRoles.ts`): named
    * to keep a copy when `run`, and its Can control off when not `control`.
@@ -181,7 +189,7 @@ export type OutgoingHost = {
   projects: () => { id: string; path: string }[];
   /** This home's subscriptions, by provider, and the hosts where projects live it is signed in to. */
   providers: () => { id: string; name: string }[];
-  forges: () => { host: string; name: string }[];
+  forges: () => { host: string; name: string; user?: string }[];
   signInsThere?: (deviceId: string) => Promise<Record<"providers" | "forges", string[]> | null>;
   /** The provider of the model the first mate runs on, or null while it has not chosen one. */
   firstMateProvider?: () => string | null;
@@ -197,8 +205,8 @@ export type OutgoingHost = {
   /**
    * Secrets crossing in a move (docs/devices.md, "Secrets in a move"):
    * whether that computer's version takes them (`home-move-secrets`),
-   * whether Secrets here are open to seal now and this computer can confirm
-   * the captain, the captain's fresh confirmation here that gives the
+   * whether Secrets here are open and the initiating computer can confirm
+   * the captain, the captain's fresh confirmation there that gives the
    * protected owner its one pass, the seal that spends it, and a move that
    * did not happen ending its pass and taking its key out. `approvers` says
    * what goes along of who may approve a use (docs/devices.md, "Approving
@@ -211,7 +219,7 @@ export type OutgoingHost = {
     /** Whether the destination lists `standby-secrets-hybrid`, so its lock answers its ML-KEM half. */
     hybrid?: (deviceId: string) => boolean;
     approvers: MoveApproversRoute;
-    ready: () => Promise<"ready" | "closed" | "no-confirm">;
+    ready: () => Promise<"ready" | "sign" | "closed" | "no-confirm" | "no-approver">;
     confirm: (
       move: string,
       lock: { device: string; key: string; pq?: string },
@@ -232,7 +240,6 @@ export type OutgoingHost = {
    * program its command starts and the search path the command sets, if any.
    */
   localServers?: () => { name: string; program: string; path?: string }[];
-  dictationOn: () => boolean;
   /** Stops everything the first mate does but its connection to its devices. */
   quiesce: () => Promise<void>;
   /** Refuses each change a device asks, with these words, or takes them again with null. */
@@ -268,9 +275,9 @@ export type HomeHandOver = {
 /** What goes along of who may approve a use, with Secrets sealed for the move. */
 export type MoveApproversRoute = "devices" | "here";
 /** How the Secrets go to a computer: not at all, sealed already for its copy, or sealed for the move. */
-type SecretsRoute = "stay" | "copy" | "move";
+type SecretsRoute = "stay" | "copy" | "move" | "sign";
 /** Why the Secrets stay, said on the Ready list's Secrets line. */
-type StayReason = "older" | "no-lock" | "closed" | "no-confirm";
+type StayReason = "older" | "no-lock" | "closed" | "no-confirm" | "no-approver";
 
 /** The old home's list of the record for a move, in the move's own folder (`MoveList`). */
 const LIST_FILE = "list.db";
@@ -467,16 +474,34 @@ export class OutgoingHomeMove {
     // Where the devices go first is the first note, after every line that blocks.
     if (reached && addressCheck !== "reached")
       gaps.push({ id: "reached", level: "notes", text: words.reached(shown, reached) });
+    const overSsh = this.host.sshComputers();
     // What your other devices found follows and never blocks: the captain's answer was to warn.
-    if (devices) gaps.push(...devicesLines(shown, devices));
+    // A computer only this computer's SSH reaches stays out of reach whatever it dialed,
+    // so its own SSH note below is its only line.
+    if (devices) {
+      const sshOnly = new Set(overSsh.map((computer) => computer.id));
+      gaps.push(
+        ...devicesLines(
+          shown,
+          devices.filter((device) => !sshOnly.has(device.id)),
+        ),
+      );
+    }
     const moving = tasks.filter((task) => task.movable);
     if (moving.length)
       gaps.push({ id: "tasks", level: "notes", text: words.tasksMoveFirst(moving.length, name) });
     if (facts.ownRecord)
       gaps.push({ id: "own-record", level: "notes", text: words.ownRecord(name) });
+    if (facts.selfUpdate === false)
+      gaps.push({
+        id: "self-update",
+        level: "notes",
+        tone: "warn",
+        text: words.noSelfUpdate(name),
+      });
     const signIns = await signInsLine(this.host, deviceId, name);
     gaps.push(...signIns.gaps);
-    for (const computer of this.host.sshComputers())
+    for (const computer of overSsh)
       gaps.push({
         id: `ssh-${computer.id}`.slice(0, 64),
         level: "notes",
@@ -492,9 +517,10 @@ export class OutgoingHomeMove {
         if (!moving.speaks(deviceId) || !facts.secrets) stay = "older";
         else if (!facts.secrets.lock) stay = "no-lock";
         else {
-          const here = await moving.ready();
-          if (here === "ready") secrets = "move";
-          else stay = here;
+          const route = await moving.ready();
+          if (route === "ready") secrets = "move";
+          else if (route === "sign") secrets = "sign";
+          else stay = route;
         }
       }
       gaps.push({
@@ -503,11 +529,12 @@ export class OutgoingHomeMove {
         text:
           secrets === "copy"
             ? words.secretsGo(name)
-            : secrets === "move"
+            : secrets === "move" || secrets === "sign"
               ? words.secretsMove(
                   shown,
                   facts.secrets?.own === true,
                   leave.control ? (this.host.moveSecrets?.approvers ?? "devices") : "devices",
+                  secrets === "sign",
                 )
               : stay
                 ? words.secretsStay(shown, stay)
@@ -536,8 +563,6 @@ export class OutgoingHomeMove {
         level: "notes",
         text: words.uncommitted(project.path),
       });
-    if (this.host.dictationOn())
-      gaps.push({ id: "dictation", level: "notes", text: words.dictation(name) });
     return {
       deviceId,
       name,
@@ -677,13 +702,16 @@ export class OutgoingHomeMove {
       // Kept here and not going: the move's first and last steps say so, as
       // the Ready list the captain read may have said they go.
       if (checked.stay) secrets = "stay";
-      if (checked.secrets === "move") {
+      if (checked.secrets === "move" || checked.secrets === "sign") {
         signal?.throwIfAborted();
         const answer = await this.confirmSecrets(
           move,
           deviceId,
           this.shownOf(deviceId, ready.name),
         );
+        // A window that was asked to sign must not silently move without Secrets on a lost reply.
+        if (checked.secrets === "sign" && answer !== "confirmed")
+          return { ok: false, text: HOME_MOVE_WORDS.secretsNotSigned };
         if (answer === "refused") return { ok: false, text: HOME_MOVE_WORDS.secretsRefused };
         secrets = answer === "confirmed" ? { sealed: false } : "stay";
       }
@@ -733,7 +761,7 @@ export class OutgoingHomeMove {
   /**
    * Move now's one question before a move that carries the Secrets
    * (docs/devices.md, "Secrets in a move"): the destination's lock first,
-   * then the captain's fresh confirmation on this computer, which gives the
+   * then fresh confirmation where the captain pressed Move now, which gives the
    * protected owner its pass for this move and that lock. A refusal starts
    * no move; any answer but a yes drops a lock the destination made for it.
    */
@@ -789,7 +817,7 @@ export class OutgoingHomeMove {
     running.startedHere = true;
     this.host.moveSecrets?.drop(pending.move, pending.to);
     this.host.raiseHomeNumber(pending.homeNumber + 1);
-    this.host.removeMovedHome(pending.movedHome.deviceId);
+    this.takeBackMovedHome(pending.movedHome.deviceId);
     rmSync(this.host.stagingDir, { recursive: true, force: true });
     running.steps.failed();
     this.say(running, "failed", HOME_MOVE_WORDS.startedHere(running.name));
@@ -892,6 +920,7 @@ export class OutgoingHomeMove {
       await this.host.quiesce();
       const ownName = await this.host.ownName();
       movedHome = this.host.addMovedHome(ownName, running.to);
+      this.host.keptJobs?.leave(movedHome.deviceId);
       this.host.leaveBehind?.(movedHome.deviceId, running.leave);
       await this.host.sealSignIns?.().catch(() => {});
       if (typeof running.secrets === "object")
@@ -948,7 +977,7 @@ export class OutgoingHomeMove {
             { move: running.move, ...(cancelled && running.resumes ? { cancelled } : {}) },
           ])
           .catch(() => {});
-      if (movedHome) this.host.removeMovedHome(movedHome.deviceId);
+      if (movedHome) this.takeBackMovedHome(movedHome.deviceId);
       rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
       // A cancel before the stop ends the pass too, which nothing sealed with yet.
       this.host.moveSecrets?.drop(running.move, running.to);
@@ -1052,7 +1081,7 @@ export class OutgoingHomeMove {
     }
     if (!arrived) {
       this.host.moveSecrets?.drop(pending.move, pending.to);
-      this.host.removeMovedHome(pending.movedHome.deviceId);
+      this.takeBackMovedHome(pending.movedHome.deviceId);
       rmSync(this.host.stagingDir, { recursive: true, force: true });
       running.steps.failed();
       // The first mate stopped: it starts again whole, here.
@@ -1180,6 +1209,20 @@ export class OutgoingHomeMove {
     }
   }
 
+  /** A move that did not finish: the entry `addMovedHome` made goes, and the kept jobs named under it are this computer's again. */
+  private takeBackMovedHome(deviceId: string): void {
+    // A list that cannot be written must not stop the rest of the undo,
+    // which starts the first mate here again.
+    try {
+      this.host.keptJobs?.stay(deviceId);
+    } catch (caught) {
+      console.warn(
+        `[home-move] the kept jobs stay named under the entry this move made: ${String(caught)}`,
+      );
+    }
+    this.host.removeMovedHome(deviceId);
+  }
+
   /** Every started task here moves to the destination first, keeping its key, branch and files. */
   private async moveTasks(running: Running): Promise<void> {
     const words = HOME_MOVE_WORDS;
@@ -1231,7 +1274,7 @@ export class OutgoingHomeMove {
     projects: { id: string; path: string; remotes: MovedProject["remotes"] }[];
     signIns: {
       providers: { id: string; name: string }[];
-      forges: { host: string; name: string }[];
+      forges: { host: string; name: string; user?: string }[];
     };
     homeNumber: number;
   }> {
@@ -1276,10 +1319,14 @@ export class OutgoingHomeMove {
       if (bundled)
         await git(project.path, ["bundle", "create", file, "--all"], { timeoutMs: 30 * 60_000 });
       if (bundled) await this.record.sendOrTake(running, path, file);
+      const format = bundled
+        ? undefined
+        : await git(project.path, ["rev-parse", "--show-object-format"]);
       projects.push({
         id: project.id,
         path: project.path,
         ...(bundled ? { bundle: path } : {}),
+        ...(format === "sha1" || format === "sha256" ? { objectFormat: format } : {}),
         remotes,
       });
     }

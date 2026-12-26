@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes, randomUUID } from "node:
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationKeys } from "../integrations/secrets";
 import type { SecretBroker } from "../secrets/brokers";
-import type { SecretCustody } from "../secrets/custody";
+import type { CustodyRead, SecretCustody } from "../secrets/custody";
 import { canonical, sha256 } from "../secrets/custody";
 import type { ForgeSignIns } from "./signIns";
 
@@ -236,13 +236,20 @@ export function sealedSignInValues(custody: SecretCustody): ForgeSignInValues {
   const load = async (make: boolean): Promise<Buffer | "unavailable" | "absent"> => {
     const found = await custody
       .read(SIGN_IN_SEAL_SLOT)
-      .catch(() => ({ kind: "unavailable" as const }));
+      .catch((): CustodyRead => ({ kind: "unavailable" }));
     if (found.kind === "value" && found.bytes.length === KEY_BYTES) return found.bytes;
-    if (found.kind !== "absent") return "unavailable";
-    if (!make) return "absent";
+    // A lookup must not destroy an old key. Only keeping a new sign-in can
+    // renew a failed TPM credential, and only while it is still the same one.
+    const renew = found.kind === "unavailable" ? found.renew : undefined;
+    if (!make) return found.kind === "absent" ? "absent" : "unavailable";
+    if (found.kind !== "absent" && !renew) return "unavailable";
     const made = randomBytes(KEY_BYTES);
-    const stored = await custody.write(SIGN_IN_SEAL_SLOT, made).catch(() => "unavailable" as const);
-    return stored === "stored" ? made : "unavailable";
+    const stored = await (renew ? renew(made) : custody.write(SIGN_IN_SEAL_SLOT, made)).catch(
+      () => "unavailable" as const,
+    );
+    if (stored === "stored") return made;
+    made.fill(0);
+    return "unavailable";
   };
   // One read at a time, so two keeps never make two keys; only a key in hand
   // is kept for the run, and a refusal is asked again next time.

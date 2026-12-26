@@ -84,6 +84,8 @@ The board shows Waiting on you at the top, then three columns: Backlog, Queued a
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="The task board: a row of the project's tags, one task waiting on you at the top, then the Backlog, Queued and Working columns." width="876" height="493" />
 
 Its views also list the whole backlog, Done · 7d, and work dropped this week.
+**Your asks** lists each of your messages that started work on the board, newest first, with the tasks it started.
+A merged task says whether your app has it yet, and finished tasks fold into one line you can open.
 Type a key or title in **Find a task** to narrow every lane, including older done work.
 When your project has tags, the board shows a row of them, and pressing one narrows the board to its tasks; see [Tags](#tags).
 
@@ -252,6 +254,19 @@ Each step gets a line in the task's **Activity**.
 
 Switching is not the same as asking for a better result.
 A retry on a stronger model starts a new task that carries the work on, with its own key; a switch keeps the same task.
+
+## Change a task's reasoning
+
+A task that has started can work at another reasoning level, such as **Low** or **Extra high**, and keep going in the same conversation on the same model.
+Ask your first mate, such as "Give WEB-12 high reasoning".
+
+A crewmate in the middle of a turn finishes it first: the task's record reads "Changing reasoning to" the new level "when this turn ends", and the crewmate works at the current level until then.
+While it waits:
+
+- **Change now** stops the turn, and the crewmate carries the work on at the new level.
+- **Keep**, followed by the current level, stays at it.
+
+The change is kept if you quit, and each step gets a line in the task's **Activity**.
 
 ## Asking before merging
 

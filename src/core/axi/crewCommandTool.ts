@@ -89,11 +89,12 @@ function programOutsideSandbox(words: AppToolWordsMode): string {
 const LOAD_WRAPPER_VERBS = new Set(["run", "claim", "receipt", "peak"]);
 
 /**
- * Whether a bring's `--from` names a file source, read as its command reads
- * it: the same flags, then JSON. Anything else, a source that runs a program
+ * Whether a bring's `--from` names a file, or a key the task's own page
+ * shows, read as its command reads it: the same flags, then JSON. Neither
+ * starts a program. Anything else, a source that runs a program
  * or a line its command would refuse, is not.
  */
-function bringsFile(argv: readonly string[]): boolean {
+function bringRunsNothing(argv: readonly string[]): boolean {
   let from: unknown;
   try {
     from = JSON.parse(
@@ -110,7 +111,7 @@ function bringsFile(argv: readonly string[]): boolean {
     typeof source === "object" &&
     source !== null &&
     !Array.isArray(source) &&
-    Object.hasOwn(source, "file") &&
+    (Object.hasOwn(source, "file") || Object.hasOwn(source, "page")) &&
     !Object.hasOwn(source, "run")
   );
 }
@@ -141,10 +142,10 @@ function outsideSandbox(words: readonly string[]): string | undefined {
     command === SECRETS_COMMAND &&
     verb === "bring" &&
     !flags.includes("--help") &&
-    !bringsFile(words.slice(2))
+    !bringRunsNothing(words.slice(2))
   )
     // i18n-exempt: served to a crewmate's model in English
-    return `${SANDBOXED}, and Infinitary would start a source's run outside it, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} here, and nothing was asked.`;
+    return `${SANDBOXED}, and Infinitary would start a source's run outside it, so ${SECRETS_COMMAND} bring takes only a --from whose source is {"file":"<absolute path>"} or {"page":"<ref>"} here, and nothing was asked.`;
   // The command parser takes `--start` and `--start=<command>` alike; `-start` is not one of its flags.
   if (command === BROWSER_COMMAND && flags.some((word) => /^--start(?:=|$)/.test(word)))
     // i18n-exempt: served to a crewmate's model in English
@@ -383,6 +384,26 @@ export type HeldCommands = {
   shell: boolean;
   /** This task's state a bare command shows, as the channel's grant keeps it (`AppToolGrant`). */
   home?: AppToolGrant["appHome"];
+  /**
+   * Verbs the seat is refused, by tool, each with words saying why and what
+   * passes instead: an unsafe data reader's record reads (`READER_RECORD_REFUSALS`).
+   */
+  refused?: Readonly<Record<string, string>>;
+};
+
+/**
+ * An unsafe data reader's refusal of the record's reads (docs/agents-reach.md,
+ * "An unsafe data reader"): what it read could carry the task record or the
+ * captain's own words out, so it asks the first mate for the facts instead.
+ */
+// i18n-exempt: served to a crewmate's model in English
+export const READER_RECORD_REFUSAL =
+  "An unsafe data reader cannot read the task record or the captain's conversation with the first mate, since words anyone can write reach it. Ask the first mate with infinitary-task-axi report --needs-firstmate for each fact you need; your own report, progress and followup still pass.";
+
+/** The reads an unsafe data reader's command tool refuses, by tool. */
+export const READER_RECORD_REFUSALS: Readonly<Record<string, string>> = {
+  tasks: READER_RECORD_REFUSAL,
+  conversation: READER_RECORD_REFUSAL,
 };
 
 /** The command tables a held seat reads, with and without file flags. */
@@ -409,6 +430,11 @@ function heldAnswer(held: HeldCommands, cwd: string): Answerer {
     withAppToolWords("commands", async () => {
       const [typed = "", ...argv] = words;
       const def = appToolCommandSpec(typed, table);
+      const verb = def?.verbs.find((entry) => entry.verb === argv[0]);
+      const refusal = verb ? held.refused?.[verb.tool] : undefined;
+      if (refusal)
+        // i18n-exempt: served to a crewmate's model in English
+        return { exitCode: 1, stdout: `error: ${refusal}\ncode: REFUSED\n` };
       if (!def || !commands.includes(def))
         return {
           exitCode: 1,

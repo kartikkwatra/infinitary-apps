@@ -84,6 +84,11 @@ extension PhoneJourney {
         let below = NSPredicate { _, _ in box.frame.minY >= heading.frame.maxY }
         XCTAssertEqual(waitForPhonePredicate(above, object: nil, timeout: 10), .completed, app.debugDescription)
         XCTAssertTrue(app.staticTexts["last-turn-you"].waitForPresence(timeout: 10), app.debugDescription)
+        // The newest round is the saved-rounds fixture's message, seeded about a minute before. Its revert icon stands
+        // 4.5 points taller than its bubble and leaves when the message's take-back minute ends, which moves the box by
+        // itself (phone run 51159010116), so the box is read once that minute is over and only the card's leaving counts.
+        XCTAssertTrue(app.buttons["last-turn-revert"].waitForAbsence(timeout: 60),
+                      "The newest message's take-back minute ends: \(app.debugDescription)")
         let top = box.frame
         _ = try await home("empty-cards")
         XCTAssertTrue(heading.waitForAbsence(timeout: 10), app.debugDescription)

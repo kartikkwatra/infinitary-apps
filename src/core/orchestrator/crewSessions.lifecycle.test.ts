@@ -677,9 +677,9 @@ describe("CrewSupervisor", () => {
   });
 
   // FI3-1812 re-review W1: an effort named while the working copy is being
-  // prepared is never recorded and then lost. The task is already active, so
-  // the edit is refused in words, and the crewmate opens at what the record
-  // holds when its session opens.
+  // prepared is never recorded and then lost. Started work takes the edit
+  // (outside request #1964, part 2), and the crewmate opens at what the
+  // record holds when its session opens.
   it("never records a reasoning effort named while the working copy is being prepared without opening at it", async () => {
     const { supervisor, tasks, sessionSpecs, workspace, paths } = setup(fakeCrewmate(), {
       reasoningChoice: () => "low",
@@ -709,11 +709,9 @@ describe("CrewSupervisor", () => {
       intent: intentOf("build from this plan"),
     });
     await tick();
-    expect(refusals).toEqual([
-      "A reasoning effort can only be named on open work that no crewmate has taken.",
-    ]);
-    expect(tasks.get(taskId)?.shape).not.toHaveProperty("override_reasoning");
-    expect(sessionSpecs[0]?.thinking).toEqual({ level: "low" });
+    expect(refusals).toEqual([]);
+    expect(tasks.get(taskId)?.shape?.override_reasoning).toBe("xhigh");
+    expect(sessionSpecs[0]?.thinking).toEqual({ level: "xhigh" });
   });
 
   it("records the reasoning the crewmate's session opened at beside its model", async () => {

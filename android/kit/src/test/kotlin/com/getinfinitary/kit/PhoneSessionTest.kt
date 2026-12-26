@@ -68,6 +68,64 @@ class PhoneSessionTest {
 
     private fun TestScope.harness() = Harness(this, mutableListOf())
 
+    /** docs/view.md: a folded delta cancels no independent invalidation. */
+    @Test fun pushesDuringTheRead() {
+        val channel = PhoneRequest.`board`.raw
+        val order = ReadOrder()
+        for (example in StandInComputer.recorded("ReadOrder.json").list) {
+            for (step in example["during"].list) when (step.text) {
+                "invalidate" -> order.invalidate(channel)
+                "folded" -> order.folded(channel)
+                "gap" -> order.gap(channel)
+                else -> error("Unexpected read step: $step")
+            }
+            assertEquals(example.toString(), example["again"].flag, order.finish(channel))
+            assertFalse(order.finish(channel))
+        }
+    }
+
+    /** docs/view.md: a quick return shares a renewed read, not a distinct query or the next poll. */
+    @Test fun oneReadPerWelcomeEvenWhileTheWordsStayInReach() = runTest {
+        val h = harness()
+        val first = h.computer()
+        val search = PhoneRequest.`search`.raw
+        fun searches(computer: Computer) = computer.invokes.filter { it["channel"].text == search }
+            .map { it["args"].list.single().text.orEmpty() }.sorted()
+        val answers = mutableListOf<String>()
+        fun open(query: String, poll: Long? = null) = backgroundScope.launch {
+            h.session.follow(poll) {
+                h.session.read(search, listOf(JsonPrimitive(query)))
+                answers += query
+            }
+        }
+        h.session.start()
+        runCurrent()
+        h.welcome(first, 0, "reload")
+        h.answer(first)
+        val summary = open("buoys", 1_000)
+        open("buoys")
+        val other = open("lights")
+        runCurrent()
+        assertEquals(listOf("buoys", "buoys", "lights"), searches(first))
+        val second = h.computer()
+        first.cancel(1001)
+        runCurrent()
+        h.welcome(second, 0, "reload")
+        h.answer(second)
+        assertEquals(PhoneReach.InReach, h.session.reach.value)
+        assertEquals(listOf("buoys", "lights"), searches(second))
+        h.answer(second)
+        assertEquals(listOf("buoys", "buoys", "lights"), answers.sorted())
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertEquals(listOf("buoys", "buoys", "lights"), searches(second))
+        other.cancel(); summary.cancel(); runCurrent()
+        val third = h.computer()
+        second.cancel(1001); runCurrent()
+        h.welcome(third, 0, "reload"); h.answer(third)
+        assertEquals(listOf("buoys"), searches(third))
+    }
+
     @Test fun theHelloNamesAndroidAndTheFirstReadsBringTheComputerInReach() = runTest {
         val h = harness()
         val computer = h.computer()
@@ -138,8 +196,10 @@ class PhoneSessionTest {
         h.welcome(second, seq = 1, catchUp = "replay")
         assertEquals(PhoneReach.CatchingUp, h.session.reach.value)
         assertEquals(PhoneCatchUp.Replay, h.session.catchingUp.value)
-        // The message area's rounds are read at each reach, as on the iPhone (INF-6366); no first read is sent again.
-        assertEquals("A replay sends no first reads again", listOf(PhoneRequest.`conversation`.raw), second.invokes.map { it["channel"].text })
+        // The message area's rounds are read at each reach, as on the iPhone (INF-6366). Of the first reads only the first
+        // mate's activity goes again, which the phone dropped with the last connection (INF-17523).
+        assertEquals("A replay sends no other first read again",
+            listOf(PhoneRequest.`conversationState`.raw, PhoneRequest.`conversation`.raw), second.invokes.map { it["channel"].text })
         val withoutChart = JsonArray(home.list.filter { it["id"].text != "c-chart" })
         second.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to withoutChart)
         runCurrent()
@@ -264,6 +324,59 @@ class PhoneSessionTest {
         }
     }
 
+    /**
+     * INF-17514: opening a card's thread while its author writes keeps every line. No answer to a thread read takes away
+     * a line the phone has shown, and once everything has landed the thread holds every line the computer accepted. Every
+     * version of a thread its author writes three lines to that one read can answer with, landing after every number of
+     * the lines' pushes, on a thread the phone has not read or holds from an earlier read, with each frame settled before
+     * the next or all of them read in one go. The pushes land in the order sent (docs/connection.md, "Pacing and liveness").
+     */
+    @Test fun aLateThreadAnswerTakesNoLineAway() {
+        val card = "c-buoys"
+        val lines = listOf(
+            "Three buoys have no light.", "The harbour office has two spare lights.", "The third arrives on Friday.",
+            "All three can be lit by Saturday.",
+        )
+        val newest = lines.size
+        fun thread(count: Int) = mapOf("cardId" to card, "messages" to lines.take(count).mapIndexed { index, words ->
+            mapOf("id" to index + 1, "cardId" to card, "who" to "crewmate", "text" to words, "at" to 1_000 + index)
+        })
+        for (heldBefore in listOf(false, true)) for (oneGo in listOf(false, true))
+            for (answered in 1..newest) for (before in 0 until newest) runTest {
+                val case = "held before: $heldBefore, in one go: $oneGo, the answer holding $answered lines after $before pushes"
+                val h = harness()
+                val computer = h.computer()
+                h.session.start()
+                runCurrent()
+                h.welcome(computer, 0, "reload")
+                h.answer(computer)
+                fun shown() = h.session.threads.value[card]["messages"].list.map { it["text"].text }
+                fun ask(): Int? {
+                    backgroundScope.launch { h.session.readThread(card) }
+                    runCurrent()
+                    return computer.invokes.last { it["channel"].text == PhoneCardRequest.`thread`.raw }["id"].whole
+                }
+                fun land(read: Int?, count: Int) = computer.frame("t" to "result", "id" to read, "ok" to true, "value" to thread(count))
+                fun push(index: Int) {
+                    computer.frame("t" to "push", "seq" to index + 1, "channel" to "inf:cards:thread", "payload" to thread(index + 2))
+                    if (!oneGo) runCurrent()
+                }
+                if (heldBefore) { land(ask(), 1); runCurrent(); assertEquals(case, lines.take(1), shown()) }
+                val read = ask()
+                for (index in 0 until before) push(index)
+                val shownBefore = shown()
+                land(read, answered)
+                if (!oneGo) {
+                    runCurrent()
+                    assertEquals("$case: a line went", shownBefore, shown().take(shownBefore.size))
+                    if (before == 0) assertEquals("$case: the answer shows", lines.take(answered), shown())
+                }
+                for (index in before until newest - 1) push(index)
+                runCurrent()
+                assertEquals(case, lines, shown())
+            }
+    }
+
     @Test fun twoRefusalsAsAPhoneTheComputerNoLongerListsMeanRemoved() = runTest {
         val h = harness()
         var removed = false
@@ -321,10 +434,11 @@ class PhoneSessionTest {
     }
 
     /**
-     * #426, "Critique on plan cards": Critique answers nothing, so its press goes as the card's `act` and the card stays on
-     * the stage before and after the computer accepts it; a refusal says why at the card, which never left.
+     * #426, "Critique on plan cards", and the captain's choice to send a critiqued plan away until its critique is in:
+     * a Critique action sent through `change` goes as the card's `act`, leaves the stage at once and a refusal brings it
+     * back with why. That the tap takes this route is `PhoneSwipeToDecideTest.critiqueIsNeverThrownAndItsTapFliesTheCardDown`'s.
      */
-    @Test fun aCritiquePressSendsItsActionAndLeavesTheCardOnTheStage() = runTest {
+    @Test fun aCritiqueActThroughChangeLeavesTheStageAndARefusalBringsItBack() = runTest {
         val h = harness()
         val computer = h.computer()
         h.session.start()
@@ -336,25 +450,21 @@ class PhoneSessionTest {
         assertFalse(PhoneCard.isCritique(PhoneJson.obj("id" to JsonPrimitive("approve"), "default" to JsonPrimitive(true))))
 
         fun press() = backgroundScope.async {
-            runCatching { h.session.pressInPlace(PhoneCardRequest.`act`, listOf(JsonPrimitive("c-chart"), JsonPrimitive("critique")), "c-chart") }
+            runCatching {
+                h.session.change(PhoneIntent.Kind.Choose("c-chart", "life-chart-1", "offer-chart-1"), PhoneCardRequest.`act`,
+                    listOf(JsonPrimitive("c-chart"), JsonPrimitive("critique")))
+            }
         }
-        val accepted = press()
+        val refused = press()
         runCurrent()
-        assertEquals("The card stays at the tap", listOf("c-chart", "c-buoys", "c-tide"), h.session.cards.value.map { it.id })
+        assertEquals("The card leaves at the tap", listOf("c-buoys", "c-tide"), h.session.cards.value.map { it.id })
         val sent = computer.invokes.last()
         assertEquals(PhoneCardRequest.`act`.raw, sent["channel"].text)
         assertEquals(JsonArray(listOf(JsonPrimitive("c-chart"), JsonPrimitive("critique"))), sent["args"])
-        computer.frame("t" to "result", "id" to sent["id"].whole, "ok" to true, "value" to null)
-        runCurrent()
-        assertTrue(accepted.await().isSuccess)
-        assertEquals("The card stays once accepted", listOf("c-chart", "c-buoys", "c-tide"), h.session.cards.value.map { it.id })
-
-        val refused = press()
-        runCurrent()
-        computer.frame("t" to "result", "id" to computer.invokes.last()["id"].whole, "ok" to false, "error" to mapOf("message" to "The card changed."))
+        computer.frame("t" to "result", "id" to sent["id"].whole, "ok" to false, "error" to mapOf("message" to "The card changed."))
         runCurrent()
         assertTrue(refused.await().isFailure)
-        assertEquals(listOf("c-chart", "c-buoys", "c-tide"), h.session.cards.value.map { it.id })
+        assertEquals("A refusal brings the card back", listOf("c-chart", "c-buoys", "c-tide"), h.session.cards.value.map { it.id })
         assertEquals("The card changed.", h.session.changeNotice.value?.words)
         assertEquals("c-chart", h.session.changeNotice.value?.place)
     }

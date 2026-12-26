@@ -54,6 +54,15 @@ export type CardViewSwitch = {
   onScreen?: readonly CardStageView[];
 };
 
+/**
+ * Whether the stack draws its lane under the card: the pager's, for two or
+ * more entries, or the view switch's. A maximized card stops short of that
+ * lane by this same rule (`app/stage/CardLayer.tsx`), so the two never
+ * disagree about a lone card under its switch.
+ */
+export const drawsLane = (count: number, viewSwitch: CardViewSwitch | undefined): boolean =>
+  count > 1 || viewSwitch !== undefined;
+
 /** The switch's icon side, px: each icon is drawn on a grid of this many units. */
 const SWITCH_ICON = 16;
 
@@ -274,7 +283,7 @@ export function CardStack({
       >
         <div style={{ position: "relative" }}>{children}</div>
       </div>
-      {(count > 1 || viewSwitch) && (
+      {drawsLane(count, viewSwitch) && (
         <div
           data-card-pager-lane=""
           data-card-pager={count > 1 ? "" : undefined}

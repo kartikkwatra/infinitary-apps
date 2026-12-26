@@ -204,8 +204,10 @@ async function keepMissedStart(page: Page, key: string): Promise<void> {
 }
 
 /**
- * What a failed journey leaves for its diagnosis: the screen, the run's task
- * and programs, and the data folder's run records, which say why a run ended.
+ * What a failed journey leaves for its diagnosis: the screen, the run's and
+ * the work's tasks and programs, and the data folder's records, which say why
+ * a run ended and what a removal could not delete. Task Scheduler keeps none
+ * of a work run's words, so one more run, last, says them here.
  */
 test.afterEach(() => {
   const info = test.info();
@@ -231,6 +233,7 @@ test.afterEach(() => {
     JSON.stringify(
       {
         task: runTask(runLabelOf("release")),
+        workTask: runTask(serviceLabel("release")),
         runs: runProcesses(),
         workRuns: workRunProcesses(),
         apps: topAppProcesses(),
@@ -238,7 +241,21 @@ test.afterEach(() => {
         [RUN_MARKER]: read(RUN_MARKER),
         [RUN_LAST_STOP]: read(RUN_LAST_STOP),
         "work/work.log": read(join("work", "work.log")),
+        "work/left.json": read(join("work", "left.json")),
+        "work/installed.json": read(join("work", "installed.json")),
       },
+      null,
+      2,
+    ),
+  );
+  // Named once the installer's step found the app.
+  const installed = process.env.INFINITARY_INSTALLED_APP;
+  if (!installed) return;
+  const again = spawnSync(installed, ["work", "run"], { encoding: "utf8", timeout: 30_000 });
+  keep(
+    "on-failure-work-run.json",
+    JSON.stringify(
+      { code: again.status, error: again.error?.message, said: again.stdout, errors: again.stderr },
       null,
       2,
     ),
@@ -847,7 +864,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       keep("activity.json", JSON.stringify(activityLog ?? null, null, 2));
       const lines = (activityLog ?? []).flatMap((row) => [row, ...(row.folded ?? [])]);
       expect(lines.map((line) => line.text)).toContain(
-        placementReason({ computerName: HERE.This }),
+        placementReason({ computerId: null, computerName: HERE.This }),
       );
       // The PC's own reading, as Automatic compares it: fresh, with a memory
       // figure. Each read renews sampling, so the first may still be stale.
@@ -1046,7 +1063,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       keep("work-task-after-crash.json", JSON.stringify(runTask(label), null, 2));
 
       // The home removes it: the run forgets the grant and takes its task away.
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1118,7 +1135,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
           cannot: "windows-hello",
         });
 
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1228,7 +1245,7 @@ test("the Windows installer installs for this person, offers Git, starts the com
       await expect.poll(() => home.reached, { timeout: 120_000 }).toContain(device?.id);
       if (evidence) screenshot(join(evidence, "address-joined.png"));
 
-      home.pairing.remove(device?.id ?? "");
+      home.remove(device?.id ?? "");
       await expect.poll(() => runTask(label), { timeout: 120_000 }).toBe(null);
       await expect.poll(() => new JoinedHome(workDir).read(), { timeout: 60_000 }).toBeNull();
       await expect.poll(() => workRunProcesses().length, { timeout: 60_000 }).toBe(0);
@@ -1457,6 +1474,11 @@ async function standInHome(
     reached,
     enrolls,
     connection,
+    // Losing its last computer, a home with no local door gives the goodbye 2 seconds and stops
+    // listening. One blocking Task Scheduler reading here, in the home's own process, took 2.6
+    // (batch run 51742255954), and the PC's run never heard. A farewell keeps the home
+    // listening, so a run that missed the goodbye hears it as it dials again.
+    remove: (deviceId: string) => pairing.remove(deviceId, { farewell: true }),
     close: async () => {
       await connection.close();
       pairing.dispose();

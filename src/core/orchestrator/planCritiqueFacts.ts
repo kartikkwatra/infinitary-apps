@@ -18,6 +18,8 @@ export const PLAN_CARD_FILE = "plan-card.html";
  * message's file is, or carried in the brief when it cannot be kept; the
  * captain's words and the card's thread; the planner's report, and its task
  * key, whose record names its evidence folder. Never the planner's session.
+ * A first mate's start keeps its user words only when they are not the
+ * plan's own, which the brief already serves.
  */
 export function critiqueFacts(
   options: Pick<CrewSupervisorOptions, "paths">,
@@ -25,6 +27,7 @@ export function critiqueFacts(
   planner: TaskRecord,
   card: Card,
   pressWords: string | undefined,
+  startWords?: string,
 ): { facts: PlanCritiqueFacts; files: MessageFile[] } {
   const pictures = cardPictureFiles(card.body, options.paths.crewmatesDir);
   const page = `<h1>${escapeHtml(card.title)}</h1>\n${pictures.body}`;
@@ -33,12 +36,15 @@ export function critiqueFacts(
     .thread(card.id)
     .messages.filter((message) => message.text.trim())
     .map((message) => `- ${message.who}: ${message.text.trim().replace(/\s+/g, " ")}`);
+  const userWords = planner.intent?.userWords ?? "";
+  const started = startWords?.trim();
   return {
     facts: {
       planTitle: planner.title,
       plannerKey: planner.key || planner.id,
       goal: planner.intent?.goal?.trim() || planner.goal?.trim() || planner.title,
-      userWords: planner.intent?.userWords ?? "",
+      userWords,
+      ...(started && started !== userWords.trim() ? { startWords: started } : {}),
       ...(pressWords?.trim() ? { pressWords: pressWords.trim() } : {}),
       thread,
       card: kept ? { file: PLAN_CARD_FILE } : { body: page },

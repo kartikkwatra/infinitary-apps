@@ -1,4 +1,4 @@
-import { cardSchema } from "@shared/cards";
+import { type Card, cardSchema } from "@shared/cards";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { SECRET_BRING_CARD_WORDS } from "@shared/secretBring";
 import type { IntegrationAsk } from "@shared/writeAsk";
@@ -14,6 +14,7 @@ import {
   hostCard,
 } from "../orchestrator/hostCards";
 import { integrationApprovalCard } from "../orchestrator/integrationApprovalCard";
+import { SettingPressCards } from "../orchestrator/settingPressCards";
 import { bringCardBody } from "../secrets/bringCard";
 import { frameWithoutTaskAllow, readsTaskAllow } from "./taskAllow";
 
@@ -534,4 +535,51 @@ it("strips decline-offer effects for desktop views without offer-answers while k
       ?.effect,
   ).toBeUndefined();
   for (const view of [old, oldPhone, current]) await view.close();
+});
+
+// Intent: the approved plan's "It works from every window and phone that can answer cards, or the
+// card says which cannot and why" (`setting-press.md`): an older desktop view cannot read the
+// press's operation, so it is sent the card with Not now and a line saying where to answer it.
+it("sends a setting's card to an older desktop view without its press, saying where to answer it", async () => {
+  let card = {} as Card;
+  const press = new SettingPressCards({
+    facts: {
+      devices: () => [],
+      homeName: () => "Mac mini",
+      abilitiesUnreadable: () => false,
+      keepsCopy: () => false,
+      scheduler: { isOn: () => false, canTurn: () => true, waiting: () => 0 },
+      keptJobs: () => [],
+    },
+    raise: (raised) => {
+      card = cardSchema.parse({ ...hostCard(raised), createdAt: 1000 });
+    },
+  });
+  press.propose("device-scheduler", { deviceId: null, on: true });
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:list") return [card];
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const grant = await at.join();
+  const old = await connectClient(grant, { protocolVersion: PROTOCOL_VERSION, changes: [] });
+  const phone = await connectClient(grant, { system: { system: "ios" }, changes: [] });
+  const current = await connectClient(grant, {
+    protocolVersion: PROTOCOL_VERSION,
+    changes: ["setting-press"],
+  });
+  at.events.emit("inf:cards", [card]);
+  const pushed = await old.push((push) => push.channel === "inf:cards");
+  for (const shown of [
+    (await old.invoke("inf:cards:list", []))[0],
+    (pushed.payload as Card[])[0],
+  ] as Card[]) {
+    expect(shown.actions.map((action) => action.id)).toEqual(["not-now"]);
+    expect(shown.body.startsWith(card.body)).toBe(true);
+    expect(shown.body.slice(card.body.length)).toContain("devicesPressElsewhere");
+  }
+  expect((await phone.invoke("inf:cards:list", []))[0]).toEqual(card);
+  expect((await current.invoke("inf:cards:list", []))[0]).toEqual(card);
+  for (const view of [old, phone, current]) await view.close();
 });

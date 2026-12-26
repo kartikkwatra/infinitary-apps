@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "La actualización ya se está instalando.",
   "updateCaskFailed": "Homebrew no pudo actualizar Infinitary, así que no cambió nada. Ejecuta {command} en Terminal para ver por qué.",
   "updateChannelNotRecorded": "Infinitary no pudo guardar el canal de la actualización, así que no se instaló nada.",
+  "updateChecked": "Comprobado hace {age}.",
+  "updateCheckedNow": "Comprobado ahora mismo.",
   "updateDownloadChecksum": "La descarga no coincidía con su suma de verificación publicada, así que no se instaló nada.",
   "updateDownloadNoWrite": "Infinitary no puede escribir en {folder}. Mueve la app a una carpeta tuya, como tu carpeta personal, e inténtalo de nuevo.",
   "updateDownloadRefused": "La descarga no empezó (el servidor respondió {status}). Inténtalo de nuevo más tarde.",

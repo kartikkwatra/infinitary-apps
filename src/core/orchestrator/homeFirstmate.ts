@@ -2,7 +2,9 @@ import type { FmEvent } from "@shared/events";
 import type { AntigravityHome } from "../antigravity/antigravityHome";
 import { appToolCommandsOn } from "../axi/appToolSwitch";
 import type { Batches } from "../batches/batches";
+import { afterDueTimers } from "../bootRecovery";
 import type { CoreServices } from "../coreServices";
+import { startHomeCrewReportFiles } from "../crewReportFiles";
 import type { DecisionModels } from "../decisions/decisionModel";
 import type { startCorrections } from "../decisions/startCorrections";
 import type { Computers } from "../devices/computers";
@@ -11,6 +13,7 @@ import type { StepRunner } from "../freeze/passSteps";
 import type { HostCapabilities } from "../host";
 import type { IntegrationsService } from "../integrations/service";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
+import { runOnOwnTurn } from "../ownTurns";
 import type { AppPaths } from "../paths";
 import { appPanelGates } from "../personal/appPanelsServed";
 import type { HomePersonal } from "../personal/homePersonal";
@@ -22,7 +25,7 @@ import { parseAccountKey } from "../placed/placedAccounts";
 import type { WorkDevices } from "../placed/workDevices";
 import type { PluginInstaller } from "../plugins/pluginInstaller";
 import type { ShellPreferencesService } from "../preferences/shellPreferences";
-import type { HomeQuota } from "../quota/homeQuota";
+import { claudeLoginFoldersOf, type HomeQuota } from "../quota/homeQuota";
 import type { QuotaService } from "../quota/quotaService";
 import type { HomeRouting } from "../routing/homeRouting";
 import type { ModelSlots } from "../routing/modelSlots";
@@ -31,6 +34,7 @@ import type { SecretsSettings } from "../secrets/settings";
 import { readSelfSourceAsync, type SelfSourceFacts, selfSourceStamp } from "../selfSource/resolve";
 import type { SessionFactories } from "../session/session";
 import type { SharingService } from "../sharing/sharingService";
+import type { AgentSql } from "../sql/agentSql";
 import type { DecisionStore } from "../storage/decisionStore";
 import type { HomeUsage } from "../storage/homeUsage";
 import type { InboxStore } from "../storage/inboxStore";
@@ -49,6 +53,7 @@ import { readFirstmateEffort } from "./firstmateEffort";
 import type { Flagship } from "./flagship";
 import { HoldsBehind } from "./holdsBehind";
 import type { Scheduler } from "./scheduler";
+import type { SettingPressCards } from "./settingPressCards";
 import type { Ticker } from "./ticker";
 
 /**
@@ -98,6 +103,7 @@ export function startHomeFirstmate({
   tasks,
   batches,
   knowledge,
+  agentSql,
   scheduler,
   keptJobs,
   selfSourceDir,
@@ -112,6 +118,7 @@ export function startHomeFirstmate({
   panelMounts,
   projectSetups,
   projectChanges,
+  settingPress,
 }: {
   corrections: Pick<ReturnType<typeof startCorrections>, "cases">;
   decisions: Pick<DecisionModels, "active" | "allowsUse">;
@@ -126,7 +133,7 @@ export function startHomeFirstmate({
   runbooks: Runbooks;
   paths: AppPaths;
   inbox: InboxStore;
-  ticker: Pick<Ticker, "now">;
+  ticker: Pick<Ticker, "now" | "register">;
   settings: SettingsStore;
   /** Late-bound: the first launch is built after the first mate. */
   onCaptainTurnAccepted: () => void;
@@ -141,7 +148,7 @@ export function startHomeFirstmate({
   quota: Pick<QuotaService, "refresh" | "latestModels">;
   /** Its allowance, read only on the person's press (docs/quota.md). */
   antigravity: Pick<AntigravityHome, "press">;
-  vault: Pick<AccountVault, "get" | "codexSignedIn">;
+  vault: AccountVault;
   /** Late-bound: the credits cards are built after the first mate. */
   setKeepGoingOnCredits: CoreServices["setKeepGoingOnCredits"];
   /** Late-bound like it: using a saved Codex reset (docs/codex-client.md). */
@@ -155,13 +162,14 @@ export function startHomeFirstmate({
   localSeat: FirstmateAgentOptions["localOrchestrator"];
   routing: Pick<HomeRouting, "availableModels" | "capabilityFor">;
   slots: Pick<ModelSlots, "listedOf" | "slotsOf" | "nameOf" | "view" | "routable">;
-  homeQuota: Pick<HomeQuota, "contextLine">;
+  homeQuota: Pick<HomeQuota, "contextLine" | "contextState">;
   repos: RepoRegistry;
   supervisor: CrewSupervisor;
   tasks: TaskService;
   /** The batch record's one writer, which records a held batch's repair. */
   batches: Pick<Batches, "markRepair">;
   knowledge: KnowledgeService;
+  agentSql: AgentSql;
   scheduler: Scheduler;
   /** The jobs kept running past their task's close, which keep the Automation panel shown. */
   keptJobs: Pick<KeptJobs, "list">;
@@ -172,16 +180,18 @@ export function startHomeFirstmate({
   recordUsage: HomeUsage["recordUsage"];
   ledger: Pick<DecisionStore, "recent" | "flagMissedEscalation">;
   preferences: ShellPreferencesService;
-  personal: Pick<PersonalExtensions, "snapshot" | "remove">;
+  personal: Pick<PersonalExtensions, "snapshot" | "remove" | "forgetPressed">;
   pluginInstaller: Pick<PluginInstaller, "uninstallPanel" | "install">;
   panelMounts: HomePersonal["panelMounts"];
   projectSetups: Pick<ProjectSetups, "propose">;
   projectChanges: Pick<ProjectChanges, "request">;
+  settingPress: Pick<SettingPressCards, "attachFirstmate" | "propose">;
   /** The freeze recorder's step runner (docs/freeze-recorder.md, "Work outside the pass"). */
   step: StepRunner;
 }): FirstmateAgent {
   const firstmate = new FirstmateAgent({
     step,
+    ownTurn: runOnOwnTurn,
     captainThinking: readFirstmateEffort(paths.userData),
     correctionCase: (request) => corrections.cases.handle(request),
     computerVersions: () =>
@@ -197,6 +207,8 @@ export function startHomeFirstmate({
       }),
     runbooks,
     paths,
+    ...(host.mediaProbe ? { mediaProbe: host.mediaProbe } : {}),
+    ...(host.typefaceProbe ? { typefaceProbe: host.typefaceProbe } : {}),
     platform: host.app.platform,
     appToolCommands: (backend) =>
       appToolCommandsOn("firstmate", backend, { version: host.app.version, env: process.env }),
@@ -264,19 +276,22 @@ export function startHomeFirstmate({
     modelName: (ref) => slots.nameOf(ref),
     quotaModels: () => quota.latestModels(),
     quotaLine: homeQuota.contextLine,
+    quotaState: homeQuota.contextState,
     repos,
     supervisor,
     tasks,
     knowledge,
+    agentSql,
     scheduler,
     broadcastEvent,
     selfSourceDir,
     selfSourceFacts: source,
     selfSourceFactsAsync: () => readSelfSourceAsync(sourceLocation),
     selfSourceStamp: () => selfSourceStamp(sourceLocation),
+    mainThreadTurn: afterDueTimers,
     noteCutOff,
     // The orchestrator's own burn is tracked under the conversation surface.
-    recordUsage: ({ accountId, model, usage, wokenBy, observed }) =>
+    recordUsage: ({ accountId, model, usage, wokenBy, observed, sessionId }) =>
       recordUsage({
         taskId: "firstmate",
         ...(accountId ? { accountId } : {}),
@@ -284,6 +299,7 @@ export function startHomeFirstmate({
         usage,
         ...(wokenBy !== undefined ? { wokenBy } : {}),
         ...(observed ? { observed } : {}),
+        ...(sessionId ? { sessionId } : {}),
       }),
     supervisionLog: (limit) => ledger.recent(limit),
     flagMissedEscalation: (input) => ledger.flagMissedEscalation(input),
@@ -302,6 +318,7 @@ export function startHomeFirstmate({
       personal: () => personal.snapshot(),
       removePersonal: (id) => personal.remove(id),
       uninstallPlugin: (id) => pluginInstaller.uninstallPanel(id),
+      forgetPress: (source, id) => personal.forgetPressed(source, id),
       runbookOwnsLayout: (id) => runbooks.ownsPanelLayout(id),
       personalWorkspaceDir: paths.personalWorkspaceDir,
       gates: () => appPanelGates({ knowledge, scheduler, keptJobs, runbooks }),
@@ -309,8 +326,10 @@ export function startHomeFirstmate({
     },
     installPlugin: (request) => pluginInstaller.install(request),
     proposeProject: (value) => projectSetups.propose(value),
+    proposeSetting: (action, value) => settingPress.propose(action, value),
     changeProject: (action, value, actor) => projectChanges.request(action, value, actor),
   });
+  settingPress.attachFirstmate((facts) => firstmate.notifyOp({ facts }, "agent"));
   askToConfirmDirections({ knowledge, inbox, notify: (wake) => firstmate.notifyOp(wake, "agent") });
   const untilTask = new DirectionsUntilTask({
     directions: knowledge.directions,
@@ -325,5 +344,11 @@ export function startHomeFirstmate({
   });
   holdsBehind.watch(tasks);
   holdsBehind.settle();
+  startHomeCrewReportFiles({
+    paths,
+    settings,
+    claudeLoginFolders: () => claudeLoginFoldersOf(vault),
+    ticker,
+  });
   return firstmate;
 }

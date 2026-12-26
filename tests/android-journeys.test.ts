@@ -1,13 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import {
-  type DeviceList,
-  deviceLists,
-  failureLines,
-  linkDrop,
-  linkLines,
-  runUnfinished,
-} from "../scripts/android-journeys.ts";
+import { type DeviceList, deviceLists } from "../scripts/android-adb-link.ts";
+import { failureLines, linkDrop, linkLines, runUnfinished } from "../scripts/android-journeys.ts";
 
 // The ask: a failed Android journey's words stay in its job's log after its reports' three-day artifact expires, since a
 // PanelsTabJourney failure could not be read back once its artifact had gone. The reports are real ones from the Android
@@ -140,18 +134,18 @@ describe("the adb link while a journey runs", () => {
     });
   });
 
-  it("puts the drop and where its record is kept in the failure lines, as that run's log printed it", () => {
-    expect(linkLines(cardsShare, { lists: read }, true, "CardsShareJourney/adb-link")).toEqual([
-      "com.getinfinitary.app.journeys.CardsShareJourney: the adb link to emulator-5554 dropped at 2026-12-20T20:04:07.767Z (offline) and came back 1249 ms later; the device's log and the adb server's log are kept at CardsShareJourney/adb-link in the job's journey results",
+  it("puts the drop and where its record is kept in the log's lines", () => {
+    expect(linkLines(cardsShare, { lists: read }, true, "CardsShareJourney")).toEqual([
+      "com.getinfinitary.app.journeys.CardsShareJourney: the adb link to emulator-5554 dropped at 2026-12-20T20:04:07.767Z (offline) and came back 1249 ms later; the device's log and the adb server's log are kept under CardsShareJourney in the job's adb link records",
     ]);
   });
 
   it("names a run that ended early while the link held, and nothing for a run that finished", () => {
     const held = read.slice(0, 1);
-    expect(linkLines(cardsShare, { lists: held }, true, "CardsShareJourney/adb-link")).toEqual([
-      "com.getinfinitary.app.journeys.CardsShareJourney: its test run ended before every test reported, while adb listed the device online throughout; the device's log and the adb server's log are kept at CardsShareJourney/adb-link in the job's journey results",
+    expect(linkLines(cardsShare, { lists: held }, true, "CardsShareJourney")).toEqual([
+      "com.getinfinitary.app.journeys.CardsShareJourney: its test run ended before every test reported, while adb listed the device online throughout; the device's log and the adb server's log are kept under CardsShareJourney in the job's adb link records",
     ]);
     expect(linkDrop(held)).toBeUndefined();
-    expect(linkLines(cardsShare, { lists: held }, false, "CardsShareJourney/adb-link")).toEqual([]);
+    expect(linkLines(cardsShare, { lists: held }, false, "CardsShareJourney")).toEqual([]);
   });
 });

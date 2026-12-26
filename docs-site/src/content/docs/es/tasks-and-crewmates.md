@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "ca2df79640bb1c66"
 title: Tareas y tripulantes
 description: Qué es una tarea, cómo pasa de pendiente a terminada, dónde seguirla y cómo orientar al tripulante que la hace.
 ---
@@ -117,6 +84,8 @@ El tablero muestra Esperándote arriba, y luego tres columnas: Pendientes, En co
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 
 Sus vistas también enumeran todos los pendientes, Terminadas · 7 d y el trabajo abandonado esta semana.
+**Tus peticiones** enumera cada mensaje tuyo que inició trabajo en el tablero, el más reciente primero, con las tareas que inició.
+Una tarea fusionada dice si tu app ya la tiene, y las tareas terminadas se pliegan en una línea que puedes abrir.
 Escribe una clave o un título en **Buscar una tarea** para filtrar todas las columnas, incluido el trabajo terminado más antiguo.
 Cuando tu proyecto tiene etiquetas, el tablero muestra una fila con ellas, y presionar una limita el tablero a sus tareas; consulta [Etiquetas](#tags).
 
@@ -285,6 +254,19 @@ Cada paso recibe una línea en la **Actividad** de la tarea.
 
 Cambiar no es lo mismo que pedir un mejor resultado.
 Un reintento con un modelo más fuerte inicia una tarea nueva que sigue con el trabajo, con su propia clave; un cambio conserva la misma tarea.
+
+## Cambiar el razonamiento de una tarea {#change-a-tasks-reasoning}
+
+Una tarea que ya empezó puede trabajar con otro nivel de razonamiento, como **Bajo** o **Muy alto**, y seguir en la misma conversación con el mismo modelo.
+Pídeselo a tu primer oficial, por ejemplo «Dale razonamiento alto a WEB-12».
+
+Un tripulante a mitad de un turno lo termina primero: el registro de la tarea dice «El razonamiento cambiará a» el nuevo nivel «cuando termine este turno», y el tripulante trabaja con el nivel actual hasta entonces.
+Mientras espera:
+
+- **Cambiar ahora** detiene el turno, y el tripulante sigue con el trabajo en el nuevo nivel.
+- **Mantener**, seguido del nivel actual, se queda en él.
+
+El cambio se conserva si sales de la app, y cada paso recibe una línea en la **Actividad** de la tarea.
 
 ## Preguntar antes de fusionar {#asking-before-merging}
 

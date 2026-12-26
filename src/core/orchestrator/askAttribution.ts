@@ -4,6 +4,17 @@ import type { BoundTool } from "../session/tools";
 import type { AskCapture } from "./askCapture";
 import { type HeldRead, unnamedAuthority } from "./turnSources";
 
+/** Withdrawal must see a named message before even a bad origin can refuse the call. */
+export function callSource(params: unknown) {
+  const { ask_id, origin } = (params ?? {}) as Record<string, unknown>;
+  const ids = Array.isArray(ask_id) ? ask_id : [ask_id];
+  const messages = [
+    ...new Set(ids.filter((id): id is string => typeof id === "string" && id !== "")),
+  ];
+  const namesOrigin = origin !== undefined && origin !== "";
+  return { messages, namesOrigin, omitted: ask_id === undefined && !namesOrigin };
+}
+
 // These actions reach AskCapture.attach, including operation/card filing.
 export const ATTRIBUTING_TOOLS: ReadonlySet<string> = new Set([
   "spawn_crewmate",
@@ -28,17 +39,9 @@ export const ATTRIBUTING_TOOLS: ReadonlySet<string> = new Set([
 // "EVERY TURN is about a task"), not on each of the sixteen tools that carry it.
 const ASK_ID = Type.Optional(Type.String());
 
-// emit_card may name several messages: one answer can answer a question
-// and its correction, and each message then counts it (INF-6769).
-// i18n-exempt: a tool description served to the first mate
-const ANSWER_ASK_IDS = Type.Optional(
-  Type.Union([Type.String(), Type.Array(Type.String(), { minItems: 1 })], {
-    description:
-      "Every open_asks id this card or line answers, such as a question and its correction.",
-  }),
-);
-
-// The answering tool, whose ask_id may list several messages.
+// The answering tool, whose ask_id may list several messages: one answer can
+// answer a question and its correction, and each message then counts it
+// (INF-6769).
 const ANSWERING_TOOL = "emit_card";
 
 // Work started, filed or steered may name several messages too: one task can
@@ -54,9 +57,10 @@ const WORK_ASK_IDS = Type.Optional(
   }),
 );
 
-// The other work tools take the same list, said once on spawn_crewmate's.
+// The answering tool and the other work tools take the same list, said once on
+// spawn_crewmate's.
 // i18n-exempt: a tool description served to the first mate
-const WORK_ASK_IDS_AS_SPAWN = Type.Optional(
+const ASK_IDS_AS_SPAWN = Type.Optional(
   Type.Union([Type.String(), Type.Array(Type.String(), { minItems: 1 })], {
     description: "As spawn_crewmate's ask_id.",
   }),
@@ -71,9 +75,16 @@ const FILING_TOOLS = new Set(["spawn_crewmate", "create_task"]);
 // The tools whose ask_id may list every message the work answers.
 const WORK_TOOLS = new Set([...FILING_TOOLS, "steer_crewmate"]);
 
+// The ids origin takes, short enough for a call template, which shows a description past
+// TEMPLATE_PLACEHOLDER_MAX as the bare field name: shown `--origin "<origin>"`, a Pi first mate named
+// the card the captain had replied under and was refused (INF-16711).
+// i18n-exempt: a tool field's label served to the first mate
+const ORIGIN_IDS = "Automation id, clicked card's id or reporting task key";
+
 // i18n-exempt: a tool description served to the first mate
 const ORIGIN = Type.Optional(
   Type.String({
+    title: ORIGIN_IDS,
     description:
       "When this turn read several automation runs, card choices or crewmate reports, or one beside a captain message: the one answered, by automation id, card id or reporting task key, in place of a message. A card choice captain_resolutions lists counts too, when this work answers it. A reply under a card is the captain's message, not a card choice.",
   }),
@@ -211,7 +222,7 @@ const BOTH_NAMED =
 // action may name the run, click or report whose authority it acts on.
 // i18n-exempt: a tool description served to the first mate
 const ORIGIN_AS_CREATE_TASK = Type.Optional(
-  Type.String({ description: "As create_task's origin." }),
+  Type.String({ title: ORIGIN_IDS, description: "As create_task's origin." }),
 );
 
 // Distribute over the tool union so each name keeps its own argument schema.
@@ -222,11 +233,13 @@ type AttributedTool<Tool> =
           Name,
           TObject<
             Params["properties"] & {
-              ask_id: Name extends typeof ANSWERING_TOOL
-                ? typeof ANSWER_ASK_IDS
-                : Name extends "spawn_crewmate" | "create_task" | "steer_crewmate"
-                  ? typeof WORK_ASK_IDS
-                  : typeof ASK_ID;
+              ask_id: Name extends
+                | typeof ANSWERING_TOOL
+                | "spawn_crewmate"
+                | "create_task"
+                | "steer_crewmate"
+                ? typeof WORK_ASK_IDS
+                : typeof ASK_ID;
               origin: typeof ORIGIN;
             }
           >
@@ -254,13 +267,11 @@ export function withAskAttribution<Tool extends BoundTool>(
     properties: {
       ...tool.parameters.properties,
       ask_id:
-        tool.name === ANSWERING_TOOL
-          ? ANSWER_ASK_IDS
-          : tool.name === "spawn_crewmate"
-            ? WORK_ASK_IDS
-            : WORK_TOOLS.has(tool.name)
-              ? WORK_ASK_IDS_AS_SPAWN
-              : ASK_ID,
+        tool.name === "spawn_crewmate"
+          ? WORK_ASK_IDS
+          : tool.name === ANSWERING_TOOL || WORK_TOOLS.has(tool.name)
+            ? ASK_IDS_AS_SPAWN
+            : ASK_ID,
       origin: tool.name === "create_task" ? ORIGIN : ORIGIN_AS_CREATE_TASK,
     },
   };
@@ -280,19 +291,18 @@ export function withAskAttribution<Tool extends BoundTool>(
         !(list && given.length > 0 && given.every((id) => typeof id === "string" && id !== ""))
       )
         throw new Error("ask_id must name a read message, or be empty for unrelated work.");
-      const declaredIds = list ? [...new Set(given as string[])] : given ? [given as string] : [];
+      const { messages: declaredIds, namesOrigin, omitted } = callSource(params);
       for (const declared of declaredIds) {
         if (witnessed(declared)) continue;
         const refusal = nameRefusal(declared);
         if (refusal) throw new Error(refusal);
       }
       const [first, ...also] = declaredIds;
-      const namesOrigin = named !== undefined && named !== "";
       const answered = typeof named === "string" && named ? capture.readOrigin(named) : undefined;
       if (answered?.origin.kind === "automation" && declaredIds.length > 0)
         throw new Error(BOTH_NAMED);
       // A named origin is the work's source in place of the turn's latest message.
-      const askId = given === undefined && !namesOrigin ? capture.current()?.id : first;
+      const askId = omitted ? capture.current()?.id : first;
       const declares = declaredIds.length > 0;
       if (!namesOrigin) {
         const steers = filing && given === undefined ? unreadSteers() : [];
@@ -313,7 +323,7 @@ export function withAskAttribution<Tool extends BoundTool>(
           undefined,
           declares,
           also,
-          given === undefined,
+          omitted,
         );
       }
       const runs = answered || !filing ? [] : capture.severalRuns();

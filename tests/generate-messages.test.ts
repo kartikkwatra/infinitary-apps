@@ -51,7 +51,7 @@ describe("the message compiler", () => {
     expect(problems).toEqual([]);
     expect(output).toContain('["en","de","en-XA","ar-XB"]');
     expect(output).not.toContain("Vorbereitung von");
-    expect(translations.de).toMatch(/`Vorbereitung von \$\{name\} abbrechen`/);
+    expect(translations.de).toMatch(/`Vorbereitung von \$\{input\.name\} abbrechen`/);
   });
 
   it("refuses a translation missing a message, or holding one English does not", () => {

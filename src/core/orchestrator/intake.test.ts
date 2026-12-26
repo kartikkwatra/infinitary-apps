@@ -175,6 +175,7 @@ describe("new work", () => {
     expect(spec?.fenced).toBe(true);
     expect(spec?.onReadCard).toBeUndefined();
     expect(spec?.onQueryTasks).toBeUndefined();
+    expect(spec?.onReadConversation).toBeUndefined();
     // Its one way onto the web is web_read, answered for its own task.
     expect(await spec?.onWebRead?.({ url: "https://docs.example.org/a" })).toBe("page part");
     expect(webRead).toHaveBeenCalledWith(taskId, { url: "https://docs.example.org/a" }, undefined);

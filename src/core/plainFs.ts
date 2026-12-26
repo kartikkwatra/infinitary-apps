@@ -16,8 +16,21 @@ const plain: typeof NodeFs = process.versions.electron
   : createRequire(import.meta.url)("node:fs");
 
 export const { createReadStream } = plain;
-export const { chmod, cp, lstat, mkdir, readdir, readFile, readlink, rename, rm, utimes } =
-  plain.promises;
+export const {
+  chmod,
+  cp,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  readlink,
+  rename,
+  rm,
+  rmdir,
+  utimes,
+  writeFile,
+} = plain.promises;
 
 /** A path segment that is an asar archive, plus the separator after it. */
 const ASAR_SEGMENT = /([^/\\]+\.asar)([/\\])/;

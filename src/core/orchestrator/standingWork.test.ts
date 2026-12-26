@@ -9,83 +9,21 @@
 import type { BatchChange, BatchRecord } from "@shared/batches";
 import type { MergeReview } from "@shared/mergeReview";
 import { describe, expect, it, vi } from "vitest";
-import { freshDatabase } from "../../../tests/helpers/database";
 import { declareFirstmateSteps, RULE_STEP } from "../../../tests/helpers/firstmateStepStory";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { merged } from "../batches/line";
-import { InboxStore } from "../storage/inboxStore";
 import type { MergeAuthorization, TaskDelivery } from "../storage/taskRecords";
 import { liveFirstmateTasks } from "../tasks/firstmateTasks";
 import { startPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
-import { TaskService } from "../tasks/taskService";
-import { IdleLadder, type IdleLadderHost } from "./idleLadder";
-import { IDLE_ROW_MS, standingWork, standingWorkText } from "./standingWork";
+import { AskEnding } from "./askEnding";
+import { heartbeatInventory } from "./heartbeatHandoffs";
+import type { IdleLadderHost } from "./idleLadder";
+import { IDLE_ROW_MS, standingWorkText } from "./standingWork";
+import { fixture, HOUR, T0 } from "./standingWork.fixture";
 
-const HOUR = 60 * 60_000;
 const DAY = 24 * HOUR;
-/** Nov 17, 2026, 7:11 PM UTC: when INF-4734 was filed and parked. */
-const T0 = Date.UTC(2026, 10, 17, 19, 11);
-
-function fixture(ladder: Partial<IdleLadderHost> = {}) {
-  const db = freshDatabase();
-  const clock = { now: T0 };
-  const tasks = new TaskService({ db, strict: true, now: () => clock.now });
-  const inbox = new InboxStore(db, { now: () => clock.now });
-  const at = (ms: number) => {
-    clock.now = T0 + ms;
-  };
-  const readOnly = () => {
-    throw new Error("Reading standing work must not act on an idle task");
-  };
-  const waits = new IdleLadder({
-    tasks,
-    inbox,
-    now: () => clock.now,
-    openCards: () => [],
-    threadsAwaitingAuthor: () => [],
-    runtime: () => undefined,
-    servesTurn: () => false,
-    bypassesSupervision: () => false,
-    answerOwed: () => false,
-    notifyOp: readOnly,
-    recordSort: readOnly,
-    steer: readOnly,
-    raiseCard: readOnly,
-    withdrawCard: readOnly,
-    dispatchQueuedTask: readOnly,
-    deliverLane: readOnly,
-    wakeDeadGate: readOnly,
-    completeContainers: readOnly,
-    broadcastCrewCounts: readOnly,
-    ...ladder,
-  });
-  /** The projects the list reads batch lines from. */
-  const projects: { id: string; name: string; batch?: BatchRecord }[] = [];
-  const read = () =>
-    standingWork({ tasks, inbox, waits, repos: { list: () => projects } }, clock.now);
-  /** A part filed on request that the first mate recorded the captain's stop on. */
-  const parked = (id: string, title: string, parentId: string, blockedBy?: string[]) => {
-    const record = seedTask(tasks, {
-      id,
-      title,
-      parentId,
-      status: "queued",
-      startPolicy: "on-request",
-      createdAt: clock.now,
-      ...(blockedBy ? { blockedBy } : {}),
-    });
-    expect(tasks.starts.declareCaptainStop(id, "firstmate")).toEqual({ ok: true, changed: true });
-    return record;
-  };
-  const merge = (id: string) =>
-    tasks.close(id, { status: "done", reason: "merged", actor: "host" });
-  /** The idle ladder's last rung: it raised its stall card (`raiseStallCard`) after two wakes. */
-  const laddered = (id: string) =>
-    tasks.turns.recordRecovery(id, { rung: 3, count: 2, at: clock.now });
-  return { db, tasks, inbox, waits, projects, at, read, parked, merge, laddered };
-}
 
 describe("the standing list", () => {
   it("lists a piece parked at filing, and says its prerequisite closed once it merges (INF-4734)", () => {
@@ -1246,6 +1184,48 @@ describe("the standing list", () => {
       expect(text).toContain(CANCELLED);
       expect(text).toContain(`waits_behind: ${key("inf-11625")}`);
       expect(text).toContain("behind_merge_stopped_on: checks");
+    });
+
+    it("groups the five passed-over changes with their common out-of-line approval in one heartbeat cause", () => {
+      const f = dec11();
+      const { cards } = f;
+      const ending = new AskEnding({
+        tasks: f.tasks,
+        openCards: () => cards.listOpen(),
+        storedCard: (id) => cards.get(id),
+        shownAt: (card) => card.createdAt,
+        seenCards: (id) => cards.seenCards(id),
+      });
+      const audit = (now: number) =>
+        heartbeatInventory({ ...f, ending, repos: { list: () => f.projects } }, now);
+      const first = BATCH_1235 + HOUR;
+      const initial = audit(first);
+      const text = initial.text();
+      expect(text).toContain("rows[1]");
+      expect(text).toContain(`shared_blocker: ${f.front.key}`);
+      for (const id of ["inf-11628", "inf-11629", "inf-11630", "inf-11632", "inf-11633"])
+        expect(text).toContain(f.tasks.get(id)?.key);
+      initial.seen();
+      const due = first + IDLE_ROW_MS;
+      expect(audit(due).due).toBe(true);
+      cards.upsert({
+        id: "repair-checks",
+        taskId: f.front.id,
+        author: "crewmate",
+        priority: 1,
+        title: "Resolve the failed check",
+        meta: "",
+        body: "The cancelled check holds the shared approval.",
+        actions: [
+          { id: "rerun", label: "Run the check again", default: true },
+          { id: "wait", label: "Wait" },
+        ],
+        status: "ready",
+        createdAt: due,
+      });
+      expect(audit(due).due).toBe(false);
+      cards.resolve("repair-checks", "rerun");
+      expect(audit(due).due).toBe(true);
     });
 
     it("leaves out a kept approval resting on clean checks still running, as after an accepted repair, and one that merges alone, and lists the first once its checks fail", () => {

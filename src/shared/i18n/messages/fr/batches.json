@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} n’envoie pas ses modifications par lots, donc rien n’a été fait.",
+  "batchesControlStartCut": "L’hébergeur du projet a mis trop de temps à répondre, donc aucun lot n’a démarré. Les modifications gardent leur place dans la file.",
   "batchesControlStartEmpty": "{project} n’a aucune modification en attente qui puisse entrer dans un lot maintenant, donc aucun lot n’a démarré.",
+  "batchesControlStartNone": "Aucune des modifications en attente n’a pu entrer dans un lot, donc aucun lot n’a démarré. La tâche de chaque modification dit pourquoi.",
   "batchesControlStartOpen": "{project} a déjà {label} ouvert, donc aucun nouveau lot n’a démarré. Le suivant démarre une fois celui-ci terminé.",
   "batchesControlStartOpenPaused": "{project} a déjà {label} ouvert, donc aucun nouveau lot n’a démarré. Les nouveaux lots sont en pause : le suivant attend que vous le démarriez ou que vous les repreniez.",
   "batchesControlStopEnded": "Ce lot n’est plus ouvert à cette version, donc rien n’a été arrêté. Le panneau Lots le montre tel qu’il est maintenant.",
@@ -18,8 +20,10 @@
     "other": "Lot #{number} · {count} modifications"
   },
   "batchesPanelChangeClashesTrial": "En conflit sur l’exécution anticipée de #{number}",
+  "batchesPanelChangeClashesWith": "En conflit avec {branch}",
   "batchesPanelChangeFits": "Prêt",
   "batchesPanelChangeFix": "Correctif du lot retenu",
+  "batchesPanelChangeMoved": "Modifié depuis l’approbation",
   "batchesPanelChangeRebuilding": "En reconstruction",
   "batchesPanelChangeRebuildingAhead": "En reconstruction, conflit avec {key}",
   "batchesPanelChangeUnchecked": "Pas encore vérifié",
@@ -49,6 +53,8 @@
   "batchesPanelCombining": "regroupement",
   "batchesPanelCountFailed": "{count} échouées",
   "batchesPanelCountPassed": "{count} réussies",
+  "batchesPanelCountQueued": "{count} en attente dans la file de sa CI",
+  "batchesPanelCountQueuedFor": "en attente dans la file de sa CI depuis {duration}",
   "batchesPanelCountRunning": "{count} en cours",
   "batchesPanelEmpty": "Aucun lot dans ce projet",
   "batchesPanelEndedTook": "{time} · a duré {took}",
@@ -66,6 +72,7 @@
   "batchesPanelHours": "{hours} h {minutes} min",
   "batchesPanelInQueue": "dans la file de fusion",
   "batchesPanelJoinsAfterBatch": "Après #{number}",
+  "batchesPanelJoinsApproved": "Une fois approuvé de nouveau",
   "batchesPanelJoinsBehind": "Juste derrière {key}",
   "batchesPanelJoinsChecked": "Une fois vérifié",
   "batchesPanelJoinsHeld": "Le lot retenu",
@@ -132,11 +139,18 @@
   "batchesPanelPausedFor": "en pause depuis {duration}",
   "batchesPanelPausedHeading": "Nouveaux lots en pause",
   "batchesPanelPausedLine": "Vous avez mis les nouveaux lots en pause à {time}.",
+  "batchesPanelPracticeCheckedAgo": "vérifié il y a {duration}",
   "batchesPanelPracticeClashes": {
     "plural": "count",
     "one": "{count} en conflit",
     "many": "{count} en conflit",
     "other": "{count} en conflit"
+  },
+  "batchesPanelPracticeClashesWith": {
+    "plural": "count",
+    "one": "{count} en conflit avec {branch}",
+    "many": "{count} en conflit avec {branch}",
+    "other": "{count} en conflit avec {branch}"
   },
   "batchesPanelPracticeFits": {
     "plural": "count",
@@ -145,6 +159,12 @@
     "other": "{count} prêts"
   },
   "batchesPanelPracticeHeldNote": "Vérifié sur un instantané du lot bloqué #{number}. Les changements en attente restent hors de sa réparation.",
+  "batchesPanelPracticeMoved": {
+    "plural": "count",
+    "one": "{count} modifié depuis l’approbation",
+    "many": "{count} modifiés depuis l’approbation",
+    "other": "{count} modifiés depuis l’approbation"
+  },
   "batchesPanelPracticeOnHeld": "sur instantané bloqué",
   "batchesPanelPracticeOnTrial": "sur exécution anticipée",
   "batchesPanelPracticeRebuilding": {
@@ -188,7 +208,11 @@
   "batchesPanelRerunPassed": "relance réussie",
   "batchesPanelResume": "Reprendre",
   "batchesPanelReviewFix": "Examiner le correctif",
+  "batchesPanelStartFailed": "« Démarrer maintenant » n’a pas abouti à {time}. {reason}",
   "batchesPanelStartNow": "Démarrer maintenant",
+  "batchesPanelStarting": "démarrage",
+  "batchesPanelStartingHeading": "Un nouveau lot démarre",
+  "batchesPanelStartingLine": "Le prochain lot démarre, demandé à {time}.",
   "batchesPanelStateChecking": "En vérification depuis {time}",
   "batchesPanelStateCombining": "Nouveau regroupement des modifications sur la branche principale la plus récente",
   "batchesPanelStateMergeFailing": {
@@ -253,5 +277,6 @@
   "batchesPanelWhoSentBack": "{key} a retiré les changements en échec et corrige le reste.",
   "batchesPanelWhoStalled": "Rien ne fait avancer ce lot : {key} s’est arrêté et aucune vérification ne tourne.",
   "batchesPanelWhoUnconfirmed": "La fusion n’a pas été confirmée là où votre projet est hébergé. Rien n’a été renvoyé : Réessayer envoie une nouvelle fusion.",
-  "batchesReadWords": "vos lots de modifications approuvées"
+  "batchesReadWords": "vos lots de modifications approuvées",
+  "batchesRetryApprovalEnded": "{label} n’a pas été regroupé de nouveau, donc rien n’a été poussé : l’approbation de {keys} a pris fin pendant que le lot était retenu à {head}. Approuvez de nouveau {keys} à cette version, ou renvoyez la modification dont l’approbation a pris fin ; une version approuvée plus tard attend dans la file le prochain lot."
 }

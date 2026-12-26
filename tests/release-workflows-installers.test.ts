@@ -212,7 +212,15 @@ it("selects only the complete installed checks for reuse, without a signing job"
   ).toBe(false);
   const release = loadYamlFile(".github/workflows/release.yml") as { jobs: Record<string, Job> };
   const gate = release.jobs["signed-installer"];
-  const needs = { resolve: { outputs: { installer_source: source, trigger: "Automatic alpha" } } };
+  // The gate starts once the notes and the phone check passed, as the Linux packages do.
+  const needs = {
+    resolve: {
+      result: "success",
+      outputs: { installer_source: source, trigger: "Automatic alpha" },
+    },
+    notes: { result: "success" },
+    phone: { result: "success" },
+  };
   expect(selected(gate, { needs })).toBe(true);
   const ref = workflowValue(gate?.with?.ref ?? "", { needs });
   expect(ref).toBe(source);

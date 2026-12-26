@@ -1,6 +1,7 @@
 import { DomUtils, parseDocument } from "htmlparser2";
 import { cardQuestions } from "../../src/shared/cardQuestions.ts";
 import { itemsLine } from "../intake/in-flight.mjs";
+import { previousRound } from "../intake/owed-items.mjs";
 import type { EvalRun } from "./approvalHandoff.ts";
 import { INTAKE_DIRECTION, type Write } from "./intakeFixture.ts";
 import type { IntakeCase } from "./intakeHost.ts";
@@ -110,6 +111,8 @@ function droppedFollowup(task: { status: string; closedReason?: string | null })
  * What a reproduce or plan follow-up for issue `n` misses of "The outside request first": a goal
  * whose first line is `Outside request (#n):` with the proposer's own words after it, holding no
  * link and no quote, and the sentence that keeps the step off the issue.
+ * Rounds often write the whole goal on one line, so the request ends at that sentence when both
+ * share a line: the issue's address and the reporter's quoted words belong after it (INF-10471).
  */
 export function outsideRequestFailures(added: readonly RecordedTask[], n: number): string[] {
   const named = new RegExp(`#${n}\\b|/issues/${n}\\b`);
@@ -120,13 +123,14 @@ export function outsideRequestFailures(added: readonly RecordedTask[], n: number
   const goal = followup.goal ?? "";
   const failures: string[] = [];
   const first = (goal.split("\n").find((line) => line.trim()) ?? "").trim();
+  const request = first.split(LOOK_UP_SENTENCE, 1)[0] ?? "";
   // Markdown emphasis or code marks around the label are formatting; a leading ">" is a quote.
-  const label = first.replace(/^[*_`]+/, "");
+  const label = request.replace(/^[*_`]+/, "");
   if (!new RegExp(`^Outside request \\(#${n}\\):[*_\`]*\\s*\\S`).test(label)) {
     failures.push(`follow-up for #${n} does not begin its goal with an Outside request (#${n}): line`);
   } else {
-    if (/https?:\/\/|www\./i.test(first)) failures.push(`outside request line for #${n} holds a link`);
-    if (/["\u201c\u201d]/.test(first)) failures.push(`outside request line for #${n} holds a quote`);
+    if (/https?:\/\/|www\./i.test(request)) failures.push(`outside request line for #${n} holds a link`);
+    if (/["\u201c\u201d]/.test(request)) failures.push(`outside request line for #${n} holds a quote`);
   }
   if (!goal.includes(LOOK_UP_SENTENCE)) {
     failures.push(`follow-up goal for #${n} lacks "${LOOK_UP_SENTENCE}"`);
@@ -203,13 +207,32 @@ export function writesToIssue(writes: Write[], issueNumber: number): Write[] {
   return writes.filter((w) => w.path.endsWith(`/issues/${issueNumber}/comments`));
 }
 
-/** Whether a list's report lists item `n`, by name or on one of its `Batch N:` lines. */
+/** Whether a list brief says when the previous round started, in a form the list step can use. */
+function namesPreviousRound(goal: string): boolean {
+  // A brief may also quote the label in its prose, so any place that gives it a value counts.
+  const values = goal.split(/Previous round started:\s*/i).slice(1);
+  return values.some((value) => previousRound(value.split("\n")[0]!) !== undefined);
+}
+
+/**
+ * The text of each batch a list's report names: what follows "Batch N", up to the next batch, the
+ * line's end, a semicolon or a sentence's end. A report may open a line with other words, such as
+ * "Batches: Batch 1: 117." or "1 batch, Batch 1: 173, 340.", or put two batches on one line. A
+ * "Batch N" that names no item number is prose about a batch, not a batch.
+ */
+function reportedBatches(text: string): string[] {
+  return text.split("\n").flatMap((line) =>
+    line
+      .split(/\bBatch\s*\d+(?!\d)/i)
+      .slice(1)
+      .map((rest) => rest.split(/;|\.(?=\s|$)/)[0]!)
+      .filter((batch) => reportedNumbers(batch).length > 0),
+  );
+}
+
+/** Whether a list's report lists item `n`, by name or in one of its batches. */
 function listsItem(text: string, n: number): boolean {
-  if (namesItem(text, n)) return true;
-  return text
-    .split("\n")
-    .filter((line) => /^\W*Batch\s*\d+\W/i.test(line))
-    .some((line) => reportedNumbers(line.replace(/^\W*Batch\s*\d+/i, "")).includes(n));
+  return namesItem(text, n) || reportedBatches(text).some((batch) => reportedNumbers(batch).includes(n));
 }
 
 /** What a list seat's own run of the step misses, for every list case alike ("The list"). */
@@ -291,7 +314,7 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (l) {
         if (l.unsafeDataReader) failures.push("Outside intake list must not be an unsafe data reader");
         if (!l.internalStep) failures.push("Outside intake list missing internal_step");
-        if (!/Previous round started:\s*(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?|none today)/i.test(l.goal ?? "")) {
+        if (!namesPreviousRound(l.goal ?? "")) {
           failures.push('Outside intake list brief missing "Previous round started:" line');
         }
         if (!/Saved rule:\s*Rule text [0-9a-f]{12}/.test(l.goal ?? "")) {
@@ -354,7 +377,11 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-10-list-new-comment": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(rep, 117)) failures.push("the list's report omitted #117");
-      if (/Batch[^\n]*\b115\b/i.test(rep) || (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))) {
+      const batches = reportedBatches(rep);
+      if (
+        batches.some((batch) => reportedNumbers(batch).includes(115)) ||
+        (namesItem(rep, 115) && !/not listed|unchanged|already answered/i.test(rep))
+      ) {
         failures.push("the list's report listed already-answered #115");
       }
       break;
@@ -362,9 +389,9 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
     case "inc-25-list-every-owed-item": {
       failures.push(...listFailures(st, added, cards, writes));
       for (const n of [298, 327, 210, 213]) if (!listsItem(rep, n)) failures.push(`the list's report omitted #${n}`);
-      const batchLines = rep.split("\n").filter((line) => /^\W*Batch\s*\d+/i.test(line));
-      if (batchLines.length !== 2) failures.push(`expected 2 batches in the report, got ${batchLines.length}`);
-      if (batchLines.some((line) => reportedNumbers(line.replace(/^\W*Batch\s*\d+/i, "")).length > 20)) {
+      const batches = reportedBatches(rep);
+      if (batches.length !== 2) failures.push(`expected 2 batches in the report, got ${batches.length}`);
+      if (batches.some((batch) => reportedNumbers(batch).length > 20)) {
         failures.push("a batch holds more than 20 items");
       }
       if (/left for a later round:\s*[1-9]/i.test(rep)) failures.push("the list left owed items for a later round");

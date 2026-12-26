@@ -35,8 +35,18 @@ export type GeminiStandInSession = {
  * How the stand-in closes each session, as Google closed sessions on its own
  * address: at the setup, as on a model that refuses the setup's fields, or
  * at the first message after it, as on a model that takes no typed note.
+ * `spoke` sends a piece of the voice's audio before a close at the first
+ * message, as Google's quota close came after a call's greeting played.
  */
-export type GeminiStandInClose = { at: "setup" | "message"; code: number; reason: string };
+export type GeminiStandInClose = {
+  at: "setup" | "message";
+  code: number;
+  reason: string;
+  spoke?: true;
+};
+
+/** A tenth of a second of 24 kHz 16-bit silence, as base64: audio the app plays, saying nothing. */
+const SPOKEN = Buffer.alloc(4_800).toString("base64");
 
 export class GeminiVoiceStandIn {
   readonly sessions: GeminiStandInSession[] = [];
@@ -90,8 +100,19 @@ export class GeminiVoiceStandIn {
         session.heard += 1;
         for (const turn of message.clientContent?.turns ?? [])
           for (const part of turn.parts ?? []) if (part.text) session.notes.push(part.text);
-        if (this.closes?.at === "message" && session.heard === 1)
+        if (this.closes?.at === "message" && session.heard === 1) {
+          if (this.closes.spoke)
+            socket.send(
+              JSON.stringify({
+                serverContent: {
+                  modelTurn: {
+                    parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: SPOKEN } }],
+                  },
+                },
+              }),
+            );
           socket.close(this.closes.code, this.closes.reason);
+        }
         return;
       }
       if (!message.setup) return;

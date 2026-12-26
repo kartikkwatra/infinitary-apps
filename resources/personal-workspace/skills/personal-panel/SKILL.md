@@ -98,7 +98,7 @@ showed nothing. The panel never loads the file itself, so do not put a path or a
 `<img>`, `<video>` or link.
 
 `keep` refuses, in words starting `Not kept:`, a relative path, a link, a folder, an empty
-file, the app's own sign-ins and keys, a file over 1 GB, a PDF over 256 MB, and a file whose
+file, a file in a place closed to the files command, a file over 1 GB, a PDF over 256 MB, and a file whose
 own first bytes are not a PDF, an MP4, MOV, M4V or WebM video, a PNG, JPEG, WebP or GIF, or
 an MP3, M4A or WAV; its name never decides. Keeping the same bytes again keeps one copy. A
 panel keeps at most 2 GB, and a keep past it lets its oldest files go first, so keep what the
@@ -169,9 +169,11 @@ Any other setting is unreadable: settings that name projects, computers, account
 Naming one does not throw: the host refuses the read, the panel's console logs the refusal, and the listener is never called.
 Only an undeclared read throws at the call.
 
-`computers.resources` is the shared live CPU and RAM read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
+`computers.resources` is the shared live CPU, RAM and disk space read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
 Its `computers` array names the home with `computerId: null` and each paired work computer by id and label.
 A fresh `reading` carries `ageMs`, `memoryUsedBytes` when the reading has a figure, and an `observation` with CPU idle fraction, logical CPU count, installed memory and Mac pressure.
+A fresh `reading.disks` can list the startup disk (`Startup disk` in English, localized by the app) and disks holding open tasks’ working copies, each with `name`, `freeBytes` and `totalBytes`.
+A missing list or disk means unknown (an older computer or an unavailable reading), never zero.
 Show `memoryUsedBytes` divided by installed memory as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown: show RAM as unavailable, never as zero and never by adding the raw counts.
 `memoryPressure` is an optional Mac fact (`normal`, `warning` or `critical`); absent is not zero and not a capacity number.

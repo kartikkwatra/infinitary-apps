@@ -30,6 +30,7 @@ export function fixture(options: { canConfirm?: boolean } = {}) {
   const heard: { task: string; state: string }[] = [];
   const reasons: string[] = [];
   let confirms = 0;
+  let changes = 0;
   const settings = new SecretsSettings({
     open: (initialize) =>
       ProtectedSecrets.open({
@@ -52,7 +53,9 @@ export function fixture(options: { canConfirm?: boolean } = {}) {
     withdraw: (id) => {
       withdrawn.push(id);
     },
-    changed: () => {},
+    changed: () => {
+      changes += 1;
+    },
     settled: (task, receipt) => {
       heard.push({ task, state: receipt.state });
     },
@@ -99,6 +102,8 @@ export function fixture(options: { canConfirm?: boolean } = {}) {
     heard,
     reasons,
     confirms: () => confirms,
+    /** How often the windows were told to read Secrets again. */
+    changes: () => changes,
   };
 }
 

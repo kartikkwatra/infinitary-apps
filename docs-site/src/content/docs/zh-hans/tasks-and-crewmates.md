@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "ca2df79640bb1c66"
 title: 任务和船员
 description: 什么是任务，它如何从待办列表走到完成，在哪里跟进它，以及如何引导正在做它的船员。
 ---
@@ -115,6 +82,8 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="任务看板：一排项目的标签，顶部有一个等你处理的任务，下面是待办列表、排队中和工作中三列。" width="876" height="493" />
 
 它的视图还会列出整个待办列表、已完成 · 7 天，以及本周放弃的工作。
+**你的请求**按从新到旧列出你每条在看板上开始了工作的消息，以及它开始的任务。
+已合并的任务会说明你的应用是否已经有它，已完成的任务会收进一行，你可以展开。
 在“**查找任务**”中输入编号或标题，可以缩小每个分栏的范围，包括更早完成的工作。
 你的项目有标签时，看板会显示一排标签，点击其中一个，看板就只显示带有这个标签的任务；请参阅[标签](#tags)。
 
@@ -283,6 +252,19 @@ description: 什么是任务，它如何从待办列表走到完成，在哪里�
 
 切换不同于要求更好的结果。
 在更强的模型上重试会开始一个接续工作的新任务，有它自己的编号；切换则保持同一个任务。
+
+## 更改任务的推理 {#change-a-tasks-reasoning}
+
+已经开始的任务可以换一个推理级别工作，比如 **低** 或 **极高**，并在同一个对话、同一个模型上继续。
+告诉你的大副，比如“给 WEB-12 用高推理”。
+
+正在进行一轮的船员会先完成这一轮：任务记录显示“这一轮结束后把推理改为”新的级别，在此之前船员按当前级别工作。
+等待期间：
+
+- **立即更改** 会停止这一轮，船员以新级别继续工作。
+- **保留** 加上当前级别，表示保持当前级别。
+
+退出应用后更改仍会保留，每一步都会在任务的 **动态** 中留下一行。
 
 ## 合并前先询问 {#asking-before-merging}
 

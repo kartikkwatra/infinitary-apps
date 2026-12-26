@@ -599,9 +599,11 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       // The wake's whole words are the first mate words table's.
       expect(cutOffWakes(ops)).toHaveLength(1);
       expect(cutOffWakes(ops)[0]).toContain(
-        `paused: task ${taskId} "Job", task ${otherId} "Other".`,
+        `paused: task ${taskId} "Job" (SCR-1, high work; no model found that can take it now), task ${otherId} "Other" (SCR-2, high work; no model found that can take it now).`,
       );
-      expect(cutOffWakes(ops)[0]).toContain("before it resets at Tue, Dec 8, 1:00 PM PST;");
+      expect(cutOffWakes(ops)[0]).toContain(
+        "before it resets at Tue, Dec 8, 1:00 PM PST, 2h after this notice;",
+      );
       expect(turnWakes(ops)).toEqual([]);
 
       clock.now = resetsAt - 1;
@@ -655,7 +657,9 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await cutOffTurn(crewmate, taskId, { class: "no_headroom", resetsAt });
       const wakes = ops.filter((line) => line.includes("[fm-op] Claude has used up"));
       expect(wakes).toHaveLength(1);
-      expect(wakes[0]).toContain(`are paused: task ${taskId} "Job". Their guidance is kept`);
+      expect(wakes[0]).toContain(
+        `are paused: task ${taskId} "Job" (SCR-1, high work; no model found that can take it now). Their guidance is kept`,
+      );
       expect(wakes[0]).toContain(
         `This task moves by itself when its turn ends, with its conversation, to another Claude account its project may use, with room, and its timeline names the move: task ${otherId} "Other". Spawn no follow-up for it.`,
       );
@@ -817,7 +821,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       expect(crewmate.promptCalls).toHaveLength(prompts);
       expect(ops.filter((line) => line.includes("needs usage credits"))).toEqual([
         expect.stringContaining(
-          `Claude needs usage credits for ${model}, and they are used up, so the crewmates on that model are paused while its other models serve: task ${taskId} "Job".`,
+          `Claude needs usage credits for ${model}, and they are used up, so the crewmates on that model are paused while its other models serve: task ${taskId} "Job" (SCR-1, high work; no model found that can take it now).`,
         ),
       ]);
       expect(turnWakes(ops)).toEqual([]);

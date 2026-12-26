@@ -1,4 +1,4 @@
-import { type ApiRoute, apiShapeOf, nextPageOf } from "../../api";
+import { type ApiRoute, apiShapeOf, nextPageOf, standsForOwnProject } from "../../api";
 import { ForgeError } from "../../forge";
 
 /**
@@ -13,6 +13,9 @@ import { ForgeError } from "../../forge";
 
 const SCOPE =
   "A read reaches whatever the key may read through the REST API; a write to this task's own project goes at once, and any other waits on the captain's click.";
+
+/** A project's path as the served words write it. */
+const PROJECT_PATH = "/projects/{id}";
 
 /** A pipeline or job run again, or a manual job started: an accepted one gets a check reading. */
 const RERUN = /^(?:jobs\/\d+\/(?:retry|play)|pipelines\/\d+\/retry)$/;
@@ -47,11 +50,15 @@ export function parseGitLabApiRequest(
   }
   const inProject = segments[0]?.toLowerCase() === "projects" && segments[1] !== undefined;
   const [, id = "", ...restSegments] = segments;
+  const placeholder = inProject && standsForOwnProject([id], PROJECT_PATH, project !== null);
   if (write && verb === "DELETE" && inProject && restSegments.length === 0) {
     refuse("Deleting the project itself is not available.");
   }
   const isProject =
-    inProject && project !== null && decodeURIComponent(id).toLowerCase() === project.toLowerCase();
+    placeholder ||
+    (inProject &&
+      project !== null &&
+      decodeURIComponent(id).toLowerCase() === project.toLowerCase());
   const rest = inProject ? restSegments.join("/") : "";
   const decoded = restSegments.map((segment) => decodeURIComponent(segment));
   const base =

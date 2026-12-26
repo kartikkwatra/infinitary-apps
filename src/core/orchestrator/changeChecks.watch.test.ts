@@ -648,6 +648,8 @@ ${said}`);
         head: "feedbeef",
         change: "pull request #23 https://github.com/x/y/pull/23",
         pending: [{ name: "package-smoke", state: "pending" }],
+        // The passed check says the version's run started (the CI queue reading's review).
+        someFinished: true,
       });
       expect(tasks.get("ab12cd34")?.delivery).toMatchObject({ ci: "pending", headSha: "feedbeef" });
       const recordedEvents = tasks.timeline("ab12cd34").length;

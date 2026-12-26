@@ -124,6 +124,15 @@ import XCTest
         // INF-975: a sub-second observation must actually evaluate the predicate.
         XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in true }, object: self, timeout: 0.001), .completed)
     }
+
+    func testShareDismissTapStaysInsideTheCardsShareSheetOnTheIPad() {
+        // Phone run 50639366578's iPad, upright: the window and the system's popover as XCTest read them, and Share's
+        // sheet as its screenshot measured. The test tapped (41.5, 355), outside Share's sheet, and closed both sheets.
+        let window = CGRect(x: 0, y: 0, width: 834, height: 1210)
+        let sheet = CGRect(x: 127, y: 275, width: 580, height: 660)
+        let popover = CGRect(x: 171.5, y: 710, width: 375, height: 359)
+        XCTAssertEqual(phoneShareDismissPoint(window: window, sheet: sheet, popover: popover), CGPoint(x: 139, y: 889.5))
+    }
 }
 
 /// INF-2101 / INF-2291: pixel proof launches the disposable app; keep it outside the clock-only --waits selection.

@@ -5,6 +5,14 @@ description: Common problems in Infinitary, the words the app shows for each, an
 
 Each problem below starts with the words Infinitary shows you.
 
+## Infinitary is not answering
+
+Wait while the step changes. After 30 seconds on one step or 3 minutes in all, you can try restarting. If that fails, try Start it here.
+If this window says the local connection was refused after startup, check that your security software allows Infinitary to connect on this computer.
+
+Copy details includes up to 50 lines of run.log. Report this problem opens a draft for you to review and submit with a GitHub account.
+Check copied logs for private information before sharing. The public GitHub draft leaves out the log.
+
 ## A subscription needs you to sign in again
 
 You may see a card titled "Your first mate needs you to sign in again", or a subscription in Settings → **Intelligence** that reads "sign in again".
@@ -21,6 +29,8 @@ A task that runs on another computer uses that computer's own sign-in, so sign i
 Your first mate shows a card titled "Your first mate has used up its allowance".
 A reply to a crewmate on that subscription reads "Saved, not sent yet", with when the allowance resets.
 The work goes on by itself once it resets.
+When the reset is far off, your first mate can carry started work on sooner, with another account or another model at the same level.
+Tell it to wait, or to ask you first, if you prefer.
 
 To go on sooner:
 

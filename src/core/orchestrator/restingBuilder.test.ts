@@ -158,6 +158,12 @@ function variants(): Variant[] {
       rows.push({ label: kind, facts: of({ kind, dependency, closed: "done", wait: "blocks" }) });
       continue;
     }
+    if (kind === "named-task-changed") {
+      const card = { id: "pr-2043-design-guidance", title: "Send the guidance?", revisedAt: 1 };
+      const task = { key: "INF-14553", title: "Build the design guidance" };
+      rows.push({ label: kind, facts: of({ kind, card, task, change: "started", at: 2 }) });
+      continue;
+    }
     rows.push({ label: kind, facts: of({ kind }) });
   }
   return rows;

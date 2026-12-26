@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "ca2df79640bb1c66"
 title: Tác vụ và thủy thủ
 description: Tác vụ là gì, cách nó đi từ kho chờ đến xong, theo dõi nó ở đâu, và cách điều hướng thủy thủ đang làm nó.
 ---
@@ -117,6 +84,8 @@ Bảng hiển thị Đang chờ bạn ở trên cùng, rồi ba cột: Kho chờ
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="Bảng tác vụ: một hàng nhãn của dự án, một tác vụ đang chờ bạn ở trên cùng, rồi các cột Kho chờ, Đang xếp hàng và Đang làm." width="876" height="493" />
 
 Các chế độ xem của bảng còn liệt kê toàn bộ kho chờ, Xong · 7 ng, và công việc đã bỏ qua trong tuần này.
+**Yêu cầu của bạn** liệt kê từng tin nhắn của bạn đã bắt đầu công việc trên bảng, mới nhất trước, kèm các tác vụ nó đã bắt đầu.
+Một tác vụ đã hợp nhất cho biết ứng dụng của bạn đã có nó chưa, và các tác vụ đã xong được gộp vào một dòng bạn có thể mở.
 Gõ một mã hoặc tiêu đề vào **Tìm một tác vụ** để thu hẹp mọi làn, kể cả công việc đã xong từ lâu hơn.
 Khi dự án của bạn có nhãn, bảng hiển thị một hàng nhãn, và nhấn vào một nhãn sẽ thu hẹp bảng về các tác vụ của nhãn đó; xem [Nhãn](#tags).
 
@@ -285,6 +254,19 @@ Mỗi bước có một dòng trong mục **Hoạt động** của tác vụ.
 
 Đổi mô hình không giống với việc yêu cầu một kết quả tốt hơn.
 Thử lại trên một mô hình mạnh hơn sẽ bắt đầu một tác vụ mới tiếp nối công việc, với khóa riêng; còn đổi mô hình giữ nguyên cùng một tác vụ.
+
+## Đổi mức suy luận của tác vụ {#change-a-tasks-reasoning}
+
+Một tác vụ đã bắt đầu có thể làm việc ở mức suy luận khác, như **Thấp** hoặc **Rất cao**, và tiếp tục trong cùng cuộc trò chuyện trên cùng mô hình.
+Hãy nhờ thuyền phó của bạn, chẳng hạn “Cho WEB-12 suy luận cao”.
+
+Thủy thủ đang giữa một lượt sẽ làm xong lượt đó trước: hồ sơ tác vụ ghi “Sẽ đổi suy luận sang” mức mới “khi lượt này kết thúc”, và thủy thủ làm việc ở mức hiện tại đến lúc đó.
+Trong lúc chờ:
+
+- **Đổi ngay** dừng lượt, và thủy thủ tiếp tục công việc ở mức mới.
+- **Giữ**, theo sau là mức hiện tại, giữ nguyên mức đó.
+
+Thay đổi vẫn được giữ nếu bạn thoát ứng dụng, và mỗi bước có một dòng trong mục **Hoạt động** của tác vụ.
 
 ## Hỏi trước khi gộp {#asking-before-merging}
 

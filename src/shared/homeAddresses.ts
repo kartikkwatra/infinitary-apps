@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { COMPUTER, HERE } from "./deviceNames";
 import { dialAddressSchema } from "./dialAddress";
 import * as m from "./i18n/messages.generated.ts";
 
@@ -91,32 +90,26 @@ export function windowsFirewallWay(firewall: WindowsFirewall): string {
  */
 export function firewallWords(firewall: HomeFirewall): { lines: [string, string]; way: string } {
   const { port } = firewall;
-  const run = "To let them in, run this once in a terminal:";
+  const run = m.settingsDevicesFirewallRunOnce();
   switch (firewall.name) {
     case "windows":
       return {
-        lines: [
-          `The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`,
-          m.settingsDevicesWindowsFirewallWay(),
-        ],
+        lines: [m.settingsDevicesFirewallHere(), m.settingsDevicesWindowsFirewallWay()],
         way: windowsFirewallWay(firewall),
       };
     case "ufw":
       return {
-        lines: [`The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`, run],
+        lines: [m.settingsDevicesFirewallHere(), run],
         way: `sudo ufw allow ${port}/tcp`,
       };
     case "firewalld":
       return {
-        lines: [`The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`, run],
+        lines: [m.settingsDevicesFirewallHere(), run],
         way: `sudo firewall-cmd --permanent --add-port=${port}/tcp && sudo firewall-cmd --reload`,
       };
     case "nixos":
       return {
-        lines: [
-          `The firewall on ${HERE.this} may keep your other ${COMPUTER.many} out.`,
-          "To let them in, add this to your NixOS configuration and rebuild it:",
-        ],
+        lines: [m.settingsDevicesFirewallHere(), m.settingsDevicesFirewallNixos()],
         way: `networking.firewall.allowedTCPPorts = [ ${port} ];`,
       };
   }

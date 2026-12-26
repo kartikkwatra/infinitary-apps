@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "arch-check-retry-syncs-first",
+      "reason": "The Arch package checks' retry of a pacman call that does not sync the package databases itself now runs pacman -Syu first, so a package the repository replaced after the box's sync is fetched at its new build; this changes only how the project checks its Linux packages, and the packages and the app are unchanged."
+    }
+  ]
+}

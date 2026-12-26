@@ -1,7 +1,7 @@
 import { answerWaitWords } from "./cardLeave.ts";
-import { formatDate, formatTime } from "./i18n/format.ts";
+import { formatDate, formatNumber, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
-import { type RequiredActionStatus, stepWayBackWords } from "./requiredActions.ts";
+import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
 import type { TaskView } from "./tasks";
 import { workPostureLabel } from "./workPosture";
 
@@ -30,9 +30,11 @@ export type TaskStatusReading = {
    * job): the same word and reason, drawn as the stage draws it (INF-676,
    * INF-1777) - a dot in a dashed accent ring, never Waiting on you's full
    * one; the dot is the accent for checks and ember for local work.
-   * A pending batch replaces the dashes with two still accent arcs.
+   * A pending batch replaces the dashes with two still accent arcs. A heavy
+   * run queued in a computer's line (`line`) takes the word too: it is not
+   * working, whatever its posture reads.
    */
-  wait?: "checks" | "job" | "batch";
+  wait?: "checks" | "job" | "batch" | "line";
   /**
    * When the one wait it stands idle on was recorded (INF-38), when known:
    * the tile's second line and the summary's Blocked by name it. Absent for
@@ -76,6 +78,7 @@ export type TaskStatusInput = Pick<
       | "backlogStop"
       | "answerNoteId"
       | "answerSince"
+      | "lineWait"
       | "partsStatus"
       | "firstmate"
       | "modelSwitch"
@@ -182,7 +185,8 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       task.requiredAction?.result ?? (task.closedReason === "failed" ? "Failed" : ""),
     );
   }
-  if (task.requiredAction) return reading("waiting", stepStatusWords(task.requiredAction));
+  if (task.requiredAction && stepAsksCaptain(task.requiredAction))
+    return reading("waiting", stepStatusWords(task.requiredAction));
   if (task.answerNoteId)
     return {
       ...reading(
@@ -198,6 +202,8 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
       task.waitingCardMerges ? "Waiting for your merge" : "A decision card is ready",
     );
   }
+  // A step whose card is held on its waits comes up by itself: Queued, with what brings it up.
+  if (task.requiredAction) return reading("queued", stepStatusWords(task.requiredAction));
   // Preparation is not Working and not Idle. A ready decision above still wins.
   if (
     task.startAttempt?.phase === "preparing" ||
@@ -281,6 +287,24 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
+    if (task.lineWait?.onGithub)
+      return {
+        mark: "working",
+        word: m.taskStatusRunningOnGithub(),
+        reason: m.taskStatusGithubMinutes({
+          minutes: formatNumber(Math.max(0, Math.floor((now - task.lineWait.since) / 60_000))),
+        }),
+        wait: "line",
+        since: task.lineWait.since,
+      };
+    if (task.lineWait)
+      return {
+        mark: "working",
+        word: m.taskStatusWaitingForComputer({ computer: task.lineWait.computer }),
+        reason: lineWaitWords(task.lineWait, now),
+        wait: "line",
+        since: task.lineWait.since,
+      };
     const wait = task.workPosture?.state === "active" ? task.workPosture.reason : undefined;
     if (wait === "checks" && task.workPosture?.batch)
       return { ...reading("working", reason), wait: "batch" };
@@ -293,6 +317,20 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
   if (!dependency) return reading("idle", reason);
   const since = waits.length === 1 ? task.blockedSince?.[waits[0] ?? ""] : undefined;
   return { ...reading("idle", reason), waitsOn: waits, ...(since === undefined ? {} : { since }) };
+}
+
+/** How long a queued heavy run has waited, the memory it asks and what its line had for it. */
+function lineWaitWords(
+  { since, askedBytes, freeBytes }: NonNullable<TaskView["lineWait"]>,
+  now: number,
+): string {
+  const minutes = formatNumber(Math.max(0, Math.floor((now - since) / 60_000)));
+  const gigabytes = (bytes: number) =>
+    formatNumber(bytes / 1024 ** 3, { maximumFractionDigits: 1 });
+  const asked = gigabytes(askedBytes);
+  return freeBytes === undefined
+    ? m.taskStatusLineWaitAsked({ minutes, asked })
+    : m.taskStatusLineWait({ minutes, asked, free: gigabytes(freeBytes) });
 }
 
 /**
@@ -340,9 +378,10 @@ export function taskStatusLabel(reading: TaskStatusReading): string {
 }
 
 /**
- * A step's reason beside Waiting on you: what brings its card up, or, once put
- * off with Not now, that nothing is set to (docs/required-actions.md, "A
- * step's way back"). An older home sends no way back and keeps its old words.
+ * A step's reason: beside Queued, what brings its card up; beside Waiting on
+ * you, once put off with Not now, that nothing is set to
+ * (docs/required-actions.md, "A step's way back"). An older home sends no way
+ * back and keeps its old words.
  */
 function stepStatusWords({ state, wayBack }: RequiredActionStatus): string {
   const back = wayBack ? stepWayBackWords(wayBack) : undefined;

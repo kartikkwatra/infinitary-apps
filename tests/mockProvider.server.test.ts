@@ -1203,7 +1203,16 @@ describe("the first mate's spawn", () => {
       user_words: "commission a crewmate: fix the meterlab gauge",
       repo_id: "repo-meter",
       shape: { rigor_ask: "quick" },
+      leave_merging_to_project: true,
     });
+  });
+
+  // A spawn that asks who merges leaves that question open; every other spawn
+  // leaves merging to the project (START_DIRECTION_UNSET).
+  it("leaves merging open only on a spawn that asks who merges", async () => {
+    expect(await spawned(`gauge ${AUTONOMY_ASK_MARKER}`)).not.toHaveProperty(
+      "leave_merging_to_project",
+    );
   });
 
   it.each([

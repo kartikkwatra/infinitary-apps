@@ -109,14 +109,28 @@ function running(pid: number): boolean {
   }
 }
 
-/** Every process started from the stand-in app's folder, its helpers included. */
+/** Node's default `maxBuffer` for a synchronous child's output, 1 MiB. */
+const CHILD_OUTPUT_BUFFER = 1024 * 1024;
+
+/**
+ * Every process started from the stand-in app's folder, its helpers included.
+ * pgrep prints only the processes whose command line names the folder: the
+ * whole list from `ps -axww` ran to 1,111,199 bytes on a busy Mac, past a
+ * child's default output buffer, and the cleanup ended on ENOBUFS. pgrep reads
+ * its pattern as an extended regular expression, so the path is escaped, and
+ * it never lists itself or its ancestors, this process among them.
+ */
 function standInProcesses(app: string): number[] {
-  const listed = execFileSync("/bin/ps", ["-axwwo", "pid=,command="], { encoding: "utf8" });
-  return listed
+  const pattern = app.replace(/[\\^$.|?*+()[\]{}]/g, "\\$&");
+  const listed = spawnSync("/usr/bin/pgrep", ["-f", pattern], { encoding: "utf8" });
+  if (listed.error) throw listed.error;
+  // pgrep exits 1 when no process matches, and 2 or 3 on an error of its own.
+  if (listed.status === 1) return [];
+  if (listed.status !== 0) throw new Error(`pgrep exited ${listed.status}: ${listed.stderr}`);
+  return listed.stdout
     .split("\n")
-    .filter((line) => line.includes(app))
-    .map((line) => Number.parseInt(line.trim(), 10))
-    .filter((pid) => Number.isInteger(pid) && pid !== process.pid);
+    .filter(Boolean)
+    .map((line) => Number.parseInt(line, 10));
 }
 
 describe.skipIf(process.platform !== "darwin")("the app's own executables on a Mac", () => {
@@ -408,6 +422,47 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
         });
         // Every place that starts the app again names its main executable.
         expect(appExecutable(said.file, "darwin")).toBe(executable);
+      }
+    },
+    START_BUDGET_MS,
+  );
+
+  it(
+    "finds a running stand-in while the process list holds more than a child's default output buffer",
+    async () => {
+      const run = start(["run"]);
+      await reported(report, (line) => line.pid === run.pid && line.ready === true);
+      // Other programs with command lines long enough that the whole list
+      // runs past the buffer on any Mac, as it did on a busy one. Each says it
+      // is up once it runs, so its command line is in the process table, and
+      // joins the started children the file's own cleanup ends.
+      const others = [0, 1].map(() => {
+        const other = spawn(
+          process.execPath,
+          ["-e", "process.stdout.write('up'); setInterval(() => {}, 1000)", "x".repeat(600_000)],
+          { stdio: ["ignore", "pipe", "ignore"] },
+        );
+        started.push(other);
+        return other;
+      });
+      try {
+        await Promise.all(
+          others.map(
+            (other) =>
+              new Promise((resolve, reject) => {
+                other.stdout?.once("data", resolve);
+                other.once("exit", (code) => reject(new Error(`exited ${code} before it was up`)));
+              }),
+          ),
+        );
+        const whole = spawnSync("/bin/ps", ["-axwwo", "pid=,command="], { maxBuffer: Infinity });
+        expect(whole.stdout.length).toBeGreaterThan(CHILD_OUTPUT_BUFFER);
+        expect(standInProcesses(app)).toContain(run.pid);
+      } finally {
+        for (const other of others) other.kill("SIGKILL");
+        await Promise.all(others.map(ended));
+        run.kill("SIGKILL");
+        await ended(run);
       }
     },
     START_BUDGET_MS,

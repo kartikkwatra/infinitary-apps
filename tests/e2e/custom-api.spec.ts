@@ -323,13 +323,16 @@ for (const protocol of ["openai-completions", "openai-responses"] as const) {
     await block.resume.click();
     await expect(block.firstmate("operator-model")).toBeEnabled();
     await placeOnBoard(page, "operator-model", "medium");
-    // INF-6581's plan, piece 1: a name and price edit saves without checking the model again.
+    // INF-6581's plan, piece 1: a name and price edit saves without checking the model again;
+    // so does the provider name the usage report gives the model, reached from the name by Tab.
     const sentBeforePrice = api.requests.length;
     await block.edit.click();
     f = customApiForm(page);
     const price = f.price("operator-model");
     await price.open.click();
     await price.name.fill("Operator");
+    await page.keyboard.press("Tab");
+    await typeInto(price.provider, "baseten");
     await price.free.check();
     expect(await saveCustomApi(page)).toBe("saved");
     // Save reads the model list again, and sends no check.
@@ -341,6 +344,7 @@ for (const protocol of ["openai-completions", "openai-responses"] as const) {
     ).toMatchObject({
       checked: true,
       name: "Operator",
+      providerName: "baseten",
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
     });
     expect((await page.evaluate(() => window.infinitary.app.firstRun())).gateOpen).toBe(true);

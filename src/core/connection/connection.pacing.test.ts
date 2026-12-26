@@ -44,6 +44,28 @@ const beatOnWallClock: BeatEvery = (beat, ms) => {
 };
 
 /**
+ * The app's heartbeat timer, an interval on the wall clock, that begins only once `start` is called, with a beat then,
+ * so a test chooses where in a device's exchange the beats fall rather than the time the home happened to start at.
+ */
+function wallClockFromStart() {
+  let begin = () => {};
+  const beatEvery: BeatEvery = (beat, ms) => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let stopped = false;
+    begin = () => {
+      if (stopped || timer) return;
+      timer = setInterval(beat, ms);
+      beat();
+    };
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  };
+  return { beatEvery, start: () => begin() };
+}
+
+/**
  * A heartbeat timed by `beatEvery` that holds the whole worker for `ms` just after a beat, once `next` is called
  * - after its ping is written and before anything has read it - as a long garbage collection does.
  */
@@ -145,8 +167,13 @@ describe("pacing and liveness", () => {
   });
 
   it("fails a device's dial with the home's close when a heartbeat cuts it before its welcome", async () => {
-    // The same stall on the wall clock, as the app's own heartbeat runs.
-    const stall = stallingBeat(beatOnWallClock, 250);
+    // The same stall on the wall clock, as the app's own heartbeat runs. Its first beat falls as the home welcomes
+    // the device: the home has just read the hello, the device has nothing else on its way, and every piece of the
+    // welcome is still on the link. A beat anywhere else in the exchange may come while the device's hello or a pong
+    // is between the link and the home, which the beat after the stall then reads, so it keeps the device and the
+    // welcome arrives.
+    const clock = wallClockFromStart();
+    const stall = stallingBeat(clock.beatEvery, 250);
     const at = await home({
       heartbeatMs: 100,
       pieceBytes: 1024,
@@ -155,14 +182,13 @@ describe("pacing and liveness", () => {
     });
     const grant = await at.join();
     const link = await slowLink(at.at, 64 * 1024);
+    at.connection.onViewDevice(({ contact }) => {
+      if (contact !== "in-reach") return;
+      stall.next();
+      clock.start();
+    });
     try {
-      const dialing = connectClient(grant, {
-        open: async () => {
-          const socket = await dialHome(grant, link.dial);
-          socket.once("open", stall.next);
-          return socket;
-        },
-      });
+      const dialing = connectClient(grant, { dial: link.dial });
       await expect(dialing).rejects.toThrow(
         "The home closed the connection (1006) before it was caught up",
       );

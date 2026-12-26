@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneCardAssets
@@ -298,8 +299,11 @@ fun MediaControls(state: CardSound.State, time: Double, length: Double, onToggle
                     stateDescription = seekValue
                 },
             )
+            // A right-to-left layout lays out a line of only numbers and a slash right to left, reading 0:20 / 0:07, so the clock
+            // keeps a left-to-right direction in every language, as the window's does (docs/i18n.md, "Right to left").
             Text(
-                "${CardSound.clock(shown)} / ${CardSound.clock(length)}", style = PhoneFonts.mono, color = palette.secondary,
+                "${CardSound.clock(shown)} / ${CardSound.clock(length)}",
+                style = PhoneFonts.mono.copy(textDirection = TextDirection.Ltr), color = palette.secondary,
                 maxLines = 1, modifier = Modifier.testTag("$tag-time"),
             )
         }

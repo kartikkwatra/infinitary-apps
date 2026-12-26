@@ -143,8 +143,28 @@ describe("versioned phone delivery", () => {
     "1.2.3\n",
     "1.2.3; echo unsafe",
     "-1.2.3",
-  ])("refuses version %j before using release credentials", (value) => {
+  ])("refuses version %j before using release credentials", async (value) => {
     expect(() => releaseVersion(value)).toThrow();
+    const opened: string[] = [];
+    const watched = (env: Record<string, string>) =>
+      new Proxy<Record<string, string>>(env, {
+        get: (target, key: string) => {
+          if (/TOKEN|APP_STORE/.test(key)) opened.push(key);
+          return target[key];
+        },
+      });
+    // The workflow's first job, which every job holding Apple's key waits on.
+    expect(() =>
+      resolveRelease(
+        watched({ ...releaseEnv, APP_STORE_CONNECT_API_KEY: "test-key", PHONE_VERSION: value }),
+      ),
+    ).toThrow("version");
+    const { request, calls } = github([[201, {}]]);
+    await expect(tagRelease(watched({ ...tagEnv, PHONE_VERSION: value }), request)).rejects.toThrow(
+      "version",
+    );
+    expect(opened).toEqual([]);
+    expect(calls).toEqual([]);
   });
   it.each(["0.1", "10000.1", "1.100", "01.1", "1.0", "1.1\n"])(
     "refuses build %j rather than making an invalid Apple build",

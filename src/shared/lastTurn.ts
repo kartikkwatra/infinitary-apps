@@ -64,6 +64,8 @@ export const lastRoundSchema = z.object({
   through: throughSchema.optional(),
   /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
   spoken: z.literal(true).optional(),
+  /** The call's turn it was spoken in (docs/live-voice.md, "Turns"); absent from an older core. */
+  callTurn: z.string().optional(),
   /** The message's id, which a take back names; absent from an older core. */
   askId: z.string().optional(),
   /**

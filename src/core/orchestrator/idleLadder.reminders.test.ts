@@ -285,6 +285,38 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     expect(ops.at(-1)).toContain("is answering again after 9 failed tries");
   });
 
+  // Outside issue #2037: while a plan's usage limit kept a crewmate's turns
+  // failing, the fifteen-minute still-down wake woke the first mate though
+  // nothing about the limit had changed since its first wake named it.
+  it("tells a spent allowance once: its first wake says so, and no still-down wake follows", async () => {
+    const harness = await stopped();
+    const { supervisor, crewmate, taskId, inbox, ops } = harness;
+    await supervisor.steer.steerCrewmate(taskId, "use the other library");
+    await settle();
+    const steer = crewmate.promptCalls.at(-1);
+    // Pi's words for a ChatGPT sign-in's spent usage limit (its Codex
+    // provider's `parseErrorResponse`).
+    const spent = "You have hit your ChatGPT usage limit (plus plan). Try again in ~212 min.";
+    const start = clock.now;
+    await failTurn(crewmate, taskId, spent);
+    for (let failure = 2; failure <= 7; failure += 1) {
+      await sweepWhenDue(harness, taskId);
+      expect(crewmate.promptCalls.at(-1)).toBe(steer);
+      await failTurn(crewmate, taskId, spent);
+    }
+    expect(clock.now - start).toBeGreaterThan(STILL_DOWN_MS);
+    supervisor.watch.reconcileIdle(clock.now);
+    await settle();
+    expect(inbox.outage(taskId).failures).toBe(7);
+    expect(failureWakes(ops)).toHaveLength(1);
+    expect(failureWakes(ops)[0]).toContain(spent);
+    expect(failureWakes(ops)[0]).toContain(
+      "you will hear when it answers again, not while it waits",
+    );
+    expect(ops.filter((line) => line.includes("is still failing at the provider"))).toEqual([]);
+    expect(idleWakes(ops)).toEqual([]);
+  });
+
   it("a brief the provider keeps failing is never set aside, and the outage is watched", async () => {
     const crewmate = fakeCrewmate();
     const harness = wakesThroughInbox(clockedSetup(crewmate));
@@ -352,14 +384,15 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     expect(inbox.allFor(taskId)).toEqual([]);
   });
 
-  it("a failed turn with nothing to retry is still watched, skipping the nudge", async () => {
+  it("a turn the provider failed is still watched, skipping the nudge", async () => {
     const { crewmate, ops, sorts, at, cards } = await stopped();
-    // A turn the provider began on its own, and failed: no guidance rode it.
+    // A turn the client began by itself, and failed: its carry-on row takes
+    // the retry (crewTurns.ownTurnRetry.test.ts), which this ladder's clock
+    // is read without, since no sweep runs here.
     crewmate.emit({ type: "continuation_started" });
     crewmate.emit({ type: "continuation_ended", error: "upstream 500" });
     await settle();
-    expect(failureWakes(ops)).toHaveLength(0);
-    expect(ops.at(-1)).toContain("failed: upstream 500");
+    expect(failureWakes(ops)).toHaveLength(1);
     // That turn started a fresh clock, one that opens past the nudge.
     const prompts = crewmate.promptCalls.length;
     await at(minutes(11));
@@ -492,6 +525,8 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     expect(tasks.get(quiet.id)?.idleSince).toBe(boot);
     clock.now = boot + STALL_WAKE_MS;
     supervisor.watch.reconcileIdle(clock.now);
+    // Two conversations open again at once, each on turns of its own (`onConversationTurn`).
+    await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(2));
     await settle();
     expect(crewmate.promptCalls).toEqual([IDLE_NUDGE_TEXT, IDLE_NUDGE_TEXT]);
     expect(sorts.map((sort) => [sort.taskId, sort.rule])).toEqual([

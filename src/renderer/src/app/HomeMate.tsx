@@ -1,6 +1,6 @@
 import { HERE } from "@shared/deviceNames";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { callOn, useCallStore } from "../call/callController";
+import { useAnyCallOn } from "../call/callController";
 import { setCharacterBehindCards } from "../character/behindCards";
 import { CrewOrbit } from "../character/crew/CrewOrbit";
 import { builtInProject } from "../character/crew/crewGroups";
@@ -89,7 +89,7 @@ function observeCrewSummaryRoom(changed: () => void): () => void {
  * or the main message has a draft. Only whether, so typing never re-renders the stage.
  */
 export const useListening = () => {
-  const onCall = useCallStore(callOn);
+  const onCall = useAnyCallOn();
   return useShellStore((s) => s.recording || s.inputText.length > 0) || onCall;
 };
 
@@ -174,6 +174,13 @@ export const HomeMate = memo(function HomeMate() {
     [crewGrouping, projects, facts, focus],
   );
   useEffect(() => orbit.setGrouping(grouping), [orbit, grouping]);
+  // The crew web places a massive fleet by project (docs/crew-orbits.md, "The massive fleet").
+  useEffect(() => {
+    const projectOf = new Map<string, string>();
+    for (const [taskId, fact] of Object.entries(facts))
+      if (fact?.task.projectId) projectOf.set(taskId, fact.task.projectId);
+    orbit.setProjectOf(projectOf);
+  }, [orbit, facts]);
   const openRecord = useShellStore((s) => s.openRecord);
   const theme = useShellStore((s) => s.theme);
   // Naming the colors for someone new (docs/first-launch.md): only once the

@@ -9,7 +9,7 @@ import {
 import { canonical, sha256 } from "./custody";
 import type { EndState as Ended, UseJournal } from "./journal";
 import type { ReadAccess } from "./readAccess";
-import type { PreparedUse } from "./requests";
+import type { PreparedUse, UseGone } from "./requests";
 import { type PreparedSecret, preparedSecret, type SecretVault, type VaultEntry } from "./vault";
 
 export type BrokerUseDescription = {
@@ -57,11 +57,14 @@ export class BrokeredUses {
       now: () => number;
       /** Whether the owner is recovering or retired: no use is prepared then. */
       stopped: () => boolean;
-      materialEpoch: () => number;
+      /** The named secrets' own counts of writes and removals (`secretWrites`). */
+      writes: (refs: readonly string[]) => string;
+      /** How many recoveries or start-overs began; one that fails keeps this owner, and still ends the uses before it. */
+      recoveries: () => number;
       readEpoch: () => number;
       readAccess: ReadAccess;
       current: () => Promise<boolean>;
-      authorizationCurrent: (materialEpoch: number, authorityRevision: number) => boolean;
+      authorizationCurrent: (authorityRevision: number) => boolean;
       /** Whether Always allowed applies now (`ProtectedSecretsOptions.standing`). */
       standing: () => boolean;
     },
@@ -99,23 +102,25 @@ export class BrokeredUses {
     input: BrokeredUse,
     request: string,
     _expires: number,
-  ): Promise<PreparedUse | undefined> {
+  ): Promise<PreparedUse | UseGone | undefined> {
     if (this.host.stopped()) return undefined;
     const ready = this.ready;
     const adapter = this.brokers.get(input.broker);
-    const epoch = this.host.materialEpoch();
+    const recoveries = this.host.recoveries();
     if (!ready || !adapter || !(await this.host.current())) return undefined;
     const prepared = await adapter.prepare(structuredClone(input.input));
     if (!prepared) return undefined;
     const facts = structuredClone(prepared.facts);
     const refs = [...new Set(Object.values(facts.secrets))].sort();
+    // Read before the records, so a write to one of them from here on ends this use; another secret's write leaves it.
+    const written = this.host.writes(refs);
     const entries: VaultEntry[] = [];
     for (const ref of refs) {
       const entry = await ready.vault.entry(ref);
       // A registered app service may use hidden credentials; registration alone is not approval.
       if (!entry) {
         await prepared.dispose?.();
-        return undefined;
+        return { gone: true };
       }
       entries.push(entry);
     }
@@ -211,7 +216,9 @@ export class BrokeredUses {
       await ready.journal.append({ kind: "ended", request, state });
     };
     const authorized = () =>
-      this.host.authorizationCurrent(epoch, authority.revision) &&
+      this.host.authorizationCurrent(authority.revision) &&
+      this.host.recoveries() === recoveries &&
+      this.host.writes(refs) === written &&
       (kept.permission === undefined ||
         (kept.permissionEpoch === this.host.readEpoch() &&
           this.host.now() < (kept.permissionExpires ?? 0)));

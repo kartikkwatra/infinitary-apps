@@ -1,5 +1,6 @@
 import type { CardAction, CardActionSource } from "@shared/cards";
 import { secretUseAnswerOf } from "@shared/secrets";
+import { CHANGE_SETTING_OP } from "@shared/settingPress";
 import { TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { BUILD_ROW_ALWAYS_FIELD, BUILD_ROW_ALWAYS_VALUE } from "@shared/writeAsk";
 
@@ -26,6 +27,8 @@ export type ChoiceSource = CardActionSource | "voice";
  *   `answers`, which keeps its choice as the automation's standing answer.
  * - A merge past the branch rules (`skippingReviews` names the merge reviews
  *   that skip them).
+ * - A setting's own card (`CHANGE_SETTING_OP`), such as what a computer may
+ *   do, which outlasts the call.
  * - Run in Terminal, a step the captain runs in their own terminal.
  * - Keep and Bring into Secrets, whose values only the window's fields send.
  * - Every open effect but a browser hand-off's: Settings and the rest open in
@@ -56,6 +59,7 @@ export function clickOnlyForVoice(
   if (effect.kind === "host")
     return (
       effect.op === TERMINAL_STEP_OP ||
+      effect.op === CHANGE_SETTING_OP ||
       effect.op === "secrets-keep" ||
       effect.op === "secrets-bring" ||
       (effect.op === "secrets-decision" && secretUseAnswerOf(effect.arg ?? "") === "allow-always")

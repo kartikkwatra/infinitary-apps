@@ -15,6 +15,7 @@ import type {
   HostPageEvents,
   InstalledBrowser,
 } from "@core/host";
+import { processRoots } from "@core/placed/processRoots";
 import { AskGrants, cookieUrl, type PageClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
 import { type ChromePage, driveChromePage } from "./chromePage";
@@ -49,6 +50,16 @@ const MIN_MAC_CHROME_MAJOR = 156;
 
 function minimumChromeMajor(platform: NodeJS.Platform): number {
   return platform === "darwin" ? MIN_MAC_CHROME_MAJOR : MIN_CHROME_MAJOR;
+}
+
+/**
+ * Chrome on Linux never answers its own screenshot of a minimized window,
+ * and on Windows it leaves a fresh page's first one unanswered and then
+ * every other one (#540), so there pictures come from the page's picture
+ * stream. A Mac's Chrome answers every screenshot.
+ */
+function pictureFromStream(platform: NodeJS.Platform): boolean {
+  return platform === "linux" || platform === "win32";
 }
 
 /** Whether the engine refuses a Chrome or Edge of `product` on `platform`, as too old or unreadable. */
@@ -550,6 +561,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       throw new ChromeUnavailable("would-not-start", String(error));
     }
     spawned.child = child;
+    // A site the person let use the microphone here is no crewmate's program (docs/macos-privacy.md).
+    if (child.pid) child.once("exit", processRoots.addOwnBrowser(child.pid));
     let stderr = "";
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString("utf8")}`.slice(-2_000);
@@ -981,7 +994,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     const send = (method: string, sent: Record<string, unknown> = {}): Promise<unknown> =>
       state.pipe.send(method, sent, sessionId);
     if (info.type === "service_worker" || info.type === "shared_worker") {
-      worker(state, sessionId, context);
+      worker(state, sessionId, context, info.url);
       return;
     }
     if (!context || context.ended) {
@@ -1000,7 +1013,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         cookies: context.cookies,
         clipboard: options.clipboard,
         grants: context.grants,
-        pictureFromStream: options.platform === "linux",
+        pictureFromStream: pictureFromStream(options.platform),
         showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
         claims,
         close: () => release(state, context),
@@ -1037,7 +1050,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       cookies: context.cookies,
       clipboard: options.clipboard,
       grants: context.grants,
-      pictureFromStream: options.platform === "linux",
+      pictureFromStream: pictureFromStream(options.platform),
       showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
       claims,
       close: () => {
@@ -1085,14 +1098,19 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   /**
    * A browser's service or shared worker: its requests go to its browser's
-   * first page, to be judged as that page's are. A worker of no task
+   * first page, to be judged by the worker's own script's origin. A worker of no task
    * browser's runs with every request held.
    */
-  const worker = (state: Running, sessionId: string, context: Context | undefined): void => {
+  const worker = (
+    state: Running,
+    sessionId: string,
+    context: Context | undefined,
+    url: string | undefined,
+  ): void => {
     const page = context && !context.ended ? context.first : undefined;
     if (page) {
       state.sessions.set(sessionId, page);
-      page.adopt(sessionId);
+      page.adopt(sessionId, url);
       return;
     }
     void state.pipe
@@ -1463,7 +1481,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * start for it and closed after.
    */
   const clearOrigins = async (state: Running, origins: readonly string[]): Promise<void> => {
-    // Bounded: a page that closes while it clears never answers.
+    // Bounded: a page Chrome is slow to clear never holds up the hand back.
     const clear = async (sessionId: string): Promise<void> => {
       let timer: NodeJS.Timeout | undefined;
       const late = new Promise<never>((_resolve, reject) => {

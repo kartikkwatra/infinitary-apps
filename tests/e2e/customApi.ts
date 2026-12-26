@@ -39,12 +39,13 @@ export function customApiForm(page: Page) {
       .locator("[data-custom-listed-models]")
       .getByRole("button", { name: /^(Add \d+ shown|All shown are added)$/ }),
     row,
-    /** A model line's folded name and prices. */
+    /** A model line's folded name, provider name and prices. */
     price: (id: string) => {
       const part = row(id).locator("[data-custom-price]");
       return {
         open: part.locator("summary"),
         name: part.getByLabel("Display name", { exact: true }),
+        provider: part.getByLabel("Provider name", { exact: true }),
         free: part.getByLabel("Free", { exact: true }),
       };
     },

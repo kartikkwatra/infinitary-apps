@@ -76,6 +76,8 @@ public enum PhoneRecord {
         let startable = backlog || (task.status == "open" && !parent && (task.startPolicy == "on-request" || blocked))
         let next: Next? = mark == "waiting"
             ? (task.waitingCardId != nil || (task.requiredAction != nil && task.requiredAction?.state != "blocked") ? .showCard : nil)
+            // A plan card away for its critique comes forward early from its record, as the Mac's `recordBarOf` says.
+            : task.awayCardId != nil ? .showCard
             : mark == "starting" ? .starting
             : !work ? nil
             : startable ? (task.startNotice != nil ? .tryAgain : .start)
@@ -415,7 +417,7 @@ public enum PhoneRecord {
             // i18n-exempt: the change's kind, not shown; the closed line words it
             let noun = pullRequest ? "pull request" : "branch"
             return ClosedLine(lead: .merged(pullRequest: pullRequest, checksPassed: facts?.ci == "green"), at: at,
-                              change: label.map { PhoneTaskFacts.Change(noun: noun, label: $0, url: facts?.prUrl) })
+                              change: label.map { PhoneTaskFacts.Change(noun: noun, label: $0, url: facts?.prUrl, pullRequest: pullRequest) })
         }
         // Work another task carries on closed done: its words say where that work stands.
         if task.status == "done" && task.closedReason == "superseded", let note = task.closing?.note, !note.isEmpty {

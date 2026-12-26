@@ -1,38 +1,17 @@
 ---
-source:
-  start:
-    "d3d868fc33767f98"
-  "#a-subscription-needs-you-to-sign-in-again":
-    "f42f9260cfecf48f"
-  "#your-plans-allowance-ran-out":
-    "80737f491e714212"
-  "#your-first-mate-is-not-answering":
-    "5387c94a2c8542df"
-  "#a-crewmate-is-waiting":
-    "cc82fce1890bbc60"
-  "#the-checks-failed-on-a-pull-request":
-    "573940ba47c96c3d"
-  "#another-computer-is-out-of-reach":
-    "d9438a4e80f53599"
-  "#a-computer-is-listed-twice":
-    "289823aac24ea8ee"
-  "#the-window-stops-answering":
-    "a961dd55a956a04f"
-  "#infinitary-could-not-start":
-    "82b30c6b83923d17"
-  "#reset-from-a-terminal":
-    "196f96bf9df428dd"
-  "#macos-asks-about-other-apps-data":
-    "200e1559573a7d1b"
-  "#claude-code-is-missing":
-    "c6c5482eb9430d5e"
-  "#still-stuck":
-    "0226f3408ff7aff0"
 title: Solução de problemas
 description: Problemas comuns no Infinitary, as palavras que o app mostra para cada um e o que fazer.
 ---
 
 Cada problema abaixo começa com as palavras que o Infinitary mostra para você.
+
+## O Infinitary não responde {#infinitary-is-not-answering}
+
+Aguarde enquanto as etapas avançam. Após 30 segundos na mesma etapa ou 3 minutos no total, tente reiniciar. Se não funcionar, tente iniciar aqui.
+Se a janela indicar que a conexão local foi recusada após a inicialização, confira se o software de segurança permite conexões locais do Infinitary.
+
+Copiar detalhes inclui até 50 linhas de run.log. Relatar este problema abre um rascunho para revisar e enviar com uma conta do GitHub.
+Confira se há dados privados no registro copiado antes de compartilhar. O rascunho público no GitHub não inclui o registro.
 
 ## Uma assinatura precisa que você faça login de novo {#a-subscription-needs-you-to-sign-in-again}
 
@@ -50,6 +29,8 @@ Uma tarefa que roda em outro computador usa o login próprio daquele computador,
 Seu imediato mostra um cartão chamado “Seu imediato usou toda a franquia”.
 Uma resposta a um tripulante nessa assinatura diz “Salva, ainda não enviada”, com o momento em que a franquia renova.
 O trabalho continua sozinho assim que ela renova.
+Quando a renovação está longe, seu imediato pode continuar antes o trabalho já começado, com outra conta ou outro modelo do mesmo nível.
+Diga a ele para esperar, ou para perguntar a você antes, se preferir.
 
 Para continuar antes:
 

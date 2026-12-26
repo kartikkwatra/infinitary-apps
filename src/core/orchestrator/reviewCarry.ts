@@ -1,6 +1,6 @@
 import type { BatchRecord } from "@shared/batches";
 import type { ChangePresentation } from "@shared/changePresentation";
-import * as m from "@shared/i18n/messages.generated";
+import { said } from "@shared/i18n/said";
 import {
   acceptedValidation,
   latestValidationRun,
@@ -239,10 +239,11 @@ export async function carryPassedReview(options: {
   const delivery = options.tasks.get(options.taskId)?.delivery ?? options.record.delivery;
   if (!delivery) return false;
   if (delivery.reviewVerdict !== "pass" || !delivery.reviewSha) return false;
+  const passed = delivery.reviewSha.slice(0, 7);
   const sameChange = () =>
     options.tasks.note(
       options.taskId,
-      `review at ${delivery.reviewSha?.slice(0, 7)} covers ${options.head.slice(0, 7)}: the same change`,
+      said("recordNoteReviewSameChange", { reviewed: passed, head: options.head.slice(0, 7) }),
       { news: false, feed: false },
     );
   if (reviewCoversHead(delivery, options.head)) {
@@ -340,7 +341,7 @@ async function storeFilesTrees(options: {
   if (reviewSameFilesAt(updated, options.head) && !reviewSameFilesAt(delivery, options.head))
     options.tasks.note(
       options.taskId,
-      m.taskNoteSameFiles({
+      said("taskNoteSameFiles", {
         head: options.head.slice(0, 7),
         reviewed: (updated?.reviewSha ?? "").slice(0, 7),
       }),

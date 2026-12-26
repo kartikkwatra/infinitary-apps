@@ -171,18 +171,18 @@ describe("PlacedTasks staged skills", () => {
     return { sessions, skill };
   }
 
-  it("sends the record home without the skills its sessions staged when the home asks so", () => {
+  it("sends the record home without the skills its sessions staged when the home asks so", async () => {
     const tasks = new PlacedTasks(scratchDir("placed-staged-copy-"));
     staged(tasks, "a1b2c3d4");
-    const names = (withoutStaged: boolean) =>
-      tasks.copy("a1b2c3d4", [], { withoutStaged }).files.map((file) => file.name);
-    expect(names(true)).toEqual(["session-1.jsonl"]);
-    // An older home asks as before and is answered as before, linked skills followed.
-    expect(names(false)).toEqual([
+    const names = async (withoutStaged: boolean) =>
+      (await tasks.copy("a1b2c3d4", [], { withoutStaged })).files.map((file) => file.name);
+    expect(await names(true)).toEqual(["session-1.jsonl"]);
+    // An older home asks as before and gets the staged folders' own files;
+    // a linked skill leads outside the record, so it is never sent.
+    expect(await names(false)).toEqual([
       "runbook-skills/SKILL.md",
       "session-1.jsonl",
       "staged/session-1/manifest.json",
-      "staged/session-1/project-skills/design/SKILL.md",
     ]);
   });
 

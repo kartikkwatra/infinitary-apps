@@ -27,25 +27,23 @@ type Outcome = { ok: true; value: unknown } | { ok: false; error: string };
  * bytes of the whole answer, which the home's reload weights read whatever
  * crosses. It is the bare `held` frame only when the request named `held`, the
  * answer has a value, and that value's digest is `held`; otherwise it is the
- * whole answer.
+ * whole answer. `write` gives the text `JSON.stringify` gives that value, for
+ * an answer that keeps parts of its text between reads (`boardText`).
  */
 export function resultText(
   id: string | number,
   outcome: Outcome,
   held: string | undefined,
+  write: (value: unknown) => string | undefined = JSON.stringify,
 ): { text: string; wholeBytes: number } {
-  if (held === undefined || !outcome.ok) {
-    const text = JSON.stringify({ t: "result", id, ...outcome });
-    return { text, wholeBytes: Buffer.byteLength(text) };
-  }
-  const valueText = JSON.stringify(outcome.value) as string | undefined;
+  const valueText = outcome.ok ? write(outcome.value) : undefined;
   // The whole frame is built around the value's text, so a changed answer is written once.
   const wholeText =
     valueText === undefined
-      ? JSON.stringify({ t: "result", id, ok: true })
+      ? JSON.stringify({ t: "result", id, ...outcome })
       : `{"t":"result","id":${JSON.stringify(id)},"ok":true,"value":${valueText}}`;
   const wholeBytes = Buffer.byteLength(wholeText);
-  if (valueText === undefined || answerDigest(valueText) !== held)
+  if (held === undefined || valueText === undefined || answerDigest(valueText) !== held)
     return { text: wholeText, wholeBytes };
   return { text: JSON.stringify({ t: "result", id, ok: true, held: true }), wholeBytes };
 }
@@ -58,6 +56,14 @@ export const HELD_MIN_BYTES = 256;
 
 /** What a link keeps at most: 128 answers and 8 MiB of their text, the newest used kept. */
 export const HELD_LIMITS = { count: 128, bytes: 8 * 1024 * 1024 } as const;
+
+/**
+ * Reads whose answers are never kept: the board carries the moment it was
+ * read (`at`), so its next answer never has the digest of the last. Keeping it
+ * had the view write and digest a long record's whole board at each read, and
+ * the home digest it again, on the one main thread they share (INF-17207).
+ */
+const NEVER_HELD: ReadonlySet<string> = new Set(["inf:tasks:board"]);
 
 type Kept = { digest: string; text: string; bytes: number };
 
@@ -89,6 +95,7 @@ export class HeldAnswers {
   }
 
   read(channel: string, args: unknown): HeldRead {
+    if (NEVER_HELD.has(channel)) return { digest: undefined, answered: (frame) => frame.value };
     const key = `${channel}\n${JSON.stringify(args) ?? ""}`;
     const held = this.kept.get(key);
     if (held) {

@@ -74,6 +74,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
     LaunchedEffect(Unit) { while (true) { delay(60_000); now = System.currentTimeMillis().toDouble() } }
 
     val state = rememberLazyListState()
+    PhoneMotion.Scroll(state)
     val atBottom by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index == state.layoutInfo.totalItemsCount - 1 } }
     var pinned by remember { mutableStateOf(true) }
     // Only the end of a scroll moves the pin: read at first composition, before the list is laid out at its newest line,
@@ -119,9 +120,9 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
                                 .semantics { stateDescription = PhoneMessages.`phoneActivityOpenTaskHint`() }.testTag("activity-key") else Modifier,
                         )
                     }
-                    Text(line.text, style = PhoneFonts.callout, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    Text(line.text, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).testTag("activity-text"))
-                    Text(PhoneFormats.relativeAge(line.at, now), style = PhoneFonts.micro, color = palette.muted,
+                    Text(PhoneFormats.relativeAge(line.at, now), style = PhoneFonts.micro, color = palette.small,
                         modifier = Modifier.semantics { contentDescription = PhoneFormats.dateTime(line.at) })
                 }
             }
@@ -137,12 +138,12 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
                 verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                    line.taskKey?.let { Text(it, style = PhoneFonts.micro, color = palette.muted) }
+                    line.taskKey?.let { Text(it, style = PhoneFonts.micro, color = palette.small) }
                     Box(Modifier.size(6.dp).background(tone(line.kind), CircleShape))
-                    Text(PhoneFormats.dateTime(line.at), style = PhoneFonts.micro, color = palette.muted)
+                    Text(PhoneFormats.dateTime(line.at), style = PhoneFonts.micro, color = palette.small)
                 }
                 SelectionContainer {
-                    Text(line.text, style = PhoneFonts.body, color = palette.text, modifier = Modifier.testTag("activity-summary-text"))
+                    Text(line.text, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.testTag("activity-summary-text"))
                 }
                 if (task != null) {
                     Fact(PhoneMessages.`phoneActivityTask`(), task.title)
@@ -157,9 +158,9 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
 private fun Fact(label: String, value: String) {
     val palette = LocalPalette.current
     Row {
-        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.width(64.dp))
+        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.width(64.dp))
         Spacer(Modifier.width(PhoneTheme.space3))
-        Text(value, style = PhoneFonts.callout, color = palette.secondary)
+        Text(value, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary)
     }
 }
 

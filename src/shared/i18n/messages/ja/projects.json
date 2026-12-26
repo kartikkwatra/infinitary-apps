@@ -5,6 +5,10 @@
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"
   },
+  "projectsFolderHoldsSignIns": "{path} にはアプリ自身のサインインやキーが含まれており、それらはコピーされません。含まないフォルダを指定してください。",
+  "projectsFolderIsFile": "{path} はフォルダではなくファイルです。プロジェクトのフォルダを指定してください。",
+  "projectsFolderNotBundled": "{path} をバンドルできませんでした: {reason}。",
+  "projectsForgeAccountUpdate": "コードのホストで複数あるアカウントの 1 つを使うプロジェクトで作業する前に、{name} を更新する必要があります。",
   "projectsHost": "プロジェクトのホスト",
   "projectsMoveAfterNew": "単独のプロジェクト（{key}）",
   "projectsMoveAfterRevive": "再び単独のプロジェクト（{key}）",
@@ -82,6 +86,9 @@
   "projectsSetupDeliveryDirectPr": "プルリクエスト",
   "projectsSetupDeliveryLocalOnly": "ローカルマージ",
   "projectsSetupDeliveryQueuePr": "一括プルリクエスト",
+  "projectsSetupFolderElsewhere": "追加すると、{computer} のフォルダをプロジェクトのフォルダにコピーします。すべてのブランチとタグ、そして最後のコミットから変わったファイルが含まれます。.env のように git が無視するファイルはそちらに残ります。{computer} のフォルダはそのまま残り、乗組員の作業は一切入りません。",
+  "projectsSetupFolderElsewherePlain": "追加すると、{computer} のフォルダをプロジェクトのフォルダにコピーし、そのファイルがコピーの最初のコミットになります。そちらに残るのは、そのフォルダの .gitignore が指定するファイルだけです。{computer} のフォルダはそのまま残り、クルーの作業は届きません。",
+  "projectsSetupFolderOrigin": "origin の {address} は {computer} 上のフォルダなので、コピーはそれをリモート {remote} として残し、ローカルマージで始めます。",
   "projectsSetupLeftFolder": "フォルダがまだプロジェクトのフォルダに残っているので、追加するともう一度クローンせずにそのフォルダをリンクします。",
   "projectsSetupPanels": {
     "plural": "count",

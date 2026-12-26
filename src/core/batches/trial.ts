@@ -18,6 +18,7 @@ import {
   hasJoinedFixRefusal,
   hasMemberRefusal,
   promoted,
+  restoresHeldVersion,
   setFixRefusal,
   setMemberRefusal,
   setTrial,
@@ -263,7 +264,10 @@ export async function startTrial(owner: TrialOwner, repoId: string, fix: Confirm
  * - The fix's task closed: the batch stays held, as without a run.
  *
  * A run dropped while the branch is still at its commit puts the held version back on it,
- * so the batch goes on held where it was.
+ * so the batch goes on held where it was, unless a combine follows (`restoresHeldVersion`):
+ * a member left or was reworded, or a send-back made the batch wait for its fix. That
+ * combine pushes over the run's commit, and the held version pushed before it would only
+ * run checks it already failed.
  */
 export async function followTrial(
   owner: TrialOwner,
@@ -278,7 +282,7 @@ export async function followTrial(
   const repair = declarationOf(record, { taskId: trial.task, head: trial.version }) ?? trial.task;
   const drop = async (pushed?: string) => {
     const at = pushed ?? (await owner.pushedHead(forge, open.branch));
-    if (at === trial.head && owner.stillAt(repo))
+    if (at === trial.head && restoresHeldVersion(record) && owner.stillAt(repo))
       await (options.push ?? pushBatch)({
         repoDir: repo.path,
         branch: open.branch,

@@ -72,6 +72,9 @@ public enum PhoneWords {
             case .part(let part) where part.m == PhoneContract.saidList:
                 guard let words = list(part, locale: locale) else { return nil }
                 filled.append(words)
+            case .part(let part) where part.m == PhoneContract.saidTally:
+                guard let words = tally(part, locale: locale) else { return nil }
+                filled.append(words)
             case .part(let part):
                 guard let words = word(part, locale: locale) else { return nil }
                 filled.append(words)
@@ -91,6 +94,26 @@ public enum PhoneWords {
             items.append(item)
         }
         return items.isEmpty ? nil : PhoneFormats.list(items, locale: locale)
+    }
+
+    /// A tally fill in the phone's language, as the Mac's `saidTally` shapes it and `wordSaid` words it: the tallied
+    /// messages under "0", "1" and on, each one's own fills under its number and a dot, joined by a middle dot, or nil
+    /// when the tally is empty or any message is not one this catalog words.
+    private static func tally(_ part: PhoneSaid, locale: Locale) -> String? {
+        let given = part.a ?? [:]
+        var items: [String] = []
+        var at = 0
+        while let fill = given[String(at)] {
+            guard case .words(let name) = fill else { return nil }
+            let lead = "\(at)."
+            let own = Dictionary(uniqueKeysWithValues: given.compactMap { key, value in
+                key.hasPrefix(lead) ? (String(key.dropFirst(lead.count)), value) : nil
+            })
+            guard let item = word(PhoneSaid(m: name, a: own.isEmpty ? nil : own), locale: locale) else { return nil }
+            items.append(item)
+            at += 1
+        }
+        return items.isEmpty ? nil : items.joined(separator: " · ")
     }
 }
 

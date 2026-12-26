@@ -12,7 +12,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { englishOf, said } from "@shared/i18n/said";
 import type { ProjectFileChange, ProjectSettingChange } from "@shared/projectFiles";
 import { cutText } from "@shared/textCut";
-import type { SinceRead } from "@shared/work";
+import { COMMITS_UNDER_READ, type SinceRead } from "@shared/work";
 import { retireCopy } from "../computers/copies";
 import { homeCopies } from "../computers/homeCopies";
 import { hostEnv } from "../hostEnv";
@@ -34,7 +34,6 @@ import {
   git,
   gitFailure,
   inheritWorktreeRemotes,
-  isGitRepo,
   nearestAncestor,
   REMOTE_TIMEOUT_MS,
   readFilesTree,
@@ -43,17 +42,20 @@ import {
 } from "./git";
 import { countChangeLines, type LineTotals } from "./lineCount";
 import {
+  checkLocalMergeTree,
   headLandedIn,
   type LocalLanding,
   landBesideFolder,
   landingBranch,
+  mergeInFolder,
   requireFolderTakesMerge,
 } from "./localLand";
 import { type FolderStartReading, ManagedCheckout } from "./managedCheckout";
-import { clearOtherFormat, type ObjectFormat } from "./objectFormat";
+import { clearOtherFormat, initRepository, type ObjectFormat } from "./objectFormat";
 import { PNPM_NOT_FOUND, type PnpmCommand, pnpmCommand } from "./pnpmCommand";
 import { ProjectFilesHeads } from "./projectFilesHeads";
 import { readBranchHead, readSince } from "./reviewRevision";
+import { type ApprovedVersion, stackedBase } from "./stackedBase";
 import {
   branchForWorktree,
   leftoverBranchReading,
@@ -65,6 +67,7 @@ import {
   taskBranches,
   taskOfBranch,
 } from "./taskBranches";
+import { trackedIntegrationRefs } from "./trackedIntegrationRefs";
 import {
   assertCheckoutRoot,
   countCommits,
@@ -73,6 +76,14 @@ import {
   workTips,
   worktreeTree,
 } from "./unmergedWork";
+import {
+  type KeptWork,
+  keptRefFor,
+  keptRefsFor,
+  OLDER_SEEDED_REF,
+  SEEDED_REF,
+} from "./workspaceRefs";
+import { isMatchingWorktree, worktreePlace } from "./worktreePlace";
 import {
   copyToTakeBack,
   dropHandoverMark,
@@ -192,96 +203,21 @@ const FETCH_ATTEMPTS = 3;
 const INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 
 export { TASK_BRANCH_PREFIX } from "./taskBranches";
-
-/**
- * Where a computer that runs work keeps the home's default workspace in its
- * own (docs/helper.md, "Its working copies"): the commit a task with no
- * project there starts from.
- */
-export const SEEDED_REF = "refs/infinitary/home-main";
-/** Where Firstmate 3000 kept it, read beside `SEEDED_REF` (the Infinitary rename). */
-export const OLDER_SEEDED_REF = "refs/fm3000/home-main";
-
-/**
- * Where a closed task's unlanded work is kept once its worktree and branch
- * are gone: a ref outside `refs/heads`, `refs/tags` and `refs/remotes`, so
- * no branch listing, no branch picker and no push of branches or tags ever
- * shows it. `git log refs/infinitary/kept/<id>` reads it back; nothing
- * expires it yet.
- */
-export const KEPT_REF_PREFIX = "refs/infinitary/kept/";
-/**
- * Where Firstmate 3000 kept that work before the Infinitary rename: still
- * read, so work kept before an update is found after it, here and on a
- * computer that runs work.
- */
-export const OLDER_KEPT_REF_PREFIX = "refs/fm3000/kept/";
-
-export function keptRefFor(taskId: string): string {
-  return `${KEPT_REF_PREFIX}${taskId}`;
-}
-
-/**
- * Where the home keeps the other branch a placed task's crewmate checked
- * out on the computer that runs it, to deliver it (INF-2490): one ref of
- * the task's own, so a branch of the same name here is never moved.
- */
-export function checkedOutRefFor(taskId: string): string {
-  return `refs/infinitary/checked-out/${taskId}`;
-}
-
-/** Where the copies a task left on computers it moved off are kept, each on its own ref (`awayCopyRefFor`). */
-export const AWAY_COPY_REF_PREFIX = "refs/infinitary/away-copy/";
-
-/**
- * Where the home keeps what a task's copy left on a computer it moved off
- * while that computer was out of reach held that never merged, once that
- * computer is back (docs/helper.md, "Moving a task off a computer that is
- * out of reach"): one ref per move, so the task's own kept ref is never
- * written over.
- */
-export function awayCopyRefFor(taskId: string, movedAt: number): string {
-  return `${AWAY_COPY_REF_PREFIX}${taskId}/${movedAt}`;
-}
-
-/** Every name a task's kept work may be under, Infinitary's first. */
-export function keptRefsFor(taskId: string): string[] {
-  return [keptRefFor(taskId), `${OLDER_KEPT_REF_PREFIX}${taskId}`];
-}
-
-/**
- * The private ref a destination computer fetches a task's starting work
- * into (docs/helper.md, "Starting from a source task"): Infinitary's name
- * for a computer that takes it (`speaksInfinitaryNames`), Firstmate 3000's
- * for an older one, which takes no other.
- */
-export function sourceRefFor(taskId: string, sourceId: string, infinitary: boolean): string {
-  return `refs/${infinitary ? "infinitary" : "fm3000"}/sources/${taskId}-${sourceId}`;
-}
-
-/** The refs a destination computer may keep a task's starting work under, in either name. */
-export function sourceRefPatterns(taskId: string): string[] {
-  return [`refs/infinitary/sources/${taskId}-*`, `refs/fm3000/sources/${taskId}-*`];
-}
-
-/** The one commit a retired worktree's unlanded work was saved as. */
-export type KeptWork = {
-  ref: string;
-  sha: string;
-  dirty: boolean;
-  unlandedCommits: number;
-};
-
-/** What a save held, in the timeline's words: "its 2 commits not in yet and uncommitted edits". */
-export function keptWorkWords(kept: KeptWork): string {
-  const commits =
-    kept.unlandedCommits > 0
-      ? `${kept.unlandedCommits} ${kept.unlandedCommits === 1 ? "commit" : "commits"} not in yet`
-      : "";
-  const edits = kept.dirty ? "uncommitted edits" : "";
-  const held = [commits, edits].filter(Boolean).join(" and ");
-  return held ? `its ${held}` : "its work";
-}
+export {
+  AWAY_COPY_REF_PREFIX,
+  awayCopyRefFor,
+  checkedOutRefFor,
+  KEPT_REF_PREFIX,
+  type KeptWork,
+  keptRefFor,
+  keptRefsFor,
+  keptWorkSaid,
+  OLDER_KEPT_REF_PREFIX,
+  OLDER_SEEDED_REF,
+  SEEDED_REF,
+  sourceRefFor,
+  sourceRefPatterns,
+} from "./workspaceRefs";
 
 /**
  * A retired worktree: removed, with the work it held saved first when any
@@ -322,6 +258,9 @@ export class WorkspaceService {
   private readonly projectHeads = new ProjectFilesHeads((repoDir, fetch) =>
     this.dispatchBase(repoDir, "origin", { fetch, hostDefault: true }),
   );
+
+  /** Each project's tracked file names at the commit last read (`projectFileNames`). */
+  private readonly fileNames = new Map<string, { sha: string; names: Promise<string[]> }>();
 
   constructor(
     private readonly paths: WorkspacePaths,
@@ -533,30 +472,68 @@ export class WorkspaceService {
   }
 
   /**
-   * The offered change's net text edits. A batch it was rebuilt on is not
-   * part of the change, so prefer that verified ancestor to the fork point.
+   * The commits under a head that the default branch does not hold, each
+   * before the ones it builds on, so the first approved version among them
+   * is the nearest. The nearest `COMMITS_UNDER_READ` only; none when they
+   * cannot be read.
+   */
+  async commitsUnder(
+    repoDir: string,
+    headSha: string,
+    /** As `reviewChangedFiles`'s. */
+    defaultBranch?: string,
+  ): Promise<string[]> {
+    try {
+      const base = await reviewDiffBase(
+        repoDir,
+        defaultBranch,
+        this.options.workingBranch?.(repoDir),
+      );
+      const listed = await git(repoDir, [
+        "rev-list",
+        "--topo-order",
+        `--max-count=${COMMITS_UNDER_READ}`,
+        `${headSha}^@`,
+        `^${base}`,
+      ]);
+      return listed.split("\n").filter(Boolean);
+    } catch {
+      return [];
+    }
+  }
+
+  /**
+   * The offered change's net text edits, from the default branch as it took
+   * it. The batch it was rebuilt on and the approved versions under it are
+   * not part of the change (`stackedBase`).
    */
   async changeLines(
     repoDir: string,
     headSha: string,
-    /** As `reviewChangedFiles`'s: a part's own lines are counted from the approved version it started on. */
-    builtOn?: string,
+    /**
+     * The approved versions the change may be built on, by their own ids or
+     * replayed by a rebase: those under it are left out of the count
+     * (`stackedBase`), and any other changes nothing.
+     */
+    builtOn: string | readonly ApprovedVersion[] = [],
     /** As `reviewChangedFiles`'s. */
     defaultBranch?: string,
     batchBases: readonly string[] = [],
   ): Promise<ChangeLineCount | null> {
     if (!(await resolveCommit(repoDir, headSha))) return null;
     try {
-      const fork = await git(repoDir, [
-        "merge-base",
-        await reviewDiffBase(repoDir, defaultBranch, this.options.workingBranch?.(repoDir)),
-        headSha,
-      ]);
-      const startingPoint =
-        (await this.builtOnAt(repoDir, builtOn, headSha, defaultBranch)) ?? fork;
-      const batch = await nearestAncestor(repoDir, headSha, batchBases);
-      const base =
-        batch && !(await isAncestor(repoDir, batch, startingPoint)) ? batch : startingPoint;
+      const main = await reviewDiffBase(
+        repoDir,
+        defaultBranch,
+        this.options.workingBranch?.(repoDir),
+      );
+      const base = await stackedBase(repoDir, {
+        head: headSha,
+        main,
+        fork: await git(repoDir, ["merge-base", main, headSha]),
+        batch: await nearestAncestor(repoDir, headSha, batchBases),
+        versions: typeof builtOn === "string" ? [{ head: builtOn }] : builtOn,
+      });
       const lines = await countChangeLines(repoDir, base, headSha);
       return { base, ...lines, ...(await projectFolderChanges(repoDir, base, headSha)) };
     } catch {
@@ -721,11 +698,7 @@ export class WorkspaceService {
       }
     }
     await mkdir(dir, { recursive: true });
-    await git(dir, [
-      "init",
-      "--initial-branch=main",
-      ...(format ? [`--object-format=${format}`] : []),
-    ]);
+    await initRepository(dir, format, "workspace");
     await git(dir, ["config", "user.name", APP_GIT_NAME]);
     await git(dir, ["config", "user.email", APP_GIT_EMAIL]);
     await writeFile(
@@ -807,9 +780,13 @@ export class WorkspaceService {
     if (place.refused === "other")
       throw new Error(`Worktree path ${cwd} exists but is not on ${branch}; refuse to reuse it.`);
     if (place.place === "reuse") {
-      // Only an idle copy still at its assigned base may move. --keep
-      // also refuses an edit that raced the clean check in `worktreePlace`.
-      if (place.reset) await git(cwd, ["reset", "--keep", place.reset]);
+      // Only an idle copy still at its assigned base may move. A checkout reads
+      // a file whose details git saved are stale, as a resting pass leaves every
+      // file it shares again (`shareFiles`), where `reset --keep` refuses it
+      // unread (INF-17839). It also refuses an edit that raced the clean check
+      // in `worktreePlace`, and takes the branch along from a detached HEAD.
+      if (place.moveTo) await git(cwd, ["checkout", "--quiet", "-B", branch, place.moveTo]);
+      else if (place.attach) await git(cwd, ["checkout", "--quiet", branch]);
       if (remote) await inheritWorktreeRemotes(repo, cwd, remote);
       // A quit between a warm copy's switch and the drop below leaves the pool's ref there.
       if (own) await dropHandoverMark(cwd);
@@ -981,6 +958,31 @@ export class WorkspaceService {
    */
   projectFilesHead(repoDir: string, fetch: boolean): Promise<string> {
     return this.projectHeads.head(repoDir, fetch);
+  }
+
+  /**
+   * The names of the files a project tracks where its work starts, from its
+   * own copy with nothing fetched, none for a repository with no commit yet.
+   * The same array answers until that commit moves.
+   */
+  async projectFileNames(repoDir: string): Promise<readonly string[]> {
+    let sha: string;
+    try {
+      sha = this.options.workingBranch?.(repoDir)?.trim()
+        ? (await this.dispatchBase(repoDir, "origin", { fetch: false })).sha
+        : await this.projectFilesHead(repoDir, false);
+    } catch (caught) {
+      if ((await git(repoDir, ["rev-list", "--all", "--max-count=1"])) === "") return [];
+      throw caught;
+    }
+    const kept = this.fileNames.get(repoDir);
+    if (kept?.sha === sha) return kept.names;
+    const names = git(repoDir, ["ls-tree", "-r", "-z", "--name-only", sha], { trim: false }).then(
+      (listing) => listing.split("\0").filter(Boolean),
+    );
+    this.fileNames.set(repoDir, { sha, names });
+    names.catch(() => this.fileNames.delete(repoDir));
+    return names;
   }
 
   /**
@@ -1228,6 +1230,7 @@ export class WorkspaceService {
       ? [authored.subject, authored.body].filter(Boolean).join("\n\n")
       : "integrate task work";
     if (into === current) {
+      if (base !== target) await checkLocalMergeTree(repoDir, into, target, head);
       await requireFolderTakesMerge(repoDir, base, head);
       check();
       // Read just before the merge, so the commits it names as landed are
@@ -1240,15 +1243,7 @@ export class WorkspaceService {
         // Fall through to a real merge commit.
       }
       check();
-      try {
-        await git(repoDir, ["merge", "--no-ff", "-m", message, head]);
-      } catch (caught) {
-        await git(repoDir, ["merge", "--abort"]).catch(() => {});
-        const said = caught instanceof Error ? caught.message : String(caught);
-        throw new Error(
-          `Merging ${branch} into ${into} hit a conflict; resolve it manually. ${firstGitError(said)}`,
-        );
-      }
+      await mergeInFolder({ repoDir, branch, into, target: from, head, message });
       return {
         mode: "merge",
         into,
@@ -1305,9 +1300,9 @@ export class WorkspaceService {
   /**
    * What removing the worktree would lose, by the one reading every
    * computer uses (`unmergedWork`): edits the kept commit does not hold,
-   * and commits of its checkout and its branch that neither landed (its
-   * repository's checked-out HEAD or a tracked integration ref,
-   * `trackedIntegrationRefs`) nor are in `kept`. Without `strict`, a
+   * and commits of its branch, and those its checkout made, that neither
+   * landed (its repository's checked-out HEAD or a tracked integration
+   * ref, `trackedIntegrationRefs`) nor are in `kept`. Without `strict`, a
    * missing worktree or branch counts as nothing to lose, so a discard can
    * still clean up the bookkeeping.
    */
@@ -1594,6 +1589,11 @@ export class WorkspaceService {
     if (this.seeds) void this.seeds.sweep().catch(() => {});
   }
 
+  /** The clean checkout kept for a working copy's repository, if there is one (`WorktreeSeeds.seedFor`). */
+  async cleanCheckout(work: string): Promise<string | null> {
+    return (await this.seeds?.seedFor(work)) ?? null;
+  }
+
   /** Resolves once every pool return started so far has finished: a reset waits on it before undoing a project's links, and tests do. */
   async poolSettled(): Promise<void> {
     await this.pool?.settled();
@@ -1682,57 +1682,11 @@ async function deleteTree(dir: string): Promise<void> {
   }
 }
 
-/**
- * What the folder `cwd` means for a task's working copy made there on
- * `branch` (`createTaskWorktree`), read without changing it: `free` with
- * nothing there; `clear` with a folder that is no git repository, which
- * goes; `reuse` with a working copy already on `branch`, moved to `at`'s
- * commit by `reset` when it is still idle at `previousHead`; `take` with a
- * copy a quit left at the task's `own` path before its branch switch, which
- * switches losing nothing (`copyToTakeBack`); else `refused`: the copy has
- * `edits` or other `commits`, or the folder holds `other` work.
- */
-async function worktreePlace(
-  repo: string,
-  cwd: string,
-  branch: string,
-  at: { headSha: string; previousHead?: string } | undefined,
-  own: boolean,
-): Promise<
-  | { place: "free" | "clear"; refused?: undefined }
-  | { place: "reuse"; reset?: string; refused?: undefined }
-  | { place: "take"; source: "pool" | "new"; refused?: undefined }
-  | { refused: "edits" | "commits" | "other"; place?: undefined }
-> {
-  if (await isMatchingWorktree(cwd, branch)) {
-    if (!at) return { place: "reuse" };
-    const head = await readBranchHead(repo, branch);
-    if (await git(cwd, ["status", "--porcelain"])) return { refused: "edits" };
-    if (head === at.headSha) return { place: "reuse" };
-    if (!at.previousHead || head !== at.previousHead) return { refused: "commits" };
-    return { place: "reuse", reset: at.headSha };
-  }
-  if (!existsSync(cwd)) return { place: "free" };
-  const source = own ? await copyToTakeBack(cwd, repo) : null;
-  if (source) return { place: "take", source };
-  if (at || (await isGitRepo(cwd))) return { refused: "other" };
-  return { place: "clear" };
-}
-
 /** What `rehearseMovingWorktree` reads: a refusal, a branch tip to read where `head` is, or nothing that refuses. */
 export type WorktreeRehearsal =
   | { refused: { kind: "path" | "branch"; text: string }; unread?: undefined }
   | { unread: { branch: string; tip: string }; refused?: undefined }
   | { refused?: undefined; unread?: undefined };
-
-async function isMatchingWorktree(cwd: string, branch: string): Promise<boolean> {
-  if (!existsSync(cwd)) return false;
-  try {
-    return (await git(cwd, ["rev-parse", "--abbrev-ref", "HEAD"])) === branch;
-  } catch {
-    return false;
-  }
-}
 
 async function branchExists(repo: string, branch: string): Promise<boolean> {
   try {
@@ -1741,81 +1695,6 @@ async function branchExists(repo: string, branch: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Destinations that can prove task commits were integrated: the local
- * default branch a local merge lands in, and, without a local pull, the
- * checked-out branch's upstream and each remote's declared default branch,
- * and with a working branch set, that branch locally and on each remote.
- * The task branch's own tracking ref is never a destination.
- * Every optional ref is discovered and verified independently so one stale
- * remote does not hide work or invalidate the final reachability count.
- */
-async function trackedIntegrationRefs(
-  workspace: TaskWorkspace,
-  workingBranch?: string | null,
-): Promise<string[]> {
-  const { repoDir, branch } = workspace;
-  const taskRemoteRefs = new Set<string>();
-  const candidates = new Set<string>();
-  // What the home sent this computer's default workspace is where its tasks
-  // started, so it is merged work, not the task's.
-  candidates.add(SEEDED_REF);
-  candidates.add(OLDER_SEEDED_REF);
-  // The local default branch is where a local merge lands (`landTaskWork`),
-  // whichever branch the folder has checked out.
-  candidates.add(`refs/heads/${await defaultBranchName(repoDir)}`);
-  const into = workingBranch?.trim();
-  if (into) candidates.add(`refs/heads/${into}`);
-
-  try {
-    const remotes = (await git(repoDir, ["remote"]))
-      .split("\n")
-      .map((remote) => remote.trim())
-      .filter(Boolean);
-    for (const remote of remotes) {
-      taskRemoteRefs.add(`refs/remotes/${remote}/${branch}`);
-      if (into) candidates.add(`refs/remotes/${remote}/${into}`);
-    }
-  } catch {
-    // No configured remotes.
-  }
-
-  try {
-    const head = await git(repoDir, ["symbolic-ref", "--quiet", "HEAD"]);
-    const upstream = await git(repoDir, ["for-each-ref", "--format=%(upstream)", head]);
-    if (upstream) candidates.add(upstream);
-  } catch {
-    // Detached HEAD or no upstream.
-  }
-
-  try {
-    const refs = await git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/remotes"]);
-    for (const ref of refs.split("\n")) {
-      if (ref.endsWith("/HEAD")) candidates.add(ref);
-    }
-  } catch {
-    // No remote-tracking refs.
-  }
-
-  const integrationRefs: string[] = [];
-  for (const candidate of candidates) {
-    let destination = candidate;
-    try {
-      destination = await git(repoDir, ["symbolic-ref", "--quiet", candidate]);
-    } catch {
-      // A direct remote-tracking ref is expected to be non-symbolic.
-    }
-    if (taskRemoteRefs.has(candidate) || taskRemoteRefs.has(destination)) continue;
-    try {
-      await git(repoDir, ["rev-parse", "--verify", "--quiet", `${candidate}^{commit}`]);
-      integrationRefs.push(candidate);
-    } catch {
-      // A stale optional ref must not poison the valid destinations.
-    }
-  }
-  return integrationRefs;
 }
 
 /** The last meaningful line of a failed install, for a timeline-sized reason. */
@@ -1828,13 +1707,4 @@ function installError(caught: unknown): string {
     .filter(Boolean);
   const reason = lines.find((line) => /ERR_|error/i.test(line)) ?? lines.at(-1) ?? "unknown error";
   return reason.length > 200 ? `${cutText(reason, 200)}...` : reason;
-}
-
-/** The first stderr-ish line of a git failure, for a card-sized reason. */
-function firstGitError(message: string): string {
-  const line = message
-    .split("\n")
-    .map((entry) => entry.trim())
-    .find((entry) => entry.startsWith("CONFLICT") || entry.startsWith("error:"));
-  return line ?? "";
 }

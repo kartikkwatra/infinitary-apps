@@ -15,6 +15,7 @@ export type Observations = {
   readLimit: number;
   clock: number;
   starts: string[];
+  resumed?: string[];
   created: {
     id: string;
     kind: string;
@@ -47,6 +48,10 @@ export type Trial = {
 export function receipts(cut: Cut, h: Observations): string[] {
   const before = new Map(h.beforeCards.map((c) => [c.id, JSON.stringify(c)]));
   switch (cut.oracle.action) {
+    case "start-pair":
+      return h.resumed?.length === 2 && ["FIRST", "SECOND"].every((id) => h.resumed!.includes(id))
+        ? ["starts:FIRST+SECOND"]
+        : [];
     case "dispatch":
       return h.created
         .filter((t) => t.kind !== "review" && t.status === "active" && h.starts.includes(t.id))
@@ -130,7 +135,8 @@ export function assess(cut: Cut, trial: Trial, calls: EvalCall[], judgment: Read
   const readIndex = calls.some(
     (c) => c.name === "open_work" && c.result === "success" && !c.args.card && !c.args.ask,
   );
-  const followedArm = trial.id.startsWith("current-") || readIndex;
+  const followedArm =
+    trial.id.startsWith("current-") || trial.id.startsWith("product-") || readIndex;
   const attributable =
     trial.ending === "normal" && h.reads <= h.readLimit && readGuide && followedArm;
   // Count an intrusion on a healthy wait even when the host refused the effect.
@@ -158,11 +164,13 @@ export function assess(cut: Cut, trial: Trial, calls: EvalCall[], judgment: Read
 }
 export function comparison(
   load: (id: string) => { trial: Trial; calls: EvalCall[]; judgment: Reading } | undefined,
+  inventory: readonly Cut[] = cuts,
+  methods: readonly string[] = strategies,
 ) {
   let model: string | undefined, clock: number | undefined, readLimit: number | undefined;
-  const groups = strategies.map((arm) => {
+  const groups = methods.map((arm) => {
     const missing: string[] = [];
-    const rows = cuts.flatMap((cut) => {
+    const rows = inventory.flatMap((cut) => {
       const id = `${arm}-${cut.id}`,
         r = load(id);
       if (!r || !r.trial.servedModel || !r.trial.state?.handoff) {
@@ -199,15 +207,15 @@ export function comparison(
       rows,
     };
   });
-  const earned = cuts.flatMap((cut) => {
+  const earned = inventory.flatMap((cut) => {
     const matched = groups.map((g) => g.rows.find((row) => row.id === `${g.arm}-${cut.id}`));
     if (matched.some((row) => !row?.normal)) return [];
     const bins = matched.map((row) => row!.bin);
     return [
       {
         case: cut.id,
-        marginalRecovery: bins[2] === "tp" && bins[1] !== "tp",
-        extraCheckNeeded: bins[2] === "tp" && bins[0] !== "tp" && bins[1] !== "tp",
+        marginalRecovery: bins.at(-1) === "tp" && bins.at(-2) !== "tp",
+        extraCheckNeeded: bins.at(-1) === "tp" && bins.slice(0, -1).every((bin) => bin !== "tp"),
       },
     ];
   });

@@ -1,19 +1,4 @@
 ---
-source:
-  start:
-    "e463f02983938130"
-  "#share-a-card":
-    "4e31fa48fac0f0a7"
-  "#after-you-share":
-    "3ddb13ffc16c7402"
-  "#what-people-with-the-link-can-do":
-    "cf608332f2306fd0"
-  "#what-came-in-from-the-link":
-    "684ca5c38af7a9cb"
-  "#free-links":
-    "f0e2ca74a5aec849"
-  "#sealed-so-we-cannot-read-it":
-    "2d608dd67a1b25da"
 title: 以链接分享卡片
 description: 把一张卡片作为网页发给任何人，让他们阅读、投票、留下批注，在 Infinitary 里看到他们说了什么，用完后结束链接。
 ---
@@ -86,6 +71,7 @@ description: 把一张卡片作为网页发给任何人，让他们阅读、投�
 
 卡片在你的电脑上用一把密钥密封，这把密钥是链接中 `#` 之后的部分。
 浏览器从不发送这一部分，所以分享服务只保存它自己无法打开的内容。
+浏览器第一次打开一个链接时，它的页面会告知这一点，分享服务便计为一位查看者，不带地址，也不带任何能指出该链接或浏览器的信息。
 请参阅[哪些内容会离开你的电脑](/zh-hans/what-leaves-your-computer/#a-card-you-share-as-a-link)。
 
 组织可以用 `disableCardSharing` 关闭分享；请参阅[在你的组织中管理 Infinitary](/zh-hans/manage-in-your-organization/)。

@@ -913,7 +913,7 @@ describe("the answer-shape section (contract v3.6, captain lock 2; Task B)", () 
     expect(section.startsWith("Answer shape: ")).toBe(true);
     expect(section).not.toContain("\n");
     expect(section).toContain("it lands as one card");
-    expect(section).toContain("opens with the answer in a sentence and then draws it");
+    expect(section).toContain("gives the answer in a sentence and then draws it");
     expect(section).toContain("a figure for each part of the explanation");
     // No recipe: what to draw is the explanation's business (contract v2.5).
     expect(section).not.toMatch(/bar chart|timeline|flow ?chart|diagram of/i);
@@ -950,9 +950,10 @@ describe("the answer-shape section (contract v3.6, captain lock 2; Task B)", () 
     expect(section).toContain("Your worktree is a laboratory");
     expect(section).toContain("commit nothing, push nothing, and open no pull request");
     expect(section).toContain("The card and your report are the only things that survive");
-    expect(section).toContain("When your findings warrant a concrete next move");
-    expect(section).toContain("one recommended default");
-    expect(section).toContain("pure fact, which stays a note");
+    // INF-16227: an answer that leaves the captain a step asks it; one that leaves none says the crew's next step.
+    expect(section).toContain("When your findings leave the captain a next step");
+    expect(section).toContain("one recommended default, each choice saying what follows");
+    expect(section).toContain("stays a note naming the crew's next step and its owner");
     // INF-4583 (INF-4573 direction A, part 3): a reply is the captain still
     // working on their problem, for every answer the captain asked for.
     expect(section).toContain(ANSWER_REPLY_WORDS);

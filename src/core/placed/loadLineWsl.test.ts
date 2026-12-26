@@ -98,16 +98,16 @@ describe("a heavy run beside a WSL run on Windows (#698)", () => {
     expect((await claim("b", B_PID, 1418)).state).toBe("running");
   });
 
-  it("keeps B waiting with under 1 GiB free when the reading has no Linux figures, as before", async () => {
+  it("keeps B waiting with under 2 GiB free when the reading has no Linux figures, as before", async () => {
     const { observe, claim } = setup();
     observe(IDLE);
     expect((await claim("a", A_PID, 2048)).state).toBe("running");
     observe(A_STARTED, false);
     observe(B_ASKS, false);
-    const b = await claim("b", B_PID, 1418);
+    const b = await claim("b", B_PID, 3072);
     if (b.state !== "waiting" || b.reason !== "capacity")
       throw new Error("B was expected to wait for room");
-    expect(b.free?.memoryBytes).toBeLessThan(gib(1));
+    expect(b.free?.memoryBytes).toBeLessThan(gib(2));
   });
 
   it("credits A's growth inside the machine from the first reading with Linux's figures", async () => {

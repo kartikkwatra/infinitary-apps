@@ -12,6 +12,7 @@ import { HOME_ARRIVE_ORDER } from "@shared/homeMove";
 import { describe, expect, it, vi } from "vitest";
 import { listensEverywhere, VERSION } from "../../../tests/helpers/homeMoveHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { stopPoints } from "../../../tests/helpers/stopPoints";
 import {
   CLAUDE,
   CODEX,
@@ -137,22 +138,13 @@ describe("a hand-over taken back", () => {
       placeRecord(at.homeData);
       const done = await handOver(at, undefined, save());
       expect(done.result.tasks).toEqual([{ id: "t1", copy: way.copy }]);
-      const total = done.journal.steps.length;
+      const stops = stopPoints(done.journal.steps);
       undoFromFile();
       expect(listing(at.root)).toEqual(before);
 
-      const cut = new Error("cut here");
-      for (let step = 0; step < total; step++) {
+      for (const { index: step, cut } of stops) {
         placeRecord(at.homeData);
-        await handOver(
-          at,
-          (index) => {
-            if (index === step) throw cut;
-          },
-          save(),
-        ).catch((caught: unknown) => {
-          if (caught !== cut) throw caught;
-        });
+        await cut((before) => handOver(at, before, save()));
         undoFromFile();
         expect([step, listing(at.root)]).toEqual([step, before]);
       }

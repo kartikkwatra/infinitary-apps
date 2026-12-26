@@ -11,8 +11,8 @@ const MIN_CLIP_SECONDS = 0.4;
 export type Listening = {
   /** A finished piece's words, in the order they were spoken. */
   onPiece: (text: string) => void;
-  /** A piece could not be transcribed; listening goes on. */
-  onPieceFailed: () => void;
+  /** A piece could not be transcribed, and why; listening goes on. */
+  onPieceFailed: (error: unknown) => void;
   /** The recording guard ended capture; finish it like a release. */
   onLimit: () => void;
 };
@@ -111,8 +111,8 @@ class VoiceController {
       if (!current() || silent) return;
       const text = await transcribeAudio(samples);
       if (current() && text && !isLikelyHallucination(text)) listening.onPiece(text);
-    } catch {
-      if (current()) listening.onPieceFailed();
+    } catch (error) {
+      if (current()) listening.onPieceFailed(error);
     }
   }
 

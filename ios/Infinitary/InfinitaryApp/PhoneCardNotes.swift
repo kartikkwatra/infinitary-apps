@@ -160,7 +160,7 @@ struct PhoneNoteRow<Head: View, Below: View>: View {
         .padding(.leading, PhoneTheme.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .leading) {
-            RoundedRectangle(cornerRadius: 1).fill(queued ? PhoneTheme.accent : PhoneTheme.lineStrong).frame(width: 2)
+            Rectangle().fill(queued ? PhoneTheme.accent : PhoneTheme.lineStrong).frame(width: 2)
         }
     }
 }

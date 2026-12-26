@@ -87,6 +87,7 @@ import com.getinfinitary.kit.PhoneRulePage
 import com.getinfinitary.kit.PhoneRunbooksPage
 import com.getinfinitary.kit.PhoneSettings
 import com.getinfinitary.kit.PhoneUsagePage
+import com.getinfinitary.kit.PhoneWords
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
@@ -102,19 +103,39 @@ import kotlinx.serialization.json.JsonPrimitive
  * presses; a set of choices is one stop whose left and right arrows step its choice, as the theme tiles are.
  */
 
-/** Settings → Intelligence: every account, grouped by the computer it is on. It only shows. */
+/**
+ * Settings → Intelligence: every account, grouped by the computer it is on. With more than one computer, a pick above
+ * shows one computer's accounts at a time, as the computer's tabs do, the first mate's computer first, with the warn dot
+ * on a computer whose accounts wait for a sign-in or that is out of reach. It only shows.
+ */
 @Composable
 internal fun IntelligencePage(page: PhoneIntelligencePage) {
     val palette = LocalPalette.current
+    // The computer shown while the page offers a pick: the first mate's computer until one is chosen.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val picking = page.computers != null
+    val shown = if (picking) listOfNotNull(page.groups.firstOrNull { it.id == chosen } ?: page.groups.firstOrNull()) else page.groups
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(page.summary, style = PhoneFonts.callout, color = palette.secondary,
                 modifier = Modifier.weight(1f).testTag("intelligence-summary"))
-            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
+            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("intelligence-as-of")) }
         }
-        for (group in page.groups) {
+        page.computers?.let { name ->
+            Box(Modifier.semantics { contentDescription = name }) {
+                Pills(
+                    page.groups.map { PhoneChoice(it.id, it.label ?: it.id) },
+                    shown.firstOrNull()?.id.orEmpty(),
+                    tag = "intelligence-computers",
+                    marked = page.groups.mapNotNull { group -> group.marked?.let { group.id to it } }.toMap(),
+                ) { chosen = it }
+            }
+        }
+        for (group in shown) {
             Column(Modifier.testTag("intelligence-group-${group.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                group.label?.let { label ->
+                // The pick names the computer shown, so its group says only why it is away.
+                if (picking) group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
+                else group.label?.let { label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionLabel(label) }
                         group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
@@ -172,9 +193,9 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
                         modifier = Modifier.testTag("intelligence-verdict-${row.id}"))
                 }
             }
-            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
+            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
             Column(Modifier.alpha(if (row.group?.dimmed == true) 0.62f else 1f), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                Text(listOf(row.name, row.sub).filter { it.isNotEmpty() }.joinToString(" · "), style = PhoneFonts.mono,
+                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, " · "), style = PhoneFonts.mono,
                     color = palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 for (meter in row.meters) AllowanceMeter(meter)
             }
@@ -266,7 +287,7 @@ private fun AllowanceMeter(meter: PhoneIntelligencePage.Meter) {
             }
             Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
         }
-        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
+        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
     }
 }
 
@@ -349,7 +370,7 @@ private fun RuleRow(rule: PhoneAutomationPage.Rule, enabled: Boolean, open: () -
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                 Dot(rule.tone)
-                Text(rule.title, style = PhoneFonts.body, color = palette.text, modifier = Modifier.weight(1f))
+                Text(rule.title, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.weight(1f))
                 RowChevron()
             }
             // The two lines start under the name, past the dot.
@@ -442,10 +463,10 @@ private fun RunRow(run: PhoneRulePage.Run, ledTo: String, open: Boolean, toggle:
             Text(run.state, style = PhoneFonts.body, color = palette.text)
         }
         Text(run.line, style = PhoneFonts.mono, color = palette.secondary)
-        run.note?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
+        run.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
         if (run.led.isNotEmpty()) {
-            Text(ledTo, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
-            for (led in run.led) Text(led, style = PhoneFonts.caption, color = palette.text)
+            Text(ledTo, style = PhoneFonts.caption, color = palette.small, modifier = Modifier.padding(top = 2.dp))
+            for (led in run.led) Text(led, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.text)
         }
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = toggle).testTag("rule-run-prompt-${run.id}"),
@@ -475,7 +496,7 @@ internal fun RuleReviewPage(page: PhoneRulePage, review: PhoneRulePage.Review, s
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
             PageName(review.title)
-            Text(page.title, style = PhoneFonts.callout, color = palette.secondary, modifier = Modifier.testTag("review-rule"))
+            Text(page.title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary, modifier = Modifier.testTag("review-rule"))
         }
         Facts(review.facts, "review")
         Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -497,7 +518,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
             Pills(page.periods, page.period, tag = "usage-period") { scope.launch { settings.setUsagePeriod(it) } }
             Pills(page.units, page.unit, tag = "usage-unit") { scope.launch { settings.setUsageUnit(it) } }
-            Text(page.label, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("usage-label"))
+            Text(page.label, style = PhoneFonts.mono, color = palette.small, modifier = Modifier.testTag("usage-label"))
         }
         val empty = page.empty
         if (empty != null) {
@@ -532,12 +553,12 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
                             .testTag("usage-where-${place.id}"),
                         horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
                     ) {
-                        Text(place.name, style = if (top) PhoneFonts.body else PhoneFonts.callout, color = if (top) palette.text else palette.secondary,
+                        Text(place.name, style = (if (top) PhoneFonts.body else PhoneFonts.callout).ownDirectionFromLeading(), color = if (top) palette.text else palette.secondary,
                             modifier = Modifier.weight(1f).padding(start = if (top) 0.dp else PhoneTheme.space4))
                         Text(place.value, style = PhoneFonts.mono, color = if (top) palette.text else palette.secondary)
                     }
                 }
-                Text(page.places.legend, style = PhoneFonts.caption, color = palette.muted)
+                Text(page.places.legend, style = PhoneFonts.caption, color = palette.small)
             }
         }
         Column(Modifier.focusable().testTag("usage-milestone"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -556,7 +577,7 @@ private fun Readouts(readouts: List<PhoneUsagePage.Readout>) {
             Column(Modifier.semantics(mergeDescendants = true) {}.testTag("usage-total"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(total.label, style = PhoneFonts.caption, color = palette.secondary)
                 Text(total.value, style = PhoneFonts.display, color = palette.text, maxLines = 1)
-                Text(total.note, style = PhoneFonts.caption, color = palette.muted)
+                Text(total.note, style = PhoneFonts.caption, color = palette.small)
             }
         }
         // The tiles stand as tall as the tallest, so a note that wraps in one leaves them level.
@@ -570,7 +591,7 @@ private fun Readouts(readouts: List<PhoneUsagePage.Readout>) {
                 ) {
                     Text(readout.label, style = PhoneFonts.caption, color = palette.secondary)
                     Text(readout.value, style = PhoneFonts.title, color = palette.text)
-                    Text(readout.note, style = PhoneFonts.caption, color = palette.muted)
+                    Text(readout.note, style = PhoneFonts.caption, color = palette.small)
                 }
             }
         }
@@ -585,9 +606,9 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
     Column(Modifier.focusable().testTag("usage-daily"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionLabel(daily.title) }
-            Text(daily.note, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.note, style = PhoneFonts.micro, color = palette.small)
         }
-        Text(daily.peak, style = PhoneFonts.micro, color = palette.muted)
+        Text(daily.peak, style = PhoneFonts.micro, color = palette.small)
         Canvas(Modifier.fillMaxWidth().height(72.dp)) {
             val bars = daily.bars
             if (bars.isEmpty()) return@Canvas
@@ -606,8 +627,8 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
             }
         }
         Row {
-            Text(daily.first, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.weight(1f))
-            Text(daily.last, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.first, style = PhoneFonts.micro, color = palette.small, modifier = Modifier.weight(1f))
+            Text(daily.last, style = PhoneFonts.micro, color = palette.small)
         }
     }
 }
@@ -643,7 +664,7 @@ internal fun ProjectsPage(page: PhoneProjectsPage, open: (String) -> Unit) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(project.name, style = PhoneFonts.body, color = palette.text)
+                            Text(project.name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
                             if (project.line.isNotEmpty()) Text(project.line, style = PhoneFonts.caption, color = palette.secondary)
                         }
                         RowChevron()
@@ -676,7 +697,7 @@ internal fun ProjectPage(project: PhoneProjectsPage.Project, settings: PhoneSett
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
             PageName(project.name)
             project.path?.let { path ->
-                SelectionContainer { Text(path, style = PhoneFonts.mono.ownDirection(), color = palette.muted, modifier = Modifier.testTag("project-path")) }
+                SelectionContainer { Text(path, style = PhoneFonts.mono.ownDirection(), color = palette.small, modifier = Modifier.testTag("project-path")) }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -812,11 +833,11 @@ private fun RunbookRow(
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(book.name, style = PhoneFonts.body, color = palette.text)
-            if (book.description.isNotEmpty()) Text(book.description, style = PhoneFonts.caption, color = palette.secondary)
+            Text(book.name, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
+            if (book.description.isNotEmpty()) Text(book.description, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary)
             book.from?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.testTag("runbook-from-${book.id}")) }
-            for (note in book.notes.orEmpty()) Text(note, style = PhoneFonts.caption, color = palette.secondary)
-            book.error?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("runbook-error-${book.id}")) }
+            for (note in book.notes.orEmpty()) Text(note, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary)
+            book.error?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.warning, modifier = Modifier.testTag("runbook-error-${book.id}")) }
             book.apply?.let { change ->
                 PhoneButton(change.label, enabled = enabled, tag = "runbook-apply-${book.id}") { apply(change.commit) }
             }
@@ -848,10 +869,18 @@ private fun SettingsSwitch(on: Boolean, enabled: Boolean, name: String, tag: Str
  * A short set of choices as one segmented control: a tap picks a choice, and from a keyboard the set is one stop whose
  * left and right arrows step the choice, the ends holding, as the theme tiles do. When a word would not fit its share
  * of the row, as at large text sizes, the choices stack one a line; up and down still move between stops, so walking a
- * page with them never changes a choice on the computer.
+ * page with them never changes a choice on the computer. A choice in `marked` carries the warn dot after its words,
+ * and TalkBack reads it by its spoken words there.
  */
 @Composable
-internal fun Pills(choices: List<PhoneChoice>, value: String, enabled: Boolean = true, tag: String, choose: (String) -> Unit) {
+internal fun Pills(
+    choices: List<PhoneChoice>,
+    value: String,
+    enabled: Boolean = true,
+    tag: String,
+    marked: Map<String, String> = emptyMap(),
+    choose: (String) -> Unit,
+) {
     val palette = LocalPalette.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(PhoneTheme.controlRadius)
@@ -886,18 +915,31 @@ internal fun Pills(choices: List<PhoneChoice>, value: String, enabled: Boolean =
         @Composable
         fun Pill(choice: PhoneChoice, size: Modifier) {
             val on = choice.value == value
+            val spoken = marked[choice.value]
             Box(
                 size.heightIn(min = 36.dp).clip(RoundedCornerShape(PhoneTheme.controlRadius - 2.dp))
                     .background(if (on) palette.raised else Color.Transparent)
                     .focusProperties { canFocus = false }
-                    .semantics { selected = on }
+                    .semantics { selected = on; if (spoken != null) contentDescription = spoken }
                     .clickable(enabled = enabled, role = Role.RadioButton) { if (!on) choose(choice.value) }
                     .alpha(if (enabled) 1f else 0.45f)
                     .padding(horizontal = PhoneTheme.space2, vertical = 6.dp).testTag("$tag-${choice.value}"),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(choice.label, style = style.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal),
-                    color = if (on) palette.text else palette.secondary, textAlign = TextAlign.Center)
+                val words = @Composable {
+                    Text(choice.label, style = style.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal).ownDirection(),
+                        color = if (on) palette.text else palette.secondary, textAlign = TextAlign.Center)
+                }
+                if (spoken == null) words()
+                else Row(
+                    // The pill itself reads the spoken words, so its label and mark say nothing of their own.
+                    Modifier.clearAndSetSemantics {},
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f, fill = false)) { words() }
+                    Box(Modifier.size(6.dp).background(palette.warning, CircleShape))
+                }
             }
         }
         if (stacked) Column(frame) { for (choice in choices) Pill(choice, Modifier.fillMaxWidth()) }
@@ -928,7 +970,7 @@ private fun Facts(facts: List<PhoneFact>, name: String) {
             if (fact.prompt == true) SelectionContainer {
                 Text(fact.value, style = PhoneFonts.mono.ownDirection(), color = palette.text,
                     modifier = Modifier.fillMaxWidth().background(palette.surface, RoundedCornerShape(PhoneTheme.controlRadius)).padding(PhoneTheme.space3))
-            } else for (line in fact.lines ?: listOf(fact.value)) Text(line, style = PhoneFonts.body, color = palette.text)
+            } else for (line in fact.lines ?: listOf(fact.value)) Text(line, style = PhoneFonts.body.ownDirectionFromLeading(), color = palette.text)
         }
     }
 }
@@ -958,13 +1000,13 @@ private fun ChoiceHeading(title: String, description: String) {
 /** The name a page under a section leads with: a rule's, a project's, or a review's question. It wraps rather than cuts. */
 @Composable
 internal fun PageName(words: String) {
-    Text(words, style = PhoneFonts.title, color = LocalPalette.current.text,
+    Text(words, style = PhoneFonts.title.ownDirectionFromLeading(), color = LocalPalette.current.text,
         modifier = Modifier.semantics { heading() }.testTag("phone-settings-page-name"))
 }
 
 @Composable
 private fun SectionLabel(words: String) {
-    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f), color = LocalPalette.current.secondary,
+    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f).ownDirectionFromLeading(), color = LocalPalette.current.secondary,
         modifier = Modifier.semantics { heading() })
 }
 
@@ -977,7 +1019,7 @@ private fun NoteLine(words: String, color: Color = LocalPalette.current.secondar
 /** Why a change did not go through, in the computer's words. */
 @Composable
 private fun ProblemLine(problem: String?) {
-    if (problem != null) Text(problem, style = PhoneFonts.callout, color = LocalPalette.current.warning, modifier = Modifier.testTag("phone-settings-problem"))
+    if (problem != null) Text(problem, style = PhoneFonts.callout.ownDirectionFromLeading(), color = LocalPalette.current.warning, modifier = Modifier.testTag("phone-settings-problem"))
 }
 
 /** The computer's status dot: one small dot a row, a hollow ring for nothing read yet. */

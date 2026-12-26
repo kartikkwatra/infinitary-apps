@@ -454,6 +454,18 @@ const ROUTING_COLUMNS = `id, task_id, provider, model, bucket, rule, served, at,
   COALESCE(json_extract(facts_json, '$.named'),
     json_extract(facts_json, '$.selection.decidedBy') = 'named') AS named`;
 
+/** Each task's newest routing row that chose a model, the ids given as one JSON list (`latestChosenSlots`). */
+// i18n-exempt: SQL, never shown to a person
+export const LATEST_CHOSEN = `SELECT latest.id, latest.task_id, latest.provider, latest.model, latest.bucket,
+         latest.rule, latest.served, latest.at,
+         COALESCE(json_extract(latest.facts_json, '$.named'),
+           json_extract(latest.facts_json, '$.selection.decidedBy') = 'named') AS named
+       FROM json_each(?) AS asked CROSS JOIN decisions AS latest
+       WHERE latest.id = (
+         SELECT id FROM decisions WHERE kind = 'routing' AND task_id = asked.value
+           AND provider IS NOT NULL ORDER BY at DESC, id DESC LIMIT 1
+       )`;
+
 export class DecisionStore {
   constructor(private readonly db: AppDatabase) {}
 
@@ -807,18 +819,7 @@ export class DecisionStore {
    */
   latestChosenSlots(taskIds: readonly string[]): RoutingDecision[] {
     if (taskIds.length === 0) return [];
-    const rows = prepared(
-      this.db,
-      `SELECT latest.id, latest.task_id, latest.provider, latest.model, latest.bucket,
-         latest.rule, latest.served, latest.at,
-         COALESCE(json_extract(latest.facts_json, '$.named'),
-           json_extract(latest.facts_json, '$.selection.decidedBy') = 'named') AS named
-       FROM json_each(?) AS asked CROSS JOIN decisions AS latest
-       WHERE latest.id = (
-         SELECT id FROM decisions WHERE kind = 'routing' AND task_id = asked.value
-           AND provider IS NOT NULL ORDER BY at DESC, id DESC LIMIT 1
-       )`,
-    ).all(JSON.stringify(taskIds)) as RoutingRow[];
+    const rows = prepared(this.db, LATEST_CHOSEN).all(JSON.stringify(taskIds)) as RoutingRow[];
     return rows.map(fromRoutingRow);
   }
 

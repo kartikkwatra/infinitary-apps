@@ -5,14 +5,15 @@ import { type InvokeRequest, invokeContract, type WorkInvokeChannel } from "@sha
 import { requestRepeatsSafely } from "@shared/work";
 import { z } from "zod";
 import { CHANGE_RECOVERY, changeRecoveryCheck } from "../session/workRecovery";
-import { AppendLog } from "../storage/appendLog";
+import { AppendLog, type LineSpot, lineAt } from "../storage/appendLog";
 
 /**
  * What the home keeps of one task's conversation on a computer that runs
  * work, in `crewmates/<task>/placed/` (docs/helper.md, "Work requests"):
  *
  * - `calls.jsonl`, each callback's answer or refusal, kept before it is
- *   returned, so a callback asked again after a drop is answered from here;
+ *   returned, so a callback asked again after a drop is answered from here,
+ *   read back from the file: memory holds only where each one sits;
  * - `begun.jsonl`, each non-repeatable change's call id, synced to disk
  *   before the change, so a cut answer never repeats its effect;
  * - `state.json`, the newest event kept for good and the newest turn's end,
@@ -52,12 +53,31 @@ const callLineSchema = z.object({
 
 export type BrowserRevocation = { device: string; token: string; pageUnknown?: true };
 
+/** The `calls.jsonl` a kept answer's line is in: the task's own, or the one an earlier conversation set aside. */
+type CallsFile = { file: string };
+
+/**
+ * Where a kept answer's line sits, and the event it was answered after. A
+ * task's answers hold what its crewmate's commands read, whole - folder
+ * listings, task records, files - so one long conversation's run to tens of
+ * megabytes. Held parsed, they take about 1.6 times their size in the script
+ * heap, for every task the home loads until it restarts. A report's line is
+ * held whole, since a load replays its words (`reports`) and its answer is a
+ * line of text.
+ */
+type KeptCall = LineSpot & { in: CallsFile; after: number; report?: CallLine };
+
 /** The files that count one conversation's events (`setAside`). */
 const COUNTED_FILES = ["state.json", "calls.jsonl", "begun.jsonl"] as const;
 
 export class PlacedLedger {
-  /** `calls.jsonl` by call id, read once at first use. */
-  private calls: Map<string, CallLine> | undefined;
+  /**
+   * Where each answer in `calls.jsonl` sits, by call id, read once at first
+   * use; an answer whose sync is not done yet holds its place as `undefined`.
+   */
+  private calls: Map<string, KeptCall | undefined> | undefined;
+  /** The file this ledger appends to now, which `setAside` moves away. */
+  private callsIn: CallsFile;
   /** `begun.jsonl`, read once at the first change. */
   private begun: Set<string> | undefined;
   private readonly callLog: AppendLog;
@@ -67,6 +87,7 @@ export class PlacedLedger {
   constructor(private readonly dir: string) {
     this.callLog = new AppendLog(join(dir, "calls.jsonl"), 0o644);
     this.begunLog = new AppendLog(join(dir, "begun.jsonl"), 0o644);
+    this.callsIn = { file: this.callLog.file };
   }
 
   /** Where the callbacks' answers are kept, which retention rewrites in place (`rewriteOutsideData`). */
@@ -95,9 +116,9 @@ export class PlacedLedger {
    * Sets what it counted of an earlier conversation aside into `to` - its
    * place, and the answers and changes kept under it, whose `after` numbers
    * that conversation's events - so a restart here reads none of it. The
-   * answers and changes already kept stay in memory, so a callback asked
-   * again in this run is still answered once. The marks about the
-   * conversation held there now, such as `refused`, stay.
+   * answers and changes already kept are still answered from where they
+   * went, so a callback asked again in this run is still answered once. The
+   * marks about the conversation held there now, such as `refused`, stay.
    */
   setAside(to: string): void {
     this.read();
@@ -105,8 +126,11 @@ export class PlacedLedger {
     mkdirSync(to, { recursive: true });
     for (const name of COUNTED_FILES) {
       const from = join(this.dir, name);
-      if (existsSync(from)) renameSync(from, join(to, name));
+      if (!existsSync(from)) continue;
+      renameSync(from, join(to, name));
+      if (name === "calls.jsonl") this.callsIn.file = join(to, name);
     }
+    this.callsIn = { file: this.callLog.file };
   }
 
   /**
@@ -115,18 +139,67 @@ export class PlacedLedger {
    * the next open there opens anew instead of reattaching to it.
    */
   keepRefused(refused: boolean): void {
-    const file = join(this.dir, "refused");
-    if (!refused) {
+    this.keepMark("refused", refused ? "" : undefined);
+  }
+
+  /**
+   * The task's stay this ledger counts (docs/helper.md, "A task's stay"):
+   * a ledger kept before stays were numbered counts the stay a record from
+   * then reads as, the first.
+   */
+  stay(): number {
+    try {
+      const stay = Number.parseInt(readFileSync(join(this.dir, "stay"), "utf8"), 10);
+      return Number.isSafeInteger(stay) && stay > 0 ? stay : 1;
+    } catch {
+      return 1;
+    }
+  }
+
+  /** Marks the ledger as `stay`'s, before anything of that stay is kept in it. */
+  keepStay(stay: number): void {
+    this.keepMark("stay", `${stay}\n`);
+  }
+
+  /**
+   * Moves the whole ledger to `to`, or, when that fails, empties it in
+   * place; answers whether the ledger's folder is gone, with what failed
+   * logged.
+   */
+  leave(to: string, log: (problem: unknown) => void): boolean {
+    try {
+      if (existsSync(this.dir)) renameSync(this.dir, to);
+      return true;
+    } catch (caught) {
+      log(caught);
+    }
+    try {
+      rmSync(this.dir, { recursive: true, force: true });
+      return true;
+    } catch (caught) {
+      log(caught);
+      return false;
+    }
+  }
+
+  /** Writes a marker file holding `content`, or removes it when `content` is undefined. */
+  private keepMark(name: string, content: string | undefined): void {
+    const file = join(this.dir, name);
+    if (content === undefined) {
       rmSync(file, { force: true });
       return;
     }
     mkdirSync(this.dir, { recursive: true });
-    writeFileSync(file, "");
+    writeFileSync(file, content);
+  }
+
+  private hasMark(name: string): boolean {
+    return existsSync(join(this.dir, name));
   }
 
   /** Whether the conversation held there was refused words here (`keepRefused`). */
   refused(): boolean {
-    return existsSync(join(this.dir, "refused"));
+    return this.hasMark("refused");
   }
 
   /**
@@ -135,18 +208,12 @@ export class PlacedLedger {
    * this Mac's restarts, so a batch sent again then is taken, not skipped.
    */
   keepCounted(counted: boolean): void {
-    const file = join(this.dir, "counted");
-    if (!counted) {
-      rmSync(file, { force: true });
-      return;
-    }
-    mkdirSync(this.dir, { recursive: true });
-    writeFileSync(file, "");
+    this.keepMark("counted", counted ? "" : undefined);
   }
 
   /** Whether the place was taken up from that computer's count, with nothing taken since (`keepCounted`). */
   counted(): boolean {
-    return existsSync(join(this.dir, "counted"));
+    return this.hasMark("counted");
   }
 
   /**
@@ -155,18 +222,12 @@ export class PlacedLedger {
    * kept across this Mac's restarts until the next completion is taken.
    */
   keepObservationsLost(lost: boolean): void {
-    const file = join(this.dir, "observations-lost");
-    if (!lost) {
-      rmSync(file, { force: true });
-      return;
-    }
-    mkdirSync(this.dir, { recursive: true });
-    writeFileSync(file, "");
+    this.keepMark("observations-lost", lost ? "" : undefined);
   }
 
   /** Whether completions were lost before the next one taken (`keepObservationsLost`). */
   observationsLost(): boolean {
-    return existsSync(join(this.dir, "observations-lost"));
+    return this.hasMark("observations-lost");
   }
 
   /** A confirmed fresh shell sent without a browser; invalidated before dispatch can replace its grant. */
@@ -211,20 +272,71 @@ export class PlacedLedger {
       : undefined;
   }
 
-  answered(callId: string): CallLine | undefined {
-    return this.read().get(callId);
+  /**
+   * The answer kept under `callId`, read back from its file off the main
+   * thread; undefined at once while none is kept, so its caller knows in the
+   * same step whether to do the callback. A line that can no longer be read
+   * rejects, so nothing is done again over an answer the file held.
+   */
+  answered(callId: string): Promise<CallLine> | undefined {
+    const kept = this.read().get(callId);
+    if (!kept) return undefined;
+    return kept.report ? Promise.resolve(kept.report) : this.readBack(callId, kept);
   }
 
   /** Every answer kept, in the order they were first kept. */
-  lines(): CallLine[] {
-    return [...this.read().values()];
+  lines(): Promise<CallLine[]> {
+    const kept = [...this.read()].flatMap(([callId, call]) => (call ? [callId] : []));
+    return (async () => {
+      const lines: CallLine[] = [];
+      for (const callId of kept) {
+        const line = await this.answered(callId);
+        if (line) lines.push(line);
+      }
+      return lines;
+    })();
   }
 
-  /** Kept before it is returned, so a callback asked again is answered from here. */
-  keep(line: CallLine): void {
+  /** The reports kept with answers given after the event `since` or at it, in the order they were first kept. */
+  reports(since: number): CallLine[] {
+    return [...this.read().values()].flatMap((kept) =>
+      kept?.report && kept.after >= since ? [kept.report] : [],
+    );
+  }
+
+  private async readBack(callId: string, kept: KeptCall): Promise<CallLine> {
+    const line = await callLineAt(kept);
+    if (line?.callId === callId) return line;
+    // Written again whole without `reread`, or set aside while it was read:
+    // where its line sits now is read again once.
+    if (kept.in === this.callsIn) this.calls = undefined;
+    const again = this.read().get(callId);
+    const reread = again && (await callLineAt(again));
+    if (reread?.callId === callId) return reread;
+    throw new Error(
+      "This call's answer was kept but can no longer be read, so it is not done again.",
+    );
+  }
+
+  /**
+   * Kept before it is returned, so a callback asked again is answered from
+   * here: written before this returns, and answered from here once the
+   * promise resolves, when it is synced. A read or write that fails throws
+   * here; a sync that fails rejects.
+   */
+  keep(line: CallLine): Promise<void> {
     const calls = this.read();
-    this.callLog.append([line]);
-    calls.set(line.callId, line);
+    const into = this.callsIn;
+    const {
+      spots: [spot],
+      synced,
+    } = this.callLog.appendThenSync([line]);
+    // A later answer's sync can finish first: this one takes its place in
+    // keep order now, as its line does in the file, and is answered once synced.
+    if (!calls.has(line.callId)) calls.set(line.callId, undefined);
+    return synced.then(() => {
+      if (spot) calls.set(line.callId, keptCall(into, spot, line));
+    });
   }
 
   /** `calls.jsonl` was rewritten in place: it is read again at its next use. */
@@ -261,17 +373,30 @@ export class PlacedLedger {
     return this.begun;
   }
 
-  private read(): Map<string, CallLine> {
+  private read(): Map<string, KeptCall | undefined> {
     if (this.calls) return this.calls;
-    const calls = new Map<string, CallLine>();
-    for (const call of this.callLog.read((value) => {
-      const parsed = callLineSchema.safeParse(value);
-      return parsed.success ? (parsed.data as CallLine) : undefined;
-    }))
-      calls.set(call.callId, call);
+    const calls = new Map<string, KeptCall | undefined>();
+    const into = this.callsIn;
+    this.callLog.scan(callLineOf, (call, spot) => {
+      calls.set(call.callId, keptCall(into, spot, call));
+    });
     this.calls = calls;
     return calls;
   }
+}
+
+function callLineOf(value: unknown): CallLine | undefined {
+  const parsed = callLineSchema.safeParse(value);
+  return parsed.success ? (parsed.data as CallLine) : undefined;
+}
+
+function keptCall(into: CallsFile, spot: LineSpot, line: CallLine): KeptCall {
+  return { ...spot, in: into, after: line.after, ...(line.report ? { report: line } : {}) };
+}
+
+/** The answer a kept call's line holds now, read from its file; undefined when it no longer holds one. */
+async function callLineAt(kept: KeptCall): Promise<CallLine | undefined> {
+  return callLineOf(await lineAt(kept.in.file, kept));
 }
 
 /** The words of a report, kept with its answer so a restart here gives its turn them again. */

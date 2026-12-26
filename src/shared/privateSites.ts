@@ -87,8 +87,8 @@ export const PRIVATE_SITES_WORDS = {
   get lead() {
     return m.settingsPrivateSitesLead();
   },
-  get empty() {
-    return m.settingsPrivateSitesEmpty();
+  get everywhere() {
+    return m.settingsPrivateSitesEverywhere();
   },
   suffix: "and every name under it",
   get open() {

@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project} no envía sus cambios en lotes, así que no se hizo nada.",
+  "batchesControlStartCut": "El servicio donde vive el proyecto tardó demasiado en responder, así que no se inició ningún lote. Los cambios conservan su lugar en la fila.",
   "batchesControlStartEmpty": "{project} no tiene ningún cambio en espera que pueda entrar ahora en un lote, así que no se inició ningún lote.",
+  "batchesControlStartNone": "Ninguno de los cambios en espera pudo entrar en un lote, así que no se inició ningún lote. La tarea de cada cambio dice por qué.",
   "batchesControlStartOpen": "{project} ya tiene {label} abierto, así que no se inició ningún lote nuevo. El siguiente empieza cuando termine.",
   "batchesControlStartOpenPaused": "{project} ya tiene {label} abierto, así que no se inició ningún lote nuevo. Los lotes nuevos están en pausa, así que el siguiente espera a que lo empieces o los reanudes.",
   "batchesControlStopEnded": "Ese lote ya no está abierto en esa versión, así que no se detuvo nada. El panel Lotes lo muestra como está ahora.",
@@ -18,8 +20,10 @@
     "other": "Lote #{number} · {count} cambios"
   },
   "batchesPanelChangeClashesTrial": "Choca en la ejecución anticipada de #{number}",
+  "batchesPanelChangeClashesWith": "Choca con {branch}",
   "batchesPanelChangeFits": "Encaja",
   "batchesPanelChangeFix": "Corrección del lote retenido",
+  "batchesPanelChangeMoved": "Cambió desde la aprobación",
   "batchesPanelChangeRebuilding": "Reconstruyendo",
   "batchesPanelChangeRebuildingAhead": "Reconstruyendo, conflicto con {key}",
   "batchesPanelChangeUnchecked": "Sin comprobar aún",
@@ -49,6 +53,8 @@
   "batchesPanelCombining": "combinando",
   "batchesPanelCountFailed": "{count} fallidas",
   "batchesPanelCountPassed": "{count} superadas",
+  "batchesPanelCountQueued": "{count} esperando en la cola de su CI",
+  "batchesPanelCountQueuedFor": "esperando en la cola de su CI desde hace {duration}",
   "batchesPanelCountRunning": "{count} en curso",
   "batchesPanelEmpty": "No hay lotes en este proyecto",
   "batchesPanelEndedTook": "{time} · duró {took}",
@@ -66,6 +72,7 @@
   "batchesPanelHours": "{hours} h {minutes} min",
   "batchesPanelInQueue": "en la cola de fusión",
   "batchesPanelJoinsAfterBatch": "Después del #{number}",
+  "batchesPanelJoinsApproved": "Al aprobarse de nuevo",
   "batchesPanelJoinsBehind": "Justo detrás de {key}",
   "batchesPanelJoinsChecked": "Al comprobarse",
   "batchesPanelJoinsHeld": "En el lote retenido",
@@ -132,11 +139,18 @@
   "batchesPanelPausedFor": "en pausa {duration}",
   "batchesPanelPausedHeading": "Lotes nuevos en pausa",
   "batchesPanelPausedLine": "Pausaste los lotes nuevos a las {time}.",
+  "batchesPanelPracticeCheckedAgo": "comprobado hace {duration}",
   "batchesPanelPracticeClashes": {
     "plural": "count",
     "one": "{count} choca",
     "many": "{count} chocan",
     "other": "{count} chocan"
+  },
+  "batchesPanelPracticeClashesWith": {
+    "plural": "count",
+    "one": "{count} choca con {branch}",
+    "many": "{count} chocan con {branch}",
+    "other": "{count} chocan con {branch}"
   },
   "batchesPanelPracticeFits": {
     "plural": "count",
@@ -145,6 +159,12 @@
     "other": "{count} encajan"
   },
   "batchesPanelPracticeHeldNote": "Comprobado en una instantánea del lote detenido #{number}. Los cambios en espera quedan fuera de su reparación.",
+  "batchesPanelPracticeMoved": {
+    "plural": "count",
+    "one": "{count} cambió desde la aprobación",
+    "many": "{count} cambiaron desde la aprobación",
+    "other": "{count} cambiaron desde la aprobación"
+  },
   "batchesPanelPracticeOnHeld": "en instantánea detenida",
   "batchesPanelPracticeOnTrial": "en ejecución anticipada",
   "batchesPanelPracticeRebuilding": {
@@ -188,7 +208,11 @@
   "batchesPanelRerunPassed": "repetición superada",
   "batchesPanelResume": "Reanudar",
   "batchesPanelReviewFix": "Revisar la corrección",
+  "batchesPanelStartFailed": "«Empezar ahora» no funcionó a las {time}. {reason}",
   "batchesPanelStartNow": "Empezar ahora",
+  "batchesPanelStarting": "iniciando",
+  "batchesPanelStartingHeading": "Se está iniciando un lote nuevo",
+  "batchesPanelStartingLine": "El siguiente lote se está iniciando, pedido a las {time}.",
   "batchesPanelStateChecking": "Comprobando desde las {time}",
   "batchesPanelStateCombining": "Combinando los cambios de nuevo sobre la rama principal más reciente",
   "batchesPanelStateMergeFailing": {
@@ -253,5 +277,6 @@
   "batchesPanelWhoSentBack": "{key} sacó los cambios que fallaron y está corrigiendo el resto.",
   "batchesPanelWhoStalled": "Nada está moviendo este lote: {key} se detuvo y no hay comprobaciones en curso.",
   "batchesPanelWhoUnconfirmed": "Donde se aloja tu proyecto, no se confirmó la fusión. No se volvió a enviar nada: Volver a intentar envía una fusión nueva.",
-  "batchesReadWords": "tus lotes de cambios aprobados"
+  "batchesReadWords": "tus lotes de cambios aprobados",
+  "batchesRetryApprovalEnded": "{label} no se combinó de nuevo, así que no se envió nada: la aprobación de {keys} terminó mientras el lote estaba retenido en {head}. Vuelve a aprobar {keys} en esa versión o devuelve el cambio cuya aprobación terminó; una versión aprobada después espera en la fila para el siguiente lote."
 }

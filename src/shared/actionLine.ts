@@ -59,9 +59,11 @@ export type ActionLine = {
    * A hands line whose card the host writes from the checked request, at
    * any wake (the setup card, docs/fleet.md "Asking the first mate to add a
    * project"): app_change puts it up through its delegate's `propose`, and
-   * only the captain's click on it runs the line's change.
+   * only the captain's click on it runs the line's change. `when-asked`
+   * puts it up only at a wake the captain began, as `handover` does, for a
+   * card that asks their consent to a setting (`SETTING_PRESS_ACTIONS`).
    */
-  proposes?: true;
+  proposes?: true | "when-asked";
   /**
    * The card a hands line offers in place of acting, from the value the
    * Firstmate passed and the line's current value: its words and its one
@@ -92,6 +94,12 @@ export type ActionLine = {
     evidence?: string,
   ) => unknown[];
   readValue: (current: unknown) => Record<string, unknown>;
+  /**
+   * What app_change answers as `current`, for a line whose current value
+   * lists many things and whose change moves one: that one alone, from the
+   * list read after the change. Absent, a change answers `readValue`.
+   */
+  changedValue?: (current: unknown, value: Record<string, unknown>) => Record<string, unknown>;
   done: (value: Record<string, unknown>) => string;
   /**
    * The whole Activity line as a fact, so it follows its reader's language
@@ -103,6 +111,16 @@ export type ActionLine = {
     value: Record<string, unknown>,
     lead: { who: string | SaidPart; computer?: string },
   ) => Said | undefined;
+  /**
+   * `done` as a fact for a line without `doneSaid`, filled only with words,
+   * counts and times, which the trail leads with who changed it as Activity
+   * leads `done` (`changeLineSaid`): the lead's panel, which `doneSaid`'s
+   * `who` can only name in English, is a fact of its own beside it, so a
+   * change from one of the app's own panels reads wholly in its reader's
+   * language. A line naming another computer's window stays `done` in
+   * English, since this fact has no blank for it.
+   */
+  donePart?: (value: Record<string, unknown>) => SaidPart;
   /**
    * A setting with a scale: the words of the captain's settled run
    * (docs/orchestrator-contract.md, "Settled runs"), from the value where
@@ -168,7 +186,7 @@ export type HandoverOffer = {
   /**
    * What the section does on arrival (`openEffectSchema`): a phone's link,
    * or the exact place it opens (`section`, and the `item` it shows), and
-   * whether the act there is only on the first mate's own computer (`fromHome`).
+   * whether opening it elsewhere requires matching Settings support (`fromHome`).
    */
   arrival?:
     | { make: DeviceMake }
@@ -183,7 +201,6 @@ export type HandoverOffer = {
     | { addFormCan: "control" | "work" }
     | { update: string }
     | { tailscale: boolean }
-    | { ability: { deviceId: string; ability: "control" | "work"; on: boolean } }
     | { privateSite: string }
     | { signIn: string }
     | { signInOn: { deviceId: string; providerId: string } };

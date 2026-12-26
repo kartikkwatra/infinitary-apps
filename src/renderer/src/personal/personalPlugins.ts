@@ -8,7 +8,6 @@ import {
 import { mountKindOf, type PanelMountKind } from "@shared/personal/mounts";
 import { parsePluginManifest } from "@shared/plugins/manifest";
 import { useShellStore } from "../app/store";
-import { linkCameBack } from "../devices/viewWords";
 import { sidePanelBinding } from "../plugins/contributions";
 import { createPanelSlot } from "../plugins/createPanelSlotStore";
 import type { PluginHost } from "../plugins/host";
@@ -16,7 +15,7 @@ import { noteMountSnapshot } from "../plugins/panelMounts";
 import { panelRail } from "../plugins/panelRail";
 import { createPanelSource } from "../plugins/panelSource";
 import { railRefusals, refusalWords } from "../plugins/railRefusals";
-import { onResync } from "../plugins/reads/resync";
+import { windowReads } from "../plugins/reads/oneTime";
 import {
   FramedPanelBody,
   type FramedPanelContent,
@@ -276,27 +275,12 @@ export function startPersonalPlugins(
       // The push will bring the first snapshot the core sends.
       boot();
     });
-  const listAgain = () => {
-    void api
-      .list()
-      .then(apply)
-      .catch(() => {});
-  };
-  // A window that missed the first mate's pushes reads its panels again
-  // (docs/view.md, "Panels in every window"): one on another computer whose
-  // first mate was out of reach, or restarted, when it asked.
-  const offResync = onResync(listAgain);
-  // A list refused at start, before the link was up, is never pushed again:
-  // a welcome that replays, or one the window reads before it hears it, counts
-  // no re-read, so the window asks again each time its link comes back.
-  const offReach = useShellStore.subscribe((state, before) => {
-    if (state.thisMac !== before.thisMac && linkCameBack(before.thisMac, state.thisMac))
-      listAgain();
-  });
+  const offReach = windowReads.follow((round) =>
+    round.ask("inf:plugins:personal:list", [], () => api.list()).then(apply),
+  );
   return () => {
     stopped = true;
     off();
-    offResync();
     offReach();
     plugins.clear();
     noteMountSnapshot({ extensions: [] });

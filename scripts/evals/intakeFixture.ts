@@ -142,6 +142,7 @@ export const PROPOSER_REPLAY_SECTIONS = [
   "The send task",
   "What is odd",
   "When the work ends",
+  "The hand-off",
   "What a round never does",
 ] as const;
 

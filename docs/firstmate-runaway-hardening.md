@@ -38,6 +38,45 @@ A busy multi-tool turn of short requests is allowed.
    Auth classification still runs on the raw error.
 5. After two consecutive `max_time_limit` / token-generation / request-or-turn-timeout failures, idle turns refuse until Retry.
    The captain's chosen flagship is not changed.
+   A turn cut while it waited on an app command says nothing about the model, so it neither counts nor clears the count ("A command that does not answer").
+
+## A command that does not answer
+
+No single app command holds the first mate's turn.
+A command with no answer after two minutes (`COMMAND_WAIT_MS`,
+`src/core/session/stillRunning.ts`) leaves its turn:
+the turn reads that it is still running and goes on,
+the command goes on by itself,
+and its answer or refusal arrives once,
+as a `command-answered` wake on the first mate's lane.
+`CommandWaits` (`src/core/orchestrator/commandWaits.ts`) wraps every tool `buildFirstmateTools` serves, so typed tools and commands are bounded alike.
+
+- **It is never run twice because its first answer was late.**
+  While a command runs outside its turn, and until its wake is handed to a turn, the same call runs nothing: it reads that the command still runs, or takes the answer in place of the wake.
+  Two calls are the same when their tool and parameters are,
+  leaving out the ones that only say why or for whom:
+  `ask_id`,
+  `origin`,
+  `app_change`'s `evidence` and `on_words`,
+  and `use_integration`'s `reason`.
+- **It keeps its own turn.**
+  What the command does late runs under the authority of the turn that called it and counts for that turn's messages, never for a turn that started since.
+  A captain's message it runs for reads as still being worked on until the wake, and the turn that reads the wake reads that message too (`docs/task-capture.md`, "How a message ends").
+- **A closed app says so.**
+  The commands outside their turns are saved (`getFirstmateLeftCommands`), and the next start queues a wake for each saying its answer is lost and to check what took effect before running it again.
+- **A line of commands stops.**
+  A command line runs nothing after a command that is still running, and starts no further command once two minutes have passed since the line began; its answer names what did not run.
+- **A cut turn names it.**
+  When the 20-minute backstop cuts a turn that waits on a command, the failure reads "Turn timed out after 20 minutes waiting on the app command <name>" (`turnTimeoutErrorMessage`).
+  The feed says that the first mate will try again and that the app's command did not answer in time,
+  rather than that the model ran out of time,
+  and no failure card shows,
+  since the lane serves the captain's words again by itself.
+  The next turn's `turn-resumed` line names the command, and `commandWaitedOn` (`src/shared/plainProblem.ts`) is the one reader of the name.
+  The cut stops the command as it always did, and whatever the command then answers arrives as its wake.
+  A cut while the model itself works keeps the words and the count of any other.
+
+A picture in a late answer is not carried: the wake says how many were left out.
 
 ## The seat's bounds on both backends (one clock)
 
@@ -94,13 +133,30 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 ## Conversation length
 
 Every Pi conversation of the first mate and the crew, at home and on a computer that runs work, carries one automatic summary rule, which the person sets in Settings → Intelligence under "Summarize long conversations at" (`SummaryPointRow`, the `summary-point` setting).
-Automatic, the default, is the app's own rule, `SESSION_COMPACTION`: it summarizes at 300,000 tokens (`SESSION_COMPACTION_TOKENS`), or before the context reaches a price step in the model's listed prices (`inputTokensAbove`), where every input token costs more, when that comes sooner.
+Automatic,
+the default,
+is the app's own rule,
+`SESSION_COMPACTION`:
+a crewmate summarizes at 300,000 tokens (`SESSION_COMPACTION_TOKENS`),
+and the first mate there or later,
+as its context grows ("The first mate's own point" below),
+or before the context reaches a price step in the model's listed prices (`inputTokensAbove`),
+where every input token costs more,
+when that comes sooner.
 A crewmate served the app's tools as commands (`docs/axi-commands.md`, "The switch") carries fewer tokens than one served them as tools, so under Automatic its point comes sooner by the difference, read from what its own session was served: each bridged tool's name, description and schema, less the command lines served in their place, at four characters a token (`unservedToolTokens`, `automaticCompaction`).
 The first mate served commands (`docs/axi-commands.md`, "The first mate's commands") does the same on Claude and on Pi: its point comes sooner by the typed tools and prompt a seat served tools would be sent, less its command tool, `read_more` and the prompt that lists the commands (`seatUnservedToolTokens`), about 9,000 tokens at four characters a token.
-Each then summarizes after the same work as a session served tools, and its smaller start holds on every call; a price step stays where it is, since it prices the tokens actually sent, and a session served tools, the first mate included, keeps 300,000.
+Each then summarizes after the same work as a session served tools,
+and its smaller start holds on every call;
+a price step stays where it is,
+since it prices the tokens actually sent,
+and a session served tools keeps 300,000,
+the first mate as the floor its own point rises from.
 Four characters a token counts a schema's dense JSON as fewer tokens than a provider does, so the point never falls below where a session served tools would summarize.
 A number (150,000, 200,000, 300,000 or 500,000) is a ceiling that wins over price steps (the captain's answer on INF-6693's plan), the same for every session, and the row names the models on the person's accounts that charge more past it (`priceSteps`, Copilot's left out); "Each model's limit" states no rule, so Pi's own trigger applies (`summaryCompaction`).
-The first mate's seat and a crewmate at home read the setting at every prompt, so a changed point reaches a conversation already open at its next message; a Claude session takes it when it next attaches.
+The first mate's seat and a crewmate at home read the setting at every prompt,
+so a changed point reaches a conversation already open at its next message;
+a Claude session takes it when it next attaches,
+which for the first mate is its next turn once the point moved by 25,000 tokens or more ("The first mate's own point" below).
 A crewmate's open and each of its messages on a computer that runs work carry the rule as it stands (`compaction`, `summary-point.md`), so a changed point reaches it at its next message too; a message carrying none keeps the last rule, and a computer or home without that change keeps the app's own rule.
 The row is a native select, one Tab stop whose arrows and first letters pick a point; it is chosen now and then, so it adds no command (`docs/keyboard.md`, "A new feature"), and the phone shows no such row.
 The first mate changes it when asked through the `summary-point` action line (`src/shared/summaryPointActions.ts`), whose current value is the point and the price steps the row names.
@@ -109,7 +165,14 @@ A smaller model keeps its earlier trigger, including the custom connection and l
 Pi's own compactor observes usage after a response and compacts when that count exceeds its trigger; this is not a hard per-request input cap.
 Claude uses the app's flag settings and its own smaller-model clamp (`docs/claude-client.md`, "App-owned automatic compaction").
 Below a price step, Pi's trigger sits at that step less Pi's own reserve, which leaves room for the incoming prompt and the error in Pi's estimate; Pi counts a turn's tool results before its next request.
-Automatic takes the lowest step whose trigger sits a reserve above what a summary keeps (the instructions, tool schemas and Pi's kept turns); with none, or on Copilot, whose plan counts premium requests, only the 300,000 limit applies.
+Automatic takes the lowest step whose trigger sits a reserve above what a summary keeps (the instructions,
+tool schemas and Pi's kept turns);
+with none,
+or on Copilot,
+whose plan counts premium requests,
+only the token limit applies:
+300,000,
+or the first mate's own point.
 Pi's check before a prompt's first request leaves the new prompt out of its count, so one prompt larger than the reserve can still reach past the step once.
 A large new message or tool result can still exceed a model's window, so both backends retain their own overflow compaction and retry first.
 Near a full window Pi's output clamp can leave a request almost no room to answer, as little as one token, and the service then stops the reply for length (issue #984).
@@ -141,3 +204,40 @@ That conversation is marked full (`TaskRuntime.contextSpent`): whatever next wak
 The wake says the conversation has to be replaced and names `update_task unstick restart`, which replaces it at once (`CrewRenewals.unstick`), and the crewmate's failure line on the feed, the task record and the stall card says it goes on in a new conversation (`crewProblem`), whatever words the provider used, since the failed turn's record keeps `contextOverflow` beside them; the first mate's own failure line keeps "try again", since its full conversation stays.
 Each fresh conversation waits for something to wake it, so a brief that alone overflows fails once per wake, never in a loop.
 The mark lives in memory: after an app restart the full conversation reopens unmarked, and its next overflow is recovered as a first one.
+
+### The first mate's own point
+
+Each stretch of the first mate's conversation starts with its whole context sent again,
+which grows with the crew,
+so under Automatic its point follows that size,
+the reload:
+the reload plus 250,000 tokens of room,
+never over 500,000 and never under the point its seat would have without it,
+300,000 less what serving commands saves (`firstmateCompaction`).
+Crewmates have no crew to reload and keep the app's own rule; a number the person picked, a price step and a model's own window decide as they do for every session.
+`SeatSummaryPoint` (`src/core/orchestrator/seatSummaryPoint.ts`) owns the measure.
+The reload is what the first request after the whole context was read held, as the provider counted it (`SessionSpec.onRequestTokens`), and it is taken once after each summary and each fresh start.
+A restart, or a rewrite of the conversation's files, also sends the whole context again, on top of all the conversation already holds, so neither is measured.
+The reload is saved beside the conversation it was read in (`firstmate-reload`),
+so a restart keeps the point;
+a fresh conversation starts at the last reload,
+whichever conversation it was read in,
+until its own is measured,
+and with none measured yet,
+or from a provider that reports no counts,
+the floor stands.
+A larger reload raises the point at once.
+A smaller one lowers it only while the conversation is still under the lower point;
+past it,
+the earlier point holds until the next summary,
+so a smaller crew never makes an open conversation summarize sooner.
+Pi reads the point at each prompt.
+A running Claude client keeps the window it started with,
+so once the point is 25,000 tokens or more from the one the client runs under,
+a changed setting included,
+the seat lets go of the client between turns and the next turn starts it on the same conversation,
+which keeps what it read (`FirstmateSeat.admitTurn`).
+A reload near 500,000 leaves little room under the ceiling, and one past it would summarize at every turn, as one past 300,000 does for a session with no point of its own.
+`compaction.bounded.test.ts` holds the point's limits at every reload,
+`seatSummaryPoint.bounded.test.ts` its order of events,
+and `tests/e2e/firstmate-summary-point.spec.ts` the first mate on Claude and on Pi.

@@ -14,6 +14,7 @@ import { useShellStore } from "../app/store";
 import { Badge, Button, Disclosure, MicroLabel } from "../design";
 import { useMinute } from "../design/core/useMinute";
 import { focusWithRing } from "../design/focus";
+import { AdminStep } from "../devices/AdminStep";
 import type { ViewMac } from "../devices/viewWords";
 import {
   type HomeUpdateJobsBy,
@@ -300,6 +301,7 @@ export function HomeUpdateRow({ mac, checks }: { mac: ViewMac; checks: boolean }
                 <PasswordFreeLine
                   lead={m.viewHomeUpdatePasswordLine({ name })}
                   line={update.passwordLine}
+                  control={<AdminStep source={{ kind: "updates" }} completed={() => void read()} />}
                 />
               </div>
             ) : null}

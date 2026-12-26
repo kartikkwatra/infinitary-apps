@@ -94,8 +94,9 @@ Tags, delivery, Ask before merging, Decision cards, the cost limit, the folder, 
 `ProjectFileRules` (`src/core/projectFiles/projectFileRules.ts`) reads every registered repository's folder in its folder on the computer that runs the first mate.
 It reads git's object store at the default branch's commit (`git ls-tree`, `git cat-file`), never the checked-out files, so uncommitted edits and other branches never reach a rule.
 It reads at start, once a minute when the default branch moved, and before each run of one of a repository's rules, fetching the default branch first.
-A read that fetches nothing first lists the refs the default branch's commit is read from in one git, reads origin's `HEAD` from its file in the git folder, and keeps the last commit while both are unchanged (`ProjectFilesHeads`), since the whole read takes five to eight gits and on Linux each git start holds the main thread 10 to 20 ms.
-A default branch the checked-out branch decides is read whole each time, and so is one in a repository whose refs git keeps in a reftable unless origin's `HEAD` names a branch origin has; a change to the repository's remotes alone, with no ref moving, is read at the next read that fetches first or finds a ref moved.
+A read that fetches nothing first reads, with no git, the files the git folder keeps those refs in and the identity of its `packed-refs`, and keeps the last commit while they are unchanged (`ProjectFilesHeads`), since the whole read takes five to eight gits and on Linux each git start holds the main thread 10 to 30 ms.
+Once one changed, it lists the refs the default branch's commit is read from in one git, reads origin's `HEAD` from its file in the git folder, and keeps the last commit while both are unchanged, as when git packs its refs and no ref moves.
+A default branch the checked-out branch decides is read whole each time, and so is one in a repository whose refs git keeps in a reftable unless origin's `HEAD` names a branch origin has; a reftable folder's read always lists its refs in one git; a change to the repository's remotes alone, with no ref moving, is read at the next read that fetches first or finds a ref moved.
 A read runs in the background and never holds up the Scheduler's tick: a due file rule waits for a read of its repository that fetched first since it came due (`SchedulerOptions.fileRuleReady`), then runs, with what it last applied when the fetch failed.
 A repository whose folder or default branch cannot be read changes nothing: its rules keep what they last applied.
 The personal workspace has no project files.
@@ -113,21 +114,22 @@ A rule that is on, or paused, takes new text at a read only when every commit si
 Every merge the app makes counts as the captain's, whoever sent it: the captain's merge card click, his words to the first mate, the project's autonomy or a standing merge direction, as he granted each (`ChangeReceipt.approved`, `src/core/projectFiles/captainMerges.ts`).
 It counts only when the host put in a version its approval covers: the approved head, or one an accepted repair carried the approval to (`MergeAuthorization.lineage`); for a merge with no kept approval, or a reviewed pull request, the version the app sent.
 A merge whose host put in a push made after that version, as a host whose merge names no version may, waits, and so does one the app found already made on the host, even of the approved version: `ChangeReceipt.approved` is false for both.
-A merge the app sent whose answer never came is its own when a later read finds it made at the version it sent, whether that read follows the request, a later try or a later run, and counts as any merge it sent does; one found made at another version waits (`sentReadBack`, `src/core/orchestrator/mergeHostState.ts`).
-A merge the host's own merge queue made of the version a kept approval handed to it is the app's own too, until a read finds the host took it out of the queue, after which the app sends nothing unasked; one made after that removal, or at another version, waits (`queuedVersion`).
+A merge the app sent whose answer never came is its own when a later read finds it made at the version it sent, whether that read follows the request, a later try or a later run, and counts as any merge it sent does; one found made at another version waits (`mergeResult`, `src/core/storage/mergeReceipt.ts`).
+A merge the host's own merge queue made of the version a kept approval handed to it is the app's own too, until a read finds the host took it out of the queue, after which the app sends nothing unasked; one made after that removal, or at another version, waits (`mergeResult`).
 A merge commit lands each commit it brings in; a squash or a batch lands its one commit.
-In a project that lives only on the computer, a local merge lands every commit between where the default branch stood and where it left it, a fast-forward included: its receipt names both commits (`TaskDelivery.landedFrom`, `src/core/orchestrator/localLandReceipt.ts`).
+In a project that lives only on the computer, a local merge lands every commit between where the default branch stood and where it left it, a fast-forward included: its receipt names both commits (`ChangeReceipt.from`, `src/core/orchestrator/localLandReceipt.ts`).
 On a plain Git host, the merge's push lands every commit between where the host's default branch stood just before the push and the head it sent: the merge approval's receipt names both commits (`MergeAnswer.from`, `MergeAuthorization.receipt.from`).
 On GitHub, a rebase merge lands every commit it wrote onto the default branch: the app reads where the default branch stood before it from the repository's activity, so the receipt names both commits, for the task's own pull request and a reviewed one alike (`MergeAnswer.from`, `MergeReview.receipt.from`).
-When GitHub does not list that merge within about two seconds, only the merge's last commit counts, and a change an earlier commit made waits for Apply.
+The app counts the rewritten suffix ending at that merge only when the subjects and file changes match the nonempty commits of the sent version in order; a preceding push in the same activity range does not count.
+When GitHub does not list that merge within about two seconds, or the source commits are unavailable or do not match, only the merge's last commit counts, and a change an earlier commit made waits for Apply.
 On GitLab, a merge without squash under the project's fast-forward merge method moves the default branch straight to the merge request's head: the receipt names that head and the start of the diff version GitLab merged, so every commit of that version counts, for the task's own merge request and a reviewed one alike (`MergeAnswer.from`, `MergeReview.receipt.from`).
 When GitLab's answer names no diff version for the merged head, only the head counts.
 A change merged outside the app, by someone else on the project's host, by hand before the app's merge, or pushed straight to the default branch, waits: Settings shows Before, After and Apply, and the rule runs its last applied text until the captain applies it.
-A merge the app sent with no kept approval, which the host's own merge queue took, is not one: the queue's merge of the version handed to it counts as any merge the app sent does, and one made at another version waits (`TaskDelivery.handedToQueue`, `handedToQueueReceipt`, `src/core/orchestrator/mergeHostState.ts`).
+A merge the app sent with no kept approval, which the host's own merge queue took, is not one: the queue's merge of the version handed to it counts as any merge the app sent does, and one made at another version waits (`TaskDelivery.handedToQueue`, `mergeResult`).
 A default branch rewritten so it no longer holds the commit a rule runs also waits for Apply.
 A change that removes a rule's files deletes a draft at once and otherwise waits for Apply, which deletes the rule.
 A merge the app reads back from the host, after the host answered it as still merging or its answer was lost, names the commits the host's reading names: on GitLab, a merge request merged by the project's fast-forward merge method without squash names the head it left the default branch at and the start of the diff version GitLab merged (`ForgePull.mergedFrom`, `MergeReview.receipt.from`).
-When such a merge counts as the captain's, every commit of that version counts; one the app found already made keeps the start on its receipt and still waits (`appMergeFacts`).
+When such a merge counts as the captain's, every commit of that version counts; one the app found already made keeps the start on its receipt and still waits (`changeOutcome`).
 
 Changed text is a new revision of the rule, and a delivery not yet handed to the first mate is taken back, as for an edit in Setup.
 No read turns a rule on, pauses it or stamps the captain's authority; only a merge that counts as the captain's, or Apply, stamps it.
@@ -142,6 +144,7 @@ The app reads the repository again and refuses when the waiting change is no lon
 
 A file that cannot be read, is not text, is not valid JSON, names a grant, holds a key its schema does not take, or holds an invalid value is a fault named by its path.
 A rule file with no partner, an empty prompt, a key that is not lowercase words, a schedule under the floor, a time zone that does not exist, or a changed `once` time that has passed is a fault too.
+A key of lowercase words longer than 64 characters is the same fault, whose words name the limit and say a shorter name passes (`badRuleKeyOf`).
 Any other file in the folder is named as one the app does not read.
 
 A fault holds back only what it declares: a rule file holds back its own rule, `settings.json` holds back the settings, and the rest stays applied.
@@ -240,7 +243,10 @@ The merge card's host strip says what merging does to the repository's rules, on
 A change to `settings.json` says what it does to each setting, such as "Merging sets this repository's rigor to Careful.", "Merging sets this repository's working branch to staging." or "Merging returns this repository's scope to the one saved in the app.", and names only the file when either version is faulty.
 A change to a runbook's folder says what it does to that runbook: "Merging adds the Release runbook to Harbour; it arrives off.", "Merging changes the Release runbook's first-mate guide." or "Merging removes the Release runbook."
 A change to a panel's folder says the same of that panel: "Merging adds the Deploys panel to Harbour; it arrives off.", "Merging changes the Deploys panel; a version that asks to read or do more waits for your Allow." or "Merging removes the Deploys panel."
-The paths and settings are read with the change's lines (`WorkspaceService.changeLines`, `projectFolderChanges`).
+The paths and settings are read with the change's lines (`WorkspaceService.changeLines`,
+`projectFolderChanges`),
+so a change built on another task's approved version names only what its own commits do to the rules;
+that task's own merge card names the rest.
 
 ## What the first mate hears
 

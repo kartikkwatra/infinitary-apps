@@ -47,6 +47,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its crewmate's current turn ends"],
+        waitingForSaid: [{ m: "crewmateMoveTurnEnds" }],
         messages: "reach",
       },
     });
@@ -72,6 +73,10 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its crewmate's current turn ends", "Kun's Mac mini is in reach"],
+        waitingForSaid: [
+          { m: "crewmateMoveTurnEnds" },
+          { m: "crewmateMoveComputerInReach", a: { computer: "Kun's Mac mini" } },
+        ],
         messages: "reach",
       },
     });
@@ -259,6 +264,9 @@ describe("a started task moves to another computer (INF-1713, real git)", {
     expect(h.moveIn).not.toHaveBeenCalled();
     const view = h.supervisor.moves.computerMoveFacts(record()).computerMove;
     expect(view?.waitingFor).toEqual([`${HERE.this} confirms the move`]);
+    expect(view?.waitingForSaid).toEqual([
+      { m: "crewmateMoveSourceConfirms", a: { computer: { m: "placeThisComputer" } } },
+    ]);
     confirmed.resolve(false);
     expect(await asked).toEqual({
       ok: true,

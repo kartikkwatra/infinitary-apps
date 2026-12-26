@@ -8,6 +8,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import type { InstalledRoot } from "./framedPanels";
 import type { PanelKeptFiles } from "./panelKeptFiles";
 import type { PanelMountsHolder } from "./panelMounts";
+import type { PanelPresses } from "./panelPresses";
 import type { PanelFailingReadsOptions } from "./panelReadCounting";
 import type { PersonalStore } from "./personalStore";
 
@@ -99,6 +100,11 @@ export type PersonalExtensionsOptions = {
   keptFiles?: PanelKeptFiles;
   /** The reads of the captain's own panels that keep failing; absent, nothing is counted. */
   failingReads?: PanelFailingReadsOptions;
+  /**
+   * The panels the captain has pressed in, whose pages may start sound with
+   * no press of their own (`PanelPresses`); absent, every page waits for one.
+   */
+  presses?: Pick<PanelPresses, "has" | "note" | "forget">;
 };
 
 /** A panel whose `server.ts` the app refused, as the first mate hears the captain asked to update it. */

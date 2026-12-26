@@ -99,6 +99,7 @@ function links(
 ) {
   const decides: Decide[] = [];
   const creates: string[] = [];
+  let shares = 0;
   const fetcher: typeof fetch = async (input, init) => {
     if (service.unreachable) throw new TypeError("fetch failed");
     const url = new URL(String(input));
@@ -125,8 +126,11 @@ function links(
     readFile: () => undefined,
     now: () => Date.now(),
     emit: () => {},
+    created: () => {
+      shares += 1;
+    },
   });
-  return { links: made, decides, creates };
+  return { links: made, decides, creates, shares: () => shares };
 }
 
 /** The look a window sends with a press: the card's version its preview showed, as the Share panel sends it. */
@@ -335,6 +339,30 @@ describe("cards shared as links", () => {
     const made = await shared.create("card-tax", CHOICES, seenLook(shared, "card-tax"));
     expect(made.ok).toBe(true);
     expect(creates).toHaveLength(1);
+  });
+
+  // INF-16627, the captain's choice "Yes: a Diagnostics event per share, under its install ID": one card_link_created
+  // per link Create link makes, whichever window or phone pressed it, since every one reaches this create.
+  it("counts one share for each link Create link makes, and none for a refusal, a card's second press or Update link", async () => {
+    const cards = new Map([["card-tax", card("card-tax", "Checkout rounds tax twice")]]);
+    const { links: shared, shares } = links(cards);
+    const stale = seenLook(shared, "card-tax");
+    const revised = card("card-tax", "Checkout rounds tax twice");
+    cards.set("card-tax", { ...revised, body: `${revised.body}<p>The key was revoked.</p>` });
+    expect(await shared.create("card-tax", CHOICES, stale)).toEqual({
+      ok: false,
+      refusal: "changed",
+    });
+    expect(shares()).toBe(0);
+
+    const link = await created(shared, "card-tax");
+    expect(shares()).toBe(1);
+    const again = await shared.create("card-tax", CHOICES, seenLook(shared, "card-tax"));
+    expect(again.ok && again.link.id).toBe(link.id);
+    cards.set("card-tax", { ...revised, body: `${revised.body}<p>Rotated again.</p>` });
+    const updated = await shared.update(link.id, CHOICES, seenLook(shared, "card-tax"));
+    expect(updated.ok && updated.link.version).toBe(2);
+    expect(shares()).toBe(1);
   });
 
   it("lists a picture the markup carries inline, sends it without its metadata, and leaves it out when asked", async () => {

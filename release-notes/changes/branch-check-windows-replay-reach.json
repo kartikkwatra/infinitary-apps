@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "branch-check-windows-replay-reach",
+      "reason": "Developer-only check routing: a pushed branch's check now runs the Windows-only tests its change reaches on Windows, and selects the outside intake replay test for a change to a script its seats copy; nothing in the app changes."
+    }
+  ]
+}

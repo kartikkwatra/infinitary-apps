@@ -3,6 +3,7 @@ import type Database from "better-sqlite3";
 import { expect, it } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { statementsDuring } from "../../../tests/helpers/statementRuns";
 import { KeptTaskRecords } from "../storage/keptTaskRecords";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -10,8 +11,6 @@ import { askEndingOf } from "./askEnding";
 
 /** Observe actual SQLite results, including payloads a narrower reader must never request. */
 function readsDuring(db: Database.Database, run: () => void) {
-  const statement = Object.getPrototypeOf(db.prepare("SELECT 1")) as Database.Statement;
-  const { get, all } = statement;
   const asks: string[] = [];
   const fullTasks: string[] = [];
   const childLookups: string[] = [];
@@ -20,28 +19,15 @@ function readsDuring(db: Database.Database, run: () => void) {
     if (/\bFROM captain_asks\b/i.test(source)) asks.push(String(row.id));
     if ("shape_json" in row && "delivery_json" in row) fullTasks.push(String(row.id));
   };
-  statement.get = function (...args: unknown[]) {
-    const row = get.apply(this, args as never);
-    observe(this.source, row);
-    return row;
-  };
-  statement.all = function (...args: unknown[]) {
-    if (/\bFROM (?:task_records|tasks) WHERE parent_id = \?/i.test(this.source))
+  for (const { source, rows, args } of statementsDuring(db, run).runs) {
+    if (/\bFROM (?:task_records|tasks) WHERE parent_id = \?/i.test(source))
       childLookups.push(String(args[0]));
     // The open threads' read-ahead looks up a whole level's children at once.
-    if (/\bFROM tasks WHERE parent_id IN \(SELECT value FROM json_each\(\?\)\)/i.test(this.source))
+    if (/\bFROM tasks WHERE parent_id IN \(SELECT value FROM json_each\(\?\)\)/i.test(source))
       childLookups.push(...(JSON.parse(String(args[0])) as string[]));
-    const rows = all.apply(this, args as never);
-    for (const row of rows) observe(this.source, row);
-    return rows;
-  };
-  try {
-    run();
-    return { asks, fullTasks, childLookups };
-  } finally {
-    statement.get = get;
-    statement.all = all;
+    for (const row of rows) observe(source, row);
   }
+  return { asks, fullTasks, childLookups };
 }
 
 // INF-2278: cold dismissal and the captain's Nov 2 9:42 AM card-choice sample
@@ -115,36 +101,6 @@ it.each(["close", "choice"] as const)(
       KeptTaskRecords.of(db).forgetAll();
       const reads = readsDuring(db, respond);
       const accepted = groups[0]!.map((id) => tasks.capture.getAsk(id));
-      const samplesMs: number[] = [];
-      const samplesCpuMs: number[] = [];
-      outsideCensus(() => {
-        for (let sample = 0; sample < 20; sample += 1) {
-          const cpu = process.cpuUsage();
-          const start = performance.now();
-          respond();
-          samplesMs.push(performance.now() - start);
-          const used = process.cpuUsage(cpu);
-          samplesCpuMs.push((used.user + used.system) / 1000);
-        }
-      });
-      console.info(
-        "Cold answer response receipt",
-        JSON.stringify({
-          response,
-          childLookups: reads.childLookups.length,
-          messages: groups.flat().length,
-          chains: groups.length,
-          fullTaskRows: reads.fullTasks.length,
-          askRows: reads.asks.length,
-          accepted: accepted.map((ask) => ({
-            id: ask?.id,
-            card: ask?.answerCardId,
-            at: ask?.acceptedAt,
-          })),
-          samplesMs,
-          samplesCpuMs,
-        }),
-      );
       expect(
         accepted.every((ask) => ask?.answerCardId === card.id && ask.acceptedAt !== null),
       ).toBe(true);

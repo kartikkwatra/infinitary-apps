@@ -407,9 +407,10 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
   });
 
   // INF-775 piece 1: GitHub as an integration, every caller through the github.com sign-in;
-  // a read runs and a change asks the captain (the captain's q5). INF-1108: the
+  // a read runs and a change asks the captain (the captain's q5). INF-17599: a change
+  // github_write sends at once asks nothing and is answered with that call. INF-1108: the
   // first mate's change waits for the same click, then goes as its own call.
-  it("reaches GitHub through the integration: reads run, and a crewmate's or the first mate's change waits for the captain's click", async () => {
+  it("reaches GitHub through the integration: reads run, a crewmate's own-project change is answered with github_write's call, and any other change waits for the captain's click", async () => {
     const { service, seen, tasks } = await fixture();
     const firstmateAsks: IntegrationAsk[] = [];
     const integrations = new IntegrationsService({
@@ -424,6 +425,7 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
           gateway: {
             read: (task, input, through) => service.read(task, input, through),
             write: (task, input, through) => service.write(task, input, through, true),
+            ownCall: (task, input, through) => service.ownCall(task, input, through),
             readAsSeat: (input) => service.readAsSeat(input),
             writeAsSeat: (input) => service.writeAsSeat(input),
           },
@@ -452,16 +454,32 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
     );
     expect(JSON.parse(other.text)).toMatchObject({ status: 200, body: [{ number: 5 }] });
 
-    // Even on the task's own project, a change through the integration is kept as an ask.
+    // On the task's own project, a change github_write sends at once is answered with that call.
     const comment = {
       method: "POST",
       path: "/repos/octo/meter/issues/1/comments",
       body: JSON.stringify({ body: "Thanks" }),
     };
-    const kept = await crewmate.call(
+    const own = await crewmate.call(
       "github",
       "write",
       comment,
+      undefined,
+      "To perform the task’s requested action.",
+    );
+    expect(own.refused).toBe("refused");
+    expect(own.text).toContain(`method POST, path ${comment.path}`);
+    expect(tasks.get("task-1")?.delivery?.writeAsks ?? []).toEqual([]);
+    // Any other change through the integration is kept as an ask.
+    const issue = {
+      method: "POST",
+      path: "/repos/acme/site/issues",
+      body: JSON.stringify({ title: "meter" }),
+    };
+    const kept = await crewmate.call(
+      "github",
+      "write",
+      issue,
       undefined,
       "To perform the task’s requested action.",
     );
@@ -473,16 +491,16 @@ describe("the GitHub gateway through crewmate tools and the app's sign-in", () =
     expect(ask).toMatchObject({
       kind: "integration",
       action: "write",
-      input: JSON.stringify(comment),
+      input: JSON.stringify(issue),
     });
     const click = await integrations.sendAsk("task-1", ask?.id ?? "");
     expect(click).toMatchObject({ ok: true, outcome: { kind: "ran" } });
     expect(seen.filter((request) => request.method === "POST")).toEqual([
       {
         method: "POST",
-        path: comment.path,
+        path: issue.path,
         auth: "Bearer gho_fixture_owned_by_app",
-        body: comment.body,
+        body: issue.body,
       },
     ]);
 
@@ -1303,4 +1321,42 @@ it("sends an operation's own-project write but holds an outside write", async ()
     ).text,
   ).toContain("Not sent");
   expect(seen).toHaveLength(before);
+});
+
+// Several accounts on one host (docs/forge.md, "Several accounts on one host"): a write kept for
+// the captain's click goes through the account it was asked through, or is not sent.
+describe("a kept write through a host's sign-in", () => {
+  it("is refused when the sign-in holds another account by the click", async () => {
+    let holds = "5821403";
+    const { service, tasks, writeWithoutProject, seen } = await fixture({
+      accountOfSignIn: () => holds,
+    });
+    await writeWithoutProject.run({
+      method: "POST",
+      path: "/repos/octo/meter/issues/1/comments",
+      body: JSON.stringify({ body: "Thanks" }),
+    });
+    const ask = tasks.get("task-2")?.delivery?.writeAsks?.at(-1) as ForgeWriteAsk | undefined;
+    expect(ask?.account).toBe("5821403");
+    holds = "7310442";
+    expect(await service.sendAsk("task-2", ask?.id ?? "")).toMatchObject({
+      ok: false,
+      outcome: { kind: "refused" },
+    });
+    expect(seen.filter((item) => item.method === "POST")).toEqual([]);
+  });
+
+  it("is sent while the sign-in still holds the account it was asked through", async () => {
+    const { service, tasks, writeWithoutProject, seen } = await fixture({
+      accountOfSignIn: () => "5821403",
+    });
+    await writeWithoutProject.run({
+      method: "POST",
+      path: "/repos/octo/meter/issues/1/comments",
+      body: JSON.stringify({ body: "Thanks" }),
+    });
+    const ask = tasks.get("task-2")?.delivery?.writeAsks?.at(-1) as ForgeWriteAsk | undefined;
+    await service.sendAsk("task-2", ask?.id ?? "");
+    expect(seen.filter((item) => item.method === "POST")).toHaveLength(1);
+  });
 });

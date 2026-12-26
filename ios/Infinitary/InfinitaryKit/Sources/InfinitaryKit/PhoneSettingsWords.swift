@@ -101,6 +101,8 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
         public let line: String?
         public let note: String?
         public let empty: String?
+        /// While its computer's pick carries the warn mark: the pick's spoken name, its label and why.
+        public let marked: String?
         public let rows: [Row]
     }
     public struct Mark: Decodable, Sendable, Equatable {
@@ -109,6 +111,8 @@ public struct PhoneIntelligencePage: Decodable, Sendable, Equatable {
     }
     public let summary: String
     public let asOf: String?
+    /// With more than one computer, the pick's name: the page shows one computer's group at a time.
+    public let computers: String?
     public let groups: [Group]
     public let marks: [Mark]
     public let foot: String

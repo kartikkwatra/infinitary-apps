@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-main-0-8-22-repairs",
+      "reason": "The fork's own copy keeps the System resource scheduler on where its line already served runs, so its runs on GitHub keep working, and leaves a task whose run is on GitHub out of the moves for a long wait; a published release has no runs on GitHub, so nobody using a release sees it."
+    }
+  ]
+}

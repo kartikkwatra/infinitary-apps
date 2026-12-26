@@ -313,7 +313,7 @@ export function ownCore(): OwnCore {
       sshConnections: ssh,
       // A reset's computers out of reach, which nothing here waits on.
       resetFarewells: { start: () => () => {}, resume: () => {} },
-      settings: { getDictation: () => ({ enabled: true }) },
+      dictation: { choice: { enabled: true, key: "AltRight" } },
       quota: { onWindowFocus: vi.fn(), onResumed: vi.fn() },
       cardLinkInput,
       personal: { framePanelDir: () => "/own/panels", windowFocused: vi.fn() },

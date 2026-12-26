@@ -111,7 +111,7 @@ const keptAncestry = new KeptAncestry(ANCESTRY_ANSWERS_KEPT);
  * `.git` folder. A folder whose `.git` is a file, a linked worktree or a
  * submodule, reads as not known complete.
  */
-function completeHistory(repoDir: string): boolean {
+export function completeHistory(repoDir: string): boolean {
   const gitDir = join(repoDir, ".git");
   try {
     return statSync(gitDir).isDirectory() && !existsSync(join(gitDir, "shallow"));

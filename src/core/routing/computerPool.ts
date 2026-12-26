@@ -95,6 +95,7 @@ export function computerBoardModels(
     reasoningCapabilities?: ReasoningCapabilities;
     speeds?: readonly CrewSpeed[];
     servedSpeed?: { speed: CrewSpeed; at: number };
+    persistent?: true;
   }[];
 }[] {
   const rows: {
@@ -109,6 +110,7 @@ export function computerBoardModels(
       reasoningCapabilities?: ReasoningCapabilities;
       speeds?: readonly CrewSpeed[];
       servedSpeed?: { speed: CrewSpeed; at: number };
+      persistent?: true;
     }[];
   }[] = [];
   const offeredHere = new Set(here.flatMap((row) => row.models.map(servedModelKey)));
@@ -144,11 +146,21 @@ export function computerBoardModels(
       const models = served.models
         .filter((model) => !offeredHere.has(servedModelKey(model)))
         .map((model) => {
-          const { speeds, speedsUntil, servedSpeed: _speed, servedSpeedAt: _at, ...rest } = model;
+          const {
+            speeds,
+            speedsUntil,
+            servedSpeed: _speed,
+            servedSpeedAt: _at,
+            persistentUntil,
+            ...rest
+          } = model;
           const servedSpeed = freshServedSpeed(model);
           return {
             ...rest,
             ...(speeds && speedsUntil !== undefined && speedsUntil > Date.now() ? { speeds } : {}),
+            ...(persistentUntil !== undefined && persistentUntil > Date.now()
+              ? { persistent: true as const }
+              : {}),
             ...(servedSpeed ? { servedSpeed } : {}),
           };
         });

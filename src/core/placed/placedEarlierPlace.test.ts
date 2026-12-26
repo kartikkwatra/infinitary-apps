@@ -14,10 +14,14 @@ import {
   placedWorldHooks,
   world,
 } from "../../../tests/helpers/placedWorld";
+import { changesWithout } from "../connection/contractChanges";
 import { PlacedTasks } from "../helper/placedTasks";
 import { crewmatePlacedDir } from "../paths";
 import { PlacedLedger } from "./placedLedger";
 import { PlacedRequests } from "./placedRequests";
+
+/** A computer built before stays were numbered (`stay-numbers.md`). */
+const OLDER = { changes: changesWithout("stay-numbers") ?? [] };
 
 /**
  * A task whose home keeps a place in its events from an earlier conversation
@@ -25,6 +29,11 @@ import { PlacedRequests } from "./placedRequests";
  * work as already heard, since it read the place 98,371 another computer's
  * conversation had reached, while the new one counted from 1. Real home,
  * computer, connection and Pi over the stub model (`placedWorld.ts`).
+ *
+ * The computer here is built before stays were numbered, which keeps this
+ * check of the home's place (docs/helper.md, "A task's stay"); one that
+ * numbers stays never sends an earlier conversation's count, which
+ * `placedStays.test.ts` replays against the number.
  */
 
 // Integration budget (docs/test-cohorts.md): two computers, a move with real
@@ -79,7 +88,7 @@ function answerAsEarlierHome(home: PlacedHome) {
 describe("a task whose home keeps a place from an earlier conversation (INF-14979)", () => {
   it("hears every event of a turn there, its tool call included, though the home's place is higher", async () => {
     const homeLines: string[] = [];
-    const at = await world(undefined, { homeLog: (line) => homeLines.push(line) });
+    const at = await world(undefined, { ...OLDER, homeLog: (line) => homeLines.push(line) });
     const home = at.home();
     keepEarlierPlace(home, "t-placed");
     model([
@@ -109,6 +118,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
   it("hears the turn of a task moved there from this computer, whose home kept a place from an earlier conversation", async () => {
     const project = await gitProject();
     const at = await world(() => project.forge(Buffer.from("")), {
+      ...OLDER,
       runsHere: true,
       signedInTo: [computerAccount("acct_placed_there", PROVIDER)],
       served: [{ accountId: "acct_placed_there", models: [{ provider: PROVIDER, id: MODEL }] }],
@@ -126,7 +136,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
     ).toMatchObject({ ok: true });
     await expect.poll(() => home.tasks.get("t-moved")?.shape?.computer_move).toBeUndefined();
     expect(home.tasks.get("t-moved")?.deviceId).toBe(at.deviceId);
-    // Set aside at the move, before the conversation there sends anything.
+    // Set aside once the move's commit began the next stay, before the conversation there sends anything.
     expect(placesSetAside(home, "t-moved")).toEqual([{ kept: EARLIER, ended: EARLIER }]);
     await home.supervisor.steer.steerCrewmate("t-moved", "Make the footer blue there.");
     await expect.poll(() => home.tasks.get("t-moved")?.outcome).toBe("Made the footer blue there.");
@@ -135,7 +145,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
   });
 
   it("keeps its place when an answer from that computer is older than events it took since (INF-14979)", async () => {
-    const at = await world();
+    const at = await world(undefined, OLDER);
     const home = at.home();
     model([{ text: "Made the footer blue." }, { text: "Made the header blue." }]);
     await at.start("t-placed");
@@ -202,7 +212,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
   }
 
   it("takes events that were on their way when it took up that computer's count from its roster (spec check)", async () => {
-    const at = await world();
+    const at = await world(undefined, OLDER);
     const home = at.home();
     keepEarlierPlace(home, "t-placed");
     const turn = firstEventsOnTheirWay(home);
@@ -220,7 +230,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
   });
 
   it("takes every event of that computer's count after a restart, its place taken up from that count before it (spec check)", async () => {
-    const at = await world();
+    const at = await world(undefined, OLDER);
     const earlierRun = at.home();
     keepEarlierPlace(earlierRun, "t-placed");
     const turn = firstEventsOnTheirWay(earlierRun);
@@ -242,7 +252,7 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
   });
 
   it("hears a turn there whose first events are on hand when a roster read finds the place an earlier conversation's", async () => {
-    const at = await world();
+    const at = await world(undefined, OLDER);
     const home = at.home();
     keepEarlierPlace(home, "t-placed");
     model([{ text: "Made the footer blue." }]);
@@ -286,7 +296,10 @@ describe("a task whose home keeps a place from an earlier conversation (INF-1497
    */
   async function stuckBehindEarlierPlace() {
     const computerLines: string[] = [];
-    const at = await world(undefined, { computerLog: (line) => computerLines.push(line) });
+    const at = await world(undefined, {
+      ...OLDER,
+      computerLog: (line) => computerLines.push(line),
+    });
     const earlierHome = at.home();
     keepEarlierPlace(earlierHome, "t-stuck");
     const skipped = answerAsEarlierHome(earlierHome);

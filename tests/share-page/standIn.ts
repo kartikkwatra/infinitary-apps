@@ -10,7 +10,8 @@ import { type WebSocket, WebSocketServer } from "ws";
  * with the service's own rules for what a viewer sees: a question's split only once that browser voted on it, a vote
  * or note only after the bot check, flat replies, a link's version and its end. It keeps the live connection's rules
  * a page's own mistakes meet: the bare text `ping` answered with `pong` and never counted, any other message not on
- * the service's list refused, and a socket closed on its eleventh refused message. What it leaves out - the other
+ * the service's list refused, and a socket closed on its eleventh refused message. `openLinks` is what a new link's
+ * answer says of the sharer's open links; the stand-in itself never counts them. What it leaves out - the other
  * limits, the ledger, fingerprints, reports pausing a link after three networks - the service's own tests own; `pause`
  * stands in for that last one. The same page tests run against the service itself through `SHARE_SERVICE`
  * (docs/card-links.md, "Testing the page").
@@ -64,6 +65,11 @@ export class ShareStandIn {
   private readonly server = new WebSocketServer({ noServer: true });
   private readonly who = new WeakMap<WebSocket, Who>();
   private readonly refused = new WeakMap<WebSocket, number>();
+  /**
+   * The open links a sharer may have, said with each new link, or null for no count. Unset leaves the field out, as a
+   * service from before it does.
+   */
+  openLinks: number | null | undefined;
   /** Every report the page sent, for the tests to read. */
   readonly reports: { id: string; key: string; reason: string }[] = [];
 
@@ -130,7 +136,7 @@ export class ShareStandIn {
         notes: new Map(),
         sockets: new Set(),
       });
-      return send(response, 201, { id: linkId, owner, expires });
+      return send(response, 201, { id: linkId, owner, expires, openLinks: this.openLinks });
     }
     const linkId = parts[1] ?? "";
     const link = this.links.get(linkId);

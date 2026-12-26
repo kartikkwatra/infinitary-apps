@@ -930,6 +930,50 @@ describe("the Claude seat's turns", () => {
     }
   });
 
+  // Claude Code OTLP parity: a call's usage names the level the client ran it at, for the usage
+  // report; a subagent's own model may run at another level, so a call with its share names none.
+  it("names its client's level on a call of its own model, and none on one a subagent shared", async () => {
+    const s = seat({
+      onInput: (message, emit) => {
+        emit(say.running);
+        emit(say.ack(message));
+        emit({ ...say.messageStart, event: { type: "message_start", message: { model: MODEL } } });
+        const turn = s.harness().inputs.length;
+        const result = say.result("Aye.", { input: 10 * turn, output: 5 * turn });
+        if (turn === 2)
+          Object.assign(result.modelUsage, {
+            "claude-haiku-4-5": {
+              inputTokens: 4,
+              outputTokens: 2,
+              cacheReadInputTokens: 0,
+              cacheCreationInputTokens: 0,
+            },
+          });
+        emit(result);
+        emit(say.idle);
+      },
+    });
+    const session = await s.factory(spec());
+    const events = recorder(session);
+    try {
+      session.setThinkingLevel("high");
+      await session.prompt("Which project holds the plan?");
+      await session.prompt("Ask a helper to read it.");
+      expect(
+        events.flatMap((event) =>
+          event.type === "turn_end"
+            ? [[event.usage?.models?.map((part) => part.model), event.usage?.effort]]
+            : [],
+        ),
+      ).toEqual([
+        [[MODEL], "high"],
+        [[MODEL, "claude-haiku-4-5"], undefined],
+      ]);
+    } finally {
+      session.dispose();
+    }
+  });
+
   it("raises its effort for a captain turn, per turn, only when it changes", async () => {
     const s = seat({ onInput: answering() });
     const session = await s.factory(spec());

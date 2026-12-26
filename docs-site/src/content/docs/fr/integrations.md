@@ -1,41 +1,4 @@
 ---
-source:
-  start:
-    "3d136546609fb933"
-  "#where-integrations-live":
-    "911a6a012d9f42d2"
-  "#github-gitlab-github-enterprise-and-bitbucket":
-    "236e8b2d97cc0ee8"
-  "#google-gmail-calendar-drive-docs-and-sheets":
-    "aa0abbcc99135b0a"
-  "#mcp-servers":
-    "85b4183bd4e027f3"
-  "#several-accounts-of-one-service":
-    "250c340851467e32"
-  "#use-on":
-    "36eb2dec03f1f83f"
-  "#on-a-computer-your-organization-manages":
-    "42b4d37d4e547cc9"
-  "#a-server-that-asks-you-to-sign-in":
-    "d9e9e48f6b18ccb1"
-  "#slack":
-    "ac4e0d07820e5b76"
-  "#x":
-    "54d206328fd43375"
-  "#a-server-that-needs-an-app-of-your-own":
-    "91b5c7e04d4e1cba"
-  "#what-each-action-may-do-without-asking-you":
-    "a2c47461469ea377"
-  "#a-crewmate-that-reads-words-anyone-can-write":
-    "0e9db82c221cf93e"
-  "#what-an-integration-can-tell":
-    "bd61cabcca4cb06f"
-  "#the-infinitary-command":
-    "74fcf724a8802167"
-  "#private-sites":
-    "2b9ff9c62d57a5ba"
-  "#next":
-    "505f7c24335e55d4"
 title: Intégrations
 description: Connectez GitHub, GitLab, Bitbucket, Google et des serveurs MCP pour que votre second et votre équipage puissent les joindre, et choisissez ce que chacun peut faire sans vous demander.
 ---
@@ -94,6 +57,11 @@ Si un autre ordinateur exécute du travail pour vous, il a son propre groupe ici
 Voir [Vos autres ordinateurs](/fr/your-other-computers/).
 
 Se déconnecter de GitHub arrête les clonages privés et les demandes de tirage jusqu’à ce que vous vous reconnectiez.
+
+Pour ajouter un autre compte sur le même hébergeur de code, appuyez de nouveau sur **GitHub**, ou sur le bouton de l’hébergeur, et connectez-vous sur sa page avec l’autre compte.
+Chaque compte est une ligne à part, nommée d’après son identifiant, avec son propre **Commits au nom de** et ses propres règles et autorisations.
+Chaque projet utilise l’un d’eux ; voir [Projets](/fr/projects/#several-accounts-on-one-host).
+Supprimer un compte qu’utilisent des projets les liste d’abord : déplacez-les vers un autre compte, ou laissez leurs tâches attendre que ce compte se reconnecte.
 
 ## Google : Gmail, Agenda, Drive, Docs et Sheets {#google-gmail-calendar-drive-docs-and-sheets}
 
@@ -216,7 +184,7 @@ Chaque compte que vous connectez est une ligne à part, avec son nom, ses règle
 Quand deux lignes atteignent le même service, votre second et votre équipage nomment la ligne qu’ils visent et disent quel compte ils ont utilisé.
 Une demande qui ne nomme que le service, comme Notion, est refusée plutôt que devinée, et quand vos mots laissent le compte ouvert, ils vous demandent avant que rien ne soit envoyé ou modifié.
 La carte d’approbation indique quel compte agirait quand le service dit qui est connecté.
-GitHub et Google prennent un seul compte chacun pour l’instant.
+Google, GitHub, GitLab, GitHub Enterprise et Bitbucket prennent chacun plusieurs comptes ; pour les hébergeurs de code, voir ci-dessous.
 
 ### Utiliser pour {#use-on}
 
@@ -306,6 +274,37 @@ Pour connecter un autre compte X, appuyez de nouveau sur **X**, gardez **L’app
 Retirer une ligne X oublie sa connexion ; X garde l’accès de votre app jusqu’à ce que vous le retiriez dans les apps connectées de X, que l’onglet propose d’ouvrir.
 Votre second peut aussi vous proposer X sur une carte : son **Ouvrir Intégrations** ouvre cette configuration, et rien ne démarre avant que vous appuyiez sur **Connecter**.
 
+#### Discord {#discord}
+
+**Discord**, à côté de **X**, connecte Discord par un bot que vous créez dans le Developer Portal de Discord, car Discord ne laisse entrer une app comme Infinitary d’aucune autre façon.
+Une seule ligne Discord couvre chaque serveur où se trouve le bot.
+
+1. Appuyez sur **Discord**, qui ouvre **Connecter Discord par votre propre bot**.
+2. Appuyez sur **Ouvrir le Developer Portal**, connectez-vous à Discord, appuyez sur **New Application** et donnez-lui un nom.
+3. Sur la page **Bot** de l’application, activez **Message Content Intent**, désactivez **Public Bot** et enregistrez les modifications.
+4. Sur la même page, appuyez sur **Reset Token**, puis copiez le jeton dans la configuration.
+5. Appuyez sur **Connecter**. Infinitary vérifie le jeton auprès de Discord.
+6. Appuyez sur **Ajouter à un serveur**, choisissez un serveur et appuyez sur **Authorize**. Ajouter un bot demande l’autorisation **Manage Server** dans ce serveur.
+7. Appuyez sur **Vérifier maintenant** pour lister les serveurs du bot, puis sur **Terminé**.
+
+Infinitary garde le jeton dans [Secrets](/fr/secrets/) et ne l’envoie qu’à Discord ; votre second et votre équipage ne le voient jamais.
+Tant que **Message Content Intent** est désactivé, le bot lit les messages sans leur texte, et la configuration et la ligne l’indiquent avec **Ouvrir la page du bot**.
+Le bot publie sous son propre nom, jamais sous le vôtre, et ne lit que les salons dans lesquels un serveur le laisse entrer.
+Son invitation ne demande aucun réglage de modération, de rôles, de salons ou de serveur, donc votre second et votre équipage ne peuvent rien faire de tout cela.
+
+Votre second et votre équipage atteignent ces actions de Discord : lister les serveurs et les salons que le bot voit, lire des messages, un message par son lien, des fils, des épingles et un membre, chercher dans les messages d’un serveur, et enregistrer une pièce jointe comme fichier, qui lisent ; publier un message, une réponse ou un message dans vos propres messages privés, et ouvrir un fil, qui envoient ; et ajouter une réaction, modifier un message du bot lui-même et le supprimer, qui modifient.
+**Autoriser pour cette tâche** et **Toujours autoriser ici** sur une publication couvrent ce seul salon : publier dans un autre salon vous demande encore.
+Supprimer un message vous demande à chaque fois.
+Une publication ne notifie que les membres qu’elle nomme, et jamais @everyone, @here ou un rôle.
+Vos messages privés sont ceux du propriétaire de l’application ; quand une équipe Discord possède l’application, la ligne demande quel membre vous êtes.
+Le bot ne peut vous écrire en message privé que si vous partagez un serveur avec lui et autorisez les messages privés des membres de ce serveur, dans les **Paramètres de confidentialité** du serveur dans Discord.
+Discord interdit d’utiliser le texte des messages pour entraîner un modèle d’IA sans son autorisation ; ce sur quoi votre fournisseur d’IA s’entraîne dépend de ses propres conditions.
+Quand Discord demande à Infinitary de ralentir, cette action attend le temps que Discord indique avant de repartir.
+Quand Discord n’accepte plus le jeton, la ligne indique **doit se reconnecter** ; collez sur la ligne un nouveau jeton obtenu avec **Reset Token**.
+Pour connecter un autre bot, appuyez de nouveau sur **Discord**.
+Retirer une ligne Discord oublie son jeton ; le jeton fonctionne encore jusqu’à ce que vous le réinitialisiez ou supprimiez l’application dans le Developer Portal, que l’onglet propose d’ouvrir.
+Votre second peut aussi vous proposer Discord sur une carte : son **Ouvrir Intégrations** ouvre cette configuration, et rien ne démarre avant que vous appuyiez sur **Connecter**.
+
 #### Un serveur qui a besoin de votre propre app {#a-server-that-needs-an-app-of-your-own}
 
 Certains services, comme Slack, Asana, HubSpot et GitHub, ne laissent pas Infinitary s’enregistrer lui-même pour se connecter.
@@ -358,6 +357,7 @@ Une modification d’un équipier sur GitHub, GitLab ou Bitbucket qui vous atten
 - **Pas maintenant** n’exécute rien.
 
 Votre réglage **Actions de l’équipage** passe en premier. En **Demander d’abord**, chaque ajout, modification ou envoi qu’un équipier demande vous attend, même là où vous aviez choisi **Toujours autoriser**, et sa carte ne propose que **Seulement cette fois** et **Pas maintenant** ; ses lectures s’exécutent comme avant. En **Revue automatique**, le relecteur vérifie d’abord chaque ajout, modification ou envoi, et celui qu’il arrête vous attend sur la carte.
+Une lecture ou une modification d’un équipier sur GitHub, GitLab ou Bitbucket ne demande que lorsque sa propre commande le ferait aussi : ce que cette commande fait sans demander, comme lancer les vérifications de son propre projet, n’affiche aucune carte, quel que soit le mode.
 
 Quand un équipier demande plusieurs fois sur une même connexion, les demandes partagent une seule carte, une ligne chacune avec une case **Autoriser** cochée.
 Décochez une ligne, et elle ne s’exécute jamais.
@@ -410,12 +410,18 @@ Une ligne ouverte les liste avec la mention **signale**.
 - Gmail : **Un message arrive**.
 - Agenda : **Un événement d’agenda change**.
 - Un serveur MCP qui le propose : **Une ressource a changé**.
+- GitHub, GitLab, Bitbucket, Google et les outils en lecture seule d’un serveur MCP : **Sa réponse change**, pour une lecture que vous nommez, comme un chemin GitHub.
 - X : **Quelqu’un vous mentionne**, de n’importe qui ou d’un identifiant X que vous désignez.
 - Slack : **Quelqu’un répond dans un fil**, dans un fil que vous désignez par son lien ; **Un message est publié dans une conversation**, dans une conversation que vous désignez par son identifiant ou son lien ; et **Quelqu’un vous mentionne**, partout ou dans une conversation, un message direct qui vous est adressé comptant comme une mention.
+- Discord : **Un message est publié dans un salon ou un fil**, que vous désignez par son identifiant ou son lien ; **Un fil ou une publication de forum s’ouvre**, dans un salon textuel, d’annonces ou de forum que vous désignez ; **Quelqu’un vous mentionne ou mentionne le bot**, partout où le bot lit ou dans un serveur, une réponse à un message du bot comptant comme une mention ; et **Vous envoyez un message privé au bot**.
 
 Une automatisation Slack regarde toutes les deux minutes pour un fil ou une conversation et toutes les cinq pour les mentions, et vos propres messages ne la déclenchent jamais, pas plus que ceux de votre second et de votre équipage.
 Pour un fil ou une conversation, vous pouvez aussi désigner une personne, pour que seuls ses messages la déclenchent.
 Elle apprend où, qui, quand et le lien du message, jamais ses mots ; lire le message est une étape à part, qui vous demande d’abord comme toute autre.
+
+Une automatisation Discord regarde toutes les deux minutes pour les messages d’un salon et vos messages privés au bot, et toutes les cinq pour les fils et les mentions.
+Les messages du bot ne la déclenchent jamais, mais les vôtres oui, et pour un salon vous pouvez aussi désigner un membre, pour que seuls ses messages la déclenchent.
+Elle connaît le serveur, le salon, le fil, qui, quand et le lien du message, jamais les mots.
 
 Une automatisation X regarde toutes les cinq minutes, et vos propres publications ne la déclenchent jamais, pas plus que celles de votre second et de votre équipage.
 Elle apprend qui a publié, l’identifiant de la publication, quand et son lien, jamais les mots, et chaque publication qu’elle lit consomme vos crédits X.

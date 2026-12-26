@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "effort-switch-waits",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "A started task can change its reasoning level",
+      "body": "Ask your first mate to give a working task another reasoning level, and it keeps going in the same conversation on the same model. A crewmate in the middle of a turn finishes it first: the task's record says which level it changes to when the turn ends. Press Change now to stop the turn and carry on at the new level, or Keep to stay at the current one. The change is kept if you quit, and each step gets a line in the task's Activity.",
+      "picture": {
+        "dark": "effort-switch-waits-dark.webp",
+        "light": "effort-switch-waits-light.webp",
+        "alt": "A working task's record whose footer reads Changing reasoning to Low when this turn ends. It works at Medium until then, with Change now and Keep Medium buttons"
+      },
+      "docsSite": ["tasks-and-crewmates"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

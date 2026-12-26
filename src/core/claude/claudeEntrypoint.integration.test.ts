@@ -15,7 +15,7 @@ import { LOCAL_MACHINE_ID, type SessionSpec } from "../session/session";
 import { resolveClaudeExecutable } from "./claudeCli";
 import { MessageQueue, userMessage } from "./claudeQueryCore";
 import { claudeSessionOptions } from "./claudeSessionOptions";
-import { locateClaudeTranscript } from "./claudeTranscript";
+import { locateClaudeTranscriptAsync } from "./claudeTranscript";
 
 /**
  * INF-1627's accepted workaround for Claude Code issue 97074: identify
@@ -79,8 +79,12 @@ function boxed(shape: Shape) {
         ? { attachment: { model: MODEL, session: resume ? { resume: sessionId } : { sessionId } } }
         : {}),
     });
-  const transcript = () => {
-    const path = locateClaudeTranscript({ configDir: join(home, ".claude"), cwd, sessionId });
+  const transcript = async () => {
+    const path = await locateClaudeTranscriptAsync({
+      configDir: join(home, ".claude"),
+      cwd,
+      sessionId,
+    });
     return path
       ? readFileSync(path, "utf8")
           .trim()
@@ -131,10 +135,10 @@ function expectIdentity(requests: Awaited<ReturnType<typeof turn>>, entrypoint: 
   }
 }
 
-function expectTranscript(box: ReturnType<typeof boxed>, entrypoint: string, turns: number) {
-  const messages = box
-    .transcript()
-    .filter((row) => row.type === "user" || row.type === "assistant");
+async function expectTranscript(box: ReturnType<typeof boxed>, entrypoint: string, turns: number) {
+  const messages = (await box.transcript()).filter(
+    (row) => row.type === "user" || row.type === "assistant",
+  );
   expect(messages.filter((row) => row.type === "user")).toHaveLength(turns);
   expect(messages.length).toBeGreaterThan(turns);
   for (const row of messages) expect(row.entrypoint).toBe(entrypoint);
@@ -148,7 +152,7 @@ describe("Infinitary's Claude launch identity on the real client", () => {
     it(`identifies the ${shape}'s requests and persisted messages as infinitary`, async () => {
       const box = boxed(shape);
       expectIdentity(await turn(box.options(), "Say left."), "infinitary");
-      if (shape !== "question") expectTranscript(box, "infinitary", 1);
+      if (shape !== "question") await expectTranscript(box, "infinitary", 1);
       else expect(box.transcriptFiles()).toEqual([]);
     });
   }
@@ -158,7 +162,7 @@ describe("Infinitary's Claude launch identity on the real client", () => {
     const resumed = await turn(box.options(true), "What word did I ask you to remember?");
     expectIdentity(resumed, "infinitary");
     expect(resumed[0]?.raw).toContain("Remember the word lighthouse.");
-    expectTranscript(box, "infinitary", 2);
+    await expectTranscript(box, "infinitary", 2);
   });
   it("observes the SDK default in a control with the app identity removed", async () => {
     const box = boxed("seat");
@@ -166,6 +170,6 @@ describe("Infinitary's Claude launch identity on the real client", () => {
     const env = { ...options.env };
     delete env.CLAUDE_CODE_ENTRYPOINT;
     expectIdentity(await turn({ ...options, env }, "Say right."), "sdk-ts");
-    expectTranscript(box, "sdk-ts", 1);
+    await expectTranscript(box, "sdk-ts", 1);
   });
 });

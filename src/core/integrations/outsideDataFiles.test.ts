@@ -4,7 +4,7 @@ import { fencedAnswer } from "@shared/outsideData";
 import { outsideDataDeletedNote } from "@shared/savedOutsideData";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { encodeClaudeProjectDir, locateClaudeTranscript } from "../claude/claudeTranscript";
+import { encodeClaudeProjectDir, locateClaudeTranscriptAsync } from "../claude/claudeTranscript";
 import { ClaudeFiles, rewrite } from "./outsideDataFiles";
 
 const SESSION = "b0cd136b-1ae0-4fc3-b4e1-3c8a17807411";
@@ -80,7 +80,7 @@ describe("the Claude client's files of a session", () => {
         const found = listed.filesOf(id);
         expect(found.sort(), `layout ${layout}, ${id}`).toEqual(placed.get(id)?.sort());
         for (const configDir of folders) {
-          const searched = locateClaudeTranscript({ configDir, cwd, sessionId: id });
+          const searched = await locateClaudeTranscriptAsync({ configDir, cwd, sessionId: id });
           if (searched) expect(found, `layout ${layout}, ${id}`).toContain(searched);
         }
       }
@@ -93,7 +93,7 @@ describe("the Claude client's files of a session", () => {
 // "Moving work between Claude accounts"), so a scrub must not date a frozen
 // copy newer than the live one.
 describe("replacing due words in a Claude transcript", () => {
-  it("keeps the file's times, so a frozen copy stays older than the live one", () => {
+  it("keeps the file's times, so a frozen copy stays older than the live one", async () => {
     const day = 24 * 60 * 60 * 1000;
     const read = Date.UTC(2026, 8, 20, 16, 5);
     const now = read + 31 * day;
@@ -120,7 +120,7 @@ describe("replacing due words in a Claude transcript", () => {
     const writtenAt = new Date(read + day);
     utimesSync(frozen, writtenAt, writtenAt);
 
-    const replaced = rewrite(
+    const replaced = await rewrite(
       frozen,
       { due: (label, at) => label === "google-data" && at <= now - 30 * day, note: () => note },
       [],
@@ -129,5 +129,50 @@ describe("replacing due words in a Claude transcript", () => {
     expect(replaced).toBe(1);
     expect(readFileSync(frozen, "utf8")).not.toContain("Lena");
     expect(statSync(frozen).mtimeMs).toBe(writtenAt.getTime());
+  });
+});
+
+// INF-17642: "a pass no longer lifts the app's memory by gigabytes". A file
+// read whole is held outside the JavaScript heap until a full collection, so
+// a pass over a first mate's conversations took all of their size at once.
+describe("the memory a pass takes", () => {
+  it("stays within a few megabytes over a conversation of 64 MB, read and written again", async () => {
+    const read = Date.UTC(2026, 8, 20, 16, 5);
+    const result = (id: string, text: string) =>
+      JSON.stringify({
+        type: "message",
+        timestamp: new Date(read).toISOString(),
+        message: { role: "toolResult", toolCallId: id, content: [{ type: "text", text }] },
+      });
+    const log = "a1b2c3d fix(board): keep the card order when a task closes; ".repeat(1_000);
+    const turns = Array.from({ length: 1_100 }, (_, turn) => result(`call-${turn}`, log));
+    const answer = fencedAnswer("Invoice 2214 for the October shoot, from Lena", {
+      label: "google-data",
+      value: "6b1f0c9e2a4d7385",
+      at: read,
+    });
+    turns.splice(550, 0, result("call-mail", answer));
+    const file = join(scratchDir("fm-long-record-"), "2026-09-20T16-05-00-000Z_01a09ddd.jsonl");
+    writeFileSync(file, `${turns.join("\n")}\n`);
+    expect(statSync(file).size).toBeGreaterThan(64_000_000);
+
+    const outside = () => process.memoryUsage().external;
+    const before = outside();
+    let most = before;
+    const sample = () => {
+      most = Math.max(most, outside());
+      next = setImmediate(sample);
+    };
+    let next = setImmediate(sample);
+    const rule = {
+      due: () => true,
+      note: () => "[Google content deleted]",
+      labels: ["google-data"],
+    };
+    const replaced = await rewrite(file, rule, []);
+    clearImmediate(next);
+
+    expect(replaced).toBe(1);
+    expect(most - before).toBeLessThan(16_000_000);
   });
 });

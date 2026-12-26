@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "لا يرسل {project} تغييراته في دفعات، لذا لم يُفعل شيء.",
+  "batchesControlStartCut": "استغرق مضيف المشروع وقتًا طويلًا في الرد، لذا لم تبدأ أي دفعة. تحتفظ التغييرات بمكانها في الانتظار.",
   "batchesControlStartEmpty": "لا يوجد لدى {project} تغيير منتظر يمكن أن يدخل دفعة الآن، لذا لم تبدأ أي دفعة.",
+  "batchesControlStartNone": "لم يمكن إدخال أي من التغييرات المنتظرة في دفعة، لذا لم تبدأ أي دفعة. تذكر مهمة كل تغيير السبب.",
   "batchesControlStartOpen": "لدى {project} بالفعل {label} مفتوحة، لذا لم تبدأ دفعة جديدة. تبدأ التالية حين تنتهي.",
   "batchesControlStartOpenPaused": "لدى {project} بالفعل {label} مفتوحة، لذا لم تبدأ دفعة جديدة. الدفعات الجديدة موقوفة مؤقتًا، لذا تنتظر التالية حتى تبدأها أو تستأنفها.",
   "batchesControlStopEnded": "لم تعد تلك الدفعة مفتوحة عند ذلك الإصدار، لذا لم يُوقف شيء. تعرضها لوحة الدفعات كما هي الآن.",
@@ -21,8 +23,10 @@
     "other": "الدفعة #{number} · التغييرات: {count}"
   },
   "batchesPanelChangeClashesTrial": "يتعارض على التشغيل المبكر لـ #{number}",
+  "batchesPanelChangeClashesWith": "يتعارض مع {branch}",
   "batchesPanelChangeFits": "جاهز",
   "batchesPanelChangeFix": "تصحيح للدفعة المعلّقة",
+  "batchesPanelChangeMoved": "تغيّر منذ الموافقة",
   "batchesPanelChangeRebuilding": "قيد إعادة البناء",
   "batchesPanelChangeRebuildingAhead": "قيد إعادة البناء، تعارض مع {key}",
   "batchesPanelChangeUnchecked": "لم يُفحص بعد",
@@ -52,6 +56,8 @@
   "batchesPanelCombining": "قيد الجمع",
   "batchesPanelCountFailed": "فشل {count}",
   "batchesPanelCountPassed": "نجح {count}",
+  "batchesPanelCountQueued": "{count} بانتظار دورها في طابور CI",
+  "batchesPanelCountQueuedFor": "بانتظار دوره في طابور CI منذ {duration}",
   "batchesPanelCountRunning": "قيد التشغيل {count}",
   "batchesPanelEmpty": "لا توجد دفعات في هذا المشروع",
   "batchesPanelEndedTook": "{time} · استغرقت {took}",
@@ -69,6 +75,7 @@
   "batchesPanelHours": "{hours} س {minutes} د",
   "batchesPanelInQueue": "في قائمة انتظار الدمج",
   "batchesPanelJoinsAfterBatch": "بعد #{number}",
+  "batchesPanelJoinsApproved": "بعد الموافقة عليه مجددًا",
   "batchesPanelJoinsBehind": "مباشرةً بعد {key}",
   "batchesPanelJoinsChecked": "بعد فحصه",
   "batchesPanelJoinsHeld": "الدفعة المعلّقة",
@@ -144,6 +151,7 @@
   "batchesPanelPausedFor": "متوقفة مؤقتًا منذ {duration}",
   "batchesPanelPausedHeading": "الدفعات الجديدة متوقفة مؤقتًا",
   "batchesPanelPausedLine": "أوقفت الدفعات الجديدة مؤقتًا عند {time}.",
+  "batchesPanelPracticeCheckedAgo": "فُحصت قبل {duration}",
   "batchesPanelPracticeClashes": {
     "plural": "count",
     "zero": "{count} متعارضة",
@@ -152,6 +160,15 @@
     "few": "{count} متعارضة",
     "many": "{count} متعارضاً",
     "other": "{count} متعارضة"
+  },
+  "batchesPanelPracticeClashesWith": {
+    "plural": "count",
+    "zero": "{count} متعارضة مع {branch}",
+    "one": "{count} متعارض مع {branch}",
+    "two": "{count} متعارضان مع {branch}",
+    "few": "{count} متعارضة مع {branch}",
+    "many": "{count} متعارضاً مع {branch}",
+    "other": "{count} متعارضة مع {branch}"
   },
   "batchesPanelPracticeFits": {
     "plural": "count",
@@ -163,6 +180,15 @@
     "other": "{count} جاهزة"
   },
   "batchesPanelPracticeHeldNote": "تم التحقق على لقطة من الدفعة المعلّقة #{number}. التغييرات المنتظرة تبقى خارج إصلاحها.",
+  "batchesPanelPracticeMoved": {
+    "plural": "count",
+    "zero": "{count} تغيّرت منذ الموافقة",
+    "one": "{count} تغيّر منذ الموافقة",
+    "two": "{count} تغيّرا منذ الموافقة",
+    "few": "{count} تغيّرت منذ الموافقة",
+    "many": "{count} تغيّر منذ الموافقة",
+    "other": "{count} تغيّرت منذ الموافقة"
+  },
   "batchesPanelPracticeOnHeld": "على لقطة معلّقة",
   "batchesPanelPracticeOnTrial": "على التشغيل المبكر",
   "batchesPanelPracticeRebuilding": {
@@ -224,7 +250,11 @@
   "batchesPanelRerunPassed": "نجحت إعادة التشغيل",
   "batchesPanelResume": "استئناف",
   "batchesPanelReviewFix": "راجع التصحيح",
+  "batchesPanelStartFailed": "لم ينجح «ابدأ الآن» عند {time}. {reason}",
   "batchesPanelStartNow": "ابدأ الآن",
+  "batchesPanelStarting": "تبدأ الآن",
+  "batchesPanelStartingHeading": "دفعة جديدة تبدأ",
+  "batchesPanelStartingLine": "الدفعة التالية تبدأ، وقد طُلبت عند {time}.",
   "batchesPanelStateChecking": "قيد الفحص منذ {time}",
   "batchesPanelStateCombining": "يُعاد جمع التغييرات على أحدث نسخة من الفرع الرئيسي",
   "batchesPanelStateMergeFailing": {
@@ -304,5 +334,6 @@
   "batchesPanelWhoSentBack": "أخرج {key} التغييرات التي فشلت ويصلح الباقي.",
   "batchesPanelWhoStalled": "لا شيء يحرّك هذه الدفعة: توقّف {key} ولا تعمل أي فحوصات.",
   "batchesPanelWhoUnconfirmed": "لم يُؤكَّد الدمج حيث يُستضاف مشروعك. لم يُرسل شيء مرة أخرى: إعادة المحاولة ترسل دمجًا جديدًا.",
-  "batchesReadWords": "دفعاتك من التغييرات المعتمدة"
+  "batchesReadWords": "دفعاتك من التغييرات المعتمدة",
+  "batchesRetryApprovalEnded": "لم تُجمع {label} من جديد، فلم يُرسل شيء: انتهت موافقة {keys} بينما كانت الدفعة معلّقة عند {head}. وافق على {keys} مجددًا عند تلك النسخة، أو أرجع التغيير الذي انتهت موافقته؛ والنسخة التي تُوافق عليها لاحقًا تنتظر في الصف للدفعة التالية."
 }

@@ -1,7 +1,7 @@
 import { generateKeyPairSync, verify } from "node:crypto";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, matchesGlob } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   bundleFindings,
@@ -16,7 +16,7 @@ import {
 import { isPseudoLanguage } from "../src/shared/i18n/languages";
 import { CATALOG_LANGUAGES } from "../src/shared/i18n/messages.generated";
 import { runJobNames } from "./helpers/ciJobNames";
-import { loadYamlFile } from "./helpers/releaseWorkflows";
+import { jobStarts, loadYamlFile, workflowString } from "./helpers/releaseWorkflows";
 
 // Part android-release of the approved Android plan (docs/android.md, "Releases on Google Play"): only a dispatch on
 // main uploads, a rerun never uploads the same version code again, a move needs the build it moves, the bundle Play
@@ -184,6 +184,7 @@ describe("the Play listing under packaging/play-store", () => {
     const playCode: Record<string, string> = {
       en: "en-US",
       ar: "ar",
+      cs: "cs-CZ",
       de: "de-DE",
       es: "es-ES",
       fr: "fr-FR",
@@ -242,6 +243,41 @@ describe("the Play listing under packaging/play-store", () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("the Play pictures the listing check reads", () => {
+  type Step = { if?: string; uses?: string; with?: Record<string, string> };
+  const { jobs } = loadYamlFile(".github/workflows/android-play-pictures.yml") as {
+    jobs: Record<string, { strategy?: { matrix?: { profile?: string[] } }; steps?: Step[] }>;
+  };
+
+  // Run 51188043611: medium_tablet's first capture failed and its rerun passed, and the listing check read the failed
+  // attempt's 72 pictures instead of the rerun's 104. download-artifact keeps one archive of each name, the highest
+  // id, and GitHub's ids do not follow upload order, so only a capture that passed may keep a name the listing reads.
+  it("reads each profile's capture that passed, never a failed attempt's partial pictures", () => {
+    const uploads = (jobs.capture?.steps ?? []).filter((step) =>
+      step.uses?.startsWith("actions/upload-artifact@"),
+    );
+    const kept = (profile: string, attempt: number, failed: boolean) => {
+      const contexts = { matrix: { profile }, github: { run_attempt: String(attempt) } };
+      const status = { success: !failed, failure: failed, always: true, cancelled: false };
+      return uploads
+        .filter((step) => jobStarts(step.if ?? "true", contexts, status))
+        .map((step) => workflowString(step.with?.name ?? "", contexts));
+    };
+    const pattern =
+      jobs.listing?.steps?.find((step) => step.uses?.startsWith("actions/download-artifact@"))?.with
+        ?.pattern ?? "";
+    const profiles = jobs.capture?.strategy?.matrix?.profile ?? [];
+    expect(profiles).toContain("medium_tablet");
+
+    const passed = profiles.map((profile) =>
+      kept(profile, profile === "medium_tablet" ? 2 : 1, false),
+    );
+    expect(passed).toEqual(profiles.map((profile) => [expect.stringContaining(profile)]));
+    const run = [...kept("medium_tablet", 1, true), ...passed.flat()];
+    expect(run.filter((name) => matchesGlob(name, pattern))).toEqual(passed.flat());
   });
 });
 

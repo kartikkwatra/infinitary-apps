@@ -102,6 +102,38 @@ extension PhoneJourney {
         for _ in 0..<3 where month.frame.maxY > app.frame.maxY - 40 { app.swipeUp(velocity: .slow) }
         waitForSteadyTarget(month)
         picture("settings-intelligence")
+        try await settingsIntelligenceComputers(first: accounts[0])
+    }
+
+    /// INF-16373's approved plan, from the captain's "can we create tabs to organize different machines here?": with a
+    /// second computer that runs work, Intelligence picks one computer at a time, the first mate's first, and a
+    /// computer waiting for a sign-in or out of reach reads why to VoiceOver, as its tab does on the computer.
+    private func settingsIntelligenceComputers(first: XCUIElement) async throws {
+        let home = app.buttons["intelligence-computer-home"], other = app.buttons["intelligence-computer-dev_phone_builder"]
+        for _ in 0..<4 where !(home.exists && home.isHittable) { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(other.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertLessThan(home.frame.minX, other.frame.minX, "The first mate's computer comes first")
+        XCTAssertTrue(home.isSelected, "Intelligence opens on the first mate's computer")
+        XCTAssertEqual(home.label, "Test Mac mini: 4 accounts · 1 needs a sign-in")
+        // Never reached since its computer started, Builder Mac reads connecting or out of reach.
+        XCTAssertTrue(other.label.hasPrefix("Builder Mac: "), other.label)
+        let group = settingsPart("intelligence-group-dev_phone_builder")
+        XCTAssertFalse(group.exists, "Another computer's accounts wait behind its pick")
+
+        tapOnPhone(other, repeatDiscarded: false)
+        XCTAssertTrue(group.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(first.waitForAbsence(timeout: 10), "One computer's accounts show at a time")
+        let away = settingsPart("intelligence-away-dev_phone_builder")
+        XCTAssertTrue(away.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertEqual(other.label, "Builder Mac: \(away.label)", "VoiceOver reads the pick by the group's own away note")
+        waitForSteadyTarget(group)
+        picture("settings-intelligence-computers")
+
+        // From a keyboard the pick is the page's first stop, and the left arrow steps it back to the first mate's computer.
+        app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
+        app.typeKey(XCUIKeyboardKey.leftArrow.rawValue, modifierFlags: [])
+        XCTAssertTrue(first.waitForPresence(timeout: 10), app.debugDescription)
+        XCTAssertTrue(group.waitForAbsence(timeout: 10), app.debugDescription)
     }
 
     private func settingsAutomation(morning: String, weekly: String, draft: String, once: String) async throws {

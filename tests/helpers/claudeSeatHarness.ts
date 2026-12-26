@@ -3,7 +3,7 @@ import type { ServerResponse } from "node:http";
 import { join } from "node:path";
 import { type ResolveClaudeSettings, resolveSettings } from "../../src/core/claude/claudeAccess";
 import type { ClaudeRateLimit } from "../../src/core/claude/claudeEvents";
-import { locateClaudeTranscript } from "../../src/core/claude/claudeTranscript";
+import { locateClaudeTranscriptAsync } from "../../src/core/claude/claudeTranscript";
 import { createClaudeSessionFactory } from "../../src/core/claude/session";
 import { TICK_PERIOD_MS } from "../../src/core/orchestrator/ticker";
 import { appPathsFor } from "../../src/core/paths";
@@ -68,7 +68,7 @@ const READ_EVERY_MS = 25;
  *
  * The client makes its project folder and transcript only when it first
  * writes, after the wait began, and then writes in bursts. So the wait reads
- * the transcript where `locateClaudeTranscript` finds it, again every few
+ * the transcript where `locateClaudeTranscriptAsync` finds it, again every few
  * milliseconds, until the line is there. A watch on the folders lost lines
  * both ways: one recursive watch on `projects` read a new transcript before
  * watching it on Linux under Node 24.21 (INF-802), and on macOS a folder's
@@ -96,15 +96,16 @@ export function clientTranscript(
       done = true;
       clearTimeout(timer);
     };
-    const found = () => {
-      const file = locateClaudeTranscript({ configDir: b.configDir, cwd: b.cwd, sessionId });
-      if (!file) return false;
-      return holds(entriesOf(readFileSync(file, "utf8")));
-    };
-    const look = () => {
+    const look = async () => {
       if (done) return;
       try {
-        if (!found()) {
+        const file = await locateClaudeTranscriptAsync({
+          configDir: b.configDir,
+          cwd: b.cwd,
+          sessionId,
+        });
+        if (done) return;
+        if (!file || !holds(entriesOf(readFileSync(file, "utf8")))) {
           timer = setTimeout(look, READ_EVERY_MS);
           return;
         }

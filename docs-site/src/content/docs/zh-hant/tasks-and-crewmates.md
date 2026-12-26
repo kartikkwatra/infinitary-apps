@@ -1,37 +1,4 @@
 ---
-source:
-  start:
-    "806201a37b5f0720"
-  "#where-a-task-stands":
-    "defd451ae580806b"
-  "#the-mark-beside-each-task":
-    "ebf508fa38b04a21"
-  "#the-task-board":
-    "3e251e34b174a872"
-  "#a-tasks-card":
-    "4364e2928c2d27d5"
-  "#a-task-split-into-parts":
-    "9be64c333b17ce3a"
-  "#tags":
-    "6bed00f97966b8f6"
-  "#steering-a-crewmate":
-    "1d3f51a22bed8474"
-  "#rigor":
-    "033c3ab27c1f5bdc"
-  "#when-a-new-review-runs":
-    "6a247cbcabfa7cff"
-  "#when-a-live-check-cannot-run":
-    "9eacaca65498afce"
-  "#which-model-reviews":
-    "aafa49e9940f1417"
-  "#switch-a-tasks-model":
-    "da013bd4e54bb297"
-  "#asking-before-merging":
-    "253f96cb080d6559"
-  "#a-step-that-waits-on-work":
-    "0b054ac81962355a"
-  "#closing-a-task":
-    "ca2df79640bb1c66"
 title: 任務與船員
 description: 任務是什麼、它如何從待辦清單走到完成、在哪裡追蹤它，以及如何引導處理它的船員。
 ---
@@ -115,6 +82,8 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="任務看板：一排專案的標籤，頂端有一項在等你的任務，下面是待辦清單、排入佇列和工作中三欄。" width="876" height="493" />
 
 它的檢視也會列出整個待辦清單、已完成 · 7 天，以及這一週放棄的工作。
+**你的請求**按從新到舊列出你每則在看板上開始了工作的訊息，以及它開始的任務。
+已合併的任務會說明你的 App 是否已經有它，已完成的任務會收進一行，你可以展開。
 在 **搜尋任務** 裡輸入編號或標題，就能縮小每一欄的範圍，包括較早完成的工作。
 你的專案有標籤時，看板會顯示一排標籤，按下其中一個，看板就只顯示帶有它的任務；請看 [標籤](#tags)。
 
@@ -283,6 +252,19 @@ description: 任務是什麼、它如何從待辦清單走到完成、在哪裡�
 
 切換不同於要求更好的結果。
 在更強的模型上重試會開始一個接續工作的新任務，有它自己的編號；切換則保持同一個任務。
+
+## 更改任務的推理 {#change-a-tasks-reasoning}
+
+已經開始的任務可以換一個推理等級工作，例如 **低** 或 **極高**，並在同一個對話、同一個模型上繼續。
+告訴你的大副，例如「給 WEB-12 用高推理」。
+
+正在進行一輪的船員會先完成這一輪：任務紀錄顯示「這一輪結束後把推理改為」新的等級，在此之前船員按目前的等級工作。
+等待期間：
+
+- **立即更改** 會停止這一輪，船員以新等級繼續工作。
+- **保留** 加上目前的等級，表示維持目前的等級。
+
+結束應用程式後更改仍會保留，每一步都會在任務的 **動態** 中留下一行。
 
 ## 合併前先問過你 {#asking-before-merging}
 

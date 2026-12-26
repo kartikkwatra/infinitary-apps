@@ -58,8 +58,10 @@ export function shown(run: {
   ahead: number;
   reason?: string;
   diskFreeBytes?: number;
+  onGithub?: { done?: true };
 }): string {
-  return `${run.state}:${run.ahead}:${run.reason ?? ""}:${run.diskFreeBytes === undefined ? "" : "disk"}`;
+  const github = run.onGithub ? (run.onGithub.done ? ":github-done" : ":github") : "";
+  return `${run.state}:${run.ahead}:${run.reason ?? ""}:${run.diskFreeBytes === undefined ? "" : "disk"}${github}`;
 }
 
 /** Processors to two decimal places. */

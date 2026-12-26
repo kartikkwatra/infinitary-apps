@@ -247,6 +247,21 @@ if [ "$status" -eq 28 ] && [ -n "$load_operation" ]; then
   printf 'error: The load request timed out; the same operation can ask again.\ncode: %s\n' "$failure"
   exit 1
 fi
+# A claim or receipt that got no whole answer, whether its connection was
+# refused, reset or cut off, may ask again too: a busy app's full connection
+# queue resets the rest for a moment. Its own code lets the wrapper wait between
+# tries and bound how long the app stays away, while a timeout above has already
+# waited and says something still listens on the port. curl's exits: 7 no
+# connection, 18 a partial answer, 52 none, 55 sending, 56 receiving.
+if [ -n "$load_operation" ]; then
+  case $status in
+    7 | 18 | 52 | 55 | 56)
+      case $load_operation in claim) failure=CLAIM_UNREACHED ;; receipt) failure=RECEIPT_UNREACHED ;; esac
+      printf 'error: %s could not reach Infinitary: %s\ncode: %s\n' "$tool" "${answer##*"$nl"}" "$failure"
+      exit 1
+      ;;
+  esac
+fi
 code=${answer%%"$nl"*}
 case $status:$code in
   0:[0-9] | 0:[0-9][0-9]) ;;

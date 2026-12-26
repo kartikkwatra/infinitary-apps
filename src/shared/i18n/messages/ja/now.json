@@ -2,9 +2,20 @@
   "nowPanelAllTags": "すべてのタグ",
   "nowPanelBoardAllProjects": "すべてのプロジェクト",
   "nowPanelBoardAnotherTask": "別のタスク",
+  "nowPanelBoardAskDone": "{total} 件中 {done} 件完了",
+  "nowPanelBoardAskFold": {
+    "plural": "count",
+    "other": "{count} 件完了"
+  },
   "nowPanelBoardAskQueue": "自動で開始しますか？{key} はすぐに始まる場合があり、プランの利用枠を消費します。",
   "nowPanelBoardAskStart": "{key} を今すぐ開始しますか？プランの利用枠を消費します。待っている対象は先に改めて確認されます。",
   "nowPanelBoardAskStartAgain": "{key} を再び開始しますか？担当の乗組員が同じ会話で続け、プランの利用枠を消費します。",
+  "nowPanelBoardAskedAt": "依頼 · {when}",
+  "nowPanelBoardAsksHint": "矢印キーで移動 · {enter} で開く",
+  "nowPanelBoardAsksLabel": {
+    "plural": "count",
+    "other": "あなたの依頼、{count} 件のメッセージ"
+  },
   "nowPanelBoardBroughtCard": "マージカードを前面に表示しました。マージするのはカード自身のボタンだけです。",
   "nowPanelBoardCancel": "キャンセル",
   "nowPanelBoardCannotMove": "このボードでは、ここにタスクを移動できません。",
@@ -30,6 +41,7 @@
   "nowPanelBoardEarlierCapped": "検索は最新の一致で止まります。キーやタイトルをもっと入力して絞り込んでください。",
   "nowPanelBoardEarlierReading": "以前のタスクを探しています…",
   "nowPanelBoardEarlierUnavailable": "以前の結果は現在利用できません。「完了 · 7日」には今週の分が引き続き表示されます。",
+  "nowPanelBoardEmptyAsks": "ボードに作業があるメッセージはありません",
   "nowPanelBoardEmptyBacklog": "バックログは空です",
   "nowPanelBoardEmptyDropped": "今週取りやめたものはありません",
   "nowPanelBoardEmptyEarlier": "一致する以前のタスクはありません",
@@ -105,6 +117,11 @@
   "nowPanelBoardQueueLabel": "待機させる",
   "nowPanelBoardRange": "{total}件中{first}–{last}",
   "nowPanelBoardReadOnly": "読み取り専用",
+  "nowPanelBoardReleaseInApp": "アプリに反映済み",
+  "nowPanelBoardReleaseNone": "まだどのリリースにもありません",
+  "nowPanelBoardReleaseNotInApp": "まだアプリに未反映 · 現在 {version}",
+  "nowPanelBoardReleaseNotOn": "アプリに反映済み · {names} はまだ",
+  "nowPanelBoardReleaseTag": "{tag} に収録",
   "nowPanelBoardShowAll": {
     "plural": "count",
     "other": "{count}件すべて表示"
@@ -119,6 +136,7 @@
   "nowPanelBoardTileVerdict": "一等航海士：{verdict}",
   "nowPanelBoardUnpinDetail": "タスクで再び状態ごとに表示 · すぐに反映",
   "nowPanelBoardUnqueueLabel": "バックログに戻す",
+  "nowPanelBoardViewAsks": "あなたの依頼",
   "nowPanelBoardViewBacklog": "バックログ",
   "nowPanelBoardViewBoard": "ボード",
   "nowPanelBoardViewEarlier": "以前の該当タスク",

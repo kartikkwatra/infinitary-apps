@@ -194,14 +194,27 @@ export class CardLinkStore {
     prepared(this.db, "DELETE FROM card_links WHERE id = ?").run(id);
   }
 
-  /** The saved fingerprint and when this first mate's first link was made, if it has one. */
-  fingerprint(): { fingerprint: string; firstLinkAt: number | null } | undefined {
+  /**
+   * The saved fingerprint, when this first mate's first link was made, if it has one, and whether the share service
+   * counts no open links for it.
+   */
+  fingerprint():
+    | { fingerprint: string; firstLinkAt: number | null; unlimited: boolean }
+    | undefined {
     // i18n-exempt: SQL, never shown to a person
     const row = prepared(
       this.db,
-      "SELECT fingerprint, first_link_at FROM card_link_fingerprint WHERE one = 1",
-    ).get() as { fingerprint: string; first_link_at: number | null } | undefined;
-    return row ? { fingerprint: row.fingerprint, firstLinkAt: row.first_link_at } : undefined;
+      "SELECT fingerprint, first_link_at, unlimited FROM card_link_fingerprint WHERE one = 1",
+    ).get() as
+      | { fingerprint: string; first_link_at: number | null; unlimited: number | null }
+      | undefined;
+    return row
+      ? {
+          fingerprint: row.fingerprint,
+          firstLinkAt: row.first_link_at,
+          unlimited: row.unlimited === 1,
+        }
+      : undefined;
   }
 
   /** Saves the fingerprint unless one is saved: the saved one wins. */
@@ -212,6 +225,14 @@ export class CardLinkStore {
       "INSERT INTO card_link_fingerprint (one, fingerprint) VALUES (1, ?) ON CONFLICT (one) DO NOTHING",
     ).run(fingerprint);
     return this.fingerprint()?.fingerprint ?? fingerprint;
+  }
+
+  /** What the share service's newest answer about a new link said of this first mate's count of open links. */
+  countLifted(lifted: boolean): void {
+    // i18n-exempt: SQL, never shown to a person
+    prepared(this.db, "UPDATE card_link_fingerprint SET unlimited = ? WHERE one = 1").run(
+      lifted ? 1 : 0,
+    );
   }
 
   firstLinkMade(at: number): void {

@@ -355,6 +355,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its independent review finishes"],
+        waitingForSaid: [{ m: "crewmateMoveReviewFinishes" }],
         messages: "reach",
       },
     });
@@ -459,6 +460,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its independent review reads its live validation"],
+        waitingForSaid: [{ m: "crewmateMoveReviewReadsValidation" }],
         messages: "reach",
       },
     });
@@ -496,6 +498,7 @@ describe("a started task moves to another computer (INF-1713, real git)", {
         to: "Kun's Mac mini",
         state: "waiting",
         waitingFor: ["its browser is closed"],
+        waitingForSaid: [{ m: "crewmateMovePageCloses" }],
         messages: "reach",
       },
     });

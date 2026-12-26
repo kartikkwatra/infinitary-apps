@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
+import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { keptLoadRunOf } from "../tasks/keptLoadRuns";
 import { ComputerLoads } from "./computerLoads";
@@ -12,7 +13,7 @@ import {
   EndedRuns,
   type LineEnded,
 } from "./loadEnded";
-import { JOURNAL_FILE, LoadLine, workLoadLine } from "./loadLine";
+import { LoadLine, workLoadLine } from "./loadLine";
 import { type ProcessReading, processesFromPs } from "./processResources";
 
 // The plan for outside request #457, part heavy-runs-kept: when a run ends,
@@ -247,11 +248,7 @@ describe("a run that ended", () => {
       { id: fresh.id, how: "released", readings: 2 },
     ]);
     expect(runs[1]).not.toHaveProperty("countedSinceRestart");
-    const releases = readFileSync(join(f.folder, JOURNAL_FILE), "utf8")
-      .trim()
-      .split("\n")
-      .map((text) => JSON.parse(text))
-      .filter((entry) => entry.event === "release");
+    const releases = (await readLoadJournal(f.folder)).filter((entry) => entry.event === "release");
     expect(releases).toMatchObject([
       { hold: cut.id, readings: 0, countedSinceRestart: true },
       { hold: fresh.id, readings: 2 },

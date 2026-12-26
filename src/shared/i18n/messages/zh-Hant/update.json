@@ -2,6 +2,8 @@
   "updateAlreadyInstalling": "更新已在安裝中。",
   "updateCaskFailed": "Homebrew 無法升級 Infinitary，所以沒有任何變化。在終端機中執行 {command} 查看原因。",
   "updateChannelNotRecorded": "Infinitary 無法記錄這次更新的通道，因此未安裝任何內容。",
+  "updateChecked": "{age}前已檢查。",
+  "updateCheckedNow": "剛剛已檢查。",
   "updateDownloadChecksum": "下載內容與公布的總和檢查碼不符，因此未安裝任何內容。",
   "updateDownloadNoWrite": "Infinitary 無法寫入 {folder}。請將應用程式移到你擁有的資料夾（例如你的個人資料夾），然後再試一次。",
   "updateDownloadRefused": "下載未能開始（伺服器回應 {status}）。請稍後再試。",

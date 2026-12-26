@@ -58,6 +58,11 @@ See [Your other computers](/your-other-computers/).
 
 Signing out of GitHub stops private clones and pull requests until you sign in again.
 
+To add another account on the same host, press **GitHub** again, or the host's button, and sign in on its page as the other account.
+Each account is a row of its own, named by its login, with its own **Commits as** and its own rules and approvals.
+Each project uses one of them; see [Projects](/projects/#several-accounts-on-one-host).
+Removing an account that projects use lists them first: move them to another account, or leave their tasks waiting until that account signs in again.
+
 ## Google: Gmail, Calendar, Drive, Docs and Sheets
 
 Google is one sign-in for Gmail, Calendar, Drive, Docs and Sheets.
@@ -179,7 +184,7 @@ Each account you connect is a row of its own, with its own name, rules and appro
 When two rows reach the same service, your first mate and your crew name the row they mean and say which account they used.
 A request that names only the service, such as Notion, is refused rather than guessed, and when your words leave the account open, they ask you before anything is sent or changed.
 The approval card says which account would act when the service says who is signed in.
-GitHub and Google take one account each for now.
+Google, GitHub, GitLab, GitHub Enterprise and Bitbucket each take several accounts; for the code hosts, see below.
 
 ### Use on
 
@@ -269,6 +274,37 @@ To connect another X account, press **X** again, keep **The app X uses** picked,
 Removing an X row forgets its sign-in; X keeps your app's access until you remove it in X's connected apps, which the tab offers to open.
 Your first mate can offer X on a card too: its **Open Integrations** opens this setup, and nothing starts until you press **Connect**.
 
+#### Discord
+
+**Discord**, beside **X**, connects Discord through a bot you make in Discord's Developer Portal, since Discord lets an app like Infinitary in no other way.
+One Discord row covers every server the bot is in.
+
+1. Press **Discord**, which opens **Connect Discord through a bot of your own**.
+2. Press **Open the Developer Portal**, sign in to Discord, press **New Application** and give it a name.
+3. On the application's **Bot** page, turn on **Message Content Intent**, turn **Public Bot** off, and save the changes.
+4. On the same page, press **Reset Token**, then copy the token into the setup.
+5. Press **Connect**. Infinitary checks the token with Discord.
+6. Press **Add to a server**, pick a server and press **Authorize**. Adding a bot needs the **Manage Server** permission in that server.
+7. Press **Check now** to list the bot's servers, then **Done**.
+
+Infinitary keeps the token in [Secrets](/secrets/) and sends it only to Discord; your first mate and your crew never see it.
+While **Message Content Intent** is off, the bot reads messages without their words, and the setup and the row say so with **Open the bot's page**.
+The bot posts under its own name, never yours, and reads only the channels a server lets it into.
+Its invite asks for no moderation, role, channel or server settings, so your first mate and crew can do none of those.
+
+Your first mate and crew reach these Discord actions: listing the servers and the channels the bot can see, reading messages, a message by its link, threads, pins and a member, searching a server's messages, and saving an attachment as a file, which read; posting a message, a reply or a message in your own direct messages, and starting a thread, which send; and adding a reaction, editing the bot's own message and deleting it, which change.
+**Allow for this task** and **Always allow here** on a post cover that one channel, so posting in another channel still asks you.
+Deleting a message asks you every time.
+A post pings only the members it names, and never @everyone, @here or a role.
+Your direct messages are the application owner's; when a Discord team owns the application, the row asks which member is you.
+The bot can message you directly only while you share a server with it and allow direct messages from that server's members, in the server's **Privacy Settings** in Discord.
+Discord forbids using the words of messages to train an AI model without its permission; what your AI provider trains on is decided by that provider's own terms.
+When Discord asks Infinitary to slow down, that action waits as long as Discord says before it runs again.
+When Discord stops accepting the token, the row says **needs a sign-in again**; paste a new token from **Reset Token** on the row.
+To connect another bot, press **Discord** again.
+Removing a Discord row forgets its token; the token keeps working until you reset it or delete the application in the Developer Portal, which the tab offers to open.
+Your first mate can offer Discord on a card too: its **Open Integrations** opens this setup, and nothing starts until you press **Connect**.
+
 #### A server that needs an app of your own
 
 Some services, such as Slack, Asana, HubSpot and GitHub, do not let Infinitary register itself to sign in.
@@ -321,6 +357,7 @@ A crewmate's change on GitHub, GitLab or Bitbucket that waits for you comes on t
 - **Not now** runs nothing.
 
 Your **Crew actions** setting comes first. Under **Ask first**, each add, change or send a crewmate asks for waits for you, even where you chose **Always allow** before, and its card offers only **Only this time** and **Not now**; its reads run as before. Under **Automatic review**, the reviewer checks each add, change or send first, and one it stops waits for you on the card.
+A crewmate's read or change on GitHub, GitLab or Bitbucket asks only when its own command there would: what that command does without asking, such as starting its own project's checks, brings up no card in any mode.
 
 When a crewmate asks several times on one connection, the asks share one card, a row each with a ticked **Allow** box.
 Untick a row, and it never runs.
@@ -373,12 +410,18 @@ An open row lists these marked **tells**.
 - Gmail: **A message arrives**.
 - Calendar: **A calendar event changes**.
 - An MCP server that offers it: **A resource changed**.
+- GitHub, GitLab, Bitbucket, Google and an MCP server's read-only tools: **Its answer changes**, for a read you name, such as a GitHub path.
 - X: **Someone mentions you**, from anyone or from one X handle you name.
 - Slack: **Someone replies in a thread**, in a thread you name by its link; **A message is posted in a conversation**, in one you name by its ID or link; and **Someone mentions you**, anywhere or in one conversation, a direct message to you counting as a mention.
+- Discord: **A message is posted in a channel or thread**, in one you name by its ID or link; **A thread or forum post opens**, in a text, announcement or forum channel you name; **Someone mentions you or the bot**, anywhere the bot reads or in one server, a reply to one of the bot's messages counting as a mention; and **You message the bot directly**.
 
 A Slack automation looks every two minutes for a thread or a conversation and every five for mentions, and is never set off by your own messages, which your first mate's and crew's posts are too.
 For a thread or a conversation you can also name one person, so that only their messages set it off.
 It hears where, who, when and the message's link, never the words; reading the message is a step of its own, which asks you first like any other.
+
+A Discord automation looks every two minutes for a channel's messages and your direct messages to the bot, and every five for threads and mentions.
+The bot's own messages never set it off, but yours do, and for a channel you can also name one member, so that only their messages set it off.
+It hears the server, the channel, the thread, who, when and the message's link, never the words.
 
 An X automation looks every five minutes and is never set off by your own posts, which your first mate's and crew's posts are too.
 It hears who posted, the post's id, when and its link, never the words, and each post it reads spends your X credits.

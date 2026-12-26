@@ -1,10 +1,10 @@
-import { opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
+import { needsOwnSettings, opensSettings, takesTaskBrowser } from "@shared/cardShellClicks";
 import type { CardAction } from "@shared/cards";
 import type { ComposerNotice } from "@shared/composer";
 import type { JoinOutcome, ThisMac } from "@shared/devices";
 import { formatDate, formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { COMPUTER, HERE } from "../../../shared/deviceNames";
+import { HERE } from "../../../shared/deviceNames";
 
 /**
  * The words an app controlling Firstmate on another Mac says (design skill
@@ -84,7 +84,7 @@ export function changesOffWords(mac: ViewMac): string {
   return m.shellCardSearchWaitForComputer({ mac: mac.name });
 }
 
-/** What this app says of an act only the first mate's own computer's Settings has. */
+/** Where to choose when a pairing cannot show this Settings control in the viewing window. */
 export function fromHomeWords(mac: ViewMac): string {
   return m.viewFromHomeOnly({ mac: mac.name });
 }
@@ -155,13 +155,11 @@ export function browserWaitsForUpdate(thisMac: ThisMac | null): thisMac is ViewM
  * sent, and the card stays on both computers. Null for every other button.
  */
 export function doneThereWords(mac: ViewMac, action: Pick<CardAction, "effect">): string | null {
-  // An act Settings shows only on the first mate's own computer: moving it,
-  // keeping a copy, keeping one of two (docs/view.md). Its Secrets open here
-  // once the first mate there answers them from a view.
   if (
-    action.effect?.kind === "open" &&
-    action.effect.fromHome &&
-    !(action.effect.section === "secrets" && !mac.secretsNeedUpdateThere)
+    needsOwnSettings(action.effect, {
+      move: mac.moveFromView === true,
+      secrets: !mac.secretsNeedUpdateThere,
+    })
   )
     return fromHomeWords(mac);
   if (
@@ -329,41 +327,46 @@ export function backWords(mac: ViewMac): string {
 /** The line under the first launch's chips after this app stopped controlling a Mac. */
 export function leftLine(left: NonNullable<Extract<ThisMac, { role: "home" }>["left"]>): string {
   return left.reason === "left"
-    ? `${HERE.This} left ${left.name}.`
-    : `${left.name} removed ${HERE.this}. Paste a new link to come back.`;
+    ? m.devicesJoinLeftHere({ name: left.name })
+    : m.devicesJoinRemovedHere({ name: left.name });
 }
 
-/** The question before joining, either side of the address the link names. */
-export const JOIN_CONFIRM_WORDS = {
-  before: `Your first mate stays on the ${COMPUTER.one} at`,
-  after: ". Control it from here?",
-  orPrivate: ", or on your private network",
-};
+/** The question before joining, which names the address the link names. */
+export function joinConfirmWords(address: string, alsoPrivate: boolean): string {
+  return alsoPrivate
+    ? m.devicesJoinConfirmStaysPrivate({ address })
+    : m.devicesJoinConfirmStays({ address });
+}
 
 /** The confirm question's line for a link that adds a Mac that also takes work. */
-export const JOIN_RUNS_WORK = "It can also take work you give it, with sign-ins of its own.";
+export function joinRunsWorkWords(): string {
+  return m.devicesJoinRunsWork();
+}
 
 export function joinRefusalWords(
   refused: Exclude<JoinOutcome, { ok: true }>["refused"],
   address: string | null,
 ): string {
-  const at = address ?? "that address";
   switch (refused) {
     case "not-a-link":
-      return `That is not a link from Infinitary. Copy it again on your other ${COMPUTER.one}.`;
+      return m.devicesJoinRefusedNotALink();
     case "kind":
-      return `That link is for another user on your other ${COMPUTER.one}. Make a link for ${HERE.this} there.`;
+      return m.devicesJoinRefusedKind();
     case "used":
-      return `That link was used already. Make a new one on your other ${COMPUTER.one}.`;
+      return m.devicesJoinRefusedUsed();
     case "expired":
-      return `That link expired. A link lasts ten minutes; make a new one on your other ${COMPUTER.one}.`;
+      return m.devicesJoinRefusedExpired();
     case "unknown":
-      return `That link no longer works. Make a new one on your other ${COMPUTER.one}.`;
+      return m.devicesJoinRefusedUnknown();
     case "unreachable":
-      return `Could not reach ${at}. Both ${COMPUTER.many} need the same network, or the same private network.`;
+      return address === null
+        ? m.devicesJoinRefusedUnreachableThere()
+        : m.devicesJoinRefusedUnreachable({ address });
     case "not-that-mac":
-      return `Something answered at ${at}, but not the ${COMPUTER.one} that made this link. Nothing was sent to it.`;
+      return address === null
+        ? m.devicesJoinRefusedNotThatMacThere()
+        : m.devicesJoinRefusedNotThatMac({ address });
     default:
-      return `${HERE.This} could not join. Make a new link on your other ${COMPUTER.one} and try again.`;
+      return m.devicesJoinRefusedOther();
   }
 }

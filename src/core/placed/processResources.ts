@@ -33,10 +33,27 @@ export type ProcessReading = {
   bornMs?: number;
   cpuMs?: number;
   residentBytes: number;
+  /** Linux only: the part of `residentBytes` in files and shared memory, which other programs may map too. */
+  sharedBytes?: number;
   /** A zombie retains its identity but cannot witness a living payload launch. */
   exited?: boolean;
   stopped?: boolean;
 };
+
+/**
+ * The memory programs use together: each one's own, and the largest shared part
+ * once. A test browser's two dozen processes map the same files, and summing
+ * their resident memory reads about twice what they take (INA-42).
+ */
+export function memoryOf(programs: readonly ProcessReading[]): number {
+  let own = 0;
+  let shared = 0;
+  for (const { residentBytes, sharedBytes = 0 } of programs) {
+    own += residentBytes - sharedBytes;
+    shared = Math.max(shared, sharedBytes);
+  }
+  return own + shared;
+}
 
 /**
  * Whether `ancestor` is above `pid` in the table: it started the program,
@@ -77,6 +94,16 @@ function cpuTime(text: string): number {
   );
 }
 
+/**
+ * V8 keeps a piece cut from a text, from 13 characters up, as a pointer into
+ * that text, so one birth stamp kept after a pass would hold the pass's whole
+ * listing in memory, about 170 KB on a busy Mac. Written out and read back,
+ * it is a text of its own.
+ */
+function ownText(piece: string): string {
+  return Buffer.from(piece).toString();
+}
+
 /** Metadata only: never ask ps for arguments, environment, paths or usernames. */
 export function processesFromPs(text: string): ProcessReading[] | null {
   const rows: ProcessReading[] = [];
@@ -86,14 +113,15 @@ export function processesFromPs(text: string): ProcessReading[] | null {
     if (!match) return null;
     const birth = match[6] ?? "";
     const state = /\s+([A-Za-z+<>-]+)$/.exec(birth);
+    const started = ownText(state ? birth.slice(0, state.index) : birth);
     const row = {
       pid: Number(match[1]),
       parent: Number(match[2]),
       group: Number(match[3]),
       cpuMs: cpuTime(match[4] ?? ""),
       residentBytes: Number(match[5]) * 1024,
-      started: state ? birth.slice(0, state.index) : birth,
-      bornMs: Date.parse(state ? birth.slice(0, state.index) : birth),
+      started,
+      bornMs: Date.parse(started),
       ...(state?.[1]?.includes("Z") || state?.[1]?.includes("X") ? { exited: true } : {}),
       ...(state?.[1]?.includes("T") || state?.[1]?.includes("t") ? { stopped: true } : {}),
     };
@@ -211,7 +239,8 @@ export function linuxProcess(
   const parent = Number(fields[1]);
   const group = Number(fields[2]);
   const born = fields[19];
-  const pages = Number(statm.trim().split(/\s+/)[1]);
+  const [, resident, shared] = statm.trim().split(/\s+/);
+  const pages = Number(resident);
   if (
     !Number.isSafeInteger(pid) ||
     pid <= 0 ||
@@ -232,6 +261,7 @@ export function linuxProcess(
     group,
     started: `linux:${born}`,
     residentBytes: pages * pageSize,
+    ...(Number(shared) > 0 ? { sharedBytes: Number(shared) * pageSize } : {}),
     ...(time
       ? {
           cpuMs: time.cpuMs,
@@ -355,6 +385,19 @@ export async function readProcesses(): Promise<ProcessReading[] | null> {
   return (await readProcessPass()).rows;
 }
 
+/** The task whose declared run (`ProcessRoots.addGroup`) the program is in, unless the group's number was reused. */
+export function declaredGroupOwner(
+  row: ProcessReading,
+  byPid: ReadonlyMap<number, ProcessReading>,
+  groups: ReadonlyMap<number, ProcessGroupOwner>,
+): string | undefined {
+  const group = groups.get(row.group);
+  const leader = byPid.get(row.group);
+  return group && (!leader || leader.group !== row.group || leader.started === group.started)
+    ? group.owner
+    : undefined;
+}
+
 /**
  * Task attribution survives reparenting, but never a changed process birth stamp.
  * A registered root or group decides first; a program outside every such tree
@@ -383,10 +426,8 @@ export class ProcessAttribution {
         if (held?.started === current.started) return held.owner;
         current = byPid.get(current.parent);
       }
-      const group = groups.get(row.group);
-      const leader = byPid.get(row.group);
-      if (group && (!leader || leader.group !== row.group || leader.started === group.started))
-        return group.owner;
+      const declared = declaredGroupOwner(row, byPid, groups);
+      if (declared) return declared;
       // A shell may have exited before this read; its living group members
       // still name the explicit root's group. No unregistered group is guessed.
       const groupRoot = roots.get(row.group);

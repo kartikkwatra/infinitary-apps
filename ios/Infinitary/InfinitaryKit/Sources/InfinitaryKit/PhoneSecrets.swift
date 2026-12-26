@@ -216,7 +216,7 @@ public struct PhoneApprovals: Decodable, Sendable, Equatable {
         case deny
         /// An Only this time on a phone not enrolled: the press says where to set up, or to allow on the computer.
         case setUpFirst
-        /// Always allow or a short allowance, which only the computer's own confirmation saves, or Allow for this task
+        /// Always allow or a short allowance, confirmed on a computer, or Allow for this task
         /// on an older computer that reads no `taskFormat`.
         case onComputer
 
@@ -229,7 +229,9 @@ public struct PhoneApprovals: Decodable, Sendable, Equatable {
                 guard let approvers else { return PhoneMessages.phoneCardsApprovalTurnOn(computer: computer) }
                 return approvers.isEmpty ? nil
                     : PhoneMessages.phoneCardsApprovalOnDevices(computer: computer, devices: PhoneFormats.list(approvers, or: true))
-            case .onComputer: return PhoneMessages.phoneCardsDoThisOn(computer: computer)
+            case .onComputer:
+                return approvers == nil ? PhoneMessages.phoneCardsDoThisOn(computer: computer)
+                    : PhoneMessages.phoneCardsApprovalComputer()
             }
         }
 

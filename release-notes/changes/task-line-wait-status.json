@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-line-wait-status",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "A task waiting for a computer says so instead of Working",
+      "body": "When a task's test or build waits its turn on a computer, its status now reads Waiting for that computer, with the minutes waited and the memory it asks and finds free.",
+      "noPicture": "The status shows only while a run waits its turn on a computer.",
+      "noDocsSite": "The page on other computers says the task record shows a run waiting its turn, which stays true, and names no status word.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

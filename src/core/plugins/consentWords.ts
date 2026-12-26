@@ -26,7 +26,15 @@ export function panelConsentTitle(title: string, name: string, update = false): 
 }
 
 /** Where the added thing comes from: its author, then the whole source with a folder's own name lit. */
-export type ConsentSource = { author: string; spec: string; folder: boolean };
+export type ConsentSource = {
+  author: string;
+  spec: string;
+  folder: boolean;
+  /** The page showing exactly these files, where the place's own words open none. */
+  page?: string;
+  /** The public listing it was added by, named under its place. */
+  listing?: { id: string; version: string };
+};
 
 /** One panel a runbook shows, by its title, with what it was checked to ask for. */
 export type ConsentPanel = { title: string; capabilities: PluginCapabilities };
@@ -98,6 +106,9 @@ export function runbookConsentBody(input: {
   return (
     (input.description.trim() ? `<p>${escapeHtml(input.description)}</p>` : "") +
     `<dl class="inf-grants">${rows.join("")}</dl>` +
+    (input.source.listing
+      ? saidMark(said("cardConsentListedGuidance"), "p", 'class="inf-grants-note"')
+      : "") +
     saidMark(note, "p", 'class="inf-grants-note"') +
     (count > 0
       ? fullDetails(
@@ -171,10 +182,23 @@ function fromRow(source: ConsentSource): string {
   const spec =
     cut > 0
       ? `${escapeHtml(source.spec.slice(0, cut))}<b>${escapeHtml(source.spec.slice(cut).replace(/[\\/]+$/, ""))}</b>`
-      : escapeHtml(source.spec);
+      : source.page
+        ? `<a href="${escapeHtml(source.page)}">${escapeHtml(source.spec)}</a>`
+        : escapeHtml(source.spec);
   return row(
     said("cardConsentFrom"),
-    `<dd><b>${escapeHtml(source.author)}</b> <code class="inf-grants-source">${spec}</code></dd>`,
+    `<dd><b>${escapeHtml(source.author)}</b> <code class="inf-grants-source">${spec}</code>${
+      source.listing
+        ? saidMark(
+            said("cardConsentListed", {
+              listing: source.listing.id,
+              version: source.listing.version,
+            }),
+            "span",
+            'class="inf-grants-quiet"',
+          )
+        : ""
+    }</dd>`,
   );
 }
 

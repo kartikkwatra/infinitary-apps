@@ -273,11 +273,15 @@ describe("main's check sorting a push that merged a batch pull request", () => {
     // An action other checks use too drives them as well.
     for (const path of [".github/actions/pnpm/action.yml", ".github/workflows/verify.yml"])
       expect(own, path).not.toContain(path);
+    // So do its test entries, one file each, and editing one reuses the run too.
+    const entry = ".github/windows-tests/hook-runner.yml";
+    expect(own).toContain(entry);
+    for (const filename of [".github/workflows/windows.yml", entry])
+      expect(sorted({ files: [...files, { filename }], total: 3 }), filename).toEqual({
+        kind: "covered",
+        run: rehearsal.run,
+      });
     const changed = { filename: ".github/workflows/windows.yml" };
-    expect(sorted({ files: [...files, changed], total: 3 })).toEqual({
-      kind: "covered",
-      run: rehearsal.run,
-    });
     // The same batch that also changes a check file other checks read, and
     // passed only on its confirm, gets main's rerun of the lane it confirmed.
     expect(

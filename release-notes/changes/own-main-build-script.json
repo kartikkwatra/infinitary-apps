@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "own-main-build-script",
+      "reason": "Internal build tooling: a folder holds a script that builds the fork's own package from a branch's tip, with no replay step; nothing a person using the app notices changes."
+    }
+  ]
+}

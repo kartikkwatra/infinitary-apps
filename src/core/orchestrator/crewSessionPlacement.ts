@@ -1,11 +1,13 @@
 import type { AppToolWordsMode } from "../axi/appToolWords";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import type { PlacedHost } from "../placed/crewMachines";
+import { onConversationTurn } from "../session/conversationTurns";
 import { bindTools } from "../session/tools";
 import { carryOnWords } from "../tasks/recordActivity";
 import { TaskService } from "../tasks/taskService";
 import type { CrewCore } from "./crewCore";
 import type { TaskRuntime } from "./crewRuntime";
+import { forgetServedFacts } from "./crewServedFacts";
 import { premiumWaitServed } from "./premiumHold";
 
 type PlacedSessionCore = Pick<
@@ -20,6 +22,7 @@ type PlacedSessionCore = Pick<
   | "watch"
   | "now"
   | "toolHooks"
+  | "openReviewOf"
   | "disposed"
 >;
 
@@ -33,19 +36,17 @@ export class CrewSessionPlacement {
    * A task that runs on a computer that runs work, whose conversation no
    * crewmate here holds - this Mac restarted, and that computer runs its
    * turn or asks about it first - opens here now (src/core/placed/).
-   * Never while its work crosses to another computer: that computer let go
-   * of the conversation for the move, and what it says now, such as its
-   * client's end, waits there and is refused once the move commits
-   * (docs/helper.md, "The work crossing").
+   * Never while a move holds the task's stay: that computer let go of the
+   * conversation for the move, and what it says now, such as its client's
+   * end, is refused at the conversation door (`placed-adoption`,
+   * docs/helper/stay-holder.md).
    */
   async adoptPlaced(taskId: string): Promise<void> {
     if (this.core.tasks.get(taskId)?.session) return;
     const record = this.core.options.tasks.get(taskId);
     if (!record?.deviceId || !TaskService.isResumable(record))
       throw new Error(`Task ${taskId} does not run on another computer.`);
-    if (this.core.moves.isCrossing(taskId) && record.shape?.computer_move?.from === record.deviceId)
-      throw new Error(`Task ${taskId} is moving off that computer.`);
-    await this.core.sessions.resumeTask(taskId);
+    await this.core.sessions.resumeTask(taskId, "placed-adoption");
   }
 
   /**
@@ -62,12 +63,7 @@ export class CrewSessionPlacement {
       // The conversation there may have started over, or folded while that
       // computer could not say so, under the session held here: its next
       // turn is told its directions again (`crewDirections.ts`).
-      task.directions = undefined;
-      task.heldAssignment = undefined;
-      task.heldReview = undefined;
-      task.heldPending = undefined;
-      task.heldComputers = undefined;
-      task.heldTimeZone = undefined;
+      forgetServedFacts(task);
       if (task.turn.busy && !this.core.restarts.observing(taskId)) {
         this.core.restarts.observe(taskId);
         this.core.restarts.recordRestartOutcome(
@@ -175,7 +171,8 @@ export class CrewSessionPlacement {
 
   /**
    * These tasks' computer is in reach again and caught up: what waited on
-   * their lanes goes now, and a start that waited for it may start.
+   * their lanes goes now, one lane per turn of the main thread, and a start
+   * that waited for it may start.
    */
   placedCaughtUp(taskIds: readonly string[]): void {
     // An open settling after the home quit: the task record may be closed already.
@@ -189,8 +186,10 @@ export class CrewSessionPlacement {
         .inFlight(taskId)
         .filter((row) => !holding.has(row.id))
         .map((row) => row.id);
+      // Before any lane waits its turn: a steer sent meanwhile puts rows in
+      // flight that no turn holds yet, and they are not stranded.
       this.core.options.inbox.reparkUndelivered(stranded);
-      void this.core.watch.sweepTaskLane(taskId, this.core.now());
+      void onConversationTurn(taskId, async () => this.placedSettled(taskId));
     }
     void this.core.watch.sweepGates(this.core.now());
     this.core.facts.broadcastCrewCounts();
@@ -200,5 +199,11 @@ export class CrewSessionPlacement {
   placedSettled(taskId: string): void {
     if (this.core.disposed() || this.core.options.tasks.get(taskId)?.status !== "active") return;
     void this.core.watch.sweepTaskLane(taskId, this.core.now());
+    // Its review's lane may have waited for this one (`ReviewReads.awaitsBuilder`).
+    const review = this.core.openReviewOf(taskId);
+    if (review?.status === "active")
+      void onConversationTurn(review.id, async () => {
+        if (!this.core.disposed()) await this.core.watch.sweepTaskLane(review.id, this.core.now());
+      });
   }
 }

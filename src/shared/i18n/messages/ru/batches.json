@@ -1,6 +1,8 @@
 {
   "batchesControlNotBatched": "{project}: изменения не отправляются пакетами, поэтому ничего не сделано.",
+  "batchesControlStartCut": "Сервис, где размещён проект, слишком долго не отвечал, поэтому пакет не запущен. Изменения сохраняют своё место в очереди.",
   "batchesControlStartEmpty": "{project}: в очереди нет изменений, которые сейчас могут войти в пакет, поэтому пакет не запущен.",
+  "batchesControlStartNone": "Ни одно из ожидающих изменений не смогло войти в пакет, поэтому пакет не запущен. Причина указана в задаче каждого изменения.",
   "batchesControlStartOpen": "{project}: пакет {label} уже открыт, поэтому новый пакет не запущен. Следующий запустится, когда этот завершится.",
   "batchesControlStartOpenPaused": "{project}: пакет {label} уже открыт, поэтому новый пакет не запущен. Новые пакеты на паузе, поэтому следующий подождёт, пока вы его не запустите или не возобновите новые пакеты.",
   "batchesControlStopEnded": "Этот пакет в этой версии уже не открыт, поэтому ничего не остановлено. Панель «Пакеты» показывает его текущее состояние.",
@@ -19,8 +21,10 @@
     "other": "Пакет #{number} · {count} изменения"
   },
   "batchesPanelChangeClashesTrial": "Конфликтует на раннем прогоне #{number}",
+  "batchesPanelChangeClashesWith": "Конфликтует с {branch}",
   "batchesPanelChangeFits": "Подходит",
   "batchesPanelChangeFix": "Исправление приостановленного пакета",
+  "batchesPanelChangeMoved": "Изменено после одобрения",
   "batchesPanelChangeRebuilding": "Пересобирается",
   "batchesPanelChangeRebuildingAhead": "Пересобирается, конфликт с {key}",
   "batchesPanelChangeUnchecked": "Ещё не проверено",
@@ -50,6 +54,8 @@
   "batchesPanelCombining": "объединение",
   "batchesPanelCountFailed": "не прошло: {count}",
   "batchesPanelCountPassed": "прошло: {count}",
+  "batchesPanelCountQueued": "{count} ждут в очереди своей CI",
+  "batchesPanelCountQueuedFor": "ждёт в очереди своей CI уже {duration}",
   "batchesPanelCountRunning": "идёт: {count}",
   "batchesPanelEmpty": "В этом проекте нет пакетов",
   "batchesPanelEndedTook": "{time} · длился {took}",
@@ -67,6 +73,7 @@
   "batchesPanelHours": "{hours} ч {minutes} мин",
   "batchesPanelInQueue": "в очереди слияния",
   "batchesPanelJoinsAfterBatch": "После #{number}",
+  "batchesPanelJoinsApproved": "После нового одобрения",
   "batchesPanelJoinsBehind": "Сразу за {key}",
   "batchesPanelJoinsChecked": "После проверки",
   "batchesPanelJoinsHeld": "В приостановленный пакет",
@@ -136,12 +143,20 @@
   "batchesPanelPausedFor": "на паузе {duration}",
   "batchesPanelPausedHeading": "Новые пакеты на паузе",
   "batchesPanelPausedLine": "Вы поставили новые пакеты на паузу в {time}.",
+  "batchesPanelPracticeCheckedAgo": "проверено {duration} назад",
   "batchesPanelPracticeClashes": {
     "plural": "count",
     "one": "{count} конфликтует",
     "few": "{count} конфликтуют",
     "many": "{count} конфликтуют",
     "other": "{count} конфликтуют"
+  },
+  "batchesPanelPracticeClashesWith": {
+    "plural": "count",
+    "one": "{count} конфликтует с {branch}",
+    "few": "{count} конфликтуют с {branch}",
+    "many": "{count} конфликтуют с {branch}",
+    "other": "{count} конфликтуют с {branch}"
   },
   "batchesPanelPracticeFits": {
     "plural": "count",
@@ -151,6 +166,13 @@
     "other": "{count} подходят"
   },
   "batchesPanelPracticeHeldNote": "Проверено на снимке приостановленного пакета #{number}. Ожидающие изменения не входят в его починку.",
+  "batchesPanelPracticeMoved": {
+    "plural": "count",
+    "one": "{count} изменено после одобрения",
+    "few": "{count} изменены после одобрения",
+    "many": "{count} изменены после одобрения",
+    "other": "{count} изменены после одобрения"
+  },
   "batchesPanelPracticeOnHeld": "на снимке приостановленного пакета",
   "batchesPanelPracticeOnTrial": "на раннем прогоне",
   "batchesPanelPracticeRebuilding": {
@@ -200,7 +222,11 @@
   "batchesPanelRerunPassed": "повторный запуск пройден",
   "batchesPanelResume": "Возобновить",
   "batchesPanelReviewFix": "Посмотреть исправление",
+  "batchesPanelStartFailed": "«Запустить сейчас» в {time} не сработало. {reason}",
   "batchesPanelStartNow": "Запустить сейчас",
+  "batchesPanelStarting": "запускается",
+  "batchesPanelStartingHeading": "Запускается новый пакет",
+  "batchesPanelStartingLine": "Запускается следующий пакет, запрошенный в {time}.",
   "batchesPanelStateChecking": "Проверяется с {time}",
   "batchesPanelStateCombining": "Изменения заново объединяются на самой новой основной ветке",
   "batchesPanelStateMergeFailing": {
@@ -270,5 +296,6 @@
   "batchesPanelWhoSentBack": "Задача {key} убрала непройденные изменения и исправляет остальное.",
   "batchesPanelWhoStalled": "Этот пакет никто не двигает: задача {key} остановилась, и проверки не выполняются.",
   "batchesPanelWhoUnconfirmed": "Там, где размещён ваш проект, слияние не подтвердили. Повторно ничего не отправлено: «Повторить» отправит новое слияние.",
-  "batchesReadWords": "ваши пакеты одобренных изменений"
+  "batchesReadWords": "ваши пакеты одобренных изменений",
+  "batchesRetryApprovalEnded": "Пакет {label} не собран заново, поэтому ничего не отправлено: одобрение задачи {keys} закончилось, пока пакет был приостановлен на {head}. Одобрите {keys} снова в этой версии или верните изменение, чьё одобрение закончилось; версия, одобренная позже, ждёт в очереди следующего пакета."
 }

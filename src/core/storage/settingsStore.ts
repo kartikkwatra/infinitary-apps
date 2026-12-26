@@ -17,12 +17,7 @@ import {
   decisionsSettingsSchema,
 } from "@shared/decisions";
 import { type DecisionUseSwitches, decisionUseSwitchesSchema } from "@shared/decisionUses";
-import {
-  DEFAULT_DICTATION,
-  type DictationKey,
-  type DictationSettings,
-  dictationSettingsSchema,
-} from "@shared/dictation";
+import { DEFAULT_DICTATION, type DictationKey, dictationSettingsSchema } from "@shared/dictation";
 import { EMPTY_FIRST_RUN, type FirstRunRecord, firstRunRecordSchema } from "@shared/firstRun";
 import { fontChoicesSchema } from "@shared/fonts";
 import {
@@ -112,7 +107,9 @@ import { placedTaskIdSchema } from "@shared/workIdentity";
 import { usageWrappedSavedSchema } from "@shared/wrappedPicture";
 import { z } from "zod";
 import { runbookStateSchema } from "../../shared/runbooks";
+import { type LeftCommand, leftCommandSchema } from "../orchestrator/commandWakes";
 import { type SeatDigestEntry, seatDigestEntrySchema } from "../orchestrator/seatDigest";
+import { ComputerDictation } from "./computerDictation";
 import type { AppDatabase } from "./db";
 import { prepared } from "./statements";
 
@@ -141,6 +138,22 @@ export type SavedTagCheck = z.infer<typeof savedTagCheckSchema>;
 
 export type FirstmateMovedFrom = z.infer<typeof firstmateMovedFromSchema>;
 
+const reloadTokensSchema = z.number().int().positive();
+
+/**
+ * The size the first mate's conversation starts each stretch at
+ * (`SeatSummaryPoint`, its one writer): `tokens` sets its summary point,
+ * `lower` is a newer, smaller reload the point has not taken yet, and
+ * `measuring` waits for the next whole context.
+ */
+const firstmateReloadSchema = z.object({
+  conversation: z.string().min(1),
+  tokens: reloadTokensSchema.optional(),
+  lower: reloadTokensSchema.optional(),
+  measuring: z.boolean().optional(),
+});
+export type FirstmateReload = z.infer<typeof firstmateReloadSchema>;
+
 const firstmatePausedSchema = z.object({
   accountId: z.string(),
   class: z.enum(["signed_out", "no_headroom", "refused", "client", "unavailable"]),
@@ -165,6 +178,9 @@ const panelArrangementRowSchema = z.strictObject({
 
 /** The `panel-projects` row: the projects each panel shows in (`src/shared/panelProjects.ts`). */
 const panelProjectsRowSchema = z.strictObject({ panels: panelProjectsSchema });
+
+/** The `pressed-panels` row: the panels the captain has pressed in, by their keys (`PanelPresses`). */
+const pressedPanelsRowSchema = z.strictObject({ panels: z.array(z.string().min(1)) });
 
 /** The `card-maximize` row: whether Keep cards maximized is on, and whether cards are maximized now. */
 const cardMaximizeRowSchema = z.strictObject({
@@ -695,6 +711,7 @@ export class SettingsStore {
       ...labels,
       ...(this.get("card-view") === "list" ? { cardView: "list" as const } : {}),
       ...(this.get("side-by-side-views") === false ? { sideBySideViews: false } : {}),
+      ...(this.get("private-details-shown") === true ? { privateDetailsShown: true } : {}),
       ...(ambient.success
         ? { ambientMusic: ambient.data.on, ambientVolume: ambient.data.volume }
         : {}),
@@ -730,8 +747,9 @@ export class SettingsStore {
    * a task's key or short title are `crew-labels`, kept only while chosen,
    * and the look keeps `showCrewModelNames` false for Off and true for every
    * other choice, which an older build reads (`crewLabelsOf`), as the list view is
-   * `card-view`, and side-by-side views are `side-by-side-views`, kept only
-   * while off. A look saved paused, by this
+   * `card-view`, side-by-side views are `side-by-side-views`, kept only
+   * while off, and personal details drawn in the open are
+   * `private-details-shown`, kept only while on. A look saved paused, by this
    * build's read of the old `ambient-paused` row or by an older view, is
    * saved off and the row removed (`foldAmbientPause`). The person's own
    * styles and color themes are never saved here: they are the one list every
@@ -769,6 +787,7 @@ export class SettingsStore {
       crewLabels: _crewLabels,
       cardView,
       sideBySideViews,
+      privateDetailsShown,
       usageWrapped,
       usageWrappedOpened,
       size: chosenSize,
@@ -805,6 +824,8 @@ export class SettingsStore {
     else this.remove("card-view");
     if (sideBySideViews === false) this.set("side-by-side-views", false);
     else this.remove("side-by-side-views");
+    if (privateDetailsShown) this.set("private-details-shown", true);
+    else this.remove("private-details-shown");
     if (colorTheme === undefined) this.remove("color-theme");
     else this.set("color-theme", { theme: colorTheme, base: look.theme });
     if (language === undefined) this.remove("language");
@@ -906,6 +927,17 @@ export class SettingsStore {
     this.set("panels", panels);
   }
 
+  /** The panels the captain has pressed in (`PanelPresses`); a row that cannot be read holds none. */
+  getPressedPanels(): string[] {
+    const parsed = pressedPanelsRowSchema.safeParse(this.get("pressed-panels"));
+    return parsed.success ? parsed.data.panels : [];
+  }
+
+  setPressedPanels(panels: readonly string[]): void {
+    if (panels.length === 0) this.remove("pressed-panels");
+    else this.set("pressed-panels", { panels: [...panels] });
+  }
+
   /**
    * The keys a person changed on this Mac (docs/keyboard.md, "Changing
    * keys"). Absent is nothing changed; a row that cannot be read is the
@@ -990,13 +1022,23 @@ export class SettingsStore {
     this.set("first-run", record);
   }
 
-  getDictation(): DictationSettings {
-    const parsed = dictationSettingsSchema.safeParse(this.get("dictation"));
-    return parsed.success ? parsed.data : { ...DEFAULT_DICTATION, key: this.dictationKey };
-  }
-
-  setDictation(setting: DictationSettings): void {
-    this.set("dictation", setting);
+  /** Move the old choices out of the record before it can travel to another computer. */
+  async openDictation(userData: string): Promise<ComputerDictation> {
+    const choice = dictationSettingsSchema.safeParse(this.get("dictation"));
+    const primed = this.getFlag("voice-mic-primed");
+    const local = await ComputerDictation.open(
+      userData,
+      this.dictationKey,
+      choice.success || primed
+        ? {
+            choice: choice.success ? choice.data : { ...DEFAULT_DICTATION, key: this.dictationKey },
+            primed,
+          }
+        : undefined,
+    );
+    if (this.has("dictation")) this.remove("dictation");
+    if (this.has("flag:voice-mic-primed")) this.remove("flag:voice-mic-primed");
+    return local;
   }
 
   getRunbookStates(): Record<string, boolean> {
@@ -1270,6 +1312,19 @@ export class SettingsStore {
   }
 
   /**
+   * When the last finished pass over earlier versions' crew status report
+   * files began (`CrewReportFiles`): it judged every one written by then.
+   */
+  getCrewReportsJudgedAt(): number | undefined {
+    const parsed = z.number().safeParse(this.get("crew-reports-judged-at"));
+    return parsed.success ? parsed.data : undefined;
+  }
+
+  setCrewReportsJudgedAt(at: number): void {
+    this.set("crew-reports-judged-at", at);
+  }
+
+  /**
    * The purged tasks whose folder a session the purge let go of may still
    * write into (`PurgedFolderHolds`). Each entry is read on its own, and only
    * a task id that names a folder inside `crewmates/` counts, since a start
@@ -1529,6 +1584,26 @@ export class SettingsStore {
 
   setFirstmateSeatDigest(entries: readonly SeatDigestEntry[]): void {
     this.set("firstmate-seat-digest", entries);
+  }
+
+  /** The first mate's measured reload; an unreadable record is none. */
+  getFirstmateReload(): FirstmateReload | null {
+    const parsed = firstmateReloadSchema.safeParse(this.get("firstmate-reload"));
+    return parsed.success ? parsed.data : null;
+  }
+
+  setFirstmateReload(reload: FirstmateReload | null): void {
+    this.set("firstmate-reload", reload);
+  }
+
+  /** The first mate's commands still running outside their turn (`commandWaits.ts`), oldest first. */
+  getFirstmateLeftCommands(): LeftCommand[] {
+    const parsed = z.array(leftCommandSchema).safeParse(this.get("firstmate-left-commands"));
+    return parsed.success ? parsed.data : [];
+  }
+
+  setFirstmateLeftCommands(commands: readonly LeftCommand[]): void {
+    this.set("firstmate-left-commands", commands);
   }
 
   /** The supervision session's rolling session file (design B). */

@@ -37,15 +37,56 @@ const XDOTOOL_MISSING = [
   "Conf xdotool (1:3.20160805.1-5build1 Ubuntu:24.04/noble [amd64])",
 ].join("\n");
 
-function install(args: string[], plan: { output: string; status: number }) {
+// Alpha run 238's Ubuntu 26.04 host job: the image's Microsoft source refused
+// every refresh with 403 for minutes, and apt-get update failed with status
+// 100 each time, though installing the alpha's .deb reads only Ubuntu's own
+// archive (docs/testing.md, "The runner's automatic updates").
+const MICROSOFT_REFUSES = [
+  "Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]",
+  "Hit:2 http://us-west-2.ec2.archive.ubuntu.com/ubuntu resolute InRelease",
+  "Hit:3 http://us-west-2.ec2.archive.ubuntu.com/ubuntu resolute-updates InRelease",
+  "Hit:4 http://us-west-2.ec2.archive.ubuntu.com/ubuntu resolute-backports InRelease",
+  "Hit:5 http://us-west-2.ec2.archive.ubuntu.com/ubuntu resolute-security InRelease",
+  "Err:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease",
+  "  403  Forbidden [IP: 13.107.246.70 443]",
+  "Reading package lists...",
+  "E: Failed to fetch https://packages.microsoft.com/ubuntu/26.04/prod/dists/resolute/InRelease  403  Forbidden [IP: 13.107.246.70 443]",
+  "E: The repository 'https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' is no longer signed.",
+].join("\n");
+
+// GitHub's hosted Ubuntu 26.04 image's own sources, which Ubuntu keeps apart
+// from the sources the image's maker adds in the same folder.
+const UBUNTU_SOURCES = [
+  "Types: deb",
+  "URIs: mirror+file:/etc/apt/apt-mirrors.txt",
+  "Suites: resolute resolute-updates resolute-backports",
+  "Components: main universe restricted multiverse",
+  "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg",
+  "",
+  "Types: deb",
+  "URIs: mirror+file:/etc/apt/apt-mirrors.txt",
+  "Suites: resolute-security",
+  "Components: main universe restricted multiverse",
+  "Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg",
+].join("\n");
+
+function install(
+  args: string[],
+  plan: { output: string; status: number },
+  machine: { microsoftRefuses?: boolean } = {},
+) {
   const root = scratchDir("inf-apt-install-");
   const bin = join(root, "bin");
   const calls = join(root, "calls");
+  const sources = join(root, "ubuntu.sources");
   mkdirSync(bin);
   writeFileSync(calls, "");
+  writeFileSync(sources, UBUNTU_SOURCES);
   // Stand-ins record each command. sudo writes no system file and takes the
   // daily lock at once; apt-get replays the simulated plan, refreshes the
-  // lists with one line and installs nothing.
+  // lists with one line and installs nothing. On a machine whose Microsoft
+  // source refuses, a refresh that reads more than Ubuntu's own sources
+  // replays run 238's failure.
   writeFileSync(
     join(bin, "sudo"),
     [
@@ -65,7 +106,11 @@ function install(args: string[], plan: { output: string; status: number }) {
       'echo "apt-get $*" >> "$CALLS"',
       'case " $* " in',
       '  *" --simulate "*) printf "%s\\n" "$PLAN"; exit "$PLAN_STATUS" ;;',
-      '  *" update "*) echo "Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease" ;;',
+      '  *" update "*)',
+      '    case "$MICROSOFT_REFUSES $* " in',
+      '      "1 "*" Dir::Etc::SourceParts=- "* | "0 "*) echo "Hit:1 http://archive.ubuntu.com/ubuntu noble InRelease" ;;',
+      '      *) printf "%s\\n" "$REFUSED"; exit 100 ;;',
+      "    esac ;;",
       "esac",
     ].join("\n"),
     { mode: 0o755 },
@@ -78,13 +123,19 @@ function install(args: string[], plan: { output: string; status: number }) {
       CALLS: calls,
       PLAN: plan.output,
       PLAN_STATUS: String(plan.status),
+      UBUNTU_SOURCES: sources,
+      MICROSOFT_REFUSES: machine.microsoftRefuses ? "1" : "0",
+      REFUSED: MICROSOFT_REFUSES,
     },
   });
-  return { ...result, calls: readFileSync(calls, "utf8").trim().split("\n") };
+  return {
+    ...result,
+    calls: readFileSync(calls, "utf8").trim().split("\n"),
+    refresh: `apt-get -o DPkg::Lock::Timeout=-1 -o Dir::Etc::SourceList=${sources} -o Dir::Etc::SourceParts=- -o APT::Get::List-Cleanup=0 update`,
+  };
 }
 
 const TURN_OFF = "sudo tee /etc/apt/apt.conf.d/99-runner-no-automatic-updates";
-const REFRESH = "apt-get -o DPkg::Lock::Timeout=-1 update";
 
 it("downloads and installs nothing when the machine already has every package named", () => {
   const result = install(DESKTOP, { output: ALL_THERE, status: 0 });
@@ -106,7 +157,7 @@ it("refreshes the lists and installs only what is missing, upgrading nothing alr
     `apt-get --simulate --no-upgrade install ${DESKTOP.join(" ")}`,
     "sudo flock --nonblock /var/lib/apt/daily_lock true",
     "sudo apt-get",
-    REFRESH,
+    result.refresh,
     "sudo apt-get",
     `apt-get -o DPkg::Lock::Timeout=-1 install -y --no-upgrade ${DESKTOP.join(" ")}`,
   ]);
@@ -119,7 +170,7 @@ it("refreshes the lists when the machine's own lists cannot plan the install", (
   });
   expect(result.status).toBe(0);
   expect(result.calls.slice(-3)).toEqual([
-    REFRESH,
+    result.refresh,
     "sudo apt-get",
     "apt-get -o DPkg::Lock::Timeout=-1 install -y --no-upgrade --no-install-recommends file",
   ]);
@@ -132,8 +183,20 @@ it("always installs a .deb file, over an older copy too", () => {
   // The file names the build to install, so no plan can skip it.
   expect(result.calls).not.toContain(`apt-get --simulate --no-upgrade install ${deb}`);
   expect(result.calls.slice(-3)).toEqual([
-    REFRESH,
+    result.refresh,
     "sudo apt-get",
     `apt-get -o DPkg::Lock::Timeout=-1 install -y ${deb}`,
   ]);
+});
+
+it("refreshes only Ubuntu's own sources, so a source the image's maker added cannot fail the install", () => {
+  const deb = "/home/runner/work/_temp/linux-packages/infinitary-0.8.20-alpha.241-linux-amd64.deb";
+  const result = install([deb], { output: ALL_THERE, status: 0 }, { microsoftRefuses: true });
+  expect(result.status).toBe(0);
+  expect(result.calls.slice(-3)).toEqual([
+    result.refresh,
+    "sudo apt-get",
+    `apt-get -o DPkg::Lock::Timeout=-1 install -y ${deb}`,
+  ]);
+  expect(result.stdout).not.toContain("starting it again");
 });

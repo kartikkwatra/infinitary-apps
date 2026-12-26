@@ -33,8 +33,8 @@ import {
  * INF-3563's Intelligence page groups accounts by the computer they are on
  * (its done criteria: "grouped by computer", a waiting row "says to sign in
  * on the computer", a computer out of reach "keeps the last reading"). The
- * phone check's stand-in home runs no second computer, so this file owns
- * those three facts; tests/phone-settings-pages.test.ts owns the pages built
+ * phone check's stand-in home runs a second computer that has said nothing,
+ * so this file owns those three facts; tests/phone-settings-pages.test.ts owns the pages built
  * from a real home's answers.
  * Fixture: the account and reading shapes the home sends for a computer that
  * runs work, parsed by the published schema so a shape it would refuse fails
@@ -189,6 +189,40 @@ describe("the phone's Intelligence page with a computer that runs work", () => {
     const [, away] = page("out-of-reach").groups;
     expect(away?.note).toMatch(/^out of reach · as of /);
     expect(away?.rows[0]?.meters).toMatchObject([{ label: "weekly", text: "38%" }]);
+  });
+
+  // INF-16373's approved plan, part "phone computer tabs", from the captain's "can we create tabs to
+  // organize different machines here?": the phone picks one computer at a time, first mate's first,
+  // and marks a computer as the desktop's tab does, in the same words.
+  it("names the pick between computers and marks one with a sign-in waiting", () => {
+    const { computers, groups } = page("in-reach");
+    expect(computers).toBe("Computers");
+    expect(groups.map((group) => [group.id, group.marked])).toEqual([
+      ["home", undefined],
+      ["mini", "Mac mini: 2 accounts · 1 needs a sign-in"],
+    ]);
+  });
+
+  it("marks a computer out of reach with its away note", () => {
+    const [, away] = page("out-of-reach").groups;
+    expect(away?.marked).toBe(`Mac mini: ${away?.note}`);
+    expect(away?.note).toMatch(/^out of reach · as of /);
+  });
+
+  it("offers no pick with only the first mate's computer", () => {
+    const only = intelligencePage({
+      accounts: [account("acct_h1", "Personal", { connected: false })],
+      snapshot: null,
+      providers,
+      devices: [],
+      firstmateAccount: null,
+      home: "Studio",
+      now: NOW,
+    });
+    expect(only.computers).toBeUndefined();
+    expect(only.groups.map((group) => [group.label, group.marked])).toEqual([
+      [undefined, undefined],
+    ]);
   });
 
   it("says where a waiting account signs in in the phone's language", () => {

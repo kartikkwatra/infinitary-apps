@@ -80,7 +80,8 @@ export const HOME_STOPS_MAX = 200;
  * - `current`: nothing newer to install.
  * - `offered`: `offered` names a newer version, and Update starts it.
  * - `elsewhere`: a newer version is out, and the home installs it only at
- *   that computer (Homebrew, a password, an unconfirmed copy); `problem` says why.
+ *   that computer (Homebrew, a password); or the home cannot read its own
+ *   updates, as an unconfirmed copy; `problem` says why.
  * - `starting`: the update was started and the updater has not moved yet, or the home opens its window to install it.
  * - `downloading`: `percent` says how far.
  * - `saving`: the crew's running work finishes first; `waitingFor` names each task.
@@ -208,6 +209,10 @@ export function homeUpdateOf(
   if (offered) return said("offered");
   if (status.updateAvailable && status.latestVersion)
     return said("elsewhere", { problem: facts.why ?? status.problem ?? null });
+  // A home that could not read its own updates at all, such as an
+  // unconfirmed copy (#1605), says why rather than that it is up to date.
+  if (status.problem && status.phase === undefined && status.latestVersion === null)
+    return said("elsewhere", { problem: status.problem });
   return said("current");
 }
 

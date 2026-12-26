@@ -148,6 +148,14 @@
   "uiTaskFactsPriority": "Prioridad",
   "uiTaskFactsProgress": "Progreso",
   "uiTaskFactsProject": "Proyecto",
+  "uiTaskFactsPullChecksFailed": "comprobaciones fallidas",
+  "uiTaskFactsPullChecksMergedOutside": "comprobaciones: se fusionó fuera de la app",
+  "uiTaskFactsPullChecksPassed": "comprobaciones superadas",
+  "uiTaskFactsPullChecksRunning": "comprobaciones en curso",
+  "uiTaskFactsPullChecksUnread": "comprobaciones aún sin leer",
+  "uiTaskFactsPullCloses": "fusionarla cierra la tarea",
+  "uiTaskFactsPullMerged": "fusionada",
+  "uiTaskFactsPullRequests": "Solicitudes de incorporación de cambios",
   "uiTaskFactsReadDaysBefore": "leído {days} d antes",
   "uiTaskFactsReadHoursBefore": "leído {hours} h antes",
   "uiTaskFactsReadJustBefore": "leído justo antes",
@@ -163,6 +171,13 @@
   "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Urgente",
   "uiTaskResourceRun": "Ejecución",
+  "uiTaskResourceRunAhead": "{ahead} por delante",
+  "uiTaskResourceRunDeclared": {
+    "plural": "processors",
+    "one": "{processors} procesador · {memory} GB declarados",
+    "many": "{processors} procesadores · {memory} GB declarados",
+    "other": "{processors} procesadores · {memory} GB declarados"
+  },
   "uiTaskResourceRunDisk": "esperando espacio en disco · {space} GB libres",
   "uiTaskResourceRunFree": {
     "plural": "processors",
@@ -172,13 +187,24 @@
   },
   "uiTaskResourceRunHigh": "prioridad alta",
   "uiTaskResourceRunLow": "prioridad baja",
+  "uiTaskResourceRunPressure": "presión de memoria",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
     "one": "Programa terminado en {computer} · queda {processes} proceso",
     "many": "Programa terminado en {computer} · quedan {processes} procesos",
     "other": "Programa terminado en {computer} · quedan {processes} procesos"
   },
+  "uiTaskResourceRunProgramEndedHere": {
+    "plural": "processes",
+    "one": "Programa terminado en esta computadora · queda {processes} proceso",
+    "many": "Programa terminado en esta computadora · quedan {processes} procesos",
+    "other": "Programa terminado en esta computadora · quedan {processes} procesos"
+  },
+  "uiTaskResourceRunReadingsUnavailable": "sin lecturas",
+  "uiTaskResourceRunRunning": "Ejecutándose en {computer}",
+  "uiTaskResourceRunRunningHere": "Ejecutándose en esta computadora",
   "uiTaskResourceRunUnavailable": "Estado de ejecución no disponible en {computer}",
+  "uiTaskResourceRunUnavailableHere": "Estado de ejecución no disponible en esta computadora",
   "uiTaskResourceRunUrgent": "urgente",
   "uiTaskResourceRunWaited": {
     "plural": "minutes",
@@ -187,7 +213,26 @@
     "other": "lleva {minutes} minutos esperando"
   },
   "uiTaskResourceRunWaitedUnderMinute": "lleva menos de un minuto esperando",
+  "uiTaskResourceRunWaiting": "Esperando en la cola para ejecutarse en {computer}",
+  "uiTaskResourceRunWaitingHere": "Esperando en la cola para ejecutarse en esta computadora",
   "uiTaskResourceUse": "Uso",
+  "uiTaskResourceUseEmpty": "No hay procesos en ejecución para esta tarea",
+  "uiTaskResourceUseGigabytes": "{memory} GB en memoria",
+  "uiTaskResourceUseMegabytes": "{memory} MB en memoria",
+  "uiTaskResourceUseProcesses": {
+    "plural": "processes",
+    "one": "{processes} proceso",
+    "many": "{processes} procesos",
+    "other": "{processes} procesos"
+  },
+  "uiTaskResourceUseProcessors": {
+    "plural": "processors",
+    "one": "{used} procesador",
+    "many": "{used} procesadores",
+    "other": "{used} procesadores"
+  },
+  "uiTaskResourceUseProcessorsUnavailable": "Uso del procesador no disponible",
+  "uiTaskResourceUseUnavailable": "Uso no disponible",
   "uiVoiceAbandon": "Abandonar",
   "uiVoiceAccept": "Aceptar",
   "uiVoiceHint": "escribe, o presiona o mantén ⌥ derecha para hablar",

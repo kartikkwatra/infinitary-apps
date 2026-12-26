@@ -8,11 +8,12 @@ import {
  * The release notes the app showed, newest first, from the version
  * tracking record (docs/release-notes.md "Reading a note again"): each
  * delivery that made a card, which What's new and Settings open again as it
- * was shown. Nothing here writes.
+ * was shown. Nothing here writes. On a build of someone's own copy, the name
+ * of the version running ends with that build's number.
  */
 export function releaseNotesView(
   tracking: ReleaseTrackingRecord,
-  version: string,
+  { version, patchedBuild }: { version: string; patchedBuild?: number },
 ): ReleaseNotesView {
   const notes = Object.entries(tracking.deliveries)
     .flatMap(([noteVersion, delivery]) =>
@@ -29,5 +30,6 @@ export function releaseNotesView(
         : [],
     )
     .sort((a, b) => b.shownAt - a.shownAt);
-  return { version, name: versionName(version), notes };
+  const name = versionName(version);
+  return { version, name: patchedBuild ? `${name}.${patchedBuild}` : name, notes };
 }

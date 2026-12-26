@@ -1474,8 +1474,13 @@ describe("CardService", () => {
     const declined = cards.emitCrewmateCard("t1", { ...decision, title: "Ship it?" }, "m");
     cards.resolve(cards.get(declined) as Card, "app-decline", "app-decline");
     vi.advanceTimersByTime(5);
-    const dismissed = cards.emitCrewmateCard("t1", { ...decision, title: "Again?" }, "m");
-    cards.resolve(cards.get(dismissed) as Card, "close", "close");
+    // The captain's only close is Got it on a note (INF-2794).
+    const dismissed = cards.emitCrewmateCard(
+      "t1",
+      { title: "Read me", body: "<p>It shipped.</p>", actions: [] },
+      "m",
+    );
+    expect(cards.pressNote(cards.get(dismissed) as Card)).toBe("got-it");
     vi.advanceTimersByTime(5);
     // The first mate closing its own card is not the captain's choice.
     const closed = cards.addFirstmateCard({ ...decision, id: "closed-by-firstmate" });

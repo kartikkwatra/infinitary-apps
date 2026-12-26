@@ -190,7 +190,11 @@ When an uncited add or revise names a source that is words the captain typed or 
 The notice refuses and decides nothing, and an action that names none of the captain's words, such as one on a report or a scheduled check, gets none.
 A revision is heard only from what its own change carried, so a later revision with no cited words is not heard, even when an earlier one was.
 Only a heard current revision is consent: `keptYeses` (`src/core/tasks/alreadyAllowed.ts`) lists a direction the task's crew reads, its project's or an Everywhere one (the captain's pick for #395: "a yes in every project, like a project direction"), for a check approval, a visible validation effect or a kept write (`docs/forge.md`, "A write that asks") only then, so an approval that rests on one waits for a click once its current revision is not heard.
-`renderDirections` serves each direction's `heard`, where it was heard or `false`, and Knowledge's inspector says it for the current revision and for each one in the history.
+`renderDirections` serves each direction's `heard`,
+where it was heard or `false`;
+after a fold `directionsTable` serves the first mate the same as `heard`,
+with the card or task in `heard_card` and `heard_task`;
+and Knowledge's inspector says it for the current revision and for each one in the history.
 A heard current direction of the task's project or Everywhere can also pass a task's soft holds, when the first mate cites it by its `d:` id for that task's override; the host ends the override once the direction is revised or retired (`docs/delivery-rigor.md`, "The override").
 
 A direction whose current revision was saved before Infinitary kept these marks has none, and reads as not heard (`docs/saved-data-compatibility.md`, "The knowledge collection").

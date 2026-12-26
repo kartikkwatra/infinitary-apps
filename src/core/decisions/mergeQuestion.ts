@@ -4,11 +4,13 @@ import type { ChangeFileStat } from "@shared/changeFileStat";
 import type { DecisionAnswer, DecisionQuestion, DecisionState } from "@shared/decisions";
 import type { KnowledgeDirectionRow } from "@shared/knowledge";
 import { fenced } from "@shared/outsideData";
+import type { Rigor } from "@shared/rigor";
 import { RISK_WORDS } from "@shared/risk";
+import { RIGOR_WORDS } from "@shared/vocabulary";
 import type { EventScreenModels } from "./eventScreen";
 import type { MergeReadings } from "./mergeReadings";
 
-export const MERGE_QUESTION_VERSION = "merge13";
+export const MERGE_QUESTION_VERSION = "merge14";
 export const MERGE_DECISION_DEADLINE_MS = 20_000;
 
 export type MergeDirection = Pick<
@@ -29,7 +31,7 @@ export type MergeFacts = {
    */
   automation: { ruleId: string; run?: number; name?: string; schedule?: string } | null;
   batchFix: boolean;
-  care: string;
+  care: Rigor;
   reviewAtHead: string | null;
   directions: MergeDirection[];
   /**
@@ -97,7 +99,9 @@ export function mergeState(
       project_merges_on_its_own: input.projectMerges,
       automation_run: JSON.stringify(input.automation),
       declared_held_batch_fix: input.batchFix,
-      care: input.care,
+      // By the name people see, which their directions use: scoring showed a
+      // model reading the stored name, reviewed, as not Careful.
+      care: RIGOR_WORDS[input.care],
       review_at_offered_head: input.reviewAtHead,
       risk_radar: riskRadarFact(input.risk),
       captain_words: input.captainWords,

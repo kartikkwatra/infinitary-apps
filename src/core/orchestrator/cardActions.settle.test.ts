@@ -34,6 +34,8 @@ import {
 import { deferred } from "../../../tests/helpers/deferred";
 import { pngImage } from "../../../tests/helpers/images";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { standingApproval } from "../../../tests/helpers/settleHarness";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { attachmentPath } from "../attachments";
 import { initOverflowDir } from "../overflow";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
@@ -195,6 +197,95 @@ describe("CrewSupervisor", () => {
     expect(resumed.promptCalls.join("\n")).toContain('"revision":1');
     resumed.finishPrompt();
     await tick();
+    restarted.disposeAll();
+  });
+
+  it("sends a recovered policy notice once however often the app starts, reading the edit and no task's history", async () => {
+    const { db, paths, workspace, tasks, supervisor } = setup(fakeCrewmate());
+    await Promise.resolve(); // Let the original supervisor's boot scan finish before seeding.
+    for (const id of ["heard", "unheard"])
+      seedTask(tasks, { id, title: id, status: "idle", worktreeDir: `/work/${id}` });
+    // One edit ran its course before the app closed; the other was committed and no more.
+    tasks.updateFields("heard", { policies: { rigor: "quick" } }, "firstmate");
+    supervisor.policiesChanged("heard", { rigor: "quick" });
+    tasks.updateFields("unheard", { policies: { rigor: "quick" } }, "firstmate");
+    tasks.updateFields("unheard", { policies: { rigor: "reviewed" } }, "firstmate");
+    supervisor.disposeAll();
+
+    const start = async () => {
+      const inbox = new InboxStore(db);
+      const restartedTasks = new TaskService({ db, strict: true });
+      const timeline = vi.spyOn(restartedTasks, "timeline");
+      const restarted = reboot(
+        { paths, db, workspace },
+        vi.fn(async () => fakeCrewmate()),
+        { tasks: restartedTasks, inbox },
+      );
+      restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+      await tick();
+      const notices = ["heard", "unheard"].map((id) =>
+        inbox.allFor(id).map((row) => (row.facts as { policies?: unknown } | undefined)?.policies),
+      );
+      restarted.disposeAll();
+      return { notices, timelines: timeline.mock.calls.length };
+    };
+    const once = {
+      notices: [
+        [expect.objectContaining({ revision: 1 })],
+        [
+          expect.objectContaining({
+            revision: 2,
+            rigor: expect.objectContaining({ value: "reviewed" }),
+          }),
+        ],
+      ],
+      timelines: 0,
+    };
+    expect(await start()).toEqual(once);
+    expect(await start()).toEqual(once);
+  });
+
+  it("finishes a policy edit a quit cut off after its notice, so no kept approval it ends goes ahead", async () => {
+    const { db, paths, workspace, tasks, supervisor } = setup(fakeCrewmate());
+    await Promise.resolve(); // Let the original supervisor's boot scan finish before seeding.
+    seedTask(tasks, {
+      id: "two-merges",
+      title: "Two kept merges",
+      status: "idle",
+      worktreeDir: "/work/two-merges",
+    });
+    const front = standingApproval();
+    const waiting = standingApproval({
+      id: "approval-2",
+      target: { ...front.target, prNumber: 72 },
+    });
+    seedDelivery(tasks, "two-merges", { mergeAuthorization: { ...front, queued: [waiting] } });
+    tasks.updateFields("two-merges", { policies: { delivery: "local-only" } }, "captain");
+    // The app stops between the notice and the end of the approvals behind the first.
+    vi.spyOn(supervisor.settling.approvals, "dropQueued").mockImplementation(() => {
+      throw new Error("the app stopped here");
+    });
+    expect(() => supervisor.policiesChanged("two-merges", { delivery: "local-only" })).toThrow(
+      "the app stopped here",
+    );
+    supervisor.disposeAll();
+    expect(tasks.get("two-merges")?.delivery?.mergeAuthorization?.queued).toHaveLength(1);
+
+    const mergePullRequest = vi.fn(async () => ({ ok: true, text: "merged" }));
+    const restartedTasks = new TaskService({ db, strict: true });
+    const restarted = reboot(
+      { paths, db, workspace },
+      vi.fn(async () => fakeCrewmate()),
+      { tasks: restartedTasks, mergePullRequest },
+    );
+    restarted.setFirstmateHooks({ notifyOp: vi.fn(), retryConverse: vi.fn() });
+    await tick();
+    expect(restartedTasks.get("two-merges")?.delivery?.mergeAuthorization).toMatchObject({
+      id: "approval-1",
+      status: "invalidated",
+    });
+    expect(restartedTasks.get("two-merges")?.delivery?.mergeAuthorization?.queued).toBeUndefined();
+    expect(mergePullRequest).not.toHaveBeenCalled();
     restarted.disposeAll();
   });
 
@@ -908,16 +999,14 @@ describe("CrewSupervisor: the card thread", () => {
     ]);
     const answer =
       "I have asked the crew to repair the setup files. Keep the rebuild unconfirmed until it succeeds.";
+    // The step's card takes the first mate's answer as a reply alone, the
+    // write emit_card makes with body left out (docs/required-actions.md).
     expect(
-      h.supervisor.addFirstmateCard({
-        id: card.id,
-        title: "Ignored replacement",
-        body: "<p>Ignored instructions</p>",
-        actions: [],
-        reply: answer,
-        answersMessage: askedOn(h.supervisor, card.id),
-      }),
-    ).toBe(card.id);
+      h.supervisor.cards.replyAs(
+        { actor: "firstmate" },
+        { cardId: card.id, text: answer, answersMessage: askedOn(h.supervisor, card.id) },
+      ),
+    ).toMatchObject({ cardId: card.id, effect: "reply-only" });
     const current = h.supervisor.cards.snapshot().find((entry) => entry.id === card.id);
     expect(current).toMatchObject({
       body: card.body,

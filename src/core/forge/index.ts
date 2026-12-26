@@ -58,6 +58,7 @@ export type {
   UploadAttachment,
 } from "./attachments";
 export { AttachmentUploadError, sameAttachmentDestination } from "./attachments";
+export { contributionCredit, uncreditedCommitWords } from "./contributionCredit";
 export { CONTRIBUTION_DELIVERY_WORDS } from "./contributions";
 export type {
   Forge,
@@ -86,8 +87,8 @@ export {
   describeCheckState,
   ForgeAllowanceSpent,
   ForgeBaseMoved,
+  ForgeBranchMissing,
   ForgeError,
-  ForgeMergeUnconfirmed,
   ForgeMovedError,
   ForgeWriteError,
   hostWaitAfter,
@@ -97,6 +98,7 @@ export {
   isTransientForgeFailure,
   type OpenRefusalFacts,
   type TeamQueueLeftovers,
+  unconfirmedMerge,
   type WhichChange,
   whichIs,
 } from "./forge";
@@ -243,7 +245,7 @@ export type ForgeBindings = Partial<Record<ForgeKind, (location: ForgeLocation) 
 /** The repository fields the seam reads; a repo-less task has none. */
 export type ForgeRepo = Pick<
   RepoView,
-  "path" | "origin" | "host" | "contribution" | "workingBranch"
+  "path" | "origin" | "host" | "contribution" | "workingBranch" | "forgeAccount"
 >;
 
 /** A saved numbered request belongs to a forge repository, not a managed project id. */
@@ -291,6 +293,7 @@ export function forgeLocationOf(repo: ForgeRepo): ForgeLocation {
     ...(parsed.owner ? { owner: parsed.owner } : {}),
     ...(parsed.name ? { name: parsed.name } : {}),
     dir: repo.path,
+    ...(repo.forgeAccount ? { account: repo.forgeAccount } : {}),
     ...(contributesUpstream(repo.contribution) && repo.contribution?.fork
       ? { source: { id: repo.contribution.fork.id, fullName: repo.contribution.fork.fullName } }
       : {}),

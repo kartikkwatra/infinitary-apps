@@ -19,6 +19,7 @@ import { seedGrokSubscription } from "../helpers/liveVoiceHome";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedAccountRegistry } from "./accountFixtures";
 import { voiceSettled } from "./dictation";
+import { bubbleWords, yourBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
 import { readSavedData } from "./savedData";
 import { cardReply, cardThread, shownCard, shownCardFrame } from "./stack";
@@ -47,6 +48,7 @@ const FOOTER = "Ship the footer fix?";
 const SOMETHING_ELSE = "Friday after lunch";
 const RELEASE_NAME = "Blue";
 const REPLY_FIELD = "Tell support first";
+const SHIP_IT = "Ship it, please.";
 const THREAD_LINE = "Can it wait for the docs?";
 const BODY = `<p>The release is ready. Which day should it go out, and under what name?</p>
 <fieldset><legend>Release day</legend>
@@ -226,11 +228,23 @@ test("a call's voice picks, types and presses on the card in front, and presses 
       .toBe(cardActRefusedResult(CARD_ACT_REFUSALS.changed));
     await expect(shownCard(page, RELEASE)).toBeVisible();
 
+    voice.hears(SHIP_IT, "turn-ship");
     const press = voice.press("card.press", undefined, {
       button: "go",
       version: versionTold(voice),
     });
     await expect(shownCard(page, FOOTER)).toBeVisible();
+    // INF-15922's plan, rule 9: the pressed button's row sits under the bubble that asked for it,
+    // as one round, so both stay with the next card up.
+    await expect(bubbleWords(yourBubble(page))).toHaveText(SHIP_IT);
+    const pressed = page.locator("[data-last-turn] [data-last-turn-press]");
+    await expect(pressed).toHaveCount(1);
+    await expect(pressed).toContainText(RELEASE);
+    await expect(bubbleWords(pressed.locator('[data-last-turn-bubble="press"]'))).toHaveText(
+      m.shellConversationChose({ label: "Ship it" }),
+    );
+    const [asked, answer] = [await yourBubble(page).boundingBox(), await pressed.boundingBox()];
+    expect(answer?.y).toBeGreaterThanOrEqual((asked?.y ?? 0) + (asked?.height ?? 0));
     await expect.poll(() => resultOf(voice, press)).toBe(cardPressedResult("Ship it"));
     const resolution = readSavedData(userDataDir, (saved) =>
       new CardStore(saved).resolutionOf("card-release-day"),

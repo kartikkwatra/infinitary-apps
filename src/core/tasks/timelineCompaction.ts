@@ -1,3 +1,4 @@
+import { said, saidLine } from "@shared/i18n/said";
 import { PERSONAL_READ_FIELD } from "@shared/personalSet";
 import type { InsertTaskEvent, TaskEvent, TaskEventStore } from "../storage/taskEventStore";
 
@@ -13,9 +14,10 @@ import type { InsertTaskEvent, TaskEvent, TaskEventStore } from "../storage/task
  * event another task's Activity reads (docs/task-record.md, "Whom an event
  * concerns"), and so is every event whose data marks it `journal: true`,
  * a record a replay reads back (docs/programs.md, "The journal and replay"),
- * and so is every line a once-per-stay guard reads back: a card's raised
- * line and a line that stopped or started the task, and every note naming
- * where the task's work came from or its automation run (`COMPACTION_CANDIDATE`).
+ * and so is every line a once-only guard reads back: a card's raised line, a
+ * line that stopped or started the task, the line that attached a message to
+ * it and each note named in `GUARD_NOTE_KEYS`, and every note naming where
+ * the task's work came from or its automation run (`COMPACTION_CANDIDATE`).
  */
 export const TIMELINE_CAP = 500;
 export const TIMELINE_KEEP = 400;
@@ -146,15 +148,17 @@ export function compactTimeline(events: TaskEventStore, taskId: string): TaskEve
   }
   if (delivered.size > 0) data.delivered = [...delivered].sort((a, b) => a - b);
   events.deleteIds(folded.map((event) => event.id));
+  const line = saidLine(said("recordCompacted", { count: data.folded }));
+  const saved = { ...data, said: line.said };
   const compacted: InsertTaskEvent = {
     taskId,
     at: boundary,
     actor: "host",
     kind: "compacted",
-    text: `${data.folded} earlier events folded`,
-    data,
+    text: line.text,
+    data: saved,
     feed: false,
   };
   const id = events.insert(compacted);
-  return { ...compacted, id, data, ref: null, feed: false };
+  return { ...compacted, id, data: saved, ref: null, feed: false };
 }

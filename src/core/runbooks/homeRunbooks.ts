@@ -119,9 +119,12 @@ export async function startHomeRunbooks({
   runbooks.keepOffersInUse();
   startTimings.mark("projects");
   return {
-    settings,
+    settingsAndRunbooks: {
+      settings,
+      dictation: await settings.openDictation(paths.userData),
+      runbooks,
+    },
     pluginRecords,
-    runbooks,
     projectRunbooks,
     projectPanels,
     repos,

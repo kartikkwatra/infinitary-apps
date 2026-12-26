@@ -137,7 +137,7 @@ extension PhoneJourney {
     private func shareAndCloseViewer(_ viewerClose: XCUIElement) async throws {
         let share = app.buttons["Share"].firstMatch
         XCTAssertTrue(share.waitForPresence(timeout: 10), app.debugDescription)
-        tapOnPhone(share)
+        tapOnPhone(whereSteady: share, in: app)
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForPresence(timeout: 20), "Share brought up no share sheet\n\(app.debugDescription)")
         picture("panel-file-share")

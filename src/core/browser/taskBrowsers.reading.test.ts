@@ -9,9 +9,9 @@ import {
   PNG,
 } from "../../../tests/helpers/taskBrowserStandIn";
 import { addressKind } from "./addresses";
+import { TASK_BROWSER_COMMAND_MS } from "./browserRecord";
 import { NOTHING_CHANGED_LINE } from "./changes";
 import type { GuardRefusal } from "./connectionGuard";
-import { TASK_BROWSER_COMMAND_MS } from "./crewmateCommands";
 import { type BrowserNode, REF_FROM_EARLIER_PAGE, REF_PATTERN, refusedRefWords } from "./outline";
 import { TASK_BROWSER_IDLE_MS } from "./taskBrowsers";
 

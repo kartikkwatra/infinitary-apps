@@ -383,6 +383,23 @@ export function macTestFilter(part: string, tests: readonly string[] = []): stri
   return ["--filter", tests.length ? tests.map((test) => `^${swiftName(test)}$`).join("|") : `^${swiftName(identifier!)}/`];
 }
 
+/** INF-16773's fix 2: the `swift test` filter that runs only the named package suites (target/suite), as `swift test`
+ * names a test Target.Suite/test. */
+export function packageTestFilter(suites: readonly string[]): string[] {
+  if (!suites.length || suites.some((suite) => !/^\w+\/\w+$/.test(suite)))
+    throw new Error(`Package tests are named as target/suite: ${suites.join(", ")}`);
+  return ["--filter", suites.map((suite) => `^${suite.replace("/", "\\.")}/`).join("|")];
+}
+
+/** Whether `swift test` started each named package suite: a Swift Testing suite's "Suite <name> started." line, or an
+ * XCTest class's "Test Suite '<name>' started" line. A filter that matches nothing passes with neither (INF-2625). */
+export function packageTestsStarted(suites: readonly string[], output: string): boolean {
+  return suites.every((suite) => {
+    const name = suite.split("/").at(-1)!;
+    return new RegExp(`\\bSuite "?${name}"? started\\.`).test(output) || output.includes(`Test Suite '${name}' started at `);
+  });
+}
+
 /** Whether a part drives the app through a UI journey test, rather than running an app-hosted class alone. */
 export function partRunsJourney(name: string): boolean {
   const part = PHONE_PARTS.find((each) => each.name === name);

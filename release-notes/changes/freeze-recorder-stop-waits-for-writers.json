@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "freeze-recorder-stop-waits-for-writers",
+      "reason": "An alpha build's quit now waits the few milliseconds the freeze recorder's threads and its memory reading take to finish writing, so a check that removes the app's data folder right after the core stops meets no late file; nothing a person sees or does changes."
+    }
+  ]
+}

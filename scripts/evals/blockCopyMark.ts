@@ -33,13 +33,13 @@ export function armText(arm: Arm, text: string): string {
     .replaceAll(COPY_SENTENCE, "");
 }
 
-/** Every string inside a tool's schema in the arm's words; symbol keys (the schema's kind) are kept. */
-function armValue(arm: Arm, value: unknown): unknown {
-  if (typeof value === "string") return armText(arm, value);
-  if (Array.isArray(value)) return value.map((item) => armValue(arm, item));
+/** Every string inside a tool's schema rewritten; symbol keys (the schema's kind) are kept. */
+function rewrittenValue(rewrite: (text: string) => string, value: unknown): unknown {
+  if (typeof value === "string") return rewrite(value);
+  if (Array.isArray(value)) return value.map((item) => rewrittenValue(rewrite, item));
   if (value && typeof value === "object") {
     const copy: Record<string | symbol, unknown> = { ...(value as Record<string | symbol, unknown>) };
-    for (const [key, item] of Object.entries(value)) copy[key] = armValue(arm, item);
+    for (const [key, item] of Object.entries(value)) copy[key] = rewrittenValue(rewrite, item);
     return copy;
   }
   return value;
@@ -56,25 +56,33 @@ export function servedText(seat: Pick<Seat, "spec" | "prompt">): string {
   return [base, served?.text ?? "", ...tools, seat.prompt].join("\n");
 }
 
-/** The prepared seat with its instructions and tools in the arm's words. */
-export function armSeat<S extends Pick<Seat, "spec">>(arm: Arm, seat: S): S {
+/**
+ * The prepared seat with every word it serves - instructions and each tool's description and
+ * schema - passed through `rewrite`, as an evaluation's arm serves them.
+ */
+export function rewrittenSeat<S extends Pick<Seat, "spec">>(rewrite: (text: string) => string, seat: S): S {
   const { instructions } = seat.spec;
   const served = instructions.served
-    ? { ...instructions.served, text: armText(arm, instructions.served.text) }
+    ? { ...instructions.served, text: rewrite(instructions.served.text) }
     : undefined;
   const tools = seat.spec.tools.map((tool) => ({
     ...tool,
-    description: armText(arm, tool.description),
-    parameters: armValue(arm, tool.parameters) as typeof tool.parameters,
+    description: rewrite(tool.description),
+    parameters: rewrittenValue(rewrite, tool.parameters) as typeof tool.parameters,
   }));
   return {
     ...seat,
     spec: {
       ...seat.spec,
-      instructions: { ...instructions, base: armText(arm, instructions.base), ...(served ? { served } : {}) },
+      instructions: { ...instructions, base: rewrite(instructions.base), ...(served ? { served } : {}) },
       tools,
     },
   };
+}
+
+/** The prepared seat with its instructions and tools in the arm's words. */
+export function armSeat<S extends Pick<Seat, "spec">>(arm: Arm, seat: S): S {
+  return rewrittenSeat((text) => armText(arm, text), seat);
 }
 
 type Fixture = {

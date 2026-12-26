@@ -22,7 +22,7 @@ import {
 } from "@core/host";
 import { hostEnv } from "@core/hostEnv";
 import { keptBrowserFolder } from "@core/keptProfiles";
-import { hostPlatform } from "@core/platform";
+import { hostPlatform, hostPlatformProfile } from "@core/platform";
 import { systemPolicyIo } from "@core/policy/readPolicy";
 import { settingFrom } from "@shared/envSettings";
 import { KEPT_PARTITION } from "@shared/taskBrowser";
@@ -34,6 +34,8 @@ import {
   net,
   type Session,
   type WebContents,
+  type WebPreferences,
+  webFrameMain,
 } from "electron";
 import { deferCoreDisposal } from "../lifecycle";
 import {
@@ -45,6 +47,7 @@ import {
 import { readInstalledBrowserPolicy } from "./chrome/chromePolicy";
 import { findInstalledBrowser, ownBrowserArguments } from "./chrome/findChrome";
 import { installedEngineOrder, openInEngine } from "./engineChoice";
+import { inputThroughFrames } from "./offscreenInput";
 import { systemClipboard } from "./pageClipboard";
 import { givePagePrompt } from "./pagePrompt";
 import {
@@ -61,7 +64,10 @@ import {
   protocolState,
   restream,
   screencast,
+  streamCapture,
+  withinCapture,
 } from "./pageProtocol";
+import type { SessionSend } from "./taskBrowserFrames";
 
 /**
  * The task browser's pages (docs/task-browser.md; docs/architecture.md
@@ -276,6 +282,16 @@ function windowOptions(width: number, height: number): BrowserWindowConstructorO
   };
 }
 
+/**
+ * Linux and Windows take a task page's picture from its picture stream, as
+ * the Chrome engine does there. A window there that is never shown never
+ * presents the frame the browser's screenshot waits for, so it answered
+ * every other screenshot only when the next one made it draw again, with
+ * an older frame, half drawn after a scroll (outside issues #540, #828 and
+ * #1606). A Mac's hidden window answers every screenshot.
+ */
+const PICTURES_FROM_STREAM = ["linux", "windows"].includes(hostPlatformProfile().system ?? "");
+
 const PAGE_PREFERENCES = {
   contextIsolation: true,
   nodeIntegration: false,
@@ -289,6 +305,19 @@ const PAGE_PREFERENCES = {
   navigateOnDragDrop: false,
   safeDialogs: true,
 } as const;
+
+/**
+ * A Wayland compositor never gives a window that is never shown a frame, so
+ * there no picture, live view or wheel of a hidden page is ever answered: the
+ * page is drawn offscreen instead, into memory. Everywhere else the window
+ * stays an ordinary hidden one, since the browser finds the frame under a
+ * click only in such a window (`inputThroughFrames`). Chromium's own switch
+ * says which it is, set by Electron as it starts.
+ */
+function pagePreferences(): WebPreferences {
+  const wayland = app.commandLine.getSwitchValue("ozone-platform") === "wayland";
+  return { ...PAGE_PREFERENCES, offscreen: wayland };
+}
 
 /**
  * Leave a page's alert and confirm to its protocol alone (docs/task-browser.md,
@@ -495,7 +524,7 @@ async function openKeptPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
   await keptProfileSession(input.proxy);
   const win = new BrowserWindow({
     ...windowOptions(input.viewport.width, input.viewport.height),
-    webPreferences: { partition: KEPT_PARTITION, ...PAGE_PREFERENCES },
+    webPreferences: { partition: KEPT_PARTITION, ...pagePreferences() },
   });
   keptPages.set(win.webContents.id, input);
   const mine = new Set<number>([win.webContents.id]);
@@ -592,7 +621,7 @@ async function openTaskPage(input: HostBrowserOpen): Promise<HostBrowserPage> {
 
   const win = new BrowserWindow({
     ...windowOptions(width, height),
-    webPreferences: { partition, ...PAGE_PREFERENCES },
+    webPreferences: { partition, ...pagePreferences() },
   });
   let ended = false;
   const end = (): void => {
@@ -650,13 +679,58 @@ async function drivePage(
   // (`onBeforeRequest`), so the page shows the browser's own refusal at that
   // address, as Google Chrome's does, and never stays put as if nothing was
   // asked (docs/task-browser.md, "A page on a refused address"); any other
-  // scheme never reaches the network, so it is refused here.
-  const refuse = (event: { preventDefault: () => void }, url: string, topLevel: boolean): void => {
+  // scheme never reaches the network, so it is refused here, with the
+  // move's maker when this engine names it, which decides whether an app
+  // link's move asks Allow once (docs/task-browser.md, "A program on the
+  // browser's computer").
+  const refuse = (
+    event: { preventDefault: () => void },
+    url: string,
+    topLevel: boolean,
+    page?: string,
+  ): void => {
     if (WEB_NAVIGATION.test(url)) return;
-    if (!open.allow({ url, topLevel, frame: !topLevel })) event.preventDefault();
+    if (!open.allow({ url, topLevel, frame: !topLevel, ...(page ? { page } : {}) })) {
+      event.preventDefault();
+    }
   };
-  contents.on("will-navigate", (event) => refuse(event, event.url, true));
-  contents.on("will-redirect", (event) => refuse(event, event.url, true));
+  // The address each frame's unfinished load is at, by its frame tree node,
+  // which Electron never gives another frame: a redirect's maker is the
+  // address whose answer made it, since Electron's redirect event names only
+  // where it goes. A frame's commit ends its load, and the page's ends the
+  // old document's frames, so a load that failed is kept no longer.
+  const loading = new Map<number, string>();
+  contents.on("did-start-navigation", (event) => {
+    if (!event.isSameDocument && event.frame) loading.set(event.frame.frameTreeNodeId, event.url);
+  });
+  contents.on(
+    "did-frame-navigate",
+    (_event, _url, _code, _status, isMainFrame, process, routing) => {
+      if (isMainFrame) loading.clear();
+      else loading.delete(webFrameMain.fromId(process, routing)?.frameTreeNodeId ?? -1);
+    },
+  );
+  // The frame that started a move of the whole page names its maker: the
+  // page's guard never hears one another origin's frame made, such as by
+  // its `target=_top` link, since the navigate event fires only for a
+  // same-origin maker.
+  contents.on("will-navigate", (event) => {
+    let maker = "";
+    try {
+      maker = event.initiator?.origin ?? "";
+    } catch {
+      // Electron throws on reading a frame whose document already went: it names no maker.
+    }
+    refuse(event, event.url, true, originOf(maker));
+  });
+  // Electron emits a redirect for every frame, so a frame's own redirect is
+  // a frame's move, never the page's.
+  contents.on("will-redirect", (event) => {
+    const node = event.frame?.frameTreeNodeId;
+    const from = node === undefined ? undefined : loading.get(node);
+    if (node !== undefined) loading.set(node, event.url);
+    refuse(event, event.url, event.isMainFrame, from);
+  });
   // The page's own move fires both events; it is asked once, as `will-navigate`,
   // so the policy hears one page (docs/audit-stream.md).
   contents.on("will-frame-navigate", (event) => {
@@ -684,7 +758,7 @@ async function drivePage(
       action: "allow",
       overrideBrowserWindowOptions: {
         ...windowOptions(popup.viewport.width, popup.viewport.height),
-        webPreferences: { ...PAGE_PREFERENCES },
+        webPreferences: pagePreferences(),
       },
     };
   });
@@ -707,13 +781,14 @@ async function drivePage(
   const dialogHeard = leaveDialogsToProtocol(contents);
   const protocol = contents.debugger;
   protocol.attach("1.3");
+  // A frame from another site is a target of its own, reached through its own session.
+  const reach: SessionSend = async <T = Record<string, unknown>>(
+    method: string,
+    params?: Record<string, unknown>,
+    sessionId?: string,
+  ): Promise<T> => (await protocol.sendCommand(method, params, sessionId)) as T;
   const shared: ProtocolPage = {
-    // A frame from another site is a target of its own, reached through its own session.
-    sendTo: async <T = Record<string, unknown>>(
-      method: string,
-      params?: Record<string, unknown>,
-      sessionId?: string,
-    ): Promise<T> => (await protocol.sendCommand(method, params, sessionId)) as T,
+    sendTo: contents.isOffscreen() ? inputThroughFrames(reach, () => state.frames) : reach,
     events,
     onRefused: open.onRefused,
     allow: open.allow,
@@ -761,7 +836,7 @@ async function drivePage(
   contents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
     if (!isMainFrame || url === lastNav) return;
     lastNav = url;
-    events.onNavigated(url);
+    events.onNavigated(url, true);
   });
   contents.on("did-finish-load", watchAgain);
   contents.on("render-process-gone", (_event, details) => events.onGone(details.reason));
@@ -775,6 +850,7 @@ async function drivePage(
     leaveSession();
   });
 
+  const commands = protocolCommands(shared, state);
   return {
     cookies: cookieJar(contents.session),
     storage: pageStorage(send, true, (origin) =>
@@ -813,7 +889,13 @@ async function drivePage(
       if (contents.isDestroyed() || !contents.isLoading()) return;
       await nextLoad(contents, SETTLE_MS);
     },
-    ...protocolCommands(shared, state),
+    ...commands,
+    capture: (options) =>
+      withinCapture((signal) =>
+        PICTURES_FROM_STREAM
+          ? streamCapture(send, state, commands.box, options, signal)
+          : commands.capture(options),
+      ),
     watch: (onFrame) => {
       state.watcher = onFrame;
       screencast(send, state);
@@ -912,10 +994,12 @@ function cookieJar(ses: Session): HostBrowserCookies {
  * computer chooses for it ("./engineChoice.ts"): the built-in engine's
  * hidden window, or Google Chrome's when the switch asks for it and Chrome
  * can open it. `chooseFiles` is the captain's own picker, over the app's
- * window; a computer that runs work with no window of the app's has none.
+ * window, and `openApp` opens an app link the captain allowed; a computer
+ * that runs work with no window of the app's has neither.
  */
 export function createTaskBrowserHost(
   chooseFiles?: HostTaskBrowser["chooseFiles"],
+  openApp?: HostTaskBrowser["openApp"],
 ): HostTaskBrowser {
   // A page a website opens loads its first document with the identity its
   // renderer and session start from: Electron's per-page override does not
@@ -975,6 +1059,7 @@ export function createTaskBrowserHost(
       });
     },
     ...(chooseFiles ? { chooseFiles } : {}),
+    ...(openApp ? { openApp } : {}),
     kept: {
       // Each engine keeps separate sign-ins, even after the preferred engine changes.
       forget: async (pick, origins) => {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "mac-launcher-probe-long-process-list",
+      "reason": "Test-only repair: the Mac launcher probe finds its stand-in processes with pgrep, which prints only the matching ones, so a process list longer than a child's 1 MiB output buffer no longer ends its cleanup with ENOBUFS; no app behavior changes."
+    }
+  ]
+}

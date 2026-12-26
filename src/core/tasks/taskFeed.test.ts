@@ -1,5 +1,5 @@
+import { deviceJoinedLine } from "@shared/deviceJoined";
 import { HERE } from "@shared/deviceNames";
-import { deviceJoinedLine } from "@shared/devices";
 import { feedLineFrom } from "@shared/feed";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { wordSaid } from "@shared/i18n/said";

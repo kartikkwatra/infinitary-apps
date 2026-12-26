@@ -52,6 +52,12 @@ class PhoneCardLinksTest {
         assertEquals("Monthly works.\n\n$quote", PhoneCardLinks.putInReply("Monthly works.\n\n\n", quote))
     }
 
+    // INF-17452: the quote goes into the person's own reply, so the marks that set a name apart on an Arabic screen stay out of it.
+    @Test fun aQuoteFromAnArabicPhoneCarriesNoMarksAroundTheName() {
+        PhoneWords.source = object : PhoneWords.Source by EnglishWords { override val rightToLeft = true }
+        assertEquals("A viewer of the link, Ana (name not checked), wrote:\n> Every week", PhoneCardLinks.noteQuote(note("Every week")))
+    }
+
     @Test fun aNoteIsPlacedOnItsWordsItsPictureOrTheWholeCard() {
         assertEquals("On “Every week”", PhoneCardLinks.placeWords(note("x", excerpt = "Every week")))
         assertEquals("On a picture", PhoneCardLinks.placeWords(note("x", picture = true)))
@@ -102,6 +108,21 @@ class PhoneCardLinksTest {
             "1 of 3 free links in use. In your first week, links last up to 7 days and 3 can be open; after it, 10 links of up to 30 days.",
             PhoneCardLinks.allowanceWords(PhoneCardLinks.Allowance(1, 3, 7, null)),
         )
+    }
+
+    /**
+     * INF-17263, the captain's ask "can we grandfather my own first mate instance in, to have unlimited card shares?":
+     * the sheet says no number where the computer says the service counts none, as `cardLinksViewSchema` sends it.
+     */
+    @Test fun theAllowanceSaysNoLimitWhereTheComputerSaysNone() {
+        fun words(allowance: Map<String, Any>): String {
+            val view = PhoneCardLinks.View.read(json(mapOf("disabled" to false, "links" to emptyList<Any>(), "allowance" to allowance)))
+            return PhoneCardLinks.allowanceWords(view!!.allowance)
+        }
+        assertEquals("12 free links in use, without a limit.", words(mapOf("inUse" to 12, "links" to 10, "days" to 30, "unlimited" to true)))
+        assertEquals("1 free link in use, without a limit.", words(mapOf("inUse" to 1, "links" to 10, "days" to 30, "unlimited" to true)))
+        // A computer from before the field leaves it out.
+        assertEquals("9 of 10 free links in use.", words(mapOf("inUse" to 9, "links" to 10, "days" to 30)))
     }
 
     @Test fun theMenuSaysHowTheCardStandsBeforeOfferingShare() {

@@ -16,6 +16,7 @@ import {
   customApiConnectInputSchema,
   customApiInputSchema,
   customDefaultCacheRetention,
+  reportedProviderName,
   withListedLimits,
 } from "@shared/customApi";
 import type { CustomFileDefinition, CustomHomeConnection } from "@shared/customApiFile";
@@ -64,7 +65,11 @@ import {
   createCustomApiTransport,
   readCustomApiDestination,
 } from "./customApiTransport";
-import { setCustomCacheRetention, setCustomCompaction } from "./customCompaction";
+import {
+  setCustomCacheRetention,
+  setCustomCompaction,
+  setCustomReportedProvider,
+} from "./customCompaction";
 import { createModelRuntime } from "./modelRuntime";
 import { OPENAI_API_URL, type OpenAiVoice, openOpenAiVoiceSocket } from "./openAiVoiceSocket";
 
@@ -757,6 +762,21 @@ export class CustomApiAccountOwner {
     return baseUrl === OPENAI_API_URL && Boolean(key) && !tokenCommand;
   }
 
+  /**
+   * Why a connection to OpenAI's own host reaches no live voice, or nothing
+   * when it reaches them or points at another host.
+   */
+  openAiVoiceMiss(accountId: string): OpenAiVoiceMiss | undefined {
+    const live = this.live.get(accountId);
+    if (!live || live.closed || this.openAiVoices(accountId)) return undefined;
+    const { baseUrl, key, tokenCommand } = live.stored.input;
+    if (!onOpenAiHost(baseUrl)) return undefined;
+    if (baseUrl !== OPENAI_API_URL) return "custom-address";
+    if (tokenCommand) return "key-command";
+    if (!key) return "no-key";
+    return live.enabled ? undefined : "paused";
+  }
+
   /** Opens a live voice connection with this connection's own key, which never leaves this owner. */
   async openAiVoiceSocket(accountId: string, voice: OpenAiVoice): Promise<WebSocket> {
     const live = this.requireLive(accountId);
@@ -922,6 +942,7 @@ export class CustomApiAccountOwner {
     live.closed = true;
     setCustomCompaction(live.ref.providerId, []);
     setCustomCacheRetention(live.ref.providerId, []);
+    setCustomReportedProvider(live.ref.providerId, []);
     live.rechecking?.abort();
     live.transport?.close();
     for (const socket of live.voices ?? []) socket.terminate();
@@ -982,6 +1003,13 @@ export class CustomApiAccountOwner {
       input.models.map((model) => [
         model.id,
         model.cacheRetention ?? customDefaultCacheRetention(input.protocol),
+      ]),
+    );
+    setCustomReportedProvider(
+      live.ref.providerId,
+      input.models.map((model) => [
+        model.id,
+        reportedProviderName(input.protocol, model.providerName),
       ]),
     );
     runtime.registerProvider(live.ref.providerId, {
@@ -1272,8 +1300,8 @@ function homeAnchor(draft: Draft): string | undefined {
 }
 /**
  * The connection's name, compaction, allowance reader and every model line
- * with its name and prices: a Save that changes one of them saves it, and
- * checks again only what its credential or line changed.
+ * with its name, prices and provider name: a Save that changes one of them
+ * saves it, and checks again only what its credential or line changed.
  */
 function namedLinesOf(input: CustomApiInput): string {
   return JSON.stringify([
@@ -1285,6 +1313,7 @@ function namedLinesOf(input: CustomApiInput): string {
       model.name ?? null,
       model.cost ?? null,
       model.compaction ?? null,
+      model.providerName ?? null,
     ]),
   ]);
 }
@@ -1304,6 +1333,22 @@ function capabilitiesOf(
     throw new CustomApiError("incompatible");
   return snapshot;
 }
+/**
+ * Why a connection to OpenAI's host reaches no live voice (`LiveVoiceLock`),
+ * nearest first: one only turned off is one switch from the voices.
+ */
+export const OPENAI_VOICE_MISSES = ["paused", "no-key", "key-command", "custom-address"] as const;
+export type OpenAiVoiceMiss = (typeof OPENAI_VOICE_MISSES)[number];
+
+/** Whether an address is on OpenAI's own API host, whatever its path. */
+function onOpenAiHost(baseUrl: string): boolean {
+  try {
+    return new URL(baseUrl).host === new URL(OPENAI_API_URL).host;
+  } catch {
+    return false;
+  }
+}
+
 function held(live: Live): boolean {
   return live.followed === "changed" || live.followed === "missing";
 }

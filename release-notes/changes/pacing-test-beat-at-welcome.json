@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pacing-test-beat-at-welcome",
+      "reason": "The connection's pacing test that shows a stall right after a wall-clock heartbeat cutting a device before its welcome now starts that heartbeat as the home welcomes the device, so the stalled beat never catches a device answer on its way and the test cuts the device on every run; the app's own heartbeat is unchanged and nothing a person sees changes."
+    }
+  ]
+}

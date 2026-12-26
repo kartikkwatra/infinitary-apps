@@ -5,7 +5,7 @@ import {
   capabilitiesWithin,
   type PluginCapabilities,
 } from "@shared/plugins/manifest";
-import { checkPluginTree } from "../plugins/pluginInstaller";
+import { checkPluginTree } from "../plugins/installTree";
 
 /*
  * The panels the panel service serves as added panels are

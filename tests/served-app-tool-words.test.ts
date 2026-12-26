@@ -10,6 +10,7 @@ import {
   keepAppToolMentions,
   renderKeptAppToolMentions,
   withAppToolWords,
+  withSeatWords,
 } from "../src/core/axi/appToolWords";
 import { browserCommands, browserRules } from "../src/core/axi/browserCommands";
 import { claudeCrewmateTools } from "../src/core/claude/claudeTaskTools";
@@ -17,9 +18,11 @@ import { mergeWriteRefusal } from "../src/core/forge/apiWriteGuard";
 import { renderBriefKnowledge } from "../src/core/knowledge/context";
 import { crewmateAnswerAsk } from "../src/core/orchestrator/answerDelivery";
 import { captainWordsCards } from "../src/core/orchestrator/captainOverrides";
-import { threadSteerPreamble } from "../src/core/orchestrator/captainWakes";
+import { threadAppCardPreamble, threadSteerPreamble } from "../src/core/orchestrator/captainWakes";
 import { standingWithoutWrite } from "../src/core/orchestrator/cardYeses";
+import { REBUILD_WORDS } from "../src/core/orchestrator/changeRebuild";
 import { foldRecoveryText } from "../src/core/orchestrator/crewFolds";
+import { waitingReplyNote } from "../src/core/orchestrator/crewmateCardChecks";
 import {
   notYourProgramRefusal,
   programStartedAnswer,
@@ -45,6 +48,7 @@ import {
   coveredOutsideLeftOutStep,
 } from "../src/core/orchestrator/mergeAuthorization";
 import { mergeCardAnswer } from "../src/core/orchestrator/mergeCardSteps";
+import { renderPlanCritiqueBrief } from "../src/core/orchestrator/planCritiqueWords";
 import { unknownWaitRefusal, wholeAsksReceipt } from "../src/core/orchestrator/reportIntake";
 import { reviewCardRules } from "../src/core/orchestrator/reportWakes";
 import { foldStandingWords, restartStandingWords } from "../src/core/orchestrator/restartStanding";
@@ -64,6 +68,7 @@ import {
 import { rigorSafety } from "../src/core/prompts/validationResources";
 import { BUILTIN_RUNBOOK_ORDER, Runbooks } from "../src/core/runbooks/runbooks";
 import { CHANGE_RECOVERY, changeRecoveryCheck } from "../src/core/session/workRecovery";
+import { deliveredAsk } from "../src/core/tasks/reportEntry";
 import { seedTask } from "../src/core/tasks/seedTask";
 import type { AlreadyAllowed } from "../src/shared/captainAllowances";
 import type { WorkInvokeChannel } from "../src/shared/ipc";
@@ -235,6 +240,133 @@ function unknownCloseCardWords(): string {
   }
   throw new Error("closing an unknown card was not refused");
 }
+
+/** The refusal a crewmate's new card carrying a reply gets while the captain's reply under another card waits, read from the card service itself. */
+function waitingReplyEmitWords(): string {
+  const { tasks, make } = cardServiceSetup();
+  seedTask(tasks, { id: "t1", title: "Fix the pin", status: "idle" });
+  const cards = make();
+  try {
+    const first = cards.emitCrewmateCard(
+      "t1",
+      { title: "The pin moved", body: "<p>It moved.</p>", actions: [] },
+      "m",
+    );
+    cards.closeOut({ kind: "crewmate", taskId: "t1" }, "report");
+    cards.addMessage(first, "captain", "Why did it move?");
+    cards.emitCrewmateCard(
+      "t1",
+      {
+        id: "pin-answer",
+        title: "The pin moved on purpose",
+        body: "<p>On purpose.</p>",
+        actions: [],
+        reply: "It moved on purpose.",
+      },
+      "m",
+    );
+  } catch (refused) {
+    return (refused as Error).message;
+  } finally {
+    cards.dispose();
+  }
+  throw new Error("a new card carrying a reply was not refused");
+}
+
+/**
+ * The refusals a revision of someone else's card gets when only its thread
+ * takes words: the card has closed, or a choice on it carries an effect. Read
+ * from the card service itself; the first mate and crewmates both meet them.
+ */
+function contributionRefusalWords(): string[] {
+  const { tasks, make } = cardServiceSetup();
+  seedTask(tasks, { id: "t1", title: "Fix the pin", status: "idle" });
+  seedTask(tasks, { id: "t2", title: "Fix the footer", status: "idle" });
+  const cards = make();
+  const other = { actor: "crewmate", taskId: "t2" } as const;
+  const words = { title: "Pins", body: "<p>Pins.</p>", actions: [] };
+  const refusal = (mutation: ReturnType<typeof cards.contribute>) => {
+    if (mutation.effect !== "refused" || !mutation.refusal)
+      throw new Error(`not refused: ${mutation.effect}`);
+    return mutation.refusal;
+  };
+  try {
+    const card = (actions: { id: string; label: string; effect?: unknown }[]) => {
+      const id = cards.emitCrewmateCard(
+        "t1",
+        { title: "The pin moved", body: "<p>It moved.</p>", actions } as never,
+        "m",
+      );
+      cards.closeOut({ kind: "crewmate", taskId: "t1" }, "idle");
+      return id;
+    };
+    const opened = card([
+      { id: "open", label: "Open browser", effect: { kind: "open", target: "browser" } },
+    ]);
+    const effect = refusal(
+      cards.contribute(
+        other,
+        { ...words, id: opened },
+        { expectedRevision: cards.cardRead(opened)?.revision },
+      ),
+    );
+    const closing = card([]);
+    const revision = cards.cardRead(closing)?.revision;
+    cards.close(closing, { kind: "crewmate", taskId: "t1" }, "answered elsewhere");
+    const closed = refusal(
+      cards.contribute(other, { ...words, id: closing }, { expectedRevision: revision }),
+    );
+    return [effect, closed];
+  } finally {
+    cards.dispose();
+  }
+}
+
+/** The refusal the first mate's close of a crewmate's card gets, read from the card service itself. */
+function notYoursCloseWords(): string {
+  const { tasks, make } = cardServiceSetup();
+  seedTask(tasks, { id: "t1", title: "Fix the pin", status: "idle" });
+  const cards = make();
+  try {
+    const id = cards.emitCrewmateCard(
+      "t1",
+      { title: "The pin moved", body: "<p>It moved.</p>", actions: [] },
+      "m",
+    );
+    cards.closeOut({ kind: "crewmate", taskId: "t1" }, "idle");
+    cards.close(id, { kind: "firstmate" });
+  } catch (refused) {
+    return (refused as Error).message;
+  } finally {
+    cards.dispose();
+  }
+  throw new Error("the first mate's close of a crewmate's card was not refused");
+}
+
+/** A plan critique's brief as its critic reads it: filed kept, rendered in the critic's words. */
+function planCritiqueBriefWords(): string {
+  return renderKeptAppToolMentions(
+    keepAppToolMentions(() =>
+      renderPlanCritiqueBrief({
+        planTitle: "Move the pin",
+        goal: "Move the pin.",
+        userWords: "move the pin",
+        thread: [],
+        card: { file: "plan.html" },
+        plannerReport: "The plan is up.",
+        plannerKey: "INF-7",
+      }),
+    ),
+  );
+}
+
+/** The mark a report's needs_firstmate carries when it arrives cut. */
+const CUT_ASK_MARK = () => deliveredAsk("x".repeat(5000), "needs_firstmate", "INF-1").delivered;
+
+/** A host whose task has a captain's reply waiting on its author, for the note a held completion card adds. */
+const THREAD_ANSWER_HOST = {
+  cards: { threadAwaitingAuthor: () => true },
+} as unknown as Parameters<typeof waitingReplyNote>[0];
 
 /**
  * What the captain already allowed, as a crewmate reads it: the standing
@@ -581,8 +713,36 @@ async function collectCrewmateSurfaces(): Promise<Surface[]> {
   expect(captainCards).toContain("for the rest");
   surfaces.push({ name: "captainWordsCards", text: captainCards });
   surfaces.push({ name: "unknownCloseCardRefusal (crewmate)", text: unknownCloseCardWords() });
+  surfaces.push({ name: "emit_card waiting-reply refusal", text: waitingReplyEmitWords() });
+  surfaces.push({ name: "waitingReplyNote", text: waitingReplyNote(THREAD_ANSWER_HOST, "t1") });
+  surfaces.push({ name: "threadAppCardPreamble", text: threadAppCardPreamble() });
+  for (const [at, text] of contributionRefusalWords().entries())
+    surfaces.push({ name: `contribution refusal ${at}`, text });
+  surfaces.push({ name: "renderPlanCritiqueBrief (filed kept)", text: planCritiqueBriefWords() });
+  surfaces.push({ name: "deliveredAsk cut mark", text: CUT_ASK_MARK() });
   surfaces.push({ name: "BATCH_SENT_BACK_WORDS.reproof", text: BATCH_SENT_BACK_WORDS.reproof });
   surfaces.push({ name: "BATCH_SENT_BACK_WORDS.outside", text: BATCH_SENT_BACK_WORDS.outside });
+  const rebuildRefusals: Record<keyof typeof REBUILD_WORDS, string> = {
+    beside: REBUILD_WORDS.beside(["head"]),
+    same: REBUILD_WORDS.same("inf/fix-pin"),
+    notCheckedOut: REBUILD_WORDS.notCheckedOut("inf/fix-pin-2", "inf/fix-pin"),
+    workGoesInto: REBUILD_WORDS.workGoesInto("main"),
+    another: REBUILD_WORDS.another("inf/other-task"),
+    selected: REBUILD_WORDS.selected("inf/fix-pin"),
+    ownRequest: REBUILD_WORDS.ownRequest("PR #12", "inf/fix-pin"),
+    changed: REBUILD_WORDS.changed(),
+    bindings: REBUILD_WORDS.bindings("inf/fix-pin-2", "the folder is locked."),
+    notRestored: REBUILD_WORDS.notRestored("inf/fix-pin", "inf/fix-pin-2", "the folder is locked."),
+    approved: REBUILD_WORDS.approved("inf/fix-pin", undefined),
+    moved: REBUILD_WORDS.moved("inf/fix-pin", "a".repeat(40), "inf/fix-pin-2"),
+    movedLocal: REBUILD_WORDS.movedLocal("inf/fix-pin", "a".repeat(40), "inf/fix-pin-2"),
+    folderGone: REBUILD_WORDS.folderGone,
+    timeline: REBUILD_WORDS.timeline("inf/fix-pin", "a".repeat(40), "inf/fix-pin-2"),
+    elsewhere: REBUILD_WORDS.elsewhere("inf/fix-pin-2", "inf/fix-pin"),
+  };
+  for (const [name, text] of Object.entries(rebuildRefusals)) {
+    surfaces.push({ name: `REBUILD_WORDS.${name}`, text });
+  }
   surfaces.push({
     name: "renderResultShapeSection",
     text: renderResultShapeSection({ type: "object", properties: { ok: { type: "boolean" } } }),
@@ -690,6 +850,52 @@ describe("served crewmate text names app tools through one helper (INF-9584 part
     const kept = read(keepAppToolMentions(allowedSurfaces));
     expect(renderKeptAppToolMentions(kept, "commands")).toBe(commands);
     expect(renderKeptAppToolMentions(kept, "tools")).toBe(tools);
+  });
+
+  it("names reply and tasks as the crewmate's commands in the thread-answer texts, the plan critique brief and the cut mark", () => {
+    const read = () => ({
+      emit: waitingReplyEmitWords(),
+      note: waitingReplyNote(THREAD_ANSWER_HOST, "t1"),
+      preamble: threadAppCardPreamble(),
+      critique: planCritiqueBriefWords(),
+      mark: CUT_ASK_MARK(),
+    });
+    const commands = withAppToolWords("commands", read);
+    expect(commands.emit).toContain(
+      "or answer it with infinitary-card-axi reply on its card_id and emit this card without reply.",
+    );
+    expect(commands.note).toContain("answer it now with infinitary-card-axi reply, in one line");
+    expect(commands.preamble).toContain(
+      "with infinitary-card-axi reply(card_id, text) - prose only",
+    );
+    expect(commands.critique).toContain("read with infinitary-task-axi tasks by that key");
+    expect(commands.mark).toContain(
+      "the whole is on this report: infinitary-task-axi tasks key INF-1 field reports]",
+    );
+
+    const tools = withAppToolWords("tools", read);
+    expect(tools.emit).toContain("or answer it with reply on its card_id and emit this card");
+    expect(tools.note).toContain("answer it now with reply, in one line");
+    expect(tools.preamble).toContain("with reply(card_id, text) - prose only");
+    expect(tools.critique).toContain("read with tasks by that key");
+    expect(tools.mark).toContain("the whole is on this report: tasks key INF-1 field reports]");
+  });
+
+  it("names the first mate's own commands in the texts it reads too: the close and contribution refusals and the cut mark", () => {
+    const read = () => [notYoursCloseWords(), ...contributionRefusalWords(), CUT_ASK_MARK()];
+    const seat = withSeatWords(() => true, read);
+    const [close, , , mark] = seat;
+    expect(close).toContain(
+      "write on its thread with infinitary-card-axi emit under its full id carrying a reply alone",
+    );
+    expect(mark).toContain("infinitary-task-axi tasks key INF-1 field reports]");
+    for (const text of seat) {
+      expect([...text.matchAll(BARE_TOOL_RE)].map((match) => match[1])).toEqual([]);
+      expect([...text.matchAll(PLAIN_TOOL_MENTION_RE)].map((match) => match[0])).toEqual([]);
+    }
+
+    const [toolsClose] = withSeatWords(() => false, read);
+    expect(toolsClose).toContain("write on its thread with emit_card under its full id");
   });
 
   it("preserves tool names in tools mode and leaves first mate prompts on tools", async () => {

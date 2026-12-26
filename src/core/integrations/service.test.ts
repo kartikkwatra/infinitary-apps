@@ -257,7 +257,8 @@ describe("IntegrationsService", () => {
           ],
         },
       ],
-      addable: [],
+      // Several GitHub accounts: a signed-in one leaves GitHub to add another.
+      addable: [{ kind: "github", name: "GitHub" }],
       appEvents: APP_EVENTS_VIEW,
     });
     expect(first.rosterLine()).toBe("GitHub (signed in as octo)");

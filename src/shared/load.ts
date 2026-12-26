@@ -1,6 +1,8 @@
 import { z } from "zod";
+import { HERE } from "./deviceNames.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { staySchema } from "./workStay.ts";
 
 /** INF-1621: the caller declares a hold, never an estimate made by the app. */
 export const loadDemandSchema = z.object({
@@ -28,6 +30,13 @@ export const loadRunSchema = z.object({
   demand: loadDemandSchema,
   state: z.enum(["waiting", "running"]),
   ahead: z.number().int().nonnegative(),
+  /**
+   * What the line reserves for it where that is not its declaration
+   * (docs/heavy-runs.md, "What a run reserves"): on a running run, and on the
+   * waiting run `free` is compared with. Absent where it is the declaration,
+   * and from an older computer.
+   */
+  reserve: loadDemandSchema.optional(),
   /** Its task's priority when it is not normal (2); absent from an older computer. */
   priority: loadPrioritySchema.optional(),
   reason: z.enum(["line", "capacity", "pressure", "unavailable"]).optional(),
@@ -58,6 +67,14 @@ export const loadRunSchema = z.object({
    * could not be read, and from an older computer.
    */
   quietMs: z.number().int().nonnegative().optional(),
+  /**
+   * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
+   * GitHub"): how long ago its GitHub machine started, and `done` once its
+   * result is ready. It keeps its place, and the line starts other runs past it.
+   */
+  onGithub: z
+    .object({ sinceMs: z.number().int().nonnegative(), done: z.literal(true).optional() })
+    .optional(),
   /**
    * A running run whose program has ended while processes it left live on in its
    * group, keeping it in the line: how many the newest process table listed. Its
@@ -94,6 +111,30 @@ export const crewMemoryEventSchema = z.object({
   agoMs: crewBytesSchema,
 });
 export type CrewMemoryEvent = z.infer<typeof crewMemoryEventSchema>;
+/**
+ * A Mac's app stopped a program it had started for opening a device the person allowed
+ * for Infinitary alone (`docs/macos-privacy.md`, `load-capture-stops.md`).
+ */
+export const captureStopSchema = z.object({
+  /** Unique to this stop on the computer that made it, across its restarts. */
+  id: z.string().min(1).max(64),
+  /** Absent when that computer could not tell whose program it was. */
+  taskId: z.string().min(1).optional(),
+  /** A name in `CAPTURE_DEVICES`; any word is read, since a newer computer may know another device. */
+  device: z.string().min(1).max(40),
+  /** The program's file name, without its folder. */
+  program: z.string().max(200),
+  /** Milliseconds since that computer stopped it, on its own clock. */
+  agoMs: crewBytesSchema,
+});
+export type CaptureStop = z.infer<typeof captureStopSchema>;
+/**
+ * Why a line could not keep its saved holds: its disk is full, its folder
+ * cannot be written, the saved file cannot be read, or another save failure.
+ */
+export const LOAD_STOP_CAUSES = ["disk-full", "not-writable", "unreadable", "other"] as const;
+export type LoadStopCause = (typeof LOAD_STOP_CAUSES)[number];
+export type LoadStopped = NonNullable<LoadSnapshot["stopped"]>;
 export const loadSnapshotSchema = z.object({
   runs: z.array(loadRunSchema),
   /**
@@ -103,6 +144,22 @@ export const loadSnapshotSchema = z.object({
    */
   crew: z
     .object({ ceilingBytes: crewBytesSchema, events: z.array(crewMemoryEventSchema).max(200) })
+    .optional(),
+  /** The programs this Mac's app stopped for opening a device in the last ten minutes; absent when none, and from an older computer. */
+  captureStops: z.array(captureStopSchema).max(50).optional(),
+  /**
+   * The computer's System resource scheduler is off, so its line admits every
+   * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
+   * older computer, whose line is always on.
+   */
+  scheduler: z.literal("off").optional(),
+  /**
+   * The line refuses every claim because its saved holds could not be kept,
+   * and since when on that computer's wall clock (`load-line-stopped.md`). Absent
+   * while it keeps them, and from an older computer, whose stopped line answers nothing.
+   */
+  stopped: z
+    .object({ cause: z.enum(LOAD_STOP_CAUSES), since: z.number().int().nonnegative() })
     .optional(),
 });
 export type LoadSnapshot = z.infer<typeof loadSnapshotSchema>;
@@ -122,8 +179,14 @@ export function loadRunsKey(runs: readonly LoadRun[]): string {
         quietMs: _quiet,
         free: _free,
         diskFreeBytes,
+        onGithub,
         ...run
-      }) => (diskFreeBytes === undefined ? run : { ...run, diskHeld: true }),
+      }) => ({
+        ...run,
+        ...(diskFreeBytes === undefined ? {} : { diskHeld: true }),
+        // Its minutes are an age; only going to GitHub and its end are news.
+        ...(onGithub ? { onGithub: onGithub.done ? "done" : "running" } : {}),
+      }),
     ),
   );
 }
@@ -200,6 +263,12 @@ export const loadPlaceSchema = z.object({
   waitedMs: wholeSchema,
   /** How much of its passing window it had used, absent when it was never first in line. */
   windowUsedMs: wholeSchema.optional(),
+  /**
+   * The task's stay on the computer the place goes to (`stay-numbers.md`),
+   * sent only to a computer that lists the change: a line holding a later
+   * stay of the task drops the place as an ended stay's.
+   */
+  stay: staySchema.optional(),
 });
 export type LoadPlace = z.infer<typeof loadPlaceSchema>;
 
@@ -236,6 +305,11 @@ export const loadOrders = {
          * empty or not, only to a computer that lists the change.
          */
         places: z.array(loadPlaceSchema).optional(),
+        /**
+         * Whether that computer's System resource scheduler is on
+         * (`load-scheduler.md`); absent keeps its line on, as an older home sends.
+         */
+        scheduler: z.boolean().optional(),
       }),
     ]),
     response: loadSnapshotSchema.extend({
@@ -249,33 +323,72 @@ export const loadOrders = {
        * claim, so the home stops sending them; absent to an order without `places`.
        */
       placed: z.array(z.string().uuid()).optional(),
+      /**
+       * The line holds a run or a place an app restart ended, which the home's
+       * update rule reads in a computer's first answer (`load-scheduler.md`);
+       * absent otherwise, and from an older computer, whose runs alone then decide.
+       */
+      holds: z.literal(true).optional(),
     }),
   },
 } as const;
 
-/** Reservations and observed Use have different names: a hold is not measured memory. */
-export function loadRunWords(run: LoadRun, computer: string): string {
-  const demand = `${run.demand.cpu} ${run.demand.cpu === 1 ? "processor" : "processors"} · ${(run.demand.memoryBytes / 1024 ** 3).toFixed(2)} GB declared`;
-  if (run.state === "running")
-    return run.processesLeft
-      ? `${m.uiTaskResourceRunProgramEnded({ computer, processes: run.processesLeft })} · ${demand}`
-      : `Running on ${computer} · ${demand}`;
+/**
+ * Reservations and observed Use have different names: a hold is not measured memory.
+ * `label` is the computer's name, or `HERE.this` for the home before its name is
+ * known, which words it as this computer in the language spoken.
+ */
+export function loadRunWords(run: LoadRun, label: string): string {
+  const demand = m.uiTaskResourceRunDeclared({
+    processors: run.demand.cpu,
+    memory: gigabytes(run.demand.memoryBytes),
+  });
+  if (run.state === "running") return `${loadRunPlace(run, label)} · ${demand}`;
+  if (run.onGithub)
+    return `${m.taskStatusRunningOnGithub()} · ${m.taskStatusGithubMinutes({
+      minutes: formatNumber(Math.floor(run.onGithub.sinceMs / 60_000)),
+    })}`;
   const reason =
     run.diskFreeBytes !== undefined
       ? m.uiTaskResourceRunDisk({ space: gigabytes(run.diskFreeBytes) })
       : run.reason === "pressure"
-        ? "memory pressure"
+        ? m.uiTaskResourceRunPressure()
         : run.reason === "unavailable"
-          ? "readings unavailable"
+          ? m.uiTaskResourceRunReadingsUnavailable()
           : run.reason === "capacity" && run.free
             ? m.uiTaskResourceRunFree({
                 processors: run.free.cpu,
                 memory: gigabytes(run.free.memoryBytes),
               })
-            : `${run.ahead} ahead`;
+            : m.uiTaskResourceRunAhead({ ahead: formatNumber(run.ahead) });
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
   const priority = loadPriorityWords(run.priority);
-  return `Waiting in line to run on ${computer} · ${priority ? `${priority} · ` : ""}${waited ? `${waited} · ` : ""}${reason} · ${demand}`;
+  return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
+}
+
+/** Where a run is, which leads its line, as `loadRunWords` takes the computer. */
+function loadRunPlace(run: LoadRun, label: string): string {
+  if (label === HERE.this)
+    return run.state === "waiting"
+      ? m.uiTaskResourceRunWaitingHere()
+      : run.processesLeft
+        ? m.uiTaskResourceRunProgramEndedHere({ processes: run.processesLeft })
+        : m.uiTaskResourceRunRunningHere();
+  // First-strong isolates, or in a right-to-left language a Latin name takes the
+  // figures after it into its own run and the line reads out of order.
+  const computer = `\u2068${label}\u2069`;
+  return run.state === "waiting"
+    ? m.uiTaskResourceRunWaiting({ computer })
+    : run.processesLeft
+      ? m.uiTaskResourceRunProgramEnded({ computer, processes: run.processesLeft })
+      : m.uiTaskResourceRunRunning({ computer });
+}
+
+/** A computer's load line could not be read, as `loadRunWords` takes the computer. */
+export function loadRunUnavailableWords(label: string): string {
+  return label === HERE.this
+    ? m.uiTaskResourceRunUnavailableHere()
+    : m.uiTaskResourceRunUnavailable({ computer: `\u2068${label}\u2069` });
 }
 
 function gigabytes(bytes: number): string {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "widget-journey-keyboard-down",
+      "reason": "Internal: the Android widget journey waits for the message box's keyboard and puts it down with the keyboard-down button instead of pressing Back, which could leave the app when the keyboard was still on its way; nothing in the app changes."
+    }
+  ]
+}

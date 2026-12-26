@@ -16,7 +16,6 @@ import android.view.MenuItem
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.accessibility.AccessibilityManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -69,6 +68,8 @@ import kotlin.math.abs
  * that answers only the app's own origin and only its main frame. The card's pictures, fonts, recordings and data files
  * come from `assets`, the card's closed namespace read through the pinned connection, never from an arbitrary URL or path.
  *
+ * A second (`TABLES`) redraws the body's tables that do not fit the phone, in this copy of the body only.
+ *
  * A script WebView starts in every frame (`FOCUS`), the iPhone's `CardFocus`, tells the trusted page where the frame's
  * focused text box lies, and the page passes it on as `focus`. Unlike the iPhone's, it runs beside the body's own scripts,
  * which could feed it a false place; a false place only moves the card's own scroller.
@@ -83,7 +84,7 @@ import kotlin.math.abs
  * Out of sight with its card still on Home's row, as while another tab shows, the body parks: it keeps its page, its
  * drawing and its live reads, tells nobody, and tells the card page it returns to what it drew meanwhile (`CardBodyKeeper`).
  */
-@SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
+@SuppressLint("ViewConstructor")
 class CardBody(
     context: Context,
     private val card: PhoneCard,
@@ -193,24 +194,6 @@ class CardBody(
     private fun moment(what: String) { Log.i(TAG, "${card.id}${if (covering != null) " (cover)" else ""}: $what") }
 
     init {
-        settings.javaScriptEnabled = true
-        settings.allowFileAccess = false
-        settings.allowContentAccess = false
-        settings.domStorageEnabled = false
-        settings.setSupportZoom(false)
-        settings.builtInZoomControls = false
-        settings.setGeolocationEnabled(false)
-        settings.mediaPlaybackRequiresUserGesture = true
-        // The page sizes its text from textScale alone; WebView would otherwise multiply it by the font scale again.
-        settings.textZoom = 100
-        // Every request the page makes is answered in this process (`Client`), so Safe Browsing guards nothing here, and
-        // its warning page for an address on its list would take the body's place when the body tries to go there.
-        settings.safeBrowsingEnabled = false
-        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        // The card's own scroller is the only one: the view is always as tall as its body, or a cover's frame fills it.
-        isVerticalScrollBarEnabled = false
-        isHorizontalScrollBarEnabled = false
-        overScrollMode = OVER_SCROLL_NEVER
         webViewClient = Client()
         check(WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) { "This System WebView cannot host a card" }
         WebViewCompat.addWebMessageListener(this, BRIDGE, setOf(ORIGIN)) { _, message, _, isMainFrame, reply ->
@@ -223,13 +206,8 @@ class CardBody(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(this, CLAIMS, setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(this, FOCUS, setOf("*"))
+            WebViewCompat.addDocumentStartJavaScript(this, context.assets.open(TABLES).use { String(it.readBytes()) }, setOf("*"))
         }
-        // Chromium's Android accessibility (System WebView 133 among others) remembers which nodes it shows as leaves by
-        // their memory address, and forgets only when a node's children change in a WebView whose accessibility has
-        // started. Started lazily, on the first question about a body that has already loaded, the body's nodes can take
-        // the addresses of a closed body's nodes and their "a leaf, no children" answers: the words are drawn, but TalkBack
-        // and the journeys read only the title. Started before the page loads, the load's own changes clear those answers.
-        if (context.getSystemService(AccessibilityManager::class.java)?.isEnabled == true) getAccessibilityNodeProvider()
         loadDataWithBaseURL("$ORIGIN/card/", PAGE, "text/html", "utf-8", null)
         main.postDelayed(::look, LOOK_MS)
     }
@@ -314,7 +292,7 @@ class CardBody(
             "theme" to JsonPrimitive(if (dark) "dark" else "light"),
             "colorTheme" to colorTheme,
             "textScale" to JsonPrimitive(PhoneTextSize.scale(resources.configuration.fontScale)),
-            "language" to JsonPrimitive(resources.configuration.locales[0].toLanguageTag()),
+            "language" to JsonPrimitive(context.getString(R.string.catalog_language)),
             // A cover answers nothing, but its part's own buttons, Fit among them, stay pressable: read-only locks them all.
             "readOnly" to JsonPrimitive(covering == null && card.isPast),
             "fill" to fill,
@@ -684,6 +662,8 @@ class CardBody(
         /** The iPhone's interval between looks, so a body that stops answering is removed six to eight seconds later. */
         private const val LOOK_MS = 2_000L
         private const val TAG = "CardBody"
+        /** The app's asset that draws a body's too-wide tables for a phone, kept a file so a browser test runs it. */
+        private const val TABLES = "card-tables.js"
         private const val ANNOTATE_ITEM = 0x1F4A1
         /** How long the selection's menu waits for the frame to read the words an Annotate was pressed for. */
         private const val ANNOTATE_WAIT_MS = 1_500L

@@ -245,7 +245,7 @@ class PinnedTransport(
             // This explicit refusal proves the first request did not spend the invitation, and a fresh link can
             // recover an earlier join whose success this phone never kept.
             if (status == 409 && refusal == "paired" && !again) return pair(link, address, name, again = true)
-            if (refusal == "malformed") throw PhoneError.Refused(PhoneMessages.`phonePairUpdateMac`())
+            if (refusal == "malformed") throw PhoneError.Refused(PhoneMessages.`phonePairUpdateComputer`())
             if (refusal in setOf("expired", "used", "unknown")) throw PhoneError.Refused(PhoneMessages.`phonePairLinkSpent`())
             throw PhoneError.Refused(PhoneMessages.`phonePairRefused`())
         }

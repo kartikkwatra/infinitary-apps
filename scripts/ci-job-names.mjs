@@ -40,6 +40,10 @@ export const TRIGGERS = Object.freeze([
   "Requested Play upload",
   "Requested Play move",
   "Every four hours",
+  "Every 30 minutes",
+  "Hourly",
+  "Agreement check",
+  "Handed over",
 ]);
 
 const LEAD = " · ";

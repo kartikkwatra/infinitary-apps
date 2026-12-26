@@ -343,8 +343,8 @@ export function PastCardColumn({
                     }}
                   >
                     {chosen
-                      ? `✓ ${wordedCardText(action.label, past.body)}`
-                      : wordedCardText(action.label, past.body)}
+                      ? `✓ ${wordedCardText(action.label, past.body, action.labelSaid)}`
+                      : wordedCardText(action.label, past.body, action.labelSaid)}
                     <LinkButtonVotes cardId={past.id} actionId={action.id} />
                   </Button>
                 );

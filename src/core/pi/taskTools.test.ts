@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { cardWords } from "@shared/cardWords";
 import { HOME } from "@shared/deviceNames";
 import { describe, expect, it, vi } from "vitest";
 import { CLAUDE_MCP_UNCONDITIONAL_TEXT_CHARACTERS } from "../../../tests/helpers/claudeMcpLimit";
@@ -680,7 +681,7 @@ it("pages the large design record without losing the report, answers or offer", 
 });
 
 // INF-8684 fix 3: a by-key read is an overview. On the production INF-91 record its
-// brief, card and closing resolution are each named, one field read away, while its
+// brief, card and closing markup are each named, one field read away, while its
 // short fields - outcome and reports among them - are read at once.
 it("names a key read's long fields and keeps its short ones", async () => {
   const rows = JSON.parse(readFileSync("tests/fixtures/accepted-plan/inf91.json", "utf8"));
@@ -690,7 +691,9 @@ it("names a key read's long fields and keeps its short ones", async () => {
   expect(read.omitted.map((item) => item.field)).toEqual(["brief", "card", "resolution"]);
   expect(read.rows[0]?.outcome).toBe(rows[0].outcome);
   expect(read.rows[0]?.goal).toBe(rows[0].goal);
-  expect(overview.length).toBeLessThan(5_000);
+  // INF-17284: the closing resolution stays with its body as words; its markup passed a page.
+  expect(read.rows[0]?.resolution?.answers).toEqual(rows[0].resolution.answers);
+  expect(read.rows[0]?.resolution?.offer?.body).toBe(cardWords(rows[0].resolution.offer.body));
   const brief = await pageTaskField((args) => tool.run(args), "182c1d82", "brief");
   expect(brief).toHaveLength(1);
   expect(parseTasksFieldPage(brief[0]!)?.text).toBe(rows[0].brief);

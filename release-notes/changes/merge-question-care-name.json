@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "merge-question-care-name",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Merges under your directions recognize a Careful change",
+      "body": "A decision model checking a change against your standing directions now reads the task's care by the name you see, such as Careful, rather than the name the app stores it under, which a model could read as not Careful. A direction that lets a change merge on its own once it runs at Careful is read as you wrote it, so such a change comes to you less often.",
+      "noPicture": "No screen changes; fewer merge cards reach you for Careful changes your directions cover.",
+      "noDocsSite": "The projects page already says a change one of your directions permits merges on its own; this change makes that check read a task's care by its shown name.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

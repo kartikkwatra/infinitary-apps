@@ -38,3 +38,8 @@ Above the pills sits one wrapping row: a search Input "Filter models" that narro
 The account row uses the existing rename, Pause/Resume and Disconnect actions.
 Disconnect asks once with its work-stopping and local-only consequences.
 Checked is not selected; unknown allowance, usage and price are not zero.
+
+**Logos.**
+On the chips of Settings -> Integrations a service's own logo takes the plus's place, 14 px, where its owner's published rules let a product name its integration with it: GitHub and GitHub Enterprise, Bitbucket, and Atlassian today (`src/renderer/src/accounts/BrandMark.tsx`; the app's `docs/integrations.md`, "Logos on the connect chips").
+Every other service keeps the plus, never a look-alike or a letter in a tile.
+A logo is its owner's file in the colors that owner names, one color to a mark, and no theme tints it; its name always stands beside it.

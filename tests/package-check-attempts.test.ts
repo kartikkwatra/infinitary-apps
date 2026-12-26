@@ -148,7 +148,8 @@ it("retries a failed zypper call from the host that serves openSUSE's files itse
 // Alpha run 188's Arch ARM64 check: pacman -U ran past its limit on a slow
 // Arch Linux ARM mirror, and the retry answered "unable to lock database" at
 // once, since the limit's SIGTERM ends pacman with its database lock still
-// taken. A pacman retry after the limit takes the lock the ended attempt left.
+// taken. A pacman retry after the limit takes the lock the ended attempt left,
+// both for the sync that comes first in a -U call's retry and for the call.
 it("retries a pacman call the limit ended past the database lock it left", () => {
   const root = scratchDir("inf-package-attempt-pacman-");
   const bin = join(root, "bin");
@@ -157,9 +158,9 @@ it("retries a pacman call the limit ended past the database lock it left", () =>
   mkdirSync(bin);
   mkdirSync(join(root, "var", "lib", "pacman"), { recursive: true });
   // A stand-in pacman that takes its database lock as pacman does, refusing
-  // when the lock file is already there, and removes it only when it ends on
-  // its own: the first attempt stalls, as on a slow mirror, until the limit
-  // ends it.
+  // when the lock file is already there, notes the words of each call that
+  // took it, and removes it only when it ends on its own: the first call
+  // stalls, as on a slow mirror, until the limit ends it.
   writeFileSync(
     join(bin, "pacman"),
     [
@@ -169,8 +170,8 @@ it("retries a pacman call the limit ended past the database lock it left", () =>
       '  echo "error: failed to init transaction (unable to lock database)" >&2',
       "  exit 1",
       "fi",
-      'echo "attempt" >> "$READINGS"',
-      '[[ "$(grep -c "^attempt" "$READINGS")" -gt 1 ]] || exec sleep 5',
+      'echo "$*" >> "$READINGS"',
+      '[[ "$(wc -l < "$READINGS")" -gt 1 ]] || exec sleep 5',
       'rm "$lock"',
     ].join("\n"),
     { mode: 0o755 },
@@ -198,9 +199,73 @@ it("retries a pacman call the limit ended past the database lock it left", () =>
   );
   expect(result.error).toBeUndefined();
   expect(result.stderr).not.toContain("unable to lock database");
-  expect(readFileSync(readings, "utf8").trim().split("\n")).toEqual(["attempt", "attempt"]);
+  const install = "-U --noconfirm /tmp/build/infinitary-bin.pkg.tar.zst";
+  expect(readFileSync(readings, "utf8").trim().split("\n")).toEqual([
+    install,
+    "-Syu --noconfirm",
+    install,
+  ]);
   expect(result.status).toBe(0);
   expect(existsSync(lock)).toBe(false);
+});
+
+// Alpha run 240's Arch ARM64 check: pacman -Syu synced Arch Linux ARM's
+// databases with llvm-libs 23.1.7-3 listed, the repository replaced it with
+// 23.1.7-4 while makepkg ran, and pacman -U then failed on every mirror's 404
+// for the dropped file, as did its retry from the same databases. A retry of a
+// pacman call that does not sync the databases itself syncs them first.
+it("retries a pacman call after syncing the databases a replaced package left stale", () => {
+  const root = scratchDir("inf-package-attempt-pacman-stale-");
+  const bin = join(root, "bin");
+  const readings = join(root, "readings");
+  mkdirSync(bin);
+  mkdirSync(join(root, "var", "lib", "pacman", "sync"), { recursive: true });
+  // What the box synced before makepkg ran, and what the repository serves now.
+  writeFileSync(join(root, "var", "lib", "pacman", "sync", "extra"), "llvm-libs-23.1.7-3\n");
+  writeFileSync(join(root, "repository"), "llvm-libs-23.1.7-4\n");
+  // A stand-in pacman that notes each call's words: a sync copies the
+  // repository's listing into the box, and an install fetches the listed
+  // build, which the repository no longer has unless the box synced since it
+  // moved on.
+  writeFileSync(
+    join(bin, "pacman"),
+    [
+      "#!/bin/bash",
+      'echo "$*" >> "$READINGS"',
+      'synced="$PACKAGE_CHECK_ROOT/var/lib/pacman/sync/extra"',
+      'if [[ "$1" == -S*y* ]]; then cp "$PACKAGE_CHECK_ROOT/repository" "$synced"; exit 0; fi',
+      'if ! cmp -s "$synced" "$PACKAGE_CHECK_ROOT/repository"; then',
+      `  echo "error: failed retrieving file '$(cat "$synced")-aarch64.pkg.tar.xz' from mirror.archlinuxarm.org : The requested URL returned error: 404" >&2`,
+      '  echo "error: failed to commit transaction (failed to retrieve some files)" >&2',
+      "  exit 1",
+      "fi",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  const install =
+    "-U --noconfirm /tmp/build/infinitary-alpha-bin-0.8.21_alpha.244-1-aarch64.pkg.tar.xz";
+  const result = spawnSync(
+    "bash",
+    ["scripts/package-check-attempts.sh", "5s", "pacman", ...install.split(" ")],
+    {
+      encoding: "utf8",
+      env: {
+        ...hostEnv(),
+        PATH: `${bin}:${hostEnv().PATH}`,
+        READINGS: readings,
+        PACKAGE_CHECK_ROOT: root,
+      },
+      timeout: 4000,
+    },
+  );
+  expect(result.error).toBeUndefined();
+  expect(readFileSync(readings, "utf8").trim().split("\n")).toEqual([
+    install,
+    "-Syu --noconfirm",
+    install,
+  ]);
+  expect(result.status).toBe(0);
+  expect(result.stderr).toContain("retrying once after pacman -Syu");
 });
 
 // The same check's mirror: mirror.archlinuxarm.org sent most of GitHub's

@@ -1,4 +1,5 @@
 import { FRAME_COPIED_WORD_ATTRIBUTE, FRAME_COPY_WORD_ATTRIBUTE } from "@shared/plugins/bridge";
+import { compareWordsAttribute } from "@shared/plugins/frameDocument";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
 import {
@@ -38,9 +39,11 @@ describe("cardBodyMarkup", () => {
     const bars = all.filter((node) => node.attribs?.["data-inf-bar"] !== undefined);
     expect(bars).toHaveLength(2);
     const anchors = parts.map((node) => `--fm-new-${node.attribs?.["data-inf-changed"]}`).sort();
-    expect(bars.map((bar) => bar.attribs?.style?.replace("position-anchor:", "")).sort()).toEqual(
-      anchors,
-    );
+    expect(
+      bars
+        .map((bar) => /^position-anchor:(--fm-new-\d+);/.exec(bar.attribs?.style ?? "")?.[1])
+        .sort(),
+    ).toEqual(anchors);
     for (const anchor of anchors) expect(html).toContain(`anchor-name:${anchor}`);
   });
 
@@ -89,7 +92,7 @@ describe("cardBodyMarkup", () => {
 
   it("builds a page born held, so its animations wait until the card is shown (FI3-871)", () => {
     expect(buildPrototypeSrcdoc("<p>Plain.</p>", "light")).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" data-theme="light" data-inf-held>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="light" data-inf-held data-inf-private>`,
     );
   });
 

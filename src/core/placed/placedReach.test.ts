@@ -1069,7 +1069,15 @@ describe("a task that runs on a computer that runs work", () => {
           expect(saved.kept).toBeGreaterThan(lastEnd);
           expect(saved.kept).toBeLessThan(terminalSeq ?? 0);
           expect(saved.ended).toBe(lastEnd);
-          expect(remote.state(taskId).running).toBeUndefined();
+          // The computer saves its state on the outbox's thread, after it may
+          // already have sent the home the end that state counts (INF-17284).
+          // One saved before the turn started shows nothing running either.
+          await expect
+            .poll(() => {
+              const { seq, running } = remote.state(taskId);
+              return { countsTheEnd: seq >= (terminalSeq ?? Number.POSITIVE_INFINITY), running };
+            })
+            .toEqual({ countsTheEnd: true, running: undefined });
           orders.mockRestore();
           await at.restartHome(undefined, (current) => {
             orders = observe(current);
@@ -1257,7 +1265,7 @@ describe("a task that runs on a computer that runs work", () => {
     // The turn ends there, but its last events never reach the home: every
     // events request waits once the crewmate's note_progress reaches the home.
     // That computer sends a tool's call only after the home has every event
-    // written before it (`SessionHost.call`), so the hold catches only what
+    // written before it (`SessionHostAsks.call`), so the hold catches only what
     // the turn wrote after its call. A hold that started when the home first
     // heard the tool start also caught any earlier event still on its way,
     // such as the transcript's observation of the first prompt; the call
@@ -1584,6 +1592,53 @@ describe("a task that runs on a computer that runs work", () => {
     await expect(home.placed.copies.followProject(at.deviceId, "t-gone")).rejects.toBeInstanceOf(
       ComputerBehindError,
     );
+  });
+
+  // INF-17850: a computer out of reach says nothing of its version, so a first mate message
+  // asking for a tracked answer waits for it as any message does; only one connected on
+  // another major is refused, naming the update it needs.
+  it("keeps a tracked first mate message for a computer out of reach and gives it once it is back, and refuses one connected on another major (INF-17850)", async () => {
+    const at = await world();
+    const home = at.home();
+    model([{ text: "Started the footer." }, { text: "The footer counts long presses." }]);
+    await at.start("t-away");
+    await expect.poll(() => home.tasks.get("t-away")?.outcome).toBe("Started the footer.");
+
+    await at.stopComputer();
+    await expect.poll(() => home.devices.version(at.deviceId)).toBeUndefined();
+    const requests = api.requests.length;
+    expect(
+      await home.supervisor.steer.steerCrewmate(
+        "t-away",
+        "Does it count long presses?",
+        "firstmate",
+        {
+          response: { mode: "expected" },
+        },
+      ),
+    ).toBe("recorded-held");
+    const [request] = home.inbox.pendingResponses("t-away");
+    expect(request?.body).toBe("Does it count long presses?");
+    expect(api.requests.length).toBe(requests);
+
+    await at.restartComputer();
+    await expect
+      .poll(() => home.tasks.get("t-away")?.outcome)
+      .toBe("The footer counts long presses.");
+    expect(api.requests.length - requests).toBe(1);
+    expect(said(api.requests.at(-1))).toContain("Does it count long presses?");
+    expect(home.inbox.responseRequest(request?.id ?? "")?.state).toBe("pending");
+
+    await at.restartComputer({ protocolVersion: "1.0.0" });
+    await expect.poll(() => home.devices.version(at.deviceId)?.contract).toBe("1.0.0");
+    await expect(
+      home.supervisor.steer.steerCrewmate("t-away", "Is the header done?", "firstmate", {
+        response: { mode: "expected" },
+      }),
+    ).rejects.toThrow(
+      "Update Infinitary on the work computer before requesting a tracked response. Nothing was sent.",
+    );
+    expect(home.inbox.pendingResponses("t-away")).toHaveLength(1);
   });
 
   // INF-721 friction 9: the turns that failed were Claude clients' own

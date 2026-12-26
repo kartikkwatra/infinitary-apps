@@ -594,6 +594,43 @@ describe("FirstmateAgent", () => {
     expect(card.length).toBeLessThan(400);
   });
 
+  // INF-16816: a context keeps each open card's digest between reads, which
+  // a revision of the card's body must not leave behind.
+  it("reads a revised open card's new body into its line", async () => {
+    const card = crewCard("card-t58-1", "t58", "PR 58 is merged", "<p>Merged into main.</p>");
+    const { agent, supervisor } = setup({
+      seedTasks: [{ id: "t58", title: "Check if PR 58 merged", status: "idle" }],
+      seedCards: [card],
+    });
+    const line = () =>
+      decodeContext(agent.buildContextBlock()).open_cards?.find(
+        (entry) => entry.card_id === card.id,
+      )?.line;
+    expect(line()).toContain('"PR 58 is merged": Merged into main.');
+    supervisor.cards.put({ ...card, body: "<p>Reverted from main.</p>" });
+    expect(line()).toContain('"PR 58 is merged": Reverted from main.');
+  });
+
+  // INF-16969, the captain's pick on INF-16680's review: a card with its own
+  // style sheet stays in the open cards' lines, its sheet left out.
+  it("digests an open card with its own style sheet from its words alone", async () => {
+    const { agent } = setup({
+      seedTasks: [{ id: "t58", title: "Check if PR 58 merged", status: "idle" }],
+      seedCards: [
+        crewCard(
+          "card-t58-styled",
+          "t58",
+          "PR 58 is merged",
+          '<style>.inf-merged{display:grid;gap:8px}</style><div class="inf-merged"><p>Merged into main after CI went green.</p></div>',
+        ),
+      ],
+    });
+    const cards = decodeContext(agent.buildContextBlock()).open_cards ?? [];
+    expect(cards.find((entry) => entry.card_id === "card-t58-styled")?.line).toBe(
+      'open card card-t58-styled (note, from its crewmate) "PR 58 is merged": Merged into main after CI went green.',
+    );
+  });
+
   // INF-15559: the first mate called a card on the captain's stack that the
   // captain had put aside, since its open cards said nothing of where each was.
   it("names the place of each open card the stack does not draw, and none for one it draws", async () => {

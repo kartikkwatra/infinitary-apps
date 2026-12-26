@@ -260,8 +260,19 @@ export const STOP_CUT = " · Stop the cut (";
  */
 export const UPLOAD = [" · Upload every download", " · Preview uploads; upload nothing"];
 
-const watched = (job) =>
-  !job.name.endsWith(WATCH) && !job.name.includes(STOP_CUT) && !UPLOAD.some((end) => job.name.endsWith(end));
+/**
+ * How the name of a release's last job ends, which fails a release whose
+ * publication did not pass though no job failed (release.yml's
+ * `published`). It waits for every other job, the watch included, so its
+ * failure is never the watch's to stop; a reading that lists it ends the
+ * watch, as the upload's does.
+ */
+export const NOTHING_PUBLISHED = " · Fail a release that skipped its publication";
+
+const ends = (job) =>
+  UPLOAD.some((end) => job.name.endsWith(end)) || job.name.endsWith(NOTHING_PUBLISHED);
+
+const watched = (job) => !job.name.endsWith(WATCH) && !job.name.includes(STOP_CUT) && !ends(job);
 
 /**
  * How the names of the cut's jobs that no stop enters end, beside the watch,
@@ -283,9 +294,9 @@ export const CUT_UNSTOPPED = [
 
 /**
  * The cut's failed jobs in one reading, the first to end first, by their
- * last name part: every job of the run but the watch, its stops and the
- * upload whose conclusion is a failure or a timeout. A cancelled or skipped
- * job is no failure of its own.
+ * last name part: every job of the run but the watch, its stops, the
+ * upload and the release's last job whose conclusion is a failure or a
+ * timeout. A cancelled or skipped job is no failure of its own.
  */
 export function cutFailures(jobs) {
   return jobs
@@ -296,12 +307,12 @@ export function cutFailures(jobs) {
 
 /**
  * Whether one reading of a cut shows every job before the upload ended:
- * `ended` once the upload job is listed, `quiet` while every listed job but
- * the watch and its stops ended and a job that waits on them may still be
- * created, `running` otherwise.
+ * `ended` once the upload job or the release's last job is listed, `quiet`
+ * while every listed job but the watch and its stops ended and a job that
+ * waits on them may still be created, `running` otherwise.
  */
 export function cutState(jobs) {
-  if (jobs.some((job) => UPLOAD.some((end) => job.name.endsWith(end)))) return "ended";
+  if (jobs.some(ends)) return "ended";
   return jobs.filter(watched).every((job) => job.status === "completed") ? "quiet" : "running";
 }
 

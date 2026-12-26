@@ -9,6 +9,7 @@ import {
 import {
   bundledRefSchema,
   bundleSchema,
+  COMMITS_UNDER_READ,
   checkedOutSchema,
   dispatchBaseSchema,
   keptWorkSchema,
@@ -23,6 +24,7 @@ import {
   placedTaskIdSchema,
   workingCopyBaseSchema,
 } from "./workIdentity";
+import { staySchema } from "./workStay";
 
 /**
  * The most kept files one `inf:working-copy:check-files` order names; the
@@ -32,6 +34,13 @@ export const CHECKED_FILES_MAX_PER_ORDER = 64;
 
 /** A task's branch name, as git would take it; git itself refuses the rest when it makes the branch. */
 const taskBranchSchema = z.string().min(1).max(255);
+
+/**
+ * A project the home keeps on itself, with no origin another computer could
+ * clone, by its id: that computer keeps its history in a repository of its
+ * own named for it (`local-project-seed.md`).
+ */
+const localProjectSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 
 /** A file the home sent as a source file (`inf:session:source-file`), by its name there. */
 const sourceFileSchema = z.object({
@@ -70,6 +79,12 @@ export const workingCopyOrders = {
         .object({
           origin: z.string().min(1).max(4096),
           pushOrigin: z.string().min(1).max(4096).optional(),
+          /**
+           * The host's permanent number for the account the project uses
+           * (`forge-accounts`): that computer's git sends the project's
+           * requests with its own sign-in to that account alone.
+           */
+          account: z.string().min(1).max(100).optional(),
         })
         .optional(),
       /** Use another task's local repository at this commit, without cloning or fetching. */
@@ -77,8 +92,15 @@ export const workingCopyOrders = {
       /**
        * With no project: the commit of the home's default workspace the
        * working copy starts from, sent first (`inf:working-copy:seed`).
+       * With `local`: that project's commit, sent the same way.
        */
       seed: commitSchema.optional(),
+      /**
+       * A project the home keeps on itself, whose seed went into that
+       * project's own repository there (`local-project-seed.md`). An older
+       * computer never receives it.
+       */
+      local: localProjectSchema.optional(),
       /**
        * The task's branch as the home names it (docs/architecture.md, "A task's branch");
        * `fm/task-<task>` without one. The answer's `branch` is the one made.
@@ -139,6 +161,14 @@ export const workingCopyOrders = {
       z.object({
         task: placedTaskIdSchema,
         sha: commitSchema,
+        /**
+         * A project the home keeps on itself, in place of its default
+         * workspace: the project's repository there takes the commit, and
+         * its `branch`, the one the bundle carries and a local merge lands
+         * in here, is set to it (`local-project-seed.md`). An older computer
+         * never receives it.
+         */
+        project: z.object({ local: localProjectSchema, branch: taskBranchSchema }).optional(),
         piece: z
           .object({
             size: z.number().int().positive(),
@@ -193,6 +223,25 @@ export const workingCopyOrders = {
          * computer never receives it.
          */
         since: commitSchema.optional(),
+        /**
+         * Approved versions the head may be built on: the line count alone
+         * leaves out those under it (`stacked-line-count.md`). They are among
+         * the last answer's `commitsUnder`, and for a computer that lists
+         * `replayed-line-count.md` also others of the project, which a rebase
+         * may have replayed under the head. Only a computer that answered
+         * `commitsUnder` receives it.
+         */
+        countFrom: z.array(commitSchema).max(COMMITS_UNDER_READ).optional(),
+        /**
+         * For each version of `countFrom` that merged, the commit its merge
+         * put on the branch it went into: work the head took in that way is
+         * counted as that branch has it (`replayed-line-count.md`). An older
+         * computer never receives it.
+         */
+        landed: z
+          .array(z.object({ version: commitSchema, merge: commitSchema }))
+          .max(COMMITS_UNDER_READ)
+          .optional(),
         fileStats: z.literal(true).optional(),
       }),
     ]),
@@ -210,6 +259,12 @@ export const workingCopyOrders = {
       base: z.string().min(1).max(512).optional(),
       changedFiles: z.array(z.string()),
       fileStats: z.array(changeFileStatSchema).optional(),
+      /**
+       * The commits under `headSha` that the default branch does not hold,
+       * each before the ones it builds on: the home finds the approved
+       * versions among them. Absent from an older computer.
+       */
+      commitsUnder: z.array(commitSchema).max(COMMITS_UNDER_READ).optional(),
       /** Host-measured text lines at headSha; absent when unavailable or on an older computer. */
       changeLines: z
         .object({
@@ -304,6 +359,12 @@ export const workingCopyOrders = {
        * a computer on an older contract, and when no working copy is there.
        */
       origin: z.string().max(4096).nullable().optional(),
+      /**
+       * With `origin` null: the project the home keeps on itself whose
+       * repository there the copy is in (`local-project-seed.md`); absent for
+       * one of the computer's own local workspace, and from an older computer.
+       */
+      local: localProjectSchema.optional(),
       /** Its checkout; absent from a computer on an older contract, and when no copy is there. */
       checkedOut: checkedOutSchema.optional(),
       /**
@@ -471,6 +532,8 @@ export const workingCopyOrders = {
           z.object({
             origin: z.string().min(1).max(4096),
             pushOrigin: z.string().min(1).max(4096).optional(),
+            /** The account the project uses, as `inf:working-copy:prepare` names it. */
+            account: z.string().min(1).max(100).optional(),
           }),
           z.object({
             local: z.string().min(1).max(64),
@@ -527,6 +590,12 @@ export const workingCopyOrders = {
          * not read.
          */
         leftGoes: z.literal(true).optional(),
+        /**
+         * The stay the landing begins (docs/helper.md, "A task's stay"): what
+         * an earlier stay left here, such as its closed conversation, is that
+         * stay's to clear and refuses nothing.
+         */
+        stay: staySchema.optional(),
       }),
     ]),
     response: z.discriminatedUnion("outcome", [

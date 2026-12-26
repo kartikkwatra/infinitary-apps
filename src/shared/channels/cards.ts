@@ -45,6 +45,7 @@ import {
 import { pastedFilesSchema } from "../composer";
 import { FILE_VIEW_ID, fileViewAnswerSchema } from "../fileViewer";
 import { messageFilesSchema, messagePicturesSchema } from "../pictureSets";
+import { reviewModelsSchema } from "../reviewModels";
 import { taskBrowserHandleSchema } from "../taskBrowser";
 import { type ChannelDeclaration, okSchema } from "./common";
 
@@ -136,6 +137,16 @@ export const cardChannels = {
     reach: "views",
     request: z.tuple([z.string()]),
     response: cardThreadSchema,
+  },
+  // The model menu on a card's review button (`review-model-menu.md`;
+  // docs/delivery-rigor.md, "Choosing the model that reviews"): what it
+  // lists, read where the run would go. Reading starts nothing.
+  "inf:cards:review-models": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.string().min(1).max(256), z.string().min(1).max(256)]),
+    response: reviewModelsSchema,
   },
   // Each open card's unsent draft (`card-drafts.md`; docs/card-authoring.md,
   // "Unsent picks follow you"): a window reads every one at each welcome,

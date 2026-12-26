@@ -47,6 +47,7 @@ export {
 } from "@shared/nowPanel";
 export {
   DROP_TASK_LABEL,
+  DROP_WORDS,
   dropConfirmLead,
   dropPartsLine,
   dropReviewKeys,

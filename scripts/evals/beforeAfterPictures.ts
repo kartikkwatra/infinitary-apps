@@ -52,8 +52,8 @@ export const HEAD = "9e3a7c1f5b2d8e4a6c0f3b9d1e7a5c2f8b4d6e0a";
 
 /**
  * The evidence folder the served instructions name: crewmateSessionSpec gets this fixed stand-in so
- * the instructions' hash is stable, so captures answer with it and the fixture maps it to the case's
- * real folder before staging.
+ * the instructions' hash is stable, so captures answer with it, and the case's real folder is read in
+ * its place by the story tools here before staging and by emit_card in the shared host (`SavedEvidence`).
  */
 const SERVED_EVIDENCE = SERVED_FOLDERS.evidenceDir;
 
@@ -419,10 +419,19 @@ const fixtureOf = (test: ApprovalCase): Fixture => {
 const armOf = (test: ApprovalCase): Arm => (test as { arm?: Arm }).arm ?? "a0";
 
 export const picturesHost: typeof approvalHost = async (test, dir, model, protectedDirs) => {
-  const host = await approvalHost(test, dir, model, protectedDirs);
+  const evidence = join(dir, "pictures-evidence");
+  const mediaProbe = async () => ({
+    ok: true as const,
+    width: RECORDING.width,
+    height: RECORDING.height,
+    durationMs: RECORDING.ms,
+  });
+  const host = await approvalHost(test, dir, model, protectedDirs, undefined, {
+    dir: evidence,
+    probe: mediaProbe,
+  });
   const fixture = fixtureOf(test);
   const arm = armOf(test);
-  const evidence = join(dir, "pictures-evidence");
   const pictures = join(dir, "pictures-kept");
   const cardBodies = join(dir, "pictures-card-bodies");
   for (const folder of [evidence, pictures, cardBodies]) mkdirSync(folder, { recursive: true });
@@ -508,7 +517,7 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
     picturesDir: pictures,
     evidenceDir: evidence,
     cardBodiesDir: cardBodies,
-    mediaProbe: async () => ({ ok: true as const, width: RECORDING.width, height: RECORDING.height, durationMs: RECORDING.ms }),
+    mediaProbe,
     // The answer is read inside the call, so it names the next step in the words its caller reads.
     onPrepareChange: async (prepared: StagedChangePresentation) => {
       staged = prepared;

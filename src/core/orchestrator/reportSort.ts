@@ -194,6 +194,14 @@ export type Witnesses = {
    * (`browserWithCaptain`).
    */
   decisionCardOpen: boolean;
+  /**
+   * Every card behind `decisionCardOpen` is a merge card whose Merge the host
+   * holds behind its change (`mergeHeldOn`): its crewmate's next card brings
+   * the Merge back, so the captain has nothing to act on and the task's
+   * posture never reads it as theirs. The sort and the ladder still read
+   * `decisionCardOpen` as before.
+   */
+  mergeHeldOnly?: boolean;
   /** An explicit choice or acknowledgement still owed on a card the captain put aside. */
   captainAside?: boolean;
   /** The saved marked answer still offers Done in its record (INF-1879), even with no live card. */

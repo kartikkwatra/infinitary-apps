@@ -1,3 +1,7 @@
+import { placesAs } from "@shared/deviceNames";
+import { inLanguage } from "@shared/i18n/current";
+import { englishOf, wordSaid } from "@shared/i18n/said";
+import type { LoadRun } from "@shared/load";
 import { describe, expect, it } from "vitest";
 import {
   ledger,
@@ -5,6 +9,7 @@ import {
   pickWorld,
   reading,
 } from "../../../tests/helpers/automaticPlacementWorld";
+import { taskFeedLine } from "../tasks/taskFeed";
 import { type ComputerChoiceComputer, computerChooser } from "./computerChoice";
 import type { ComputerResourceFeed } from "./computerResourceFeed";
 import { memoryUsedBytes } from "./memoryUsed";
@@ -172,6 +177,46 @@ describe("follows the hours and conditions in standing directions", () => {
     }
   });
 
+  // INF-16960: Activity's line named the first mate's own computer by its
+  // row's English name, "This computer", mid-sentence in every language.
+  it("says this computer in Activity when a direction sends the task to the first mate's own computer", async () => {
+    const w = pickWorld({
+      allowed: () => true,
+      pick: async () => ({
+        pick: { computerId: null, mode: "start" },
+        depends: { clock: false, someone: false },
+        direction: "Run ledger work on the home computer.",
+      }),
+    });
+    try {
+      const task = w.task("home", "Fix the ledger footer");
+      expect(await w.start(task)).toMatchObject({ computerId: null });
+      const record = w.tasks.get(task.id);
+      if (!record) throw new Error("The task is gone.");
+      const line = w.tasks
+        .timeline(task.id)
+        .filter((event) => event.text.startsWith("Automatic chose"))
+        .map((event) => taskFeedLine(record, event))[0];
+      expect(line?.text).toBe(
+        "Automatic chose this computer, following your standing direction “Run ledger work on the home computer”.",
+      );
+      const fact = line?.said;
+      if (!fact) throw new Error("The line carries no fact.");
+      expect(inLanguage("de", () => wordSaid(fact))).toBe(
+        "Automatisch hat die Aufgabe diesem Computer zugewiesen, nach deiner dauerhaften Vorgabe „Run ledger work on the home computer“.",
+      );
+      expect(inLanguage("cs", () => wordSaid(fact))).toBe(
+        "Režim „Automaticky“ vybral tento počítač podle vaší trvalé zásady „Run ledger work on the home computer“.",
+      );
+      // Another computer's window names the first mate's computer.
+      expect(englishOf(placesAs(fact, "Mac mini"))).toBe(
+        "Automatic chose Mac mini, following your standing direction “Run ledger work on the home computer”.",
+      );
+    } finally {
+      w.dispose();
+    }
+  });
+
   it("never asks a fixed answer again as the clock moves", async () => {
     let at = Date.UTC(2026, 11, 15, 1, 50);
     let asks = 0;
@@ -300,5 +345,130 @@ describe("follows the hours and conditions in standing directions", () => {
     } finally {
       w.dispose();
     }
+  });
+  /**
+   * INF-16142's daily review, fix 1: overnight a direction let the MacBook
+   * take work only while the Mac mini was busy, and Automatic kept starting
+   * tasks on the Mac mini while dozens of runs waited in its heavy-run line,
+   * because its processors and memory still read room. A line with runs
+   * waiting now makes that computer busy, so the other one takes the task.
+   */
+  describe("counts a computer whose heavy-run line has runs waiting as busy", () => {
+    const NIGHT =
+      "Run Infinitary work on the Mac mini. From 2 AM to 8 AM the MacBook Pro may also take work while the Mac mini is busy.";
+    const GIB = 1024 ** 3;
+    // A test suite running on the Mac mini and two more waiting behind it for
+    // processors, as its line answers them.
+    const running: LoadRun = {
+      id: "0b6f3c8e-2a41-4d7e-9c15-6e8a2f4b1d03",
+      taskId: "t-suite",
+      demand: { cpu: 8, memoryBytes: 12 * GIB },
+      state: "running",
+      ahead: 0,
+      ageMs: 412_000,
+      runningMs: 398_000,
+    };
+    const waiting: LoadRun[] = [
+      {
+        id: "5d2e9a71-c4b8-4f36-a0e2-7b19c6d8e450",
+        taskId: "t-build",
+        demand: { cpu: 6, memoryBytes: 8 * GIB },
+        state: "waiting",
+        ahead: 0,
+        reason: "capacity",
+        free: { cpu: 1.6, memoryBytes: 5 * GIB },
+        ageMs: 184_000,
+      },
+      {
+        id: "9a4c1e62-7f3d-4b85-b2a0-c58e17d9f634",
+        taskId: "t-journeys",
+        demand: { cpu: 4, memoryBytes: 6 * GIB },
+        state: "waiting",
+        ahead: 1,
+        reason: "line",
+        ageMs: 96_000,
+      },
+    ];
+
+    /** Both computers fresh with processor and memory room, the Mac mini's line holding `runs`. */
+    function lineOnMini(runs: LoadRun[]) {
+      const observation = reading(1);
+      const resource = {
+        status: "fresh" as const,
+        observation,
+        ageMs: 0,
+        memoryUsedBytes: observation.status === "sampled" ? memoryUsedBytes(observation.memory) : 0,
+      };
+      return {
+        onSample: () => () => {},
+        readCurrent: async () => {},
+        snapshot: () => ({
+          computers: [
+            { computerId: null, reading: resource },
+            { computerId: macMini.id, reading: resource, load: { status: "fresh", runs } },
+          ],
+        }),
+        sampledAt: () => undefined,
+      } as unknown as ComputerResourceFeed;
+    }
+
+    /** The signals as a model answers them for `NIGHT` at 3 AM: use the Mac mini, nothing said of the MacBook. */
+    function nightChooser(at: number) {
+      return computerChooser(
+        {
+          allowsUse: () => true,
+          decide: async (_caller, _state, questions) =>
+            Object.fromEntries(
+              Object.entries(questions).map(([id, question]) => [
+                id,
+                {
+                  outcome: "answered" as const,
+                  value: id.startsWith("can")
+                    ? "yes"
+                    : id.startsWith("dir")
+                      ? question.instructions.includes("Mac mini")
+                        ? "use"
+                        : "none"
+                      : id === "because"
+                        ? "directiona"
+                        : "clock",
+                  version: "cc18-x",
+                },
+              ]),
+            ),
+        },
+        { applying: () => [{ text: NIGHT }] } as unknown as Parameters<typeof computerChooser>[1],
+        { now: () => at, zone: () => "America/Los_Angeles" },
+      );
+    }
+
+    // 3:00 AM in Los Angeles, inside the direction's hours.
+    const at = Date.UTC(2026, 11, 19, 11, 0);
+
+    it("starts the task on the other computer while the line has runs waiting", async () => {
+      const w = pickWorld(nightChooser(at), {
+        clock: () => at,
+        resources: lineOnMini([running, ...waiting]),
+      });
+      try {
+        const task = w.task("night", "Fix the ledger footer");
+        expect(await w.start(task)).toMatchObject({ computerId: null });
+      } finally {
+        w.dispose();
+      }
+    });
+
+    it("keeps the task on the directed computer while its line only runs", async () => {
+      const w = pickWorld(nightChooser(at), {
+        clock: () => at,
+        resources: lineOnMini([running]),
+      });
+      try {
+        const task = w.task("night", "Fix the ledger footer");
+        expect(await w.start(task)).toMatchObject({ computerId: macMini.id });
+      } finally {
+        w.dispose();
+      }
+    });
   });
 });

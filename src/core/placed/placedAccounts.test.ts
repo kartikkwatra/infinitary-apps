@@ -13,7 +13,6 @@ import {
   writeAnthropicText,
 } from "../../../tests/helpers/anthropicDialect";
 import { claimedPort } from "../../../tests/helpers/claimedPort";
-import { keepCrewGroupsOff } from "../../../tests/helpers/crewGroupsOff";
 import { manualClock } from "../../../tests/helpers/manualClock";
 import { piStubRuntime } from "../../../tests/helpers/piStubRuntime";
 import { homeWorkspace } from "../../../tests/helpers/placedHome";
@@ -74,8 +73,6 @@ import { WorkspaceService } from "../workspace/workspaceService";
 import { PlacedSessions } from "./placedSessions";
 import { WorkDevices } from "./workDevices";
 
-keepCrewGroupsOff();
-
 /**
  * A task on a computer that runs work meets a typed cut-off, or spends
  * tokens, on that computer's own sign-in, and the fact and the usage are
@@ -104,6 +101,10 @@ keepCrewGroupsOff();
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// Five times the slowest case's fastest run on the Linux check machine
+// (2.5 s), rounded up (docs/test-cohorts.md, "Budgets").
+vi.setConfig({ testTimeout: 15_000 });
 
 const HAIKU = "claude-haiku-4-5";
 
@@ -283,6 +284,7 @@ function startHome(options: {
     inOrder: orderPolicyOnlyRoute,
     decide: () => ({ choice: options.routedTo, bucket: "high" as const, rule: "R8" as const }),
     servedProvider: () => options.routedTo.provider,
+    servedChoice: () => undefined,
     modelLabel: (ref: { provider: string; id: string }) => ref.id,
   } as unknown as Router;
   const supervisor = new CrewSupervisor({

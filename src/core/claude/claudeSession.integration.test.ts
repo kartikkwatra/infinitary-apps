@@ -374,6 +374,7 @@ function crewOn(b: ReturnType<typeof box>, limit?: number, onUsage?: () => void)
         rule: "R8",
       }),
       servedProvider: () => CLAUDE_MODEL_PROVIDER,
+      servedChoice: () => undefined,
       modelLabel: (ref: { id: string }) => ref.id,
     } as unknown as Router,
     workspace,

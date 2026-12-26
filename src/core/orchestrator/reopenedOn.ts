@@ -19,24 +19,25 @@ import { type ConversationLevel, keptLevel } from "./repairLane";
  * A conversation of a task whose approved builder rested keeps the level it
  * opened at (INF-10951 part 2, `repairLane.ts`): the builder's and each
  * repair's are read first, so a reopen asks for that conversation's own,
- * whichever opened last.
+ * whichever opened last. The task's own effort, which the captain may name
+ * after it started (docs/task-record.md, "Changing a started task's
+ * effort"), still goes ahead of that conversation's level.
  */
 export function reopenedOn(
   core: Pick<CrewCore, "options">,
   record: TaskRecord,
 ): Pick<CrewmateSpec, "model" | "thinkingLevel" | "quick"> {
   const kept = keptOn(core, record);
+  const named = record.shape?.override_reasoning;
   if (kept)
     return {
       model: kept.model,
-      thinkingLevel: kept.thinkingLevel,
-      ...(kept.quick ? { quick: true } : {}),
+      thinkingLevel: named ?? kept.thinkingLevel,
+      ...(kept.quick && !named ? { quick: true } : {}),
     };
   const routed = core.options.router?.servedChoice(record.id);
   if (!routed) return {};
-  const chosen =
-    record.shape?.override_reasoning ??
-    core.options.router?.reasoningChoice(routed.model, routed.slot);
+  const chosen = named ?? core.options.router?.reasoningChoice(routed.model, routed.slot);
   return {
     model: routed.model,
     thinkingLevel: chosen ?? levelDefaultReasoning(routed.slot),

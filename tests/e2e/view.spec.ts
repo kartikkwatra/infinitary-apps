@@ -25,9 +25,9 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import {
   backWords,
   changesOffWords,
-  JOIN_CONFIRM_WORDS,
-  JOIN_RUNS_WORK,
+  joinConfirmWords,
   joinRefusalWords,
+  joinRunsWorkWords,
   leftLine,
   notSentWords,
   pillWords,
@@ -38,13 +38,9 @@ import {
 import { builtinManifest } from "../../src/renderer/src/plugins/builtin/manifest";
 import type { Card } from "../../src/shared/cards";
 import { needsReauthCopy } from "../../src/shared/credentialHealth";
+import { deviceJoinedLine } from "../../src/shared/deviceJoined";
 import { COMPUTER, hereAs } from "../../src/shared/deviceNames";
-import {
-  type DeviceView,
-  deviceJoinedLine,
-  PAIRING_LINK_PREFIX,
-  sharedVersion,
-} from "../../src/shared/devices";
+import { type DeviceView, PAIRING_LINK_PREFIX, sharedVersion } from "../../src/shared/devices";
 import { feedLineFrom } from "../../src/shared/feed";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { RETURN_CONTROL_LABEL, TAKE_CONTROL_LABEL } from "../../src/shared/taskBrowser";
@@ -344,7 +340,8 @@ test("a second Mac joins at its first launch, controls this Firstmate, rides out
       await field.fill(invite.link);
       await page.getByRole("button", { name: "Continue" }).click();
       await expect(page.locator('[data-join-another-mac="confirm"]')).toContainText(
-        JOIN_CONFIRM_WORDS.before,
+        // The question's words before the address the link names.
+        joinConfirmWords("\n", false).split("\n")[0] ?? "",
       );
       await page.getByRole("button", { name: "Control it from here" }).click();
       // The window starts over as the other Mac's.
@@ -694,7 +691,9 @@ test("a Mac joined at its first launch also runs that Mac's work, and one a comm
       await page.locator("[data-join-chip]").click();
       await page.getByLabel(`The link from your other ${COMPUTER.one}`).fill(invite.link);
       await page.getByRole("button", { name: "Continue" }).click();
-      await expect(page.locator('[data-join-another-mac="confirm"]')).toContainText(JOIN_RUNS_WORK);
+      await expect(page.locator('[data-join-another-mac="confirm"]')).toContainText(
+        joinRunsWorkWords(),
+      );
       await page.getByRole("button", { name: "Control it from here" }).click();
       await expect(topLine(page)).toHaveAttribute("data-remote-control", "in-reach");
       await expect

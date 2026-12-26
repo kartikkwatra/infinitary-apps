@@ -239,6 +239,36 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         "No check started on the pushed branch fm/task-ab12cd34 at 4be7c1d in 2h, and nothing declares that it has none. The app stopped watching it. If the project runs no checks on a pushed branch, declare that with check_change absentChecks (its version, the evidence and the local gate run at it). That declaration covers this branch only: its batch pull request runs the project's pull request checks. Add project true only when the evidence shows the project's pull requests run none either. If you have no such evidence, report that it has no checks and nothing to declare.",
     },
     {
+      // Outside issues #544 and #1757: a conflict ends the watch at once,
+      // with no check started or with only pull_request_target ones passed.
+      name: "conflict with no check started",
+      wake: {
+        facts: {
+          kind: "checks-settled",
+          outcome: "conflict",
+          change: "PR #1825",
+          head: "8dfa51b3d36a",
+          checks: [],
+        },
+      },
+      words:
+        "PR #1825 conflicts with its base at 8dfa51b, so it cannot merge, and its checks do not read passed; no check started. On GitHub a pull request gets no pull_request workflow while it conflicts, so the missing checks will not start. The app stopped watching it. Bring the branch up to date with its base, resolve the conflict and push; the app watches the new version's checks. Offer no merge card before a pushed version reads as mergeable, with its checks passed.",
+    },
+    {
+      name: "conflict with checks that passed",
+      wake: {
+        facts: {
+          kind: "checks-settled",
+          outcome: "conflict",
+          change: "PR #1825",
+          head: "8dfa51b3d36a",
+          checks: [{ name: "Pull request · Contributor agreement", state: "success" }],
+        },
+      },
+      words:
+        "PR #1825 conflicts with its base at 8dfa51b, so it cannot merge, and its checks do not read passed (Pull request · Contributor agreement (success)). On GitHub a pull request gets no pull_request workflow while it conflicts, so the missing checks will not start. The app stopped watching it. Bring the branch up to date with its base, resolve the conflict and push; the app watches the new version's checks. Offer no merge card before a pushed version reads as mergeable, with its checks passed.",
+    },
+    {
       name: "timed out bare",
       wake: { facts: { kind: "checks-settled", outcome: "timed-out" } },
       words:
@@ -408,7 +438,40 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         facts: { kind: "run-watch", outcome: "timed-out", runId: 19_022_431_877, name: "journeys" },
       },
       words:
-        "journeys (run 19022431877) is still going after 3 hours. The app stopped watching it; take a short read with read_workflow and report a blocker if it never ends.",
+        "journeys (run 19022431877) is still going after 3h. The app stopped watching it; take a short read with read_workflow and report a blocker if it never ends.",
+    },
+    // The approved plan for reading a run waiting in its CI's queue: the timed-out wake names the
+    // wait apart from the run.
+    {
+      name: "timed out after waiting in its CI's queue",
+      wake: {
+        facts: {
+          kind: "run-watch",
+          outcome: "timed-out",
+          runId: 19_022_431_877,
+          name: "journeys",
+          watchedMs: 13_200_000,
+          queuedMs: 6_000_000,
+        },
+      },
+      words:
+        "journeys (run 19022431877) is still going after 3h 40m (waited 1h 40m in its CI's queue, ran 2h). The app stopped watching it; take a short read with read_workflow and report a blocker if it never ends.",
+    },
+    {
+      name: "timed out before it started",
+      wake: {
+        facts: {
+          kind: "run-watch",
+          outcome: "timed-out",
+          runId: 19_022_431_877,
+          name: "journeys",
+          watchedMs: 7_200_000,
+          queuedMs: 7_200_000,
+          notStarted: true,
+        },
+      },
+      words:
+        "journeys (run 19022431877) has not started after 2h: waited 2h in its CI's queue. The app stopped watching it; read the project's other runs and its runners with read_workflow, and report a blocker if no machine takes it.",
     },
     {
       name: "gone",

@@ -5,6 +5,8 @@ import {
   homeMoveGapSchema,
   homeMoveManifestSchema,
   LOCK_HALF_KEY_CHARS,
+  MOVED_PROJECT_REMOTES,
+  movedProjectSchema,
   recordPathSchema,
   signInsMissingSchema,
 } from "./homeMove";
@@ -214,9 +216,21 @@ export const standbyHomeSchema = z.object({
       z.object({
         id: z.string().min(1).max(200),
         path: z.string().min(1).max(4096),
+        /**
+         * Each remote as a move carries it, push addresses included, so a
+         * project set to push to a fork still does once taken over; never
+         * `head`, since the clone from where it lives names its own.
+         */
         remotes: z
-          .array(z.object({ name: z.string().min(1).max(200), url: z.string().min(1).max(4096) }))
-          .max(32),
+          .array(
+            movedProjectSchema.shape.remotes.element.pick({
+              name: true,
+              url: true,
+              pushUrls: true,
+              managedPush: true,
+            }),
+          )
+          .max(MOVED_PROJECT_REMOTES),
       }),
     )
     .max(512),

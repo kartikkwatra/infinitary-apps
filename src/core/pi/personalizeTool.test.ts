@@ -4,9 +4,9 @@ import type { PersonalExtensionView, PersonalSnapshot } from "@shared/personal/m
 import { DEFAULT_LAYOUT, type Layout } from "@shared/preferences";
 import { type AppPanelGates, runbookGatesOf } from "@shared/surfaces";
 import { afterEach, describe, expect, it } from "vitest";
+import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ShellPreferencesService } from "../preferences/shellPreferences";
-import { openInMemoryDatabase } from "../storage/db";
 import { SettingsStore } from "../storage/settingsStore";
 import {
   createPersonalizeTool,

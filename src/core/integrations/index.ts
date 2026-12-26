@@ -35,15 +35,21 @@ export {
   conversationFiles,
   type DueFile,
   type DueKind,
+  dueAmong,
   dueIn,
   dueRule,
-  keptWrites,
+  removeSavedFiles,
   rewrite as rewriteOutsideData,
-  rewriteDue as rewriteDueOutsideData,
   textFilesUnder,
+  writeDue as writeDueOutsideData,
 } from "./outsideDataFiles";
-export { FIRSTMATE_READER, OutsideReads } from "./outsideReads";
+export { FIRSTMATE_READER, OutsideReads, READ_HOUR_MS } from "./outsideReads";
 export { type PanelAskLine, PanelAsks } from "./panelAsks";
+export {
+  DISCORD_BROKER,
+  type DiscordBinding,
+  discordIntegration,
+} from "./providers/discord/discordIntegration";
 export { forgeHostIntegration, forgeIntegrationId } from "./providers/forgeHosts";
 export {
   type GithubIntegrationGateway,
@@ -70,6 +76,7 @@ export {
 } from "./providers/inbox";
 export { type McpIntegrationOptions, mcpIntegration } from "./providers/mcp/mcpIntegration";
 export {
+  STAND_IN_COUNT,
   STAND_IN_EVENT,
   type StandInIntegrationOptions,
   standInIntegration,
@@ -79,6 +86,7 @@ export {
   type PlacedOutsideVisit,
   SavedOutsideData,
   type SavedOutsideDataOptions,
+  type SetAsideOutside,
 } from "./savedOutsideData";
 export { type IntegrationKeys, REDACTED } from "./secrets";
 export {

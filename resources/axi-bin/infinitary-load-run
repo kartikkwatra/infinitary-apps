@@ -1,7 +1,15 @@
 #!/bin/bash
-# The native half of infinitary-load-axi. No program or environment crosses
-# the task channel: the admitted group execs the caller's original argv here.
+# The native half of infinitary-load-axi. No environment value crosses the task
+# channel, and a program's words only for a run declared able to leave, which
+# the app may send to GitHub; the admitted group execs the caller's argv here.
 # Bash's job-control group works without a terminal on macOS and Linux.
+
+# Requests in a row whose connection was lost, and how many end the asking, a
+# waiting run's claims and a started run's receipt alike: about five minutes at
+# the app's two-second cadence. Counted in requests rather than by the clock, so
+# a computer's sleep never passes for the app staying away.
+lost=0
+lostLimit=150
 
 # The receipt worker never creates the payload. Its supervisor cancels it when
 # that payload finishes, including a pending request or cadence wait.
@@ -52,7 +60,16 @@ if [ "${1:-}" = _receipt ]; then
     while IFS=' ' read -r key value; do
       case $key in code:) failure=$value ;; retrySeconds:) delay=$value ;; esac
     done < "$answerFile"
-    [ "$failure" = RECEIPT_UNAVAILABLE ] || exit 0
+    case $failure in
+      RECEIPT_UNAVAILABLE) lost=0 ;;
+      RECEIPT_UNREACHED)
+        lost=$((lost + 1))
+        [ "$lost" -lt "$lostLimit" ] || exit 0
+        # A lost connection fails at once and brings no cadence; two seconds is the app's own.
+        delay=2
+        ;;
+      *) exit 0 ;;
+    esac
     if [ -n "$delay" ]; then
       case $delay in *[!0-9]*|0) exit 0 ;; esac
       request=starting
@@ -140,8 +157,9 @@ invalid() {
   exit 2
 }
 usage() {
-  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\n'
+  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]\n'
   printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
+  printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to GitHub.\n'
 }
 
 group=
@@ -169,7 +187,9 @@ fi
 # WINCH is ignored by default, so an answer that arrives after the program
 # started changes nothing. An outer wrapper that ends, or that gives no answer
 # for about ten seconds, lets the program start without one.
-started_signal() {
+# USR1 says the program starts here, USR2 that GitHub took the run, and ALRM
+# that the status which follows is the program's own, from GitHub.
+tell_outer() {
   [ -n "$outerWrapper" ] || return 0
   parent=
   if [ -r "/proc/$$/ppid" ]; then
@@ -183,7 +203,7 @@ started_signal() {
   answered=
   trap 'answered=1' WINCH
   # An outer wrapper already gone leaves nothing to wait for.
-  kill -USR1 "$outerWrapper" 2>/dev/null || answered=1
+  kill "-$1" "$outerWrapper" 2>/dev/null || answered=1
   # Short pauses in the foreground, never a trap ending the wait builtin:
   # bash 3.2 can crash when a trap lands just as that wait begins.
   pause=0.01
@@ -201,12 +221,20 @@ shift
 cpu=
 memory=
 separator=
+canLeave=
+bring=
+here=
 while [ "$#" -gt 0 ]; do
   case $1 in
     --help|-h) usage; exit 0 ;;
     --processors)
       [ "$#" -ge 2 ] && [ -z "$cpu" ] || invalid 'Name processors once, with a value.'
       cpu=$2; shift 2 ;;
+    --can-leave) canLeave=1; shift ;;
+    --here) here=1; shift ;;
+    --bring)
+      [ "$#" -ge 2 ] && [ -n "$2" ] || invalid 'Name a file or folder to bring back, or none.'
+      bring=${bring:+$bring:}$2; shift 2 ;;
     --memory-mib)
       [ "$#" -ge 2 ] && [ -z "$memory" ] || invalid 'Name memory once, in MiB.'
       memory=$2; shift 2 ;;
@@ -215,6 +243,16 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 [ -n "$cpu" ] && [ -n "$memory" ] && [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name processors, memory and the program after --.'
+if [ -n "$canLeave" ] && [ -z "$bring" ]; then invalid '--can-leave needs --bring <path|none>.'; fi
+if [ -z "$canLeave" ] && [ -n "$bring" ]; then invalid '--bring goes with --can-leave.'; fi
+if [ -n "$here" ] && [ -n "$canLeave" ]; then invalid '--here keeps the run on this computer; leave out --can-leave.'; fi
+# What the run declares it brings back, or nothing where it may not leave. A
+# script that joins the line itself passes the variable on to the line it joins.
+leave=
+if [ -z "$here" ]; then leave=${bring:-${INFINITARY_LOAD_LEAVE:-}}; fi
+declared=()
+[ -z "$canLeave" ] || declared=(--can-leave --bring "$bring")
+[ -z "$here" ] || declared=(--here)
 
 # A program whose leading words match a command the working copy's project
 # lists as taking its own place (.infinitary/settings.json, ownPlaceCommands)
@@ -234,15 +272,21 @@ if [ -z "$group" ]; then
       [ "${!at}" = "$word" ] || continue 2
     done
     printf 'state: started at once with no hold, since its project lists "%s" as taking its own place in this computer'"'"'s line\n' "$line" >&2
+    [ -z "$canLeave" ] || export INFINITARY_LOAD_LEAVE="$bring"
+    [ -z "$here" ] || unset INFINITARY_LOAD_LEAVE
     exec -- "$@"
   done <<< "$listed"
 fi
 
-# The one line saying an outside signal ended the run, and whether its
-# program had started or the run still waited in line.
+# The one line saying an outside signal ended the run, and whether its program
+# had started, the run had gone to GitHub or it still waited in line.
 say_ended() {
   if [ -n "$started" ]; then
     printf 'ended: signal %s from outside the program ended this run after its program started\n' "$1" >&2
+  elif [ -n "$returned" ]; then
+    return
+  elif [ -n "$sent" ]; then
+    printf 'ended: signal %s from outside the program ended this run after it was sent to GitHub\n' "$1" >&2
   else
     printf 'ended: signal %s from outside the program ended this run while it waited in line; its program never started\n' "$1" >&2
   fi
@@ -253,9 +297,13 @@ say_ended() {
 if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
   started=
   trapped=
-  # The group's program waits for this answer (started_signal). The trap names
+  sent=
+  returned=
+  # The group's program waits for this answer (tell_outer). The trap names
   # the group by $!, since it can run before the line that saves it as child.
   trap 'started=1; trapped=1; kill -WINCH "$!" 2>/dev/null' USR1
+  trap 'sent=1; trapped=1; kill -WINCH "$!" 2>/dev/null' USR2
+  trap 'returned=1; trapped=1; kill -WINCH "$!" 2>/dev/null' ALRM
   # Job control moves the child into its own group from both sides of the
   # fork. On macOS the child's own move can lose that race and bash prints
   # "child setpgid (N to N): Operation not permitted", though the parent's
@@ -269,24 +317,34 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
     eval "exec $spare>&2 2>/dev/null"
   fi
   set -m
-  "$BASH" "$0" _group "$$" "$spare" run --processors "$cpu" --memory-mib "$memory" -- "$@" <&0 &
+  "$BASH" "$0" _group "$$" "$spare" run --processors "$cpu" --memory-mib "$memory" "${declared[@]}" -- "$@" <&0 &
   child=$!
   set +m
   [ -z "$spare" ] || eval "exec 2>&$spare $spare>&-"
-  trap 'trapped=1; kill -INT -- -"$child" 2>/dev/null' INT
-  trap 'trapped=1; kill -TERM -- -"$child" 2>/dev/null' TERM
-  trap 'trapped=1; kill -HUP -- -"$child" 2>/dev/null' HUP
+  trap 'trapped=1; stopped=2; kill -INT -- -"$child" 2>/dev/null' INT
+  trap 'trapped=1; stopped=15; kill -TERM -- -"$child" 2>/dev/null' TERM
+  trap 'trapped=1; stopped=1; kill -HUP -- -"$child" 2>/dev/null' HUP
   while :; do
     trapped=
+    stopped=
     wait "$child"
     code=$?
     kill -0 "$child" 2>/dev/null && continue
     # A trap ends the wait with its own 128+signal, and the run may have ended
     # before the line above looked; waiting again reads the run's own status,
     # which bash keeps for an ended child it has not yet reported.
+    # On Linux that wait can collect the ended run and then jump out to a trap
+    # whose signal came at the same moment, as pkill on the command text sends,
+    # before bash saves the status: bash still lists the ended run as running,
+    # and a second wait answers 255. No later call can read that status, so the
+    # run ends with the signal's own, though its program may have caught it.
     if [ -n "$trapped" ]; then
-      wait "$child"
-      code=$?
+      if [ -n "$stopped" ] && [ -n "$(jobs -pr)" ]; then
+        code=$((128 + stopped))
+      else
+        wait "$child"
+        code=$?
+      fi
     fi
     # A signal that ends a run, from this task's cancel or any other program,
     # is said once, so a crewmate never reads it as its program failing.
@@ -303,7 +361,7 @@ if [ -z "$group" ] && [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
       windows=
       if [ -r "/proc/$$/winpid" ]; then read -r asker < "/proc/$$/winpid"; windows=1; fi
       peak=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-        /bin/sh "${0%/*}/infinitary-load-axi" peak --caller "$asker" 2>/dev/null) || peak=
+        /bin/sh "${0%/*}/infinitary-load-axi" peak --caller "$asker" --code "$code" 2>/dev/null) || peak=
       case $peak in
         cancelled:*)
           peak=${peak#*$'\n'}
@@ -339,9 +397,37 @@ if [ -r "/proc/$$/winpid" ]; then
     caller=(--caller "$outer")
   fi
 fi
+# The app tells commands apart by this digest; their words go to it only for a
+# run declared able to leave, when it asks for them.
+declaration=()
+if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
+  if command -v sha256sum >/dev/null 2>&1; then digest=$(printf '%s\0' "$@" | sha256sum)
+  else digest=$(printf '%s\0' "$@" | shasum -a 256 2>/dev/null); fi
+  digest=${digest%% *}
+  if [ -n "$digest" ]; then
+    declaration=(--command "$digest")
+    [ -z "$leave" ] || declaration+=(--leave "$leave")
+  fi
+fi
+
+# What a run GitHub took prints: its logs, then where its files are.
+ran_on_github() {
+  case $1 in ''|*[!0-9]*) invalid 'The app answered without the GitHub run’s exit code.' ;; esac
+  folder=${2#\"}
+  folder=${folder%\"}
+  for log in "$folder"/*.log; do
+    [ ! -f "$log" ] || cat "$log"
+  done
+  printf 'state: ran on GitHub and exited %s; its result files are in %s\n' "$1" "$folder" >&2
+  tell_outer ALRM
+  exit "$1"
+}
+
 last=
+toldAway=
 retryDelay=
-# Set once the crewmate was told the run waits, so its start is told too.
+# Set once the app answered that the run waits, or a claim timed out: the
+# crewmate was told, so its start is told too, and a lost connection may ask again.
 queued=
 # The five-minute step of the wait last shown, so a long quiet wait still says how long it has waited.
 toldStep=
@@ -353,31 +439,64 @@ while :; do
   # /bin/sh starts the launcher rather than its path: macOS 26 keeps a 1 KB
   # kernel buffer each time a script starts another script by path.
   answer=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
-    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" 2>&1)
+    /bin/sh "$launcher" claim --pid "$self" --processors "$cpu" --memory-mib "$memory" "${parent[@]}" "${caller[@]}" "${declaration[@]}" 2>&1)
   code=$?
   state=
   hold=
   delay=
   failure=
   waited=
+  results=
+  away=
+  wanted=
   # The room the first in line waits for, a disk-held run's free disk and the
   # minutes waited change with readings and time; only the rest of the answer decides whether the
   # crewmate is shown it again.
   shown=
   while IFS=' ' read -r key value; do
-    case $key in free: | processors: | memoryMiB: | waitedMinutes: | diskFreeGiB:) ;; *) shown+="$key $value"$'\n' ;; esac
+    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | diskFreeGiB: | program:) ;; *) shown+="$key $value"$'\n' ;; esac
     case $key in
+      program:) wanted=$value ;;
       waitedMinutes:) waited=$value ;;
+      githubMinutes:) away=$value ;;
+      code:) failure=$value ;;
+      folder:) results=$value ;;
       state:) state=$value ;;
       hold:) hold=$value ;;
       retrySeconds:) delay=$value ;;
-      code:) failure=$value ;;
     esac
   done <<< "$answer"
+  if [ "$wanted" = wanted ]; then
+    INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+      /bin/sh "$launcher" program --hold "$hold" -- "$@" >/dev/null 2>&1
+    answer=${answer//program: wanted$'\n'/}
+  fi
   if [ "$code" -ne 0 ]; then
     # Only the claim's typed interruption is recoverable. Keep this group and
     # its declaration; a late host reply cannot launch the payload from here.
+    # A lost connection is recoverable once an earlier claim was answered or
+    # timed out, since the app may finish a timed-out claim: this run can hold a
+    # place, which the line keeps while this group lives. An app that quit took
+    # the task's key with it, so only one that stays away without quitting
+    # reaches the limit.
+    if [ "$failure" = CLAIM_UNREACHED ] && [ -n "$queued" ]; then
+      lost=$((lost + 1))
+      if [ "$lost" -ge "$lostLimit" ]; then
+        printf '%s\n' "$answer" >&2
+        printf 'ended: Infinitary could not be reached %s times in a row, so this run stopped waiting in line; its program never started\n' "$lost" >&2
+        exit "$code"
+      fi
+      # Said once for each loss: curl's words name a changing number of milliseconds.
+      if [ "$lost" -eq 1 ]; then
+        printf '%s\nstate: waiting; this run lost its connection to Infinitary and asks again every %s seconds\n' "$answer" "${retryDelay:-2}" >&2
+        last=
+      fi
+      # A transport timeout brings no cadence; two seconds is the app's own.
+      sleep "${retryDelay:-2}"
+      continue
+    fi
     if [ "$failure" != CLAIM_UNAVAILABLE ]; then printf '%s\n' "$answer" >&2; exit "$code"; fi
+    lost=0
     if [ "$shown" != "$last" ]; then printf '%s\n' "$answer" >&2; last=$shown; queued=1; fi
     if [ -n "$delay" ]; then retryDelay=$delay; fi
     # A first transport timeout has already waited out curl's bound and may
@@ -388,6 +507,7 @@ while :; do
     fi
     continue
   fi
+  lost=0
   case $state in
     running)
       [ -n "$hold" ] || invalid 'The app answered without the run’s hold.'
@@ -402,7 +522,7 @@ while :; do
           *) printf 'state: running after %s minutes in line; the program starts now\n' "$waited" >&2 ;;
         esac
       fi
-      started_signal
+      tell_outer USR1
       export INFINITARY_LOAD_HOLD=$hold
       # Windows has no native supervisor or launch receipt: the program runs
       # in this job as this leader's child. Git Bash's exec of one of its own
@@ -430,6 +550,24 @@ while :; do
       retryDelay=$delay
       sleep "$delay"
       ;;
+    github)
+      [ -n "$toldAway" ] || { tell_outer USR2; toldAway=1; }
+      step=
+      case $away in ''|*[!0-9]*) ;; *) step=$((away / 5)) ;; esac
+      if [ "$shown" != "$last" ]; then
+        printf '%s\n' "$answer" >&2
+        last=$shown
+        queued=1
+        toldStep=$step
+      elif [ -n "$step" ] && [ "$step" != "$toldStep" ]; then
+        printf 'githubMinutes: %s\n' "$away" >&2
+        toldStep=$step
+      fi
+      case $delay in ''|*[!0-9]*|0) invalid 'The app answered without its reading cadence.' ;; esac
+      retryDelay=$delay
+      sleep "$delay"
+      ;;
+    github-done) ran_on_github "$failure" "$results" ;;
     *) invalid 'The app did not answer admission; nothing started.' ;;
   esac
 done

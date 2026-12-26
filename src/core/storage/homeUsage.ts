@@ -73,8 +73,11 @@ export type HomeUsage = {
   taskCostOf(record: TaskRecord): TaskCostView;
   /** The app's own limit as Settings → Intelligence shows it, with its recent tasks. */
   appCostLimitView(): Promise<AppCostLimitView>;
-  /** Record one response's usage now. */
-  recordUsage(input: Omit<UsageInput, "at">): void;
+  /**
+   * Record one response's usage now; `sessionId` names the session that made
+   * the request, for the usage report alone.
+   */
+  recordUsage(input: Omit<UsageInput, "at"> & { sessionId?: string }): void;
   /** Infinitary's own usage report; stopped once, with the app. */
   usageReporter: UsageReporter;
 };
@@ -140,9 +143,15 @@ export function homeUsage(db: AppDatabase, facts: HomeUsageFacts): HomeUsage {
         },
       };
     },
-    recordUsage: (input) => {
+    recordUsage: ({ sessionId, ...input }) => {
       const rows = usageStore.record({ ...input, at: Date.now() });
-      reporting(() => usageReporter.recorded(rows));
+      const { providerName } = input.usage;
+      reporting(() =>
+        usageReporter.recorded(rows, {
+          ...(sessionId ? { sessionId } : {}),
+          ...(providerName ? { providerName } : {}),
+        }),
+      );
     },
   };
 }

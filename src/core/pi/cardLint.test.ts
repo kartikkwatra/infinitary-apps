@@ -21,6 +21,7 @@ import {
   UNMARKED_SKIP_WORDS,
   unknownRelatedRefusal,
   unmarkedSkippableQuestions,
+  unpairedCompareRefusal,
   untaggedNewMarkRefusal,
   WRITE_IN_GAP_WORDS,
   writeInGaps,
@@ -242,6 +243,28 @@ describe("lintCardShape (both boundaries)", () => {
     expect(
       lintCardShape(note({ body: '<p>Shipped.</p><textarea name="anything_else"></textarea>' })),
     ).toBeUndefined();
+  });
+
+  // INF-16998's approved plan: a crewmate may mark a Before and After pair for the slider, and the
+  // check refuses a marked figure the app cannot draw as one pair.
+  it("passes a marked Before and After pair and refuses a marked figure that is not one", () => {
+    const pair =
+      '<p>The reply line.</p><figure data-inf-compare><img src="shots/before.png" alt="Before"><img src="shots/after.png" alt="After"><figcaption>The reply line</figcaption></figure>';
+    expect(lintCardShape(note({ body: pair }))).toBeUndefined();
+    for (const [body, pictures] of [
+      ['<figure data-inf-compare><img src="shots/after.png" alt="After"></figure>', 1],
+      [
+        '<figure data-inf-compare><img src="a.png" alt="A"><img src="b.png" alt="B"><img src="c.png" alt="C"></figure>',
+        3,
+      ],
+      [
+        '<figure data-inf-compare><img src="a.png" alt="A"><figure data-inf-demo="clip.mp4"><img src="b.png" alt="B"></figure></figure>',
+        2,
+      ],
+    ] as const) {
+      expect(lintCardShape(note({ body })), body).toBe(unpairedCompareRefusal(pictures));
+    }
+    expect(unpairedCompareRefusal(3)).toMatch(/holds 3 pictures.*exactly two <img>/);
   });
 
   it("refuses an agent's own password field and points to the ask to keep a secret (INF-4239)", () => {
@@ -1067,6 +1090,14 @@ describe("lintCrewmateCard", () => {
         );
       });
 
+      // INF-16998's approved plan: a hand-written merge card compares a view's
+      // Before and After as the host's story does, in one marked pair under After.
+      it("takes a marked Before and After pair under After as that view's Before picture", () => {
+        const pair = `<figure data-inf-compare>${PICTURE}${PICTURE}</figure>`;
+        expect(lintCrewmateCard(completion(body("", pair)))).toBeUndefined();
+        expect(lintCrewmateCard(completion(body(pair, "")))).toBe(COMPLETION_PICTURES_REFUSAL);
+      });
+
       it("refuses a card with no After picture, even with a Before picture", () => {
         expect(lintCrewmateCard(completion(body("", "")))).toBe(COMPLETION_PICTURES_REFUSAL);
         expect(lintCrewmateCard(completion(body(PICTURE, "")))).toBe(COMPLETION_PICTURES_REFUSAL);
@@ -1089,8 +1120,9 @@ describe("lintCrewmateCard", () => {
         );
       });
 
-      it("names all three ways in the one refusal", () => {
+      it("names every way in the one refusal", () => {
         expect(COMPLETION_PICTURES_REFUSAL).toContain("Before");
+        expect(COMPLETION_PICTURES_REFUSAL).toContain("<figure data-inf-compare>");
         expect(COMPLETION_PICTURES_REFUSAL).toContain("data-inf-new");
         expect(COMPLETION_PICTURES_REFUSAL).toContain("data-inf-no-picture");
       });
@@ -1399,6 +1431,25 @@ describe("lintFirstmateCard", () => {
       steerNotAnswerRefusal("t58", crew),
     );
     expect(steerNotAnswerRefusal("t58", crew)).not.toContain("answering");
+  });
+
+  // INF-16917, from the first mate's Dec 22 session: told "write on that card"
+  // first and "send it again with answering true" last, it wrote its answer
+  // on the crewmate's card with answering true, a comment that answered nothing.
+  it("WI-12: in a turn that read a message typed in the main input, the refusal leads with sending the card again with answering true", () => {
+    const crew = { id: "card-t58-3", title: "PR 58 is ready" };
+    const typedTurn = context({
+      openCrewmateCard: (taskId) => (taskId === "t58" ? crew : undefined),
+      readTypedMessage: () => true,
+    });
+    const refusal = lintFirstmateCard(
+      note({ relatedTaskIds: ["t58"], title: "PR 58 waits", body: "<p>It waits.</p>" }),
+      typedTurn,
+    );
+    expect(refusal).toMatch(
+      /^task t58 already has its crewmate's card "PR 58 is ready" \(card-t58-3\) on screen\. When this card answers the message the captain typed to you, send it again with answering true: a line on that card does not answer that message\. Otherwise write on that card instead of a second one beside it: /,
+    );
+    expect(refusal).toContain("emit_card with id card-t58-3");
   });
 
   it("v3.6: refuses a merge card while the task's own crewmate still owes its merge card (INF-2744)", () => {

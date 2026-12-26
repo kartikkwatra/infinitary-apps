@@ -1,9 +1,10 @@
-import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { fakeHost } from "../../tests/helpers/bootedCore";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { startCore } from "./index";
+import { appendOverflow, capWithOverflow, overflowFilePath, withPastedFiles } from "./overflow";
 import { appPathsFor } from "./paths";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import { seedTask } from "./tasks/seedTask";
@@ -37,6 +38,14 @@ it("purges every other task, every row and the first mate's transcripts past a f
     mkdirSync(paths.firstmateSessionsDir, { recursive: true });
     const firstmate = join(paths.firstmateSessionsDir, "seat.jsonl");
     writeFileSync(firstmate, `${JSON.stringify({ type: "session", id: "seat" })}\n`);
+    // INF-17536: the full copies of long texts go too, whatever wrote them.
+    const report = "Row 12 of the hull has 48 rivets.\n".repeat(400);
+    withPastedFiles("Count these", [{ text: report }]);
+    capWithOverflow(report, "task-report");
+    capWithOverflow(report, "crew-status-report", { byContent: true });
+    capWithOverflow(report, "job-exit-tail", { keep: "tail" });
+    appendOverflow(overflowFilePath("job-output", "30d411a0"), report);
+    expect(readdirSync(paths.overflowDir)).toHaveLength(5);
 
     await expect(core.dispatch("inf:retention:purge", [])).rejects.toMatchObject({
       code: "EACCES",
@@ -44,6 +53,7 @@ it("purges every other task, every row and the first mate's transcripts past a f
     expect(core.services.tasks.list()).toEqual([]);
     expect(existsSync(join(paths.crewmatesDir, "t-rivets"))).toBe(false);
     expect(existsSync(firstmate)).toBe(false);
+    expect(readdirSync(paths.overflowDir)).toEqual([]);
     expect(existsSync(join(evidence, "footer.png"))).toBe(true);
   } finally {
     if (existsSync(evidence)) chmodSync(evidence, 0o700);

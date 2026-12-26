@@ -118,7 +118,7 @@ fun PhoneButton(
             face.heightIn(min = 37.dp).alpha(if (enabled || chosen || armed) 1f else 0.45f).padding(horizontal = PhoneTheme.space4, vertical = PhoneTheme.space2),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label, style = PhoneFonts.callout, color = when {
+            Text(label, style = PhoneFonts.callout.ownDirection(), color = when {
                 muted -> palette.muted
                 primary -> palette.onAccent
                 danger -> palette.danger
@@ -198,7 +198,7 @@ fun PhoneField(
             state, enabled = enabled, keyboardOptions = keyboard,
             onKeyboardAction = onDone?.let { done -> KeyboardActionHandler { done() } },
             lineLimits = if (singleLine) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(minHeightInLines = minLines),
-            textStyle = PhoneFonts.callout.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
+            textStyle = PhoneFonts.callout.copy(color = palette.text).ownDirectionFromLeading(), cursorBrush = SolidColor(palette.accent),
             modifier = Modifier.contentReceiver { if (pastes) takePictures(it, onPastePictures) else it }.then(fieldModifier),
             decorator = { inner -> decoration(inner) },
         )
@@ -209,7 +209,7 @@ fun PhoneField(
         keyboardOptions = if (secret) keyboard.copy(keyboardType = KeyboardType.Password, autoCorrectEnabled = false) else keyboard,
         keyboardActions = if (onDone != null) KeyboardActions(onAny = { onDone() }) else actions,
         visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        textStyle = PhoneFonts.callout.copy(color = palette.text), cursorBrush = SolidColor(palette.accent),
+        textStyle = PhoneFonts.callout.copy(color = palette.text).let { if (secret) it else it.ownDirectionFromLeading() }, cursorBrush = SolidColor(palette.accent),
         modifier = fieldModifier,
         decorationBox = { inner -> decoration(inner) },
     )

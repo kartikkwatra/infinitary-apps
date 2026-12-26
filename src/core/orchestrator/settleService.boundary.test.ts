@@ -17,6 +17,7 @@ import {
 } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { seedTask } from "../tasks/seedTask";
+import { withdrawnOutcome } from "./mergeOutcome";
 import { heldLine } from "./settleCardFacts";
 
 type World = ReturnType<typeof settleWorld>;
@@ -27,10 +28,11 @@ async function firstmateMergeAfter(world: World, change: () => void) {
   let sentWhileOut = false;
   world.merge = async (_guard, boundary) => {
     change();
-    looked = boundary?.beforeDispatch(HEAD);
+    const refusal = boundary?.beforeDispatch(HEAD);
+    looked = typeof refusal === "string" ? refusal : refusal?.text;
     sentWhileOut = world.locks.mergeWasSent(TASK);
-    return looked
-      ? { ok: false, text: `Cannot merge: ${looked}` }
+    return refusal
+      ? withdrawnOutcome(refusal)
       : { ok: true, text: `Merged #${PR} on GitHub.`, receipt: { head: HEAD } };
   };
   const answer = await world.settle.settleTaskDetailed(TASK, "merge-pr");
@@ -43,7 +45,7 @@ function lastLook(world: World, change: () => void) {
   world.merge = async (guard, boundary) => {
     change();
     const refusal = guard?.beforeDispatch(HEAD) ?? boundary?.beforeDispatch(HEAD);
-    if (refusal) return { ok: false, stop: "withdrawn", text: `Cannot merge: ${refusal}` };
+    if (refusal) return withdrawnOutcome(refusal);
     sent.push(HEAD);
     return { ok: true, text: `Merged #${PR} on GitHub.`, receipt: { head: HEAD } };
   };

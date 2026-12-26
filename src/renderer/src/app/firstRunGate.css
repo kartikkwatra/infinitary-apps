@@ -69,15 +69,23 @@
 }
 
 /* Where the first mate lives (INF-6207): three equal cards in one row,
-   each a button whose line says what happens before it is pressed. */
+   each a button whose line says what happens before it is pressed. Each card
+   keeps a third of the row, so the fewer an organization's policy leaves
+   stay that size, centred. */
 .fm-gate-choices {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  justify-content: center;
   gap: var(--space-3);
   width: min(720px, 100%);
 }
 
 .fm-gate-choice {
+  flex: 0 0 calc((100% - 2 * var(--space-3)) / 3);
+  min-width: 0;
+  /* A run with no space breaks at the card's edge. A scrollbar that takes
+     room, as on Linux and on a Mac set to always show them, narrows every
+     card, so whether a run fits must not depend on that setting. */
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -119,7 +127,11 @@
 /* A narrow stage stacks the cards; they stay equal. */
 @media (max-width: 640px) {
   .fm-gate-choices {
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+  }
+
+  .fm-gate-choice {
+    flex-basis: auto;
   }
 }
 

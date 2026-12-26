@@ -37,6 +37,8 @@ enum class PhoneDotTone {
 data class PhoneIntelligencePage(
     val summary: String,
     val asOf: String? = null,
+    /** With more than one computer, the pick's name: the page shows one computer's group at a time. */
+    val computers: String? = null,
     val groups: List<Group>,
     val marks: List<Mark>,
     val foot: String,
@@ -94,6 +96,8 @@ data class PhoneIntelligencePage(
         val line: String? = null,
         val note: String? = null,
         val empty: String? = null,
+        /** While its computer's pick carries the warn mark: the pick's spoken name, its label and why. */
+        val marked: String? = null,
         val rows: List<Row>,
     )
 

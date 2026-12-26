@@ -127,6 +127,22 @@ describe("the watched bounds on the host's one clock", () => {
     expect(fake.aborts).toEqual([turnTimeoutErrorMessage(TURN_MS)]);
   });
 
+  // Fix C of the stuck turn's investigation: the cut names the command the turn waited on.
+  it("names the app command a turn waits on when the backstop cuts it, read at the cut", async () => {
+    let waiting = "infinitary-task-axi list";
+    const { session, fake, ticks } = await watched({
+      turnTimeoutMs: TURN_MS,
+      waitingOn: () => waiting,
+    });
+    void session.prompt("hello");
+    ticks(19);
+    waiting = "infinitary-app-axi change project-batch-control";
+    ticks(1);
+    expect(fake.aborts).toEqual([
+      "Turn timed out after 20 minutes waiting on the app command infinitary-app-axi change project-batch-control",
+    ]);
+  });
+
   it("watches nothing between prompts, and each prompt starts both clocks afresh", async () => {
     const { session, fake, ticks } = await watched();
     const first = session.prompt("hello");

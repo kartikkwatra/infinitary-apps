@@ -10,6 +10,9 @@ import { JoinedHome } from "@core/devices/joinedHome";
 import { lockFolder } from "@core/helper/lock";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
 import { CardNotifier } from "@core/notifications";
+import { restClock } from "@core/restClock";
+import { createClientTailscaleDialer } from "@core/tailscale/clientDialer";
+import { PRIVATE_NETWORK_LOOK_MS } from "@core/tailscale/privateNetwork";
 import { upgradeCommandFor } from "@core/update/updateChannels";
 import type { Card } from "@shared/cards";
 import { HERE } from "@shared/deviceNames";
@@ -19,7 +22,7 @@ import { PROTOCOL_MAJORS_BEHIND, PROTOCOL_VERSION } from "@shared/ipc";
 import { DEFAULT_SAVED_KEYMAP, presetKeymap } from "@shared/keymap";
 import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { DEFAULT_SHELL_PREFERENCES, type ShellPreferences } from "@shared/preferences";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { claimedPort } from "../../tests/helpers/claimedPort";
 import {
   answerInOwnWords,
@@ -30,6 +33,7 @@ import {
 } from "../../tests/helpers/firstMatesOwnWords";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { OFFERED, otherMac, shown, stopEachTest, stops } from "../../tests/helpers/shellStandIns";
+import { writeTailscaleStandIn } from "../../tests/helpers/tailscaleStandIn";
 import { viewShell as shell } from "../../tests/helpers/viewShell";
 import { namedHere } from "./view/namedHere";
 
@@ -111,7 +115,8 @@ describe("the app as a view of another Mac", () => {
     expect(air.own.unreach).toHaveBeenCalledTimes(1);
     expect(air.own.unfollow).toHaveBeenCalledTimes(1);
     expect(air.shell.core()).toBeNull();
-    expect(air.shell.dictationEnabled()).toBe(false);
+    // A computer that joins keeps its own dictation (docs/view.md).
+    expect(air.shell.dictationEnabled()).toBe(true);
     await air.until(() => air.view().contact === "in-reach");
     expect(air.view()).toMatchObject({ role: "view", name: "MacBook Pro", address: "127.0.0.1" });
     expect(pro.pairing.list().map((device) => device.name)).toEqual(["MacBook Air"]);
@@ -120,9 +125,10 @@ describe("the app as a view of another Mac", () => {
     expect(await air.shell.dispatch("inf:app:healthcheck", [])).toMatchObject({
       platform: "other-os",
     });
-    await expect(air.shell.dispatch("inf:voice:status", [])).rejects.toThrow(
-      "answered only on the computer where your first mate lives",
-    );
+    await expect(air.shell.dispatch("inf:voice:status", [])).resolves.toEqual({
+      modelReady: false,
+      firstUse: true,
+    });
     expect(pro.asked).not.toContain("inf:voice:status");
     // Its computers and phones are asked there (INF-1352's plan, piece 2).
     await expect(air.shell.dispatch("inf:devices:list", [])).rejects.toThrow("malformed request");
@@ -235,6 +241,33 @@ describe("the app as a view of another Mac", () => {
       left: { name: "MacBook Pro", reason: "left" },
     });
     expect(air.joined.read()).toBeNull();
+  });
+
+  // Intent: a process that only controls other computers keeps the window's look at this
+  // computer's private network on a timer of its own, since no other look keeps the rest clock
+  // stepping there (docs/architecture.md, "The rest clock").
+  it("keeps the window's private-network look off the rest clock with no core of its own", async () => {
+    const joins = vi.spyOn(restClock, "every");
+    onTestFinished(() => joins.mockRestore());
+    const pro = await otherMac();
+    const dir = join(scratchDir("infinitary-shell-"), "joined");
+    new JoinedHome(dir).join(
+      await claimLink(await pro.link(), { kind: "view", name: "MacBook Air" }),
+      Date.UTC(2026, 9, 3, 14, 6),
+    );
+    // This computer's built-in Tailscale, off, over a stand-in of its helper.
+    const tailscaleDir = scratchDir("infinitary-shell-tailscale-");
+    const dialTailscale = createClientTailscaleDialer({
+      userDataDir: tailscaleDir,
+      binaryPath: writeTailscaleStandIn(tailscaleDir),
+      computerName: () => "MacBook Air",
+    });
+    const air = shell(dir, undefined, { dialTailscale, privateNetwork: () => false });
+    await air.shell.start();
+    expect(air.startCore).not.toHaveBeenCalled();
+    // Its welcome says this computer's Tailscale standing, so the window follows its private network.
+    await air.until(() => pro.asked.includes("inf:view:tailscale"));
+    expect(joins).not.toHaveBeenCalledWith(PRIVATE_NETWORK_LOOK_MS, expect.any(Function));
   });
 
   it("starts the app again to bring its own Firstmate back when this process already ran it", async () => {

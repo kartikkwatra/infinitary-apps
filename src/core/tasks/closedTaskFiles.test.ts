@@ -200,6 +200,52 @@ describe("the tasks live work builds on", () => {
 });
 
 describe("a closed task's leftover files", () => {
+  it("rechecks only lost hold paths on a close, including a new holder through a closed middle", async () => {
+    const { paths, tasks, workspace, files, pass, closed } = setup();
+    const base = closed("base");
+    const middle = closed("middle", ` ${base.key.toLowerCase()} `);
+    const other = closed("other");
+    const build = (id: string, basis: string) =>
+      tasks.create({
+        id,
+        title: id,
+        prompt: "Use the evidence",
+        repoId: null,
+        startPolicy: "on-request",
+        shape: { kind: "implement", basis },
+      });
+    build("first", middle.key);
+    build("independent", other.key);
+    const unwatch = files.watch();
+    const close = async (id: string) => {
+      tasks.close(id, { status: "dropped", reason: "cancelled", actor: "captain" });
+      await files.settled();
+    };
+    try {
+      pass(8 * DAY);
+      await files.sweep();
+      const holds = vi.spyOn(tasks, "retentionHolds");
+      build("second", middle.id);
+      await close("first");
+      expect(entries(paths, base.id)).toContain("evidence");
+      expect(entries(paths, middle.id)).toContain("evidence");
+      await close("second");
+      expect(entries(paths, base.id)).toEqual(KEPT);
+      expect(entries(paths, middle.id)).toEqual(KEPT);
+      expect(entries(paths, other.id)).toContain("evidence");
+      const checked = holds.mock.calls.map(([ids]) => [...ids].sort());
+      console.info(JSON.stringify({ checked, remaining: entries(paths, other.id) }));
+      expect(checked).toEqual([
+        ["base", "middle"],
+        ["base", "middle"],
+      ]);
+      holds.mockRestore();
+    } finally {
+      unwatch();
+      await workspace.deletionsSettled();
+    }
+  });
+
   // INF-2255 / INF-2213: every live basis separately resolved and composed
   // the same earlier task during the periodic retention pass.
   it("derives shared retention holds from one task snapshot without resolving every reference", async () => {
@@ -270,6 +316,7 @@ describe("a closed task's leftover files", () => {
       removedFiles: ["build.log", "evidence", "lab"],
       bytes: 5000,
       news: false,
+      said: { m: "recordNoteTaskLeftoversRemovedEvidenceAnd", a: { count: 2, size: "5 KB" } },
     });
     expect(note?.feed).toBe(false);
     await workspace.deletionsSettled();

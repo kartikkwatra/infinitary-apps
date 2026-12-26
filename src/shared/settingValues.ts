@@ -55,6 +55,7 @@ export const crewLabelsValue = (c: unknown) => ({ label: crewLabelsOf(look(c)) }
 export const crewGroupingValue = (c: unknown) => ({
   grouping: look(c).crewGrouping ?? ("computer" as const),
 });
+export const cardViewValue = (c: unknown) => ({ view: look(c).cardView ?? "stack" });
 export const sideBySideValue = (c: unknown) => ({ on: look(c).sideBySideViews ?? true });
 export const ambientMusicValue = (c: unknown) => ({
   on: look(c).ambientMusic ?? false,

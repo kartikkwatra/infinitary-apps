@@ -35,7 +35,10 @@ import SwiftUI
     private var colorTheme: PhoneDrawnTheme?
     /// The device's Text Size as a factor of the Mac's sizes (`PhoneTextSize`), which the page draws the body at.
     private var textScale = 1.0
-    private(set) var revealed = false
+    private var revealed = false
+    var cardReady: Bool {
+        PhoneCardDraw.ready(revealed: revealed, stopped: failure != nil, hasChoices: !card.actions.isEmpty)
+    }
     /// INF-3110: the card sits beside the shown one in the row, so its body is one closed element with no name, which
     /// no search reaches; WebKit ignores the hidden-children flag, so this is the only way to keep its page out.
     var aside = false { didSet { if aside != oldValue { applyReach() } } }
@@ -97,8 +100,9 @@ import SwiftUI
     }
 
     /// INF-5531 piece 2: the live reads and views the body's own script may subscribe to now, as the Mac grants them
-    /// (docs/ui-plugins.md, "A card's reads"): the ones the card's crewmate declared, only while the card is open, and none
-    /// to a past card, a fact strip or a cover, as on the Mac. An empty object grants nothing.
+    /// (docs/ui-plugins.md, "A card's reads"): the ones the card's author, the crewmate or the first mate, declared, only
+    /// while the card is open, and none to a past card, a fact strip or a cover, as on the Mac. An empty object grants
+    /// nothing.
     static func liveReads(_ card: PhoneCard, part: Part) -> PhoneJSON {
         guard part == .body, !card.isPast, card.value["ended"] == .null else { return .object([:]) }
         var fields: [String: PhoneJSON] = [:]
@@ -412,7 +416,7 @@ import SwiftUI
     /// A step through the body's questions (docs/keyboard.md, "Moving between a card's questions"): `unpicked` goes to the
     /// next question with no answer; `keyboard` gives the body focus so its bridge moves it to the question.
     func question(step: Int, unpicked: Bool, keyboard: Bool) async -> QuestionStep {
-        guard drawn, failure == nil, let view else { return .none }
+        guard cardReady, failure == nil, let view else { return .none }
         if keyboard { _ = view.becomeFirstResponder() }
         let ask: [String: Any] = ["step": step < 0 ? -1 : 1, "unpicked": unpicked, "keyboard": keyboard]
         let result = try? await view.callAsyncJavaScript("return await window.phoneCard.question(ask)", arguments: ["ask": ask],
@@ -422,7 +426,7 @@ import SwiftUI
     /// A number key or Return that reached the body's view: WebKit gave it no keydown in the body, though the body's frame held
     /// the focus a question step put on a question, so the body's bridge presses it on that question's control itself.
     private func questionKey(_ key: String, shift: Bool) {
-        guard drawn, failure == nil, revealed, let view else { return }
+        guard cardReady, failure == nil, let view else { return }
         view.callAsyncJavaScript("window.phoneCard?.questionKey(key, shift)", arguments: ["key": key, "shift": shift],
                                  in: nil, in: .page, completionHandler: nil)
     }

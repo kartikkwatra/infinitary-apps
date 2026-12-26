@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import type { Card } from "../../src/shared/cards";
+import { BUILT_IN_THEME_IDS } from "../../src/shared/colorThemes";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { scratchDir } from "../helpers/scratchDirs";
 import { askFirstmate } from "./lastTurn";
@@ -147,6 +148,11 @@ test("a color theme picked in Settings recolors the window and every open frame 
     await openAppearance();
     const dracula = themes.getByRole("radio", { name: "Dracula", exact: true });
     await expect(dracula).toBeChecked();
+    // The tab opens on one row of seven, the worn theme among them, with the rest behind a button
+    // (INF-17677, candidate 15).
+    await expect(themes.getByRole("radio")).toHaveCount(7);
+    await pressKey(settingRow(page, "theme").locator("[data-theme-all]"), "Enter");
+    await expect(themes.getByRole("radio")).toHaveCount(BUILT_IN_THEME_IDS.length + 2);
     await pressKey(dracula, "ArrowRight");
     await expect(themes.getByRole("radio", { name: "Night Owl", exact: true })).toBeChecked();
     await expect
@@ -234,6 +240,7 @@ test("the first mate saves, changes and removes a theme of the person's own", as
       exact: true,
     });
     // A pick of a built-in tile hides Remove; the arrow keys reach the own tile again.
+    await pressKey(settingRow(page, "theme").locator("[data-theme-all]"), "Enter");
     await themes.getByRole("radio", { name: "Tokyo Night", exact: true }).check();
     await expect(remove).toHaveCount(0);
     await pressKey(themes.getByRole("radio", { name: "Tokyo Night", exact: true }), "ArrowRight");

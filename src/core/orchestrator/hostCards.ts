@@ -678,6 +678,8 @@ export function forgeSignInCard(
     reauth?: boolean;
     cli?: boolean;
     there?: { deviceId: string; project: string; place: PlaceWords };
+    /** The title names this computer, as a card for one of several accounts does. */
+    here?: boolean;
   } = {},
 ): HostCard {
   const there = options.there;
@@ -713,7 +715,7 @@ export function forgeSignInCard(
         : ` ${waitingChanges} pull requests are waiting on it.`;
   return hostCard({
     id,
-    title: forgeSignInTitle(name, reauth),
+    title: forgeSignInTitle(name, reauth, options.here ? `on ${HERE.this}` : undefined),
     meta: name,
     body: reauth
       ? `<p>${cli ? forgeCliRefusedText(name) : forgeRefusedText(name)}${waiting}</p><p>${LOCAL_PROJECTS_UNAFFECTED}</p>`

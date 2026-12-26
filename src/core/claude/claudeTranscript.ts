@@ -47,28 +47,6 @@ export function encodeClaudeProjectDir(cwd: string): string {
   return cwd.replace(/[^A-Za-z0-9-]/g, "-");
 }
 
-export function locateClaudeTranscript(input: {
-  configDir: string;
-  cwd: string;
-  sessionId: string;
-}): string | null {
-  const file = `${input.sessionId}.jsonl`;
-  const projects = join(input.configDir, "projects");
-  const direct = join(projects, encodeClaudeProjectDir(input.cwd), file);
-  if (existsSync(direct)) return direct;
-  let dirs: string[];
-  try {
-    dirs = readdirSync(projects);
-  } catch {
-    return null;
-  }
-  for (const dir of dirs) {
-    const candidate = join(projects, dir, file);
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
 /** A rolling session's lookup: fast known paths, with no project walk on the main thread. */
 export class ClaudeTranscriptLookup {
   private readonly located = new Map<string, string>();
@@ -121,14 +99,15 @@ export class ClaudeTranscriptLookup {
  * own folder among them when it ran there before, so the copy written last
  * is the conversation: it is copied to where `transcripts` looks, and the
  * other folders' files are left alone. It answers whether `transcripts`
- * then has a transcript to resume; one the client swept from every folder
- * has none.
+ * then has a transcript to resume. The app's copy can trail a client by
+ * its final lines, so its write time never competes with a client file.
  */
 export async function carryTranscript(
   transcripts: ClaudeTranscriptLookup,
   folders: readonly string[],
   cwd: string,
   sessionId: string,
+  saved?: string,
 ): Promise<boolean> {
   const own = await transcripts.find(sessionId);
   let newest = own === null ? undefined : { path: own, at: writtenAt(own) };
@@ -139,6 +118,7 @@ export async function carryTranscript(
     const at = writtenAt(source);
     if (!newest || at > newest.at) newest = { path: source, at };
   }
+  if (!newest && saved && sizeAndTime(saved).size > 0) newest = { path: saved, at: 0 };
   if (!newest) return false;
   if (newest.path === own) return true;
   const target = own ?? transcripts.expectedPath(sessionId);
@@ -159,7 +139,7 @@ function writtenAt(path: string): number {
   }
 }
 
-/** Same fallback as the synchronous reader, yielding to the app between filesystem reads. */
+/** Yield between reads: the fallback can visit every project in a login folder. */
 export async function locateClaudeTranscriptAsync(input: {
   configDir: string;
   cwd: string;

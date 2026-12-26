@@ -6,6 +6,7 @@ import {
   BUILD_FLAVOR_KEY,
   type BuildFlavor,
   OLDER_BUILD_FLAVOR_KEY,
+  PATCHED_BUILD_KEY,
   userDataFolderOf,
 } from "@shared/userDataFolders";
 
@@ -137,6 +138,18 @@ export function packagedFlavor(readAppPackageJson: () => string): BuildFlavor {
     }
   } catch {}
   return "release";
+}
+
+/** Which build of its release this copy is, from its stamp; undefined on the release itself. */
+export function packagedPatchedBuild(readAppPackageJson: () => string): number | undefined {
+  try {
+    const parsed: unknown = JSON.parse(readAppPackageJson());
+    const build =
+      parsed && typeof parsed === "object" ? Number(Reflect.get(parsed, PATCHED_BUILD_KEY)) : 0;
+    return Number.isSafeInteger(build) && build > 0 ? build : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 export function readPackageJsonAt(appPath: string): () => string {

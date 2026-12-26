@@ -606,7 +606,9 @@ describe("programs (INF-799 piece 2)", () => {
       // Let go there, the ordinary resume, which may open a new conversation
       // when its transcript cannot be reopened, waits instead of opening.
       h.supervisor.placedLetGo(part.id);
-      const error = await h.supervisor.sessions.resumeTask(part.id).catch((caught) => caught);
+      const error = await h.supervisor.sessions
+        .resumeTask(part.id, "lane-resume")
+        .catch((caught) => caught);
       expect(error).toBeInstanceOf(ModelWaitError);
       expect(error.said).toEqual({
         m: "placePremiumModelWait",
@@ -615,7 +617,7 @@ describe("programs (INF-799 piece 2)", () => {
       expect(h.sessionSpecs.filter((spec) => spec.owner === part.id)).toHaveLength(1);
       // Back below premium, it resumes its conversation on its model.
       levels.set(named.id, ["low"]);
-      await h.supervisor.sessions.resumeTask(part.id);
+      await h.supervisor.sessions.resumeTask(part.id, "lane-resume");
       const opened = h.sessionSpecs.filter((spec) => spec.owner === part.id);
       expect(opened).toHaveLength(2);
       expect(opened[1]?.model).toEqual(named);

@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { hostOfAddress, type KnownForgeHost } from "@shared/forge";
+import { firstAccountOn, signInServingProject } from "@shared/forgeAccounts";
 import {
   type CommitIdentity,
   type ForgeBrowserSignIn,
@@ -139,14 +140,14 @@ export function computerGitSource(options: {
   const store = new ForgeSignInStore(computerForgesDir(options.dataDir));
   const providers = forgeSignInProviders({ packaged: options.packaged });
   const servers = forgeSignInServers({ packaged: options.packaged });
-  const signedIn = (host: string) => {
-    const record = store.read(host);
-    return record !== undefined && record !== "unreadable";
-  };
+  const held = (host: string) => store.accounts(host);
+  const signedIn = (host: string) => held(host).some((account) => store.readable(account.key));
   return {
     gitHosts: () => forgeGitHosts({ store, providers, servers }, { servers: false }),
     routedGitHosts: (hosts = []) => hosts.filter(signedIn),
-    gitSignIn: async (host) => (await options.held()).git.gitSignIn(host),
+    gitSignIn: async (key) => (await options.held()).git.gitSignIn(key),
+    keyServing: (project) => signInServingProject(project, held(project.host)),
+    keyOn: (host) => firstAccountOn(host, held(host)),
     noteGit: (line) => {
       try {
         store.appendHealth(`${new Date().toISOString()} ${line}`);

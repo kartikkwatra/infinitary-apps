@@ -10,8 +10,9 @@ name: android-cache
 # Portal; one missing or refused download there (429 Too Many Requests) failed the job and held its batch.
 #
 # It calls android.yml's build, JVM tests and pictures on main, with no emulator journey. On main that job also builds
-# and downloads, with no device, what the emulator journeys read, so the caches hold what every Android job fetches:
-# test-only libraries, the instrumented test APK's and AGP's test platform included. A push runs it only when it
+# and downloads, with no device, what the emulator journeys read, and builds the release bundle, so the caches hold what
+# every Android job fetches: test-only libraries, the instrumented test APK's and AGP's test platform included, and
+# what only a release build resolves, the Compose group mapping and the release lint. A push runs it only when it
 # changes what Gradle downloads: the version catalog and wrapper under android/gradle/, a build script,
 # android/gradle.properties, or either workflow; or the Tailscale library's sources, its build script or its action.
 # The weekly run keeps the caches from lapsing in a quiet week, since GitHub drops an entry no run has read for seven

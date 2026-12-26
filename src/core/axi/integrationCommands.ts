@@ -2,6 +2,7 @@ import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import { INTEGRATIONS_COMMAND } from "../integrations";
+import { APPROVAL_REASON_WORDS } from "../prompts/approvalReason";
 import type { AxiArguments, AxiCommand, TaskAxiCli } from "./cli";
 import type {
   IntegrationChannelAnswer,
@@ -31,7 +32,7 @@ export type IntegrationsConnection = {
 const DESCRIPTION =
   "The integrations this task may reach outside its project, such as GitHub, signed in as the captain: list them, read one's actions, and run one.";
 
-const CALL_USAGE = "call <name> <action> ['<json input>'] --reason 'why it is needed'";
+const CALL_USAGE = "call <name> <action> ['<json input>'] --reason 'what it does and why'";
 // i18n-exempt: words served to the crew, which stay English
 const AHEAD_USAGE = `ask-ahead '[{"name","action","input","reason"}, ...]'`;
 
@@ -151,8 +152,7 @@ const COMMANDS: Record<string, AxiCommand<IntegrationsConnection>> = {
   call: {
     usage: CALL_USAGE,
     flags: { "--reason": "value" },
-    description:
-      "Run one action of an integration with a JSON object as its input. An action at Asks you needs --reason; the app raises its approval card.",
+    description: `Run one action of an integration with a JSON object as its input. An action at Asks you needs --reason, what the call does and why, ${APPROVAL_REASON_WORDS}.`,
     run: async (args: AxiArguments, connection) => {
       const [name, action, raw, extra] = args.positional;
       if (!name || !action || extra !== undefined)
@@ -174,8 +174,7 @@ const COMMANDS: Record<string, AxiCommand<IntegrationsConnection>> = {
   },
   "ask-ahead": {
     usage: AHEAD_USAGE,
-    description:
-      "Ask the captain once for the calls a job needs, before making them: each row an integration, an action, an example input in the action's own shape and a reason. Nothing runs; the app raises one card per integration, and its Allow for this task covers each ticked row's calls for this task and any task that takes over its work.",
+    description: `Ask the captain once for the calls a job needs, before making them: each row an integration, an action, an example input in the action's own shape and a reason, what the calls do and why, ${APPROVAL_REASON_WORDS}. Nothing runs; the app raises one card per integration, and its Allow for this task covers each ticked row's calls for this task and any task that takes over its work.`,
     run: async (args: AxiArguments, connection) => {
       const [raw, extra] = args.positional;
       if (extra !== undefined)

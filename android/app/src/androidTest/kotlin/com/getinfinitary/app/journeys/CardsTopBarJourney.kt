@@ -49,7 +49,7 @@ class CardsTopBarJourney : CardLayoutJourney() {
         problems += topBarProblems("2 thread, revision and Card", tall)
 
         // A choice pressed with the required question unanswered keeps the card and says the question waits.
-        reveal(tall, By.res("card-action-both"), "the default choice", whole = true).click()
+        reveal(tall, By.res("card-action-both"), "the default choice", whole = true).tapWhenStill()
         requireVisible(By.res("change-notice"), "the notice that the required question waits")
         // The card keeps the place the press left it, with its title scrolled out of view, so the row is read by its frame.
         val kept = runCatching { frame(tall)?.visibleBounds?.width() }.getOrNull()?.let { it > device.displayWidth / 2 } == true
@@ -143,7 +143,7 @@ class CardsTopBarJourney : CardLayoutJourney() {
             if (shown != null && area != null) {
                 runCatching { shown.findObject(target)?.takeIf { inside(it.visibleBounds, area, whole) } }.getOrNull()?.let { return it }
                 device.swipe(area.centerX(), area.top + area.height() / 3, area.centerX(), area.top + area.height() * 2 / 3, SLOW_STEPS)
-                steady(area)
+                CardNodes.awaitSettled()
             }
         }
         fail("Never showed inside the card: $why\n${dump()}")

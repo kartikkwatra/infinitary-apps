@@ -335,6 +335,12 @@ export const validationPermissionSchema = z.object({
     .optional(),
   answer: z.object({ at: z.number(), action: z.string(), label: z.string() }).optional(),
   outcome: words.optional(),
+  /**
+   * INF-16179: the version a validation write started at when it is not the
+   * one it was asked at, since its yes carries to later versions; the one
+   * run of a check it started is observed there.
+   */
+  startHead: head.optional(),
   /** Source of the approval, once granted: a kept card, standing override, or a direction the task's crew is served. */
   yes: z.string().min(1).max(200).optional(),
   /** The named source as of the request, never rebound to later words under the same id. */
@@ -343,6 +349,48 @@ export const validationPermissionSchema = z.object({
     .optional(),
 });
 export type ValidationPermission = z.infer<typeof validationPermissionSchema>;
+
+type EffectRequest = Extract<ValidationRequest, { kind: "effect" }>;
+// The guard names forgeWrite as present so that, where it answers false, an
+// effect request stays an effect request instead of narrowing to never.
+type CarriedWriteRequest = EffectRequest & {
+  forgeWrite: NonNullable<EffectRequest["forgeWrite"]>;
+};
+
+/**
+ * INF-16179: a validation write, bound to the exact call the forge gateway
+ * checks when it sends (host, method, path and body digest), that is not a
+ * prerequisite publication, a pre-change reproduction or a diagnostic,
+ * which keep their own versions. What it sends cannot change with the
+ * code, so the reviewer's clearance and the captain's yes stay with it at
+ * later versions, runs and plan revisions while its scenario reads as it
+ * was asked; a request id never names changed contents (`recordValidation`).
+ * On INF-16040 a commit and then another check's rewording each voided the
+ * same two environment writes, and the captain approved them four times.
+ */
+export function carriedWrite(request: ValidationRequest): request is CarriedWriteRequest {
+  return (
+    request.kind === "effect" &&
+    request.forgeWrite !== undefined &&
+    !request.prerequisitePublication &&
+    !request.preChange &&
+    request.diagnosticFor === undefined
+  );
+}
+
+/**
+ * Whether an effect acts at this version: a version-bound one only at the
+ * version it was asked at; a carried write once started where it started,
+ * and before that at whichever version it starts.
+ */
+export function validationEffectActsAt(permission: ValidationPermission, head: string): boolean {
+  const { request } = permission;
+  if (!carriedWrite(request) || ["declined", "expired"].includes(permission.state))
+    return request.head === head;
+  if (permission.state === "requested" || permission.state === "approved") return true;
+  return (permission.startHead ?? request.head) === head;
+}
+
 /** Private audit words; the allowance id remains in the typed record. */
 export function validationConsentWords(permission: ValidationPermission): string | undefined {
   const { yes, answer } = permission;
@@ -437,10 +485,22 @@ export function plannedGapProblem(scenario: ValidationScenario): string | undefi
 }
 
 /**
+ * The run verdicts a gap from a run may be asked against. A no-go run is
+ * one: its failure is another scenario's, and it keeps the run no-go, while
+ * a scenario it left untested is still missing proof the proof-read hold
+ * asks a gap for (INF-16241, where both Nova voices could not run beside
+ * three failed voices). The gap itself covers only an untested scenario.
+ */
+export const GAP_RUN_VERDICTS: readonly ValidationRun["verdict"][] = ["inconclusive", "no-go"];
+
+/**
  * A gap request the captain's answer can still count for (INF-11899 parts F
  * and G), the one rule for binding its card, its click and the proof-read
  * hold. A planned gap, asked with the plan before any run, stands while its
- * check reads the same and still takes a planned gap. A gap from a run stands
+ * check reads the same, still takes a planned gap, and no run recorded since
+ * it was asked (up to `run`) observes the check failing: its card shows no
+ * run, so a click after a failure would accept the gap over a failure the
+ * captain never saw (INF-17756). A gap from a run stands
  * while its check reads the same and the run (the latest by default) leaves
  * it untested for the same missing capability and reason, whatever version
  * the request was asked at: a commit records no run, so a builder's fix while
@@ -457,11 +517,24 @@ export function standingGap(
   if (permission.request.kind !== "gap") return false;
   const scenario = state.scenarios.find((item) => item.id === permission.scenario.id);
   if (!scenario || !sameScenario(permission.scenario, scenario)) return false;
-  if (permission.request.planned) return plannedGapProblem(scenario) === undefined;
+  if (permission.request.planned) {
+    if (plannedGapProblem(scenario) !== undefined) return false;
+    const upTo = run ? state.runs.indexOf(run) + 1 : 0;
+    return !state.runs
+      .slice(0, upTo)
+      .some(
+        (item) =>
+          item.at >= permission.at &&
+          item.observations.some(
+            (observation) =>
+              observation.scenario === permission.scenario.id && observation.result === "fail",
+          ),
+      );
+  }
   const observation = run?.observations.find((item) => item.scenario === permission.scenario.id);
   return (
     run !== undefined &&
-    run.verdict === "inconclusive" &&
+    GAP_RUN_VERDICTS.includes(run.verdict) &&
     observation?.result === "untested" &&
     observation.missingCapability === permission.request.missingCapability &&
     observation.reason === permission.request.reason

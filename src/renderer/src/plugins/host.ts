@@ -150,8 +150,16 @@ export class PluginHost {
       for (const entry of contributes.sidePanels) {
         const binding = bindings.sidePanels?.[entry.id];
         if (!binding) continue;
+        // The entry's own getters stay getters: the app's panel titles are
+        // worded when they are read (./builtin/manifest.ts).
+        const panel: typeof entry = Object.defineProperties(
+          {} as typeof entry,
+          Object.getOwnPropertyDescriptors(entry),
+        );
         undo.push(
-          this.sidePanels.register({ ...entry, ...binding, pluginId, attribution, ...firstParty }),
+          this.sidePanels.register(
+            Object.assign(panel, binding, { pluginId, attribution }, firstParty),
+          ),
         );
       }
     } catch (error) {

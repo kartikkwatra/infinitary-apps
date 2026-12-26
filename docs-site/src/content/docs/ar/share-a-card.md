@@ -1,19 +1,4 @@
 ---
-source:
-  start:
-    "e463f02983938130"
-  "#share-a-card":
-    "4e31fa48fac0f0a7"
-  "#after-you-share":
-    "3ddb13ffc16c7402"
-  "#what-people-with-the-link-can-do":
-    "cf608332f2306fd0"
-  "#what-came-in-from-the-link":
-    "684ca5c38af7a9cb"
-  "#free-links":
-    "f0e2ca74a5aec849"
-  "#sealed-so-we-cannot-read-it":
-    "2d608dd67a1b25da"
 title: مشاركة بطاقة كرابط
 description: أرسل بطاقة إلى أي شخص كصفحة ويب يقرؤها ويصوّت عليها ويترك عليها ملاحظات، واطّلع على ما قالوه في Infinitary، وأنهِ الرابط حين تنتهي.
 ---
@@ -86,6 +71,7 @@ description: أرسل بطاقة إلى أي شخص كصفحة ويب يقرؤه
 
 تُختم البطاقة على حاسوبك بمفتاح هو جزء من الرابط، بعد `#`.
 لا ترسل المتصفحات هذا الجزء أبدًا، لذا لا تحتفظ خدمة المشاركة إلا بما لا تستطيع فتحه.
+في أول مرة يفتح فيها متصفح رابطًا، تخبر صفحته بذلك، فتحسب خدمة المشاركة مشاهدًا واحدًا، دون عنوان ودون أي شيء يسمّي الرابط أو المتصفح.
 راجع [ما الذي يخرج من حاسوبك](/ar/what-leaves-your-computer/#a-card-you-share-as-a-link).
 
 يمكن للمؤسسة إيقاف المشاركة باستخدام `disableCardSharing`؛ انظر [إدارة Infinitary في مؤسستك](/ar/manage-in-your-organization/).

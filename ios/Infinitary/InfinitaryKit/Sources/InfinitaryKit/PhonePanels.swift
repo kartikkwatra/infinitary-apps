@@ -41,6 +41,7 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
     public let source: String
     /// An added plugin's name, or a project panel's project's, the header's owner word; nil for the captain's own.
     public let by: String?
+    /// The title the computer serves, its manifest's English for one of the app's own; the phone shows `shownTitle`.
     public let title: String
     public let placement: Placement
     public let order: Int
@@ -64,6 +65,9 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
     public let project: Project?
     /// A newer version of a project's panel asks to read or do more: the mark offers Allow.
     public let asksMore: Bool?
+    /// The captain has pressed in its page before, on the computer or a phone (docs/live-prototype-security.md, "Sound"):
+    /// its pages may start sound with no tap of their own. An older computer sends none.
+    public let pressed: Bool?
     /// Piece 3: its card views (`cards/<view>.tsx`), the cards its manifest names, and the buttons the app draws in its
     /// header. A computer that lists none leaves them empty.
     public let cardViews: [String]?
@@ -79,6 +83,9 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
     public var filesSource: String { isApp ? PhoneAppPanelList.source : source == "installed" ? "installed" : "yours" }
     /// The header's owner word: an added plugin's name; none for the captain's own or the app's own, as on the desktop.
     public var owner: String? { isApp ? nil : by }
+    /// Its title as the phone names it: one of the app's own in the phone's language, as the desktop words it
+    /// (`PhonePanelWords.appTitle`), or the computer's English for one this phone has no words for; any other as served.
+    public var shownTitle: String { isApp ? PhonePanelWords.appTitle(id) ?? title : title }
     /// What the status mark by its name says, most urgent first, as the desktop's `panelStatusSections` orders it.
     public var statusSections: [PhonePanelStatus] {
         var sections: [PhonePanelStatus] = []
@@ -94,6 +101,14 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
         if !declined.isEmpty { sections.append(.declined(declined)) }
         return sections
     }
+    /// Its page is drawn with sound handed down, as the desktop draws a panel the captain has pressed in
+    /// (docs/live-prototype-security.md, "Sound"): only a panel of the captain's own or one added, never one of its cards
+    /// on Home, which keep the tap rule on every load, as the app's own panels do.
+    public func playsUntapped(card: Bool) -> Bool { pressed == true && !card && !isApp }
+    /// The captain's tap in its page goes to the computer as the panel's press (`inf:plugins:pressed`): a panel of the
+    /// captain's own or one added, not pressed in yet, on a computer that keeps presses (`panel-pressed-once`). A tap in
+    /// one of its cards on Home or in one of the app's own panels is no press, as on the desktop.
+    public func sendsPress(card: Bool, kept: Bool) -> Bool { kept && pressed != true && !card && !isApp }
     /// The granted settings its page is handed (docs/ios.md, "Panels"): those that live with the first mate
     /// (`PhonePanelRequest.sharedChanges`), and none unless `on`, the computer takes a panel's change from a view and
     /// this phone may change (`ReadOnlySession.panelChangesOn`). A window's own look and the first mate's computer's
@@ -102,9 +117,14 @@ public struct PhonePanel: Decodable, Sendable, Equatable, Identifiable {
         on ? (actions ?? []).filter(PhonePanelRequest.sharedChanges.contains) : []
     }
     /// The header's buttons as the desktop's `PanelHeaderButtons` draws them: one that puts up a card in both header
-    /// states, one that asks the panel only while it shows its body.
+    /// states, one that asks the panel only while it shows its body. One of the app's own is named in the phone's
+    /// language, as the desktop words it (`PhonePanelWords.appHeaderLabel`), or by the computer's English for one this
+    /// phone has no words for; any other panel's as served.
     public func headerButtons(folded: Bool) -> [PhonePanelHeaderButton] {
-        (header ?? []).filter { !folded || $0.emits != nil }
+        (header ?? []).filter { !folded || $0.emits != nil }.map { button in
+            guard isApp, let label = PhonePanelWords.appHeaderLabel(panel: id, button: button.id) else { return button }
+            return PhonePanelHeaderButton(id: button.id, icon: button.icon, label: label, emits: button.emits, data: button.data)
+        }
     }
 }
 

@@ -133,9 +133,11 @@ export const placedSecretUseAnswerSchema = z.union([
         firstInPlace: z.literal(true).optional(),
         /**
          * Every secret it names is set to Always allowed, so it runs with no
-         * card, only to a computer listing `secret-always-allowed`.
+         * card, only to a computer listing `secret-always-allowed`; or the
+         * asking task's allowance covers it, `task`, only to a computer that
+         * also lists `secret-task-any-program`.
          */
-        allowedBy: z.literal("setting").optional(),
+        allowedBy: z.enum(["setting", "task"]).optional(),
       }),
     ]),
   }),
@@ -257,7 +259,9 @@ export type PlacedSecretAskAnswer = z.infer<typeof placedSecretAskAnswerSchema>;
  * real path and digest, the interpreter its `#!` line names, the arguments as
  * the asker wrote them and the folder by its real path; or the file by its
  * real path and digest. The home shows it on its card and hands it back for
- * the run, and that computer checks every digest again before it runs.
+ * the run, and that computer checks every digest again before it runs. For a
+ * page, `place` names what that computer's browser keeps of the element, and
+ * the page's words cross with the key hidden.
  */
 const placedBringSourceSchema = z.union([
   z.strictObject({
@@ -268,6 +272,15 @@ const placedBringSourceSchema = z.union([
     folder: z.string().min(1),
   }),
   z.strictObject({ kind: z.literal("file"), file: boundSecretFileSchema }),
+  /** A key that task's own browser there shows and hides, only to a home listing `secret-bring-pages`. */
+  z.strictObject({
+    kind: z.literal("page"),
+    place: z.string().min(1).max(64),
+    site: z.string().min(1).max(512),
+    frame: z.string().min(1).max(512).optional(),
+    title: z.string().max(512),
+    beside: z.string().min(1).max(512),
+  }),
 ]);
 const placedBringReadsSchema = z.enum(["value", "lines", "env0", "json"]);
 

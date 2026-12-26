@@ -10,11 +10,19 @@ import {
   appCommandsNote,
   appToolTextTokens,
   appToolWordsFor,
+  commandOnlyNote,
+  commandOnlyTools,
+  servedAsTools,
   splitAppCommands,
   unservedToolTokens,
 } from "../axi/appToolSwitch";
 import { appTool, withAppToolWords } from "../axi/appToolWords";
-import { CREW_COMMAND_TOOL, type HeldCommands, heldCommandTool } from "../axi/crewCommandTool";
+import {
+  CREW_COMMAND_TOOL,
+  type HeldCommands,
+  heldCommandTool,
+  READER_RECORD_REFUSALS,
+} from "../axi/crewCommandTool";
 import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { type AppPaths, crewmateSessionsDir } from "../paths";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
@@ -49,6 +57,7 @@ import {
 } from "../session/session";
 import { type BoundTool, bindTools, type CrewmateToolDelegate } from "../session/tools";
 import { approvalOwner, type MergeIssuer, mergeApprover } from "./mergeIssuerWords";
+import { crossingTold, type MovePath } from "./moveCrossing";
 import { type RestartStanding, restartStandingWords } from "./restartStanding";
 
 export { type CrewmateComputers, type CrewmateProcedureFacts, crewmateProcedureFor };
@@ -168,6 +177,12 @@ export type CrewmateSpec = CrewmateToolDelegate & {
   appHome?: HeldCommands["home"];
   /** This computer supports the declared heavy-run command. */
   load?: boolean;
+  /**
+   * Its computer's System resource scheduler is off: the load command stays
+   * for cancel, but it reads no words on declaring a run (docs/heavy-runs.md,
+   * "When the scheduler is off").
+   */
+  schedulerOff?: boolean;
   /** Its shell has `infinitary-stops-axi`, here or on the computer it runs on (docs/leftover-programs.md). */
   stops?: boolean;
   /** A local protected owner granted the closed Secrets command; not secret authority. */
@@ -322,6 +337,13 @@ export type CrewmateRestart =
       changed: "computer";
       to: string;
       leftBehind?: { on: string; head: string };
+      /**
+       * The computer a move in reach left, and whether it was the first
+       * mate's own, so its words name what stayed there and what ended
+       * there from the crossing map (`crossingTold`); a restart an older
+       * build saved has none and names neither.
+       */
+      left?: { on: string; home?: true };
       /** The first mate arrived on the computer whose work service ran it, and took the work over (docs/devices.md, "The work already there"). */
       joined?: true;
     };
@@ -417,12 +439,12 @@ export function crewmateRestartText(input: {
               : restart.changed === "moved"
                 ? `your task moved to ${restart.to}, which cannot reopen a conversation another provider held, so you continue in a new one.`
                 : restart.changed === "computer" && restart.leftBehind
-                  ? `your task moved to ${restart.to} while ${restart.leftBehind.on}, where it ran, was out of reach, so nothing came from ${restart.leftBehind.on}. Your working copy starts at commit ${restart.leftBehind.head.slice(0, 7)}, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them. What only ${restart.leftBehind.on} held stays there: commits after that one, edits you had not committed, files git did not track, and the evidence and card bodies you wrote there. Check your working copy against your record before you act, and redo what it lacks. When ${restart.leftBehind.on} is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on ${restart.leftBehind.on}, so use the ones your instructions name now.`
+                  ? `your task moved to ${restart.to} while ${restart.leftBehind.on}, where it ran, was out of reach, so nothing came from ${restart.leftBehind.on}. Your working copy starts at commit ${restart.leftBehind.head.slice(0, 7)}, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them.${crossingWords("away", restart.leftBehind.on)} Check your working copy against your record before you act, and redo what it lacks. When ${restart.leftBehind.on} is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on ${restart.leftBehind.on}, so use the ones your instructions name now.`
                   : restart.changed === "computer" && restart.joined
                     ? // i18n-exempt: served to the crewmate, never shown to a person
                       `your first mate moved to ${restart.to}, the computer your task already ran on, and took over the work that computer ran for it. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your instructions name now. Paths in your earlier messages and your brief that name your task's folders name the old ones, so use the ones your instructions name now.`
                     : restart.changed === "computer"
-                      ? `your task moved to ${restart.to}, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now.`
+                      ? `your task moved to ${restart.to}, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now.${restart.left ? crossingWords(restart.left.home ? "home" : "computer", restart.left.on) : ""}`
                       : restart.changed.includes("prompt")
                         ? // i18n-exempt: served to the crewmate, never shown to a person
                           `${promptChangeWords(restart.parts)}. ${kept}`
@@ -443,6 +465,25 @@ export function crewmateRestartText(input: {
     ...(standing ? [standing] : []),
     "The message that brought you back follows.",
   ].join("\n\n");
+}
+
+/**
+ * What a move left on the computer it left, as the crossing map tells it on
+ * that path (`crossingTold`): what stays there, and what ended there or
+ * ends once that computer is back. Empty when the map tells neither.
+ */
+function crossingWords(path: MovePath, on: string): string {
+  const { stayed, ended } = crossingTold(path);
+  // i18n-exempt: served to the crewmate, never shown to a person
+  const endedWords =
+    path === "away"
+      ? `What ends on ${on} once it is back: ${ended.join("; ")}.`
+      : `What ended on ${on} when your task left it: ${ended.join("; ")}.`;
+  // i18n-exempt: served to the crewmate, never shown to a person
+  return [
+    ...(stayed.length ? [` What stays on ${on}: ${stayed.join("; ")}.`] : []),
+    ...(ended.length ? [` ${endedWords}`] : []),
+  ].join("");
 }
 
 /**
@@ -528,6 +569,7 @@ function servedCrewmateSpec(
             files: !spec.fenced,
             shell: !spec.fenced,
             ...(spec.appHome && !spec.fenced ? { home: spec.appHome } : {}),
+            ...(spec.fenced ? { refused: READER_RECORD_REFUSALS } : {}),
           },
           spec.cwd,
         )
@@ -538,13 +580,15 @@ function servedCrewmateSpec(
       : held
         ? [held]
         : [];
-  const tools = split ? [...split.kept, ...carried] : answered;
+  const tools = split ? [...split.kept, ...carried] : servedAsTools(answered);
+  // An unsafe data reader has no shell, so it holds no command-only tool on tools.
+  const shellCommands = split || spec.fenced ? [] : commandOnlyTools(answered);
   const commandsNote = split
     ? appCommandsNote(
         split.commands,
         held ? { kind: "tool", name: toolName, files: !spec.fenced } : { kind: "shell" },
       )
-    : undefined;
+    : commandOnlyNote(shellCommands);
   const instructions =
     buildCrewmateSystemPrompt(
       binding.backend,
@@ -562,7 +606,7 @@ function servedCrewmateSpec(
       // Its integrations' command rides the same channel, here or there.
       spec.integrations !== undefined &&
         (spec.shell !== undefined || spec.machineId !== LOCAL_MACHINE_ID),
-      spec.load,
+      spec.load ? (spec.schedulerOff ? "off" : true) : undefined,
       spec.runbookText,
       // Secrets uses run here, or there when the home decides them for that
       // computer (docs/secrets.md, "On a computer that runs work"); a computer
@@ -613,6 +657,14 @@ function servedCrewmateSpec(
           },
         }
       : {}),
+    ...(spec.persistent
+      ? {
+          persistent: {
+            ask: spec.persistent,
+            record: (model, selection) => spec.onPersistent?.(model, selection),
+          },
+        }
+      : {}),
     ...(spec.model ? { model: spec.model } : {}),
     thinking: {
       level: spec.thinkingLevel ?? CREWMATE_THINKING,
@@ -626,6 +678,7 @@ function servedCrewmateSpec(
     tools,
     ...(split ? { appCommands: split.commands } : {}),
     ...(held ? { appCommandTool: true as const } : {}),
+    ...(shellCommands.length > 0 ? { shellCommands } : {}),
     ...(spec.shell ? { shell: spec.shell } : {}),
     ...(spec.browserEligible ? { browserEligible: true as const } : {}),
     ...(spec.load ? { load: true } : {}),

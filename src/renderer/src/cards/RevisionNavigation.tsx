@@ -1,7 +1,7 @@
 import type { CardMessage, RevisionTarget } from "@shared/cards";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
-import { isRevisedLine } from "@shared/threadLines";
+import { isRevisedLine, revisionTargetWords } from "@shared/threadLines";
 import {
   createContext,
   type ReactNode,
@@ -275,7 +275,7 @@ export function RevisionLinks({ message }: { message: CardMessage }) {
               if (shown !== undefined) setMissing(!shown);
             }}
           >
-            {target.label}
+            {revisionTargetWords(target)}
           </button>
         ))}
         {revision.targets.length > 3 && (

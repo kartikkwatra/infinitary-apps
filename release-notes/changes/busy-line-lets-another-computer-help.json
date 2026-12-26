@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "busy-line-lets-another-computer-help",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A computer with heavy runs waiting in line now counts as busy",
+      "body": "When a standing direction lets another computer take work only while one is busy, Automatic now counts that computer as busy once heavy runs, such as builds and checks, wait in its line. Before, it counted only processors and memory, so new tasks kept starting there while runs waited and the other computer sat free. A new task now starts on the other computer, if your directions allow it, instead of joining the wait.",
+      "noPicture": "This changes which computer a new task starts on, not how any view looks.",
+      "noDocsSite": "The docs site says standing directions can name which computer takes work and when, without saying what counts as busy; this fix makes a waiting line count.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

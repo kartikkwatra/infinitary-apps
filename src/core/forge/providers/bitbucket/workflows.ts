@@ -47,6 +47,9 @@ type StepJson = {
   state?: StateJson;
 };
 
+/** Bitbucket's states, in lower case, of a step no runner has taken yet. */
+const WAITING_STEPS = new Set(["pending", "ready"]);
+
 const RESULTS: Record<string, string> = {
   SUCCESSFUL: "success",
   FAILED: "failure",
@@ -83,6 +86,29 @@ export class BitbucketWorkflows implements ForgeWorkflows {
       url: `${this.webPath()}/pipelines/results/${id}`,
       ...checkTimes(pipeline.created_on, state.conclusion ? pipeline.completed_on : null),
     };
+  }
+
+  /**
+   * Whether a pipeline that has not finished waits with no step running:
+   * each unfinished step `pending` or `ready`, such as one a
+   * `concurrency-group` holds, or one waiting for a runner. Answers when
+   * Bitbucket created it; undefined once a step runs, the pipeline
+   * finished, or its steps were not all read.
+   */
+  async waiting(id: number): Promise<{ queuedAt?: number } | undefined> {
+    const pipeline = await this.pipeline(id);
+    if (stateOf(pipeline.state).status === "completed") return undefined;
+    const { steps, complete } = await this.steps(pipeline, id);
+    if (!complete) return undefined;
+    const states = steps.map((step) => stateOf(step.state).status);
+    if (!states.some((state) => WAITING_STEPS.has(state))) return undefined;
+    if (!states.every((state) => state === "completed" || WAITING_STEPS.has(state)))
+      return undefined;
+    // A rerun keeps the pipeline's first `created_on` and names no time of its
+    // own, so it names no queued time rather than one from the first attempt.
+    if ((pipeline.run_number ?? 1) > 1) return {};
+    const { startedAt } = checkTimes(pipeline.created_on, null);
+    return startedAt !== undefined ? { queuedAt: startedAt } : {};
   }
 
   /** The pipeline's steps in order, each numbered by its place, 100 a page, up to ten pages. */

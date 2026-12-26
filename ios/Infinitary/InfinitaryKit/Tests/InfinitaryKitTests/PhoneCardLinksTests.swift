@@ -79,6 +79,20 @@ struct PhoneCardLinksTests {
                 == "0 of 3 free links in use. Until December 24, links last up to 7 days and 3 can be open; then 10 links of up to 30 days.")
     }
 
+    /// INF-17263, the captain's ask "can we grandfather my own first mate instance in, to have unlimited card shares?":
+    /// the sheet says no number where the computer says the service counts none, as `cardLinksViewSchema` sends it.
+    @Test func theAllowanceSaysNoLimitWhereTheComputerSaysNone() throws {
+        let words = { (allowance: String) in
+            let json = #"{"disabled":false,"links":[],"allowance":\#(allowance)}"#
+            let view = try JSONDecoder().decode(PhoneCardLinksView.self, from: Data(json.utf8))
+            return PhoneCardLinks.allowanceWords(view.allowance, locale: english)
+        }
+        #expect(try words(#"{"inUse":12,"links":10,"days":30,"unlimited":true}"#) == "12 free links in use, without a limit.")
+        #expect(try words(#"{"inUse":1,"links":10,"days":30,"unlimited":true}"#) == "1 free link in use, without a limit.")
+        // A computer from before the field leaves it out.
+        #expect(try words(#"{"inUse":9,"links":10,"days":30}"#) == "9 of 10 free links in use.")
+    }
+
     @Test func theCountNamesVotesAndNotes() {
         #expect(PhoneCardLinks.countWords(votes: 1, notes: 1) == "1 vote · 1 note")
         #expect(PhoneCardLinks.countWords(votes: 2, notes: 0) == "2 votes · 0 notes")

@@ -8,7 +8,7 @@ import {
   type TimeRecordSpan,
   taskTimeOf,
 } from "@shared/taskTime";
-import type { TaskEvent } from "../storage/taskEventStore";
+import type { TaskEvent, TaskEventKind } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { keptLoadRunInEvent } from "./keptLoadRuns";
 
@@ -32,11 +32,31 @@ export type TaskTimeSources = {
   now: number;
 };
 
+/**
+ * The kinds of timeline event a task's time is read from, all a close reads
+ * of its timeline to keep the totals. The spans below take only these, so a
+ * span read from another kind does not compile until it is named here.
+ */
+export const TIME_EVENT_KINDS = [
+  "dispatched",
+  "ci",
+  "failed",
+  "merged",
+  "landed",
+  "note",
+] as const satisfies readonly TaskEventKind[];
+
+type TimeEvent = TaskTimeSources["events"][number] & { kind: (typeof TIME_EVENT_KINDS)[number] };
+
+function isTimeEvent(event: TaskTimeSources["events"][number]): event is TimeEvent {
+  return (TIME_EVENT_KINDS as readonly TaskEventKind[]).includes(event.kind);
+}
+
 const byTime = <T extends { at: number }>(list: readonly T[]) =>
   [...list].sort((a, b) => a.at - b.at);
 
 /** Pull request checks: a pending reading opens a span, the next reading that is not pending ends it. */
-function checkSpans(events: TaskTimeSources["events"]): TimeRecordSpan[] {
+function checkSpans(events: readonly TimeEvent[]): TimeRecordSpan[] {
   const spans: TimeRecordSpan[] = [];
   let open: number | null = null;
   for (const event of byTime(events)) {
@@ -84,7 +104,7 @@ function cardSpans(observations: readonly CardObservation[]): TimeRecordSpan[] {
  * first; one given no reset records none.
  */
 function planLimitSpans(
-  events: TaskTimeSources["events"],
+  events: readonly TimeEvent[],
   turns: TaskTimeSources["turns"],
 ): TimeRecordSpan[] {
   return events.flatMap((event): TimeRecordSpan[] => {
@@ -101,9 +121,12 @@ function planLimitSpans(
  * note) to the merge, the approval's own recorded end, or the next approval
  * that took its place, whichever came first.
  */
-function mergeSpans(sources: TaskTimeSources): TimeRecordSpan[] {
-  const events = byTime(sources.events);
-  const kept = sources.record.delivery?.mergeAuthorization;
+function mergeSpans(
+  timeline: readonly TimeEvent[],
+  record: TaskTimeSources["record"],
+): TimeRecordSpan[] {
+  const events = byTime(timeline);
+  const kept = record.delivery?.mergeAuthorization;
   const approvals = events.filter(
     (event) =>
       event.kind === "note" &&
@@ -155,7 +178,7 @@ function runSpans(runs: readonly LoadRun[], now: number): TimeRecordSpan[] {
  * admitted, then running to the end. A time the line never saved leaves its
  * stretch out, as Nothing recorded.
  */
-function keptRunSpans(events: TaskTimeSources["events"]): TimeRecordSpan[] {
+function keptRunSpans(events: readonly TimeEvent[]): TimeRecordSpan[] {
   return events.flatMap((event): TimeRecordSpan[] => {
     const run = keptLoadRunInEvent(event);
     if (!run) return [];
@@ -192,7 +215,8 @@ function turnSpans(sources: TaskTimeSources): TimeRecordSpan[] {
 
 /** Each record's span, by the kind of record it is (`RECORD_LANE` gives its lane). */
 export function taskTimeRecords(sources: TaskTimeSources): TimeRecordSpan[] {
-  const { record, events } = sources;
+  const { record } = sources;
+  const events = sources.events.filter(isTimeEvent);
   const firstStart = byTime(events).find((event) => event.kind === "dispatched")?.at;
   const started = firstStart ?? record.startedAt ?? null;
   return [
@@ -212,7 +236,7 @@ export function taskTimeRecords(sources: TaskTimeSources): TimeRecordSpan[] {
       ),
     ...cardSpans(sources.observations),
     ...planLimitSpans(events, sources.turns),
-    ...mergeSpans(sources),
+    ...mergeSpans(events, record),
   ];
 }
 

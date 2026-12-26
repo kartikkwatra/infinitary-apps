@@ -1,19 +1,4 @@
 ---
-source:
-  start:
-    "e463f02983938130"
-  "#share-a-card":
-    "4e31fa48fac0f0a7"
-  "#after-you-share":
-    "3ddb13ffc16c7402"
-  "#what-people-with-the-link-can-do":
-    "cf608332f2306fd0"
-  "#what-came-in-from-the-link":
-    "684ca5c38af7a9cb"
-  "#free-links":
-    "f0e2ca74a5aec849"
-  "#sealed-so-we-cannot-read-it":
-    "2d608dd67a1b25da"
 title: Eine Karte als Link teilen
 description: Schick eine Karte an wen du willst, als Webseite, die man lesen, auf der man abstimmen und Notizen hinterlassen kann, sieh in Infinitary, was die anderen gesagt haben, und beende den Link, wenn du fertig bist.
 ---
@@ -86,6 +71,7 @@ In deiner ersten Woche des Teilens liegt die Grenze bei 3 Links mit bis zu 7 Tag
 
 Die Karte wird auf deinem Computer mit einem Schlüssel versiegelt, der Teil des Links ist, nach dem `#`.
 Browser senden diesen Teil nie, also behält der Teilen-Dienst nur, was er nicht öffnen kann.
+Öffnet ein Browser einen Link zum ersten Mal, sagt seine Seite das, und der Teilen-Dienst zählt einen Betrachter, ohne Adresse und ohne etwas, das den Link oder den Browser benennt.
 Siehe [Was deinen Computer verlässt](/de/what-leaves-your-computer/#a-card-you-share-as-a-link).
 
 Eine Organisation kann das Teilen mit `disableCardSharing` ausschalten; siehe [Infinitary in deiner Organisation verwalten](/de/manage-in-your-organization/).

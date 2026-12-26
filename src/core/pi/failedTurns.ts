@@ -18,21 +18,28 @@ import { rememberReportedCounts, reportedCountsOf } from "./usagePresence";
  * next provider request, but convertToLlm (compaction) does not, and a
  * resumed JSONL still has the blob. Stripping the live session state (and
  * the same walk on resume) is what stops a 280k thinking runaway from
- * becoming the next turn's 174k input.
+ * becoming the next turn's 174k input. True when it dropped any block:
+ * the messages changed in place, which a digest of them cannot see
+ * (`ServedPrefix.stripFailedThinking`).
  */
-export function stripFailedThinking(messages: unknown): void {
-  if (!Array.isArray(messages)) return;
+export function stripFailedThinking(messages: unknown): boolean {
+  if (!Array.isArray(messages)) return false;
+  let stripped = false;
   for (const message of messages) {
     if (!message || typeof message !== "object") continue;
     const typed = message as { role?: unknown; stopReason?: unknown; content?: unknown };
     if (typed.role !== "assistant") continue;
     if (typed.stopReason !== "error" && typed.stopReason !== "aborted") continue;
     if (!Array.isArray(typed.content)) continue;
-    typed.content = typed.content.filter((block) => {
+    const kept = typed.content.filter((block) => {
       if (!block || typeof block !== "object") return true;
       return (block as { type?: unknown }).type !== "thinking";
     });
+    if (kept.length === typed.content.length) continue;
+    typed.content = kept;
+    stripped = true;
   }
+  return stripped;
 }
 
 /**

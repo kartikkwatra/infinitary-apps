@@ -11,11 +11,12 @@ import type { Card } from "@shared/cards";
 import { APP_FRAME_SCHEME } from "@shared/csp";
 import { wordSaidBody } from "@shared/i18n/said";
 import { VOTE_QUESTIONS_MAX } from "@shared/plugins/frameVoteScript";
+import type { PrivateDetailFinder } from "@shared/privateDetails";
 import { cardCarriesScripts } from "@shared/share/cardScripts";
 import type { SharedCard } from "@shared/share/sharedCard";
 import { ElementType, parseDocument } from "htmlparser2";
 import { withoutMetadata } from "./pictureMetadata";
-import { detailsIn, hideIn, type PrivateDetailFinder } from "./privateDetails";
+import { detailsIn, hideIn } from "./privateDetails";
 
 /**
  * The copy of a card that leaves as a link (docs/card-links.md, "The copy"): the body's markup as the card frame draws

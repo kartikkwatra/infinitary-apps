@@ -1,6 +1,6 @@
 import type { DecisionAnswer, DecisionState } from "@shared/decisions";
-import { describe, expect, it } from "vitest";
-import { openInMemoryDatabase } from "../storage/db";
+import { describe, expect, it, onTestFinished } from "vitest";
+import { freshDatabase } from "../../../tests/helpers/database";
 import { DecisionStore } from "../storage/decisionStore";
 import { type MergeDirection, type RadarReading, READING_QUESTION_VERSION } from "./mergeQuestion";
 import { MergeReadings, READING_VOTES, wordsSha } from "./mergeReadings";
@@ -47,7 +47,17 @@ function models(answers: Vote[]) {
   };
 }
 
-function readings(answers: Vote[], ledger = new DecisionStore(openInMemoryDatabase())) {
+// A unit worker is held to its memory limit only between files, so a database
+// left open by each case here would add up with nothing to stop it.
+function openLedger(): DecisionStore {
+  const db = freshDatabase();
+  onTestFinished(() => {
+    db.close();
+  });
+  return new DecisionStore(db);
+}
+
+function readings(answers: Vote[], ledger = openLedger()) {
   const { models: m, asked, switches } = models(answers);
   const unreadable: string[] = [];
   const owner = new MergeReadings(

@@ -110,11 +110,23 @@ button.link:hover {
   gap: var(--space-2) var(--space-3);
   align-items: center;
   margin-block-end: var(--space-4);
+  position: relative;
   padding: var(--space-3) var(--space-4);
+  padding-inline-start: calc(var(--space-4) + 2px);
   border: 1px solid var(--line-2);
-  border-inline-start: 3px solid var(--accent);
   border-radius: var(--radius-m);
   background: var(--bg-1);
+}
+
+/* The accent edge stops where the banner's corners begin, so it stays straight
+   with square ends (the design skill's "Accent edges"). */
+.banner::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(var(--radius-m) - 1px);
+  inset-inline-start: -1px;
+  width: 3px;
+  background: var(--accent);
 }
 
 .banner[hidden] {

@@ -1,3 +1,4 @@
+import { liveGates } from "../tasks/taskHolds";
 /**
  * A background job's wakes: one running past its bound, its exit, a turn
  * that ended while it ran, a timed wait that came due, and a heavy run that
@@ -7,10 +8,12 @@
  * kind's words, are in `wakes.ts`.
  */
 
-import { LOAD_COMMAND } from "@shared/load";
+import { CAPTURE_DEVICES } from "@shared/captureDevices";
+import { LOAD_COMMAND, type LoadRun } from "@shared/load";
 import { formatDurationShort } from "@shared/quotaSignals";
 import { JOB_ID } from "../jobs/jobManager";
 import { capWithOverflow } from "../overflow";
+import type { CaptureStopFacts } from "../placed/captureStopNotices";
 import type { CrewMemoryFacts } from "../placed/crewMemoryNotices";
 import type { QuietRunFacts } from "../placed/quietRun";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
@@ -27,6 +30,7 @@ export type JobFacts =
    * stopped one of them, on a Linux computer (#480); the app stopped nothing.
    */
   | CrewMemoryFacts
+  | CaptureStopFacts
   | {
       /** A background job ran past its bound and no longer counts as the task moving. */
       kind: "job-bound";
@@ -67,7 +71,12 @@ export type JobFacts =
        * The task's oldest background job, still running when the wait ended
        * (INF-1244): its command, already capped, and how long it has run.
        */
-      job?: { command: string; runMs: number; jobId?: string };
+      job?: { command: string; runMs: number; jobId?: string; waiting?: RunWaitFacts };
+      /**
+       * A check-back that came due under a captain gate (#1318): the card
+       * that still waits on the captain, by its title when it is up.
+       */
+      captainCard?: { title?: string };
     }
   | {
       /**
@@ -80,6 +89,8 @@ export type JobFacts =
       runMs: number;
       /** How long a job counts as the task moving (`JOB_BOUND_MS`). */
       boundMs: number;
+      /** The heavy run the job wraps has not left its line (#516). */
+      waiting?: RunWaitFacts;
     }
   | {
       /** A background job finished (R2): its owner's next wake or turn. */
@@ -99,13 +110,58 @@ export type JobFacts =
     };
 
 export type RunningJob = { jobId: string; command: string; startedAt: number };
-export type BoundJob = RunningJob & { lineState?: "waiting" | "running" };
+/** Where and why a task's heavy run waits in its computer's line (`LoadRun`). */
+export type RunWait = {
+  /** The computer whose line it is, as the first mate names it. */
+  computer: string;
+  ahead: number;
+  reason?: LoadRun["reason"];
+  /** Its line holds it for the disk holding its task's work (`diskFreeBytes`). */
+  disk?: true;
+};
+export type BoundJob = RunningJob & {
+  lineState?: "waiting" | "running";
+  /** Present while `lineState` is waiting. */
+  waits?: RunWait;
+};
+/** A job as its crewmate's words name it, with its heavy run's wait while that run waits. */
+export type CrewJob = RunningJob & { waiting?: RunWait & { since: number } };
+/** A waiting run's facts in a wake: how long it has waited, read on the line's own clock. */
+export type RunWaitFacts = RunWait & { waitedMs: number };
 
-export function oldestBoundJob(
+/**
+ * The job a crewmate hears about: its oldest shell or client job, whose id
+ * and command it knows. While the heavy run that job declared still waits in
+ * its line, the job runs but its program has not started, so the words carry
+ * the run's wait (#516). A line run with no shell or client job is named by
+ * no crewmate words, as before.
+ */
+export function crewJob(
+  shell: RunningJob | undefined,
+  line: BoundJob | undefined,
+): CrewJob | undefined {
+  if (!shell) return undefined;
+  return line?.lineState === "waiting" && line.waits
+    ? { ...shell, waiting: { ...line.waits, since: line.startedAt } }
+    : shell;
+}
+
+function runWaitFacts(job: CrewJob, now: number): { waiting?: RunWaitFacts } {
+  if (!job.waiting) return {};
+  const { since, ...wait } = job.waiting;
+  return { waiting: { ...wait, waitedMs: Math.max(0, now - since) } };
+}
+
+/**
+ * The job a task's bound counts: its heavy run in a line when it has one,
+ * since the shell or client job that declared the run wraps it and is older,
+ * and otherwise its oldest shell job (docs/report-sort.md).
+ */
+export function boundJob(
   shell: RunningJob | undefined,
   line: BoundJob | undefined,
 ): BoundJob | undefined {
-  return line && (!shell || line.startedAt < shell.startedAt) ? line : shell;
+  return line ?? shell;
 }
 
 /**
@@ -114,26 +170,34 @@ export function oldestBoundJob(
  */
 export function timedWaitOver(
   gate: TaskGate,
-  job?: RunningJob,
+  job?: CrewJob,
   now?: number,
   event?: string,
+  captainCard?: { title?: string },
 ): TypedWake {
   return {
     facts: {
       kind: "timed-wait-over",
       ...(gate.reason ? { reason: gate.reason } : {}),
       ...(event !== undefined ? { event } : {}),
+      ...(captainCard ? { captainCard } : {}),
       ...(job && now !== undefined
         ? {
             job: {
               command: capWithOverflow(job.command, "timed-wait-command"),
               runMs: now - job.startedAt,
               jobId: job.jobId,
+              ...runWaitFacts(job, now),
             },
           }
         : {}),
     },
   };
+}
+
+/** The name a check-back's steer goes out once for, whatever gate stands at its time: the check-back. */
+export function checkBackOnce(taskId: string, back: { at: number }): string {
+  return `check-back:${taskId}:${back.at}`;
 }
 
 /** The name the job bound's wake goes out once for: the job. */
@@ -154,16 +218,15 @@ export function jobBoundOnce(job: Pick<BoundJob, "jobId" | "startedAt" | "lineSt
  * backstop.
  */
 export function checkBackPastBound(
-  record: Pick<TaskRecord, "gate" | "delivery">,
+  record: Pick<TaskRecord, "gate" | "delivery" | "status">,
   running: boolean,
   now: number,
   boundMs: number,
 ): boolean {
   const back = record.delivery?.checkBack;
   return (
-    record.gate?.kind === "at-time" &&
     back !== undefined &&
-    record.gate.until === back.until &&
+    liveGates(record).continuation?.until === back.until &&
     !running &&
     now - back.at >= boundMs &&
     back.until > now
@@ -225,10 +288,35 @@ export function unnamedBackgroundWork(computer?: string): string {
  * id, whether its client's own for a named task or a host-internal key the
  * crewmate never saw for unnamed work.
  */
-function jobWords(job: { command: string; runMs: number; jobId?: string }): string {
+function jobWords(job: {
+  command: string;
+  runMs: number;
+  jobId?: string;
+  waiting?: RunWaitFacts;
+}): string {
   const id = job.jobId && JOB_ID.test(job.jobId) ? `${job.jobId} ` : "";
+  if (job.waiting) {
+    const { waitedMs, computer, ahead } = job.waiting;
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    return `background job ${id}has not started yet: its heavy run "${job.command}" has waited ${formatDurationShort(waitedMs)} in ${computer}'s heavy-run line, with ${ahead === 0 ? "no" : ahead} run${ahead === 1 ? "" : "s"} ahead, and starts once ${startsOnce(job.waiting)}.`;
+  }
   // i18n-exempt: a wake served to the crewmate's model, never shown to a person
   return `background job ${id}is still running after ${formatDurationShort(job.runMs)}: "${job.command}".`;
+}
+
+/** What a waiting run's line waits for, by the reason its line gave (`LoadRun.reason`). */
+function startsOnce(wait: RunWait): string {
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.disk) return "the disk holding its work has free space again";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.reason === "pressure") return "the computer's memory pressure eases";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  if (wait.reason === "unavailable") return "the computer's readings come back";
+  if (wait.reason === "capacity")
+    // i18n-exempt: words served to the crewmate's model, never shown to a person
+    return "the computer has room for the processors and memory it declared";
+  // i18n-exempt: words served to the crewmate's model, never shown to a person
+  return "the runs ahead of it have started";
 }
 
 /**
@@ -251,13 +339,15 @@ export function checkBackAskOnce(job: { jobId: string; startedAt: number }): str
 }
 
 /** The one ask for a check-back time while a job runs (INF-1244). */
-export function checkBackAsk(
-  job: { jobId: string; command: string; startedAt: number },
-  now: number,
-  boundMs: number,
-): TypedWake {
+export function checkBackAsk(job: CrewJob, now: number, boundMs: number): TypedWake {
   return {
-    facts: { kind: "check-back-ask", command: job.command, runMs: now - job.startedAt, boundMs },
+    facts: {
+      kind: "check-back-ask",
+      command: job.command,
+      runMs: now - job.startedAt,
+      boundMs,
+      ...runWaitFacts(job, now),
+    },
     once: checkBackAskOnce(job),
   };
 }
@@ -314,15 +404,28 @@ export const JOB_WORDS: KindWords<JobFacts> = {
   "check-back-bound": (facts) =>
     `[fm-op] task ${facts.task.id} "${facts.task.title}" has waited ${Math.round((facts.setMs / 3_600_000) * 10) / 10} hours on its crewmate's own check-back, with nothing of its running: "${facts.waitingFor}", due in ${formatDurationShort(facts.dueMs)}. It no longer counts as the task moving, so the idle ladder now watches the task.`,
   "timed-wait-over": (facts) =>
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
     facts.event !== undefined
       ? `The event this task was waiting for came${facts.reason ? ` (${facts.reason})` : ""}:\n${facts.event}\nCarry on from where you stopped.`
-      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.` : ""} Carry on from where you stopped.`,
+      : `The time this task was waiting for has come${facts.reason ? ` (${facts.reason})` : ""}.${facts.job ? ` Your ${jobWords(facts.job)} ${facts.job.waiting ? `If you no longer need it, ${stopWords(facts.job.jobId)}; otherwise report again with check_back for your next look.` : `Read its output so far: if it is stuck or waiting on something that will not come, ${stopWords(facts.job.jobId)}; if it is still making progress, report again with check_back for your next look.`}` : ""}${facts.captainCard ? ` ${captainCardWords(facts.captainCard)}` : ""} Carry on from where you stopped.`,
   "check-back-ask": (facts) =>
-    `Your turn ended while your ${jobWords(facts)} Nothing tells you if it stalls until it ends or runs for ${formatDurationShort(facts.boundMs)}. Report again with check_back: how many minutes until you look at it again, and what you wait for. The app wakes you then with the job's facts. If you are not waiting on it, say so in that report.`,
+    // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+    `Your turn ended while your ${jobWords(facts)} ${facts.waiting ? "Nothing tells you when it starts." : `Nothing tells you if it stalls until it ends or runs for ${formatDurationShort(facts.boundMs)}.`} Report again with check_back: how many minutes until you look at it again, and what you wait for. The app wakes you then with the job's facts. If you are not waiting on it, say so in that report.`,
   "job-exit": (facts) => renderJobExit(facts),
   "heavy-run-quiet": (facts) => renderQuietRun(facts),
   "crew-memory": (facts) => renderCrewMemory(facts),
+  "capture-stopped": (facts) => renderCaptureStop(facts),
 };
+
+/** A check-back's steer under a captain gate: what still waits on them, and that this time asks them nothing. */
+function captainCardWords(card: { title?: string }): string {
+  // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+  const waits = card.title
+    ? `The card "${card.title}" is still up and waits on the captain`
+    : "The task still waits on the captain";
+  // i18n-exempt: a wake served to the crewmate's model, never shown to a person
+  return `${waits}: this wake is your own check-back, not their answer, and asks nothing of them, so put no new question to them about what still waits.`;
+}
 
 const gigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 
@@ -348,6 +451,15 @@ function renderCrewMemory(facts: CrewMemoryFacts): string {
     facts.program === undefined ? "one of your programs" : `your program \`${facts.program}\``;
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   return `The system stopped ${which} on ${facts.label} when memory ran out: it last used ${gigabytes(facts.memoryBytes)}, under the ${ceiling}. Your other programs and the app keep running, and whatever started it sees it killed by a signal (status 137 in a shell). Decide whether to run it again with less running beside it or with a smaller job, and say what you did in your next report. The app stopped nothing itself.`;
+}
+
+/** A program the app stopped for opening a device or asking macOS for it, as its crewmate hears it. */
+function renderCaptureStop(facts: CaptureStopFacts): string {
+  const { words } = CAPTURE_DEVICES[facts.device];
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  const which = facts.program ? `your program \`${facts.program}\`` : "one of your programs";
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  return `The app stopped ${which} on ${facts.label} because it opened the ${words} or asked macOS for it. A person allowed the app itself to use the ${words}, never a task's program, and macOS cannot tell the two apart. Whatever started it sees it killed by a signal (status 137 in a shell). Do not run it again as it is: the app stops it each time. Use a recorded file instead, or in Chromium its made-up ${words} (\`--use-fake-device-for-media-stream\`), which the app lets go on, and if the work truly needs the ${words}, say so in your report. Say what was stopped in your next report.`;
 }
 
 /** A quiet heavy run as its crewmate hears it: what it holds, how long, and how many wait. */

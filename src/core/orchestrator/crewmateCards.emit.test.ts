@@ -161,7 +161,7 @@ describe("CrewSupervisor", () => {
     expect(supervisor.cards.snapshot()).toEqual([]);
   });
 
-  it("close_card removes a card from the snapshot and fails loudly on a second close", async () => {
+  it("close_card removes a card from the snapshot and a second close answers that nothing more is needed", async () => {
     const crewmate = fakeCrewmate();
     const { supervisor, cards, cardStore } = setup(crewmate);
     const id = supervisor.addFirstmateCard({
@@ -178,7 +178,10 @@ describe("CrewSupervisor", () => {
     expect(cards().find((card) => card.id === id)).toBeUndefined();
     expect(cardStore.chosenAction(id)).toBe("prototype superseded");
 
-    expect(() => supervisor.closeCard(id, { kind: "firstmate" })).toThrow(/already closed/);
+    expect(supervisor.closeCard(id, { kind: "firstmate" })).toBe(
+      `Card "${id}" is already closed, so nothing more is needed to close it.`,
+    );
+    expect(cardStore.chosenAction(id)).toBe("prototype superseded");
     expect(() => supervisor.closeCard("card-fm-missing", { kind: "firstmate" })).toThrow(
       /Unknown card/,
     );
@@ -223,6 +226,11 @@ describe("CrewSupervisor", () => {
     await tick();
     expect(cards().find((card) => card.id === owned.id)).toBeUndefined();
     expect(supervisor.facts.crewStatus(ownerId)[0]?.status).not.toBe("completed");
+
+    // A crewmate closing its card again hears the first mate's answer.
+    expect(specs[0]?.onCloseCard?.({ cardId: owned.id, reason: "again" })).toBe(
+      `Card "${owned.id}" is already closed, so nothing more is needed to close it.`,
+    );
   });
 
   /**
@@ -1393,10 +1401,11 @@ describe("CrewSupervisor: a card reaches the stage at its author's close-out", (
     asked.resolve({
       "clear-sentences": answer("fails"),
       // A reading no model could answer says nothing.
-      "effect-stated": answer("unclear", "failed"),
+      oriented: answer("unclear", "failed"),
+      "next-step": answer("fails"),
     });
     expect(await shown).toBe(
-      `card-${taskId}-done Reader check: the card is up; the decision model read it as not passing clear sentences. If you agree, revise it once under the same id; if not, leave it as it is.`,
+      `card-${taskId}-done Reader check: the card is up; the decision model read it as not passing clear sentences and next step. If you agree, revise it once under the same id; if not, leave it as it is.`,
     );
 
     on = false;

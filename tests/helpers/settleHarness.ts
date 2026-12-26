@@ -95,6 +95,10 @@ export function settleWorld(
     copiesOf?: SettleServiceHost["copiesOf"];
     /** The project's folder; absent, one that does not exist, which a check reading refuses. */
     projectPath?: string;
+    /** The turn a close's sweep waits for, as the app wires it; absent, it runs on the close's own. */
+    ownTurn?: SettleServiceHost["ownTurn"];
+    /** Told the task's state at each sweep of the rows that waited on it. */
+    swept?: (state: string) => void;
   } = {},
 ): SettleWorld {
   const now = 1_000;
@@ -223,7 +227,8 @@ export function settleWorld(
     },
     notifyOp: (wake) => wakes.push(wake.facts),
     pokeInbox: () => {},
-    sweepGates: async () => {},
+    sweepGates: async () => options.swept?.(state()),
+    ownTurn: options.ownTurn,
     broadcastCrewCounts: () => {},
     broadcastEvent: () => {},
   };

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "moved-project-keeps-push-address",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A project folder you move with your first mate keeps pushing where it did",
+      "body": "When you move your first mate to another computer, each project folder there now keeps where its changes are pushed, including a project set to send changes from your own fork. Before, a moved folder lost that, so its pushes could go to the original project instead of your fork.",
+      "noPicture": "No screen changes: the moved folder pushes where it did before the move.",
+      "noDocsSite": "No docs site page describes what a moved project folder keeps; docs/devices.md does, and this change updates it.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

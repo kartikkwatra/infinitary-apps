@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "scale-live-work",
+      "reason": "Only the repository's scale check, test fixtures and testing guide change."
+    }
+  ]
+}

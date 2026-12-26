@@ -206,6 +206,12 @@ describe("Google as an integration", () => {
             every: 5,
             filters: [{ name: "calendar", label: "Calendar", defaultValue: "primary" }],
           }),
+          // Outside request #422: a Google read's answer is watched inside the shared five minutes.
+          expect.objectContaining({
+            name: "answer_changed",
+            label: "Its answer changes",
+            every: 5,
+          }),
         ],
       }),
     ]);
@@ -1542,6 +1548,26 @@ describe("Calendar on the shared Google row", () => {
       "Calendar polling proof",
       JSON.stringify({ initial, changed: next, cancelled, resync, resumed }),
     );
+  });
+
+  it("watches a Calendar read's answer and tells only the event a later answer added (outside request #422)", async () => {
+    const { google, integrations } = await signedIn();
+    google.calendar.change(STUDIO_CALENDAR, SHOOT_EVENT);
+    const filter = {
+      read: "list_events",
+      input: JSON.stringify({ calendar: STUDIO_CALENDAR, max: 10 }),
+    };
+    const look = (cursor: string | null) =>
+      integrations.look("google", "answer_changed", cursor, filter);
+    const placed = await look(null);
+    expect(placed.items).toEqual([]);
+    expect((await look(placed.cursor)).items).toEqual([]);
+    google.calendar.change(STUDIO_CALENDAR, { ...SHOOT_EVENT, summary: "Lighting ready" });
+    const changed = await look(placed.cursor);
+    expect(changed.items).toHaveLength(1);
+    expect(outside(changed.items[0]?.summary ?? "")).toContain("Lighting ready");
+    expect(outside(changed.items[0]?.summary ?? "")).not.toContain(SHOOT_EVENT.summary);
+    expect((await look(changed.cursor)).items).toEqual([]);
   });
 
   it("asks Calendar to add and remove guests when the guest list is replaced", async () => {

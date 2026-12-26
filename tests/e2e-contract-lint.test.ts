@@ -1,9 +1,13 @@
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "./helpers/scratchDirs";
 import { lintFrameActions } from "./lint/e2eFrameActions";
+
+// Five times the slowest case's fastest run on the Linux check machine
+// (1.2 s), rounded up (docs/test-cohorts.md, "Budgets").
+vi.setConfig({ testTimeout: 10_000 });
 
 /**
  * The e2e assertion contract's lint (docs/testing.md, "The e2e assertion

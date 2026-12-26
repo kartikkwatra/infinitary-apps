@@ -1,25 +1,4 @@
 ---
-source:
-  start:
-    "36cb9da5d82b7fde"
-  "#the-apps-own-panels":
-    "34f3e368de2569f9"
-  "#arrange-your-panels":
-    "03bec221a1bf3117"
-  "#show-a-panel-only-in-some-projects":
-    "64037fac2732e70e"
-  "#remove-a-panel":
-    "2ff4bf3ec6a9225b"
-  "#use-the-keyboard":
-    "8f105bc859d03d84"
-  "#panels-your-first-mate-builds-for-you":
-    "ff78e25c6348225f"
-  "#files-a-panel-shows":
-    "6168c3b263e83377"
-  "#panels-from-your-projects":
-    "ea85538008423599"
-  "#turn-your-panels-off":
-    "8fe81eec21e4708d"
 title: Bảng
 description: Các bảng nằm ở hai bên trái và phải của cửa sổ và hiển thị các tác vụ của bạn, hoạt động của thủy thủ đoàn và bất cứ thứ gì khác bạn nhờ thuyền phó xây dựng.
 ---
@@ -120,6 +99,9 @@ Bạn có thể yêu cầu một bảng của riêng mình.
 Hãy nói với thuyền phó bảng đó nên hiển thị gì, chẳng hạn “Hãy làm cho tôi một bảng hiển thị thời tiết ở Tokyo”.
 Một thủy thủ xây dựng nó từ chính các thành phần của ứng dụng, nên nó trông giống phần còn lại của Infinitary.
 
+Có thể ai đó đã làm sẵn: hãy nhờ thuyền phó tìm trong các bảng mà mọi người chia sẻ.
+Thẻ của một bảng như vậy nêu tài khoản GitHub của tác giả và những gì bảng đọc, và không có gì được thêm cho đến khi bạn nhấn **Thêm**.
+
 Sau khi thủy thủ đoàn của bạn đã hoàn thành ba tác vụ, một ô trống **Tạo bảng của riêng bạn** xuất hiện ở đầu thanh bên trái.
 Nhấp vào đó để bắt đầu lời yêu cầu trong ô tin nhắn.
 Nhấp vào **Ẩn** của nó để cất nó đi vĩnh viễn.
@@ -143,6 +125,13 @@ Lật trang và phóng to một tệp PDF bằng các phím mũi tên và + ho�
 Bảng giữ bản sao riêng của từng tệp, tối đa 2 GB, và bỏ những bản cũ nhất trước.
 Các bản sao của nó biến mất khi bạn gỡ bỏ bảng.
 Trên iPhone hoặc iPad, tệp mở trong trình xem của điện thoại, giống như [tệp của thẻ](/vi/iphone-and-ipad/#open-a-cards-files).
+
+## Những gì một bảng có thể đọc {#what-a-panel-can-read}
+
+Một bảng chỉ đọc những gì thẻ của nó đã nêu khi bạn thêm nó, chẳng hạn các nhiệm vụ của bạn hoặc số token mỗi nhiệm vụ đã dùng.
+Một bảng cũng có thể đọc các thẻ của bạn và lựa chọn của bạn trên đó, câu trả lời của bạn trên thẻ, chuỗi trao đổi dưới các thẻ của bạn và tin nhắn của bạn gửi thuyền phó.
+Thẻ của nó nêu từng mục này trước khi bạn chọn **Thêm**, và một phiên bản mới hơn muốn một mục trong số đó sẽ hỏi lại.
+Một bảng không bao giờ đọc toàn bộ nội dung của một thẻ hay cài đặt của bạn.
 
 ## Bảng từ các dự án của bạn {#panels-from-your-projects}
 

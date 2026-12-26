@@ -5,7 +5,7 @@ import type { HomeMoveGap, HomeMoveProgress, HomeMoveReady } from "@shared/homeM
 import * as m from "@shared/i18n/messages.generated";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../design";
-import { useHereAs } from "../devices/useFirstMatePlace";
+import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
 import { MovePanel } from "./MovePanel";
 import { ReadyAddress } from "./ReadyAddress";
 import { SignInsThere } from "./SignInsThere";
@@ -25,7 +25,10 @@ const ENDED: readonly HomeMoveProgress["stage"][] = ["moved", "failed", "cancell
  * Which computer's Ready list is open, and the move's own progress, which
  * opens it again on whichever computer the move is going to.
  */
-export function useHomeMove(devices: readonly DeviceView[]): {
+export function useHomeMove(
+  devices: readonly DeviceView[],
+  enabled = true,
+): {
   asking: string | null;
   /** What this computer keeps on once the first mate left, as the switch that opened the list said. */
   leave: MoveLeave;
@@ -37,7 +40,11 @@ export function useHomeMove(devices: readonly DeviceView[]): {
   const [progress, setProgress] = useState<HomeMoveProgress | null>(null);
   useEffect(() => {
     const homeMove = window.infinitary?.devices?.homeMove;
-    if (!homeMove) return;
+    if (!homeMove || !enabled) {
+      setProgress(null);
+      setAsking(null);
+      return;
+    }
     let heard = false;
     const off = homeMove.onProgress((next) => {
       heard = true;
@@ -54,8 +61,11 @@ export function useHomeMove(devices: readonly DeviceView[]): {
         setAsking(latest.deviceId);
       })
       .catch(() => {});
-    return off;
-  }, []);
+    return () => {
+      heard = true;
+      off();
+    };
+  }, [enabled]);
   useEffect(() => {
     if (asking && !progress && !devices.some((device) => device.id === asking)) setAsking(null);
   }, [asking, devices, progress]);
@@ -181,6 +191,7 @@ export function HomeMoveQuestion({
 }) {
   const here = useHereAs();
   const label = wordedDeviceLabel(device);
+  const source = useFirstMateName();
   const [ready, setReady] = useState<HomeMoveReady | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
@@ -266,7 +277,9 @@ export function HomeMoveQuestion({
         sureShown ? (
           <>
             <Button size="sm" onClick={startHere}>
-              {m.settingsDevicesMoveStartHereConfirm()}
+              {source
+                ? m.settingsDevicesMoveStartOn({ device: source })
+                : m.settingsDevicesMoveStartHereConfirm()}
             </Button>
             <Button variant="ghost" size="sm" autoFocus onClick={() => setSure(false)}>
               {m.settingsDevicesMoveKeepWaiting()}
@@ -274,7 +287,9 @@ export function HomeMoveQuestion({
           </>
         ) : (
           <Button variant="secondary" size="sm" onClick={() => setSure(true)}>
-            {m.settingsDevicesMoveStartHere()}
+            {source
+              ? m.settingsDevicesMoveStartAgainOn({ device: source })
+              : m.settingsDevicesMoveStartHere()}
           </Button>
         )
       ) : running ? (
@@ -320,7 +335,7 @@ export function HomeMoveQuestion({
   );
   const sureLine = sure && (
     <div className="fm-devices-aside-say" data-tone="warn" role="alert" data-home-move-sure="">
-      {m.settingsDevicesMoveStartHereSure({ device: label })}
+      {here(m.settingsDevicesMoveStartHereSure({ device: label }))}
     </div>
   );
   if (panel?.move) {
@@ -338,7 +353,7 @@ export function HomeMoveQuestion({
               {m.settingsDevicesMoveSay({ device: label })}
             </div>
             <div className="fm-devices-aside-say" data-home-move-switches="">
-              {m.settingsDevicesMoveSwitchesOn({ device: label })} {leaveLine(leave)}
+              {m.settingsDevicesMoveSwitchesOn({ device: label })} {here(leaveLine(leave))}
             </div>
           </>
         )}
@@ -360,7 +375,7 @@ export function HomeMoveQuestion({
               {/* The Ready list may have said the Secrets go: until the move ends, the panel says they stay. */}
               {panel.move.secretsStay && running && (
                 <div className="fm-move-panel-say" data-home-move-secrets="">
-                  {m.devicesMovePanelSecretsStay({ computer: label })}
+                  {here(m.devicesMovePanelSecretsStay({ computer: label }))}
                 </div>
               )}
               {loginChoice}
@@ -388,7 +403,7 @@ export function HomeMoveQuestion({
       <div className="fm-devices-question">{m.settingsDevicesMoveQuestion({ device: label })}</div>
       <div className="fm-devices-aside-say">{m.settingsDevicesMoveSay({ device: label })}</div>
       <div className="fm-devices-aside-say" data-home-move-switches="">
-        {m.settingsDevicesMoveSwitchesOn({ device: label })} {leaveLine(leave)}
+        {m.settingsDevicesMoveSwitchesOn({ device: label })} {here(leaveLine(leave))}
       </div>
       {ours ? (
         // An older home sends no steps: its line says each step as before.

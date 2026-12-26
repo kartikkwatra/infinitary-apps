@@ -5,6 +5,7 @@ export class ProcessRoots {
   private readonly roots = new Map<number, string>();
   private readonly groups = new Map<number, ProcessGroupOwner>();
   private readonly protectedRoots = new Set<number>();
+  private readonly ownBrowsers = new Set<number>();
 
   add(pid: number, owner: string, protect = false): () => void {
     this.roots.set(pid, owner);
@@ -31,6 +32,19 @@ export class ProcessRoots {
     return () => {
       if (this.groups.get(group) === claim) this.groups.delete(group);
     };
+  }
+
+  /**
+   * A browser the app runs itself and gives a site a device in only on a
+   * person's yes (the task browser's Chrome), which no task's program is under.
+   */
+  addOwnBrowser(pid: number): () => void {
+    this.ownBrowsers.add(pid);
+    return () => this.ownBrowsers.delete(pid);
+  }
+
+  readOwnBrowsers(): ReadonlySet<number> {
+    return new Set(this.ownBrowsers);
   }
 
   readGroups(): ReadonlyMap<number, ProcessGroupOwner> {

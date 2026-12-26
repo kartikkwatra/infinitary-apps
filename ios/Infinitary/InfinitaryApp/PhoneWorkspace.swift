@@ -35,9 +35,18 @@ extension EnvironmentValues {
     struct RecordShown: Equatable { let task: String; let tabs: [String]; let tab: String }
     var recordShown: RecordShown?
 
-    /// Shows a card on Home: one on the stage comes forward, one put aside comes back first,
-    /// and an ended one opens as a past card.
+    /// Shows a card on Home: one on the stage comes forward, one put aside comes back first, one held off the stack (a
+    /// plan card away for its critique) is brought forward on the computer first, and an ended one opens as a past card.
     func openCard(_ id: String, in session: ReadOnlySession, beforeShow: (@MainActor () -> Void)? = nil) {
+        if let held = session.cards.first(where: { $0.id == id }), held.comesForward(on: session.board) {
+            guard session.canChange else { return }
+            Task {
+                guard (try? await session.bringForward(id)) != nil else { return }
+                beforeShow?()
+                restoring = id
+            }
+            return
+        }
         if let target = session.cards.first(where: { $0.id == id }), target.awaiting == nil || target.sentBackAt != nil {
             if target.minimized {
                 guard session.canChange else { return }
@@ -318,7 +327,17 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         panelKeySelected = false
         appearance?.duoPanelsShown = panelsFolded
     }
-    private enum Rail: Hashable { case tasks, activity, panels }
+    private enum Rail: Hashable {
+        case tasks, activity, panels
+
+        var title: String {
+            switch self {
+            case .tasks: PhoneMessages.phoneTabTasks()
+            case .activity: PhoneMessages.phoneTabActivity()
+            case .panels: PhoneMessages.phoneTabPanels()
+            }
+        }
+    }
     /// The wide layout (an iPad on its side, an open Duo) always shows the stage with its sidebar, without losing the compact tab selection.
     private var shown: PhoneTab { wideBar || homeAhead ? .home : selection }
     private var tabs: [PhoneTab] {
@@ -439,6 +458,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .background { PhonePanelsOutOfSight(model: panels) }
         // A folded or hidden panel keeps running; one on the screen is told so, and the tab leaves once none is left.
         .onChange(of: shown == .panels || (wideBar && !panelsFolded && !maximized && rail == .panels), initial: true) { _, visible in panels.visible = visible }
+        .onChange(of: scenePhase == .active, initial: true) { _, active in panels.active = active }
         .onChange(of: panels.available) { _, available in
             guard !available else { return }
             if selection == .panels { selection = .home }
@@ -460,7 +480,7 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
         .focusedSceneValue(\.phoneShare, shareActions)
         // The first reading is the layout the workspace opens in, so the bar starts there.
         .onChange(of: paged, initial: true) { old, paged in if old == paged { wideBar = paged } else { settle(paged) } }
-        .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible }
+        .onChange(of: shown == .home, initial: true) { _, visible in messageContext.cardsVisible = visible; panels.homeVisible = visible }
         .modifier(PhoneCallInWorkspace(call: session.call, card: messageContext.cardInFront, offered: session.offersCall && !callCovered))
         .onChange(of: session.projectFocus, initial: true) { _, focus in messageContext.projectFocus = focus; panels.focus = focus }
         // The message box is Home's alone, so a keyboard typing into it closes with the tab it leaves.
@@ -758,11 +778,9 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
     private var sidebar: some View {
         VStack(spacing: 0) {
             if (tasks != nil || panels.available) && !(rail == .tasks && messageContext.recordInPlace) {
-                Picker(PhoneMessages.phoneWorkspaceShow(), selection: $rail) {
-                    if tasks != nil { Text(PhoneMessages.phoneTabTasks()).tag(Rail.tasks) }
-                    Text(PhoneMessages.phoneTabActivity()).tag(Rail.activity)
-                    if panels.available { Text(PhoneMessages.phoneTabPanels()).tag(Rail.panels) }
-                }.pickerStyle(.segmented).labelsHidden()
+                let rails = (tasks != nil ? [Rail.tasks] : []) + [.activity] + (panels.available ? [.panels] : [])
+                PhoneSegmentedControl(name: PhoneMessages.phoneWorkspaceShow(), choices: rails.map(\.title),
+                                      selected: rails.firstIndex(of: rail)) { rail = rails[$0] }
                     .padding([.horizontal, .top], PhoneTheme.space4).padding(.bottom, PhoneTheme.space2)
                     // INF-1208's direction C: a page wider than the reading column keeps the picker over its lists.
                     .frame(maxWidth: PhoneColumn.width)
@@ -834,16 +852,12 @@ struct PhoneTabStrip: View {
     private var roundWidth: CGFloat { CGFloat(tabs.count) * (40 + 16.0 / 3) + 8 }
 
     private var picker: some View {
-        Picker(PhoneMessages.phoneWorkspaceTabs(), selection: $selection) {
-            ForEach(tabs, id: \.self) { tab in
-                Image(systemName: tab.symbol).accessibilityLabel(tab.title).tag(tab).accessibilityIdentifier(tab.identifier)
-            }
-        }
-        .pickerStyle(.segmented).labelsHidden()
+        PhoneSegmentedControl(name: PhoneMessages.phoneWorkspaceTabs(),
+                              segments: tabs.map { .symbol($0.symbol, title: $0.title, identifier: $0.identifier) },
+                              selected: tabs.firstIndex(of: selection)) { selection = tabs[$0] }
     }
 
     var body: some View {
-        // One segmented control: a second one bound to the same selection can write a stale tab back after a press.
         // The icons keep their size at every type setting, so the round width always fits between the side buttons.
         picker.frame(width: roundWidth)
         .dynamicTypeSize(...DynamicTypeSize.large)

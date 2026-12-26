@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { englishOf, type Said } from "@shared/i18n/said";
 import { LEFTOVERS_DATA_KEY, leftoversOf } from "@shared/leftoverPrograms";
 import { describe, expect, it, vi } from "vitest";
 import { fakeCrewmate, intentOf, setup } from "../../../tests/helpers/crewHarness";
@@ -24,6 +25,9 @@ import { LeftoverPrograms, leftBehindHere, placedLeftovers } from "./leftoverPro
 import { legacyStateOf } from "./seedTask";
 import { readStops, taskStopsCommand } from "./taskStops";
 import { TEMP_DIR_NAME } from "./taskTemp";
+
+/** A note as an agent reads it: its words, or its fact's English. */
+const words = (line: string | Said): string => (typeof line === "string" ? line : englishOf(line));
 
 const exec = promisify(execFile);
 
@@ -206,7 +210,7 @@ describe("a closed task's leftover programs", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -295,7 +299,7 @@ describe("a closed task's leftover programs", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: {
             carrierOf: (id) => records.get(id === "task-first" ? "task-next" : id),
             escalatedTo: () => [],
@@ -380,7 +384,7 @@ describe("a closed task's leftover programs", () => {
       tasks: {
         get: (id) => records.get(id),
         note: (id, text, options) =>
-          notes.push({ id, text, ...(options.data ? { data: options.data } : {}) }),
+          notes.push({ id, text: words(text), ...(options.data ? { data: options.data } : {}) }),
         graph: {
           carrierOf: (id) => records.get(id === "task-first" ? "task-next" : id),
           escalatedTo: () => [],
@@ -639,7 +643,7 @@ describe("a job the captain asked to keep", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -728,7 +732,7 @@ describe("a job the captain asked to keep", () => {
         tasks: {
           get: (id) => records.get(id),
           note: (_id, text, options) =>
-            notes.push({ text, ...(options.data ? { data: options.data } : {}) }),
+            notes.push({ text: words(text), ...(options.data ? { data: options.data } : {}) }),
           graph: { carrierOf: (id) => records.get(id), escalatedTo: () => [] },
         },
       });
@@ -828,7 +832,7 @@ describe("a job the captain asked to keep", () => {
       crewmatesDir,
       tasks: {
         get: (id) => records.get(id),
-        note: (_id, text) => notes.push(text),
+        note: (_id, text) => notes.push(words(text)),
         graph: { carrierOf: () => undefined, escalatedTo: () => [] },
       },
     });
@@ -858,9 +862,10 @@ describe("a job the captain asked to keep", () => {
     const merged = await placedLeftovers(tasks)("task-kept-there", { keeps: "keep" });
     const job = merged.kept?.[0];
     expect(
-      await runKeptJobHere(join(root, "work", "kept"), [
-        { action: "remove", label: job?.label, command: job?.remove, folder: job?.folder },
-      ]),
+      await runKeptJobHere(
+        [join(root, "work", "kept")],
+        [{ action: "remove", label: job?.label, command: job?.remove, folder: job?.folder }],
+      ),
     ).toEqual({ outcome: "ran" });
 
     expect(readFileSync(where, "utf8").trim().split("\n")).toEqual([
@@ -872,5 +877,61 @@ describe("a job the captain asked to keep", () => {
     expect(notes[0]).toBe('Leftovers at close: job "nightly photo backup" was removed.');
     expect(discarded.removed).toEqual([{ label: "nightly photo backup", outcome: "ran" }]);
     expect(copies.filter((copy) => !existsSync(join(copy, "backup.timer")))).toEqual([]);
+  });
+
+  /**
+   * docs/leftover-programs.md, "A first mate's move": the move's stop waits
+   * for the closes' sweeps already begun, so the job a merged close keeps is
+   * recorded before the stop names this computer's jobs under its new entry.
+   */
+  it("answers every begun sweep settled only once the job it kept is recorded", async () => {
+    const root = scratchDir("infinitary-kept-settled-");
+    const crewmatesDir = join(root, "crewmates");
+    taskStopsCommand(join(crewmatesDir, "task-merged"), Date.now).keep({
+      label: "nightly photo backup",
+      check: "true",
+      remove: "false",
+    });
+    const record = {
+      id: "task-merged",
+      key: "INF-11",
+      status: "done",
+      closedReason: "merged",
+      startedAt: Date.now() - 60_000,
+      worktreeDir: "",
+      workspaceState: "removed",
+      deviceId: null,
+    } as unknown as TaskRecord;
+    const sweeps = new LeftoverPrograms({
+      crewmatesDir,
+      graceMs: 2000,
+      tasks: {
+        get: (id) => (id === record.id ? record : undefined),
+        note: () => {},
+        graph: { carrierOf: () => undefined, escalatedTo: () => [] },
+      },
+    });
+    let crewmateStopped = () => {};
+    void sweeps.begin(
+      "task-merged",
+      new Promise<void>((resolve) => {
+        crewmateStopped = resolve;
+      }),
+    );
+    let settled = false;
+    const all = sweeps.allSettled().then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(settled).toBe(false);
+    crewmateStopped();
+    await all;
+    expect(sweeps.keptJobs.list()).toEqual([
+      expect.objectContaining({
+        computer: null,
+        label: "nightly photo backup",
+        task: "task-merged",
+      }),
+    ]);
   });
 });

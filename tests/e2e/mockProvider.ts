@@ -59,6 +59,9 @@ import {
 } from "./providerRequest";
 import { starterFor } from "./starters";
 
+/** The token use the stand-in provider reports for every request it answers. */
+export const MOCK_USAGE = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
+
 /**
  * A minimal OpenAI-completions-compatible server so e2e runs exercise the
  * real Pi pipeline (session -> provider request -> streamed deltas -> card)
@@ -587,7 +590,11 @@ export function settleNeedle(haystack: string, marker: string): string {
 }
 
 export async function startMockProvider(
-  options: { scenarios?: readonly Scenario[] } = {},
+  options: {
+    scenarios?: readonly Scenario[];
+    /** What the service counts a request's input as, for a conversation too long to send; undefined counts as usual. */
+    inputTokens?: (body: string) => number | undefined;
+  } = {},
 ): Promise<MockProviderServer> {
   const scenarios = (options.scenarios ?? []).map((start) => start());
   const replyCheckScenarios = (options.scenarios ?? []).flatMap((start, index) => {
@@ -679,7 +686,12 @@ export async function startMockProvider(
           body.lastIndexOf('"role": "user"'),
         );
         const latestUserTail = lastUserIndex >= 0 ? body.slice(lastUserIndex) : body;
-        const usage = { prompt_tokens: 42, completion_tokens: 17, total_tokens: 59 };
+        const counted = options.inputTokens?.(rawBody) ?? MOCK_USAGE.prompt_tokens;
+        const usage = {
+          ...MOCK_USAGE,
+          prompt_tokens: counted,
+          total_tokens: counted + MOCK_USAGE.completion_tokens,
+        };
         const hasToolResults =
           latestUserTail.includes('"tool_call_id"') ||
           latestUserTail.includes('"tool_use_id"') ||
@@ -1365,6 +1377,14 @@ export async function startMockProvider(
                   goal: mockSpawnGoal(title),
                   user_words: `${SPAWN_PROMPT_MARKER} ${title}`,
                   ...(bound ? { repo_id: bound[1] } : {}),
+                  // No scripted direction lets a change merge on its own as it
+                  // starts, so a spawn that does not ask who merges leaves its
+                  // merging to the project and its merge offer, which a project
+                  // that asks first with a heard direction requires
+                  // (START_DIRECTION_UNSET, src/core/prompts/startDirection.ts).
+                  ...(title.includes(AUTONOMY_ASK_MARKER)
+                    ? {}
+                    : { leave_merging_to_project: true }),
                   // A task that only answers, in its project (FI3-1571 piece 4).
                   ...(title.includes(WRITE_ASK_ANSWER_MARKER) ||
                   title.includes(UNSAFE_DATA_READER_MARKER) ||
@@ -1586,7 +1606,8 @@ export function newestOpenAsk(served: string): string | undefined {
  * rows in the in-turn state, after playing every served context in order. A
  * complete context lists every open message; a context of changes lists
  * only the rows that changed, replacing earlier rows by ask_id, and the ids
- * it removed. Each row is a table line (`<ask_id>,"<sent>",<state>`) or,
+ * it removed. A complete context after a fold lists them as open_ask_lines,
+ * newest first and without their times, which a later changed or removed row replaces. Each row is a table line (`<ask_id>,"<sent>",<state>`) or,
  * when a row carries a nested field such as `running`, a list item
  * (`- ask_id: ...` then `sent:` and `state:`). The encoder quotes an id that
  * reads as a number (all digits, or digits around one e), wherever it
@@ -1599,12 +1620,20 @@ export function inTurnOpenAsks(served: string): string[] {
     // A complete context lists every open message, or none by leaving the section out.
     if (/^delivery: "?complete/m.test(text) || /^removed_sections.*\bopen_asks\b/m.test(text))
       rows.clear();
-    const at = text.search(/^open_asks[[:]/m);
-    if (at < 0) continue;
-    const rest = text.slice(at).split("\n").slice(1);
+    const section = (name: string) => {
+      const at = text.search(new RegExp(`^${name}[[:]`, "m"));
+      if (at < 0) return [];
+      const lines = text.slice(at).split("\n").slice(1);
+      const end = lines.findIndex((line) => !/^\s/.test(line));
+      return end < 0 ? lines : lines.slice(0, end);
+    };
+    // Every line sorts before a row that has its time, and each before the line above it.
+    section("open_ask_lines").forEach((line, n) => {
+      const id = line.match(/^\s*"?([0-9a-f]{8})"?,/)?.[1];
+      if (id) rows.set(id, { sent: `0${9999 - n}`, inTurn: line.includes(IN_TURN) });
+    });
     let item: { sent: string; inTurn: boolean } | undefined;
-    for (const line of rest) {
-      if (!/^\s/.test(line)) break;
+    for (const line of section("open_asks")) {
       const removed = line.match(/^\s*removed\[\d+\]: (.*)$/);
       if (removed)
         for (const id of removed[1]?.split(",") ?? []) rows.delete(id.trim().replaceAll('"', ""));

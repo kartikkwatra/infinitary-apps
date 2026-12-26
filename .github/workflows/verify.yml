@@ -113,6 +113,18 @@ on:
         required: false
         type: boolean
         default: false
+      # The live pi.dev catalog probe's place in the Mac unit lane
+      # (scripts/mac-unit-tests.ts, LIVE_CATALOG_PROBE): pi.dev serving a newer
+      # model fails it with no change at fault. The swept batch's calls pass
+      # warn, a step of its own that warns and never fails the lane; an alpha
+      # that reuses a batch's or main's Mac lanes passes only, the probe alone
+      # as its gate (release.yml's live-catalog job); every other call gates on
+      # it in the unit step (docs/testing.md, "The swept batch").
+      live_catalog:
+        description: Where the Mac unit lane runs the live pi.dev catalog probe - gate (in the unit step), warn (a step of its own that only warns) or only (the probe alone, as the unit step)
+        required: false
+        type: string
+        default: gate
       # Only main.yml's and contributors.yml's calls take it (docs/testing.md,
       # "Main's desktop release check"): their runs have no verdict job, so a group
       # whose files passed their confirm passes in its own job, and the run
@@ -607,11 +619,27 @@ jobs:
         if: ${{ !cancelled() && matrix.lane == 'mac-unit' && steps.install.outcome == 'success' }}
         timeout-minutes: 60
         continue-on-error: ${{ inputs.confirm_lanes_in_group == true }}
+        env:
+          LIVE_CATALOG: ${{ (inputs.live_catalog == 'warn' || inputs.live_catalog == 'only') && inputs.live_catalog || 'gate' }}
         # pipefail: the step fails when the tests do, not when the tee does.
         run: |
           set -o pipefail
-          mac_tests="$(node scripts/mac-unit-tests.ts)"
+          mac_tests="$(node scripts/mac-unit-tests.ts --live-catalog "$LIVE_CATALOG")"
           pnpm test $mac_tests 2>&1 | tee "$RUNNER_TEMP/lane-tests.log"
+      # A swept batch's live pi.dev catalog probe (inputs.live_catalog warn):
+      # its failure is a warning on the run and its summary, never the lane's,
+      # and its log stays out of lane-tests.log, so no confirm reruns it.
+      - id: live-catalog
+        name: Live pi.dev catalog probe (warns, never holds the batch)
+        if: ${{ !cancelled() && matrix.lane == 'mac-unit' && steps.install.outcome == 'success' && inputs.live_catalog == 'warn' }}
+        # The probe's own limit is a minute (piCatalogProbe.test.ts), so only
+        # a stalled runner reaches this one.
+        timeout-minutes: 10
+        run: |
+          if ! pnpm test $(node scripts/mac-unit-tests.ts --live-catalog only); then
+            echo "::warning title=Live pi.dev catalog probe failed::pi.dev's catalog no longer meets the model list contract (docs/model-lists.md); the batch goes on, and the next alpha's check fails on it until the model list is fixed."
+            printf '### Live pi.dev catalog probe failed\n\npi.dev no longer meets the model list contract (docs/model-lists.md). The batch goes on; the next alpha fails on it until the model list is fixed.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
       # The app built in every lane but mac-unit, whose unit files run from
       # source: each lane is a machine of its own, and its install and build
       # take seconds beside a hand-over between jobs (INF-724). The journeys
@@ -915,6 +943,7 @@ jobs:
           STAGES: >-
             install=${{ steps.install.outcome }}
             unit=${{ steps.unit.outcome }}
+            live-catalog=${{ steps.live-catalog.outcome }}
             build=${{ steps.build.outcome }}
             recorder=${{ steps.recorder.outcome }}
             e2e=${{ steps.e2e.outcome }}
@@ -1112,6 +1141,9 @@ jobs:
           INFINITARY_PERF_BUDGETS: ${{ inputs.perf && '1' || '' }}
           # Also writes each file's time, which the next step keeps (vitest.config.ts).
           INFINITARY_TEST_TIMING_FILE: vitest-timing.json
+          # The unit groups also record the project files each test file read, which
+          # scripts/read-ledger.ts turns into the ledger the unit test chooser reads.
+          INFINITARY_READ_LEDGER_DIR: ${{ matrix.tests == 'Unit tests' && format('{0}/vitest-reads', runner.temp) || '' }}
       # Main's confirm of this group (inputs.confirm_in_group; INF-8458's fix,
       # the captain's pick "Both: rerun less often, and confirm what still
       # reruns"): once the tests failed, the test files the log names as
@@ -1159,6 +1191,14 @@ jobs:
         with:
           name: ${{ format('vitest-timing-{0}-{1}-of-{2}', matrix.tests, matrix.shard, matrix.shards) }}
           path: Application Support/firstmate/vitest-timing.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Keep the files each test read
+        if: ${{ always() && matrix.tests == 'Unit tests' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ format('vitest-reads-{0}-{1}-of-{2}', matrix.tests, matrix.shard, matrix.shards) }}
+          path: ${{ runner.temp }}/vitest-reads
           if-no-files-found: ignore
           retention-days: 14
 

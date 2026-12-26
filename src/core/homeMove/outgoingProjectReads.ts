@@ -1,5 +1,5 @@
-import type { MovedProject } from "@shared/homeMove";
-import { git } from "../workspace/git";
+import { MOVED_PROJECT_REMOTES, type MovedProject } from "@shared/homeMove";
+import { configValues, git, taskRemoteName } from "../workspace/git";
 
 /**
  * A repository's objects as git counts them, packed and loose, which is
@@ -20,6 +20,23 @@ export async function packedSize(path: string): Promise<number> {
   return kib * 1024;
 }
 
+/**
+ * The remotes a move carries, in the order it sends them: origin first, which
+ * a takeover clones from, then the project's own remotes, then the app's task
+ * remotes (`taskRemoteName`), each kept in the order given, up to what a
+ * destination reads. `git remote` lists names sorted, and every
+ * `infinitary-<branch>` sorts before origin, so the first names git lists can
+ * all be task remotes. A person's own remote named like one waits with them.
+ */
+export function carriedRemoteNames(names: readonly string[]): string[] {
+  const task = (name: string) => name.startsWith(taskRemoteName(""));
+  return [
+    ...names.filter((name) => name === "origin"),
+    ...names.filter((name) => name !== "origin" && !task(name)),
+    ...names.filter((name) => name !== "origin" && task(name)),
+  ].slice(0, MOVED_PROJECT_REMOTES);
+}
+
 /** A repository's remotes, or null for a folder that is not one. */
 export async function readRemotes(path: string): Promise<MovedProject["remotes"] | null> {
   try {
@@ -32,7 +49,7 @@ export async function readRemotes(path: string): Promise<MovedProject["remotes"]
     .map((line) => line.trim())
     .filter(Boolean);
   const remotes: MovedProject["remotes"] = [];
-  for (const name of names.slice(0, 32)) {
+  for (const name of carriedRemoteNames(names)) {
     // The address as saved, never as a url.<base>.insteadOf rule rewrites it,
     // which `git remote get-url` applies: the new home compares the folder's
     // saved address with the project's and asks when they differ. A remote
@@ -54,7 +71,43 @@ export async function readRemotes(path: string): Promise<MovedProject["remotes"]
       }).catch(() => "")
     ).trim();
     const branch = head.startsWith(`${name}/`) ? head.slice(name.length + 1) : "";
-    if (url) remotes.push({ name, url, ...(branch ? { head: branch } : {}) });
+    // The folder's own lines: a push address in the person's global config stays in it.
+    const pushUrls = (
+      await configValues(path, ["--local"], `remote.${name}.pushurl`).catch(() => [])
+    ).slice(0, 32);
+    const managedPush = name === "origin" ? await managedPushOf(path) : undefined;
+    if (url)
+      remotes.push({
+        name,
+        url,
+        ...(branch ? { head: branch } : {}),
+        ...(pushUrls.length ? { pushUrls } : {}),
+        ...(managedPush ? { managedPush } : {}),
+      });
   }
   return remotes;
+}
+
+/**
+ * The contribution push the app set on origin (`setManagedOriginPush`) with
+ * the lines it replaced; none when unset, or when what it replaced cannot be
+ * read: `clearManagedOriginPush` refuses such a folder, so only its push
+ * address crosses.
+ */
+async function managedPushOf(
+  path: string,
+): Promise<MovedProject["remotes"][number]["managedPush"]> {
+  const read = async (key: string) =>
+    (await configValues(path, ["--local"], key).catch(() => []))[0];
+  const push = await read("infinitary.contributionPush");
+  if (!push) return undefined;
+  let previous: unknown;
+  try {
+    previous = JSON.parse((await read("infinitary.contributionPushPrevious")) ?? "[]");
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(previous) || previous.some((value) => typeof value !== "string"))
+    return undefined;
+  return { push, previous: previous.slice(0, 32) };
 }

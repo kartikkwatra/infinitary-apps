@@ -247,15 +247,14 @@ public enum PhoneSwipeDecision {
         return nil
     }
 
-    /// A plan card's Critique (#426): its press starts a critique and leaves the card up for its choice, so it is
-    /// never a card's answer, never flies the card off and no throw presses it (the Mac's `cardActions.ts`).
+    /// A plan card's Critique (#426): its press starts a critique and sends the card off the stage until the critique is
+    /// in, as the Mac does, so its tap flies the card off like any other while no throw presses it.
     public static func isCritique(_ action: PhoneJSON) -> Bool {
         action["critique"].flag
     }
 
-    /// Which way a tapped footer button flies a card off the deck in Swipe to decide mode; nil when the card stays.
-    public static func tapDirection(for action: PhoneJSON, on card: PhoneCard) -> PhoneSwipeTapDirection? {
-        if isCritique(action) { return nil }
+    /// Which way a tapped footer button flies a card off the deck in Swipe to decide mode.
+    public static func tapDirection(for action: PhoneJSON, on card: PhoneCard) -> PhoneSwipeTapDirection {
         if action["default"].flag { return .towardMain }
         let others = footerOrder(of: card).filter { !$0["default"].flag }
         if let noIdx = noActionIndex(in: others, on: card), others[noIdx] == action, !isDanger(action) {

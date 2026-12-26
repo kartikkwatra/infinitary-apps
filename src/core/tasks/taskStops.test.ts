@@ -174,6 +174,24 @@ describe("task keeps", () => {
     expect(existsSync(earlier?.folder ?? "")).toBe(true);
   });
 
+  // After a first mate's move, one computer lists the jobs kept in its first mate's kept
+  // folders and in its work's under one entry, each by its folder's name (`keptJobId`;
+  // docs/leftover-programs.md, "A first mate's move"), so two of one task never share a name.
+  it("gives a new kept folder a name that neither the first mate's nor the work's kept folders there hold", () => {
+    const data = scratchDir("infinitary-keeps-");
+    const asHome = join(data, "crewmates", "task-7");
+    const first = taskStopsCommand(asHome, () => 0).keep(BACKUP).kept;
+    expect(first?.folder).toBe(join(data, "kept", "task-7-s1"));
+
+    const inWork = taskStopsCommand(join(data, "work", "tasks", "task-7"), () => 0);
+    const second = inWork.keep({ ...BACKUP, label: "weekly photo backup" }).kept;
+    expect(second).toMatchObject({ id: "s2", folder: join(data, "work", "kept", "task-7-s2") });
+
+    rmSync(asHome, { recursive: true });
+    const third = taskStopsCommand(asHome, () => 0).keep({ ...BACKUP, label: "monthly sync" }).kept;
+    expect(third).toMatchObject({ id: "s3", folder: join(data, "kept", "task-7-s3") });
+  });
+
   it("hands its keeps to the task that carries the work on, its kept folder unmoved", () => {
     const tasksDir = join(scratchDir("infinitary-keeps-"), "crewmates");
     const from = join(tasksDir, "first");

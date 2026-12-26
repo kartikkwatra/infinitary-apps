@@ -2,7 +2,7 @@ Quiet log of major crewmate events (spawned, reported back, decommissioned) show
 
 On the home shell the feed is the `Activity` panel of the left side rail: it docks to the bottom and hugs its content, with the feed body capped at 320px (plus the host header and padding), at the rail's width (`--rail-width`), inside the host's panel chrome (title and collapse are the host's; the feed styles only the body).
 Rows fill the column; overflow-y auto when there are more than fit.
-Every row stays on one line: the colored type dot is at the far left, overflowing text ellipsizes, and the relative timestamp aligns at the right.
+Every row stays on one line: the colored type dot is at the far left, overflowing text ellipsizes, and the relative timestamp aligns at the right, whole in every language: the text gives way to a longer one.
 The dot, the words' x-height and the timestamp's x-height share one centre (readme, Type: one line beside a dot or an icon).
 The dot shows nothing on rest and is no Tab stop: the line's own words say what its color does.
 Newest stays at the bottom; pin to the bottom as events arrive unless the user has scrolled up, and re-pin when the column itself resizes.

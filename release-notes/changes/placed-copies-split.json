@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-copies-split",
+      "reason": "Internal: the home's moves of a task between computers and its writes of evidence and artifact files into a working copy there move out of placedCopies.ts into their own files, so the file stays under the size warning. Nothing a person sees in the app changes."
+    }
+  ]
+}

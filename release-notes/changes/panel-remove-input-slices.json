@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "panel-remove-input-slices",
+      "reason": "Test-only: the two browser checks that give the panel removal doors every sequence of up to three inputs now run in eleven files of one slice each, so each finishes inside its own limit on a loaded computer; the sequences, oracles and app are unchanged."
+    }
+  ]
+}

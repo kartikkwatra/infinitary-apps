@@ -3,6 +3,7 @@ import {
   releaseNoteToShow,
   UNKNOWN_RELEASE_TRACKING,
 } from "@shared/releaseTracking";
+import { isNewerVersion } from "@shared/semver";
 import { describe, expect, it } from "vitest";
 import { releaseNotesView } from "./shown";
 
@@ -37,7 +38,7 @@ const tracking = {
 
 describe("the release notes the app showed", () => {
   it("lists each note that made a card, newest first, each named with its channel", () => {
-    const view = releaseNotesView(tracking, "0.1.28-alpha.1");
+    const view = releaseNotesView(tracking, { version: "0.1.28-alpha.1" });
     expect(view.name).toBe("alpha 0.1.28-alpha.1");
     expect(view.notes).toEqual([
       { version: "0.1.27", name: "stable 0.1.27", cardId: "card-27", listed: false, shownAt: 300 },
@@ -53,12 +54,24 @@ describe("the release notes the app showed", () => {
   });
 
   it("has none before a note was shown", () => {
-    expect(releaseNotesView(UNKNOWN_RELEASE_TRACKING, "0.1.28").notes).toEqual([]);
+    expect(releaseNotesView(UNKNOWN_RELEASE_TRACKING, { version: "0.1.28" }).notes).toEqual([]);
+  });
+});
+
+// A build of someone's own copy carries a fourth number (own-main-build/README.md).
+describe("the version named on a patched build", () => {
+  it("ends with the build's number, while the version compared keeps three", () => {
+    const view = releaseNotesView(tracking, { version: "0.8.21", patchedBuild: 1 });
+    expect(view.name).toBe("stable 0.8.21.1");
+    expect(view.version).toBe("0.8.21");
+    expect(isNewerVersion("0.8.22", view.version)).toBe(true);
+    // Four numbers in the version itself would hide every later release.
+    expect(isNewerVersion("0.8.22", "0.8.21.1")).toBe(false);
   });
 });
 
 describe("the note What's new opens", () => {
-  const { notes } = releaseNotesView(tracking, "0.1.28-alpha.1");
+  const { notes } = releaseNotesView(tracking, { version: "0.1.28-alpha.1" });
 
   it("is the newest that listed changes, past a newer one that said nothing was new", () => {
     expect(releaseNoteToShow(notes)?.cardId).toBe("card-27a");

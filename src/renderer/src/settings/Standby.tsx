@@ -21,7 +21,11 @@ export function useStandbyViews(): StandbyViews {
     const standby = window.infinitary?.devices?.standby;
     if (!standby) return;
     let current = true;
-    const stop = standby.onViews((next) => setViews(next));
+    const stop = standby.onViews((next) => {
+      // An answer to the initial read must not undo a newer push.
+      current = false;
+      setViews(next);
+    });
     standby
       .list()
       .then((next) => {

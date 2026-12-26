@@ -1,9 +1,9 @@
+import { appPanelTitleWords } from "@shared/appPanelWords";
 import { chordLabel } from "@shared/keyboard";
 import { arrangePanels, RAIL_SLOTS, resetChangesLayout } from "@shared/panelArrangement";
 import { offForFocus } from "@shared/panelProjects";
 import type { RailSide, RailY } from "@shared/plugins/manifest";
 import { isPanelHidden } from "@shared/preferences";
-import { builtinSurface } from "@shared/surfaces";
 import type React from "react";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import { useProjectFocus } from "../app/projectFocus";
@@ -42,7 +42,7 @@ import {
   rowStep,
   stateWords,
 } from "./panelsWords";
-import { ROW_GAP, SECTION_GAP, SectionLabel } from "./settingRows";
+import { ROW_GAP, SECTION_GAP } from "./settingRows";
 
 /**
  * Settings → Panels (INF-2344; design skill
@@ -216,7 +216,7 @@ export function PanelsTab() {
     removeFlow.dispatch({ kind: "ask", panel: removable });
   };
 
-  const titleOf = (id: string) => byId.get(id)?.title ?? builtinSurface(id)?.title ?? id;
+  const titleOf = (id: string) => byId.get(id)?.title ?? appPanelTitleWords(id)?.() ?? id;
   const stateOf = (id: string) => {
     const panel = byId.get(id);
     const side = RAIL_SLOTS.find((slot) => arrangement[slot.x][slot.y].includes(id))?.x ?? "left";
@@ -298,7 +298,6 @@ export function PanelsTab() {
 
   return (
     <div data-panels-settings="">
-      <SectionLabel>{PANELS_WORDS.heading}</SectionLabel>
       <p
         style={{
           margin: `0 0 ${ROW_GAP}`,
@@ -511,7 +510,6 @@ export function PanelsTab() {
                             paddingInlineStart: "calc(var(--space-6) + var(--space-2))",
                             paddingInlineEnd: "var(--space-3)",
                             background: "var(--bg-2)",
-                            borderInlineStart: "2px solid var(--accent)",
                           }}
                         >
                           <ProjectsPicker

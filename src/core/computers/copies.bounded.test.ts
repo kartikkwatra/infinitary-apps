@@ -27,8 +27,10 @@ import { homeCopies } from "./homeCopies";
  */
 
 // Integration budget (docs/test-cohorts.md): real git on every case, about
-// thirty gits a case and fifty-six cases a side in four lanes at once;
-// each side's sweep is one test, so its budget is the whole sweep's.
+// 115 gits a case, nearly all of them the product's own. Each test is one
+// side's eight cases for one place the checkout stands, with or without
+// edits, in four lanes, so its budget is that group's sweep, not the side's
+// whole one.
 vi.setConfig({ testTimeout: 90_000 });
 
 vi.mock("../utilityQos", async (importOriginal) =>
@@ -69,6 +71,27 @@ function cases(): Case[] {
           branchOnly: true,
         });
   return all;
+}
+
+/**
+ * Where a case's copy stands, and whether it holds edits, with what varies
+ * beside them: the group its tests run, eight cases each.
+ */
+function standing(c: Case): string {
+  if (c.branchOnly)
+    return "for a task branch whose folder is gone, in every combination of commits, merge and home repository";
+  const copy =
+    c.checkout === "detached"
+      ? "a detached copy"
+      : `a copy on ${c.checkout === "task branch" ? "its task branch" : "another branch"}`;
+  return `for ${copy} holding ${c.edits ? "edits" : "no edits"}, in every combination of commits, merge and home repository`;
+}
+
+/** Every case, each in the one group its standing names. */
+function groups(): Map<string, Case[]> {
+  const by = new Map<string, Case[]>();
+  for (const c of cases()) by.set(standing(c), [...(by.get(standing(c)) ?? []), c]);
+  return by;
 }
 
 function named(c: Case): string {
@@ -189,9 +212,11 @@ async function checkCase(
 ): Promise<void> {
   const work = await makeWork(copy.cwd, c, task);
   const unmerged = work.unmergedCommits.length > 0 || work.edit !== null;
-  const status = await side.status(task);
-  expect(status.present && holdsUnmergedWork(status), named(c)).toBe(unmerged);
+  // One read: every side's shape is its own status reading as `copyShapeOf`
+  // builds it, so its unmerged reading is the status's, and a second read
+  // of the status would cost about a sixth of the case's time again.
   const shape = await side.shape(task);
+  expect(shape.unmerged !== null && holdsUnmergedWork(shape.unmerged), named(c)).toBe(unmerged);
   expect(shape.folder, named(c)).toBe(c.branchOnly ? null : copy.cwd);
   expect(shape.leftoverBranches, named(c)).toEqual(c.branchOnly ? [work.branch] : []);
 
@@ -226,13 +251,16 @@ async function checkCase(
 }
 
 /**
- * Every case, split into lanes that each run on a project of their own, so
- * one lane's merge never reaches another's main line while they run at once.
+ * A group's cases, split into lanes that each run on a project of their
+ * own, so one lane's merge never reaches another's main line while they run
+ * at once.
  */
-async function inLanes(run: (lane: Case[], index: number) => Promise<void>): Promise<void> {
-  const all = cases();
+async function inLanes(
+  group: readonly Case[],
+  run: (lane: Case[], index: number) => Promise<void>,
+): Promise<void> {
   const lanes = Array.from({ length: LANES }, (_, index) =>
-    all.filter((_, at) => at % LANES === index),
+    group.filter((_, at) => at % LANES === index),
   );
   await Promise.all(lanes.map(run));
 }
@@ -240,45 +268,55 @@ async function inLanes(run: (lane: Case[], index: number) => Promise<void>): Pro
 const LANES = 4;
 
 describe("removing a working copy at a close or in a leftover pass deletes no work that neither merged nor is kept at the home", () => {
-  it.concurrent("holds at the home, for every combination of edits, commits, checkout, merge and home repository", async () => {
-    await inLanes(async (lane, index) => {
-      const { home } = await project();
-      const workspace = new WorkspaceService(
-        appPathsFor(scratchDir("infinitary-copies-rule-home-")),
-        {
-          pool: false,
-        },
-      );
-      let n = 0;
-      for (const c of lane) {
-        const task = `h${index}-${++n}`;
-        const made: TaskWorkspace = await workspace.createTaskWorktree(task, home);
-        await check(
-          c,
-          task,
-          homeCopies(workspace, async () => made),
-          made,
-          home,
-        );
-      }
-    });
-  });
+  // The groups run one after another, each group's two sides at once.
+  for (const [title, group] of groups())
+    describe(title, () => {
+      it.concurrent("holds at the home", async () => {
+        await inLanes(group, async (lane, index) => {
+          const { home } = await project();
+          const workspace = new WorkspaceService(
+            appPathsFor(scratchDir("infinitary-copies-rule-home-")),
+            {
+              pool: false,
+            },
+          );
+          let n = 0;
+          for (const c of lane) {
+            const task = `h${index}-${++n}`;
+            const made: TaskWorkspace = await workspace.createTaskWorktree(task, home);
+            await check(
+              c,
+              task,
+              homeCopies(workspace, async () => made),
+              made,
+              home,
+            );
+          }
+        });
+      });
 
-  it.concurrent("holds on a computer that runs work, for every combination of edits, commits, checkout, merge and home repository", async () => {
-    await inLanes(async (lane, index) => {
-      const { origin, home } = await project();
-      const dataDir = scratchDir("infinitary-copies-rule-there-");
-      const copies = new WorkingCopies(dataDir, { pool: false });
-      let n = 0;
-      for (const c of lane) {
-        const task = `t${index}-${++n}`;
-        const { dir } = await copies.prepare(task, { origin });
-        // A branch left with no folder is found as the computer finds one at its start.
-        const side = copiesThere({ dataDir, copies }).copiesOn(THERE);
-        await check(c, task, c.branchOnly ? leftoverFound(side, copies) : side, { cwd: dir }, home);
-      }
+      it.concurrent("holds on a computer that runs work", async () => {
+        await inLanes(group, async (lane, index) => {
+          const { origin, home } = await project();
+          const dataDir = scratchDir("infinitary-copies-rule-there-");
+          const copies = new WorkingCopies(dataDir, { pool: false });
+          let n = 0;
+          for (const c of lane) {
+            const task = `t${index}-${++n}`;
+            const { dir } = await copies.prepare(task, { origin });
+            // A branch left with no folder is found as the computer finds one at its start.
+            const side = copiesThere({ dataDir, copies }).copiesOn(THERE);
+            await check(
+              c,
+              task,
+              c.branchOnly ? leftoverFound(side, copies) : side,
+              { cwd: dir },
+              home,
+            );
+          }
+        });
+      });
     });
-  });
 });
 
 /** The side, once the computer's scan found the branches left with no folder (`WorkingCopies.sweep`). */

@@ -206,12 +206,11 @@ object PhoneSwipeDecision {
             ?: others.indexOfFirst { it["id"].text == APP_DECLINE_ID }.takeIf { it >= 0 }
             ?: if (isMergeCard(card)) others.indexOfFirst { it["id"].text == MERGE_NOT_NOW_ID }.takeIf { it >= 0 } else null
 
-    /** A ready plan's Critique (#426) answers nothing, so no throw presses it and its tap flies nothing off. */
+    /** A ready plan's Critique (#426) answers nothing, so no throw presses it; its tap sends the card away like any other. */
     fun isCritique(action: JsonElement): Boolean = PhoneCard.isCritique(action)
 
-    /** Which way a tapped button flies the card off the deck; null when the card stays. */
-    fun tapDirection(action: JsonElement, card: PhoneCard): PhoneSwipeTapDirection? {
-        if (isCritique(action)) return null
+    /** Which way a tapped button flies the card off the deck. */
+    fun tapDirection(action: JsonElement, card: PhoneCard): PhoneSwipeTapDirection {
         if (action["default"].flag) return PhoneSwipeTapDirection.TowardMain
         val others = footerOrder(card).filter { !it["default"].flag }
         val no = noIndex(others, card)

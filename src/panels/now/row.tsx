@@ -8,6 +8,7 @@ import {
   taskPriorityLabelPart,
   taskStatusLabel,
   taskStatusOf,
+  useMinute,
   useRestLabel,
 } from "@infinitary/ui";
 import {
@@ -24,6 +25,11 @@ import * as m from "./messages.generated";
 import { barSegments, PartsBar, useBarRest } from "./partsBar";
 import { isPinned, type NowGroup, type PanelGroup, rowTrailing, rowWaitLine, wordOf } from "./rows";
 import { foldLabel, partsCountWords, ROW_COLLAPSED_WORDS } from "./words";
+
+/** The line under a row whose heavy run is queued, repainted as its minutes pass. */
+function LineWaitLine({ task }: { task: PanelTaskRow }) {
+  return <span data-now-queue-wait="">{taskStatusLabel(taskStatusOf(task, useMinute()))}</span>;
+}
 
 /**
  * The rows the paint in progress built (INF-2105): reset as the panel
@@ -175,6 +181,7 @@ export const Row = memo(function Row({
         )}
       </span>
       {waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>}
+      {taskStatusOf(task).wait === "line" && <LineWaitLine task={task} />}
       {bar && <PartsBar segments={segments} restedPart={barRest.restedPart} />}
       {trailing.outOfReach && (
         // The row names neither its project nor its computer; it says only

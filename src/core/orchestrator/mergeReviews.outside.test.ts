@@ -20,6 +20,10 @@ import { ForgeError } from "../forge";
 import { captainMergeCommits } from "../projectFiles/captainMerges";
 import type { MergeGuard } from "./changeMerge";
 
+// Integration budget (docs/test-cohorts/merge-reviews-harness.md): a real git init per
+// case; the first case also loads the merge path cold, 1.7 s on the Linux check.
+vi.setConfig({ testTimeout: 10_000 });
+
 // Intent: the captain's question "is there a way to make outside prs join my batches, but we
 // don't end up losing attribution and crediting the contributor", answered by the approved
 // plan with the captain's choice "Your approval": in a batched GitHub project that allows a

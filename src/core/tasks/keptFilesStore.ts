@@ -26,11 +26,19 @@ import {
 import { trashParts } from "./taskLeftovers";
 import type { TaskService } from "./taskService";
 
+/** In a task's folder on a computer that runs work: the whole output of its long commands. */
+export const COMMAND_OUTPUT_DIR_NAME = "command-output";
+
 /**
  * What a computer that runs work derives in a task's folder besides
- * `NEVER_KEPT_PARTS`: its background jobs' rows and its Secrets receipts.
+ * `NEVER_KEPT_PARTS`: its background jobs' rows, its Secrets receipts and
+ * its commands' long output.
  */
-const DERIVED_HERE: ReadonlySet<string> = new Set(["jobs.json", "secret-receipts.json"]);
+const DERIVED_HERE: ReadonlySet<string> = new Set([
+  "jobs.json",
+  "secret-receipts.json",
+  COMMAND_OUTPUT_DIR_NAME,
+]);
 
 /** The kept-files order's request (`inf:computer:kept-files`). */
 export type KeptFilesRequest = { closedBy: number | null; keptBy?: number };

@@ -5,15 +5,18 @@ import { capWithOverflow } from "../overflow";
 import {
   CREWMATE_NO_OTHER_COMPUTERS,
   crewmateComputersNote,
+  crewmateTimeBudgetNote,
   crewmateTimeZoneNote,
 } from "../pi/piResources";
 import { promptOrderArgs } from "../placed/placedSession";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { SESSION_COMPACTION, summaryCompaction } from "../session/compaction";
 import { LOCAL_MACHINE_ID, type SessionCompaction } from "../session/session";
 import { INBOX_ATTEMPT_MAX } from "../storage/inboxStore";
 import type { CrewCore } from "./crewCore";
 import { servesDirections } from "./crewDirections";
 import type { TaskRuntime } from "./crewRuntime";
+import { persistentAskFor } from "./persistentAsk";
 import { PENDING_RESPONSES_END, PENDING_RESPONSES_OPENING } from "./reportWakes";
 import {
   type GuidanceUnfit,
@@ -50,6 +53,8 @@ export type PromptParts = {
   computers?: string;
   /** The captain's time zone, when the conversation does not hold its current offset. */
   timeZone?: string;
+  /** A Persistent turn's time budget, on every such turn (`timeBudgetNoteFor`). */
+  timeBudget?: string;
   assignment?: string;
   /**
    * Whether the conversation already holds this pending-requests snapshot, named by its requests'
@@ -79,6 +84,7 @@ export function composePrompt(
   if (parts.directions) served += `\n\n${parts.directions}`;
   if (parts.computers) served += `\n\n${parts.computers}`;
   if (parts.timeZone) served += `\n\n${parts.timeZone}`;
+  if (parts.timeBudget) served += `\n\n${parts.timeBudget}`;
   // A request already in this prompt's guidance is served there once.
   // Only other pending requests need the recovery-context snapshot.
   const requests = core.facts
@@ -182,6 +188,7 @@ export function candidateFrameBytes(
       directions: directionsFor(core, taskId, task),
       computers: computersNoteFor(core, taskId, task),
       timeZone: timeZoneNoteFor(core, taskId, task),
+      timeBudget: timeBudgetNoteFor(core, taskId, task),
       assignment: task?.servedAssignment,
     },
     true,
@@ -337,4 +344,34 @@ export function timeZoneNoteFor(
   )
     ? block
     : undefined;
+}
+
+/**
+ * The time budget a turn of `task` carries while its conversation runs at
+ * Persistent (`crewmateTimeBudgetNote`), on every such turn, since it says
+ * the time now: none once the deadline passed, or once the conversation's
+ * newest request went at Max instead.
+ */
+export function timeBudgetNoteFor(
+  core: CrewCore,
+  taskId: string,
+  task: TaskRuntime | undefined,
+): string | undefined {
+  const session = task?.session;
+  const model = session?.modelRef();
+  if (!session || !model || model.provider !== "openai-codex" || task.persistentSent === "max")
+    return undefined;
+  const level = session.reasoning()?.level;
+  if (level !== undefined && level !== "max") return undefined;
+  // A computer that runs work reads its own account's list as it sends, so
+  // only a task that runs here is weighed against the home's list now.
+  if (
+    core.facts.machineOf(taskId) === LOCAL_MACHINE_ID &&
+    (!task.accountId || core.options.persistentOffered?.(task.accountId, model) !== true)
+  )
+    return undefined;
+  const ask = persistentAskFor(core, taskId, model);
+  const now = core.now();
+  if (!ask || !("until" in ask) || now >= ask.until) return undefined;
+  return crewmateTimeBudgetNote(formatServedLocalTime(ask.until), formatServedLocalTime(now));
 }

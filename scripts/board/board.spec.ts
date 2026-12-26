@@ -28,14 +28,8 @@ import {
   serviceManagerStandIn,
 } from "../../tests/e2e/serviceManagerStandIn";
 import { focusOn, pressKey } from "../../tests/e2e/windowKeys";
-import {
-  type ProcessRow,
-  processTable,
-  readingBetween,
-  snapshot,
-  totalOf,
-  treeOf,
-} from "./processes";
+import { type ProcessRow, processTable } from "../../tests/helpers/processTable";
+import { readingBetween, snapshot, totalOf, treeOf } from "./processes";
 import { seedRepoProject } from "./project";
 import {
   READ_FILES,

@@ -147,6 +147,8 @@ describe("RunWatcher's ordinary read (INF-2220)", () => {
             since: start,
             at,
           },
+          // Every read since the watch began found it waiting, with nothing else counted running.
+          queue: { waitedMs: at - watch.since, heldMs: 0, at },
         },
       ]);
       expect(delivery?.cardRefusal).toEqual(refusal);
@@ -222,5 +224,125 @@ describe("RunWatcher on a batch run", () => {
     expect(asked).toEqual(["t1 infinitary-batch/b1"]);
     expect(steers).toHaveLength(1);
     expect(steers[0]).toMatchObject({ facts: { kind: "run-watch", outcome: "passed", batch } });
+  });
+});
+
+/**
+ * The approved plan for a CI that takes few runs at once (docs/forge.md, "The
+ * run watch"): a run waiting for a machine while another run of the project
+ * runs does not use up its three hours, and with nothing else running it does.
+ */
+describe("RunWatcher while its run waits in its CI's queue", () => {
+  const start = Date.parse("2026-12-21T09:00:00Z");
+  const runId = 51_000_000_001;
+  const run = (
+    status: string,
+    conclusion: string | null,
+    jobs: RunReading["list"]["jobs"] = [],
+  ): RunReading => ({
+    run: {
+      id: runId,
+      name: "journeys",
+      headSha: "d749195a2d8f3e8b1c6e4f0a9b7d5e3c1a2b4d6f",
+      branch: "fm/task-t1",
+      attempt: 1,
+      status,
+      conclusion,
+      url: `https://github.com/octo/app/actions/runs/${runId}`,
+    },
+    // A run its concurrency group holds has no job yet.
+    list: { jobs, total: jobs.length, complete: true },
+  });
+  function setup(others: boolean) {
+    let now = start;
+    const db = openInMemoryDatabase();
+    const tasks = new TaskService({ db, strict: true, now: () => now });
+    seedTask(tasks, { id: "t1", title: "Fix the phone check", status: "running" });
+    seedDelivery(tasks, "t1", {
+      runWatches: [
+        { runId, name: "journeys", attempt: 1, since: start, nextAt: start, failureSeen: false },
+      ],
+    });
+    let answer = run("pending", null);
+    const asked: { run?: number; head?: string }[] = [];
+    const steers: TypedWake[] = [];
+    const watcher = new RunWatcher({
+      tasks,
+      inbox: { woken: () => false },
+      read: async () => answer,
+      steer: async (_taskId, wake) => {
+        steers.push(wake);
+      },
+      othersRunning: async (_taskId, own) => {
+        asked.push(own);
+        return others;
+      },
+    });
+    return {
+      steers,
+      asked,
+      answer: (next: RunReading) => {
+        answer = next;
+      },
+      until: async (ms: number) => {
+        for (; now <= start + ms; now += RUN_WATCH_TICK_MS) await watcher.poll(now);
+      },
+    };
+  }
+
+  it("keeps watching past three hours while another run runs, and wakes when the run ends", async () => {
+    const { steers, asked, answer, until } = setup(true);
+    await until(4 * 60 * 60_000);
+    expect(steers).toEqual([]);
+    expect(asked[0]).toEqual({ run: runId });
+    answer(run("completed", "success"));
+    await until(4 * 60 * 60_000 + RUN_WATCH_TICK_MS);
+    expect(steers).toHaveLength(1);
+    expect(steers[0]).toMatchObject({ facts: { kind: "run-watch", outcome: "passed" } });
+  });
+
+  const job = (id: number, name: string, status: string, conclusion: string | null) => ({
+    id,
+    name,
+    status,
+    conclusion,
+    failedAt: null,
+  });
+
+  // The review of the CI queue reading: a job waiting for an environment's approval waits for a
+  // person, not a machine, so its wait counts even while another run of the project runs.
+  it("ends at three hours while a job waits for approval, though another run runs", async () => {
+    const { steers, answer, until } = setup(true);
+    answer(run("waiting", null, [job(1, "deploy", "waiting", null)]));
+    await until(3 * 60 * 60_000);
+    expect(steers).toHaveLength(1);
+    expect(steers[0]).toMatchObject({ facts: { kind: "run-watch", outcome: "timed-out" } });
+    expect(steers[0]?.facts).not.toHaveProperty("notStarted");
+  });
+
+  // The review of the CI queue reading: a run whose first job finished did start, so its wake
+  // names the wait without saying the run has not started.
+  it("does not say a run whose first job finished has not started", async () => {
+    const { steers, answer, until } = setup(false);
+    answer(
+      run("in_progress", null, [
+        job(1, "lint", "completed", "success"),
+        job(2, "test", "pending", null),
+      ]),
+    );
+    await until(3 * 60 * 60_000);
+    expect(steers).toHaveLength(1);
+    expect(steers[0]).toMatchObject({ facts: { kind: "run-watch", outcome: "timed-out" } });
+    expect(steers[0]?.facts).toHaveProperty("queuedMs");
+    expect(steers[0]?.facts).not.toHaveProperty("notStarted");
+  });
+
+  it("ends at three hours with nothing else running, saying the run never started", async () => {
+    const { steers, until } = setup(false);
+    await until(3 * 60 * 60_000);
+    expect(steers).toHaveLength(1);
+    expect(steers[0]).toMatchObject({
+      facts: { kind: "run-watch", outcome: "timed-out", notStarted: true },
+    });
   });
 });

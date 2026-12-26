@@ -2,6 +2,7 @@ import type {
   PanelDropReview,
   PanelProps,
   PanelReads,
+  PanelTaskAsks,
   PanelTaskBoard,
   PanelTaskDetail,
   PanelTaskMove,
@@ -10,7 +11,7 @@ import type {
 } from "@infinitary/contracts";
 import {
   Button,
-  DROP_TASK_LABEL,
+  DROP_WORDS,
   focusWithRing,
   KeyCap,
   nowGroupOf,
@@ -40,6 +41,8 @@ import {
   useState,
 } from "react";
 import styles from "../board.css";
+import { askPageOf, boardAsksOf } from "../boardAsks";
+import { BoardAsksView } from "../boardAsksView";
 import { type TileDrag, useTileDrag } from "../boardDrag";
 import {
   BOARD_SAID,
@@ -55,6 +58,7 @@ import {
   dropAskOf,
   moveContextOf,
 } from "../boardMoves";
+import { BoardPager, focusWhenAble, pageRangeWords } from "../boardParts";
 import { BoardTagChips, BoardTagTable } from "../boardTags";
 import {
   BOARD_COLUMN_PAGE,
@@ -89,11 +93,12 @@ import * as m from "../messages.generated";
  * the stack by its header's Open task board, its key and its commands, and
  * drawn in its own page like any panel's card. It is a focused board:
  * under the app's title row, one row of its own (the count, the project
- * chips, Find) and the views - Board, Backlog, Done · 7d, and Earlier
- * matches while Find has words - then Waiting on you, at most three tiles
+ * chips, Find) and the views - Board, Backlog, Done · 7d, Your asks, and
+ * Earlier matches while Find has words - then Waiting on you, at most three tiles
  * of it, above the view: the Board's three columns of work not yet done,
  * Backlog, Queued and Working, five tiles a page, or one lane as a list
- * of twenty rows a page. The foot's Dropped · N opens dropped work as a
+ * of twenty rows a page. Your asks (../boardAsksView.tsx) takes Waiting on
+ * you's place: your messages that started work, ten a page. The foot's Dropped · N opens dropped work as a
  * list too. Nothing draws more than a page, and every count is the whole
  * lane's. It reads the same board the Tasks panel paints, and names its
  * lanes and every tile's status with the panel's words.
@@ -150,6 +155,7 @@ const VIEWS: readonly BoardView[] = [
   "dropped",
   "earlier",
   "tags",
+  "asks",
 ];
 const LANES: readonly BoardLane[] = [
   "waiting",
@@ -165,8 +171,8 @@ const LANES: readonly BoardLane[] = [
  * Where a lane's page is kept: by its lane, but the Board's Backlog column
  * apart from the Backlog list, whose pages are four times as long.
  */
-type PageKey = BoardLane | "board-backlog";
-const PAGE_KEYS: readonly PageKey[] = [...LANES, "board-backlog"];
+type PageKey = BoardLane | "board-backlog" | "asks";
+const PAGE_KEYS: readonly PageKey[] = [...LANES, "board-backlog", "asks"];
 const pageKeyOf = (view: BoardView, lane: BoardLane): PageKey =>
   view === "board" && lane === "backlog" ? "board-backlog" : lane;
 
@@ -206,15 +212,25 @@ function placeOf(kept: StoreValue): Place {
 }
 
 /** Where a key that put the board up asks focus to go, and which view it opens. */
-type FocusAsk = "tiles" | "find" | "dropped" | "menu" | "backlog" | "done" | "tags";
+type FocusAsk = "tiles" | "find" | "dropped" | "menu" | "backlog" | "done" | "tags" | "asks";
 
-const ASKS: readonly FocusAsk[] = ["tiles", "find", "dropped", "menu", "backlog", "done", "tags"];
+const ASKS: readonly FocusAsk[] = [
+  "tiles",
+  "find",
+  "dropped",
+  "menu",
+  "backlog",
+  "done",
+  "tags",
+  "asks",
+];
 /** The view a key's ask opens; the others keep the view the board is on. */
 const ASK_VIEWS: Partial<Record<FocusAsk, BoardView>> = {
   dropped: "dropped",
   backlog: "backlog",
   done: "landed",
   tags: "tags",
+  asks: "asks",
 };
 
 function focusAskOf(data: StoreValue): FocusAsk | null {
@@ -244,22 +260,6 @@ function laneName(lane: BoardLane): string {
 const EARLIER_WAIT_MS = 5_000;
 
 const tileSelector = (taskId: string) => `[data-board-tile="${CSS.escape(taskId)}"]`;
-
-/**
- * Focuses what `find` names once this page may take focus - the app gives
- * it focus once a key has put the card up and it is drawn; until then a
- * page's own script cannot take it - trying each frame for up to two
- * seconds. A press of the header's button gives the page no focus, so focus
- * stays where it was.
- */
-function focusWhenAble(find: () => HTMLElement | null, frames = 120): void {
-  const element = find();
-  if (element) {
-    focusWithRing(element);
-    if (document.activeElement === element) return;
-  }
-  if (frames > 0) requestAnimationFrame(() => focusWhenAble(find, frames - 1));
-}
 
 /** One task in full, read once: what Drop task's question names. Null when it cannot be read. */
 function readDetail(reads: PanelReads, taskId: string): Promise<PanelTaskDetail | null> {
@@ -361,6 +361,13 @@ export default function TaskBoardCard({
   const answered = useRef(born.answered);
 
   useEffect(() => reads.subscribe("tasks.board", setBoard), [reads]);
+  // Your asks: its count is on its button, so it is read while the board is up.
+  const [asksRead, setAsksRead] = useState<PanelTaskAsks | null>(null);
+  useEffect(() => reads.subscribe("tasks.asks", setAsksRead), [reads]);
+  /** The asks whose done fold is open. */
+  const [foldsOpen, setFoldsOpen] = useState<ReadonlySet<string>>(() => new Set());
+  /** Moves each time a key asks focus onto Your asks' first line. */
+  const [asksFocus, setAsksFocus] = useState(0);
 
   // The card keeps the board's place, so paging away and back finds it as it was.
   const keepPlace = useRef<() => void>(() => {});
@@ -448,9 +455,13 @@ export default function TaskBoardCard({
     [board, found, typed, projectId, heldTag],
   );
 
-  // Earlier matches is a view only while Find has words, and By tag only while tags apply.
+  // Earlier matches is a view only while Find has words, By tag only while
+  // tags apply, and Your asks only once the app answers its read: an app
+  // from before has none.
   const view: BoardView =
-    (place.view === "earlier" && !typed) || (place.view === "tags" && tagRows.length === 0)
+    (place.view === "earlier" && !typed) ||
+    (place.view === "tags" && tagRows.length === 0) ||
+    (place.view === "asks" && !asksRead)
       ? "board"
       : place.view;
   const listed = useMemo(() => {
@@ -464,9 +475,18 @@ export default function TaskBoardCard({
     return lanes;
   }, [board, place.query, projectId, heldTag, view, earlier]);
   const columnsOfView: readonly BoardLane[] = useMemo(
-    () => (view === "board" ? BOARD_FOCUS_COLUMNS : view === "tags" ? [] : [view]),
+    () =>
+      view === "board" ? BOARD_FOCUS_COLUMNS : view === "tags" || view === "asks" ? [] : [view],
     [view],
   );
+  const askRows = useMemo(
+    () =>
+      board && asksRead
+        ? boardAsksOf(asksRead, board, { query: place.query, projectId, tag: heldTag }, foldsOpen)
+        : [],
+    [board, asksRead, place.query, projectId, heldTag, foldsOpen],
+  );
+  const askPage = askPageOf(askRows, place.pages.asks ?? 0);
 
   // A move asking on its tile draws that tile in the column it landed on,
   // when this view draws that column; otherwise it asks where it is.
@@ -503,7 +523,9 @@ export default function TaskBoardCard({
   // its own list), then its lanes, a page each. A lane turns to the page
   // that holds a move asking on it.
   const band =
-    view === "waiting" || view === "tags" ? [] : lane("waiting").slice(0, BOARD_WAITING_SHOWN);
+    view === "waiting" || view === "tags" || view === "asks"
+      ? []
+      : lane("waiting").slice(0, BOARD_WAITING_SHOWN);
   const drawn: DrawnLane[] = columnsOfView.map((name) => {
     const size = view === "board" ? BOARD_COLUMN_PAGE : BOARD_LIST_PAGE;
     const whole = lane(name);
@@ -669,6 +691,10 @@ export default function TaskBoardCard({
   useEffect(() => {
     if (!asked) return;
     setAsked(null);
+    if (asked === "asks") {
+      setAsksFocus((n) => n + 1);
+      return;
+    }
     if (asked === "tags") {
       focusWhenAble(
         () =>
@@ -1107,11 +1133,15 @@ export default function TaskBoardCard({
           className="fm-board-tile-status"
           data-board-status=""
           data-board-structured-wait={wait ? "" : undefined}
-          data-board-queue-wait={task.queueWait?.line === reading.reason ? "" : undefined}
+          data-board-queue-wait={
+            reading.wait === "line" || task.queueWait?.line === reading.reason ? "" : undefined
+          }
           data-board-failed={reading.reason === "Could not start" ? "" : undefined}
         >
           {wait ? (
             <KanbanWait task={task} word={reading.word} />
+          ) : reading.wait === "line" ? (
+            <LineWaitStatus task={task} />
           ) : (
             <>
               <span className="fm-board-tile-word-status">{reading.word}</span>
@@ -1142,7 +1172,7 @@ export default function TaskBoardCard({
             {m.nowPanelBoardTileVerdict({ verdict: task.crewFiling.verdict })}
           </span>
         )}
-        {!wait && reading.since !== undefined && (
+        {!wait && reading.wait !== "line" && reading.since !== undefined && (
           // When the one wait was recorded, never when work stopped (INF-38).
           <span className="fm-board-tile-since" data-board-wait-since="">
             {m.nowPanelBoardWaitRecorded({ when: waitRecordedTime(reading.since, Date.now()) })}
@@ -1312,45 +1342,10 @@ export default function TaskBoardCard({
       {BOARD_EMPTY_WORDS[name]}
     </div>
   );
-  /** "21–40 of 300": where a page sits in its lane. */
-  const range = (at: BoardPage) =>
-    m.nowPanelBoardRange({
-      first: String(at.first),
-      last: String(at.last),
-      total: String(at.total),
-    });
-  /** Previous and Next for a lane's pages: dim, never gone, at either end, so focus stays on them. */
-  const pager = (name: BoardLane, at: BoardPage) => {
-    if (at.pages <= 1) return null;
-    const turn = (page: number) => {
-      if (page < 0 || page >= at.pages) return;
-      setPage(name, page);
-    };
-    return (
-      <span className="fm-board-pager">
-        <button
-          type="button"
-          className="fm-board-page"
-          data-board-page-prev={name}
-          aria-disabled={at.page === 0 ? "true" : undefined}
-          aria-label={m.nowPanelBoardPreviousPage({ lane: laneName(name) })}
-          onClick={() => turn(at.page - 1)}
-        >
-          {m.nowPanelBoardPrevious()}
-        </button>
-        <button
-          type="button"
-          className="fm-board-page"
-          data-board-page-next={name}
-          aria-disabled={at.page === at.pages - 1 ? "true" : undefined}
-          aria-label={m.nowPanelBoardNextPage({ lane: laneName(name) })}
-          onClick={() => turn(at.page + 1)}
-        >
-          {m.nowPanelBoardNext()}
-        </button>
-      </span>
-    );
-  };
+  const range = pageRangeWords;
+  const pager = (name: BoardLane, at: BoardPage) => (
+    <BoardPager name={name} lane={laneName(name)} at={at} onTurn={(page) => setPage(name, page)} />
+  );
 
   const fresh = newInBacklog(tiles);
   const dropped = lane("dropped");
@@ -1538,6 +1533,7 @@ export default function TaskBoardCard({
           ].join(" · "),
         )}
         {viewTab("landed", m.nowPanelBoardViewLanded(), String(lane("landed").length))}
+        {asksRead && viewTab("asks", m.nowPanelBoardViewAsks(), String(askRows.length))}
         {tagRows.length > 0 && viewTab("tags", m.nowPanelGroupByTag())}
         {typed && viewTab("earlier", m.nowPanelBoardViewEarlier(), earlierCount)}
       </nav>
@@ -1557,7 +1553,7 @@ export default function TaskBoardCard({
           letGoIfMoved();
         }}
       >
-        {view !== "waiting" && view !== "tags" && (
+        {view !== "waiting" && view !== "tags" && view !== "asks" && (
           <>
             <div
               className="fm-board-lane fm-board-band"
@@ -1591,6 +1587,22 @@ export default function TaskBoardCard({
         )}
         {view === "tags" ? (
           <BoardTagTable rows={tagRows} onOpen={(tagId) => pressTag(tagId, "board")} />
+        ) : view === "asks" ? (
+          <BoardAsksView
+            page={askPage}
+            face={(task, word) => face(task, word, true)}
+            onOpen={open}
+            onFold={(askId) =>
+              setFoldsOpen((was) => {
+                const next = new Set(was);
+                if (!next.delete(askId)) next.add(askId);
+                return next;
+              })
+            }
+            onPage={(page) => patch({ pages: { ...place.pages, asks: page } })}
+            focusFirst={asksFocus}
+            onLanded={() => setAsksFocus(0)}
+          />
         ) : view === "board" ? (
           <div className="fm-board-columns">{drawn.map(column)}</div>
         ) : (
@@ -1612,11 +1624,18 @@ export default function TaskBoardCard({
         </button>
         {dragging && (
           <div className="fm-board-tray" data-board-drop-tray="" {...dropProps("drop")}>
-            {DROP_TASK_LABEL}
+            {DROP_WORDS.task}
           </div>
         )}
         {/* The tiles' keys; By tag draws no tiles, and its rows open with Enter alone. */}
-        {view !== "tags" && (
+        {view === "asks" && (
+          <span className="fm-board-hint" data-board-hint="">
+            {filled(m.nowPanelBoardAsksHint({ enter: fill(0) }), [
+              <KeyCap key="enter">{"Enter"}</KeyCap>,
+            ])}
+          </span>
+        )}
+        {view !== "tags" && view !== "asks" && (
           <span className="fm-board-hint" data-board-hint="">
             {filled(m.nowPanelBoardHint({ enter: fill(0), space: fill(1) }), [
               <KeyCap key="enter">{"Enter"}</KeyCap>,
@@ -1659,6 +1678,7 @@ const VIEW_COMMANDS: Partial<Record<BoardView, string>> = {
   backlog: "board-backlog",
   landed: "board-done",
   tags: "board-tags",
+  asks: "board-asks",
 };
 
 /**
@@ -1701,7 +1721,8 @@ function KanbanWait({ task, word }: { task: PanelTaskRow; word: string }) {
           {task.program &&
             ` · ${m.nowPanelBoardPartsFinished({ closed: String(task.children.closed), count: task.children.total })}`}
         </span>
-        <span className="fm-board-wait-names">{` · ${wait.names}`}</span>
+        {/* A flex item drops a leading plain space, so the dot's space before it is a no-break one. */}
+        <span className="fm-board-wait-names">{`\u00a0· ${wait.names}`}</span>
       </span>
       {(chain ?? wait.event) && (
         <span
@@ -1716,6 +1737,11 @@ function KanbanWait({ task, word }: { task: PanelTaskRow; word: string }) {
   );
 }
 
+/** A queued heavy run's status, repainted as its minutes pass. */
+function LineWaitStatus({ task }: { task: PanelTaskRow }) {
+  return <>{taskStatusLabel(taskStatusOf(task, useMinute()))}</>;
+}
+
 function showsKanbanWait(
   task: PanelTaskRow & { startNotice?: { reason: string } },
   row: boolean,
@@ -1727,6 +1753,7 @@ function showsKanbanWait(
     !reading.outOfReach &&
     reading.mark !== "starting" &&
     reading.mark !== "interrupted" &&
+    reading.wait !== "line" &&
     !task.startNotice
   );
 }

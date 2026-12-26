@@ -2,14 +2,15 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { HERE } from "../../src/shared/deviceNames";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { loadRunWords } from "../../src/shared/load";
-import { TASK_USE_UNAVAILABLE } from "../../src/shared/resources";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { expandDock, expectRecordBody, pressRow, recordCard, taskKey } from "./rails";
 import { readSavedData } from "./savedData";
 import {
+  homeSchedulerOn,
   LOAD_RUN_DEMAND,
   LOAD_RUN_MARKER,
   LOAD_RUN_READY,
@@ -31,6 +32,7 @@ test("a declared run waits visibly, starts after readings recover, and releases 
   let work: string | undefined;
   try {
     const { page } = app;
+    await homeSchedulerOn(page);
     await app.app.evaluate(() => {
       (
         globalThis as typeof globalThis & { loadFixtureMemory?: typeof process.getSystemMemoryInfo }
@@ -87,7 +89,7 @@ test("a declared run waits visibly, starts after readings recover, and releases 
     const row = recordCard(page).locator("[data-task-load]");
     await expect(row).toHaveText(loadRunWords(waiting, HERE.this));
     await expect(recordCard(page).locator("[data-task-resource-use]")).toHaveText(
-      TASK_USE_UNAVAILABLE,
+      m.uiTaskResourceUseUnavailable(),
     );
     await app.app.evaluate(() => {
       const original = (
@@ -131,6 +133,7 @@ test("a second declared run waits for disk space while its disk reads under 10 G
   const works: string[] = [];
   try {
     const { page } = app;
+    await homeSchedulerOn(page);
     // The line holds nothing before its first disk reading, so tasks start once the
     // home has read its disk.
     await expect

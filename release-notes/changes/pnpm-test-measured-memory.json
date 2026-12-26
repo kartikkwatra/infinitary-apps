@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "pnpm-test-measured-memory",
+      "reason": "Repository's own test command: pnpm test asks this computer's load line for memory close to what a Vitest run of its files measured, instead of 1 GiB per worker and 1 GiB more; nothing in the app changes."
+    }
+  ]
+}

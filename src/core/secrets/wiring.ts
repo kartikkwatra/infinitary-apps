@@ -11,9 +11,11 @@ import { readLinuxInstallation } from "../update/linuxInstall";
 import type { LinuxPackage } from "../update/releaseBuilds";
 import type { SecretAskEnded } from "./asks";
 import { type SecretBringEnded, SecretBrings } from "./bring";
+import type { PageKeys } from "./bringSource";
 import { secretChangeLine } from "./fromAWindow";
 import { ProtectedSecrets } from "./protected";
 import type { WorkingCopy } from "./recipient";
+import { recoverSeal } from "./recoverSeal";
 import type { SecretUseConsent } from "./requesters";
 import type { EndedUseReceipt } from "./requests";
 import { SecretsSettings } from "./settings";
@@ -125,17 +127,21 @@ export function startSecrets(options: {
    */
   alwaysOff?: () => boolean;
   supervisor: SecretsSupervisor;
-  tasks: Pick<TaskService, "get" | "onChange" | "listedTasks">;
+  tasks: Pick<TaskService, "get" | "onChange" | "listedTasks" | "closedSince">;
   emit: CoreEventSink;
   /** This computer's name, which a refusal sent to another window names. */
   homeName?: () => string | undefined;
   approvingMac?: (paired: string) => boolean;
+  /** An enrolled computer may come online after the card was drawn. */
+  approvingComputer?: (paired: string) => boolean;
   /** Whether a paired device may still approve secret uses (`ProtectedSecretsOptions.approves`). */
   approves?: (paired: string) => boolean;
   /** Whether a paired device is a computer that controls this first mate and sets up approving devices for it. */
   controller?: (device: string) => boolean;
   /** A paired device's name, for the feed line a change from its window adds. */
   computerName?: (device: string) => string | undefined;
+  /** This computer's task browsers, for a key a page shows (`SecretBringsOptions.pageKeys`). */
+  pageKeys?: () => PageKeys | undefined;
   /** Puts a line in the feed. */
   note?: (line: Said) => void;
 }): { secrets: SecretsSettings; secretBrings: SecretBrings } {
@@ -145,6 +151,7 @@ export function startSecrets(options: {
     !TaskService.isClosed(tasks.get(task) ?? { status: "dropped" });
   const taskTitle = (task: string) => tasks.get(task)?.title;
   const changed = () => emit("inf:secrets:changed", {});
+  const seal = host?.custody.seal;
   const secrets = new SecretsSettings({
     beforeUse: options.beforeUse,
     ...(host
@@ -165,6 +172,16 @@ export function startSecrets(options: {
               initialize,
               standing: () => options.alwaysOff?.() !== true,
             }),
+          ...(seal
+            ? {
+                seal: {
+                  state: seal.state,
+                  copyLocked: seal.copyLocked,
+                  recover: (password: Buffer) =>
+                    recoverSeal(join(userData, "secrets"), seal, password),
+                },
+              }
+            : {}),
           ...(host.unlock ? { unlock: host.unlock } : {}),
           ...(host.keyringPassword ? { keyringPassword: host.keyringPassword } : {}),
           ...(host.screen ? { screen: host.screen } : {}),
@@ -184,9 +201,11 @@ export function startSecrets(options: {
     ...(host ? { asksFile: join(userData, "secret-asks.json") } : {}),
     asked: (task, ended) => supervisor.steer.secretsAskEnded(task, ended),
     taskOpen,
+    taskClosedSince: (task, since) => tasks.closedSince(task, since),
     taskTitle,
     changed,
     keyBrings: (nonce) => secretBrings.keyBrings(nonce),
+    ...(options.approvingComputer ? { approvingComputer: options.approvingComputer } : {}),
     ...(options.approvingMac ? { approvingMac: options.approvingMac } : {}),
     ...(options.controller ? { controller: options.controller } : {}),
     ...(options.computerName ? { computerName: options.computerName } : {}),
@@ -200,6 +219,7 @@ export function startSecrets(options: {
     owner: async (initialize) => (await secrets.ready(initialize))?.protected,
     offered: !!host,
     environment: hostEnv,
+    ...(options.pageKeys ? { pageKeys: options.pageKeys } : {}),
     raise: (card) => hostCards.raiseHostCard(card),
     withdraw: (id, reason) => hostCards.withdrawHostCard(id, reason),
     changed,

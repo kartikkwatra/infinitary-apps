@@ -139,7 +139,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     /// `wordedCardText`; nil for a button that has none.
     public func label(of action: PhoneJSON) -> String? {
         if action["confirmDiscard"].flag { return PhoneMessages.cardMergeDiscard() }
-        return action["label"].text.map { PhoneWords.cardText($0, body: value["body"].text) }
+        return action["label"].text.map { Self.worded(PhoneWords.cardText($0, body: value["body"].text), action["labelSaid"]) }
     }
     /// A live note's one button, Done or Got it, and its rest words, in the phone's language from the facts the computer
     /// sent beside them, as the Mac's `wordedNoteDone`; the words as sent by a computer from before those facts. Nil on a
@@ -176,6 +176,13 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
     public var taskID: String? { value["taskId"].text }
     public var awaiting: String? { value["awaiting"].text }
     public var sentBackAt: Double? { value["sentBackAt"].numeric }
+    /// A plan card away for its critique, which its task names as `awayCardId`: off the stack, yet the computer's bring
+    /// forward (`ReadOnlySession.bringForward`) puts it on the stack now. Only that card, as on the Mac: another card held
+    /// for its close-out stays held.
+    public func comesForward(on board: PhoneBoard?) -> Bool {
+        guard !isPast, value["ended"] == .null, let task = taskID else { return false }
+        return board?.tasks.contains { $0.id == task && $0.awayCardId == id } == true
+    }
     public var body: String { value["body"].text! }
     public var offerID: String? { value["offerId"].text }
     public var lifecycleID: String? { value["lifecycleId"].text }
@@ -217,9 +224,20 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         if author == "firstmate" || firstmateAnswers { return firstmateBusy }
         return ["running", "starting"].contains(taskActivity ?? "")
     }
+    /// INF-16612: the working row at the foot of a card its task's crewmate answers, while that crewmate's turn runs and
+    /// nobody has written under the card yet, so no latest line says it works (the Mac's `cardWorkingSign`, which gives a
+    /// first mate card none: the message box's mark says the first mate works).
+    public func workingBeforeThread(taskActivity: String?, messages: Int) -> Bool {
+        guard !isPast, messages == 0, takesReplies else { return false }
+        let firstmateAnswers = author == "firstmate" || value["answeredBy"] == .string("firstmate")
+        return !firstmateAnswers && working(firstmateBusy: false, taskActivity: taskActivity)
+    }
     public var isPast: Bool { value["ending"] != .null }
     /// Minimized on the Mac: still open, but off its stack.
     public var minimized: Bool { value["minimized"] == .bool(true) }
+    /// A merge card whose Merge the computer holds behind its change, as the Mac's `mergeHeldOn` (src/shared/cards.ts):
+    /// it asks nothing until its crewmate shows the newer version, so its task never waits on the captain for it.
+    public var mergeHeld: Bool { value["body"].text?.contains(PhoneContract.mergeHeldMark) == true }
     /// The evidence actor may be "frame"; name that frame's author, never the captain. The chosen button's label
     /// reads as the card's buttons do (`label(of:)`), in the phone's language when the card saved its fact.
     /// Keep the stored ending untouched and reuse the shared owner's words after this typed projection.
@@ -227,7 +245,7 @@ public struct PhoneCard: Decodable, Identifiable, Sendable {
         guard case .object(var ending) = value["ending"] else { return value["ending"] }
         if ending["by"] == .string("frame") { ending["by"] = .string(author == "crewmate" ? "crewmate" : "firstmate") }
         if let label = value["ending"]["label"].text {
-            ending["label"] = .string(PhoneWords.cardText(label, body: value["body"].text))
+            ending["label"] = .string(Self.worded(PhoneWords.cardText(label, body: value["body"].text), value["ending"]["labelSaid"]))
         }
         return .object(ending)
     }

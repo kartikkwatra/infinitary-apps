@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "iphone-segmented-choices-keep-a-tap",
+      "kind": "fix",
+      "area": "devices",
+      "title": "On iPhone and iPad, a tap on the tabs and other segmented choices always takes",
+      "body": "On an iPhone or iPad, a tap on Home, Tasks, Activity or Panels in the top bar, on the sidebar's choices beside Home, on Everything or Cards in the Conversation, or on a choice such as Period or Rigor in Settings could do nothing when something on screen changed at the same moment, such as a card arriving. Each of these choices now keeps every tap.",
+      "noPicture": "A tap was lost only in the moment something else on screen changed, which a still picture cannot show; the choices look the same before and after.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

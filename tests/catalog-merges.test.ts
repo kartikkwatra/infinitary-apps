@@ -43,6 +43,7 @@ const CARD_BUDGET_MS = 105_000;
 const TEXT_SIZE = {
   en: "Text size",
   ar: "حجم النص",
+  cs: "Velikost textu",
   de: "Textgröße",
   es: "Tamaño del texto",
   fr: "Taille du texte",
@@ -58,6 +59,7 @@ const TEXT_SIZE = {
 const PAUSED = {
   en: "Paused",
   ar: "متوقف مؤقتًا",
+  cs: "Pozastaveno",
   de: "Angehalten",
   es: "En pausa",
   fr: "En pause",
@@ -109,11 +111,13 @@ function write(cwd: string, path: string, text: string): void {
 /**
  * What the phone's card generator reads and writes besides the catalogs: the
  * generator and its module loader, the code it bundles, the TypeScript
- * settings that decide how that code compiles, and the hosts and fonts it
- * writes, as the project keeps them.
+ * settings that decide how that code compiles, and the hosts, fonts and
+ * record of the hosts' modules it writes, as the project keeps them.
  */
 const PHONE_CARD_FILES = [
   "scripts/generate-phone-cards.ts",
+  "scripts/phone-card-modules.ts",
+  "scripts/phone-card-modules.generated.json",
   "tsconfig*.json",
   "src",
   "ios/Infinitary/CardRuntime",

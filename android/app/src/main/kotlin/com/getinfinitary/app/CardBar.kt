@@ -92,7 +92,7 @@ internal fun CardBar(
             }
             card.value["place"].text?.let {
                 Text(
-                    it, style = PhoneFonts.mono, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).testTag("card-place"),
                 )
             }

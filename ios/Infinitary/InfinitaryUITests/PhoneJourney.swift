@@ -294,7 +294,8 @@ import XCTest
         var steady = PhoneSteadyReading<[CGRect]>()
         var look: (field: CGRect, screen: PhoneScreen)?
         let still = NSPredicate { _, _ in
-            guard let f = (try? field.snapshot())?.frame, let screen = PhoneScreen(self.app), let keys = screen.first(.keyboard) else {
+            guard let f = (try? field.snapshot())?.frame, let screen = PhoneScreen(self.app),
+                  screen.first("card-settled") != nil, let keys = screen.first(.keyboard) else {
                 return steady.read(nil)
             }
             look = (f, screen)
@@ -482,13 +483,11 @@ import XCTest
         XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 10))
     }
 
-    /// INF-1651: the shown card's body, once present, opens as one closed element; it is revealed once something inside shows.
-    func waitForShownBodyRevealed() {
-        let body = app.webViews.matching(identifier: "card-body").firstMatch
-        if body.exists {
-            let revealed = NSPredicate { _, _ in body.descendants(matching: .any).firstMatch.exists }
-            XCTAssertEqual(waitForPhonePredicate(revealed, object: nil, timeout: 10), .completed, "The shown card body was never revealed")
-        }
+    // A missing WebView is not a ready card. The shown pane and its separate facts host publish their own draw.
+    func waitForShownBodyRevealed(facts: Bool = false) {
+        let signal = facts ? "facts-drawn" : "frame-drawn"
+        let drawn = app.descendants(matching: .any).matching(identifier: signal).firstMatch
+        XCTAssertTrue(drawn.waitForPresence(timeout: facts ? 20 : 10), "The shown card never reported \(signal)\n\(app.debugDescription)")
     }
 
     func reveal(_ element: XCUIElement) {

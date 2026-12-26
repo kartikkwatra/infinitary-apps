@@ -239,6 +239,54 @@ describe("toolCallbacks", () => {
     expect(sent.input).toEqual(input);
   });
 
+  // INF-16650's plan, part 1 (`agent-sql`): a computer that runs work asks
+  // the home for a query's rows over inf:work:sql, and an older home, which
+  // has no such request, answers that it cannot run queries yet.
+  it("asks a home that lists agent-sql for a query's rows, and refuses without asking an older one", async () => {
+    const tasks = new PlacedTasks(scratchDir("infinitary-tool-callbacks-"));
+    const folders = tasks.ensure(TASK);
+    const asked: { channel: string; fields: Record<string, unknown> }[] = [];
+    const rows = {
+      columns: ["project_key", "merged"],
+      rows: [{ project_key: "INF", merged: 41 }],
+      truncated: false,
+      elapsedMs: 9,
+    };
+    const asks: TaskAsks = {
+      task: TASK,
+      call: async (channel, fields) => {
+        asked.push({ channel, fields: fields as Record<string, unknown> });
+        return rows;
+      },
+      withDeadline: (_channel, run, toolSignal) => run(toolSignal ?? new AbortController().signal),
+      log: () => {},
+    };
+    const input = {
+      query:
+        "SELECT project_key, COUNT(*) AS merged FROM v_tasks_v1 WHERE closed_reason = 'merged' AND closed_at > ? GROUP BY project_key",
+      param: ["1797370000000"],
+    };
+    const older = toolCallbacks(asks, folders, {
+      tasks,
+      homeChanges: () => ["github-read-fields"],
+    });
+    expect(await older.onSql?.(input)).toEqual({
+      refused: "sql_invalid",
+      message:
+        "Refused: the computer where your first mate lives runs an older Infinitary that cannot run queries yet. Nothing was read.",
+    });
+    expect(asked).toEqual([]);
+
+    const newer = toolCallbacks(asks, folders, { tasks, homeChanges: () => ["agent-sql"] });
+    expect(await newer.onSql?.(input)).toEqual(rows);
+    expect(asked.map(({ channel }) => channel)).toEqual(["inf:work:sql"]);
+    const sent = workRequests["inf:work:sql"].request.parse([
+      { task: TASK, ...asked[0]?.fields },
+    ])[0];
+    expect(sent.input).toEqual(input);
+    expect(newer.tempDir).toBe(folders.temp);
+  });
+
   // A reword sent to a home that cannot read it would be kept there as a
   // second write beside the one it rewords.
   it("sends a reword's replaces home only to a home that lists the change, and refuses it otherwise", async () => {
