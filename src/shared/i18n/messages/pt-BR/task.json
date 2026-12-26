@@ -235,6 +235,7 @@
   "taskStartWithFirstmate": "{task} já está com seu imediato: ele faz o trabalho com as próprias ferramentas, então nenhum tripulante a inicia.",
   "taskStatusComputerCatchingUp": "Recuperando o atraso desde {time}: {computer}",
   "taskStatusComputerConnecting": "{computer} está se conectando",
+  "taskStatusComputerMinutes": "{minutes} min em {computer}",
   "taskStatusComputerNoNewWork": "{computer} não aceita trabalho novo",
   "taskStatusComputerOutOfReach": "{computer} está fora de alcance",
   "taskStatusComputerRestarting": "{computer} está reiniciando",

@@ -201,6 +201,7 @@
   "taskStartWithFirstmate": "{task} はすでに一等航海士が担当しています。自分のツールで作業するので、クルーは開始しません。",
   "taskStatusComputerCatchingUp": "見逃した変更を {time} から取り込み中：{computer}",
   "taskStatusComputerConnecting": "接続中：{computer}",
+  "taskStatusComputerMinutes": "{computer} で {minutes} 分",
   "taskStatusComputerNoNewWork": "新しい作業を受け付けていません：{computer}",
   "taskStatusComputerOutOfReach": "連絡がつきません：{computer}",
   "taskStatusComputerRestarting": "再起動中：{computer}",

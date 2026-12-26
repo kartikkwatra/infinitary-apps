@@ -224,11 +224,11 @@ export class LoadLine {
    */
   private readonly uncollected = new Set<string>();
   /**
-   * Waiting holds now running on GitHub (`handOver`), by when their GitHub
-   * machine started. Like `uncollected`, admission and the front skip them.
+   * Waiting holds now running on GitHub or on another of the person's
+   * computers (`handOver`), by when that machine started them. Like `uncollected`, admission and the front skip them.
    * In memory only: a restart ends their wrappers.
    */
-  private readonly onGithub = new Map<string, { since: number; done?: true }>();
+  private readonly onGithub = new Map<string, { since: number; done?: true; computer?: string }>();
   /**
    * Holds their task is cancelling, each with whether its program still ran:
    * whichever pass sees the group end first, it keeps no place.
@@ -505,17 +505,23 @@ export class LoadLine {
   }
 
   /**
-   * A waiting run's GitHub machine started first, so it leaves the order while
-   * keeping its place. False when the line already started it, or it left.
+   * Another machine started a waiting run first, GitHub's or `computer`, one
+   * of the person's own, so it leaves the order while keeping its place.
+   * False when the line already started it, or it left.
    */
-  handOver(id: string): boolean {
+  handOver(id: string, computer?: string): boolean {
     if (!this.held.some((held) => held.id === id && held.state === "waiting")) return false;
-    this.onGithub.set(id, { since: this.wallNow() });
+    this.onGithub.set(id, { since: this.wallNow(), ...(computer ? { computer } : {}) });
     this.changedByGithub();
     return true;
   }
 
-  /** The GitHub result of a handed-over run is ready for its wrapper's claim. */
+  /** The peak of a run that left within `ENDED_KEPT_MS`. */
+  leftPeak(id: string): { peakBytes?: number; readings: number } | undefined {
+    return this.leftRuns.find((run) => run.id === id);
+  }
+
+  /** The result of a handed-over run is ready for its wrapper's claim. */
   githubDone(id: string): void {
     const github = this.onGithub.get(id);
     if (!github) return;
@@ -523,7 +529,7 @@ export class LoadLine {
     this.changedByGithub();
   }
 
-  /** GitHub could not finish the run, so it takes its old place in the order again. */
+  /** The other machine could not finish the run, so it takes its old place in the order again. */
   takeBack(id: string): void {
     if (this.onGithub.delete(id)) this.changedByGithub();
   }
@@ -775,6 +781,7 @@ export class LoadLine {
             onGithub: {
               sinceMs: elapsed(github.since),
               ...(github.done ? { done: github.done } : {}),
+              ...(github.computer ? { computer: github.computer } : {}),
             },
             ...age(held),
           };

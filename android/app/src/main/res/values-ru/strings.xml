@@ -7748,9 +7748,9 @@
     <string name="settingsDecisionUseEventScreenName">Отсеивать события автоматизаций</string>
     <string name="settingsDecisionUseEventScreenReads">Когда у автоматизации задано условие «Только если», события, которые явно ему не соответствуют, не доходят до вашего старпома и попадают в историю автоматизации. Читает сводку каждого нового события, например отправителя и тему письма, и условие автоматизации.</string>
     <string name="settingsDecisionUseEventScreenShared">Сводка каждого нового события, например отправитель и тема письма, и условие «Только если» автоматизации передаются модели, отвечающей на решения.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">Запускает ожидающие сборки и тесты на GitHub</string>
-    <string name="settingsDecisionUseGithubRunsName">Запускать ожидающие сборки и тесты на GitHub</string>
-    <string name="settingsDecisionUseGithubRunsReads">Когда сборка или тест, которые член экипажа объявил пригодными для запуска в другом месте, прождали 2 минуты в очереди этого компьютера, они запускаются в GitHub Codespace, если там результат будет раньше. Нужны разрешение Codespaces в GitHub CLI и ваш закрытый репозиторий infinitary-runs. Для решения читаются время ожидания, запуски впереди, обычная длительность и оставшиеся ядро-часы, но не код и не команды.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">Запускает ожидающие сборки и тесты в другом месте</string>
+    <string name="settingsDecisionUseGithubRunsName">Запускать ожидающие сборки и тесты в другом месте</string>
+    <string name="settingsDecisionUseGithubRunsReads">Когда сборка или тест, которые член экипажа объявил пригодными для запуска в другом месте, прождали 2 минуты в очереди этого компьютера и их черёд наступит не скоро, они запускаются на другом вашем компьютере, где есть место и нужные инструменты, если этот компьютер подключается к нему по SSH. Иначе они запускаются в GitHub Codespace, если там результат будет раньше; для этого нужны разрешение Codespaces в GitHub CLI и ваш закрытый репозиторий infinitary-runs. Для решения читаются время ожидания, запуски впереди, обычная длительность, число процессоров и оставшиеся ядро-часы, но не код и не команды.</string>
     <string name="settingsDecisionUseInsideJobChoice">Без вашего ответа выполняется только запрос, который явно относится к этому заданию, — один раз, и журнал задачи это отмечает. Удаление, настройки проекта и всё сомнительное по-прежнему ждут вашего ответа. Это можно выключить в любой момент.</string>
     <string name="settingsDecisionUseInsideJobCost">На каждый запрос, который иначе ждал бы вашего ответа, — не больше одного короткого вопроса на каждое задание, разрешённое этой задаче, и всё в пределах 15 секунд. Если выбранная модель решений не может ответить, вместо неё может ответить одна из ваших моделей. Когда отвечают ваши модели, каждый вопрос занимает несколько секунд и немного лимита вашего тарифа.</string>
     <string name="settingsDecisionUseInsideJobDoes">Пропускает запросы, которые покрывает разрешённая работа</string>
@@ -7794,6 +7794,7 @@
     <string name="settingsDecisionsAnswerComputerWait">ждать, если занят</string>
     <string name="settingsDecisionsAnswerEventMatch">может быть тем, чего она ждёт</string>
     <string name="settingsDecisionsAnswerEventUnrelated">явно не относится</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">запустить на другом компьютере</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">запустить на GitHub</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">оставить здесь</string>
     <string name="settingsDecisionsAnswerJobInside">в рамках разрешённого задания</string>
@@ -11368,6 +11369,7 @@
     <string name="taskStartWithFirstmate">Задача %1$s уже у вашего старпома: он делает работу своими инструментами, поэтому член экипажа её не запускает.</string>
     <string name="taskStatusComputerCatchingUp">Загрузка пропущенного с %2$s: %1$s</string>
     <string name="taskStatusComputerConnecting">Подключается: %1$s</string>
+    <string name="taskStatusComputerMinutes">%2$s мин на компьютере %1$s</string>
     <string name="taskStatusComputerNoNewWork">Не берёт новую работу: %1$s</string>
     <string name="taskStatusComputerOutOfReach">Вне досягаемости: %1$s</string>
     <string name="taskStatusComputerRestarting">Перезапускается: %1$s</string>

@@ -876,6 +876,10 @@ export class DevicePairing implements PairedDevices {
     return this.hostTrust.rememberedHost(address);
   }
 
+  trustedAddresses(): string[] {
+    return this.hostTrust.trustedAddresses();
+  }
+
   hostTrustCannotBeRead(): boolean {
     return this.hostTrust.hostTrustCannotBeRead();
   }

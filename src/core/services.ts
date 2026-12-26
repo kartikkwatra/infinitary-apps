@@ -82,7 +82,7 @@ import { attachComputerNotices } from "./placed/computerNotices";
 import { startHomeAutomaticPlacement } from "./placed/homeAutomaticPlacement";
 import { startHomeAwake } from "./placed/homeAwake";
 import { startHomeFseventsd } from "./placed/homeFseventsd";
-import { startHomeGithubRuns } from "./placed/homeGithubRuns";
+import { attachOwnComputers, startHomeGithubRuns } from "./placed/homeGithubRuns";
 import { servePlacedToCrew } from "./placed/homePlacedCrew";
 import { startHomePlacedSessions } from "./placed/homePlacedSessions";
 import type { PlacedBrowsers } from "./placed/placedBrowsers";
@@ -1320,6 +1320,15 @@ async function buildServices(
     onHomeMac: (id) => homeDevices.pairing.onThisMac(id),
     broadcast: broadcastEvent,
     waitingMoves: waitingMovesOf({ tasks, crew: supervisor, automatic: automaticPlacement }),
+    sentTo: (id) => githubRuns.sentTo(id),
+  });
+  attachOwnComputers(githubRuns, {
+    paths,
+    decisions,
+    devices: homeDevices,
+    tasks,
+    repos,
+    placement: automaticPlacement,
   });
   // The freeze recorder, in alpha builds only (docs/freeze-recorder.md).
   const freezeRecorder = startHomeFreezeRecorder({

@@ -6251,9 +6251,9 @@
 "settingsDecisionUseEventScreenName" = "篩查自動化事件";
 "settingsDecisionUseEventScreenReads" = "當某個自動化設定了「僅當」條件時，明顯不符合條件的事件會略過你的大副，並列在該自動化的記錄中。它會讀取每個新事件的摘要，例如郵件的寄件者和主旨，以及該自動化的條件。";
 "settingsDecisionUseEventScreenShared" = "每個新事件的摘要（例如郵件的寄件者和主旨）以及該自動化的「僅當」條件，會傳送給回答判斷的模型。";
-"settingsDecisionUseGithubRunsDoes" = "在 GitHub 上執行排隊的建置和測試";
-"settingsDecisionUseGithubRunsName" = "在 GitHub 上執行排隊的建置和測試";
-"settingsDecisionUseGithubRunsReads" = "當船員宣告可以在別處執行的建置或測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub Codespace 上執行。這需要 GitHub CLI 的 Codespaces 權限和你的私人儲存庫 infinitary-runs。決策讀取等待時間、排在前面的執行、通常耗時和剩餘核心時數，從不讀取程式碼或指令。";
+"settingsDecisionUseGithubRunsDoes" = "在別處執行排隊的建置和測試";
+"settingsDecisionUseGithubRunsName" = "在別處執行排隊的建置和測試";
+"settingsDecisionUseGithubRunsReads" = "當船員宣告可以在別處執行的建置或測試在這台電腦的佇列中等了 2 分鐘，且不會很快輪到它時，它會在你的另一台有空間和所需工具、且這台電腦能透過 SSH 連線的電腦上執行。否則，如果 GitHub 能更早給出結果，它會在 GitHub Codespace 上執行，這需要 GitHub CLI 的 Codespaces 權限和你的私人儲存庫 infinitary-runs。決策讀取等待時間、排在前面的執行、通常耗時、處理器數和剩餘核心時數，從不讀取程式碼或指令。";
 "settingsDecisionUseInsideJobChoice" = "只有明確屬於那項工作的請求才會不經你答覆執行一次，並記在任務記錄裡。刪除、專案設定以及任何不確定的請求仍會詢問你。你可以隨時關閉。";
 "settingsDecisionUseInsideJobCost" = "每個原本要等你答覆的請求，會就你允許該任務的每項工作最多問一個簡短問題，總共不超過 15 秒。若所選的決策模型無法回答，可能改由你自己的某個模型回答。由你自己的模型回答時，每個問題需要幾秒鐘和少量方案額度。";
 "settingsDecisionUseInsideJobDoes" = "放行你已允許的工作所涵蓋的請求";
@@ -6297,6 +6297,7 @@
 "settingsDecisionsAnswerComputerWait" = "忙碌時等它";
 "settingsDecisionsAnswerEventMatch" = "可能是它在等的事件";
 "settingsDecisionsAnswerEventUnrelated" = "明顯無關";
+"settingsDecisionsAnswerGithubRunsElsewhere" = "在另一台電腦上執行";
 "settingsDecisionsAnswerGithubRunsGithub" = "在 GitHub 上執行";
 "settingsDecisionsAnswerGithubRunsHere" = "留在本機";
 "settingsDecisionsAnswerJobInside" = "屬於已允許的工作";
@@ -9319,6 +9320,7 @@
 "taskStartWithFirstmate" = "%1$@ 已交給你的大副：它用自己的工具完成這項工作，所以不會有船員開始它。";
 "taskStatusComputerCatchingUp" = "從 %2$@ 起正在補上錯過的變更：%1$@";
 "taskStatusComputerConnecting" = "正在連線：%1$@";
+"taskStatusComputerMinutes" = "在 %1$@ 上 %2$@ 分鐘";
 "taskStatusComputerNoNewWork" = "不接受新工作：%1$@";
 "taskStatusComputerOutOfReach" = "連絡不上：%1$@";
 "taskStatusComputerRestarting" = "正在重新啟動：%1$@";

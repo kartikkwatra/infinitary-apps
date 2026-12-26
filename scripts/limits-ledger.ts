@@ -294,6 +294,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     LOG_MAX_BYTES: physical("only the last 20 MB return; for all of it, declare an output file"),
     OUTPUTS_MAX_BYTES: physical("over 1 GB is not fetched and the run waits here; declare less"),
   },
+  "src/core/placed/ownComputerRemote.ts": {
+    MEMORY_FLOOR_KB: physical(
+      "a computer with less memory left ends the sent run, which takes its old place in line here",
+    ),
+  },
   "src/core/placed/diskBrakeWindow.ts": {
     DISK_BRAKE_FLOOR_BYTES: physical("the approved free disk space floor for pausing a sustained writer"),
   },

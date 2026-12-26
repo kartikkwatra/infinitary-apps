@@ -29,6 +29,19 @@ import type { WaitingMovesFeed } from "./waitingMoves";
 import type { WorkDevices } from "./workDevices";
 import { hoursOpen } from "./workHours";
 
+/** The readings and rules that say which computer a waiting run may go to now, for every reader of them. */
+export function lineReadings(
+  feed: Pick<Parameters<typeof attachComputerNotices>[0], "computerResourceFeed" | "pairing">,
+  work: Pick<WorkDevices, "inReach" | "takesCurrentWork">,
+): Required<Pick<LineReach, "snapshot" | "readNext" | "takesWork" | "inHours">> {
+  return {
+    snapshot: () => feed.computerResourceFeed.snapshot(),
+    readNext: async (id) => feed.computerResourceFeed.readNext?.([id]),
+    takesWork: (id) => work.inReach(id) && work.takesCurrentWork(id),
+    inHours: (id) => hoursOpen(feed.pairing?.hours.of(id), Date.now()),
+  };
+}
+
 /**
  * Resource notices share the home's feed, independently of work admission.
  */
@@ -76,6 +89,8 @@ export function attachComputerNotices(
     /** A task's work posture, so a memory warning reads a background job as working. */
     workPosture?: (record: TaskRecord) => WorkPosture;
     onHomeMac?: (computerId: string) => boolean;
+    /** Whether a run sent from this computer's line is on that computer (`GithubRuns.sentTo`). */
+    sentTo?: (computerId: string) => boolean;
     /** The app's own moves of Automatic work waiting in a line (`WaitingMoves`), by the reach the line's card reads. */
     waitingMoves?: (reach: LineReach) => WaitingMovesFeed;
   },
@@ -166,10 +181,8 @@ export function attachComputerNotices(
   let lineRooms = "[]";
   const kept = keptOn(tasks);
   const reach: LineReach = {
-    snapshot: () => feed.computerResourceFeed.snapshot(),
-    readNext: async (id) => feed.computerResourceFeed.readNext?.([id]),
-    takesWork: (id) => options.work.inReach(id) && options.work.takesCurrentWork(id),
-    inHours: (id) => hoursOpen(feed.pairing?.hours.of(id), Date.now()),
+    ...lineReadings(feed, options.work),
+    ...(options.sentTo ? { sentTo: options.sentTo } : {}),
     moveDestinations: async (taskId, computers) => {
       const idOf = (computerId: string | null) => computerId ?? RUNS_ON_THIS_MAC;
       const move = await options.moves.readMoveOptions(

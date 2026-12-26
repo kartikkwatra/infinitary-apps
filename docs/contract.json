@@ -20226,6 +20226,9 @@
                               "done": {
                                 "type": "boolean",
                                 "const": true
+                              },
+                              "computer": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -101014,6 +101017,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -103704,6 +103710,9 @@
               "onGithub": {
                 "type": "boolean",
                 "const": true
+              },
+              "sentTo": {
+                "type": "string"
               }
             },
             "required": [
@@ -106298,6 +106307,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -108868,6 +108880,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -117355,6 +117370,9 @@
                 "onGithub": {
                   "type": "boolean",
                   "const": true
+                },
+                "sentTo": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -119947,6 +119965,9 @@
                 "onGithub": {
                   "type": "boolean",
                   "const": true
+                },
+                "sentTo": {
+                  "type": "string"
                 }
               },
               "required": [
@@ -122568,6 +122589,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -201514,6 +201538,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -204155,6 +204182,9 @@
                     "onGithub": {
                       "type": "boolean",
                       "const": true
+                    },
+                    "sentTo": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -211845,6 +211875,9 @@
                               "done": {
                                 "type": "boolean",
                                 "const": true
+                              },
+                              "computer": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -235376,6 +235409,9 @@
                       "done": {
                         "type": "boolean",
                         "const": true
+                      },
+                      "computer": {
+                        "type": "string"
                       }
                     },
                     "required": [

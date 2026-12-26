@@ -252,6 +252,7 @@
   "taskStartWithFirstmate": "Задача {task} уже у вашего старпома: он делает работу своими инструментами, поэтому член экипажа её не запускает.",
   "taskStatusComputerCatchingUp": "Загрузка пропущенного с {time}: {computer}",
   "taskStatusComputerConnecting": "Подключается: {computer}",
+  "taskStatusComputerMinutes": "{minutes} мин на компьютере {computer}",
   "taskStatusComputerNoNewWork": "Не берёт новую работу: {computer}",
   "taskStatusComputerOutOfReach": "Вне досягаемости: {computer}",
   "taskStatusComputerRestarting": "Перезапускается: {computer}",

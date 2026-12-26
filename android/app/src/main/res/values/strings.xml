@@ -7250,9 +7250,9 @@
     <string name="settingsDecisionUseEventScreenName">Screen automation events</string>
     <string name="settingsDecisionUseEventScreenReads">When an automation sets an Only if condition, events that plainly do not meet it skip your first mate and are listed in the automation\'s history. It reads each new event\'s summary, such as an email\'s sender and subject, and the automation\'s condition.</string>
     <string name="settingsDecisionUseEventScreenShared">Each new event\'s summary, such as an email\'s sender and subject, and the automation\'s Only if condition go to the model answering decisions.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">Runs waiting builds and tests on GitHub</string>
-    <string name="settingsDecisionUseGithubRunsName">Run waiting builds and tests on GitHub</string>
-    <string name="settingsDecisionUseGithubRunsReads">When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer\'s line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI\'s Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">Runs waiting builds and tests elsewhere</string>
+    <string name="settingsDecisionUseGithubRunsName">Run waiting builds and tests elsewhere</string>
+    <string name="settingsDecisionUseGithubRunsReads">When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer\'s line and its turn is not soon, it runs on another of your computers with room and the tools, if this computer reaches it over SSH. Otherwise it runs on a GitHub Codespace if the result would come back sooner, which needs GitHub CLI\'s Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times, processors and core-hours left, never code or commands.</string>
     <string name="settingsDecisionUseInsideJobChoice">Only a request that plainly belongs to that job runs without your answer, once, and the task\'s record names it. Removals, a project\'s settings and anything unsure still ask you. Turn this off at any time.</string>
     <string name="settingsDecisionUseInsideJobCost">For each request that would otherwise wait for your answer, up to one short question for each job you allowed that task, all within 15 seconds. If the chosen decision model cannot answer, one of your own models may answer instead. With your own models answering, each question takes a few seconds and a little of your plan\'s allowance.</string>
     <string name="settingsDecisionUseInsideJobDoes">Lets through requests a job you allowed covers</string>
@@ -7296,6 +7296,7 @@
     <string name="settingsDecisionsAnswerComputerWait">wait for it when busy</string>
     <string name="settingsDecisionsAnswerEventMatch">may be what it waits for</string>
     <string name="settingsDecisionsAnswerEventUnrelated">plainly unrelated</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">run it on another computer</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">run it on GitHub</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">keep it here</string>
     <string name="settingsDecisionsAnswerJobInside">inside the allowed job</string>
@@ -10686,6 +10687,7 @@
     <string name="taskStartWithFirstmate">%1$s is with your first mate already: it does the work with its own tools, so no crewmate starts it.</string>
     <string name="taskStatusComputerCatchingUp">Catching up with %1$s since %2$s</string>
     <string name="taskStatusComputerConnecting">%1$s is connecting</string>
+    <string name="taskStatusComputerMinutes">%2$s min on %1$s</string>
     <string name="taskStatusComputerNoNewWork">%1$s takes no new work</string>
     <string name="taskStatusComputerOutOfReach">%1$s is out of reach</string>
     <string name="taskStatusComputerRestarting">%1$s is restarting</string>

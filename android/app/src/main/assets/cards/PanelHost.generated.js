@@ -203955,107 +203955,107 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
   function settingsDecisionUseGithubRunsDoes() {
     switch (currentLanguage()) {
       case "ar":
-        return `يشغّل عمليات البناء والاختبار المنتظرة على GitHub`;
+        return `يشغّل عمليات البناء والاختبار المنتظرة في مكان آخر`;
       case "cs":
-        return `Spouští čekající sestavení a testy na GitHubu`;
+        return `Spouští čekající sestavení a testy jinde`;
       case "de":
-        return `Führt wartende Builds und Tests auf GitHub aus`;
+        return `Führt wartende Builds und Tests anderswo aus`;
       case "es":
-        return `Ejecuta en GitHub las compilaciones y pruebas en espera`;
+        return `Ejecuta en otro lugar las compilaciones y pruebas en espera`;
       case "fr":
-        return `Exécute sur GitHub les builds et tests en attente`;
+        return `Exécute ailleurs les builds et tests en attente`;
       case "ja":
-        return `待っているビルドとテストを GitHub で実行`;
+        return `待っているビルドとテストを別の場所で実行`;
       case "ko":
-        return `대기 중인 빌드와 테스트를 GitHub에서 실행해요`;
+        return `대기 중인 빌드와 테스트를 다른 곳에서 실행해요`;
       case "pl":
-        return `Uruchamia czekające kompilacje i testy na GitHubie`;
+        return `Uruchamia czekające kompilacje i testy gdzie indziej`;
       case "pt-BR":
-        return `Executa no GitHub as compilações e os testes em espera`;
+        return `Executa em outro lugar as compilações e os testes em espera`;
       case "ru":
-        return `Запускает ожидающие сборки и тесты на GitHub`;
+        return `Запускает ожидающие сборки и тесты в другом месте`;
       case "vi":
-        return `Chạy các bản dựng và bài kiểm thử đang chờ trên GitHub`;
+        return `Chạy các bản dựng và bài kiểm thử đang chờ ở nơi khác`;
       case "zh-Hans":
-        return `在 GitHub 上运行排队的构建和测试`;
+        return `在别处运行排队的构建和测试`;
       case "zh-Hant":
-        return `在 GitHub 上執行排隊的建置和測試`;
+        return `在別處執行排隊的建置和測試`;
       case "en-XA":
-        return `[Ŕûñš ŵáîţîñĝ ƀûîļðš áñð ţéšţš öñ ĜîţĤûƀ ~~~~~~~~~~~~~]`;
+        return `[Ŕûñš ŵáîţîñĝ ƀûîļðš áñð ţéšţš éļšéŵĥéŕé ~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Runs waiting builds and tests on GitHub‬`;
+        return `‮Runs waiting builds and tests elsewhere‬`;
     }
-    return `Runs waiting builds and tests on GitHub`;
+    return `Runs waiting builds and tests elsewhere`;
   }
   function settingsDecisionUseGithubRunsName() {
     switch (currentLanguage()) {
       case "ar":
-        return `تشغيل عمليات البناء والاختبار المنتظرة على GitHub`;
+        return `تشغيل عمليات البناء والاختبار المنتظرة في مكان آخر`;
       case "cs":
-        return `Spouštět čekající sestavení a testy na GitHubu`;
+        return `Spouštět čekající sestavení a testy jinde`;
       case "de":
-        return `Wartende Builds und Tests auf GitHub ausführen`;
+        return `Wartende Builds und Tests anderswo ausführen`;
       case "es":
-        return `Ejecutar en GitHub las compilaciones y pruebas en espera`;
+        return `Ejecutar en otro lugar las compilaciones y pruebas en espera`;
       case "fr":
-        return `Exécuter sur GitHub les builds et tests en attente`;
+        return `Exécuter ailleurs les builds et tests en attente`;
       case "ja":
-        return `待っているビルドとテストを GitHub で実行`;
+        return `待っているビルドとテストを別の場所で実行`;
       case "ko":
-        return `대기 중인 빌드와 테스트를 GitHub에서 실행`;
+        return `대기 중인 빌드와 테스트를 다른 곳에서 실행`;
       case "pl":
-        return `Uruchamiaj czekające kompilacje i testy na GitHubie`;
+        return `Uruchamiaj czekające kompilacje i testy gdzie indziej`;
       case "pt-BR":
-        return `Executar no GitHub as compilações e os testes em espera`;
+        return `Executar em outro lugar as compilações e os testes em espera`;
       case "ru":
-        return `Запускать ожидающие сборки и тесты на GitHub`;
+        return `Запускать ожидающие сборки и тесты в другом месте`;
       case "vi":
-        return `Chạy trên GitHub các bản dựng và bài kiểm thử đang chờ`;
+        return `Chạy ở nơi khác các bản dựng và bài kiểm thử đang chờ`;
       case "zh-Hans":
-        return `在 GitHub 上运行排队的构建和测试`;
+        return `在别处运行排队的构建和测试`;
       case "zh-Hant":
-        return `在 GitHub 上執行排隊的建置和測試`;
+        return `在別處執行排隊的建置和測試`;
       case "en-XA":
-        return `[Ŕûñ ŵáîţîñĝ ƀûîļðš áñð ţéšţš öñ ĜîţĤûƀ ~~~~~~~~~~~~~]`;
+        return `[Ŕûñ ŵáîţîñĝ ƀûîļðš áñð ţéšţš éļšéŵĥéŕé ~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮Run waiting builds and tests on GitHub‬`;
+        return `‮Run waiting builds and tests elsewhere‬`;
     }
-    return `Run waiting builds and tests on GitHub`;
+    return `Run waiting builds and tests elsewhere`;
   }
   function settingsDecisionUseGithubRunsReads() {
     switch (currentLanguage()) {
       case "ar":
-        return `عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر، تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع. يتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
+        return `عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر ولن يحين دورها قريبًا، تعمل على كمبيوتر آخر لك فيه متسع والأدوات اللازمة، إن كان هذا الكمبيوتر يصل إليه عبر SSH. وإلا فإنها تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع، ويتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وعدد المعالجات وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.`;
       case "cs":
-        return `Když sestavení nebo test, o kterém člen posádky uvede, že může běžet jinde, čeká 2 minuty ve frontě tohoto počítače, spustí se v GitHub Codespace, pokud by tam byl výsledek dřív. Potřebuje oprávnění Codespaces v GitHub CLI a váš soukromý repozitář infinitary-runs. Rozhodnutí čte dobu čekání, běhy před ním, obvyklé časy a zbývající hodiny jader, nikdy kód ani příkazy.`;
+        return `Když sestavení nebo test, o kterém člen posádky uvede, že může běžet jinde, čeká 2 minuty ve frontě tohoto počítače a brzy na řadu nepřijde, spustí se na jiném z vašich počítačů, který má místo a nástroje, pokud se k němu tento počítač dostane přes SSH. Jinak se spustí v GitHub Codespace, pokud by tam byl výsledek dřív, k čemuž je potřeba oprávnění Codespaces v GitHub CLI a váš soukromý repozitář infinitary-runs. Rozhodnutí čte dobu čekání, běhy před ním, obvyklé časy, procesory a zbývající hodiny jader, nikdy kód ani příkazy.`;
       case "de":
-        return `Wenn ein Build oder Test, den ein Crewmitglied als anderswo ausführbar angibt, 2 Minuten in der Warteschlange dieses Computers gewartet hat, läuft er in einem GitHub Codespace, falls das Ergebnis dort früher da wäre. Dafür braucht es die Codespaces-Berechtigung von GitHub CLI und dein privates Repository infinitary-runs. Für die Entscheidung werden Wartezeit, Läufe davor, übliche Zeiten und verbleibende Core-Stunden gelesen, nie Code oder Befehle.`;
+        return `Wenn ein Build oder Test, den ein Crewmitglied als anderswo ausführbar angibt, 2 Minuten in der Warteschlange dieses Computers gewartet hat und nicht bald an der Reihe ist, läuft er auf einem anderen deiner Computer mit Platz und den nötigen Werkzeugen, sofern dieser Computer ihn über SSH erreicht. Sonst läuft er in einem GitHub Codespace, falls das Ergebnis dort früher da wäre. Dafür braucht es die Codespaces-Berechtigung von GitHub CLI und dein privates Repository infinitary-runs. Für die Entscheidung werden Wartezeit, Läufe davor, übliche Zeiten, Prozessoren und verbleibende Core-Stunden gelesen, nie Code oder Befehle.`;
       case "es":
-        return `Cuando una compilación o prueba que un tripulante declara que puede ejecutarse en otro lugar lleva 2 minutos en la cola de este ordenador, se ejecuta en un GitHub Codespace si el resultado llegaría antes. Requiere el permiso de Codespaces de GitHub CLI y tu repositorio privado infinitary-runs. La decisión lee la espera, las ejecuciones por delante, los tiempos habituales y las horas de núcleo restantes, nunca código ni comandos.`;
+        return `Cuando una compilación o prueba que un tripulante declara que puede ejecutarse en otro lugar lleva 2 minutos en la cola de este ordenador y su turno no está cerca, se ejecuta en otro de tus ordenadores que tenga espacio y las herramientas, si este ordenador llega a él por SSH. Si no, se ejecuta en un GitHub Codespace si el resultado llegaría antes, lo que requiere el permiso de Codespaces de GitHub CLI y tu repositorio privado infinitary-runs. La decisión lee la espera, las ejecuciones por delante, los tiempos habituales, los procesadores y las horas de núcleo restantes, nunca código ni comandos.`;
       case "fr":
-        return `Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute dans un GitHub Codespace si le résultat doit arriver plus tôt. Il faut l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles et les heures-cœur restantes, jamais de code ni de commandes.`;
+        return `Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur et que son tour n’est pas proche, il s’exécute sur un autre de vos ordinateurs qui a la place et les outils, si cet ordinateur le joint par SSH. Sinon, il s’exécute dans un GitHub Codespace si le résultat doit y arriver plus tôt, ce qui demande l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles, les processeurs et les heures-cœur restantes, jamais de code ni de commandes.`;
       case "ja":
-        return `乗組員がほかの場所でも実行できると宣言したビルドやテストがこのコンピューターの順番待ちで 2 分経過し、GitHub のほうが早く結果が出る場合は GitHub Codespace で実行します。GitHub CLI の Codespaces 権限と、非公開の infinitary-runs リポジトリが必要です。判断では待ち時間、先に待つ実行数、通常の所要時間、残りのコア時間を読み取ります。コードやコマンドは読みません。`;
+        return `乗組員がほかの場所でも実行できると宣言したビルドやテストがこのコンピューターの順番待ちで 2 分経過し、順番がすぐに来ない場合は、空きと必要なツールがあり、このコンピューターから SSH で接続できる別のコンピューターで実行します。それができず、GitHub のほうが早く結果が出る場合は GitHub Codespace で実行します。これには GitHub CLI の Codespaces 権限と、非公開の infinitary-runs リポジトリが必要です。判断では待ち時間、先に待つ実行数、通常の所要時間、プロセッサ数、残りのコア時間を読み取ります。コードやコマンドは読みません。`;
       case "ko":
-        return `선원이 다른 곳에서도 실행할 수 있다고 밝힌 빌드나 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub Codespace에서 실행해요. GitHub CLI의 Codespaces 권한과 비공개 infinitary-runs 저장소가 필요해요. 결정할 때는 대기 시간, 앞선 실행 수, 평소 소요 시간, 남은 코어 시간을 읽으며 코드나 명령은 읽지 않아요.`;
+        return `선원이 다른 곳에서도 실행할 수 있다고 밝힌 빌드나 테스트가 이 컴퓨터의 대기열에서 2분을 기다렸고 곧 차례가 오지 않으면, 여유와 도구가 있고 이 컴퓨터가 SSH로 연결할 수 있는 다른 컴퓨터에서 실행해요. 그럴 수 없고 GitHub에서 결과가 더 빨리 나올 것 같으면 GitHub Codespace에서 실행하며, 이때 GitHub CLI의 Codespaces 권한과 비공개 infinitary-runs 저장소가 필요해요. 결정할 때는 대기 시간, 앞선 실행 수, 평소 소요 시간, 프로세서 수, 남은 코어 시간을 읽으며 코드나 명령은 읽지 않아요.`;
       case "pl":
-        return `Gdy kompilacja lub test, które członek załogi oznaczy jako możliwe do uruchomienia gdzie indziej, czekają 2 minuty w kolejce tego komputera, uruchamiają się w GitHub Codespace, jeśli wynik byłby tam szybciej. Potrzebne są uprawnienie Codespaces w GitHub CLI i Twoje prywatne repozytorium infinitary-runs. Do decyzji czytane są czas czekania, uruchomienia przed nimi, zwykłe czasy i pozostałe godziny rdzeni, nigdy kod ani polecenia.`;
+        return `Gdy kompilacja lub test, które członek załogi oznaczy jako możliwe do uruchomienia gdzie indziej, czekają 2 minuty w kolejce tego komputera, a ich kolej nie nadejdzie wkrótce, uruchamiają się na innym z Twoich komputerów, który ma miejsce i narzędzia, jeśli ten komputer łączy się z nim przez SSH. W przeciwnym razie uruchamiają się w GitHub Codespace, jeśli wynik byłby tam szybciej, co wymaga uprawnienia Codespaces w GitHub CLI i Twojego prywatnego repozytorium infinitary-runs. Do decyzji czytane są czas czekania, uruchomienia przed nimi, zwykłe czasy, procesory i pozostałe godziny rdzeni, nigdy kod ani polecenia.`;
       case "pt-BR":
-        return `Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador, ele roda em um GitHub Codespace se o resultado sair mais cedo. Requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais e as horas de núcleo restantes, nunca código nem comandos.`;
+        return `Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador e a vez dele não está próxima, ele roda em outro dos seus computadores que tenha espaço e as ferramentas, se este computador o alcançar por SSH. Caso contrário, roda em um GitHub Codespace se o resultado sair mais cedo, o que requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais, os processadores e as horas de núcleo restantes, nunca código nem comandos.`;
       case "ru":
-        return `Когда сборка или тест, которые член экипажа объявил пригодными для запуска в другом месте, прождали 2 минуты в очереди этого компьютера, они запускаются в GitHub Codespace, если там результат будет раньше. Нужны разрешение Codespaces в GitHub CLI и ваш закрытый репозиторий infinitary-runs. Для решения читаются время ожидания, запуски впереди, обычная длительность и оставшиеся ядро-часы, но не код и не команды.`;
+        return `Когда сборка или тест, которые член экипажа объявил пригодными для запуска в другом месте, прождали 2 минуты в очереди этого компьютера и их черёд наступит не скоро, они запускаются на другом вашем компьютере, где есть место и нужные инструменты, если этот компьютер подключается к нему по SSH. Иначе они запускаются в GitHub Codespace, если там результат будет раньше; для этого нужны разрешение Codespaces в GitHub CLI и ваш закрытый репозиторий infinitary-runs. Для решения читаются время ожидания, запуски впереди, обычная длительность, число процессоров и оставшиеся ядро-часы, но не код и не команды.`;
       case "vi":
-        return `Khi một bản dựng hoặc bài kiểm thử mà thủy thủ khai báo là có thể chạy ở nơi khác đã chờ 2 phút trong hàng đợi của máy tính này, nó sẽ chạy trên GitHub Codespace nếu kết quả về sớm hơn. Cần quyền Codespaces của GitHub CLI và kho riêng tư infinitary-runs của bạn. Quyết định đọc thời gian chờ, số lượt chạy phía trước, thời gian thường lệ và số giờ lõi còn lại, không bao giờ đọc mã hay lệnh.`;
+        return `Khi một bản dựng hoặc bài kiểm thử mà thủy thủ khai báo là có thể chạy ở nơi khác đã chờ 2 phút trong hàng đợi của máy tính này và chưa sắp đến lượt, nó sẽ chạy trên một máy tính khác của bạn còn chỗ và có đủ công cụ, nếu máy tính này kết nối được tới đó qua SSH. Nếu không, nó sẽ chạy trên GitHub Codespace nếu kết quả về sớm hơn, việc này cần quyền Codespaces của GitHub CLI và kho riêng tư infinitary-runs của bạn. Quyết định đọc thời gian chờ, số lượt chạy phía trước, thời gian thường lệ, số bộ xử lý và số giờ lõi còn lại, không bao giờ đọc mã hay lệnh.`;
       case "zh-Hans":
-        return `当船员声明可以在别处运行的构建或测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub Codespace 上运行。这需要 GitHub CLI 的 Codespaces 权限和你的私有仓库 infinitary-runs。决策读取等待时间、排在前面的运行、通常耗时和剩余核心小时数，从不读取代码或命令。`;
+        return `当船员声明可以在别处运行的构建或测试在这台电脑的队列中等待了 2 分钟，且不会很快轮到它时，它会在你的另一台有空间和所需工具、且这台电脑能通过 SSH 连接的电脑上运行。否则，如果 GitHub 能更早给出结果，它会在 GitHub Codespace 上运行，这需要 GitHub CLI 的 Codespaces 权限和你的私有仓库 infinitary-runs。决策读取等待时间、排在前面的运行、通常耗时、处理器数和剩余核心小时数，从不读取代码或命令。`;
       case "zh-Hant":
-        return `當船員宣告可以在別處執行的建置或測試在這台電腦的佇列中等了 2 分鐘，且 GitHub 能更早給出結果時，它會在 GitHub Codespace 上執行。這需要 GitHub CLI 的 Codespaces 權限和你的私人儲存庫 infinitary-runs。決策讀取等待時間、排在前面的執行、通常耗時和剩餘核心時數，從不讀取程式碼或指令。`;
+        return `當船員宣告可以在別處執行的建置或測試在這台電腦的佇列中等了 2 分鐘，且不會很快輪到它時，它會在你的另一台有空間和所需工具、且這台電腦能透過 SSH 連線的電腦上執行。否則，如果 GitHub 能更早給出結果，它會在 GitHub Codespace 上執行，這需要 GitHub CLI 的 Codespaces 權限和你的私人儲存庫 infinitary-runs。決策讀取等待時間、排在前面的執行、通常耗時、處理器數和剩餘核心時數，從不讀取程式碼或指令。`;
       case "en-XA":
-        return `[Ŵĥéñ á ƀûîļð öŕ ţéšţ ţĥáţ á çŕéŵɱáţé ðéçļáŕéš áƀļé ţö ŕûñ éļšéŵĥéŕé ĥáš ŵáîţéð 2 ɱîñûţéš îñ ţĥîš çöɱþûţéŕ'š ļîñé, îţ ŕûñš öñ á ĜîţĤûƀ Çöðéšþáçé îƒ ţĥé ŕéšûļţ ŵöûļð çöɱé ƀáçķ šööñéŕ. Îţ ñééðš ĜîţĤûƀ ÇĻÎ'š Çöðéšþáçéš þéŕɱîššîöñ áñð ýöûŕ þŕîṽáţé îñƒîñîţáŕý-ŕûñš ŕéþöšîţöŕý. Ţĥé ðéçîšîöñ ŕéáðš ţĥé ŵáîţ, ţĥé ŕûñš áĥéáð, ûšûáļ ţîɱéš áñð çöŕé-ĥöûŕš ļéƒţ, ñéṽéŕ çöðé öŕ çöɱɱáñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        return `[Ŵĥéñ á ƀûîļð öŕ ţéšţ ţĥáţ á çŕéŵɱáţé ðéçļáŕéš áƀļé ţö ŕûñ éļšéŵĥéŕé ĥáš ŵáîţéð 2 ɱîñûţéš îñ ţĥîš çöɱþûţéŕ'š ļîñé áñð îţš ţûŕñ îš ñöţ šööñ, îţ ŕûñš öñ áñöţĥéŕ öƒ ýöûŕ çöɱþûţéŕš ŵîţĥ ŕööɱ áñð ţĥé ţööļš, îƒ ţĥîš çöɱþûţéŕ ŕéáçĥéš îţ öṽéŕ ŠŠĤ. Öţĥéŕŵîšé îţ ŕûñš öñ á ĜîţĤûƀ Çöðéšþáçé îƒ ţĥé ŕéšûļţ ŵöûļð çöɱé ƀáçķ šööñéŕ, ŵĥîçĥ ñééðš ĜîţĤûƀ ÇĻÎ'š Çöðéšþáçéš þéŕɱîššîöñ áñð ýöûŕ þŕîṽáţé îñƒîñîţáŕý-ŕûñš ŕéþöšîţöŕý. Ţĥé ðéçîšîöñ ŕéáðš ţĥé ŵáîţ, ţĥé ŕûñš áĥéáð, ûšûáļ ţîɱéš, þŕöçéššöŕš áñð çöŕé-ĥöûŕš ļéƒţ, ñéṽéŕ çöðé öŕ çöɱɱáñðš. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
       case "ar-XB":
-        return `‮When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.‬`;
+        return `‮When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line and its turn is not soon, it runs on another of your computers with room and the tools, if this computer reaches it over SSH. Otherwise it runs on a GitHub Codespace if the result would come back sooner, which needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times, processors and core-hours left, never code or commands.‬`;
     }
-    return `When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line, it runs on a GitHub Codespace if the result would come back sooner. It needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times and core-hours left, never code or commands.`;
+    return `When a build or test that a crewmate declares able to run elsewhere has waited 2 minutes in this computer's line and its turn is not soon, it runs on another of your computers with room and the tools, if this computer reaches it over SSH. Otherwise it runs on a GitHub Codespace if the result would come back sooner, which needs GitHub CLI's Codespaces permission and your private infinitary-runs repository. The decision reads the wait, the runs ahead, usual times, processors and core-hours left, never code or commands.`;
   }
   function settingsDecisionUseInsideJobChoice() {
     switch (currentLanguage()) {
@@ -205562,6 +205562,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮plainly unrelated‬`;
     }
     return `plainly unrelated`;
+  }
+  function settingsDecisionsAnswerGithubRunsElsewhere() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تشغيله على كمبيوتر آخر`;
+      case "cs":
+        return `spustit na jiném počítači`;
+      case "de":
+        return `auf einem anderen Computer ausführen`;
+      case "es":
+        return `ejecutarla en otro ordenador`;
+      case "fr":
+        return `l’exécuter sur un autre ordinateur`;
+      case "ja":
+        return `別のコンピューターで実行`;
+      case "ko":
+        return `다른 컴퓨터에서 실행`;
+      case "pl":
+        return `uruchomić na innym komputerze`;
+      case "pt-BR":
+        return `executar em outro computador`;
+      case "ru":
+        return `запустить на другом компьютере`;
+      case "vi":
+        return `chạy trên máy tính khác`;
+      case "zh-Hans":
+        return `在另一台电脑上运行`;
+      case "zh-Hant":
+        return `在另一台電腦上執行`;
+      case "en-XA":
+        return `[ŕûñ îţ öñ áñöţĥéŕ çöɱþûţéŕ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮run it on another computer‬`;
+    }
+    return `run it on another computer`;
   }
   function settingsDecisionsAnswerGithubRunsGithub() {
     switch (currentLanguage()) {
@@ -324629,6 +324664,43 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `${computer} is connecting`;
   }
+  function taskStatusComputerMinutes(input2) {
+    const computer = input2.computer;
+    const minutes = input2.minutes;
+    switch (currentLanguage()) {
+      case "ar":
+        return `${minutes} د على ${computer}`;
+      case "cs":
+        return `${minutes} min na počítači ${computer}`;
+      case "de":
+        return `${minutes} Min. auf ${computer}`;
+      case "es":
+        return `${minutes} min en ${computer}`;
+      case "fr":
+        return `${minutes} min sur ${computer}`;
+      case "ja":
+        return `${computer} で ${minutes} 分`;
+      case "ko":
+        return `${computer}에서 ${minutes}분`;
+      case "pl":
+        return `${minutes} min na komputerze ${computer}`;
+      case "pt-BR":
+        return `${minutes} min em ${computer}`;
+      case "ru":
+        return `${minutes} мин на компьютере ${computer}`;
+      case "vi":
+        return `${minutes} phút trên ${computer}`;
+      case "zh-Hans":
+        return `在 ${computer} 上 ${minutes} 分钟`;
+      case "zh-Hant":
+        return `在 ${computer} 上 ${minutes} 分鐘`;
+      case "en-XA":
+        return `[${minutes} ɱîñ öñ ${computer} ~~~]`;
+      case "ar-XB":
+        return `${minutes}‮ min on ‬${computer}`;
+    }
+    return `${minutes} min on ${computer}`;
+  }
   function taskStatusComputerNoNewWork(input2) {
     const computer = input2.computer;
     switch (currentLanguage()) {
@@ -348117,6 +348189,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     settingsDecisionsAnswerComputerWait,
     settingsDecisionsAnswerEventMatch,
     settingsDecisionsAnswerEventUnrelated,
+    settingsDecisionsAnswerGithubRunsElsewhere,
     settingsDecisionsAnswerGithubRunsGithub,
     settingsDecisionsAnswerGithubRunsHere,
     settingsDecisionsAnswerJobInside,
@@ -351231,6 +351304,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     taskStartWithFirstmate,
     taskStatusComputerCatchingUp,
     taskStatusComputerConnecting,
+    taskStatusComputerMinutes,
     taskStatusComputerNoNewWork,
     taskStatusComputerOutOfReach,
     taskStatusComputerRestarting,
@@ -356834,6 +356908,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "settingsDecisionsAnswerComputerWait": [],
     "settingsDecisionsAnswerEventMatch": [],
     "settingsDecisionsAnswerEventUnrelated": [],
+    "settingsDecisionsAnswerGithubRunsElsewhere": [],
     "settingsDecisionsAnswerGithubRunsGithub": [],
     "settingsDecisionsAnswerGithubRunsHere": [],
     "settingsDecisionsAnswerJobInside": [],
@@ -359948,6 +360023,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "taskStartWithFirstmate": ["task"],
     "taskStatusComputerCatchingUp": ["computer", "time"],
     "taskStatusComputerConnecting": ["computer"],
+    "taskStatusComputerMinutes": ["computer", "minutes"],
     "taskStatusComputerNoNewWork": ["computer"],
     "taskStatusComputerOutOfReach": ["computer"],
     "taskStatusComputerRestarting": ["computer"],
@@ -373695,10 +373771,15 @@ ${FRAME_KEYBOARD_SCRIPT}
     quietMs: number().int().nonnegative().optional(),
     /**
      * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
-     * GitHub"): how long ago its GitHub machine started, and `done` once its
-     * result is ready. It keeps its place, and the line starts other runs past it.
+     * GitHub") or on another of the person's computers, named by `computer`: how
+     * long ago that machine started it, and `done` once its result is ready. It
+     * keeps its place, and the line starts other runs past it.
      */
-    onGithub: object({ sinceMs: number().int().nonnegative(), done: literal(true).optional() }).optional(),
+    onGithub: object({
+      sinceMs: number().int().nonnegative(),
+      done: literal(true).optional(),
+      computer: string().optional()
+    }).optional(),
     /**
      * A running run whose program has ended while processes it left live on in its
      * group, keeping it in the line: how many the newest process table listed. Its
@@ -373858,6 +373939,19 @@ ${FRAME_KEYBOARD_SCRIPT}
       })
     }
   });
+  function sentRunWords(computer, sinceMs) {
+    const minutes = formatNumber(Math.max(0, Math.floor(sinceMs / 6e4)));
+    if (computer === void 0)
+      return {
+        word: taskStatusRunningOnGithub(),
+        minutes: taskStatusGithubMinutes({ minutes })
+      };
+    const isolated = `⁨${computer}⁩`;
+    return {
+      word: uiTaskResourceRunRunning({ computer: isolated }),
+      minutes: taskStatusComputerMinutes({ minutes, computer: isolated })
+    };
+  }
   const bytes$1 = number().int().nonnegative();
   const growth = number().int().positive();
   const taskId = string().min(1).max(128);
@@ -380496,16 +380590,11 @@ ${FRAME_KEYBOARD_SCRIPT}
     const reason = chain ? waitChainWords(chain, now) : dependency ? dependencyWaitWords(waits) : task.workPosture ? workPostureLabel(task.workPosture) : task.activity === "running" || task.activity === "starting" ? "Working" : task.activity === "interrupted" ? "Work was interrupted" : "No continuing work";
     if (task.workPosture?.state === "active" || !task.workPosture && (task.activity === "running" || task.activity === "starting")) {
       if (away) return awayReading("working", null);
-      if (task.lineWait?.onGithub)
-        return {
-          mark: "working",
-          word: taskStatusRunningOnGithub(),
-          reason: taskStatusGithubMinutes({
-            minutes: formatNumber(Math.max(0, Math.floor((now - task.lineWait.since) / 6e4)))
-          }),
-          wait: "line",
-          since: task.lineWait.since
-        };
+      if (task.lineWait?.onGithub) {
+        const { since: since2, sentTo } = task.lineWait;
+        const { word, minutes } = sentRunWords(sentTo, now - since2);
+        return { mark: "working", word, reason: minutes, wait: "line", since: since2 };
+      }
       if (task.lineWait)
         return {
           mark: "working",
@@ -381212,8 +381301,10 @@ ${FRAME_KEYBOARD_SCRIPT}
       since: number(),
       askedBytes: number().int().nonnegative(),
       freeBytes: number().int().nonnegative().optional(),
-      /** The run went to GitHub; `since` is then when GitHub's machine took it. */
-      onGithub: literal(true).optional()
+      /** The run was sent to another machine; `since` is then when that machine took it. */
+      onGithub: literal(true).optional(),
+      /** The person's own computer it was sent to; absent for GitHub. */
+      sentTo: string().optional()
     }).optional(),
     /** Accepted start, not yet a running crewmate. Absent otherwise. */
     startAttempt: startAttemptSchema.optional(),

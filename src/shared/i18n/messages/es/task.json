@@ -235,6 +235,7 @@
   "taskStartWithFirstmate": "{task} ya está con tu primer oficial: hace el trabajo con sus propias herramientas, así que ningún tripulante la inicia.",
   "taskStatusComputerCatchingUp": "Poniéndose al día desde {time}: {computer}",
   "taskStatusComputerConnecting": "Se está conectando: {computer}",
+  "taskStatusComputerMinutes": "{minutes} min en {computer}",
   "taskStatusComputerNoNewWork": "No acepta trabajo nuevo: {computer}",
   "taskStatusComputerOutOfReach": "Fuera de alcance: {computer}",
   "taskStatusComputerRestarting": "Se está reiniciando: {computer}",

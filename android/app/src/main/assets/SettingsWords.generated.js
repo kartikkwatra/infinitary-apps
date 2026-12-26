@@ -27923,10 +27923,15 @@ ${events}` : prompt;
     quietMs: number().int().nonnegative().optional(),
     /**
      * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
-     * GitHub"): how long ago its GitHub machine started, and `done` once its
-     * result is ready. It keeps its place, and the line starts other runs past it.
+     * GitHub") or on another of the person's computers, named by `computer`: how
+     * long ago that machine started it, and `done` once its result is ready. It
+     * keeps its place, and the line starts other runs past it.
      */
-    onGithub: object({ sinceMs: number().int().nonnegative(), done: literal(true).optional() }).optional(),
+    onGithub: object({
+      sinceMs: number().int().nonnegative(),
+      done: literal(true).optional(),
+      computer: string().optional()
+    }).optional(),
     /**
      * A running run whose program has ended while processes it left live on in its
      * group, keeping it in the line: how many the newest process table listed. Its

@@ -292,12 +292,14 @@ The listed uses are:
 - `saved-reset`, Use a saved reset or wait: when work waits on a Codex account whose Use saved resets on their own is on, and no account at that level has room, the question reads the account's plan, each allowance's percent left and hours until it refills, its saved resets and which work waits, and answers `use` or `wait`; an abstention waits (`docs/quota.md`, "Saved resets on their own").
   It is asked once per spent allowance and only for an account whose switch the person turned on, and its facts are allowance numbers, so it is on by default like the reviewer question.
 - `github-runs`,
-  Run waiting builds and tests on GitHub:
-  a run declared able to leave and still waiting in this computer's line is asked `github`,
+  Run waiting builds and tests elsewhere:
+  a run declared able to leave and still waiting in this computer's line is asked `other`,
+  `local` or `unsure` while another of the person's computers is free for it,
+  and otherwise `github`,
   `local` or `unsure`,
   reading times,
   counts and machine figures and never code or commands (`docs/heavy-runs.md`,
-  "Running on GitHub").
+  "Running on another of your computers" and "Running on GitHub").
   On a Gemini answerer it asks `gemini-decision-2`, where every other use asks `gemini-decision-1` (`DecisionUse.models`).
   It is on by default like the computer question, and asks only about runs declared able to leave.
 - `tags`, Tag tasks automatically: each new task in a project with tags is asked, one request per task, which of the project's tags fit it, reading its project, title, goal, the person's words and its parent's title, and Check existing tasks asks older tasks the same way (`docs/task-tags.md`, "Automatic tagging").

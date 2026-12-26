@@ -24,7 +24,13 @@ const OUTPUT_MAX_BYTES = 32 * 1024 * 1024;
 export type RunMachine = {
   name: string;
   cores: number;
-  /** Where the other machine's copy of a path starts; a test stand-in's own folder. */
+  /** What a refusal calls it: one of the person's own computers by its name. Absent for GitHub's machine. */
+  label?: string;
+  /**
+   * The folder its copy of an absolute path starts under: none on GitHub's
+   * machine, which lays a checkout at its own path, and a cache folder on one
+   * of the person's own computers, whose folders are not the app's to make.
+   */
   root?: string;
   /** Runs a bash script there. */
   run: (script: string, signal?: AbortSignal) => Promise<{ code: number; stdout: string }>;
@@ -33,6 +39,11 @@ export type RunMachine = {
   /** Unpacks `paths`, under `from` there, into `into` here. */
   fetch: (from: string, paths: string[], into: string, signal?: AbortSignal) => Promise<void>;
 };
+
+/** What a refusal served to the crewmate calls the machine. */
+// i18n-exempt: served to the crewmate by the load command
+export const machineName = (machine: Pick<RunMachine, "label">): string =>
+  machine.label ?? "GitHub's machine";
 
 export type CodespacesAccount = {
   login: string;
@@ -150,7 +161,7 @@ export function ghCodespaces(options: {
     const file = join(options.folder, `${name}.ssh`);
     await writeFile(file, config, { mode: 0o600 });
     const sockets = await socketsFolder(await options.install());
-    const machine = sshMachine(name, cores, file, host, sockets);
+    const machine = sshMachine({ name, cores, options: ["-F", file], host, sockets });
     // The machine answers ssh some seconds after GitHub reads it available.
     for (let attempt = 0; ; attempt++) {
       const { code } = await machine.run("true", signal);
@@ -239,7 +250,7 @@ export function ghCodespaces(options: {
  * socket's path holds about a hundred bytes, and macOS's temporary folder
  * alone is half of them.
  */
-async function socketsFolder(install: string): Promise<string> {
+export async function socketsFolder(install: string): Promise<string> {
   const folder = `/tmp/infinitary-cs-${install}`;
   await mkdir(folder, { recursive: true, mode: 0o700 });
   // Refused when another user made the folder first.
@@ -247,17 +258,19 @@ async function socketsFolder(install: string): Promise<string> {
   return folder;
 }
 
-/** One machine over `ssh` with GitHub's settings for it, files by `rsync` and `tar`. */
-function sshMachine(
-  name: string,
-  cores: number,
-  config: string,
-  host: string,
-  sockets: string,
-): RunMachine {
+/** One machine over `ssh`, reached by `options`, files by `rsync` and `tar`. */
+export function sshMachine({
+  host,
+  sockets,
+  ...machine
+}: Pick<RunMachine, "name" | "cores" | "label" | "root"> & {
+  options: string[];
+  host: string;
+  sockets: string;
+}): RunMachine {
+  const { options: reach, ...named } = machine;
   const options = [
-    "-F",
-    config,
+    ...reach,
     "-o",
     "ControlMaster=auto",
     "-o",
@@ -274,15 +287,18 @@ function sshMachine(
     "-o",
     "ServerAliveInterval=15",
   ];
-  // i18n-exempt: the shell that reads a script on GitHub's machine
+  // i18n-exempt: the shell that reads a script on the other machine
   const run: RunMachine["run"] = (script, signal) =>
     piped("ssh", [...options, host, "bash -s"], script, signal);
   return {
-    name,
-    cores,
+    ...named,
     run,
     send: async (folder, to, files, signal) => {
-      const shell = ["ssh", ...options].map((word) => `"${word}"`).join(" ");
+      // rsync splits this itself and knows both quotes but no escape. A remembered
+      // host key's option quotes its path, so such a word takes the other quote.
+      const shell = ["ssh", ...options]
+        .map((word) => (word.includes('"') ? `'${word}'` : `"${word}"`))
+        .join(" ");
       const { code } = await piped(
         "rsync",
         [
@@ -298,9 +314,9 @@ function sshMachine(
         files.join("\0"),
         signal,
       );
-      if (code !== 0) throw new Error("The files could not be sent to GitHub's machine");
+      if (code !== 0) throw new Error(`The files could not be sent to ${machineName(named)}`);
     },
-    // i18n-exempt: a shell command for GitHub's machine
+    // i18n-exempt: a shell command for the other machine
     fetch: (from, paths, into, signal) =>
       untar(
         "ssh",
@@ -313,6 +329,21 @@ function sshMachine(
         signal,
       ),
   };
+}
+
+/** Runs a script there, refusing with `what` and the last it printed when it fails. */
+export async function scriptOn(
+  machine: RunMachine,
+  script: string,
+  signal: AbortSignal | undefined,
+  what: string,
+): Promise<string> {
+  const { code, stdout } = await machine.run(script, signal);
+  if (code !== 0) {
+    const last = stdout.trim().split("\n").slice(-3).join(" ").slice(-300);
+    throw new Error(`${what}${last ? ` (${last})` : ""}`);
+  }
+  return stdout;
 }
 
 /** A program fed `input`, answering its exit code and output. */

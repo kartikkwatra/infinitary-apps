@@ -1,7 +1,7 @@
 #!/bin/bash
 # The native half of infinitary-load-axi. No environment value crosses the task
 # channel, and a program's words only for a run declared able to leave, which
-# the app may send to GitHub; the admitted group execs the caller's argv here.
+# the app may send to another machine; the admitted group execs the caller's argv here.
 # Bash's job-control group works without a terminal on macOS and Linux.
 
 # Requests in a row whose connection was lost, and how many end the asking, a
@@ -159,7 +159,7 @@ invalid() {
 usage() {
   printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]\n'
   printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
-  printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to GitHub.\n'
+  printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to another computer or GitHub.\n'
 }
 
 group=
@@ -187,8 +187,8 @@ fi
 # WINCH is ignored by default, so an answer that arrives after the program
 # started changes nothing. An outer wrapper that ends, or that gives no answer
 # for about ten seconds, lets the program start without one.
-# USR1 says the program starts here, USR2 that GitHub took the run, and ALRM
-# that the status which follows is the program's own, from GitHub.
+# USR1 says the program starts here, USR2 that another machine took the run, and ALRM
+# that the status which follows is the program's own, from there.
 tell_outer() {
   [ -n "$outerWrapper" ] || return 0
   parent=
@@ -279,14 +279,14 @@ if [ -z "$group" ]; then
 fi
 
 # The one line saying an outside signal ended the run, and whether its program
-# had started, the run had gone to GitHub or it still waited in line.
+# had started, the run had been sent elsewhere or it still waited in line.
 say_ended() {
   if [ -n "$started" ]; then
     printf 'ended: signal %s from outside the program ended this run after its program started\n' "$1" >&2
   elif [ -n "$returned" ]; then
     return
   elif [ -n "$sent" ]; then
-    printf 'ended: signal %s from outside the program ended this run after it was sent to GitHub\n' "$1" >&2
+    printf 'ended: signal %s from outside the program ended this run after it was sent to another machine\n' "$1" >&2
   else
     printf 'ended: signal %s from outside the program ended this run while it waited in line; its program never started\n' "$1" >&2
   fi
@@ -410,15 +410,17 @@ if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
   fi
 fi
 
-# What a run GitHub took prints: its logs, then where its files are.
-ran_on_github() {
-  case $1 in ''|*[!0-9]*) invalid 'The app answered without the GitHub run’s exit code.' ;; esac
+# What a run sent to GitHub or to another of the person's computers prints: its
+# logs, then where its files are.
+ran_elsewhere() {
+  case $1 in ''|*[!0-9]*) invalid 'The app answered without the sent run’s exit code.' ;; esac
   folder=${2#\"}
   folder=${folder%\"}
   for log in "$folder"/*.log; do
     [ ! -f "$log" ] || cat "$log"
   done
-  printf 'state: ran on GitHub and exited %s; its result files are in %s\n' "$1" "$folder" >&2
+  place=${3#\"}
+  printf 'state: ran on %s and exited %s; its result files are in %s\n' "${place%\"}" "$1" "$folder" >&2
   tell_outer ALRM
   exit "$1"
 }
@@ -448,17 +450,19 @@ while :; do
   waited=
   results=
   away=
+  computer=
   wanted=
   # The room the first in line waits for, a disk-held run's free disk and the
   # minutes waited change with readings and time; only the rest of the answer decides whether the
   # crewmate is shown it again.
   shown=
   while IFS=' ' read -r key value; do
-    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | diskFreeGiB: | program:) ;; *) shown+="$key $value"$'\n' ;; esac
+    case $key in free: | processors: | memoryMiB: | waitedMinutes: | githubMinutes: | elsewhereMinutes: | diskFreeGiB: | program:) ;; *) shown+="$key $value"$'\n' ;; esac
     case $key in
       program:) wanted=$value ;;
       waitedMinutes:) waited=$value ;;
-      githubMinutes:) away=$value ;;
+      githubMinutes: | elsewhereMinutes:) away=$value ;;
+      computer:) computer=$value ;;
       code:) failure=$value ;;
       folder:) results=$value ;;
       state:) state=$value ;;
@@ -550,7 +554,7 @@ while :; do
       retryDelay=$delay
       sleep "$delay"
       ;;
-    github)
+    github | elsewhere)
       [ -n "$toldAway" ] || { tell_outer USR2; toldAway=1; }
       step=
       case $away in ''|*[!0-9]*) ;; *) step=$((away / 5)) ;; esac
@@ -560,14 +564,15 @@ while :; do
         queued=1
         toldStep=$step
       elif [ -n "$step" ] && [ "$step" != "$toldStep" ]; then
-        printf 'githubMinutes: %s\n' "$away" >&2
+        printf '%sMinutes: %s\n' "$state" "$away" >&2
         toldStep=$step
       fi
       case $delay in ''|*[!0-9]*|0) invalid 'The app answered without its reading cadence.' ;; esac
       retryDelay=$delay
       sleep "$delay"
       ;;
-    github-done) ran_on_github "$failure" "$results" ;;
+    github-done) ran_elsewhere "$failure" "$results" GitHub ;;
+    elsewhere-done) ran_elsewhere "$failure" "$results" "$computer" ;;
     *) invalid 'The app did not answer admission; nothing started.' ;;
   esac
 done

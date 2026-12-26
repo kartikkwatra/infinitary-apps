@@ -218,6 +218,7 @@
   "taskStartWithFirstmate": "{task} liegt schon bei deinem ersten Offizier: Er erledigt sie mit seinen eigenen Werkzeugen, daher startet sie kein Crewmitglied.",
   "taskStatusComputerCatchingUp": "Holt Verpasstes seit {time} nach: {computer}",
   "taskStatusComputerConnecting": "Verbindet sich: {computer}",
+  "taskStatusComputerMinutes": "{minutes} Min. auf {computer}",
   "taskStatusComputerNoNewWork": "Nimmt keine neue Arbeit an: {computer}",
   "taskStatusComputerOutOfReach": "Außer Reichweite: {computer}",
   "taskStatusComputerRestarting": "Wird neu gestartet: {computer}",

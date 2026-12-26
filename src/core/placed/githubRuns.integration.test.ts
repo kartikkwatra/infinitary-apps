@@ -11,6 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import type { LoadRun } from "@shared/load";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
@@ -19,10 +20,12 @@ import { AxiChannel } from "../axi/channel";
 import { hostEnv } from "../hostEnv";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { type Codespaces, piped, type RunMachine, shellQuote, untar } from "./codespaces";
+import type { OwnRunFacts } from "./githubRunChoice";
 import { snapshotCopy } from "./githubRunCopy";
 import { prepareRemote } from "./githubRunRemote";
 import { GithubRuns } from "./githubRuns";
 import { LoadLine } from "./loadLine";
+import { type OwnComputers, ownComputers } from "./ownComputers";
 
 vi.setConfig({ testTimeout: 40_000 });
 
@@ -57,6 +60,38 @@ const busy: ResourceObservation = {
 const bin = resolve(__dirname, "../../../resources/axi-bin");
 const launcher = join(bin, "infinitary-load-axi");
 const TASK = "INA-64";
+const MIB = 1024 ** 2;
+
+/**
+ * A home server's readings, 15,888 MiB with 8 processors: with 9,407 MiB left the line gives
+ * a run 7,818 MiB, and with 4,403 MiB left, all its services up, 2,814 MiB.
+ */
+const SERVER = { id: "f751fbe4-9376-4a58-8dd9-ef8c73f4f1c3", label: "server" };
+const roomy = { usedMib: 6481 };
+const full = { usedMib: 11_485 };
+
+/** systemd-run and systemctl as the scripts call them, over plain process groups. */
+const SYSTEMD_RUN = `#!/bin/bash
+wait= unit=
+while [ "\${1#-}" != "$1" ]; do
+  case $1 in
+    --wait) wait=1 ;;
+    --unit=*) unit=\${1#--unit=} ;;
+    -p) printf '%s\\n' "$2" >>"$HOME/$unit.properties"; shift ;;
+  esac
+  shift
+done
+if [ -n "$wait" ]; then "$@"; exit; fi
+setsid "$@" </dev/null >/dev/null 2>&1 &
+echo $! >"$HOME/$unit"
+`;
+const SYSTEMCTL = `#!/bin/bash
+for word; do [ ! -f "$HOME/$word" ] || pid=$(cat "$HOME/$word"); done
+case "$*" in
+  *is-active*) kill -0 "$pid" 2>/dev/null ;;
+  *stop*) [ -z "$pid" ] || { pkill -KILL -P "$pid"; kill -KILL "$pid"; } ;;
+esac
+`;
 const START = Date.UTC(2027, 0, 5, 9);
 
 let entry: string;
@@ -125,6 +160,8 @@ type Setup = {
   unreachable?: boolean;
   /** Runs while the copy is scanned, after it was read. */
   scanning?: (top: string) => void;
+  /** One of the person's own computers, by its reading and what the model says of it. */
+  own?: { usedMib: number; busy?: boolean; refuses?: string; soon?: boolean };
 };
 
 async function setup(options: Setup = {}) {
@@ -133,6 +170,7 @@ async function setup(options: Setup = {}) {
   const remoteRoot = join(dir, "remote");
   const remoteHome = join(dir, "remote-home");
   const gate = join(dir, "gate");
+  const heldHere = join(dir, "held-here");
   for (const folder of [top, remoteRoot, remoteHome, join(dir, "home")]) mkdirSync(folder);
   sh(top, "init", "--quiet", "--initial-branch=main");
   write(top, {
@@ -147,7 +185,9 @@ case "$PWD" in
     mkdir -p out && cat new.txt >out/result.txt 2>/dev/null
     [ ! -f secrets.env ] || echo "the ignored file arrived"
     exit "$(cat ${shellQuote(gate)})" ;;
-  *) echo "ran here" ;;
+  *)
+    echo "ran here"
+    while [ -f ${shellQuote(heldHere)} ]; do sleep 0.1; done ;;
 esac
 `,
   });
@@ -215,15 +255,84 @@ esac
     },
   };
 
+  const programs = join(dir, "programs");
+  mkdirSync(programs);
+  writeFileSync(join(programs, "systemd-run"), SYSTEMD_RUN, { mode: 0o755 });
+  writeFileSync(join(programs, "systemctl"), SYSTEMCTL, { mode: 0o755 });
+  const own = { ...options.own, facts: [] as OwnRunFacts[], peaks: new Map<string, number>() };
+  const lent: LoadRun = {
+    id: "0b7f4a52-8f5b-4c0e-9a55-0f6f3c1d2e4a",
+    taskId: "INA-1",
+    demand: { cpu: 2, memoryBytes: 2048 * MIB },
+    state: "running",
+    ahead: 0,
+  };
+  const computers: OwnComputers = {
+    ...ownComputers({
+      snapshot: () => ({
+        computers: [
+          {
+            computerId: SERVER.id,
+            label: SERVER.label,
+            reading: {
+              status: "fresh",
+              ageMs: 0,
+              memoryUsedBytes: (own.usedMib ?? 0) * MIB,
+              observation: {
+                epoch: "4f0c2a8e-6b1d-4c3e-9a57-2d8f1e0b7c64",
+                sequence: 1,
+                status: "sampled",
+                sampleMs: 2000,
+                cpu: { logicalCpus: 8, idleFraction: 0.9 },
+                memory: {
+                  totalBytes: 15_888 * MIB,
+                  freeBytes: 4475 * MIB,
+                  availableBytes: (15_888 - (own.usedMib ?? 0)) * MIB,
+                  memoryPressure: "normal",
+                },
+              },
+            },
+            load: { status: "fresh", runs: own.busy ? [lent] : [] },
+          },
+        ],
+      }),
+      takesWork: () => true,
+      comingTo: () => false,
+      refusal: async () => own.refuses,
+      sooner: async (_taskId, facts) => {
+        own.facts.push(facts);
+        return !own.soon;
+      },
+      addresses: () => [],
+      sshOptions: () => null,
+      sockets: async () => dir,
+    }),
+    open: async () => ({
+      ...machine(8),
+      label: SERVER.label,
+      run: (script, signal) =>
+        piped(
+          "bash",
+          ["-s"],
+          `export HOME=${shellQuote(remoteHome)} PATH=${shellQuote(programs)}:"$PATH"\n${script}`,
+          signal,
+        ),
+    }),
+  };
+
   const asked: number[] = [];
   const contained: string[] = [];
   const stateFile = join(dir, "load", "github-runs.json");
-  const balancer = (handOver = (id: string) => line.handOver(id)) =>
-    new GithubRuns({
+  const balancer = (handOver = (id: string, computer?: string) => line.handOver(id, computer)) => {
+    const runs = new GithubRuns({
       stateFile,
       line: {
         snapshot: () => line.snapshot(),
         handOver,
+        peak: (id) => {
+          const peakBytes = own.peaks.get(id);
+          return peakBytes === undefined ? undefined : { peakBytes, readings: 20 };
+        },
         githubDone: (id) => line.githubDone(id),
         takeBack: (id) => line.takeBack(id),
         takeContainerRuns: () => contained.splice(0),
@@ -246,6 +355,9 @@ esac
       wallNow: () => clock.wall,
       pollMs: 50,
     });
+    if (options.own) runs.attachComputers(computers);
+    return runs;
+  };
   // The app's one balancer, which a restart replaces over the same saved file.
   let current = balancer();
   const restart = () => {
@@ -362,7 +474,7 @@ esac
     }
   };
   return {
-    ...{ dir, top, line, clock, github, asked, contained, gate },
+    ...{ dir, top, line, clock, github, asked, contained, gate, heldHere, own, remoteHome },
     ...{ command, waiting, until, onGithub, remoteAlive, restart, balancer },
     saved: () => JSON.parse(readFileSync(stateFile, "utf8")),
   };
@@ -723,7 +835,7 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
     });
     await f.line.forTask(TASK).cancel(hold);
     await listed.ended;
-    expect(listed.errors()).toContain("ended this run after it was sent to GitHub");
+    expect(listed.errors()).toContain("ended this run after it was sent to another machine");
     await f.until(() => expect(f.remoteAlive()).toBe(false));
     expect(existsSync(join(f.top, "out"))).toBe(false);
   });
@@ -803,5 +915,122 @@ describe("the files of other working copies on GitHub's machine", () => {
     await prepare("second", "/work/second");
     expect(existsSync(join(root, "work", "first", "a.txt"))).toBe(kept);
     expect(existsSync(join(root, "work", "second", "a.txt"))).toBe(true);
+  });
+});
+
+// INA-106: "After a build has waited 2 minutes, the captain's router keeps it on dabba if its
+// turn is likely soon. Otherwise it sends it to H Dabba if that has room and the tools, then to
+// a Codespace under today's rules, else it leaves it waiting", with "one run at a time" there
+// and room judged "by measured peaks, not the declaration alone".
+// The memory ceiling itself is the kernel's and systemd's; here a stand-in records what is asked.
+describe("a declared run waiting 2 minutes while another of the person's computers is free", () => {
+  const inUnit = (f: Awaited<ReturnType<typeof setup>>) =>
+    readdirSync(f.remoteHome).filter((name) =>
+      /^infinitary-run-\w+\.service\.properties$/.test(name),
+    );
+
+  it("goes there under a memory ceiling and brings back log, outputs and exit code", async () => {
+    const f = await setup({ own: roomy });
+    write(f.top, { "new.txt": "uncommitted\n" });
+    const { listed, hold } = await f.waiting();
+    await f.onGithub();
+    expect(f.line.snapshot().runs.find((one) => one.id === hold)?.onGithub?.computer).toBe(
+      "server",
+    );
+    const [unit = ""] = inUnit(f);
+    // The 4,096 MiB it declares, which the 7,818 MiB of room holds.
+    expect(readFileSync(join(f.remoteHome, unit), "utf8")).toContain(`MemoryMax=${4096 * MIB}\n`);
+    writeFileSync(f.gate, "7");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    expect(await listed.ended).toBe(7);
+    expect(listed.output()).toBe(`there: ${join(f.dir, "remote")}${f.top}\n`);
+    expect(listed.errors()).toContain("state: ran on server and exited 7");
+    expect(readFileSync(join(f.top, "out", "result.txt"), "utf8")).toBe("uncommitted\n");
+    expect(f.github).toMatchObject({ opened: [], scanned: 0 });
+  });
+
+  it("stays, with GitHub not asked either, when its turn is likely soon", async () => {
+    const f = await setup({ own: { ...roomy, soon: true } });
+    const { listed, free } = await f.waiting();
+    await f.until(() => expect(f.own.facts).toHaveLength(1));
+    await f.until(() => {});
+    expect(f.asked).toEqual([]);
+    await free();
+    expect(await listed.ended).toBe(0);
+    expect(listed.output()).toBe("ran here\n");
+  });
+
+  it.each([
+    ["has too little memory free for it", full],
+    ["runs its own heavy work", { ...roomy, busy: true }],
+    ["lacks a program the project needs", { ...roomy, refuses: "server does not have adb" }],
+  ])("goes to GitHub when that computer %s", async (_why, own) => {
+    const f = await setup({ own });
+    await f.waiting();
+    await f.onGithub();
+    expect(f.github.opened).toEqual([2]);
+    expect(inUnit(f)).toEqual([]);
+  });
+
+  it("fits by what the command was measured at here, not by what it declares", async () => {
+    const f = await setup({ own: full, github: false });
+    const first = await f.waiting();
+    await f.until(() => expect(f.asked).toHaveLength(1));
+    f.own.peaks.set(first.hold, 2048 * MIB);
+    // A run that ends between two passes is not measured, so it stays until one has seen it.
+    writeFileSync(f.heldHere, "");
+    await first.free();
+    await f.until(() =>
+      expect(f.line.snapshot().runs.find((one) => one.id === first.hold)?.state).toBe("running"),
+    );
+    await f.until(() => {});
+    rmSync(f.heldHere);
+    await first.listed.ended;
+    await f.until(() =>
+      expect(Object.values(f.saved().commands)).toMatchObject([{ peaks: [2048 * MIB] }]),
+    );
+
+    const second = await f.waiting();
+    await f.onGithub();
+    expect(f.line.snapshot().runs.find((one) => one.id === second.hold)?.onGithub?.computer).toBe(
+      "server",
+    );
+    // Never more than the 2,814 MiB of room, though it declares 4,096.
+    const [unit = ""] = inUnit(f);
+    const asked = readFileSync(join(f.remoteHome, unit), "utf8");
+    expect(Number(/MemoryMax=(\d+)/.exec(asked)?.[1])).toBeLessThanOrEqual(2815 * MIB);
+  });
+
+  it("holds one run there at a time; the next goes to GitHub", async () => {
+    const f = await setup({ own: roomy });
+    await f.waiting();
+    await f.onGithub();
+    await f.waiting({ argv: ["scripts/test.sh", "another"] });
+    await f.until(() => expect(f.github.opened).toEqual([2]));
+    expect(inUnit(f)).toHaveLength(1);
+  });
+
+  it.each(["yielded", "memory"])("goes to GitHub after it ended there as %s", async (ending) => {
+    const f = await setup({ own: roomy });
+    const { listed } = await f.waiting();
+    await f.onGithub();
+    const id = f.saved().runs[0].id as string;
+    writeFileSync(join(f.remoteHome, ".cache/infinitary-runs", id, "exit"), ending);
+    await f.until(() => expect(f.github.opened).toEqual([2]));
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("running"));
+    writeFileSync(f.gate, "0");
+    await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+    expect(await listed.ended).toBe(0);
+    expect(listed.errors()).toContain("state: ran on GitHub and exited 0");
+  });
+
+  it("stops the command there when the task cancels its run", async () => {
+    const f = await setup({ own: roomy });
+    const { listed, hold } = await f.waiting();
+    await f.onGithub();
+    expect(f.remoteAlive()).toBe(true);
+    await f.line.forTask(TASK).cancel(hold);
+    await listed.ended;
+    await f.until(() => expect(f.remoteAlive()).toBe(false));
   });
 });

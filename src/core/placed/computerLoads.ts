@@ -201,6 +201,7 @@ export class ComputerLoads {
         since: at(run.onGithub.sinceMs),
         askedBytes: run.demand.memoryBytes,
         onGithub: true,
+        ...(run.onGithub.computer ? { sentTo: run.onGithub.computer } : {}),
       };
     const free = reading.runs.find((each) => each.state === "waiting" && each.free)?.free;
     return {

@@ -8246,9 +8246,9 @@
     <string name="settingsDecisionUseEventScreenName">فحص أحداث الأتمتة</string>
     <string name="settingsDecisionUseEventScreenReads">حين تحدد أتمتة شرط «فقط إذا»، تتخطى الأحداث التي لا تحققه بوضوح نائب القبطان وتُدرج في سجل تلك الأتمتة. ويقرأ لذلك ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط الأتمتة.</string>
     <string name="settingsDecisionUseEventScreenShared">يذهب ملخص كل حدث جديد، مثل مرسل البريد وموضوعه، وشرط «فقط إذا» في الأتمتة، إلى النموذج الذي يجيب عن القرارات.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">يشغّل عمليات البناء والاختبار المنتظرة على GitHub</string>
-    <string name="settingsDecisionUseGithubRunsName">تشغيل عمليات البناء والاختبار المنتظرة على GitHub</string>
-    <string name="settingsDecisionUseGithubRunsReads">عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر، تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع. يتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">يشغّل عمليات البناء والاختبار المنتظرة في مكان آخر</string>
+    <string name="settingsDecisionUseGithubRunsName">تشغيل عمليات البناء والاختبار المنتظرة في مكان آخر</string>
+    <string name="settingsDecisionUseGithubRunsReads">عندما تنتظر عملية بناء أو اختبار، صرّح أحد أفراد الطاقم بإمكان تشغيلها في مكان آخر، دقيقتين في طابور هذا الكمبيوتر ولن يحين دورها قريبًا، تعمل على كمبيوتر آخر لك فيه متسع والأدوات اللازمة، إن كان هذا الكمبيوتر يصل إليه عبر SSH. وإلا فإنها تعمل على GitHub Codespace إن كانت النتيجة ستعود أسرع، ويتطلب ذلك إذن Codespaces في GitHub CLI ومستودعك الخاص infinitary-runs. يقرأ القرار مدة الانتظار والتشغيلات السابقة في الطابور والأوقات المعتادة وعدد المعالجات وساعات الأنوية المتبقية، ولا يقرأ الشيفرة أو الأوامر أبدًا.</string>
     <string name="settingsDecisionUseInsideJobChoice">لا يعمل دون ردك إلا طلب جزء من ذلك العمل بوضوح، ومرة واحدة، ويذكره سجل المهمة. وتبقى عمليات الحذف وإعدادات المشروع وكل ما هو غير مؤكد تسألك. يمكنك إيقاف هذا في أي وقت.</string>
     <string name="settingsDecisionUseInsideJobCost">لكل طلب كان سينتظر ردك، سؤال قصير واحد على الأكثر عن كل مهمة سمحت بها لتلك المهمة، وكلها خلال 15 ثانية. وإن لم يستطع نموذج القرارات المختار أن يجيب، فقد يجيب أحد نماذجك بدلًا منه. وحين تجيب نماذجك أنت، يستغرق كل سؤال بضع ثوانٍ وقدرًا قليلًا من رصيد باقتك.</string>
     <string name="settingsDecisionUseInsideJobDoes">يمرّر الطلبات التي يشملها عمل سمحت به</string>
@@ -8292,6 +8292,7 @@
     <string name="settingsDecisionsAnswerComputerWait">انتظاره إن كان مشغولًا</string>
     <string name="settingsDecisionsAnswerEventMatch">قد يكون ما تنتظره</string>
     <string name="settingsDecisionsAnswerEventUnrelated">لا علاقة له بوضوح</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">تشغيله على كمبيوتر آخر</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">تشغيله على GitHub</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">إبقاؤه هنا</string>
     <string name="settingsDecisionsAnswerJobInside">ضمن العمل المسموح به</string>
@@ -12050,6 +12051,7 @@
     <string name="taskStartWithFirstmate">%1$s لدى نائب القبطان الآن: يعمل عليها بأدواته، فلا يبدؤها أي فرد من الطاقم.</string>
     <string name="taskStatusComputerCatchingUp">اللحاق بما فات منذ %2$s: %1$s</string>
     <string name="taskStatusComputerConnecting">%1$s قيد الاتصال</string>
+    <string name="taskStatusComputerMinutes">%2$s د على %1$s</string>
     <string name="taskStatusComputerNoNewWork">%1$s لا يقبل عملًا جديدًا</string>
     <string name="taskStatusComputerOutOfReach">%1$s خارج المتناول</string>
     <string name="taskStatusComputerRestarting">%1$s قيد إعادة التشغيل</string>

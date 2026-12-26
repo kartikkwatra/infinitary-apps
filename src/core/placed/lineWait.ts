@@ -97,6 +97,8 @@ export type LineReach = {
   takesWork: (computerId: string) => boolean;
   /** Whether a computer's own work hours are open now; none means always (docs/devices.md, "Work hours"). */
   inHours?: (computerId: string | null) => boolean;
+  /** Whether a run sent there from this computer's line holds its room (`GithubRuns.sentTo`). */
+  sentTo?: (computerId: string) => boolean;
   /** Those of `computers` whose move checks pass for the task now. */
   moveDestinations: (taskId: string, computers: Computer[]) => Promise<Computer[]>;
 };
@@ -104,17 +106,18 @@ export type LineReach = {
 /**
  * The computers a waiting run could go to now, read by the line's notice and
  * by the app's own moves (`WaitingMoves`): each takes work, is inside its work
- * hours, and has a fresh empty line, no pressure that blocks admission and
- * fresh room.
+ * hours, holds no run sent there, and has a fresh empty line, no pressure that
+ * blocks admission and fresh room.
  */
 export function lineDestinations(
   view: ComputerResourcesView,
-  options: Pick<LineReach, "takesWork" | "inHours">,
+  options: Pick<LineReach, "takesWork" | "inHours" | "sentTo">,
 ): LineDestination[] {
   return view.computers.flatMap(({ computerId, label, load, reading }) => {
     if (load?.status !== "fresh" || load.runs.length > 0) return [];
     if (computerId !== null && !options.takesWork(computerId)) return [];
     if (options.inHours && !options.inHours(computerId)) return [];
+    if (computerId !== null && options.sentTo?.(computerId)) return [];
     if (reading.status !== "fresh" || pressureBlocksAdmission(reading.observation.memory))
       return [];
     const room = resourceCapacity(reading);

@@ -218,6 +218,7 @@
   "taskStartWithFirstmate": "{task} is with your first mate already: it does the work with its own tools, so no crewmate starts it.",
   "taskStatusComputerCatchingUp": "Catching up with {computer} since {time}",
   "taskStatusComputerConnecting": "{computer} is connecting",
+  "taskStatusComputerMinutes": "{minutes} min on {computer}",
   "taskStatusComputerNoNewWork": "{computer} takes no new work",
   "taskStatusComputerOutOfReach": "{computer} is out of reach",
   "taskStatusComputerRestarting": "{computer} is restarting",

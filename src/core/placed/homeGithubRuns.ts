@@ -3,13 +3,19 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { DECIDE_TIMEOUT_MS, type DecisionModels } from "../decisions/decisionModel";
+import type { HomeDevices } from "../devices/homeDevices";
 import { githubCliFor } from "../forge";
-import { ghCodespaces } from "./codespaces";
-import { githubRunQuestion, githubRunState } from "./githubRunChoice";
+import type { TaskService } from "../tasks/taskService";
+import type { RepoRegistry } from "../workspace/repoRegistry";
+import type { AutomaticPlacement } from "./automaticPlacement";
+import { ghCodespaces, socketsFolder } from "./codespaces";
+import { lineReadings } from "./computerNotices";
+import { githubRunQuestion, githubRunState, ownRunQuestion, ownRunState } from "./githubRunChoice";
 import { gitleaksProgram, scanForSecrets } from "./githubRunScan";
 import { GithubRuns } from "./githubRuns";
 import { JOURNAL_FILE } from "./loadJournal";
-import type { LoadLine } from "./loadLine";
+import { type LoadLine, MOVED_PLACE_MS } from "./loadLine";
+import { ownComputers } from "./ownComputers";
 
 /** The home computer's `GithubRuns`, on its GitHub CLI sign-in and decision models. */
 export function startHomeGithubRuns(host: {
@@ -22,7 +28,14 @@ export function startHomeGithubRuns(host: {
   const cli = githubCliFor({ packaged: host.packaged });
   const runs = new GithubRuns({
     stateFile: join(folder, "github-runs.json"),
-    line: host.line,
+    line: {
+      snapshot: () => host.line.snapshot(),
+      handOver: (id, computer) => host.line.handOver(id, computer),
+      peak: (id) => host.line.leftPeak(id),
+      githubDone: (id) => host.line.githubDone(id),
+      takeBack: (id) => host.line.takeBack(id),
+      takeContainerRuns: () => host.line.takeContainerRuns(),
+    },
     codespaces: ghCodespaces({
       program: () => cli.find(),
       folder: join(folder, "ssh"),
@@ -44,6 +57,54 @@ export function startHomeGithubRuns(host: {
   });
   runs.start();
   return runs;
+}
+
+/** Lets the router send runs to the person's own computers too, over the sign-ins already held. */
+export function attachOwnComputers(
+  runs: GithubRuns,
+  host: {
+    paths: { userData: string };
+    decisions: Pick<DecisionModels, "decide">;
+    devices: Pick<HomeDevices, "computerResourceFeed" | "pairing" | "work">;
+    tasks: Pick<TaskService, "get" | "listActive">;
+    repos: Pick<RepoRegistry, "get">;
+    placement: Pick<AutomaticPlacement, "runRefusal">;
+  },
+): void {
+  const { pairing } = host.devices;
+  const folder = join(host.paths.userData, "load");
+  runs.attachComputers(
+    ownComputers({
+      ...lineReadings(host.devices, host.devices.work),
+      comingTo: (id) =>
+        host.tasks.listActive().some((record) => {
+          const move = record.shape?.computer_move;
+          if (move?.to === id) return move.phase === "waiting" || move.phase === "moving";
+          const landed = record.shape?.wait_move?.landed;
+          return record.deviceId === id && Date.now() - (landed ?? 0) < MOVED_PLACE_MS;
+        }),
+      refusal: async (taskId, { id, label }) => {
+        const record = host.tasks.get(taskId);
+        const repo = record?.repoId ? host.repos.get(record.repoId) : undefined;
+        return record && host.placement.runRefusal(record, repo, id, label);
+      },
+      sooner: async (taskId, facts) => {
+        const { turn } = await host.decisions.decide(
+          { purpose: "github-runs", use: "github-runs", taskId },
+          ownRunState(facts),
+          { turn: ownRunQuestion() },
+          AbortSignal.timeout(DECIDE_TIMEOUT_MS),
+        );
+        return turn?.outcome === "answered" && turn.value === "other";
+      },
+      addresses: (id) => {
+        const own = pairing.sshConnections().filter(({ deviceId }) => deviceId === id);
+        return [...new Set([...own.map(({ address }) => address), ...pairing.trustedAddresses()])];
+      },
+      sshOptions: (address) => pairing.sshOptions(address),
+      sockets: async () => socketsFolder(await installName(folder)),
+    }),
+  );
 }
 
 /** A random name kept with this app's data, never the computer's own name. */

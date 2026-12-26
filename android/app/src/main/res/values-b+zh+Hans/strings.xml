@@ -7001,9 +7001,9 @@
     <string name="settingsDecisionUseEventScreenName">筛查自动化事件</string>
     <string name="settingsDecisionUseEventScreenReads">当某个自动化设置了“仅当”条件时，明显不符合条件的事件会跳过你的大副，并列在该自动化的记录中。它会读取每个新事件的摘要，例如邮件的发件人和主题，以及该自动化的条件。</string>
     <string name="settingsDecisionUseEventScreenShared">每个新事件的摘要（例如邮件的发件人和主题）以及该自动化的“仅当”条件，会发送给回答判断的模型。</string>
-    <string name="settingsDecisionUseGithubRunsDoes">在 GitHub 上运行排队的构建和测试</string>
-    <string name="settingsDecisionUseGithubRunsName">在 GitHub 上运行排队的构建和测试</string>
-    <string name="settingsDecisionUseGithubRunsReads">当船员声明可以在别处运行的构建或测试在这台电脑的队列中等待了 2 分钟，且 GitHub 能更早给出结果时，它会在 GitHub Codespace 上运行。这需要 GitHub CLI 的 Codespaces 权限和你的私有仓库 infinitary-runs。决策读取等待时间、排在前面的运行、通常耗时和剩余核心小时数，从不读取代码或命令。</string>
+    <string name="settingsDecisionUseGithubRunsDoes">在别处运行排队的构建和测试</string>
+    <string name="settingsDecisionUseGithubRunsName">在别处运行排队的构建和测试</string>
+    <string name="settingsDecisionUseGithubRunsReads">当船员声明可以在别处运行的构建或测试在这台电脑的队列中等待了 2 分钟，且不会很快轮到它时，它会在你的另一台有空间和所需工具、且这台电脑能通过 SSH 连接的电脑上运行。否则，如果 GitHub 能更早给出结果，它会在 GitHub Codespace 上运行，这需要 GitHub CLI 的 Codespaces 权限和你的私有仓库 infinitary-runs。决策读取等待时间、排在前面的运行、通常耗时、处理器数和剩余核心小时数，从不读取代码或命令。</string>
     <string name="settingsDecisionUseInsideJobChoice">只有明确属于那项工作的请求才会不经你答复运行一次，并记在任务记录里。删除、项目设置以及任何不确定的请求仍会问你。你可以随时关闭。</string>
     <string name="settingsDecisionUseInsideJobCost">每个原本要等你答复的请求，会就你允许该任务的每项工作最多问一个简短问题，总共不超过 15 秒。若所选的决策模型无法回答，可能改由你自己的某个模型回答。由你自己的模型回答时，每个问题需要几秒钟和少量套餐额度。</string>
     <string name="settingsDecisionUseInsideJobDoes">放行你已允许的工作所涵盖的请求</string>
@@ -7047,6 +7047,7 @@
     <string name="settingsDecisionsAnswerComputerWait">忙时等它</string>
     <string name="settingsDecisionsAnswerEventMatch">可能是它在等的事件</string>
     <string name="settingsDecisionsAnswerEventUnrelated">明显无关</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">在另一台电脑上运行</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">在 GitHub 上运行</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">留在本机</string>
     <string name="settingsDecisionsAnswerJobInside">属于已允许的工作</string>
@@ -10345,6 +10346,7 @@
     <string name="taskStartWithFirstmate">%1$s 已交给你的大副：它用自己的工具完成这项工作，所以不会有船员开始它。</string>
     <string name="taskStatusComputerCatchingUp">自 %2$s 起正在补上错过的更改：%1$s</string>
     <string name="taskStatusComputerConnecting">正在连接：%1$s</string>
+    <string name="taskStatusComputerMinutes">在 %1$s 上 %2$s 分钟</string>
     <string name="taskStatusComputerNoNewWork">不接受新工作：%1$s</string>
     <string name="taskStatusComputerOutOfReach">无法联系：%1$s</string>
     <string name="taskStatusComputerRestarting">正在重启：%1$s</string>

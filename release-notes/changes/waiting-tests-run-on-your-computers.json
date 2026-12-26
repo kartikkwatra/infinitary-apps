@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "waiting-tests-run-on-your-computers",
+      "kind": "feature",
+      "area": "crewmates",
+      "title": "A build or test stuck waiting can run on another of your computers",
+      "body": "A build or test a crewmate declares able to run elsewhere, still waiting after 2 minutes with its turn not soon, runs on another of your Linux computers that has room and the tools. Its log, exit code and files come back. It runs there under a memory limit and stops if that computer runs low. GitHub is the next choice. This computer must already reach the other one over SSH.",
+      "noPicture": "The change is where a build or test runs; the task's status line names the other computer.",
+      "provenance": {
+        "origin": "change"
+      },
+      "noDocsSite": "No page covers heavy runs or the line they wait in."
+    }
+  ],
+  "exclusions": []
+}

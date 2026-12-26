@@ -1,9 +1,20 @@
-import { shellQuote as quote, type RunMachine } from "./codespaces";
+import { machineName, shellQuote as quote, type RunMachine, scriptOn } from "./codespaces";
+import {
+  type Capped,
+  cappedState,
+  OWN_CHECKOUTS,
+  OWN_RUNS_FOLDER,
+  runCapped,
+  stopCapped,
+  underRoot,
+} from "./ownComputerRemote";
 
 /**
- * What a sent run does on GitHub's machine: the copy is laid at the
- * checkout's own absolute path, so tools that record paths agree with this
- * computer, and the command runs in its own process group.
+ * What a sent run does on the machine that takes it. On GitHub's the copy is
+ * laid at the checkout's own absolute path, so tools that record paths agree
+ * with this computer, and the command runs in its own process group. On one
+ * of the person's own computers both sit under `RunMachine.root`, and setup
+ * and command run under a memory ceiling (`ownComputerRemote.ts`).
  */
 
 /** A longer run is stopped there and waits here instead. */
@@ -21,24 +32,40 @@ export type SentRun = {
   cwd: string;
   /** Declared output paths under `top`. */
   outputs: string[];
+  /** The memory it may use on one of the person's own computers. Absent on GitHub's machine. */
+  memoryBytes?: number;
 };
 
-const at = (machine: RunMachine, path: string) => quote(`${machine.root ?? ""}${path}`);
-const home = (run: SentRun) => `"$HOME"/.infinitary-run/${run.id}`;
+/** The run as `ownComputerRemote.ts` takes it, on one of the person's own computers alone. */
+const cappedOf = (run: SentRun): Capped | undefined =>
+  run.memoryBytes === undefined
+    ? undefined
+    : { id: run.id, folder: home(run), memoryBytes: run.memoryBytes };
 
-async function done(
-  machine: RunMachine,
-  script: string,
-  signal: AbortSignal | undefined,
-  what: string,
-): Promise<string> {
-  const { code, stdout } = await machine.run(script, signal);
-  if (code !== 0) {
-    const last = stdout.trim().split("\n").slice(-3).join(" ").slice(-300);
-    throw new Error(`${what}${last ? ` (${last})` : ""}`);
-  }
-  return stdout;
-}
+export type RemoteState = number | "running" | "gone" | "yielded" | "memory";
+
+const at = (machine: RunMachine, path: string) => quote(`${machine.root ?? ""}${path}`);
+const runsFolder = (run: SentRun) =>
+  run.memoryBytes === undefined ? '"$HOME"/.infinitary-run' : OWN_RUNS_FOLDER;
+const home = (run: SentRun) => `${runsFolder(run)}/${run.id}`;
+
+/**
+ * Removes the checkouts no run used for two days, and refuses a disk still
+ * short after it: on the person's own computer the space is not the app's alone.
+ */
+// i18n-exempt: a shell script for the person's own computer; its failure is served to the crewmate
+const pruneUnused = (root: string, named: string) => `if [ -f "$runs/checkouts" ]; then
+  cp "$runs/checkouts" "$runs/checkouts.was"
+  while IFS= read -r other; do
+    case "$here/" in "$other"/*) continue ;; esac
+    case "$other" in ${quote(root)}/*) ;; *) continue ;; esac
+    [ -z "$(find "$other/.git" -maxdepth 0 -mtime -2 2>/dev/null)" ] || continue
+    rm -rf -- "$other"
+    grep -vxF -- "$other" "$runs/checkouts" >"$runs/checkouts.new" || true
+    mv "$runs/checkouts.new" "$runs/checkouts"
+  done <"$runs/checkouts.was"
+fi
+[ "$(df -Pk . | awk 'NR == 2 { print $4 }')" -ge ${LOW_DISK_KB} ] || { echo ${quote(`${named} is short of disk space`)}; exit 1; }`;
 
 /** Lays the copy in `folder` over the machine's checkout and installs its tools. */
 export async function prepareRemote(
@@ -51,36 +78,55 @@ export async function prepareRemote(
 ): Promise<void> {
   const top = at(machine, run.top);
   const d = home(run);
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  await done(
+  const named = machineName(machine);
+  const capped = cappedOf(run);
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  await scriptOn(
     machine,
     `exec 2>&1
 set -e
 mkdir -p ${d}
-mkdir -p ${top} 2>/dev/null || { sudo mkdir -p ${top} && sudo chown "$(id -u):$(id -g)" ${top}; }
+mkdir -p ${top}${capped ? "" : ` 2>/dev/null || { sudo mkdir -p ${top} && sudo chown "$(id -u):$(id -g)" ${top}; }`}
 cd ${top}
-runs="$HOME"/.infinitary-run
-find "$runs" -mindepth 1 -maxdepth 1 -type d -mtime +0 -exec rm -rf {} +
+runs=${runsFolder(run)}
+find "$runs" -mindepth 1 -maxdepth 1 -type d ! -name ${OWN_CHECKOUTS} -mtime +0 -exec rm -rf {} +
 here=$(pwd -P)
-if [ "$(df -Pk . | awk 'NR == 2 { print $4 }')" -lt ${LOW_DISK_KB} ] && [ -f "$runs/checkouts" ]; then
+${
+  capped
+    ? pruneUnused(machine.root ?? "", named)
+    : `if [ "$(df -Pk . | awk 'NR == 2 { print $4 }')" -lt ${LOW_DISK_KB} ] && [ -f "$runs/checkouts" ]; then
   while IFS= read -r other; do
     case "$here/" in "$other"/*) continue ;; esac
     rm -rf -- "$other" 2>/dev/null || sudo -n rm -rf -- "$other" || true
   done <"$runs/checkouts"
   : >"$runs/checkouts"
-fi
+fi`
+}
 grep -qxF -- "$here" "$runs/checkouts" 2>/dev/null || printf '%s\n' "$here" >>"$runs/checkouts"
 [ -d .git ] || git init -q
 if git rev-parse -q --verify HEAD >/dev/null; then git reset -q --hard; fi
 git clean -fdq`,
     signal,
-    "GitHub's machine could not take the files",
+    `${named} could not take the files`,
   );
   await machine.send(folder, `${machine.root ?? ""}${run.top}`, files, signal);
   const list = files.map(quote).join(" ");
   const outputs = run.outputs.map(quote).join(" ");
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  await done(
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  const missing = `{ echo "${command.replaceAll(/["$`\\]/g, "")} is not on ${named.replaceAll(/["$`\\]/g, "")}"; exit 1; }`;
+  const word = quote(underRoot(command, run.top, machine.root));
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  const tools = `cd ${at(machine, run.cwd)}
+if [ -f ${top}/mise.toml ] || [ -f ${top}/.mise.toml ] || [ -f ${top}/.tool-versions ]; then
+  ${capped ? "" : `command -v mise >/dev/null || curl -fsSL https://mise.jdx.dev/install.sh | MISE_VERSION=${MISE_VERSION} sh\n  `}mise trust -q ${top} || mise trust -q
+  mise install -y
+  if mise tasks ls 2>/dev/null | grep -q '^setup[[:space:]]'; then mise run setup; fi
+  mise exec -- bash -c 'command -v "$0"' ${word} >/dev/null || ${missing}
+else
+  command -v ${word} >/dev/null || ${missing}
+fi`;
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  await scriptOn(
     machine,
     `exec 2>&1
 set -e
@@ -90,40 +136,39 @@ printf '%s\\0' ${list} | LC_ALL=C sort -z >"$d/files"
 git ls-files -z | LC_ALL=C sort -z | LC_ALL=C comm -z -23 - "$d/files" | xargs -0 -r rm -f --
 git add -A
 [ ! -s "$d/files" ] || git --literal-pathspecs add -f --pathspec-from-file="$d/files" --pathspec-file-nul
-git -c user.name=Infinitary -c user.email=runs@infinitary.invalid -c core.hooksPath=/dev/null commit -q --allow-empty -m run
+git -c user.name=Infinitary -c user.email=runs@infinitary.invalid -c core.hooksPath=/dev/null -c commit.gpgSign=false commit -q --allow-empty -m run
 ${outputs ? `rm -rf -- ${outputs}\ngit checkout -q -- . || true` : ""}
-export PATH="$HOME/.local/bin:$PATH"
-cd ${at(machine, run.cwd)}
-if [ -f ${top}/mise.toml ] || [ -f ${top}/.mise.toml ] || [ -f ${top}/.tool-versions ]; then
-  command -v mise >/dev/null || curl -fsSL https://mise.jdx.dev/install.sh | MISE_VERSION=${MISE_VERSION} sh
-  mise trust -q ${top} || mise trust -q
-  mise install -y
-  if mise tasks ls 2>/dev/null | grep -q '^setup[[:space:]]'; then mise run setup; fi
-  mise exec -- bash -c 'command -v "$0"' ${quote(command)} >/dev/null || { echo "${command.replaceAll(/["$`\\]/g, "")} is not on GitHub's machine"; exit 1; }
-else
-  command -v ${quote(command)} >/dev/null || { echo "${command.replaceAll(/["$`\\]/g, "")} is not on GitHub's machine"; exit 1; }
-fi`,
+${capped ? "" : `export PATH="$HOME/.local/bin:$PATH"\n${tools}`}`,
     signal,
-    "GitHub's machine could not be set up",
+    `${named} could not be set up`,
   );
+  if (!capped) return;
+  // i18n-exempt: a shell script for the person's own computer
+  await runCapped(machine, capped, "setup", `set -e\n${tools}`, signal);
 }
 
-/** Starts the command there, answering its process group. */
+/** Starts the command there, answering its process group, or none where a unit of its own holds it. */
 export async function launchRemote(
   machine: RunMachine,
   run: SentRun,
   argv: string[],
   signal: AbortSignal,
-): Promise<number> {
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
+): Promise<number | undefined> {
+  const words = argv.map((word) => quote(underRoot(word, run.top, machine.root))).join(" ");
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
   const script = [
     `cd ${at(machine, run.cwd)} || exit 127`,
     'export PATH="$HOME/.local/bin:$PATH"',
-    `if command -v mise >/dev/null && mise current >/dev/null 2>&1; then exec mise exec -- ${argv.map(quote).join(" ")}; fi`,
-    `exec ${argv.map(quote).join(" ")}`,
+    `if command -v mise >/dev/null && mise current >/dev/null 2>&1; then exec mise exec -- ${words}; fi`,
+    `exec ${words}`,
   ].join("\n");
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  const stdout = await done(
+  const capped = cappedOf(run);
+  if (capped) {
+    await runCapped(machine, capped, "run", script, signal);
+    return undefined;
+  }
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  const stdout = await scriptOn(
     machine,
     `set -e
 d=${home(run)}
@@ -133,7 +178,7 @@ printf '%s\\n' ${quote(script)} >"$d/run.sh"
 setsid bash -c 'bash -l "$0/run.sh" >"$0/log" 2>&1; echo $? >"$0/exit.tmp"; mv "$0/exit.tmp" "$0/exit"' "$d" </dev/null >/dev/null 2>&1 &
 echo $!`,
     signal,
-    "GitHub's machine could not start the command",
+    `${machineName(machine)} could not start the command`,
   );
   const pid = Number(stdout.trim().split("\n").at(-1));
   if (!Number.isInteger(pid) || pid <= 1)
@@ -141,31 +186,45 @@ echo $!`,
   return pid;
 }
 
-/** The exit code, `running`, or `gone` when the process ended without one. */
+/**
+ * The exit code, `running`, or `gone` when the process ended without one. On
+ * one of the person's own computers also why the app stopped it there.
+ */
 export async function pollRemote(
   machine: RunMachine,
   run: SentRun,
-  pid: number,
+  pid: number | undefined,
   signal: AbortSignal,
-): Promise<number | "running" | "gone"> {
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  const stdout = await done(
+): Promise<RemoteState> {
+  const capped = cappedOf(run);
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  const stdout = await scriptOn(
     machine,
-    `d=${home(run)}
+    capped
+      ? cappedState(capped)
+      : `d=${home(run)}
 if [ -f "$d/exit" ]; then cat "$d/exit"
 elif kill -0 -- -${pid} 2>/dev/null; then echo running
 elif [ -f "$d/exit" ]; then cat "$d/exit"
 else echo gone; fi`,
     signal,
-    "GitHub's machine could not be read",
+    `${machineName(machine)} could not be read`,
   );
   const said = stdout.trim();
-  if (said === "running") return "running";
+  if (said === "running" || said === "yielded" || said === "memory") return said;
   return /^\d{1,3}$/.test(said) ? Number(said) : "gone";
 }
 
-export async function killRemote(machine: RunMachine, pid: number): Promise<void> {
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
+/** Stops what a run started there: its unit with everything in it, or its process group. */
+export async function killRemote(
+  machine: RunMachine,
+  run: SentRun,
+  pid: number | undefined,
+): Promise<void> {
+  const capped = cappedOf(run);
+  if (capped) return stopCapped(machine, capped);
+  if (pid === undefined) return;
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
   await machine.run(`kill -TERM -- -${pid} 2>/dev/null || exit 0
 for _ in 1 2 3 4 5; do kill -0 -- -${pid} 2>/dev/null || exit 0; sleep 1; done
 kill -KILL -- -${pid} 2>/dev/null || true`);
@@ -176,12 +235,12 @@ export async function remoteLog(
   run: SentRun,
   signal: AbortSignal,
 ): Promise<string> {
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  return done(
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  return scriptOn(
     machine,
     `tail -c ${LOG_MAX_BYTES} ${home(run)}/log`,
     signal,
-    "The log could not be read from GitHub",
+    `The log could not be read from ${machine.label ?? "GitHub"}`,
   );
 }
 
@@ -193,8 +252,8 @@ export async function fetchOutputs(
   signal: AbortSignal,
 ): Promise<void> {
   if (run.outputs.length === 0) return;
-  // i18n-exempt: a shell script for GitHub's machine; its failure is served to the crewmate
-  const stdout = await done(
+  // i18n-exempt: a shell script for the other machine; its failure is served to the crewmate
+  const stdout = await scriptOn(
     machine,
     `cd ${at(machine, run.top)} || exit 1
 for p in ${run.outputs.map(quote).join(" ")}; do if [ -e "$p" ]; then du -sb -- "$p"; fi; done`,

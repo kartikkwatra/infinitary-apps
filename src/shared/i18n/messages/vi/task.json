@@ -201,6 +201,7 @@
   "taskStartWithFirstmate": "{task} đã ở chỗ thuyền phó của bạn: thuyền phó tự thực hiện bằng các công cụ của mình, nên không có thủy thủ nào khởi chạy nó.",
   "taskStatusComputerCatchingUp": "Đang cập nhật phần đã lỡ từ {time}: {computer}",
   "taskStatusComputerConnecting": "Đang kết nối: {computer}",
+  "taskStatusComputerMinutes": "{minutes} phút trên {computer}",
   "taskStatusComputerNoNewWork": "Không nhận công việc mới: {computer}",
   "taskStatusComputerOutOfReach": "Ngoài tầm với: {computer}",
   "taskStatusComputerRestarting": "Đang khởi động lại: {computer}",

@@ -69,11 +69,16 @@ export const loadRunSchema = z.object({
   quietMs: z.number().int().nonnegative().optional(),
   /**
    * A waiting run that now runs on GitHub (docs/heavy-runs.md, "Running on
-   * GitHub"): how long ago its GitHub machine started, and `done` once its
-   * result is ready. It keeps its place, and the line starts other runs past it.
+   * GitHub") or on another of the person's computers, named by `computer`: how
+   * long ago that machine started it, and `done` once its result is ready. It
+   * keeps its place, and the line starts other runs past it.
    */
   onGithub: z
-    .object({ sinceMs: z.number().int().nonnegative(), done: z.literal(true).optional() })
+    .object({
+      sinceMs: z.number().int().nonnegative(),
+      done: z.literal(true).optional(),
+      computer: z.string().optional(),
+    })
     .optional(),
   /**
    * A running run whose program has ended while processes it left live on in its
@@ -344,10 +349,10 @@ export function loadRunWords(run: LoadRun, label: string): string {
     memory: gigabytes(run.demand.memoryBytes),
   });
   if (run.state === "running") return `${loadRunPlace(run, label)} · ${demand}`;
-  if (run.onGithub)
-    return `${m.taskStatusRunningOnGithub()} · ${m.taskStatusGithubMinutes({
-      minutes: formatNumber(Math.floor(run.onGithub.sinceMs / 60_000)),
-    })}`;
+  if (run.onGithub) {
+    const { word, minutes } = sentRunWords(run.onGithub.computer, run.onGithub.sinceMs);
+    return `${word} · ${minutes}`;
+  }
   const reason =
     run.diskFreeBytes !== undefined
       ? m.uiTaskResourceRunDisk({ space: gigabytes(run.diskFreeBytes) })
@@ -364,6 +369,24 @@ export function loadRunWords(run: LoadRun, label: string): string {
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
   const priority = loadPriorityWords(run.priority);
   return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
+}
+
+/** Where a waiting run was sent, and for how long: GitHub, or one of the person's own computers. */
+export function sentRunWords(
+  computer: string | undefined,
+  sinceMs: number,
+): { word: string; minutes: string } {
+  const minutes = formatNumber(Math.max(0, Math.floor(sinceMs / 60_000)));
+  if (computer === undefined)
+    return {
+      word: m.taskStatusRunningOnGithub(),
+      minutes: m.taskStatusGithubMinutes({ minutes }),
+    };
+  const isolated = `\u2068${computer}\u2069`;
+  return {
+    word: m.uiTaskResourceRunRunning({ computer: isolated }),
+    minutes: m.taskStatusComputerMinutes({ minutes, computer: isolated }),
+  };
 }
 
 /** Where a run is, which leads its line, as `loadRunWords` takes the computer. */

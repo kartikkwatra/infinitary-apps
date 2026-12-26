@@ -1124,6 +1124,75 @@ export class AutomaticPlacement {
   }
 
   /**
+   * Why a run of the task's project cannot go to `computerId` by itself
+   * (docs/heavy-runs.md, "Running on another of your computers"): what
+   * `moveRefusal` reads of its system, chip and programs. Its sign-ins do not
+   * matter, since the files are sent to it.
+   */
+  async runRefusal(
+    record: Pick<TaskRecord, "shape">,
+    repo: RepoView | undefined,
+    computerId: string,
+    name: string,
+  ): Promise<string | undefined> {
+    const read = await this.programsThere(record, repo, computerId, name);
+    return "refusal" in read ? read.refusal.text : undefined;
+  }
+
+  /** What the computer answered of itself, or that its system, chip or programs do not fit. */
+  private async programsThere(
+    record: Pick<TaskRecord, "shape">,
+    repo: RepoView | undefined,
+    computerId: string | null,
+    name: string,
+    origin?: string,
+  ): Promise<Facts | { refusal: MoveRefusal }> {
+    const requirements = resolvePlacementRequirements({
+      ...(repo?.placementRequirements ? { project: repo.placementRequirements } : {}),
+      ...(record.shape?.placement_requirements
+        ? { task: record.shape.placement_requirements }
+        : {}),
+      home: this.options.home?.() ?? thisDeviceSystem(),
+      workingCopy: true,
+    });
+    const read = await this.facts(computerId, repo?.path ?? tmpdir(), requirements.tools, origin);
+    if (!read) {
+      // Only a computer connected on a version that never answers these
+      // facts answered at all; one that dropped its connection has no version.
+      const version = computerId === null ? undefined : this.options.work.version(computerId);
+      const silent =
+        computerId !== null && (!version || speaksSince(version.contract, PLACEMENT_FACTS_SINCE));
+      return {
+        refusal: {
+          text: `Infinitary could not read what ${name} runs.`,
+          ...(silent ? { unanswered: true as const } : {}),
+        },
+      };
+    }
+    const { system, chip, tools } = read.facts;
+    if (!system || !requirements.systems.includes(system))
+      return {
+        refusal: {
+          text: `${name} runs ${system ? SYSTEM_WORDS[system] : "a system Infinitary cannot read"}, and this task runs on ${requirements.systems.map((each) => SYSTEM_WORDS[each]).join(" or ")}.`,
+        },
+      };
+    if (!chip || !requirements.chips.includes(chip))
+      return {
+        refusal: {
+          text: `${name} has ${chip ? chipWords(chip, system) : "a chip Infinitary cannot read"}, and this task runs on ${requirements.chips.map((each) => chipWords(each, system)).join(" or ")}.`,
+        },
+      };
+    const missing = requirements.tools.filter((tool) => tools[tool] !== "available");
+    if (missing.length)
+      return {
+        refusal: {
+          text: `${name} does not have ${missing.join(", ")}, which this task needs.`,
+        },
+      };
+    return read;
+  }
+
+  /**
    * Why a started task cannot run on `computerId` (null is this Mac) once
    * moved there, read from the facts a start reads (docs/helper.md, "Moving
    * a started task"): the system and chip the project and task allow, the
@@ -1137,39 +1206,9 @@ export class AutomaticPlacement {
     computerId: string | null,
     name: string,
   ): Promise<MoveRefusal | undefined> {
-    const requirements = resolvePlacementRequirements({
-      ...(repo?.placementRequirements ? { project: repo.placementRequirements } : {}),
-      ...(record.shape?.placement_requirements
-        ? { task: record.shape.placement_requirements }
-        : {}),
-      home: this.options.home?.() ?? thisDeviceSystem(),
-      workingCopy: true,
-    });
     const origin = repo?.origin ? withoutSignIn(repo.origin) : undefined;
-    const read = await this.facts(computerId, repo?.path ?? tmpdir(), requirements.tools, origin);
-    if (!read) {
-      // Only a computer connected on a version that never answers these
-      // facts answered at all; one that dropped its connection has no version.
-      const version = computerId === null ? undefined : this.options.work.version(computerId);
-      const silent =
-        computerId !== null && (!version || speaksSince(version.contract, PLACEMENT_FACTS_SINCE));
-      return {
-        text: `Infinitary could not read what ${name} runs.`,
-        ...(silent ? { unanswered: true as const } : {}),
-      };
-    }
-    const { system, chip, tools } = read.facts;
-    if (!system || !requirements.systems.includes(system))
-      return {
-        text: `${name} runs ${system ? SYSTEM_WORDS[system] : "a system Infinitary cannot read"}, and this task runs on ${requirements.systems.map((each) => SYSTEM_WORDS[each]).join(" or ")}.`,
-      };
-    if (!chip || !requirements.chips.includes(chip))
-      return {
-        text: `${name} has ${chip ? chipWords(chip, system) : "a chip Infinitary cannot read"}, and this task runs on ${requirements.chips.map((each) => chipWords(each, system)).join(" or ")}.`,
-      };
-    const missing = requirements.tools.filter((tool) => tools[tool] !== "available");
-    if (missing.length)
-      return { text: `${name} does not have ${missing.join(", ")}, which this task needs.` };
+    const read = await this.programsThere(record, repo, computerId, name, origin);
+    if ("refusal" in read) return read.refusal;
     // Only a forge's sign-in refuses (INF-1772 R8, the captain: "except for when the project
     // is on a forge that isn't signed in on the destination machine"), read from that
     // computer's own sign-ins, never from whether the project answered; a project in a

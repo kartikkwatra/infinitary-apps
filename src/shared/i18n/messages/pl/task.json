@@ -252,6 +252,7 @@
   "taskStartWithFirstmate": "Zadaniem {task} zajmuje się już twój pierwszy oficer: wykonuje pracę własnymi narzędziami, więc nie uruchamia go żaden członek załogi.",
   "taskStatusComputerCatchingUp": "Nadrabianie zaległości z komputerem {computer} od {time}",
   "taskStatusComputerConnecting": "{computer} łączy się",
+  "taskStatusComputerMinutes": "{minutes} min na komputerze {computer}",
   "taskStatusComputerNoNewWork": "{computer} nie przyjmuje nowej pracy",
   "taskStatusComputerOutOfReach": "{computer} jest poza zasięgiem",
   "taskStatusComputerRestarting": "{computer} uruchamia się ponownie",

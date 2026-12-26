@@ -252,6 +252,7 @@
   "taskStartWithFirstmate": "Úkol {task} už má váš první důstojník: udělá ho vlastními nástroji, takže ho žádný člen posádky nespouští.",
   "taskStatusComputerCatchingUp": "Synchronizace s počítačem {computer} od {time}",
   "taskStatusComputerConnecting": "Počítač {computer} se připojuje",
+  "taskStatusComputerMinutes": "{minutes} min na počítači {computer}",
   "taskStatusComputerNoNewWork": "Počítač {computer} nepřijímá novou práci",
   "taskStatusComputerOutOfReach": "Počítač {computer} je mimo dosah",
   "taskStatusComputerRestarting": "Počítač {computer} se restartuje",

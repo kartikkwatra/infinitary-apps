@@ -732,8 +732,10 @@ const taskViewShape = {
       since: z.number(),
       askedBytes: z.number().int().nonnegative(),
       freeBytes: z.number().int().nonnegative().optional(),
-      /** The run went to GitHub; `since` is then when GitHub's machine took it. */
+      /** The run was sent to another machine; `since` is then when that machine took it. */
       onGithub: z.literal(true).optional(),
+      /** The person's own computer it was sent to; absent for GitHub. */
+      sentTo: z.string().optional(),
     })
     .optional(),
   /** Accepted start, not yet a running crewmate. Absent otherwise. */

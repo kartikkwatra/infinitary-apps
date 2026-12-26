@@ -286,6 +286,7 @@
   "taskStartWithFirstmate": "{task} لدى نائب القبطان الآن: يعمل عليها بأدواته، فلا يبدؤها أي فرد من الطاقم.",
   "taskStatusComputerCatchingUp": "اللحاق بما فات منذ {time}: {computer}",
   "taskStatusComputerConnecting": "{computer} قيد الاتصال",
+  "taskStatusComputerMinutes": "{minutes} د على {computer}",
   "taskStatusComputerNoNewWork": "{computer} لا يقبل عملًا جديدًا",
   "taskStatusComputerOutOfReach": "{computer} خارج المتناول",
   "taskStatusComputerRestarting": "{computer} قيد إعادة التشغيل",

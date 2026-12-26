@@ -1,6 +1,7 @@
 import { answerWaitWords } from "./cardLeave.ts";
 import { formatDate, formatNumber, formatTime } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
+import { sentRunWords } from "./load.ts";
 import { type RequiredActionStatus, stepAsksCaptain, stepWayBackWords } from "./requiredActions.ts";
 import type { TaskView } from "./tasks";
 import { workPostureLabel } from "./workPosture";
@@ -287,16 +288,11 @@ export function taskStatusOf(task: TaskStatusInput, now = Date.now()): TaskStatu
     (!task.workPosture && (task.activity === "running" || task.activity === "starting"))
   ) {
     if (away) return awayReading("working", null);
-    if (task.lineWait?.onGithub)
-      return {
-        mark: "working",
-        word: m.taskStatusRunningOnGithub(),
-        reason: m.taskStatusGithubMinutes({
-          minutes: formatNumber(Math.max(0, Math.floor((now - task.lineWait.since) / 60_000))),
-        }),
-        wait: "line",
-        since: task.lineWait.since,
-      };
+    if (task.lineWait?.onGithub) {
+      const { since, sentTo } = task.lineWait;
+      const { word, minutes } = sentRunWords(sentTo, now - since);
+      return { mark: "working", word, reason: minutes, wait: "line", since };
+    }
     if (task.lineWait)
       return {
         mark: "working",

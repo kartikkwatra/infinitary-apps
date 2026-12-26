@@ -7748,9 +7748,9 @@
     <string name="settingsDecisionUseEventScreenName">Prověřovat události automatizací</string>
     <string name="settingsDecisionUseEventScreenReads">Když má automatizace podmínku „Jen pokud“, události, které ji zjevně nesplňují, vašeho prvního důstojníka obejdou a zapíšou se do historie automatizace. Čte shrnutí každé nové události, například odesílatele a předmět e-mailu, a podmínku automatizace.</string>
     <string name="settingsDecisionUseEventScreenShared">Shrnutí každé nové události, například odesílatel a předmět e-mailu, a podmínka „Jen pokud“ dané automatizace jdou modelu, který odpovídá na rozhodnutí.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">Spouští čekající sestavení a testy na GitHubu</string>
-    <string name="settingsDecisionUseGithubRunsName">Spouštět čekající sestavení a testy na GitHubu</string>
-    <string name="settingsDecisionUseGithubRunsReads">Když sestavení nebo test, o kterém člen posádky uvede, že může běžet jinde, čeká 2 minuty ve frontě tohoto počítače, spustí se v GitHub Codespace, pokud by tam byl výsledek dřív. Potřebuje oprávnění Codespaces v GitHub CLI a váš soukromý repozitář infinitary-runs. Rozhodnutí čte dobu čekání, běhy před ním, obvyklé časy a zbývající hodiny jader, nikdy kód ani příkazy.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">Spouští čekající sestavení a testy jinde</string>
+    <string name="settingsDecisionUseGithubRunsName">Spouštět čekající sestavení a testy jinde</string>
+    <string name="settingsDecisionUseGithubRunsReads">Když sestavení nebo test, o kterém člen posádky uvede, že může běžet jinde, čeká 2 minuty ve frontě tohoto počítače a brzy na řadu nepřijde, spustí se na jiném z vašich počítačů, který má místo a nástroje, pokud se k němu tento počítač dostane přes SSH. Jinak se spustí v GitHub Codespace, pokud by tam byl výsledek dřív, k čemuž je potřeba oprávnění Codespaces v GitHub CLI a váš soukromý repozitář infinitary-runs. Rozhodnutí čte dobu čekání, běhy před ním, obvyklé časy, procesory a zbývající hodiny jader, nikdy kód ani příkazy.</string>
     <string name="settingsDecisionUseInsideJobChoice">Bez vaší odpovědi proběhne jen požadavek, který k dané úloze zjevně patří, a to jednou, a záznam úkolu ho uvede. Na odstranění, nastavení projektu a cokoli nejistého se vás aplikace dál zeptá. Můžete to kdykoli vypnout.</string>
     <string name="settingsDecisionUseInsideJobCost">U každého požadavku, který by jinak čekal na vaši odpověď, nejvýš jedna krátká otázka za každou úlohu povolenou tomuto úkolu, vše do 15 sekund. Pokud zvolený model pro rozhodování nemůže odpovědět, může místo něj odpovědět jeden z vašich vlastních modelů. Když odpovídají vaše vlastní modely, trvá každá otázka pár sekund a stojí trochu z limitu vašeho tarifu.</string>
     <string name="settingsDecisionUseInsideJobDoes">Propustí žádosti, které pokrývá povolená práce</string>
@@ -7794,6 +7794,7 @@
     <string name="settingsDecisionsAnswerComputerWait">při vytížení na něj počkat</string>
     <string name="settingsDecisionsAnswerEventMatch">může být to, na co čeká</string>
     <string name="settingsDecisionsAnswerEventUnrelated">zjevně nesouvisí</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">spustit na jiném počítači</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">spustit na GitHubu</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">nechat tady</string>
     <string name="settingsDecisionsAnswerJobInside">v rámci povolené úlohy</string>
@@ -11368,6 +11369,7 @@
     <string name="taskStartWithFirstmate">Úkol %1$s už má váš první důstojník: udělá ho vlastními nástroji, takže ho žádný člen posádky nespouští.</string>
     <string name="taskStatusComputerCatchingUp">Synchronizace s počítačem %1$s od %2$s</string>
     <string name="taskStatusComputerConnecting">Počítač %1$s se připojuje</string>
+    <string name="taskStatusComputerMinutes">%2$s min na počítači %1$s</string>
     <string name="taskStatusComputerNoNewWork">Počítač %1$s nepřijímá novou práci</string>
     <string name="taskStatusComputerOutOfReach">Počítač %1$s je mimo dosah</string>
     <string name="taskStatusComputerRestarting">Počítač %1$s se restartuje</string>

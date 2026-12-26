@@ -235,6 +235,7 @@
   "taskStartWithFirstmate": "{task} est déjà chez votre second : il fait le travail avec ses propres outils, donc aucun membre d’équipage ne la démarre.",
   "taskStatusComputerCatchingUp": "Rattrapage depuis {time} : {computer}",
   "taskStatusComputerConnecting": "Connexion en cours : {computer}",
+  "taskStatusComputerMinutes": "{minutes} min sur {computer}",
   "taskStatusComputerNoNewWork": "N’accepte pas de nouveau travail : {computer}",
   "taskStatusComputerOutOfReach": "Hors de portée : {computer}",
   "taskStatusComputerRestarting": "Redémarrage en cours : {computer}",

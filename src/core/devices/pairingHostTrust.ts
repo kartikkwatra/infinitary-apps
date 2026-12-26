@@ -48,6 +48,11 @@ export class PairingHostTrust {
     return this.hostTrust.get(address) ?? null;
   }
 
+  /** Every address whose computer the captain said yes to. */
+  trustedAddresses(): string[] {
+    return [...this.hostTrust.keys()];
+  }
+
   /** Whether the yeses cannot be read, so a new one must not be written. */
   hostTrustCannotBeRead(): boolean {
     return this.hostTrustUnreadable;

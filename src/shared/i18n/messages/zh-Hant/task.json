@@ -201,6 +201,7 @@
   "taskStartWithFirstmate": "{task} 已交給你的大副：它用自己的工具完成這項工作，所以不會有船員開始它。",
   "taskStatusComputerCatchingUp": "從 {time} 起正在補上錯過的變更：{computer}",
   "taskStatusComputerConnecting": "正在連線：{computer}",
+  "taskStatusComputerMinutes": "在 {computer} 上 {minutes} 分鐘",
   "taskStatusComputerNoNewWork": "不接受新工作：{computer}",
   "taskStatusComputerOutOfReach": "連絡不上：{computer}",
   "taskStatusComputerRestarting": "正在重新啟動：{computer}",

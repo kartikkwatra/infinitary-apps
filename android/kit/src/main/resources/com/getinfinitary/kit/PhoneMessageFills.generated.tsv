@@ -6545,6 +6545,7 @@ settingsDecisionsAnswerComputerOther
 settingsDecisionsAnswerComputerWait		
 settingsDecisionsAnswerEventMatch		
 settingsDecisionsAnswerEventUnrelated		
+settingsDecisionsAnswerGithubRunsElsewhere		
 settingsDecisionsAnswerGithubRunsGithub		
 settingsDecisionsAnswerGithubRunsHere		
 settingsDecisionsAnswerJobInside		
@@ -9659,6 +9660,7 @@ taskStartWaitsTag	task
 taskStartWithFirstmate	task	
 taskStatusComputerCatchingUp	computer,time	
 taskStatusComputerConnecting	computer	
+taskStatusComputerMinutes	computer,minutes	
 taskStatusComputerNoNewWork	computer	
 taskStatusComputerOutOfReach	computer	
 taskStatusComputerRestarting	computer	

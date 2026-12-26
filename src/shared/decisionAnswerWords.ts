@@ -92,6 +92,11 @@ const USE_ANSWERS: Record<DecisionUseId, (answers: readonly Answer[]) => (string
       local: m.settingsDecisionsAnswerGithubRunsHere,
       unsure,
     }),
+    turn: options({
+      other: m.settingsDecisionsAnswerGithubRunsElsewhere,
+      local: m.settingsDecisionsAnswerGithubRunsHere,
+      unsure,
+    }),
   }),
   "reply-checks": byQuestion({
     correction: options({

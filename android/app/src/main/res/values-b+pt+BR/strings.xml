@@ -7499,9 +7499,9 @@
     <string name="settingsDecisionUseEventScreenName">Triar eventos de automações</string>
     <string name="settingsDecisionUseEventScreenReads">Quando uma automação tem uma condição Somente se, os eventos que claramente não a cumprem não passam pelo seu imediato e ficam listados no histórico da automação. Para isso, lê o resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição da automação.</string>
     <string name="settingsDecisionUseEventScreenShared">O resumo de cada evento novo, como o remetente e o assunto de um e-mail, e a condição Somente se da automação vão para o modelo que responde às decisões.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">Executa no GitHub as compilações e os testes em espera</string>
-    <string name="settingsDecisionUseGithubRunsName">Executar no GitHub as compilações e os testes em espera</string>
-    <string name="settingsDecisionUseGithubRunsReads">Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador, ele roda em um GitHub Codespace se o resultado sair mais cedo. Requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais e as horas de núcleo restantes, nunca código nem comandos.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">Executa em outro lugar as compilações e os testes em espera</string>
+    <string name="settingsDecisionUseGithubRunsName">Executar em outro lugar as compilações e os testes em espera</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quando uma compilação ou um teste que um tripulante declara poder rodar em outro lugar espera 2 minutos na fila deste computador e a vez dele não está próxima, ele roda em outro dos seus computadores que tenha espaço e as ferramentas, se este computador o alcançar por SSH. Caso contrário, roda em um GitHub Codespace se o resultado sair mais cedo, o que requer a permissão de Codespaces do GitHub CLI e o seu repositório privado infinitary-runs. A decisão lê a espera, as execuções à frente, os tempos habituais, os processadores e as horas de núcleo restantes, nunca código nem comandos.</string>
     <string name="settingsDecisionUseInsideJobChoice">Só uma solicitação que claramente pertence a esse trabalho roda sem sua resposta, uma vez, e o registro da tarefa a cita. Remoções, configurações de um projeto e tudo o que for incerto continuam perguntando a você. Você pode desligar isso a qualquer momento.</string>
     <string name="settingsDecisionUseInsideJobCost">Para cada solicitação que de outro modo esperaria sua resposta, no máximo uma pergunta curta para cada trabalho que você permitiu a essa tarefa, tudo em até 15 segundos. Se o modelo de decisões escolhido não conseguir responder, um dos seus próprios modelos pode responder no lugar. Com seus próprios modelos respondendo, cada pergunta leva alguns segundos e um pouco da franquia do seu plano.</string>
     <string name="settingsDecisionUseInsideJobDoes">Deixa passar pedidos cobertos por um trabalho permitido</string>
@@ -7545,6 +7545,7 @@
     <string name="settingsDecisionsAnswerComputerWait">esperar por ele se estiver ocupado</string>
     <string name="settingsDecisionsAnswerEventMatch">pode ser o que ela espera</string>
     <string name="settingsDecisionsAnswerEventUnrelated">claramente sem relação</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">executar em outro computador</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">executar no GitHub</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">manter aqui</string>
     <string name="settingsDecisionsAnswerJobInside">dentro do trabalho permitido</string>
@@ -11027,6 +11028,7 @@
     <string name="taskStartWithFirstmate">%1$s já está com seu imediato: ele faz o trabalho com as próprias ferramentas, então nenhum tripulante a inicia.</string>
     <string name="taskStatusComputerCatchingUp">Recuperando o atraso desde %2$s: %1$s</string>
     <string name="taskStatusComputerConnecting">%1$s está se conectando</string>
+    <string name="taskStatusComputerMinutes">%2$s min em %1$s</string>
     <string name="taskStatusComputerNoNewWork">%1$s não aceita trabalho novo</string>
     <string name="taskStatusComputerOutOfReach">%1$s está fora de alcance</string>
     <string name="taskStatusComputerRestarting">%1$s está reiniciando</string>

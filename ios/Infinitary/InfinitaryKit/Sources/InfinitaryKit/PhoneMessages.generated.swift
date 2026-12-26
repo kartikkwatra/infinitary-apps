@@ -6551,6 +6551,7 @@ public enum PhoneMessages {
     public static func `settingsDecisionsAnswerComputerWait`() -> String { PhoneWords.format("settingsDecisionsAnswerComputerWait", []) }
     public static func `settingsDecisionsAnswerEventMatch`() -> String { PhoneWords.format("settingsDecisionsAnswerEventMatch", []) }
     public static func `settingsDecisionsAnswerEventUnrelated`() -> String { PhoneWords.format("settingsDecisionsAnswerEventUnrelated", []) }
+    public static func `settingsDecisionsAnswerGithubRunsElsewhere`() -> String { PhoneWords.format("settingsDecisionsAnswerGithubRunsElsewhere", []) }
     public static func `settingsDecisionsAnswerGithubRunsGithub`() -> String { PhoneWords.format("settingsDecisionsAnswerGithubRunsGithub", []) }
     public static func `settingsDecisionsAnswerGithubRunsHere`() -> String { PhoneWords.format("settingsDecisionsAnswerGithubRunsHere", []) }
     public static func `settingsDecisionsAnswerJobInside`() -> String { PhoneWords.format("settingsDecisionsAnswerJobInside", []) }
@@ -9665,6 +9666,7 @@ public enum PhoneMessages {
     public static func `taskStartWithFirstmate`(`task`: String) -> String { PhoneWords.format("taskStartWithFirstmate", [`task`]) }
     public static func `taskStatusComputerCatchingUp`(`computer`: String, `time`: String) -> String { PhoneWords.format("taskStatusComputerCatchingUp", [`computer`, `time`]) }
     public static func `taskStatusComputerConnecting`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerConnecting", [`computer`]) }
+    public static func `taskStatusComputerMinutes`(`computer`: String, `minutes`: String) -> String { PhoneWords.format("taskStatusComputerMinutes", [`computer`, `minutes`]) }
     public static func `taskStatusComputerNoNewWork`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerNoNewWork", [`computer`]) }
     public static func `taskStatusComputerOutOfReach`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerOutOfReach", [`computer`]) }
     public static func `taskStatusComputerRestarting`(`computer`: String) -> String { PhoneWords.format("taskStatusComputerRestarting", [`computer`]) }
@@ -16683,6 +16685,7 @@ extension PhoneWords {
         "settingsDecisionsAnswerComputerWait": [],
         "settingsDecisionsAnswerEventMatch": [],
         "settingsDecisionsAnswerEventUnrelated": [],
+        "settingsDecisionsAnswerGithubRunsElsewhere": [],
         "settingsDecisionsAnswerGithubRunsGithub": [],
         "settingsDecisionsAnswerGithubRunsHere": [],
         "settingsDecisionsAnswerJobInside": [],
@@ -19797,6 +19800,7 @@ extension PhoneWords {
         "taskStartWithFirstmate": ["task"],
         "taskStatusComputerCatchingUp": ["computer", "time"],
         "taskStatusComputerConnecting": ["computer"],
+        "taskStatusComputerMinutes": ["computer", "minutes"],
         "taskStatusComputerNoNewWork": ["computer"],
         "taskStatusComputerOutOfReach": ["computer"],
         "taskStatusComputerRestarting": ["computer"],

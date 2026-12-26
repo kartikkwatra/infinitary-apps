@@ -7499,9 +7499,9 @@
     <string name="settingsDecisionUseEventScreenName">Filtrer les événements des automatisations</string>
     <string name="settingsDecisionUseEventScreenReads">Quand une automatisation a une condition Seulement si, les événements qui ne la remplissent clairement pas ne passent pas par votre second et sont listés dans l’historique de l’automatisation. Pour cela, il lit le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition de l’automatisation.</string>
     <string name="settingsDecisionUseEventScreenShared">Le résumé de chaque nouvel événement, comme l’expéditeur et l’objet d’un e-mail, et la condition Seulement si de l’automatisation vont au modèle qui répond aux décisions.</string>
-    <string name="settingsDecisionUseGithubRunsDoes">Exécute sur GitHub les builds et tests en attente</string>
-    <string name="settingsDecisionUseGithubRunsName">Exécuter sur GitHub les builds et tests en attente</string>
-    <string name="settingsDecisionUseGithubRunsReads">Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur, il s’exécute dans un GitHub Codespace si le résultat doit arriver plus tôt. Il faut l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles et les heures-cœur restantes, jamais de code ni de commandes.</string>
+    <string name="settingsDecisionUseGithubRunsDoes">Exécute ailleurs les builds et tests en attente</string>
+    <string name="settingsDecisionUseGithubRunsName">Exécuter ailleurs les builds et tests en attente</string>
+    <string name="settingsDecisionUseGithubRunsReads">Quand un build ou un test qu’un équipier déclare pouvoir exécuter ailleurs attend depuis 2 minutes dans la file de cet ordinateur et que son tour n’est pas proche, il s’exécute sur un autre de vos ordinateurs qui a la place et les outils, si cet ordinateur le joint par SSH. Sinon, il s’exécute dans un GitHub Codespace si le résultat doit y arriver plus tôt, ce qui demande l’autorisation Codespaces de GitHub CLI et votre dépôt privé infinitary-runs. La décision lit l’attente, les exécutions devant lui, les durées habituelles, les processeurs et les heures-cœur restantes, jamais de code ni de commandes.</string>
     <string name="settingsDecisionUseInsideJobChoice">Seule une demande qui fait clairement partie de ce travail s’exécute sans votre réponse, une fois, et l’historique de la tâche la mentionne. Les suppressions, les réglages d’un projet et tout ce qui est incertain vous sont toujours demandés. Vous pouvez désactiver ceci à tout moment.</string>
     <string name="settingsDecisionUseInsideJobCost">Pour chaque demande qui attendrait sinon votre réponse, au plus une courte question par travail que vous avez autorisé à cette tâche, le tout en 15 secondes. Si le modèle de décision choisi ne peut pas répondre, l’un de vos propres modèles peut répondre à sa place. Si vos propres modèles répondent, chaque question prend quelques secondes et un peu de l’allocation de votre forfait.</string>
     <string name="settingsDecisionUseInsideJobDoes">Laisse passer les demandes couvertes par un travail autorisé</string>
@@ -7545,6 +7545,7 @@
     <string name="settingsDecisionsAnswerComputerWait">l’attendre s’il est occupé</string>
     <string name="settingsDecisionsAnswerEventMatch">peut-être ce qu’elle attend</string>
     <string name="settingsDecisionsAnswerEventUnrelated">clairement sans rapport</string>
+    <string name="settingsDecisionsAnswerGithubRunsElsewhere">l’exécuter sur un autre ordinateur</string>
     <string name="settingsDecisionsAnswerGithubRunsGithub">l’exécuter sur GitHub</string>
     <string name="settingsDecisionsAnswerGithubRunsHere">le garder ici</string>
     <string name="settingsDecisionsAnswerJobInside">dans le travail autorisé</string>
@@ -11027,6 +11028,7 @@
     <string name="taskStartWithFirstmate">%1$s est déjà chez votre second : il fait le travail avec ses propres outils, donc aucun membre d’équipage ne la démarre.</string>
     <string name="taskStatusComputerCatchingUp">Rattrapage depuis %2$s : %1$s</string>
     <string name="taskStatusComputerConnecting">Connexion en cours : %1$s</string>
+    <string name="taskStatusComputerMinutes">%2$s min sur %1$s</string>
     <string name="taskStatusComputerNoNewWork">N’accepte pas de nouveau travail : %1$s</string>
     <string name="taskStatusComputerOutOfReach">Hors de portée : %1$s</string>
     <string name="taskStatusComputerRestarting">Redémarrage en cours : %1$s</string>

@@ -151,11 +151,62 @@ Waiting first would gain nothing: the command asks the line for its own needs on
 A program that matches none, a shell chain such as `bash -c`, and every program under an app that answers no list wait in the line as before.
 A listed command whose own place-taking breaks therefore runs unheld; listing it is the project's word that it asks for itself.
 
+## Running on another of your computers
+
+A run still waiting in line that its starter declared able to leave ("Declaring") first goes to another of the person's computers that runs work,
+and to GitHub ("Running on GitHub") only when none can take it.
+The run alone travels: its task, its session and its shell stay here.
+`GithubRuns` routes both; `ownComputers.ts` finds and reaches the computers, and `ownComputerRemote.ts` holds the run there.
+It acts on runs waiting in this computer's line, so it needs this computer's System resource scheduler on; with it off nothing waits.
+"Waiting work that moves" stays as it is, the backup for a task whose run neither starts nor leaves.
+
+### Which computer
+
+After 2 minutes in line, and again every 2 minutes, the run may go to a computer that:
+
+- a move could go to (`lineDestinations`): in reach, taking work, inside its work hours, its own line empty and no memory pressure;
+- holds no other sent run, and no task on its way there for a wait;
+- has room for the memory the run needs, and half its idle share of processors or the run's own ask free;
+- has the system, chip and programs the project lists (`AutomaticPlacement.runRefusal`), and git, rsync, tar, systemd for its user,
+  and mise when the project pins its tools with it, else the run's program;
+- answers over SSH at an address this computer already signs in to, and shows the device's own id there.
+
+What the run needs is the highest of its command's last ten measured peaks here and a quarter more, or its declaration while none was measured.
+A declaration is often far above what a run uses, so on its own it would keep most runs here.
+
+With one such computer, the `github-runs` decision use reads the minutes waited, the runs ahead, the further wait the journal suggests,
+the command's usual minutes here and there and that computer's processors.
+Only `other` sends the run.
+Any other answer keeps it here, and GitHub is not asked about, since its turn is likely soon.
+
+### Sharing that computer's memory
+
+Setup and command each run in a systemd user unit there, under a ceiling of what the run needs or declares, whichever is more, and never more than the room read.
+At the ceiling the kernel stops the run's own programs, and they are the first it stops when the whole computer runs out.
+The unit also ends the run when under 1 GiB is left on the computer, so work that starts there later gets its memory.
+Room is read again after setup, just before the command starts.
+While a run is there, no waiting task is moved to it.
+
+The files are laid under `~/.cache/infinitary-runs`, and a word of the command naming the working copy names that folder instead.
+Nothing is installed for the whole computer: mise must be there already, and installs what the project pins.
+A checkout no run used for two days is removed, and a disk with under 10 GB free takes no run.
+The files are not scanned for secrets, since they stay on the person's own computers.
+
+### When it does not work out
+
+A run that could not be set up there, met its ceiling, gave its memory back,
+lost contact for 5 minutes or ran 60 minutes takes its old place here and is not sent to that computer again; GitHub is asked about next.
+One that met its ceiling needs half as much again there from then on.
+A failing exit code is the run's result.
+The same code is then not sent there again, and a command that passes here with it stays away from that computer.
+The task reads Running on that computer with the minutes since, and the waiting command names it when it ends.
+
 ## Running on GitHub
 
-A run still waiting in line can run on a GitHub Codespace instead, when whoever starts it says it can leave this computer: `infinitary-load-axi run --can-leave --bring <path|none>`.
+A run still waiting in line that no other computer of the person's can take can run on a GitHub Codespace instead,
+when whoever starts it says it can leave this computer: `infinitary-load-axi run --can-leave --bring <path|none>`.
 Nothing leaves by default.
-`GithubRuns` (`src/core/placed/githubRuns.ts`) is the whole of it,
+`GithubRuns` (`src/core/placed/githubRuns.ts`) routes it,
 on the home computer's line only:
 a computer that runs work has no GitHub sign-in or decision model of its own,
 so its runs wait as before,
@@ -181,7 +232,7 @@ A light run takes a 2-core machine,
 and a 4-core one when it declares more than 2 processors or 6 GiB,
 when a 2-core machine ran out of memory on it,
 or when it has been more than twice as fast on 4 cores.
-One run is out at a time, and a machine unused for 3 minutes is stopped; GitHub stops it after 30 idle minutes if the app cannot.
+One run is out on GitHub at a time, and a machine unused for 3 minutes is stopped; GitHub stops it after 30 idle minutes if the app cannot.
 A machine is counted and stopped from the moment it is named, even when its run is given up while it starts.
 On a machine with under 10 GB free, other working copies' files there are removed before the files are sent.
 
@@ -229,7 +280,8 @@ Cancelling the task's run stops the command on GitHub.
 
 ### What is kept
 
-`userData/load/github-runs.json` keeps each open run, the core-seconds the app's machines ran by month, idle time included, and for each command its digest, recent durations and the facts above.
+`userData/load/github-runs.json` keeps each open run, the core-seconds the app's machines ran by month, idle time included,
+and for each command its digest, recent durations and measured peaks and the facts above.
 A run already started there is saved, so after a restart the same command with the same files picks it up again.
 One not asked for within 10 minutes is stopped there; a finished result is kept a day.
 The app counts core-hours against GitHub's free 120 a month (180 on Pro), or GitHub's own usage figure where the sign-in can read it and it is higher.
@@ -810,7 +862,7 @@ It reads the home's resource feed, looks the lines over at most every 15 seconds
   Its place follows Automatic (`TaskPlacement.followsAutomatic`): no computer named for it, its parent or its project.
   It is not kept there ("A keep"), the captain did not move it there, and no move the app asked off that computer was cancelled (`WaitMove.stays`).
   Nothing would hold its move past its turn:
-  no run of it going in the line or on GitHub ("Running on GitHub"),
+  no run of it going in the line, on another computer or on GitHub ("Running on GitHub"),
   and no settling merge,
   open page or open independent review,
   since its waiting run would otherwise leave the line for a move that cannot start.
@@ -819,6 +871,7 @@ It reads the home's resource feed, looks the lines over at most every 15 seconds
   it takes work,
   is inside its work hours ([Devices](devices.md),
   "Work hours"),
+  holds no run sent there ("Running on another of your computers"),
   has a fresh empty line,
   no reported pressure that blocks admission,
   and fresh room for the most any of the task's waiting runs declares;
