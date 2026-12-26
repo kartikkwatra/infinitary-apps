@@ -2798,6 +2798,9 @@
     <plurals name="focusModeMergedCount">
         <item quantity="other">%1$s 条合并便笺</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">另有 %1$s 个</item>
+    </plurals>
     <string name="focusModeOfferTitle">专注期间暂留的卡片</string>
     <string name="focusModeOn">专注模式已开启</string>
     <string name="focusModeOpen">打开</string>

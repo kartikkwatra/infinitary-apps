@@ -841,6 +841,7 @@ export function reconcileStack(
     onStack: shown.filter((entry) => !isHeldEntry(entry)),
     held: focusHeld,
     on: focusModeOn,
+    shownId: active?.id,
     hadCard: stackOf(prev).some((entry) => !isHeldEntry(entry)),
   });
   return {

@@ -2798,6 +2798,9 @@
     <plurals name="focusModeMergedCount">
         <item quantity="other">%1$s ghi chú hợp nhất</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">thêm %1$s</item>
+    </plurals>
     <string name="focusModeOfferTitle">Đã giữ lại trong lúc bạn tập trung</string>
     <string name="focusModeOn">Đang tập trung</string>
     <string name="focusModeOpen">Mở</string>

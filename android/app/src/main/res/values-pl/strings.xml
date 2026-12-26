@@ -3110,6 +3110,12 @@
         <item quantity="many">%1$s notatek o scaleniu</item>
         <item quantity="other">%1$s notatki o scaleniu</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">jeszcze %1$s</item>
+        <item quantity="few">jeszcze %1$s</item>
+        <item quantity="many">jeszcze %1$s</item>
+        <item quantity="other">jeszcze %1$s</item>
+    </plurals>
     <string name="focusModeOfferTitle">Wstrzymane podczas skupienia</string>
     <string name="focusModeOn">Skupienie włączone</string>
     <string name="focusModeOpen">Otwórz</string>

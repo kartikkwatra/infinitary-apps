@@ -2798,6 +2798,9 @@
     <plurals name="focusModeMergedCount">
         <item quantity="other">병합 알림 %1$s개</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">%1$s개 더</item>
+    </plurals>
     <string name="focusModeOfferTitle">집중하는 동안 보류한 카드</string>
     <string name="focusModeOn">집중 모드 켜짐</string>
     <string name="focusModeOpen">열기</string>

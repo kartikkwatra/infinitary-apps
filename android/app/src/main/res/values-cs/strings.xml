@@ -3110,6 +3110,12 @@
         <item quantity="many">%1$s oznámení o sloučení</item>
         <item quantity="other">%1$s oznámení o sloučení</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">ještě %1$s</item>
+        <item quantity="few">ještě %1$s</item>
+        <item quantity="many">ještě %1$s</item>
+        <item quantity="other">ještě %1$s</item>
+    </plurals>
     <string name="focusModeOfferTitle">Pozdrženo během soustředění</string>
     <string name="focusModeOn">Soustředění zapnuto</string>
     <string name="focusModeOpen">Otevřít</string>

@@ -485,10 +485,11 @@ On a Mac F6 may need Fn, so like any key it can be changed in Keyboard settings.
 
 The parts go in the order a person reads the window:
 
-- home: the create-your-own-panel slot while it shows, then each side panel on the left rail, top to bottom, then its More row while present; the shown card, or side by side the list's column, the card's and the conversation's, each a part of its own; each side panel on the right rail and its More row; then the main message;
+- home: the create-your-own-panel slot while it shows, then each side panel on the left rail, top to bottom, then its More row while present; the shown card, or side by side the list's column, the card's and the conversation's, each a part of its own; focus mode's column while it shows; each side panel on the right rail and its More row; then the main message;
+  folded into the top bar, focus mode's line comes after the main message;
 - Settings: its tabs, then the open section.
 
-`moveToRegion` (`src/renderer/src/app/regions.ts`) reads the parts from the window as it stands: each part's root carries `data-window-region` with its kind (`panel`, `card`, `column`, `main-message`, `settings-tabs`, `settings-section`), painted by the code that draws it (`SidePanelChrome`, `CreatePanelSlot`, `StageEntry`, `CardList`, `HomePrompt`, `SettingsScreen`; while the list view rests, `CardList`'s listbox is the card part, and F6 lands there on its lit row), so the module keeps no list of its own.
+`moveToRegion` (`src/renderer/src/app/regions.ts`) reads the parts from the window as it stands: each part's root carries `data-window-region` with its kind (`panel`, `card`, `column`, `main-message`, `settings-tabs`, `settings-section`), painted by the code that draws it (`SidePanelChrome`, `CreatePanelSlot`, `StageEntry`, `CardList`, `FocusColumn`, `HomePrompt`, `SettingsScreen`; while the list view rests, `CardList`'s listbox is the card part, and F6 lands there on its lit row), so the module keeps no list of its own.
 A part that is hidden, inert, held transparent (a card selected but not ready to appear) or not drawn is skipped, and so is the main message while the first-launch gate holds it.
 A side panel on a folded rail is hidden, so it is skipped until the rail opens again (`docs/renderer.md`, "Docked rails and the input's room").
 From outside every part (the top bar, nothing), F6 starts at the first part and ⇧F6 at the last.

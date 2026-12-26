@@ -2798,6 +2798,9 @@
     <plurals name="focusModeMergedCount">
         <item quantity="other">マージのお知らせ %1$s 件</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">他%1$s件</item>
+    </plurals>
     <string name="focusModeOfferTitle">集中している間に保留したカード</string>
     <string name="focusModeOn">集中モード</string>
     <string name="focusModeOpen">開く</string>

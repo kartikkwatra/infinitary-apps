@@ -97,6 +97,33 @@ describe("focus mode on the card stack", () => {
     expect(off.state.focusOffer).toEqual({ why: "off", ids: ["note"] });
   });
 
+  it("holds and names a crewmate's cards when its close-out releases them", () => {
+    const closing = (entry: Card): Card => ({
+      ...entry,
+      author: "crewmate",
+      taskId: "meter",
+      awaiting: "close-out",
+    });
+    const released = (entry: Card): Card => ({ ...closing(entry), awaiting: undefined });
+    const start = apply(EMPTY, [reading], true);
+    const written = apply(start.state, [reading, closing(note), closing(first)], true);
+    expect(written.state.focusHeldCardIds).toEqual([]);
+    expect(written.asking).toBe(0);
+    const up = apply(written.state, [reading, released(note), released(first)], true);
+    expect(up.state.focusHeldCardIds).toEqual(["note"]);
+    expect(up.state.focusAskedCardIds).toEqual(["gate"]);
+    expect(up.asking).toBe(1);
+  });
+
+  it("holds a note no longer once the captain writes under it", () => {
+    const start = apply(EMPTY, [reading], true);
+    const held = apply(start.state, [reading, note], true);
+    const replied: Card = { ...note, awaiting: "answer", sentBackAt: 5 };
+    const wrote = apply(held.state, [reading, replied], true);
+    expect(wrote.state.focusHeldCardIds).toEqual([]);
+    expect(stackOf(wrote.state).map((entry) => entry.id)).toContain("note");
+  });
+
   it("holds nothing that was waiting before the window had it", () => {
     const seeded = apply(EMPTY, [note, reading], true);
     expect(seeded.state.focusHeldCardIds).toEqual([]);

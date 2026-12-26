@@ -2586,6 +2586,7 @@ focusModeHeldList
 focusModeKeep		
 focusModeMerged		
 focusModeMergedCount	count	count
+focusModeMoreAsked	count	count
 focusModeOfferTitle		
 focusModeOn		
 focusModeOpen		

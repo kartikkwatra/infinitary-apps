@@ -9,6 +9,10 @@ export interface CardStackProps {
   unreadBefore?: number;
   /** Unseen cards after the visible one: an accent dot on "Next card". */
   unreadAfter?: number;
+  /** Focus mode: no "N new" badge and no arrow dots, since its column names what arrived. */
+  quiet?: boolean;
+  /** Focus mode: no pager, since every other card is one the column names. */
+  unpaged?: boolean;
   onPrev?: () => void;
   onNext?: () => void;
   /** When the visible card is the only new one, "N new" is a button whose press marks that card read. */

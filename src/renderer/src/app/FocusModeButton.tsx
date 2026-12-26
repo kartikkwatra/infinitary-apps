@@ -20,13 +20,15 @@ export function FocusModeButton() {
         width="15"
         height="15"
         viewBox="0 0 24 24"
-        fill="none"
+        fill={on ? "var(--accent)" : "none"}
         stroke={on ? "var(--accent)" : "currentColor"}
         strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
         aria-hidden="true"
       >
-        <circle cx="12" cy="12" r="9" />
-        <circle cx="12" cy="12" r="3" fill={on ? "var(--accent)" : "none"} />
+        {/* A moon, the usual mark for do not disturb: a ring reads as the pill's waiting mark. */}
+        <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
       </svg>
     </IconButton>
   );

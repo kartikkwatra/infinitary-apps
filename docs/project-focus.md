@@ -132,15 +132,19 @@ The rule reads one saved fact, whether a card declares any action (`focusModeHol
 - A card with an action is never held.
   It lands behind the shown card, which it never replaces, is named by kind and title in the focus column, and plays one chime, with or without Ambient music.
   The chime stays quiet while a recording, a call or a card's sound is on.
+- A card arrives when it first reaches the stage: a crewmate's card, when its turn closes out.
+  A note the captain writes under is held no longer, and its answer notifies.
 - What the window already had is never held: the shown card and its thread, a card away with its author, an author's answer, and anything the captain opens or points at.
 - The focus column stands to the right of the shown card: Focus on with the count of held cards, then each arrived card that asks something, the shown one left out.
   A press on the count lists the held cards, and a press on one shows it in full without ending focus.
   Closing that card returns to the one you were reading.
-  With no room beside the card, the column folds to one line above it, naming the newest card that asks.
+  With no room beside the card, the column folds to one line in the top bar, beside the project pill, so it never covers the card.
+  The line names the newest card that asks, and a press on "more" lists all of them.
+  F6 reaches the column or the line as a part of the window.
 - While it is on the pager draws no "N new" badge and no dots, and draws nothing when every other card is one the column names.
 - When the last shown card closes, the held cards are offered with Show the first and Keep focusing; merged notes come together with Open and one button that clears them.
   Turning focus off brings them back marked new, and lists them once where there is room beside the card.
-- The switch is Turn focus on or off (⇧⌘D, Ctrl+Shift+D) and the control beside the project pill.
+- The switch is Turn focus on or off (⇧⌘D, Ctrl+Shift+D) and the moon control beside the project pill.
 
 The first mate's computer keeps the switch (`focus-mode` in its settings; absent means off), so every window and both notifiers follow one choice.
 Which cards a window holds is that window's own memory: after a restart or a reload, everything still open is on the stack again, marked new where unseen, and focus stays on.

@@ -3006,6 +3006,11 @@
         <item quantity="many">%1$s notas de mesclagem</item>
         <item quantity="other">%1$s notas de mesclagem</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">mais %1$s</item>
+        <item quantity="many">mais %1$s</item>
+        <item quantity="other">mais %1$s</item>
+    </plurals>
     <string name="focusModeOfferTitle">Retidos enquanto você focava</string>
     <string name="focusModeOn">Foco ativado</string>
     <string name="focusModeOpen">Abrir</string>

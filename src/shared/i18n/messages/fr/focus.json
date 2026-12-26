@@ -17,6 +17,12 @@
     "many": "{count} notes de fusion",
     "other": "{count} notes de fusion"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "{count} autre",
+    "many": "{count} autres",
+    "other": "{count} autres"
+  },
   "focusModeOfferTitle": "Mises en attente pendant la concentration",
   "focusModeOn": "Concentration activée",
   "focusModeOpen": "Ouvrir",

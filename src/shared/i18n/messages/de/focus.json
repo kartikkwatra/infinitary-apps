@@ -15,6 +15,11 @@
     "one": "{count} Notiz zu Zusammengeführtem",
     "other": "{count} Notizen zu Zusammengeführtem"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "{count} weitere",
+    "other": "{count} weitere"
+  },
   "focusModeOfferTitle": "Während des Fokus zurückgehalten",
   "focusModeOn": "Fokus an",
   "focusModeOpen": "Öffnen",

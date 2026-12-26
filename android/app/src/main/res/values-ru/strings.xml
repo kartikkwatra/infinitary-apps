@@ -3110,6 +3110,12 @@
         <item quantity="many">%1$s заметок о слиянии</item>
         <item quantity="other">%1$s заметки о слиянии</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">ещё %1$s</item>
+        <item quantity="few">ещё %1$s</item>
+        <item quantity="many">ещё %1$s</item>
+        <item quantity="other">ещё %1$s</item>
+    </plurals>
     <string name="focusModeOfferTitle">Отложено, пока вы были сосредоточены</string>
     <string name="focusModeOn">Фокусировка включена</string>
     <string name="focusModeOpen">Открыть</string>

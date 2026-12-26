@@ -23,6 +23,15 @@
     "many": "{count} ملاحظة دمج",
     "other": "{count} ملاحظة دمج"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "zero": "{count} أخرى",
+    "one": "{count} أخرى",
+    "two": "{count} أخرى",
+    "few": "{count} أخرى",
+    "many": "{count} أخرى",
+    "other": "{count} أخرى"
+  },
   "focusModeOfferTitle": "حُجزت أثناء تركيزك",
   "focusModeOn": "التركيز مفعّل",
   "focusModeOpen": "فتح",

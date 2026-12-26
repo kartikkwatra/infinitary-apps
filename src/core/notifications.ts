@@ -127,11 +127,12 @@ export class CardNotifier {
       const held =
         this.primed &&
         focusModeHolds(card) &&
+        card.awaiting === undefined &&
         (arriving ? (this.options.focusMode?.() ?? false) : (before?.held ?? false));
       this.seen.set(card.id, { waiting: card.awaiting !== undefined, held });
       if (!this.primed || held) continue;
       // A held card that now asks something is new to the captain.
-      const released = before?.held ?? false;
+      const released = (before?.held ?? false) && !focusModeHolds(card);
       // A new card or an answered reply is news; a body update alone is not.
       const becameReady =
         before === undefined || released || (before.waiting && card.awaiting === undefined);

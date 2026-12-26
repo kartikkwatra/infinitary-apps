@@ -19,6 +19,13 @@
     "many": "{count} oznámení o sloučení",
     "other": "{count} oznámení o sloučení"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "ještě {count}",
+    "few": "ještě {count}",
+    "many": "ještě {count}",
+    "other": "ještě {count}"
+  },
   "focusModeOfferTitle": "Pozdrženo během soustředění",
   "focusModeOn": "Soustředění zapnuto",
   "focusModeOpen": "Otevřít",

@@ -15,6 +15,11 @@
     "one": "{count} merged note",
     "other": "{count} merged notes"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "{count} more",
+    "other": "{count} more"
+  },
   "focusModeOfferTitle": "Held while you focused",
   "focusModeOn": "Focus on",
   "focusModeOpen": "Open",

@@ -3006,6 +3006,11 @@
         <item quantity="many">%1$s notes de fusion</item>
         <item quantity="other">%1$s notes de fusion</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">%1$s autre</item>
+        <item quantity="many">%1$s autres</item>
+        <item quantity="other">%1$s autres</item>
+    </plurals>
     <string name="focusModeOfferTitle">Mises en attente pendant la concentration</string>
     <string name="focusModeOn">Concentration activée</string>
     <string name="focusModeOpen">Ouvrir</string>

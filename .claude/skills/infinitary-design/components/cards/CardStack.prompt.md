@@ -14,6 +14,12 @@ Its optional `envelopeHeight` supplies that stage-only envelope.
 In the card overlay (`docs/card-overlay.md`) the pager instead hangs 10px under the card and moves with it, on the overlay's pill surface (`--bg-1`, `--line-1`, `--radius-pill`, `--shadow-2`) with its dots ringed in `--bg-1` and the badge on an opaque ground beside it; the envelope stays, as the card's cap.
 A replacement uses its final width immediately, with no width easing.
 
+In focus mode (`quiet`) the pager draws no badge and no dots, and with `unpaged` it draws no arrows or count; the view switch stays.
+The focus column stands to the right of the card: Focus on with the count of held cards, then a row per arrived card that asks, its kind over its title.
+With no room there it is one line in the top bar between the bar's left part and the project pill: the count, the newest card that asks, and "N more", which lists them all.
+When the last shown card closes, a panel offers the held cards with Show the first and Keep focusing, merged notes together with Open and Clear them; turning focus off lists them with Close.
+The switch is a moon icon button beside the project pill, `--accent` while on.
+
 A new card never steals the shown one - it lands on the stack unseen, and the pager says so: an `--accent` dot (6px, `--radius-pill`, ringed in `--bg-0`) on the arrow that leads to it, and one accent mono Badge beside the pager, positioned outside the centred arrow group so the arrows never move under the pointer.
 The Badge, called "N new", says how many new cards of each kind there are, never a bare total: "2 decisions · 1 needs attention · 1 note" (`newKinds`), the kinds that ask something first, a kind with no new card left out.
 While a new card other than the shown one is on the pager, the badge is a button (`onNew`, `newKeys`: `⌥⇧⌘]`): a press shows the first of them in the pager's order, most important first, and each later press the next, passing over the cards earlier presses left or showed, whether or not those sightings came back, and never going round to them again; once it has shown each, it comes back once to a card it passed before that card's body drew, and then the badge goes away (`newLeft` false), leaving the arrows' dots; it is a jump, one crossfade, and the page number changes at once.

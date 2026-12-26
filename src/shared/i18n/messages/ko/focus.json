@@ -13,6 +13,10 @@
     "plural": "count",
     "other": "병합 알림 {count}개"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "other": "{count}개 더"
+  },
   "focusModeOfferTitle": "집중하는 동안 보류한 카드",
   "focusModeOn": "집중 모드 켜짐",
   "focusModeOpen": "열기",

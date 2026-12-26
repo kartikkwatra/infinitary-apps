@@ -19,6 +19,13 @@
     "many": "{count} заметок о слиянии",
     "other": "{count} заметки о слиянии"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "ещё {count}",
+    "few": "ещё {count}",
+    "many": "ещё {count}",
+    "other": "ещё {count}"
+  },
   "focusModeOfferTitle": "Отложено, пока вы были сосредоточены",
   "focusModeOn": "Фокусировка включена",
   "focusModeOpen": "Открыть",

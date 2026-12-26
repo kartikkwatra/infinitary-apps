@@ -2592,6 +2592,7 @@ object PhoneMessages {
     fun `focusModeKeep`(): String = PhoneWords.format("focusModeKeep", listOf())
     fun `focusModeMerged`(): String = PhoneWords.format("focusModeMerged", listOf())
     fun `focusModeMergedCount`(`count`: Int): String = PhoneWords.format("focusModeMergedCount", listOf(`count`), count = `count`)
+    fun `focusModeMoreAsked`(`count`: Int): String = PhoneWords.format("focusModeMoreAsked", listOf(`count`), count = `count`)
     fun `focusModeOfferTitle`(): String = PhoneWords.format("focusModeOfferTitle", listOf())
     fun `focusModeOn`(): String = PhoneWords.format("focusModeOn", listOf())
     fun `focusModeOpen`(): String = PhoneWords.format("focusModeOpen", listOf())

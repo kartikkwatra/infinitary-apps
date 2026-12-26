@@ -13,6 +13,10 @@
     "plural": "count",
     "other": "{count} 則合併筆記"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "other": "另有 {count} 個"
+  },
   "focusModeOfferTitle": "專注期間保留的卡片",
   "focusModeOn": "專注模式已開啟",
   "focusModeOpen": "開啟",

@@ -2902,6 +2902,10 @@
         <item quantity="one">%1$s merged note</item>
         <item quantity="other">%1$s merged notes</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">%1$s more</item>
+        <item quantity="other">%1$s more</item>
+    </plurals>
     <string name="focusModeOfferTitle">Held while you focused</string>
     <string name="focusModeOn">Focus on</string>
     <string name="focusModeOpen">Open</string>

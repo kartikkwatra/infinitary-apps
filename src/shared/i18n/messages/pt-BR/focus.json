@@ -17,6 +17,12 @@
     "many": "{count} notas de mesclagem",
     "other": "{count} notas de mesclagem"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "mais {count}",
+    "many": "mais {count}",
+    "other": "mais {count}"
+  },
   "focusModeOfferTitle": "Retidos enquanto você focava",
   "focusModeOn": "Foco ativado",
   "focusModeOpen": "Abrir",

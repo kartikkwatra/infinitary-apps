@@ -13,6 +13,10 @@
     "plural": "count",
     "other": "{count} ghi chú hợp nhất"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "other": "thêm {count}"
+  },
   "focusModeOfferTitle": "Đã giữ lại trong lúc bạn tập trung",
   "focusModeOn": "Đang tập trung",
   "focusModeOpen": "Mở",

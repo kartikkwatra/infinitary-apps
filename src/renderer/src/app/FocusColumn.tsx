@@ -2,6 +2,7 @@ import { type Card, cardPresentation, isStoryNote, mergeEffectOf } from "@shared
 import * as m from "@shared/i18n/messages.generated";
 import { TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import { type KeyboardEvent, useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "../design";
 import { focusWithRing } from "../design/focus";
 import { useFocusMode } from "./focusMode";
@@ -13,29 +14,34 @@ import "./focusColumn.css";
 /** The column's width, and the air between it and the card or a rail. */
 const WIDTH = 248;
 const GAP = 16;
-/** The folded line's height and air: it clears the pile's edges above the card. */
-const LINE_LIFT = 52;
+/** The folded line's height, and its air from the bar's left part and the pill. */
+const LINE_HEIGHT = 30;
+const LINE_GAP = 12;
 
 type Place =
   /** Beside the shown card, to its right. */
   | { kind: "column"; left: number; top: number; maxHeight: number }
-  /** One line above the card, where the window has no room beside it. */
-  | { kind: "line"; top: number }
-  /** No card on the stage. */
-  | { kind: "stage" };
+  /** One line in the top bar, where the window has no room beside the card. */
+  | { kind: "line"; left: number; width: number }
+  /** No card on the stage: centred on the window, as the first mate and the cards are. */
+  | { kind: "stage"; center: number };
 
 /** Where the column goes, in the stage's own coordinates (`stage` is its parent). */
 function measure(stage: HTMLElement): Place {
-  const slot = stage.querySelector<HTMLElement>("[data-card-layer] [data-card-slot]");
-  if (!slot) return { kind: "stage" };
-  const card = slot.getBoundingClientRect();
   const origin = stage.getBoundingClientRect();
+  // The stage sits inset by the side panels' room, so its own middle is not the window's.
+  const empty: Place = { kind: "stage", center: Math.round(window.innerWidth / 2 - origin.left) };
+  const slot = stage.querySelector<HTMLElement>("[data-card-layer] [data-card-slot]");
+  if (!slot) return empty;
+  const card = slot.getBoundingClientRect();
   const docked = Number.parseFloat(
     getComputedStyle(document.documentElement).getPropertyValue("--occupied-rail-right"),
   );
   let edge = window.innerWidth - (Number.isFinite(docked) ? docked : 0);
   // The conversation and the side-by-side list keep their room.
-  for (const region of document.querySelectorAll<HTMLElement>('[data-window-region="column"]')) {
+  for (const region of document.querySelectorAll<HTMLElement>(
+    '[data-window-region="column"]:not(.fm-focus)',
+  )) {
     const box = region.getBoundingClientRect();
     if (box.width > 0 && box.left >= card.right) edge = Math.min(edge, box.left);
   }
@@ -48,9 +54,29 @@ function measure(stage: HTMLElement): Place {
       maxHeight: Math.round(Math.max(160, window.innerHeight - top - 2 * GAP)),
     };
   }
+  return lineRoom() ?? empty;
+}
+
+/**
+ * The top bar's free room beside the project pill. Above the card there is
+ * none to take: a tall or maximized card reaches the bar, and a line laid
+ * there would cover its head.
+ */
+function lineRoom(): Place | null {
+  const bar = document.querySelector<HTMLElement>("[data-topbar]");
+  const start = bar?.querySelector("[data-topbar-start]")?.getBoundingClientRect();
+  const pill = bar
+    ?.querySelector("[data-project-focus], [data-focus-mode-alone]")
+    ?.getBoundingClientRect();
+  if (!bar || !start || !pill) return null;
+  // Right to left, the bar's left part stands on the right.
+  const mirrored = start.left > pill.left;
+  const from = (mirrored ? pill.right : start.right) + LINE_GAP;
+  const to = (mirrored ? start.left : pill.left) - LINE_GAP;
   return {
     kind: "line",
-    top: Math.round(Math.max(TOP_BAR_HEIGHT, card.top - LINE_LIFT) - origin.top),
+    left: Math.round(from - bar.getBoundingClientRect().left),
+    width: Math.round(Math.max(0, to - from)),
   };
 }
 
@@ -63,7 +89,7 @@ function samePlace(a: Place, b: Place): boolean {
  * fold, a thread opening), so style changes and finished transitions count too.
  */
 function usePlace(element: HTMLElement | null): Place {
-  const [place, setPlace] = useState<Place>({ kind: "stage" });
+  const [place, setPlace] = useState<Place>({ kind: "stage", center: 0 });
   useLayoutEffect(() => {
     const stage = element?.parentElement;
     if (!stage) return;
@@ -86,6 +112,13 @@ function usePlace(element: HTMLElement | null): Place {
     const watched = { subtree: true, childList: true, attributeFilter: ["style", "class"] };
     changes.observe(stage, watched);
     changes.observe(document.documentElement, { attributes: true });
+    // The folded line stands between the bar's left part and the pill.
+    const bar = document.querySelector("[data-topbar]");
+    if (bar) changes.observe(bar, watched);
+    for (const part of bar?.querySelectorAll(
+      "[data-topbar-start], [data-project-focus], [data-focus-mode-alone]",
+    ) ?? [])
+      sizes.observe(part);
     window.addEventListener("resize", later);
     document.addEventListener("transitionend", later, true);
     const slot = stage.querySelector("[data-card-layer] [data-card-slot]");
@@ -202,7 +235,12 @@ function Offer({ cards, why }: { cards: Card[]; why: "finished" | "off" }) {
       <div className="fm-focus-actions">
         {why === "finished" ? (
           <>
-            <Button size="sm" variant="primary" onClick={() => first && show(first.id)}>
+            <Button
+              size="sm"
+              variant="primary"
+              data-column-start=""
+              onClick={() => first && show(first.id)}
+            >
               {m.focusModeShowFirst()}
             </Button>
             <Button size="sm" variant="secondary" onClick={dismiss}>
@@ -210,7 +248,7 @@ function Offer({ cards, why }: { cards: Card[]; why: "finished" | "off" }) {
             </Button>
           </>
         ) : (
-          <Button size="sm" variant="secondary" onClick={dismiss}>
+          <Button size="sm" variant="secondary" data-column-start="" onClick={dismiss}>
             {m.focusModeClose()}
           </Button>
         )}
@@ -220,7 +258,7 @@ function Offer({ cards, why }: { cards: Card[]; why: "finished" | "off" }) {
 }
 
 /**
- * Focus mode on the stage (docs/project-focus.md, "Focus mode"): what waits,
+ * Focus mode's column (docs/project-focus.md, "Focus mode"): what waits,
  * beside the card being read, with nothing added under it.
  */
 export function FocusColumn() {
@@ -231,10 +269,12 @@ export function FocusColumn() {
   const offer = useShellStore((s) => s.focusOffer);
   const shownId = useShellStore((s) => shownEntry(s)?.id);
   const focusCard = useShellStore((s) => s.focusCard);
-  const [listOpen, setListOpen] = useState(false);
+  const [list, setList] = useState<"held" | "asked" | null>(null);
   const active = on || offer !== null || error !== null;
   const [root, setRoot] = useState<HTMLElement | null>(null);
-  const place = usePlace(root);
+  // A mark left in the stage: the folded line is drawn in the top bar, outside it.
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const place = usePlace(anchor);
   if (!active) return null;
 
   const byId = new Map(cards.map((card) => [card.id, card]));
@@ -245,43 +285,59 @@ export function FocusColumn() {
   const asked = named(askedIds).filter((card) => card.id !== shownId);
   const offered = offer ? named(offer.ids) : [];
   const line = place.kind === "line";
-  const open = listOpen && held.length > 0;
+  // Folded, the line shows the newest that asks; the rest open from "more".
+  const latest = line ? asked.at(-1) : undefined;
+  const more = latest ? asked.length - 1 : 0;
+  const open =
+    list === "held" && held.length > 0 ? "held" : list === "asked" && more > 0 ? "asked" : null;
+  const bar = line ? document.querySelector<HTMLElement>("[data-topbar]") : null;
+  const offering = offer !== null && offered.length > 0 && !line;
 
-  return (
+  const column = (
     <section
       ref={setRoot}
       className="fm-focus"
       aria-label={m.focusModeOn()}
       data-focus-column={place.kind}
+      data-window-region={on || offering ? "column" : undefined}
+      tabIndex={-1}
       // Esc shuts the open list before the card under it hears the key.
       onKeyDown={(event) => {
         if (event.key !== "Escape" || !open) return;
         event.stopPropagation();
-        setListOpen(false);
-        root?.querySelector<HTMLButtonElement>("[data-focus-count]")?.focus();
+        setList(null);
+        const opener = open === "held" ? "[data-focus-count]" : "[data-focus-more]";
+        root?.querySelector<HTMLButtonElement>(opener)?.focus();
       }}
       style={
         place.kind === "column"
           ? { left: place.left, top: place.top, width: WIDTH, maxHeight: place.maxHeight }
-          : {
-              left: "50%" /* physical: centred with translateX(-50%) */,
-              top: place.kind === "line" ? place.top : offered.length > 0 ? STAGE_TOP : 64,
-              transform:
-                place.kind === "stage" && offered.length > 0
-                  ? "translate(-50%, -50%)"
-                  : "translateX(-50%)",
-              width: place.kind === "stage" ? 360 : "max-content",
-            }
+          : place.kind === "line"
+            ? ({
+                left: place.left /* physical: measured between two parts of the bar */,
+                top: (TOP_BAR_HEIGHT - LINE_HEIGHT) / 2,
+                width: place.width,
+                height: LINE_HEIGHT,
+                display: place.width > 0 ? undefined : "none",
+                WebkitAppRegion: "no-drag",
+              } as React.CSSProperties)
+            : {
+                left: place.center /* physical: centred with translateX(-50%) */,
+                top: offered.length > 0 ? STAGE_TOP : 64,
+                transform: offered.length > 0 ? "translate(-50%, -50%)" : "translateX(-50%)",
+                width: 360,
+              }
       }
     >
       {on && (
         <button
           type="button"
           className="fm-focus-count"
-          aria-expanded={held.length > 0 ? open : undefined}
+          aria-expanded={held.length > 0 ? open === "held" : undefined}
           aria-disabled={held.length === 0 || undefined}
           data-focus-count={held.length}
-          onClick={() => held.length > 0 && setListOpen(!open)}
+          data-column-start=""
+          onClick={() => held.length > 0 && setList(open === "held" ? null : "held")}
         >
           <span className="fm-focus-on">{m.focusModeOn()}</span>
           <span>{m.focusModeHeld({ count: held.length })}</span>
@@ -293,14 +349,14 @@ export function FocusColumn() {
         </p>
       )}
       {on && open && (
-        <div className="fm-focus-panel">
+        <div className="fm-focus-panel" data-focus-panel="">
           <Rows
-            cards={held}
-            label={m.focusModeHeldList()}
+            cards={open === "held" ? held : asked}
+            label={open === "held" ? m.focusModeHeldList() : m.focusModeAskedList()}
             current={shownId}
             onPick={(cardId) => {
               focusCard(cardId);
-              setListOpen(false);
+              setList(null);
             }}
           />
         </div>
@@ -308,19 +364,36 @@ export function FocusColumn() {
       {on && !line && asked.length > 0 && (
         <Rows cards={asked} label={m.focusModeAskedList()} current={undefined} onPick={focusCard} />
       )}
-      {on && line && asked.length > 0 && (
-        // Folded, the line keeps one press to the newest that asks.
+      {on && latest && (
         <button
           type="button"
           className="fm-focus-row fm-focus-latest"
-          data-focus-row={(asked.at(-1) as Card).id}
-          onClick={() => focusCard((asked.at(-1) as Card).id)}
+          data-focus-row={latest.id}
+          onClick={() => focusCard(latest.id)}
         >
-          <span className="fm-focus-kind">{kindWords(asked.at(-1) as Card)}</span>
-          <span className="fm-focus-title">{(asked.at(-1) as Card).title}</span>
+          <span className="fm-focus-kind">{kindWords(latest)}</span>
+          <span className="fm-focus-title">{latest.title}</span>
         </button>
       )}
-      {offer && offered.length > 0 && !line && <Offer cards={offered} why={offer.why} />}
+      {on && more > 0 && (
+        <button
+          type="button"
+          className="fm-focus-count fm-focus-more"
+          aria-expanded={open === "asked"}
+          data-focus-more={more}
+          onClick={() => setList(open === "asked" ? null : "asked")}
+        >
+          {m.focusModeMoreAsked({ count: more })}
+        </button>
+      )}
+      {offering && <Offer cards={offered} why={offer.why} />}
     </section>
+  );
+
+  return (
+    <>
+      <span ref={setAnchor} hidden />
+      {bar ? createPortal(column, bar) : column}
+    </>
   );
 }

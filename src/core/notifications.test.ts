@@ -633,6 +633,15 @@ describe("CardNotifier in focus mode", () => {
     expect(posted()).toEqual(["gate"]);
   });
 
+  it("posts the answer to a reply under a held note", () => {
+    const { instance, show } = focused({ value: true });
+    instance.observe([card({ id: "note" })]);
+    instance.observe([card({ id: "note", awaiting: "answer", sentBackAt: 5 })]);
+    expect(show).not.toHaveBeenCalled();
+    instance.observe([card({ id: "note", body: "Here is why." })]);
+    expect(show.mock.calls.map(([notice]) => notice.kind)).toEqual(["reply"]);
+  });
+
   it("stays quiet about a held note when focus ends, and posts it once it asks", () => {
     const on = { value: true };
     const { instance, posted } = focused(on);

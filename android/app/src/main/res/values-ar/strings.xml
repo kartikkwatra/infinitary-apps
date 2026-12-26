@@ -3318,6 +3318,14 @@
         <item quantity="many">%1$s ملاحظة دمج</item>
         <item quantity="other">%1$s ملاحظة دمج</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="zero">%1$s أخرى</item>
+        <item quantity="one">%1$s أخرى</item>
+        <item quantity="two">%1$s أخرى</item>
+        <item quantity="few">%1$s أخرى</item>
+        <item quantity="many">%1$s أخرى</item>
+        <item quantity="other">%1$s أخرى</item>
+    </plurals>
     <string name="focusModeOfferTitle">حُجزت أثناء تركيزك</string>
     <string name="focusModeOn">التركيز مفعّل</string>
     <string name="focusModeOpen">فتح</string>

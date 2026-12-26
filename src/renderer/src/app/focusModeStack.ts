@@ -33,18 +33,38 @@ export const NO_FOCUS_MODE: FocusModeStack = {
 type Before = Partial<FocusModeStack> & { cards: Card[]; cardsSeeded: boolean };
 
 /**
+ * The cards that reach this window's stage for the first time: new to it, or
+ * released by their author's first close-out, which a crewmate's card waits
+ * for off the stage (docs/card-threads.md, "When a card reaches the stage").
+ */
+function reachingStage(prev: Before, cards: Card[]): Set<string> {
+  const before = new Map(prev.cards.map((card) => [card.id, card]));
+  const first = cards.filter((card) => {
+    if (!onStage(card)) return false;
+    const was = before.get(card.id);
+    if (was === undefined) return prev.cardsSeeded;
+    return !onStage(was) && was.awaiting === "close-out";
+  });
+  return new Set(first.map((card) => card.id));
+}
+
+/**
  * The cards focus mode holds in this snapshot. Only an arrival is taken: a
  * card the window already had, put aside or away with its author included,
- * comes back as it would with focus off.
+ * comes back as it would with focus off, and one the captain wrote under is
+ * held no longer.
  */
 export function heldByFocusMode(prev: Before, cards: Card[], on: boolean): string[] {
   if (!on) return [];
-  const known = new Set(prev.cards.map((card) => card.id));
+  const reaching = reachingStage(prev, cards);
   const held = new Set(prev.focusHeldCardIds);
   return cards
     .filter(
       (card) =>
-        focusModeHolds(card) && (held.has(card.id) || (prev.cardsSeeded && !known.has(card.id))),
+        focusModeHolds(card) &&
+        onStage(card) &&
+        card.awaiting === undefined &&
+        (held.has(card.id) || reaching.has(card.id)),
     )
     .map((card) => card.id);
 }
@@ -61,6 +81,8 @@ export function focusModeAfter(
     onStack: readonly Card[];
     held: string[];
     on: boolean;
+    /** The card shown before this snapshot, whose answer needs no chime. */
+    shownId: string | undefined;
     /** Whether the stack held a card before this snapshot. */
     hadCard: boolean;
   },
@@ -71,20 +93,28 @@ export function focusModeAfter(
     const before = prev.focusOffer?.why === "off" ? prev.focusOffer.ids : [];
     const ids = (released.length > 0 ? released : before).filter((id) => byId.has(id));
     return {
-      focusHeldCardIds: [],
+      // Empty here, and the same array as before when nothing was held, so a
+      // pass that changes nothing writes nothing (`applyHold`).
+      focusHeldCardIds: next.held,
       focusAskedCardIds: [],
       focusOffer: ids.length > 0 ? { why: "off", ids } : null,
       focusPeek: null,
       asking: 0,
     };
   }
-  const known = new Set(prev.cards.map((card) => card.id));
+  const reaching = reachingStage(prev, next.cards);
   const wasHeld = new Set(prev.focusHeldCardIds);
-  const arrived = prev.cardsSeeded
-    ? next.onStack
-        .filter((card) => !focusModeHolds(card) && (!known.has(card.id) || wasHeld.has(card.id)))
-        .map((card) => card.id)
-    : [];
+  const waited = new Set(
+    prev.cards.filter((card) => card.awaiting !== undefined).map((card) => card.id),
+  );
+  const answered = (card: Card) =>
+    waited.has(card.id) && card.awaiting === undefined && card.id !== next.shownId;
+  const arrived = next.onStack
+    .filter(
+      (card) =>
+        !focusModeHolds(card) && (reaching.has(card.id) || wasHeld.has(card.id) || answered(card)),
+    )
+    .map((card) => card.id);
   const stillAsking = (prev.focusAskedCardIds ?? []).filter((id) => {
     const card = byId.get(id);
     return card !== undefined && !focusModeHolds(card) && !card.minimized && onStage(card);

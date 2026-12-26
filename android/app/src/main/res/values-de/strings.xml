@@ -2902,6 +2902,10 @@
         <item quantity="one">%1$s Notiz zu Zusammengeführtem</item>
         <item quantity="other">%1$s Notizen zu Zusammengeführtem</item>
     </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">%1$s weitere</item>
+        <item quantity="other">%1$s weitere</item>
+    </plurals>
     <string name="focusModeOfferTitle">Während des Fokus zurückgehalten</string>
     <string name="focusModeOn">Fokus an</string>
     <string name="focusModeOpen">Öffnen</string>

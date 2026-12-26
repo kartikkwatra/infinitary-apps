@@ -13,6 +13,10 @@
     "plural": "count",
     "other": "マージのお知らせ {count} 件"
   },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "other": "他{count}件"
+  },
   "focusModeOfferTitle": "集中している間に保留したカード",
   "focusModeOn": "集中モード",
   "focusModeOpen": "開く",

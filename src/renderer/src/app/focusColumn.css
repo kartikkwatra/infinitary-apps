@@ -1,5 +1,5 @@
 /*
- * Focus mode's column beside the shown card, or its one line above it
+ * Focus mode's column beside the shown card, or its one line in the top bar
  * (docs/project-focus.md, "Focus mode").
  */
 
@@ -18,8 +18,8 @@
 .fm-focus[data-focus-column="line"] {
   flex-direction: row;
   align-items: center;
+  justify-content: center;
   overflow: visible;
-  max-width: calc(100vw - 2 * var(--space-4));
 }
 
 .fm-focus-count,
@@ -85,17 +85,24 @@
 }
 
 .fm-focus-latest {
+  flex: 0 1 auto;
   flex-direction: row;
   align-items: baseline;
   gap: var(--space-2);
   width: auto;
+  min-width: 0;
   max-width: 360px;
+  overflow: hidden;
   white-space: nowrap;
 }
 
 .fm-focus-latest .fm-focus-title {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.fm-focus-more {
+  flex: none;
 }
 
 .fm-focus-panel {
