@@ -39,8 +39,16 @@ export type TerminalStepsHost = {
   computers: () => readonly TerminalStepComputer[];
   /** Whether the window that pressed stands in front of a computer, by id. */
   inFrontOf: (computerId: string) => boolean;
-  /** Opens the step on the home, or sends the order to a computer that runs work. */
-  open: (computerId: string, run: TerminalStepRun) => Promise<TerminalStepResult>;
+  /**
+   * Opens the step on the home, or sends the order to a computer that runs
+   * work. `opened` is called once a terminal has started on the home; a
+   * computer that runs work says so itself (`TerminalSteps.opened`).
+   */
+  open: (
+    computerId: string,
+    run: TerminalStepRun,
+    opened: () => void,
+  ) => Promise<TerminalStepResult>;
   /** Tells the first mate a run that did not complete the step. */
   tell: (wake: TypedWake) => void;
 };
@@ -58,7 +66,18 @@ export class TerminalSteps {
   /** A local terminal and a paired window cannot claim the same step. */
   private readonly running = new Map<string, StepReceipt>();
 
+  /** Each run whose terminal has not yet said it started, by run id. */
+  private readonly starting = new Map<string, { computer: string; say: () => void }>();
+
   constructor(private readonly host: TerminalStepsHost) {}
+
+  /** The run's terminal started on `computer`; a repeat, or another computer's word, says nothing. */
+  opened(computer: string, runId: string): void {
+    const run = this.starting.get(runId);
+    if (run?.computer !== computer) return;
+    this.starting.delete(runId);
+    run.say();
+  }
 
   private press(arg: string | undefined): TerminalStepPress | undefined {
     let raw: unknown;
@@ -191,14 +210,18 @@ export class TerminalSteps {
     const receipt = { runId: run.runId, computer: computerId };
     this.running.set(press.task, receipt);
     this.host.opened(press.task, receipt);
-    this.host.say(action.cardId, m.cardRequiredActionTerminalOpened({ computer }));
+    this.starting.set(run.runId, {
+      computer: computerId,
+      say: () => this.host.say(action.cardId, m.cardRequiredActionTerminalOpened({ computer })),
+    });
     let result: TerminalStepResult;
     try {
-      result = await this.host.open(computerId, run);
+      result = await this.host.open(computerId, run, () => this.opened(computerId, run.runId));
     } catch {
       result = { status: "unknown" };
     } finally {
       this.running.delete(press.task);
+      this.starting.delete(run.runId);
     }
     this.heard(press.task, action, run.generation, receipt, result);
   }

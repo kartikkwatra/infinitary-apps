@@ -5,7 +5,7 @@ import {
   terminalStepResultSchema,
 } from "@shared/terminalStep";
 import { listsChange } from "../connection/contractChanges";
-import { TERMINAL_STEP } from "../connection/terminalStepCompatibility";
+import { TERMINAL_STEP, TERMINAL_STEP_OPENED } from "../connection/terminalStepCompatibility";
 import { askedInFrontOf } from "../devices/askedInFrontOf";
 import type { DevicePairing } from "../devices/pairing";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -80,12 +80,15 @@ export function startTerminalSteps({
     },
     computers,
     inFrontOf: (id) => askedInFrontOf(id === TERMINAL_HOME_ID ? null : id, () => devices.list()),
-    open: async (computerId, run) => {
+    open: async (computerId, run, opened) => {
       if (computerId === TERMINAL_HOME_ID)
         return runInTerminal(run, {
           platform: hostPlatform(),
+          onOpened: opened,
           ...(standIns.terminalOpener ? { standIn: standIns.terminalOpener } : {}),
         });
+      // A computer that cannot say its terminal started gets the line with the order.
+      if (!listsChange(workDevices.version(computerId)?.changes, TERMINAL_STEP_OPENED)) opened();
       return terminalStepResultSchema.parse(
         await workDevices.ask(computerId, TERMINAL_STEP_ORDER, [run]),
       );

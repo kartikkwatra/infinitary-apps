@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "run-in-terminal-after-a-cold-start",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Run in Terminal works when Linux starts Infinitary before your desktop",
+      "body": "On Linux, a computer that started Infinitary before the desktop was up opened no terminal for Run in Terminal until Infinitary next restarted. It now looks for your desktop at each press. The card's thread also says a terminal opened only once one has started.",
+      "noPicture": "The change is in whether a terminal opens and in which lines the card's thread gets; no control or layout changes.",
+      "noDocsSite": "The docs site describes Run in Terminal as opening your terminal, which this fix makes true on such a start.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

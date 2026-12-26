@@ -62,6 +62,7 @@ import {
 import { defaultClaudeConfigDir } from "../claude/claudeQuota";
 import { offeredAddresses } from "../connection/addresses";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { TERMINAL_STEP_OPENED } from "../connection/terminalStepCompatibility";
 import { computerName } from "../devices/computerName";
 import { dialHome } from "../devices/dial";
 import { ownFirewallLook } from "../devices/firewall";
@@ -1065,6 +1066,11 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
         const [run] = terminalStepOrders[TERMINAL_STEP_ORDER].request.parse(args);
         return runInTerminal(run, {
           platform: hostPlatform(),
+          onOpened: () => {
+            if (!listsChange(link.state().homeChanges, TERMINAL_STEP_OPENED)) return;
+            // A home that missed it still hears how the run ended.
+            void link.invoke("inf:work:terminal-opened", [run.runId]).catch(() => undefined);
+          },
           ...(terminalOpener ? { standIn: terminalOpener } : {}),
         });
       }

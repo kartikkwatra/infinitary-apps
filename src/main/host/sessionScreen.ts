@@ -1,7 +1,5 @@
-import { systemSystemctl } from "@core/helper/background";
 import type { Systemctl } from "@core/helper/serviceLifecycle";
-import { hostEnv } from "@core/hostEnv";
-import { findOnPath } from "@core/userBin";
+import { readSessionDisplay } from "@core/helper/sessionDisplay";
 
 /**
  * Whether this user's desktop session can show the secret store's prompt on
@@ -16,22 +14,12 @@ import { findOnPath } from "@core/userBin";
  */
 export function sessionScreen(
   startedWith: NodeJS.ProcessEnv,
-  systemctl: () => Systemctl | null = userSystemctl,
+  systemctl?: () => Systemctl | null,
 ): () => Promise<boolean> {
   const started = Boolean(startedWith.DISPLAY || startedWith.WAYLAND_DISPLAY);
   return async () => {
     if (started) return true;
-    const program = systemctl();
-    if (!program) return false;
-    const read = await program(["--user", "show-environment"]).catch(() => undefined);
-    if (!read?.ok) return false;
-    return read.output
-      .split("\n")
-      .some((line) => /^(DISPLAY|WAYLAND_DISPLAY)=\S/.test(line.trim()));
+    const session = await readSessionDisplay(systemctl);
+    return Boolean(session.DISPLAY || session.WAYLAND_DISPLAY);
   };
-}
-
-function userSystemctl(): Systemctl | null {
-  const found = findOnPath("systemctl", hostEnv());
-  return found ? systemSystemctl(found) : null;
 }

@@ -6,6 +6,8 @@ import { type JournalEntry, pushFrameIn } from "./journal";
 
 /** A step that runs in the captain's terminal (`terminal-step.md`). */
 export const TERMINAL_STEP = contractChange("terminal-step");
+/** A computer that runs work says when a step's terminal started (`terminal-step-opened.md`). */
+export const TERMINAL_STEP_OPENED = contractChange("terminal-step-opened");
 
 /**
  * What a window reads of a terminal step: whether it lists the change, and

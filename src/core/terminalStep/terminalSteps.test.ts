@@ -49,6 +49,8 @@ function setup(options: {
   result?: TerminalStepResult | Error | "out";
   computers?: TerminalStepComputer[];
   completion?: "terminal" | "manual";
+  /** The terminal started before the run ended. */
+  starts?: boolean;
 }) {
   const step = action(options.on, options.completion);
   const said: string[] = [];
@@ -76,8 +78,9 @@ function setup(options: {
         { id: "dev-1", name: "Build box", opens: true },
       ],
     inFrontOf: (id) => options.front.includes(id),
-    open: async (computer, run) => {
+    open: async (computer, run, started) => {
       opened.push({ computer, run });
+      if (options.starts) started();
       if (options.result instanceof Error) throw options.result;
       if (options.result === "out") return new Promise<TerminalStepResult>(() => {});
       return options.result ?? { status: "ran", exit: 0, output: "done" };
@@ -128,6 +131,7 @@ describe("Run in Terminal", () => {
       on: ["dev-1"],
       front: ["dev-1"],
       result: { status: "ran", exit: 0, output: "switched" },
+      starts: true,
     });
     expect(f.steps.check(f.press, "task-1")).toBeUndefined();
     await f.steps.start(f.press);
@@ -263,5 +267,41 @@ describe("Run in Terminal", () => {
     expect(f.step.opened).toBeUndefined();
     new TerminalSteps(f.host).lost("task-1");
     expect(f.offered).toEqual(["task-1"]);
+  });
+});
+
+// SCR-989's report: the thread said "Opened in your terminal" and, 100 ms later,
+// that no terminal opened. It says the first only once a terminal has started.
+describe("the thread's word that a step opened", () => {
+  const OPENED = (computer: string) =>
+    `Opened in your terminal on ${computer}. Nothing runs until you press Return there.`;
+
+  it("says only that no terminal opened when none started", async () => {
+    const f = setup({ on: ["this-mac"], front: ["this-mac"], result: { status: "no-terminal" } });
+    f.steps.check(f.press, "task-1");
+    await f.steps.start(f.press);
+    expect(f.said).toEqual([
+      "No terminal opened on Studio. Copy the command and run it there yourself.",
+    ]);
+  });
+
+  it("says it opened before how the run ended, once the home's terminal started", async () => {
+    const f = setup({ on: ["this-mac"], front: ["this-mac"], starts: true });
+    f.steps.check(f.press, "task-1");
+    await f.steps.start(f.press);
+    expect(f.said).toEqual([OPENED("Studio"), expect.stringContaining("exited with status 0")]);
+  });
+
+  it("says it opened once, on the word of the computer the step was sent to", async () => {
+    const f = setup({ on: ["dev-1"], front: ["dev-1"], result: "out" });
+    f.steps.check(f.press, "task-1");
+    void f.steps.start(f.press);
+    const runId = f.opened[0]?.run.runId ?? "";
+    expect(f.said).toEqual([]);
+    f.steps.opened("dev-2", runId);
+    expect(f.said).toEqual([]);
+    f.steps.opened("dev-1", runId);
+    f.steps.opened("dev-1", runId);
+    expect(f.said).toEqual([OPENED("Build box")]);
   });
 });

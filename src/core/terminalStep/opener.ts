@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import * as m from "@shared/i18n/messages.generated";
 import { outputTail, type TerminalStepResult, type TerminalStepRun } from "@shared/terminalStep";
+import type { Systemctl } from "../helper/serviceLifecycle";
+import { readSessionDisplay } from "../helper/sessionDisplay";
 import { getWorkDisplay, type WorkDisplay } from "../helper/workDisplay";
 import { personEnv } from "../hostEnv";
 import { withoutModulePath } from "../storage/ownerOnly";
@@ -93,6 +95,26 @@ export function terminalEnv(env: NodeJS.ProcessEnv, work?: WorkDisplay): NodeJS.
   return work.session.DISPLAY ? { ...rest, ...work.session } : rest;
 }
 
+/**
+ * `env` with the desktop session's display as it is now, for a run that
+ * started with none: a run the computer started before the desktop would
+ * otherwise find no terminal until it next restarts. Never the work mode's own
+ * display, and `env` as it was where the session names none either.
+ */
+async function withLiveDisplay(
+  env: NodeJS.ProcessEnv,
+  work: WorkDisplay | undefined,
+  systemctl: (() => Systemctl | null) | undefined,
+): Promise<NodeJS.ProcessEnv> {
+  if (env.DISPLAY || env.WAYLAND_DISPLAY) return env;
+  const session = await readSessionDisplay(systemctl);
+  if (work && session.DISPLAY === work.display) {
+    delete session.DISPLAY;
+    delete session.XAUTHORITY;
+  }
+  return session.DISPLAY || session.WAYLAND_DISPLAY ? { ...env, ...session } : env;
+}
+
 /** The first `name` on PATH, or `name` itself when it is already a path to a program. */
 export function onPath(env: NodeJS.ProcessEnv): (name: string) => string | undefined {
   return (name) => {
@@ -115,6 +137,10 @@ export type OpenerOptions = {
   /** How long a run may wait for the person before its outcome is unknown. */
   waitMs?: number;
   signal?: AbortSignal;
+  /** Called once a terminal has started with the step, before its result. */
+  onOpened?: () => void;
+  /** Stands in for the user's systemd, which names the desktop's display on Linux. */
+  systemctl?: () => Systemctl | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -134,7 +160,12 @@ export async function runInTerminal(
   // handed down from PowerShell 7 names PowerShell 7's copies of modules both ship first, and
   // Windows PowerShell cannot load the Security one (`windowsPowerShellEnv`).
   const own = options.platform === "win32" ? withoutModulePath(personEnv()) : personEnv();
-  const env = terminalEnv(own, getWorkDisplay());
+  const work = getWorkDisplay();
+  const atStart = terminalEnv(own, work);
+  const env =
+    options.platform === "linux"
+      ? await withLiveDisplay(atStart, work, options.systemctl)
+      : atStart;
   const dir = await mkdtemp(join(tmpdir(), "infinitary-step-"));
   try {
     await chmod(dir, 0o700);
@@ -155,6 +186,7 @@ export async function runInTerminal(
       : openCommand(file, options.platform, env, onPath(env));
     if (!open) return { status: "no-terminal" };
     if (!(await started(open, env))) return { status: "no-terminal" };
+    options.onOpened?.();
     return await waitForResult(dir, options);
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);

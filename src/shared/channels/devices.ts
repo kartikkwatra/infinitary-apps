@@ -460,6 +460,14 @@ export const deviceChannels = {
     request: z.tuple([managedPolicySchema]),
     response: z.strictObject({ ok: z.literal(true) }),
   },
+  // A computer that runs work says a step's terminal started there (`terminal-step-opened.md`).
+  "inf:work:terminal-opened": {
+    effect: "change",
+    surface: "core",
+    reach: "work",
+    request: z.tuple([z.string().min(1).max(64)]),
+    response: z.strictObject({ ok: z.literal(true) }),
+  },
   "inf:view:tailscale": {
     effect: "read",
     surface: "core",
