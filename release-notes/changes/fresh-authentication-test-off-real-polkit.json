@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "fresh-authentication-test-off-real-polkit",
+      "reason": "Test-only: the Linux fresh authentication test starts only its stand-in programs, so running it where Infinitary is installed opens no password prompt; the app does not change."
+    }
+  ]
+}

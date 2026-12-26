@@ -1,5 +1,7 @@
+import type { ExecFileException, ExecFileOptions } from "node:child_process";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, sep } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import {
@@ -14,6 +16,31 @@ import {
 // (docs/secrets.md, "Trusted approvals"): only polkit's own yes confirms, and
 // nothing the person's agents can write - a program on the search path, a
 // bus address in the environment - answers in its place.
+
+/** Every program the module asked to start, by the name it used. */
+const { started } = vi.hoisted(() => ({ started: [] as string[] }));
+
+// Where Infinitary is installed, the system's pkcheck knows the app's action and
+// opens a real password prompt, so only programs in a scratch folder start here
+// and any other answers as a missing one.
+vi.mock("node:child_process", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:child_process")>();
+  const execFile = (
+    program: string,
+    args: string[],
+    options: ExecFileOptions,
+    done: (
+      error: ExecFileException | null,
+      stdout: string | Buffer,
+      stderr: string | Buffer,
+    ) => void,
+  ) => {
+    started.push(program);
+    if (program.startsWith(tmpdir() + sep)) return real.execFile(program, args, options, done);
+    done(Object.assign(new Error(`spawn ${program} ENOENT`), { code: "ENOENT" }), "", "");
+  };
+  return { ...real, execFile };
+});
 
 /**
  * Records the request, rejects polkit's privileged-only details, prints
@@ -65,6 +92,7 @@ const AGENT_EXISTS_WORDS =
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  started.length = 0;
 });
 
 describe("polkit commands the app trusts", () => {
@@ -227,11 +255,12 @@ describe.skipIf(process.platform !== "linux")("Linux fresh authentication", () =
     const { dir, programs } = polkit(0);
     vi.stubEnv("PATH", `${dir}:${process.env.PATH ?? ""}`);
     const system = createLinuxFreshAuthentication();
-    // The runner has no policy for the app's action, so the real polkit, where present, says no.
     expect(await system?.confirm("Use a secret")).toBe(false);
     expect(await system?.available()).toBe(false);
     expect(existsSync(`${programs.pkcheck}.args`)).toBe(false);
     expect(existsSync(`${programs.pkaction}.args`)).toBe(false);
+    // A bare name would be looked up on a search path.
+    expect(started.filter((program) => !isAbsolute(program))).toEqual([]);
   });
 });
 
