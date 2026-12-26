@@ -76,8 +76,9 @@ const PILL_CLEARANCE = 12;
 /**
  * How wide the bar's left part may grow, px, so its words stop short of the
  * centred project pill rather than running under it: the pill floats over
- * the bar, out of its flow, so nothing else keeps them apart. Null while no
- * pill shows; while the pill's row is open the left part keeps the room it
+ * the bar, out of its flow, so nothing else keeps them apart. Where no pill
+ * shows, the focus switch standing alone is kept clear the same way. Null
+ * while neither shows; while the pill's row is open the left part keeps the room it
  * had, since the row places itself from that part's edge.
  */
 function useRoomBeforePill(

@@ -211,10 +211,10 @@ function useLineFit(line: HTMLElement | null, key: string): number {
   const level = fit.key === key ? fit.level : 0;
   useLayoutEffect(() => {
     if (!line?.isConnected || level >= GONE) return;
-    // Its children, not its scroll width, which the list hanging under it widens.
+    // Its children, not its scroll width, which what hangs under it widens.
     const parts = [...line.children].filter(
       (part): part is HTMLElement =>
-        part instanceof HTMLElement && !part.hasAttribute("data-focus-panel"),
+        part instanceof HTMLElement && !part.matches("[data-focus-panel], [role=alert]"),
     );
     const gap = Number.parseFloat(getComputedStyle(line).columnGap) || 0;
     const need = parts.reduce((sum, part) => sum + part.offsetWidth + gap, -gap);
@@ -327,7 +327,7 @@ export function FocusColumn() {
     return () => setLineHidden(false);
   }, [gone, setLineHidden]);
   // Folded, the line shows the newest that asks; the rest open from "more".
-  const latest = short ? undefined : newest;
+  const latest = short || gone ? undefined : newest;
   const more = latest ? asked.length - 1 : 0;
   const open =
     list === "held" && !short && held.length > 0
@@ -351,7 +351,7 @@ export function FocusColumn() {
       aria-label={on ? m.focusModeOn() : offering ? m.focusModeOfferTitle() : undefined}
       data-focus-column={place.kind}
       data-focus-fit={line ? fit : undefined}
-      data-window-region={on || offering ? "column" : undefined}
+      data-window-region={(on && !gone) || offering ? "column" : undefined}
       tabIndex={-1}
       // Esc shuts the open list before the card under it hears the key.
       onKeyDown={(event) => {
@@ -380,7 +380,7 @@ export function FocusColumn() {
               }
       }
     >
-      {on && !short && (
+      {on && !short && !gone && (
         <button
           type="button"
           className="fm-focus-count"
@@ -399,7 +399,10 @@ export function FocusColumn() {
           type="button"
           className="fm-focus-count"
           aria-label={m.focusModeOn()}
-          aria-description={m.focusModeHeld({ count: held.length })}
+          aria-description={[
+            m.focusModeHeld({ count: held.length }),
+            ...(asked.length > 0 ? [m.focusModeMoreAsked({ count: asked.length })] : []),
+          ].join(", ")}
           aria-expanded={held.length + asked.length > 0 ? open === "all" : undefined}
           data-focus-count={held.length}
           data-focus-short=""
