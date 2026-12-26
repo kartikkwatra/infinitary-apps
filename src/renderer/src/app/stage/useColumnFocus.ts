@@ -38,10 +38,11 @@ function standColumns(band: ColumnBand): void {
  * Writes the stage's band to the stack slice and returns the column that
  * holds the keyboard, whatever moved it there, for the switch's underline;
  * each column remembers the one it was reached from (docs/keyboard.md,
- * "Side-by-side views").
+ * "Side-by-side views"). `listBeside` is the list beside a maximized card,
+ * columns of its own on any band.
  */
-export function useColumnBand(band: ColumnBand): CenterView | null {
-  const columns = band > 1;
+export function useColumnBand(band: ColumnBand, listBeside: boolean): CenterView | null {
+  const columns = band > 1 || listBeside;
   const [focusedView, setFocusedView] = useState<CenterView | null>(null);
   useLayoutEffect(() => standColumns(band), [band]);
   // Whenever the layer is down (Settings in front, the stack emptied) the
@@ -77,11 +78,14 @@ export function useColumnBand(band: ColumnBand): CenterView | null {
 /**
  * A column asked to take the keyboard (`focusColumn`) restores a maximized
  * card first, as Esc does; then the card's takes the keyboard through the
- * card focus request, the list's and the conversation's here. A card focus
- * request alone never restores a card (`CardLayer`).
+ * card focus request, the list's and the conversation's here. With the list
+ * beside the maximized card, the list and the card are both on screen, so only
+ * the conversation restores it. A card focus request alone never restores a
+ * card (`CardLayer`).
  */
 export function useColumnFocusRequest(
   maximized: boolean,
+  listBeside: boolean,
   restore: () => void,
   listColumn: RefObject<HTMLDivElement | null>,
   conversationColumn: RefObject<HTMLDivElement | null>,
@@ -92,7 +96,7 @@ export function useColumnFocusRequest(
   const columnFocused = useRef(useShellStore.getState().columnFocus.seq);
   useLayoutEffect(() => {
     if (columnFocus.seq === columnFocused.current) return;
-    if (maximized) {
+    if (maximized && !(listBeside && columnFocus.view !== "conversation")) {
       restore();
       return;
     }

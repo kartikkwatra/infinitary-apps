@@ -57,7 +57,7 @@ Avec la place pour deux, la liste se tient à côté de la carte, et ouvrir la c
 Une seule colonne à la fois reçoit ↑, ↓ et Entrée, et sa partie du sélecteur est soulignée : ⌥⌘← et ⌥⌘→ passent d’une colonne à l’autre, et ⇧⌘U (Ctrl+Shift+U sous Linux et Windows) passe de la liste à la carte.
 Dans la liste, ↑ et ↓ affichent chaque carte à côté au fur et à mesure, et Entrée passe à la carte.
 Échap revient à la colonne d’où vous veniez ; avec deux colonnes, Échap dans la conversation la ferme et fait revenir la liste.
-Une carte agrandie couvre toujours les colonnes, et Échap les fait revenir.
+Une carte agrandie couvre la conversation mais garde la liste à sa gauche quand les deux tiennent, et Échap fait revenir les colonnes.
 Pour garder une seule vue à la fois, désactivez **Afficher les vues côte à côte dans les fenêtres larges** dans Réglages, Apparence.
 
 ## Notes et décisions {#notes-and-decisions}
@@ -195,6 +195,7 @@ Une carte affichée dans la carte d’une automatisation se déplace avec cette 
 
 **Agrandir la carte**, les flèches juste avant le moins dans le coin d’une carte, donne à la carte toute la hauteur de la fenêtre pour une longue lecture ; **Restaurer la carte** ou Échap lui rend sa taille habituelle.
 La zone de message s’efface tant qu’une carte est agrandie.
+Avec les vues côte à côte activées, au moins deux cartes en attente et la place pour les deux, la liste des cartes reste à gauche d’une carte agrandie, et un appui sur une ligne affiche sa carte agrandie.
 Vos panneaux latéraux ouverts restent à côté de la carte tant que l’espace entre eux contient encore une carte de taille Pleine, et F6 les atteint toujours.
 Dans une fenêtre plus étroite, ils s’effacent et la carte remplit la fenêtre ; repliez vos panneaux pour lui donner toute la fenêtre dans une fenêtre large aussi.
 

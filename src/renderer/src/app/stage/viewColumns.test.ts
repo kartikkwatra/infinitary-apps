@@ -10,6 +10,7 @@ import {
   columnPlaces,
   columnsOnScreen,
   keepsConversation,
+  maximizedList,
 } from "./viewColumns";
 
 // Side-by-side views on wide windows (the captain's ask: "on ultra wide
@@ -90,6 +91,44 @@ describe("where the columns stand", () => {
           }
         }
     }
+  });
+});
+
+// The captain's ask: see the list beside the card while Tasks stays
+// open, and beside a maximized card. Their window is 2,320 app px wide at Size
+// 110%, and an open panel's rail takes 464 of it.
+describe("beside the docked panels", () => {
+  it("stands the list beside the stack with one side open, and no column over an open side", () => {
+    expect(columnBand(2320 - 464)).toBe(2);
+    for (const [left, right] of [
+      [0, 464],
+      [464, 0],
+      [464, 464],
+    ] as const)
+      for (let window = 1800; window <= 4000; window++) {
+        const band = columnBand(window - left - right);
+        if (band === 1) continue;
+        const views = columnsOnScreen({ band, count: 3, conversation: false }) ?? [];
+        const places = columnPlaces(views, 1040, (left - right) / 2);
+        const first = places[0];
+        const last = places[places.length - 1];
+        if (!first || !last) throw new Error("no columns");
+        const at = `window ${window}, rails ${left} and ${right}`;
+        expect(window / 2 + first.left, at).toBeGreaterThanOrEqual(left + 16);
+        expect(window / 2 + last.left + last.width, at).toBeLessThanOrEqual(window - right - 16);
+      }
+  });
+
+  it("keeps the list at the far left of a maximized card, the card filling the rest", () => {
+    // Tasks open, then collapsed, then a panel open on the left as well.
+    expect(maximizedList(2320, 0, 464)).toEqual({ left: 16, card: 1384 });
+    expect(maximizedList(2320, 0, 0)).toEqual({ left: 16, card: 1832 });
+    expect(maximizedList(2320, 464, 464)).toBeNull();
+  });
+
+  it("gives up the list where the card would be narrower than a full-size one", () => {
+    expect(maximizedList(1528, 0, 0)).toEqual({ left: 16, card: 1040 });
+    expect(maximizedList(1527, 0, 0)).toBeNull();
   });
 });
 

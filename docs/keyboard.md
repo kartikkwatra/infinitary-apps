@@ -521,7 +521,12 @@ Esc goes back to the column the keyboard came from while that one still stands (
 A held view in the card's column closes on Esc as it does on the stage, and the keyboard goes back to the column it came from.
 Each column is a part of its own for F6: the list lands on its lit row, the conversation on its newest card tile, or on the column itself while it holds none.
 `cards.previous` and `cards.next` (⇧⌘[ and ⇧⌘]) page the card's column from any column.
-On a maximized card a view key or a segment's press restores the card first, as Esc does, then puts the keyboard in the column it asked for.
+On a maximized card with the list beside it (`docs/renderer.md`,
+"Maximized cards"),
+a view key or a segment's press moves between the list and the card and leaves it maximized;
+any other restores the card first,
+as Esc does,
+then puts the keyboard in the column it asked for.
 `viewColumns.test.ts` checks every stage width up to 6,000 px and every stack length up to four, with and without the conversation, for the bands, the columns' places, where Esc and the view keys leave the keyboard and which column stays when fewer stand; `tests/e2e/side-by-side-views.spec.ts` walks them in the window.
 
 ## Moving by a key of your own
@@ -655,7 +660,15 @@ The shown card is one of the window's parts, and inside it a person reads its bo
 - A held key presses a control once: the window drops a held Enter's repeats on its buttons and links (`guardHeldPresses`), and a message field's held Enter sends once (`enterAction`), so an Enter held on a button that closes its card never sends the main message focus goes back to.
 - Enter on a card's edge, once Tab has reached it, gives the card back the width the host chose, as a double click does; the arrows, Home and End move it.
 - The size control, Maximize card, sits right before the card's put-away control, and the keyboard's focus lands on it after each change of size, by click, command or Escape.
-  While the card is maximized the main message is hidden, so F6 finds the card and the side panels still open beside it (they fold where the card would keep under a Full card's width between them, `docs/renderer.md`, "Maximized cards"), and Tab and ⇧Tab go round the card, its thread and its pager: a focus guard at each end of the card layer (`FocusEdge` in `stage/CardEdges.tsx`) passes focus coming from the card to its other end, and focus coming from a side panel beside it on to the card's near end.
+  While the card is maximized the main message is hidden,
+  so F6 finds the card and the side panels still open beside it (they fold where the card would keep under a Full card's width between them,
+  `docs/renderer.md`,
+  "Maximized cards"),
+  and Tab and ⇧Tab go round the card,
+  its thread,
+  its pager and the list where it stands beside the card:
+  a focus guard at each end of the card layer (`FocusEdge` in `stage/CardEdges.tsx`) passes focus coming from the card to its other end,
+  and focus coming from a side panel beside it on to the card's near end.
   An Escape nothing in the card used restores it (`App.tsx`): the picture viewer, command search and a card's own controls take theirs first, an Escape in its body leaves the body for the card first, and a task's record or a panel's card restores before a later Escape hides it.
   Under a preset with a not-typing binding (Vim, tmux, Emacs) that Escape instead goes to the card and stops there, from the card itself, its controls, its reply or a panel card's page alike (`escapeToMaximizedCard`), so the reading keys go on scrolling it; Maximize or restore card's key (⌃W O under Vim) or Restore gives the size back.
   Go to the main message, and anything else that asks for the main message, restores the card first, and so does going to Settings.

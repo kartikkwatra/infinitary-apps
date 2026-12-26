@@ -420,14 +420,15 @@ test("a card in a short window keeps its reading room and every control", async 
     await capture(launched, "smallest-150.png");
 
     // A 1280 by 720 screen, common on small laptops and remote desktops: the
-    // stage's air gives way as the window comes down from 864 tall, so a 720
-    // tall window keeps the card the room it has at 864. Settings
-    // takes the home screen away, so the card's body draws again on the way
-    // back, and its room is measured only once it has.
+    // stage's air gives way as the window comes down from 864 tall, 46px above
+    // the card and 12px under the message box, so the card loses that much
+    // less than the page does. Settings takes the home screen away, so the
+    // card's body draws again on the way back, and its room is measured only
+    // once it has.
     await chooseSize(page, 100);
     const tall = await roomAt({ width: 1280, height: 864 });
     const laptop = await roomAt({ width: 1280, height: 720 });
-    expect(laptop.room).toBeGreaterThanOrEqual(tall.room - 1);
+    expect(laptop.room).toBeGreaterThanOrEqual(tall.room - (tall.page - laptop.page - 58) - 1);
     await capture(launched, "laptop-100.png");
 
     // What that screen leaves the window, about 650 tall: once the air is

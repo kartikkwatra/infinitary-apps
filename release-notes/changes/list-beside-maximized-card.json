@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "list-beside-maximized-card",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "A maximized card keeps the card list beside it",
+      "body": "On a wide window with side-by-side views on, a maximized card now keeps the list of waiting cards at its left, and picking a row shows that card maximized. The message box sits lower, so cards get more height. With a side panel open on one side only, the columns now use the room on the other side.",
+      "picture": {
+        "dark": "list-beside-maximized-card-dark.webp",
+        "light": "list-beside-maximized-card-light.webp",
+        "alt": "A maximized card with the list of waiting cards at its left"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

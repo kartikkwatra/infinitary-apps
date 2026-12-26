@@ -57,7 +57,7 @@ Ist Platz für zwei, steht die Liste neben der Karte, und wenn du die Unterhaltu
 Immer nur eine Spalte nimmt ↑, ↓ und Enter an, und ihr Teil des Umschalters ist unterstrichen: ⌥⌘← und ⌥⌘→ wechseln zwischen den Spalten, und ⇧⌘U (Ctrl+Shift+U unter Linux und Windows) wechselt zwischen der Liste und der Karte.
 In der Liste zeigen ↑ und ↓ jede Karte gleich daneben, und Enter wechselt zur Karte.
 Esc kehrt zu der Spalte zurück, aus der du kamst; bei zwei Spalten schließt Esc in der Unterhaltung diese und bringt die Liste zurück.
-Eine maximierte Karte überdeckt weiterhin die Spalten, und Esc bringt sie zurück.
+Eine maximierte Karte überdeckt die Unterhaltung, lässt aber die Liste links neben sich stehen, wo beide Platz haben, und Esc bringt die Spalten zurück.
 Um immer nur eine Ansicht zu sehen, schalte **Ansichten in breiten Fenstern nebeneinander zeigen** unter Einstellungen, Erscheinungsbild aus.
 
 ## Notizen und Entscheidungen {#notes-and-decisions}
@@ -195,6 +195,7 @@ Eine Karte, die in der Karte einer Automatisierung gezeigt wird, bewegt sich mit
 
 **Karte maximieren**, die Pfeile direkt vor dem Minus in der Ecke einer Karte, gibt der Karte die volle Höhe des Fensters für einen langen Text; **Karte wiederherstellen** oder Esc gibt ihr die gewohnte Größe zurück.
 Das Nachrichtenfeld tritt zur Seite, solange eine Karte maximiert ist.
+Sind nebeneinander gezeigte Ansichten eingeschaltet, warten mindestens zwei Karten und ist Platz für beide, bleibt die Kartenliste links neben einer maximierten Karte, und ein Druck auf eine Zeile zeigt deren Karte maximiert.
 Deine geöffneten Seitenpanels bleiben neben der Karte, solange der Platz zwischen ihnen noch für eine Karte in der Größe Voll reicht, und F6 erreicht sie weiterhin.
 In einem schmaleren Fenster treten sie zur Seite, und die Karte füllt das Fenster; klapp deine Panels ein, um ihr auch in einem breiten Fenster das ganze Fenster zu geben.
 

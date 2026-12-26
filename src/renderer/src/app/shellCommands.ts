@@ -125,9 +125,10 @@ function stepView(dir: 1 | -1): void {
   const s = useShellStore.getState();
   // Side by side the keys move the keyboard to the column on that side,
   // opening one not on screen (docs/keyboard.md, "Side-by-side views").
-  if (s.view === "home" && sideBySide(s)) {
+  if (s.view === "home" && (sideBySide(s) || s.listBesideMaximized)) {
     const to = columnBeside(stackOf(s).length, focusedColumn() ?? "stack", dir);
-    if (to) s.focusColumn(to);
+    // Beside a maximized card in one view, the conversation is shown instead.
+    if (to && !s.focusColumn(to) && !sideBySide(s)) s.showView(to);
     return;
   }
   const to = viewBeside(offeredViews(s), centerView(s), dir);
@@ -497,7 +498,7 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
     const s = useShellStore.getState();
     // Side by side it moves the keyboard between the list and the card,
     // and the saved look stays as it is.
-    if (s.view === "home" && sideBySide(s)) {
+    if (s.view === "home" && (sideBySide(s) || s.listBesideMaximized)) {
       s.focusColumn(focusedColumn() === "list" ? "stack" : "list");
       return;
     }

@@ -15,8 +15,8 @@ import { pressWindowKey, runFromSearch } from "./windowKeys";
 // keyboard control needs to be thoughtful here"), through the window's own
 // keys: the list beside the card, the conversation in its place, each
 // column taking the keyboard in turn and Esc going back the way it came;
-// all three columns on a wider window, a maximized card over them, and the
-// Appearance switch that keeps one view.
+// all three columns on a wider window, a maximized card that keeps the list at
+// its left, and the Appearance switch that keeps one view.
 
 const seeds = [
   { id: "side-1", task: "Write the setup guide", title: "Approve the outline for the setup guide" },
@@ -148,7 +148,7 @@ test("a wide window walks the list, the card and the conversation as columns, an
 });
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright fixture signature.
-test("a wider window stands all three columns, a maximized card covers them, and the switch in Appearance keeps one view", async ({}) => {
+test("a wider window stands all three columns, a maximized card keeps the list, and the switch in Appearance keeps one view", async ({}) => {
   const userDataDir = scratchDir("infinitary-side-by-side-three-");
   seed(userDataDir);
   const launched = await launchApp({ userDataDir, withMockProvider: true });
@@ -182,18 +182,27 @@ test("a wider window stands all three columns, a maximized card covers them, and
     // Maximize takes the whole window; Esc restores it and the columns.
     await shownCard(page, seeds[0].title).locator("[data-card-size-toggle]").click();
     await expect(page.locator("[data-card-layer][data-card-maximized]")).toBeVisible();
-    await expect(column(page, "list")).toHaveCount(0);
+    await expect(column(page, "list")).toBeVisible();
     await expect(column(page, "conversation")).toHaveCount(0);
     await pressWindowKey(app, "Escape");
     await expect(page.locator("[data-card-layer][data-card-maximized]")).toHaveCount(0);
     await expect(column(page, "list")).toBeVisible();
     await expect(column(page, "conversation")).toBeVisible();
 
-    // On a maximized card a view key restores it and puts the keyboard in the column asked for.
+    // On a maximized card the view keys move between the list and the card and leave it
+    // maximized; the conversation's key restores it first.
     await shownCard(page, seeds[0].title).locator("[data-card-size-toggle]").click();
     await expect(page.locator("[data-card-layer][data-card-maximized]")).toBeVisible();
     await stepView(app, page, "left");
+    await expect.poll(() => focusedColumn(page)).toBe("list");
+    await stepView(app, page, "right");
+    await expect.poll(() => focusedColumn(page)).toBe("stack");
+    await expect(page.locator("[data-card-layer][data-card-maximized]")).toBeVisible();
+    await stepView(app, page, "right");
     await expect(page.locator("[data-card-layer][data-card-maximized]")).toHaveCount(0);
+    await expect.poll(() => focusedColumn(page)).toBe("conversation");
+    await stepView(app, page, "left");
+    await stepView(app, page, "left");
     await expect.poll(() => focusedColumn(page)).toBe("list");
 
     // Fewer columns keep the one the keyboard was last in: the list, then the conversation.

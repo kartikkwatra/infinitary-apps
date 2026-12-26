@@ -380,13 +380,23 @@ Reduced motion makes every move a cut.
 ## Side-by-side views
 
 A wide window shows the stage's views as columns, in the row's order, list, card and conversation (INF-10197's approved plan, part 3), wherever the stage would otherwise sit empty beside a card; the app adds no scale of its own.
-The stage is the window less the docked side panels' symmetric room (`ShellLayout.railsWidth`), and `columnBand` (`stage/viewColumns.ts`) counts from a full-size card and its margin, never the shown card, so paging between widths never changes the columns: one view while the room beside them is under 576 px, the card and one neighbour from 576, and all three from 1,032.
+The room the columns count from is the window less each side's docked panels,
+so one panel open takes its own width once;
+`columnPlaces` moves the group by half the difference between the sides,
+and the message box follows the card.
+`columnBand` (`stage/viewColumns.ts`) counts from a full-size card and its margin,
+never the shown card,
+so paging between widths never changes the columns:
+one view while the room beside them is under 576 px,
+the card and one neighbour from 576,
+and all three from 1,032.
 In two columns the list rests beside the card, and opening the conversation swaps it in for the list; in three the conversation always stands, its latest rounds while none is open.
 The list's column is 440 px, the conversation's 560 and the card's its own width up to 1,040, 16 px apart; `columnPlaces` centres the group and the room left over stays as even margins.
 The card's column is a stage of its own, so `CardLayer` lays its entry out as a full-size card's (`CARD_COLUMN_LAYOUT`) and a thread opens inside it, and the docks never fold for it.
 An empty stack shows the first mate alone.
 The card layer writes the band to the stack slice (`viewBand`), where `sideBySide` turns `conversationShown` and `listRests` off: the conversation and the list keep their columns, and paging, focusing a card, a tile's card and a card leaving all show their entry in the card's column, the conversation staying open beside it (`reconcileStack`).
-A maximized card still covers the columns, in the room between any docked panels ("Maximized cards"), and Esc that restores it brings them back; a view key or a segment's press restores it too, then puts the keyboard in the column asked for.
+A maximized card covers the conversation's column, and keeps the list's where it has room ("Maximized cards"); Esc that restores it brings the columns back.
+Where the list stays, a view key or a segment's press moves between the list and the card without restoring; anywhere else it restores the card first, then puts the keyboard in the column asked for.
 When fewer columns stand (a narrower window, a docked side panel, the app's Size, an emptied stack), the column the keyboard was last in decides, which the message box and the side panels leave as it was (`keepsConversation`, `stage/viewColumns.ts`): one view keeps the conversation, in front, only when it was last in it; two columns close it only when the list was, so from three it stays beside the card.
 While the card layer is down (Settings in front, the stack emptied) the stage stands one view by the same rule, so the empty stage shows the first mate alone with the message box centred.
 The main message and its strip stand under the card's column, as the pager does (`cardColumnShift`, written by the card layer).
@@ -472,7 +482,16 @@ which its outer surface's floor (`cardFloor`) reads,
 so a short card fills the room.
 `html[data-card-maximized]` hides the main message and its notices (`design/styles.css`), which keep their state; the rails stay drawn unless the fold hides them, so F6 and the window's parts reach the open panels.
 A rail lifted above the main message (`data-rail-lifted`) never stands beside a maximized card: the input shares a rail's columns only in a window whose room between the panels is far under 1,040px, where the panels fold.
-A maximized view still covers the side-by-side columns, and the Esc that restores it brings them back.
+With side-by-side views on, a maximized card keeps the list at its left (`maximizedList`, `stage/viewColumns.ts`).
+The list is 440px at the window's margin, or beside an open left panel, level with the card and up to its height, and the card takes the rest up to an open right panel or the margin.
+It stands only with two entries or more, no conversation in the list's place, and at least 1,040px left for the card; otherwise the card is placed as above.
+Open panels stay beside it,
+and a side with only collapsed headers hides them meanwhile (`data-list-covers-left-rail`,
+`data-list-covers-right-rail`),
+since the list and the card stand where the headers do.
+A right-to-left window counts each side's panels from the other edge.
+A row's press or arrow keeps the maximized view; a card shown any other way, such as by the pager, starts from the saved default.
+Tab, F6 and the view keys reach the list.
 The entry, its frame, its answers and its reply stay mounted: only the layer's style and the entry's widths change, the presentation shell's safety key counts the change so its height lands without easing, and the stage's lift transition is off for the drawing a change of size lands in.
 `holdReadingAnchor` keeps the body's reading place while its frame reflows at the new width.
 
@@ -516,12 +535,17 @@ A short page leaves a card little to read.
 A 1280 × 720 screen, common on small laptops and remote desktops, leaves the window about 650px, and a larger size makes the page shorter still: at 150% a 1200 × 800 window is 533px tall to the page, and the smallest window 427px.
 The stage's vertical layout is fixed pixels, so the room under them went to the card first: its body shrank to a line, and its buttons and title were cut off.
 `--stage-squeeze` (`design/styles.css`) is how far the page falls short of 864px, up to the 144px of air the stage can spare: 864px is the lowest page that gives a 720px page all of it.
-The air gives way in proportion, all of it together: the 46px between the top bar and the stack (`--stage-yield-top`), the 14px between the pager and the last turn (`--stage-yield-lane`), and 84 of the 96px under the input (`--prompt-floor`).
-The card's cap (`CARD_MAX_HEIGHT`), the input's foot and the stage's centre (`STAGE_TOP`) read those variables, so a card keeps the room it has in an 864px page down to a 720px one (a 1280 × 720 window, or 125% in a 1440 × 900 one), and below that gives way only as much as the page does.
+The air gives way in proportion, all of it together: the 46px between the top bar and the stack (`--stage-yield-top`) and 12 of the 24px under the input (`--prompt-floor`).
+At every height a card reaches 34px into the air above the input (`--stage-yield-lane`), which leaves 12px between the card's pager and the message box.
+The card's cap (`CARD_MAX_HEIGHT`),
+the input's foot and the stage's centre (`STAGE_TOP`) read those variables,
+so from an 864px page down to a 720px one (a 1280 × 720 window,
+or 125% in a 1440 × 900 one) a card gives way by 58px less than the page does,
+and below that only as much as the page does.
 The input's foot sits at the same place with a card up or not, so it comes down in a short page on the home screen too.
 This short-window adjustment moves nothing at 864px and taller.
 The notices under the input publish their height (`--prompt-notices`, written by `HomePrompt`'s `usePromptFoot`, `app/promptFoot.ts`), and the input's foot never comes down past what they need, so a notice is never cut off; whenever a notice needs more than the reserved space, the input and the card make room for it.
-`promptShellMax` keeps its own arithmetic: the air given back only moves the input's top further from the first mate's frame, so its bound stays safe.
+`promptShellMax` counts the input's foot, the stage's air and the card's reach into it, which together place the first mate's frame (`promptGeometry.ts`).
 
 Below that, the card itself gives way, and only its reading space does.
 `ResponseCard` holds the title, the revised line and the body in one middle scroller (`data-card-middle`) between the head and the rows under it.
@@ -531,7 +555,10 @@ That matters beyond looks: Chromium does not render a sandboxed frame that is ou
 The middle's own scrollbar is hidden so it takes no width from the frame; the body's bar shows there is more.
 A card too short even for its head and the rows under it scrolls as a whole rather than cutting them off: at 150% in the smallest window, while a notice takes room or under several rows of chrome.
 `cardPresentation` counts the head, the title, the revised line and the rows as chrome and observes them, never the middle itself.
-`window-size.spec.ts` ("a card in a short window keeps its reading room and every control") checks that a card first shown at 150% in the smallest window draws with its controls whole, that a 1280 × 720 window gives the card the room it has at 1280 × 864, that at 1280 × 650 and at 150% in a 1200 × 800 window the card gives way only as much as the page with its title and controls whole, and that a notice under the input stays on screen.
+`window-size.spec.ts` ("a card in a short window keeps its reading room and every control") checks that a card first shown at 150% in the smallest window draws with its controls whole,
+that a 1280 × 720 window costs the card 58px less than the page it loses,
+that at 1280 × 650 and at 150% in a 1200 × 800 window the card gives way only as much as the page with its title and controls whole,
+and that a notice under the input stays on screen.
 
 The Crewmate tab follows the same rule through `RecordPaneChrome`'s optional `data-record-middle`: its title, tabs and transcript scroll together below the pinned top row.
 The transcript shrinks to its one-line floor first, then the title and tabs give way, leaving the status line and whole message box in sight.

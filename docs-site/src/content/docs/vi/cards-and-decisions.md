@@ -57,7 +57,7 @@ Khi đủ chỗ cho hai cột, danh sách nằm cạnh thẻ, và khi mở cuộ
 Mỗi lúc chỉ một cột nhận ↑, ↓ và Enter, và phần của cột đó trên nút chuyển được gạch chân: ⌥⌘← và ⌥⌘→ chuyển giữa các cột, còn ⇧⌘U (Ctrl+Shift+U trên Linux và Windows) chuyển giữa danh sách và thẻ.
 Trong danh sách, ↑ và ↓ hiện ngay từng thẻ bên cạnh, và Enter chuyển sang thẻ.
 Esc quay lại cột bạn vừa rời; khi có hai cột, Esc trong cuộc trò chuyện sẽ đóng nó và đưa danh sách trở lại.
-Một thẻ phóng to vẫn che các cột, và Esc đưa các cột trở lại.
+Thẻ phóng to che cuộc trò chuyện nhưng vẫn giữ danh sách ở bên trái khi đủ chỗ cho cả hai, và Esc đưa các cột trở lại.
 Để chỉ xem một chế độ mỗi lúc, hãy tắt **Hiển thị các chế độ xem cạnh nhau trên cửa sổ rộng** trong Cài đặt, Giao diện.
 
 ## Ghi chú và quyết định {#notes-and-decisions}
@@ -195,6 +195,7 @@ Thẻ hiện bên trong thẻ của một tự động hóa sẽ di chuyển cù
 
 **Phóng to thẻ**, mũi tên ngay trước dấu trừ ở góc thẻ, cho thẻ toàn bộ chiều cao của cửa sổ để đọc nội dung dài; **Khôi phục kích thước thẻ** hoặc Esc trả thẻ về kích thước thường.
 Ô tin nhắn lùi sang một bên khi một thẻ đang phóng to.
+Khi bật hiển thị các chế độ xem cạnh nhau, có từ hai thẻ đang chờ và đủ chỗ cho cả hai, danh sách thẻ vẫn ở bên trái thẻ phóng to, và nhấn một hàng sẽ hiện thẻ của hàng đó ở dạng phóng to.
 Các bảng bên đang mở vẫn ở cạnh thẻ chừng nào khoảng trống giữa chúng còn vừa một thẻ cỡ Đầy đủ, và F6 vẫn tới được chúng.
 Trong cửa sổ hẹp hơn, các bảng lùi sang một bên và thẻ chiếm cả cửa sổ; hãy thu gọn các bảng để thẻ chiếm cả cửa sổ trên cửa sổ rộng.
 

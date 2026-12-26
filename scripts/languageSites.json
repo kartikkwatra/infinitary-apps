@@ -338,6 +338,7 @@
           "ar-XB home/card-close-flash",
           "ar-XB home/card-list-keys",
           "ar-XB home/card-list-room",
+          "ar-XB home/card-maximize-list",
           "ar-XB home/card-maximize-keys",
           "ar-XB home/card-maximize-wide",
           "ar-XB home/card-overlay-call-mic-first",
@@ -368,6 +369,7 @@
           "pl home/card-close-flash",
           "pl home/card-list-keys",
           "pl home/card-list-room",
+          "pl home/card-maximize-list",
           "pl home/card-maximize-keys",
           "pl home/card-maximize-wide",
           "pl home/card-overlay-call-mic-first",
@@ -1176,6 +1178,7 @@
         "on": [
           "en-XA home/card-close-flash",
           "en-XA home/card-list-keys",
+          "en-XA home/card-maximize-list",
           "en-XA home/card-maximize-keys",
           "en-XA home/card-maximize-wide",
           "en-XA home/card-overlay-call-mic-first",
