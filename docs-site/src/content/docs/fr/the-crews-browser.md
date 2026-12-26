@@ -145,6 +145,10 @@ Quand vous appuyez sur **Rendre le contrôle**, une question au-dessus de la pag
 - Avec **Me demander à chaque fois**, une tâche suivante qui a besoin du site le demande sur sa carte, qui ajoute **Utiliser ma connexion à example.com** à côté de **Me connecter moi-même**.
   Un clic permet au navigateur de cette tâche d’utiliser le site, connecté, sans que vous ne tapiez rien.
 
+Si vous vous connectez au moyen d’un autre compte, par exemple un compte d’entreprise vers lequel un site vous envoie, la question porte aussi sur ce compte, avec son propre choix.
+Les réglages l’affichent ensuite sur sa propre ligne, et les tâches suivantes peuvent l’utiliser sur les pages de ce compte.
+Un compte qui vous connecte sans clic ni touche de votre part n’a pas de ligne.
+
 Une règle s’applique aux tâches de tous les projets sur cet ordinateur.
 Un navigateur qui utilise un site connecté n’ouvre que ce site et les pages de connexion par lesquelles il est passé ; tout autre site s’ouvre déconnecté.
 Une tâche garde les sites connectés qu’elle peut utiliser quand son navigateur s’arrête de lui-même ou que l’app redémarre, jusqu’à ce que vous appuyiez sur **Arrêter le navigateur** ou que la tâche se ferme.

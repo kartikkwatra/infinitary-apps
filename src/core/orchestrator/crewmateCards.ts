@@ -937,10 +937,15 @@ export class CrewmateCards {
     // The crewmate says the saved sign-in its browser was given did not
     // sign the page in: that save keeps the mark before anything is offered
     // (docs/task-browser.md, "Signed-in sites").
+    const marked = handoff?.savedFailed
+      ? this.options.browsers?.markSavedSignInFailed?.(task.id, handoff.site)
+      : true;
     const unmarked =
-      handoff?.savedFailed && !this.options.browsers?.markSavedSignInFailed?.(task.id, handoff.site)
-        ? ` Your browser uses no saved sign-in for ${handoff.site}, so saved_failed marked nothing.`
-        : "";
+      marked === "blocked"
+        ? ` saved_failed marked nothing: Infinitary refused a page, not ${handoff?.site}. Open the site again; if it then asks for a sign-in, saved_failed marks it.`
+        : marked
+          ? ""
+          : ` Your browser uses no saved sign-in for ${handoff?.site}, so saved_failed marked nothing.`;
     // A saved sign-in is offered after the lint: the crewmate never learns
     // which sites are saved, so it is never counted for an action it could
     // not declare.

@@ -593,10 +593,11 @@ export class ComputerBrowsers {
         return browsers.answerAsk(task, handle, id, answer);
       }
       case "inf:task-browser:return": {
-        const [{ task, handle, rule, hidePage }] =
+        const [{ task, handle, rule, accounts, hidePage }] =
           request as BrowserOrderRequest<"inf:task-browser:return">;
         return browsers.returnControl(task, handle, {
           ...(rule ? { site: rule.site, automatic: rule.automatic } : {}),
+          ...(accounts ? { accounts } : {}),
           ...(hidePage ? { hidePage } : {}),
         });
       }
@@ -633,7 +634,7 @@ export class ComputerBrowsers {
       }
       case "inf:task-browser:sign-in-failed": {
         const [{ task, site }] = request as BrowserOrderRequest<"inf:task-browser:sign-in-failed">;
-        return { ok: browsers.markSavedSignInFailed(task, site) };
+        return { ok: browsers.markSavedSignInFailed(task, site) === true };
       }
       case "inf:task-browser:sign-ins":
         return { signIns: browsers.savedSignIns() };

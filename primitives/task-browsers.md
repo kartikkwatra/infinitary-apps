@@ -52,7 +52,15 @@ Do not add a second store of website sign-ins: each computer's signed-in sites l
 - A browser handed back keeps only what the task needs (`TaskBrowsers.signedIn`): typed text the crewmate did not type reads `(value hidden)`, a picture needs a reason, and addresses lose their query and fragment.
 - The final submission is the captain's: a purchase, booking or other commitment is prepared up to its last step and stops there; the review card names what the captain commits to, read from the page now, and the captain makes the step on the page (the answer `submission: captain` on the FI3-835 design).
 - If the price or terms change after a review, the crewmate asks again on a new review.
-- Signed-in sites: the captain signs in on a crewmate's sign-in request, which opens the computer's kept profile, and picks the site's rule on Return control; a task uses a site only after the captain's click on its own request (`TaskBrowsers.grantSavedSignIn`), or by the site's rule `Use it without asking`, and otherwise opens signed out, in an empty context of its own.
+- Signed-in sites:
+  the captain signs in on a crewmate's sign-in request,
+  which opens the computer's kept profile,
+  and picks the site's rule on Return control,
+  with a rule of its own for each account signed in through;
+  a task uses a site only after the captain's click on its own request (`TaskBrowsers.grantSavedSignIn`),
+  or by the site's rule `Use it without asking`,
+  and otherwise opens signed out,
+  in an empty context of its own.
 - Nothing copies a sign-in to a file, another browser or another computer; the list holds sites and rules alone.
 - The crewmate never learns which sites are listed; only the host adds `Use my <site> sign-in` to a request card (`offeredSignIn`).
 - The first mate never changes a site's rule or removes a signed-in site; those, and the view's control requests, are the captain's own, from any window that controls the first mate.

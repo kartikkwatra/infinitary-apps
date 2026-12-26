@@ -137,15 +137,20 @@ export class BrowserControl {
       }
       if (browser.control === "captain") return { ok: true };
       browser.control = "captain";
+      this.core.grants.holdEnded(browser);
       browser.told = undefined;
       browser.askedApp = undefined;
       // Until he returns it, a site his input reaches may write the clipboard (docs/task-browser.md, "Copy").
       for (const entry of browser.pages) entry.page.allowCopies();
       this.forget(browser);
-      // A sign-in the crewmate asked for happens in the kept profile, where it stays.
-      if (browser.request?.signIn && !browser.kept)
+      // A sign-in the crewmate asked for happens in the kept profile, where it
+      // stays, and so does one the captain makes unasked after a refused page.
+      if (!browser.kept && (browser.request ? browser.request.signIn : browser.blockedKept))
         await this.core.grants.openForSignIn(taskId, browser);
-      else if (browser.kept) await this.core.grants.readKeepAs(taskId, browser);
+      if (browser.kept) {
+        await this.core.grants.holdStarted(browser);
+        await this.core.grants.readSignIns(taskId, browser);
+      }
       if (this.core.browsers.get(taskId) !== browser) {
         return { ok: false, text: "This browser stopped before you had control." };
       }
@@ -198,8 +203,16 @@ export class BrowserControl {
       }
       // From the kept profile, the site signed in to stays, by the captain's rule.
       const warning = browser.kept
-        ? await this.core.grants.keep(browser, shownSite, options.automatic === true)
+        ? await this.core.grants.keep(
+            browser,
+            shownSite,
+            options.automatic === true,
+            options.accounts,
+          )
         : undefined;
+      this.core.grants.holdEnded(browser);
+      // A site opened before this hold may have a rule of its own now.
+      browser.automaticTried = undefined;
       // The one fact of the captain's time the crewmate hears: a site asked for another app.
       const askedApp = browser.askedApp;
       browser.askedApp = undefined;

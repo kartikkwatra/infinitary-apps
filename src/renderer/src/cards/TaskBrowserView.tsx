@@ -86,6 +86,7 @@ import { RecordPaneChrome } from "./RecordPaneChrome";
 import { recordPillToneOf } from "./recordFooter";
 import { returnWordsOf } from "./returnWords";
 import { useStageFocusable } from "./SurfaceReveal";
+import { pickedRule, type SignInPick, withPick } from "./signInPicks";
 import { type AddressRefusal, TaskBrowserAddress } from "./TaskBrowserAddress";
 import { TaskBrowserDialog } from "./TaskBrowserDialog";
 import { TaskBrowserHttpOffer } from "./TaskBrowserHttpOffer";
@@ -764,8 +765,8 @@ export function TaskBrowserView({
   const [refusal, setRefusal] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const [saveWarning, setSaveWarning] = useState<string | null>(null);
-  /** The rule the captain picked for the shown site, by the site it was picked for. */
-  const [ruleFor, setRuleFor] = useState<{ key: string; automatic: boolean } | null>(null);
+  /** The rules the captain picked on the Return control question. */
+  const [picks, setPicks] = useState<readonly SignInPick[]>([]);
   /** The captain's tick to hide the page from the crewmate at Return control. */
   const [hidePage, setHidePage] = useState(false);
   /** Why the address the captain typed did not open, for the line under the row. */
@@ -860,9 +861,7 @@ export function TaskBrowserView({
   useEffect(() => {
     if (!captain) setAddressRefusal(null);
   }, [captain]);
-  const currentSite = fact?.state === "open" ? fact.site : undefined;
   const kept = fact?.state === "open" && fact.kept === true;
-  const currentKey = `${fact?.session}:${fact?.generation}:${currentSite}`;
   // Another page unticks hiding it, and each hold starts unticked; a move
   // within the page, which only changes the address after its #, does not.
   const pageKey = `${fact?.session}:${fact?.generation}:${(fact?.state === "open" && fact.page) || 1}:${factUrl?.split("#")[0]}`;
@@ -870,11 +869,24 @@ export function TaskBrowserView({
   useEffect(() => {
     setHidePage(false);
   }, [pageKey, captain]);
-  // The site's rule on the computer the browser runs on, which its fact
-  // carries: a listed site keeps its rule, and a new one starts at Use it
-  // without asking, the captain's chosen default (docs/task-browser.md, "Signed-in sites").
-  const listed = fact?.state === "open" ? fact.rule : undefined;
-  const automatic = ruleFor?.key === currentKey ? ruleFor.automatic : listed !== "ask";
+  // What the question asks about: the page's site, then each account signed in
+  // through. A listed site keeps its rule on the computer the browser runs on,
+  // and a new one starts at Use it without asking, the captain's chosen default
+  // (docs/task-browser.md, "Signed-in sites").
+  const hold = `${fact?.session}:${fact?.generation}`;
+  const signInRows =
+    fact?.state === "open" && kept
+      ? [
+          // The page's own pick is made for the page's site, which a wider name covers.
+          { site: fact.keepAs ?? fact.site, picked: fact.site, rule: fact.rule },
+          ...(fact.accounts ?? []).map((account) => ({ ...account, picked: account.site })),
+        ].map(({ site, picked, rule }) => ({
+          site,
+          picked,
+          listed: rule !== undefined,
+          automatic: pickedRule(picks, hold, site) ?? rule !== "ask",
+        }))
+      : [];
   // The record keeps the card the view came from, so Hide on it returns there too.
   const openRecord = () =>
     useShellStore.getState().openRecord(taskId, from ? { cardId: from.cardId } : undefined);
@@ -1124,7 +1136,16 @@ export function TaskBrowserView({
       const result =
         which === "return"
           ? await window.infinitary.browser.return(taskId, handle, {
-              ...(kept ? { site: fact.keepAs ?? fact.site, automatic } : {}),
+              ...(signInRows[0]
+                ? { site: signInRows[0].site, automatic: signInRows[0].automatic }
+                : {}),
+              ...(signInRows.length > 1
+                ? {
+                    accounts: signInRows
+                      .slice(1)
+                      .map(({ site, automatic }) => ({ site, automatic })),
+                  }
+                : {}),
               ...(hidePage ? { hidePage: true as const } : {}),
               ...(words ? { words } : {}),
             })
@@ -1239,7 +1260,7 @@ export function TaskBrowserView({
   const question = captain && !fact.own;
   const sharingHeight = !question
     ? 0
-    : CHROME_HEIGHT + QUESTION_LINE_HEIGHT * ((kept ? 1 : 0) + (fact.canHide ? 1 : 0));
+    : CHROME_HEIGHT + QUESTION_LINE_HEIGHT * (signInRows.length + (fact.canHide ? 1 : 0));
   // What the page asks the captain now, and a passkey or another app it told no to while its site shows.
   const ask = captain ? fact.ask : undefined;
   // A dialog the page waits on the captain to answer (docs/task-browser.md, "A page's dialog").
@@ -1493,8 +1514,9 @@ export function TaskBrowserView({
               <p style={{ margin: 0, lineHeight: "var(--leading-normal)" }}>
                 {m.cardBrowserCrewmateCannotSee()} {RETURN_CONTROL_NOTICE}
               </p>
-              {kept && (
+              {signInRows.map((row) => (
                 <fieldset
+                  key={row.site}
                   data-browser-rule=""
                   style={{
                     display: "flex",
@@ -1510,7 +1532,7 @@ export function TaskBrowserView({
                   }}
                 >
                   <legend style={{ ...LINE, float: "inline-start", padding: 0, maxWidth: "100%" }}>
-                    {signInRuleLegend(fact.keepAs ?? fact.site, signInPlace(fact, place))}
+                    {signInRuleLegend(row.site, signInPlace(fact, place))}
                   </legend>
                   {(
                     [
@@ -1525,27 +1547,31 @@ export function TaskBrowserView({
                         display: "flex",
                         alignItems: "center",
                         gap: "var(--space-1)",
-                        color: automatic === value ? "var(--fg-1)" : "var(--fg-2)",
+                        color: row.automatic === value ? "var(--fg-1)" : "var(--fg-2)",
                         cursor: "pointer",
                       }}
                     >
                       <input
                         type="radio"
-                        name={`browser-rule-${taskId}`}
-                        checked={automatic === value}
-                        onChange={() => setRuleFor({ key: currentKey, automatic: value })}
+                        name={`browser-rule-${taskId}-${row.site}`}
+                        checked={row.automatic === value}
+                        onChange={() =>
+                          setPicks((all) =>
+                            withPick(all, row.site, { hold, site: row.picked, automatic: value }),
+                          )
+                        }
                         style={{ margin: 0, flex: "none", accentColor: "var(--accent)" }}
                       />
                       {label}
                     </label>
                   ))}
-                  {listed !== undefined && (
+                  {row.listed && (
                     <Button variant="ghost" size="sm" onClick={openSavedSignIns}>
                       {m.cardBrowserManage()}
                     </Button>
                   )}
                 </fieldset>
-              )}
+              ))}
               {fact.canHide && (
                 <label
                   data-browser-hide-page=""

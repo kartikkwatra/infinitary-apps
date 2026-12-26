@@ -6,7 +6,7 @@ import {
 } from "@shared/taskBrowser";
 import { getWorkDisplay } from "../helper/workDisplay";
 import { FORM_RESEND } from "../host";
-import { type Browser, type BrowsersCore, loadOwn } from "./browserRecord";
+import { addressOf, type Browser, type BrowsersCore, loadOwn } from "./browserRecord";
 import { captainAddress, captainHttp } from "./destinations";
 
 /**
@@ -51,6 +51,10 @@ export class CaptainInput {
       if (input.kind === "open") return await this.open(taskId, browser, input.url);
       if (input.kind === "http") return await this.openHttp(taskId, browser, input.url);
       const page = browser.current.page;
+      // Read before the press lands: a press that moves the page was made on this one.
+      if ((input.kind === "pointer" || input.kind === "key") && input.type === "down") {
+        this.core.grants.captainActed(browser, addressOf(browser, browser.current));
+      }
       if (input.kind === "go") {
         const outcome = await (input.go === "reload" ? page.reload() : page.history(input.go));
         if (!outcome.ok && outcome.code === FORM_RESEND) {

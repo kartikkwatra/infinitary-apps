@@ -1160,22 +1160,63 @@ Every browser opened in the kept profile shares it, and one kept connection guar
 **Signing in.**
 A crewmate that asks the captain to sign in, or to create an account, marks its request with `emit_card`'s top-level `browser_sign_in` true, beside `browser_handoff` ("Asking for help").
 The captain's click takes the browser and reopens its page at the same address in the kept profile (`BrowserControl.takeControl`, `SavedSignInGrants.openForSignIn`), so what the captain signs in to stays.
+Take control with no request opens there too after Infinitary itself refused one of that browser's pages in the kept profile (`blockedKept`,
+"What a task may open there"),
+since what the captain then signs in to is what the refused page needed.
 A request without it, such as a payment review, leaves the page where it is, and the captain's sign-in there goes with the browser.
 While the captain signs in, each site the page passes through, such as a separate sign-in service, is noted on the browser (`passed`).
 
 **The rule.**
 Returning control from the kept profile asks one question above the page, `Your <site> sign-in stays on <computer>. Later tasks:`, naming the site the entry will be kept under, with two choices: `Use it without asking`, which leads and is picked for a site not yet listed, as the captain chose, and `Ask me each time` (`signInRuleLegend`, `ASK_EACH_TIME_LABEL`, `USE_WITHOUT_ASKING_LABEL`).
 A site the computer the browser runs on already lists starts at its rule there, which the browser's fact carries (`rule`), with Manage beside it.
-While the captain holds the browser, each page the captain opens reads its cookies again, and when they cover a name above the page's, the fact carries that wider site (`keepAs`, `SavedSignInGrants.readKeepAs`) and the question names it.
-Return control sends the displayed site and the rule (`inf:browser:return` with `site` and `automatic`); the core checks the site again, and when the site's cookies and its own origins' page storage hold something, it lists the sign-in with that rule and the pages passed through, and the browser may use it from then on (`SavedSignInGrants.keep`).
+A name not yet listed whose keeping would fold in narrower entries starts at their rule, `Ask me each time` winning, for the page's site and for each account.
+A rule the captain picks stays when a later cookie read widens the name the question shows (`signInPicks.ts`).
+While the captain holds the browser,
+each page the captain opens reads its cookies again,
+and when they cover a name above the page's,
+the fact carries that wider site (`keepAs`,
+`SavedSignInGrants.readSignIns`) and the question names it.
+Return control sends the displayed site and the rule (`inf:browser:return` with `site` and `automatic`),
+and one `site` and `automatic` pair for each account asked about beside it (`accounts`,
+"Accounts signed in through");
+the core checks the site again,
+and when the site's cookies and its own origins' page storage hold something,
+it lists the sign-in with that rule and the pages passed through,
+and the browser may use it from then on (`SavedSignInGrants.keep`).
 The entry is the whole site the sign-in's cookies cover: the widest name among the cookies the page's parent shares with every name under it, such as `apple.com` for a sign-in made at `idmsa.apple.com`, otherwise the page's own host and port (`signedInSiteOf`).
 The engine never accepts a cookie on a public suffix, so this stops at the registrable domain, as a browser groups one site; the page signed in at stays among the pages passed through.
 The entry is never wider than the site the question named: a session cookie that arrived after the question last read the cookies, with no page opened since, keeps the page's own name, as the captain agreed to.
-Return control keeps nothing when the page no longer lies at or under the named site, and a named site other than the page's own covers it only when the page's host lies strictly under it and the name carries no port (`namesPage`), so another port of the same host is never kept under the rule chosen for the first.
+Return control keeps no entry for the page when it no longer lies at or under the named site,
+and a named site other than the page's own covers it only when the page's host lies strictly under it and the name carries no port (`namesPage`),
+so another port of the same host is never kept under the rule chosen for the first.
 An entry for a name under the new one, kept before by a page's exact name, folds into it with its id and pages, so a task allowed it keeps its allowance.
 A site that holds nothing is not listed, and the answer says so.
 A browser the captain held while Remove took a site off the list reopens out of the kept profile at Return control unless its remaining grants allow every open page (reopening in the kept profile if only another open page was disallowed), carrying any pending removal notice and the reopen's words into the crewmate's return notice; any other Return control leaves the page where it is.
 Every Return control from the kept profile then leaves the browser only the sign-in pages its entries name (`SavedSignInGrants.reconcileReturned`), so after one that kept nothing - an abandoned sign-in, a site that holds nothing, a page that changed sites or a failed read - none of the pages the captain passed through, a shared sign-in service included, opens in the kept profile again; outside that reopen the page it was left on stays, never reloaded, since it may be a sign-in's one-time return address.
+
+#### Accounts signed in through
+
+A sign-in made through another account, such as one company's account used to sign in to another site, stores that account's own cookies in the kept profile.
+The question asks about it too, on a line and a rule of its own under the page's site, and the fact carries it (`accounts`).
+A site is asked about when both are so (`accountsIn`):
+
+- the captain pressed or typed on one of its pages while holding the browser (`captainActed`), and
+- it stored an HttpOnly cookie, new or changed, since the captain took the page (`holdStarted`, which keeps digests and never a value).
+
+A page that only redirected through has neither a press nor, by that alone, a line, and a site the captain only read stores nothing new.
+It is named by the widest name its cookies cover (`signedInSiteOf`), one name under another folds into it, and the page's own site is not repeated.
+It misses a sign-in that needs no press,
+such as an account already signed in that forwards by itself,
+one typed into an installed browser's own window,
+which sends Infinitary no press,
+and one a page stores with no page load before Return control,
+since the cookies are read as pages open.
+
+Return control keeps each account the question showed as an entry of its own (`SavedSignInGrants.keep`),
+with its own rule and the names acted on or passed through under it as `via`,
+also when the page's own site keeps nothing.
+An account is not added to the browser's allowances at that return: that task, like any later one, uses it by its rule or from a request card.
+The entry then behaves as any other: Settings lists it, Remove signs it out, and a later task's own open of one of its pages reads this entry's rule, even where another entry passed through that page.
 
 **Where the list lives.**
 `WebSignIns` (`src/core/browser/webSignIns.ts`) is the one writer over `userData/web-sign-ins/`: a 0700 folder with one 0600 file per site, named by a digest of the site, holding the site, when the captain signed in there, which entry it is (`id`), its optional `automatic` rule, the sign-in pages passed through (`via`), the other names under its site that task browsers opened with it (`opened`) and its optional `failedAt`.
@@ -1188,7 +1229,24 @@ The offer, the grant, the Return control rule and a use by the rule all read it,
 **What a task may open there.**
 A browser in the kept profile may open only the sites it was allowed and the sign-in pages their entries passed through on the way to them (`SavedSignInGrants.allows`); a site is one with a name under it or above it, whatever the port.
 While the captain holds it, every page the captain passes through joins them until Return control.
-The crewmate's own open of any other site, a link, a redirect or a second page that leaves for one, reopens in an empty context of its own, signed out, and the crewmate's next answer says so (`keptMayOpen`, `openIn`).
+The crewmate's own open of a passed-through page that has an entry of its own goes by that entry instead:
+the browser stays for one it was allowed,
+takes one whose rule is `Use it without asking`,
+and otherwise leaves (`openIn`).
+A link or a redirect still follows the pages the allowed entries passed through.
+The crewmate's own open of any other site,
+a link,
+a redirect or a second page that leaves for one,
+reopens in an empty context of its own,
+signed out,
+and the crewmate's next answer says so (`keptMayOpen`,
+`openIn`);
+a kept browser's own open of a site with a `Use it without asking` rule stays in the kept profile instead.
+Where Infinitary refuses a page this way,
+the answer says that the site did not refuse it,
+so the crewmate marks no sign-in failed,
+and `saved_failed` marks nothing while the browser is out of the kept profile (`blockedKept`).
+Where the browser cannot leave the kept profile, nothing is loaded and the crewmate's open answers that the load failed.
 A browser that was allowed nothing never opens the kept profile.
 
 **What a task keeps.**
@@ -1229,7 +1287,11 @@ A grant whose browser is gone tells its crewmate as the open-browser action's cl
 A browser using a signed-in site keeps what "A signed-in page" keeps: a picture needs the crewmate's reason.
 
 **Use it without asking.**
-A site whose rule is `Use it without asking` needs no card: the crewmate's own open of that site reopens its browser in the kept profile, signed in, its next answer says the captain's rule allowed it, and the task's timeline gets `used your sign-in at <site>, as your rule for it allows`.
+A site whose rule is `Use it without asking` needs no card:
+the crewmate's own open of that site reopens its browser in the kept profile,
+signed in (a browser already there stays),
+its next answer says the captain's rule allowed it,
+and the task's timeline gets `used your sign-in at <site>, as your rule for it allows`.
 It never stands in for a help or payment review card.
 The rule lasts across restarts and applies to tasks across every project on that computer.
 Changing it to `Ask me each time` stops later uses and leaves a browser already using the site signed in; Remove signs it out.
@@ -1241,7 +1303,18 @@ General never lists them.
 In Secrets, each row shows the site’s current rule and opens to the rule control and Remove.
 The list is per computer: this computer's first, under its name once other computers are listed, then each computer that runs work, with its own sites, or a line saying it could not be asked (`WebsiteSignInsSection`, `src/renderer/src/settings/`, read with `inf:browser:sign-ins`, which answers `available: false` where this build keeps no task browsers).
 Each row shows the site with when the captain signed in there, its rule as a `Later tasks` choice and Remove.
-Remove (`inf:browser:sign-ins:remove`, `SavedSignInGrants.remove`) takes the site off that computer's list, drops its grant and recomputes the sign-in pages passed through from the entries left on every affected running browser (including one whose passed-through pages named it), reopens each kept browser's open page out of the kept profile unless its remaining grants allow every open page (reopening in the kept profile if only another open page was disallowed, and leaving a browser the captain holds until Return control), and clears the site in that computer's kept profile - its cookies, its own origins' page storage, and those of the sign-in pages it passed through and the other names under its site task browsers opened with it, where no other entry names them - so every browser using it is signed out at once, a line goes on each such task's timeline, and each crewmate is told on its next command.
+Remove (`inf:browser:sign-ins:remove`,
+`SavedSignInGrants.remove`) takes the site off that computer's list,
+drops its grant and recomputes the sign-in pages passed through from the entries left on every affected running browser (including one whose passed-through pages named it),
+reopens each kept browser's open page out of the kept profile unless its remaining grants allow every open page (reopening in the kept profile if only another open page was disallowed,
+and leaving a browser the captain holds until Return control),
+and clears the site in that computer's kept profile - its cookies,
+its own origins' page storage,
+and those of the sign-in pages it passed through and the other names under its site task browsers opened with it,
+where no other entry names them and none of them lies under a site still listed,
+never taking a cookie of a site still listed for such a page - so every browser using it is signed out at once,
+a line goes on each such task's timeline,
+and each crewmate is told on its next command.
 Under each computer's list, Remove all (`inf:browser:sign-ins:remove-all`, `SavedSignInGrants.removeAll`) signs that computer out of every site, including sign-ins in the kept profile that never reached the list, such as a site whose sign-in the captain abandoned or one passed through on the way: it empties the list and takes every browser's allowances at once, before anything waits, so no open finds its way back in, reopens every browser in the kept profile in an empty context of its own, signed out, then empties the kept profile - the built-in engine's partition of every cookie and every origin's site data, and Chrome's by stopping its kept Chrome and deleting its profile folder, by its path when Chrome is not switched on - and each crewmate whose browser could use a sign-in is told on its next command.
 The list, the rule (`inf:browser:sign-ins:automatic`), Remove and Remove all are core requests the captain asks from any window that controls the first mate; the first mate never changes a rule or removes a site.
 
@@ -1254,7 +1327,7 @@ A use by the rule tells it the same.
 Only the crewmate decides that a signed-in site failed: a second request card on the same site may be a payment review, so the host never infers it.
 Its `saved_failed` marks the exact entry its browser was given, by its `id`, with when (`WebSignIns.markFailed`, `SavedSignInGrants.markFailed`), and writes one line on the task's timeline, `said your sign-in at <site> did not sign its page in`, or `... did not sign its page at <page> in` when the page is under another name.
 The entry is found as the offer finds it: among the entries the browser was given, one whose site covers the card's site or whose sign-in pages passed through name it; only one is marked, its own site first, then one covering the browser's first address, then the one given last.
-A browser that uses no entry for the site marks nothing, and its crewmate's tool answer says so; a removed or replaced entry is never marked.
+A browser that uses no entry for the site marks nothing, and its crewmate's tool answer says so, as does one whose page Infinitary itself refused; a removed or replaced entry is never marked.
 For a browser on a computer that runs work, the home knows only the kept sites it was given, so it sends the mark there whenever the browser was given one, and that computer finds the entry and writes the line.
 The rule rides the grant's notice, not the card tool's own words, so it costs the fixed context nothing.
 The next request card on that site that offers it leads with `Sign in myself` as its default and keeps `Use my sign-in (did not work last time)` as a second choice, without the site, which the card names.

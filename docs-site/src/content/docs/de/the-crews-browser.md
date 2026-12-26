@@ -145,6 +145,10 @@ Wenn du **Steuerung zurückgeben** drückst, fragt dich eine Zeile über der Sei
 - Bei **Jedes Mal fragen** fragt eine spätere Aufgabe, die die Website braucht, auf ihrer Karte, die neben **Selbst anmelden** zusätzlich **Meine Anmeldung bei example.com nutzen** zeigt.
   Ein Klick lässt den Browser dieser Aufgabe die Website angemeldet nutzen, und du tippst nichts.
 
+Wenn du dich über ein anderes Konto anmeldest, etwa ein Firmenkonto, an das dich eine Website weiterleitet, fragt die Frage auch nach diesem Konto, mit einer eigenen Auswahl.
+Die Einstellungen führen es dann in einer eigenen Zeile, und spätere Aufgaben können es auf den Seiten dieses Kontos nutzen.
+Ein Konto, das dich ohne einen Klick oder Tastendruck von dir anmeldet, bekommt keine Zeile.
+
 Eine Regel gilt für Aufgaben aus allen Projekten auf diesem Computer.
 Ein Browser, der eine angemeldete Website nutzt, öffnet nur diese Website und die Anmeldeseiten, über die er gekommen ist; jede andere Website öffnet sich abgemeldet.
 Eine Aufgabe behält die angemeldeten Websites, die sie nutzen darf, wenn ihr Browser von selbst stoppt oder die App neu startet, bis du **Browser stoppen** drückst oder die Aufgabe geschlossen wird.

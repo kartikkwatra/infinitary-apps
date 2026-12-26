@@ -145,6 +145,10 @@ Khi bạn nhấn **Trả lại quyền điều khiển**, một câu hỏi phía
 - **Hỏi tôi mỗi lần** khiến một tác vụ sau cần trang đó phải hỏi trên thẻ của nó, thẻ này thêm **Dùng đăng nhập example.com của tôi** bên cạnh **Tôi tự đăng nhập**.
   Một cú nhấp cho phép trình duyệt của tác vụ đó dùng trang, ở trạng thái đã đăng nhập, và bạn không phải gõ gì.
 
+Nếu bạn đăng nhập qua một tài khoản khác, chẳng hạn một tài khoản công ty mà trang web chuyển bạn đến, câu hỏi cũng hỏi về tài khoản đó, với lựa chọn riêng.
+Sau đó Cài đặt liệt kê nó trên một dòng riêng, và các tác vụ sau có thể dùng nó trên các trang của chính tài khoản đó.
+Một tài khoản đăng nhập cho bạn mà bạn không nhấp hay nhấn phím nào thì không có dòng.
+
 Một quy tắc áp dụng cho các tác vụ thuộc mọi dự án trên máy tính đó.
 Một trình duyệt dùng một trang đã đăng nhập chỉ mở trang đó và các trang đăng nhập mà nó đã đi qua; mọi trang khác mở ở trạng thái chưa đăng nhập.
 Một tác vụ giữ các trang đã đăng nhập mà nó được dùng khi trình duyệt của nó tự dừng hoặc ứng dụng khởi động lại, cho đến khi bạn nhấn **Dừng trình duyệt** hoặc tác vụ đóng.

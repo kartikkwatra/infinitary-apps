@@ -9,9 +9,12 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { bareSiteName, namesPage, signInSite, siteHostname } from "@shared/signInSite";
 import type { SavedSignIn } from "@shared/taskBrowser";
 import { z } from "zod";
 import type { HostCookie } from "../host";
+
+export { namesPage, signInSite, siteHostname };
 
 /**
  * The signed-in sites a computer keeps (docs/task-browser.md, "Signed-in
@@ -60,26 +63,6 @@ const recordSchema = z.object({
   failedAt: z.number().optional(),
 });
 
-/** A site as the store keys it: the page's host and port, lower case. */
-export function signInSite(site: string): string {
-  return site.trim().toLowerCase();
-}
-
-/** A name without the brackets an IPv6 address carries in a URL. */
-function bare(name: string): string {
-  const lower = name.toLowerCase().replace(/^\./, "");
-  return lower.startsWith("[") && lower.endsWith("]") ? lower.slice(1, -1) : lower;
-}
-
-/** The name a site is served under (`aurora.example` for `aurora.example:8443`). */
-export function siteHostname(site: string): string {
-  try {
-    return bare(new URL(`http://${site}`).hostname);
-  } catch {
-    return bare(site.replace(/:\d+$/, ""));
-  }
-}
-
 /**
  * The cookies that make up one site's signed-in state: those the browser
  * sends to the site's own name - its own, and those its parent shares with
@@ -89,7 +72,7 @@ export function siteHostname(site: string): string {
 export function cookiesOfSite(cookies: readonly HostCookie[], site: string): HostCookie[] {
   const name = siteHostname(site);
   return cookies.filter((cookie) => {
-    const domain = bare(cookie.domain);
+    const domain = bareSiteName(cookie.domain);
     if (!domain) return false;
     if (domain === name) return true;
     // A cookie under the site's own name.
@@ -128,7 +111,7 @@ export function signedInSiteOf(site: string, cookies: readonly HostCookie[]): st
   const name = siteHostname(site);
   let widest: string | undefined;
   for (const cookie of cookies) {
-    const domain = bare(cookie.domain);
+    const domain = bareSiteName(cookie.domain);
     if (cookie.hostOnly || !domain.includes(".")) continue;
     if (domain !== name && !name.endsWith(`.${domain}`)) continue;
     if (!widest || domain.length < widest.length) widest = domain;
@@ -136,22 +119,8 @@ export function signedInSiteOf(site: string, cookies: readonly HostCookie[]): st
   return widest && widest !== name ? widest : signInSite(site);
 }
 
-/**
- * Whether a name Return control's question showed covers the page at
- * `page`: the page's own site, or a name strictly above its host that
- * carries no port, as a cookie's domain never does, so another port of the
- * same host is never covered by the site the question named.
- */
-export function namesPage(shown: string, page: string): boolean {
-  const name = signInSite(shown);
-  const site = signInSite(page);
-  return (
-    name === site || (!/:\d+$/.test(name) && siteHostname(site).endsWith(`.${siteHostname(name)}`))
-  );
-}
-
 /** Whether a page at `site` lies at an entry's site or under it (`idmsa.apple.com` under `apple.com`). */
-function atOrUnder(site: string, entry: string): boolean {
+export function atOrUnder(site: string, entry: string): boolean {
   const name = siteHostname(site);
   const above = siteHostname(entry);
   return name === above || name.endsWith(`.${above}`);
@@ -208,6 +177,17 @@ export class WebSignIns {
     return this.records()
       .filter((record) => coversSite(record, site))
       .sort((a, b) => rank(b) - rank(a) || b.savedAt - a.savedAt)[0];
+  }
+
+  /**
+   * The entry that is the page's own: one whose site is the page's or a name
+   * above it, the narrowest first. A sign-in page another entry merely passed
+   * through (`via`) is not its own.
+   */
+  own(site: string): SignedInSite | undefined {
+    return this.records()
+      .filter((record) => atOrUnder(site, record.site))
+      .sort((a, b) => b.site.length - a.site.length)[0];
   }
 
   /**

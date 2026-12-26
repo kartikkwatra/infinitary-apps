@@ -1061,6 +1061,66 @@ function taskBrowserFenceStep(body: string): ScriptedCall[] | undefined {
   }
 }
 
+/**
+ * A later task opens two sites in turn, a club and the account it signs in
+ * through (docs/task-browser.md, "Signed-in sites"): "visit the club at A then
+ * B" opens each and reports what each page said, read off the tool results.
+ */
+export const TASK_BROWSER_VISIT_MARKER = "visit the club at ";
+/** A visit brief's ending that has the crewmate ask again, saying the saved sign-in failed. */
+export const MOCK_VISIT_SAY_FAILED = " and say it failed";
+export const MOCK_VISIT_REPORT_PREFIX = "The visit said";
+
+function taskBrowserVisitStep(body: string): ScriptedCall[] | undefined {
+  const ask = body.match(
+    /visit the club at (http:\/\/(?:[\w.]+|\[::1\]):\d+\/) then (http:\/\/(?:[\w.]+|\[::1\]):\d+\/)/,
+  );
+  if (!ask) return undefined;
+  const [, first, second] = ask as unknown as [string, string, string];
+  const answers = toolAnswers(providerMessages(body));
+  if (answers.length === 0) return [browser("open", first)];
+  if (answers.length === 1) return [browser("open", second)];
+  const sayFailed = body.includes(MOCK_VISIT_SAY_FAILED);
+  if (sayFailed && answers.length === 2) {
+    return [
+      {
+        name: "emit_card",
+        args: {
+          id: "visit-sign-in-again",
+          title: MOCK_SAVED_FAILED_CARD_TITLE,
+          body: "<p>The page still asks for a sign-in, so I paused the browser on it.</p>",
+          browser_handoff: {
+            site: new URL(second).host,
+            reason: "The page asks for a sign-in",
+            after: "read the page and report what it says",
+            saved_failed: true,
+          },
+          actions: [
+            { id: "leave", label: MOCK_LEAVE_WAITING },
+            {
+              id: "sign-in",
+              label: MOCK_SAVED_ACTION,
+              default: true,
+              effect: { kind: "open", target: "browser" },
+            },
+          ],
+        },
+      },
+    ];
+  }
+  const said = answers
+    .slice(0, 2)
+    .map((answer) => answer.match(/text "((?:Not signed in|Signed in as [^"]+))"/)?.[1]);
+  // The card tool's answer, as the crewmate read it, from the words about the mark.
+  const mark = sayFailed ? ` ${answers[2]?.match(/saved_failed marked.*/)?.[0]}` : "";
+  return [
+    {
+      name: "report",
+      args: { text: `${MOCK_VISIT_REPORT_PREFIX} "${said[0]}" then "${said[1]}".${mark}` },
+    },
+  ];
+}
+
 const JOURNEYS: ReadonlyArray<
   [marker: string, step: (body: string) => ScriptedCall[] | undefined, endsAtReport: boolean]
 > = [
@@ -1069,6 +1129,7 @@ const JOURNEYS: ReadonlyArray<
   [TASK_BROWSER_PAGES_MARKER, taskBrowserPagesStep, true],
   [TASK_BROWSER_WATCH_MARKER, taskBrowserWatchStep, true],
   [TASK_BROWSER_SAVED_MARKER, taskBrowserSavedStep, false],
+  [TASK_BROWSER_VISIT_MARKER, taskBrowserVisitStep, true],
   [TASK_BROWSER_HANDOFF_MARKER, taskBrowserHandoffStep, false],
   [TASK_BROWSER_LOCAL_RETURN_MARKER, taskBrowserLocalReturnStep, false],
   [TASK_BROWSER_TAKE_MARKER, taskBrowserTakeStep, false],

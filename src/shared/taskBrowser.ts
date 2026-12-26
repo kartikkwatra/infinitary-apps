@@ -337,6 +337,15 @@ export const taskBrowserFactSchema = z.discriminatedUnion("state", [
      */
     keepAs: z.string().min(1).optional(),
     /**
+     * While the captain holds it in the kept profile, the accounts signed in
+     * through since the captain took it, each with the rule this computer
+     * lists for it (docs/task-browser.md, "Accounts signed in through"): the
+     * Return control question asks about each.
+     */
+    accounts: z
+      .array(z.object({ site: z.string().min(1), rule: z.enum(["ask", "automatic"]).optional() }))
+      .optional(),
+    /**
      * While the captain does not hold it, the signed-in site the computer it
      * runs on keeps for the page's site, which a request card offers;
      * absent when it keeps none the browser does not already use.
@@ -593,6 +602,8 @@ export const taskBrowserReturnSchema = z.object({
   savedId: z.string().optional(),
   words: z.string().max(CARD_REPLY_MAX_CHARS).optional(),
   automatic: z.boolean().optional(),
+  /** The rule picked for each account the question showed beside the site. */
+  accounts: z.array(z.object({ site: z.string(), automatic: z.boolean() })).optional(),
   hidePage: z.literal(true).optional(),
 });
 export type TaskBrowserReturn = z.infer<typeof taskBrowserReturnSchema>;

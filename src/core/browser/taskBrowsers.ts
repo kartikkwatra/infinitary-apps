@@ -923,7 +923,7 @@ export class TaskBrowsers {
   }
 
   /** The crewmate said the signed-in site its browser was given did not sign the page in. */
-  markSavedSignInFailed(taskId: string, site: string): boolean {
+  markSavedSignInFailed(taskId: string, site: string): boolean | "blocked" {
     return this.grants.markFailed(taskId, site);
   }
 
@@ -1379,8 +1379,10 @@ export class TaskBrowsers {
     browser.pages = [entry];
     browser.current = entry;
     browser.firstUrl = url;
-    if (kept) browser.kept = true;
-    else {
+    if (kept) {
+      browser.kept = true;
+      browser.blockedKept = undefined;
+    } else {
       browser.kept = undefined;
       browser.passed = undefined;
     }

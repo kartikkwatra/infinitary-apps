@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { HERE } from "@shared/deviceNames";
 import * as m from "@shared/i18n/messages.generated";
 import { englishOf, type Said, said } from "@shared/i18n/said";
@@ -9,8 +10,9 @@ import {
   type TaskBrowserCommandResult,
   type TaskBrowserFact,
   type TaskBrowserHandle,
+  type TaskBrowserReturn,
 } from "@shared/taskBrowser";
-import { FORM_RESEND, type HostLoadOutcome } from "../host";
+import { FORM_RESEND, type HostCookie, type HostLoadOutcome } from "../host";
 import {
   addressOf,
   type Browser,
@@ -21,6 +23,7 @@ import {
 } from "./browserRecord";
 import { browserCommand } from "./commandWords";
 import {
+  atOrUnder,
   cookiesOfSite,
   coversSite,
   namesPage,
@@ -31,6 +34,8 @@ import {
   siteOrigins,
   type WebSignIns,
 } from "./webSignIns";
+
+type SignInRule = "ask" | "automatic";
 
 /**
  * Where a computer's task browsers keep the list of signed-in sites
@@ -43,6 +48,7 @@ export type SignInStore = Pick<
   | "records"
   | "get"
   | "find"
+  | "own"
   | "record"
   | "opened"
   | "remove"
@@ -67,6 +73,13 @@ export function offeredSignIn(
 ): OfferedSignIn | undefined {
   if (fact?.state !== "open" || !fact.offer) return undefined;
   return siteNamed(site) === fact.site.toLowerCase() ? fact.offer : undefined;
+}
+
+/** A cookie as a digest, so what a browser holds in memory to compare is never its value. */
+function digest({ domain, path, name, value }: HostCookie): string {
+  return createHash("sha256")
+    .update(JSON.stringify([domain, path, name, value]))
+    .digest("base64");
 }
 
 /** Whether the page a kept sign-in opened on goes by the sign-in's own name. */
@@ -129,8 +142,13 @@ export class SavedSignInGrants {
     if (browser.captains) return {};
     const address = addressOf(browser, browser.current);
     if (!isWebAddress(address)) return {};
-    const record = this.find(browser, siteOf(address));
-    if (!record || [...browser.saved.values()].includes(record.id)) return {};
+    const site = siteOf(address);
+    const given = (id: string): boolean => [...browser.saved.values()].includes(id);
+    let record = this.find(browser, site);
+    // The page of an account another given entry passed through still has a
+    // sign-in of its own to offer.
+    if (record && given(record.id)) record = this.own(site);
+    if (!record || given(record.id)) return {};
     return {
       offer: {
         site: record.site,
@@ -146,9 +164,14 @@ export class SavedSignInGrants {
    * keeps, so the Return control question starts from the rule chosen on the
    * computer the browser runs on. Absent while this computer lists none.
    * With it, the wider site the question names when the page's cookies
-   * cover a name above the page's (`keepAs`, read by `readKeepAs`).
+   * cover a name above the page's (`keepAs`, read by `readSignIns`), and the
+   * accounts signed in through beside it, each with its own rule.
    */
-  ruleOf(browser: Browser): { rule?: "ask" | "automatic"; keepAs?: string } {
+  ruleOf(browser: Browser): {
+    rule?: SignInRule;
+    keepAs?: string;
+    accounts?: { site: string; rule?: SignInRule }[];
+  } {
     if (!browser.kept || browser.control !== "captain") return {};
     const address = addressOf(browser, browser.current);
     if (!isWebAddress(address)) return {};
@@ -157,19 +180,72 @@ export class SavedSignInGrants {
       browser.keepAs && browser.keepAs !== site && namesPage(browser.keepAs, site)
         ? browser.keepAs
         : undefined;
-    const record = this.find(browser, site);
+    // A name not yet listed starts at the rule of the entries keeping it would fold in, Ask winning.
+    const ruled = (one: string): { rule?: SignInRule } => {
+      const own = this.own(one);
+      const records = own ? [own] : this.foldedInto(one);
+      if (records.length === 0) return {};
+      return { rule: records.every((record) => record.automatic) ? "automatic" : "ask" };
+    };
+    const accounts = (browser.accounts ?? [])
+      .filter((account) => !sameSignInSite(account, keepAs ?? site))
+      .map((account) => ({ site: account, ...ruled(account) }));
     return {
-      ...(record ? { rule: record.automatic ? ("automatic" as const) : ("ask" as const) } : {}),
+      ...ruled(keepAs ?? site),
       ...(keepAs ? { keepAs } : {}),
+      ...(accounts.length > 0 ? { accounts } : {}),
     };
   }
 
+  /** The captain pressed or typed on a page at `url` while holding the kept profile. */
+  captainActed(browser: Browser, url: string): void {
+    if (!browser.kept || !isWebAddress(url)) return;
+    browser.acted ??= new Set();
+    browser.acted.add(signInSite(siteOf(url)));
+  }
+
+  /** The captain took the kept profile's page: what it holds now is not a sign-in made since. */
+  async holdStarted(browser: Browser): Promise<void> {
+    const cookies = await browser.current.page.cookies.all().catch(() => undefined);
+    // Unread, nothing would tell a new sign-in from an old one: no account is offered.
+    browser.heldCookies =
+      cookies && new Set(cookies.filter((cookie) => cookie.httpOnly).map(digest));
+  }
+
+  /** The hold is over: what it noted goes with it. */
+  holdEnded(browser: Browser): void {
+    browser.acted = undefined;
+    browser.heldCookies = undefined;
+    browser.accounts = undefined;
+  }
+
   /**
-   * The site the captain's page would keep its sign-in under, read from the
-   * cookies it sends now, for the Return control question to name; the
-   * browser's fact moves when it changes.
+   * The accounts signed in through while the captain held the browser: each
+   * site the captain acted on that stored an HttpOnly cookie since, by the
+   * widest name its cookies cover, none under another.
    */
-  async readKeepAs(taskId: string, browser: Browser): Promise<void> {
+  private accountsIn(browser: Browser, cookies: readonly HostCookie[]): string[] {
+    const held = browser.heldCookies;
+    if (!held) return [];
+    const names = [...(browser.acted ?? [])].flatMap((acted) => {
+      const name = signedInSiteOf(acted, cookiesOfSite(cookies, acted));
+      const stored = cookiesOfSite(cookies, name).some(
+        (cookie) => cookie.httpOnly && !held.has(digest(cookie)),
+      );
+      return stored ? [name] : [];
+    });
+    return [...new Set(names)].filter(
+      (name) => !names.some((other) => other !== name && atOrUnder(name, other)),
+    );
+  }
+
+  /**
+   * What the Return control question names, read from the kept profile's
+   * cookies as the captain goes: the site the page's sign-in would be kept
+   * under, and the accounts signed in through. The browser's fact moves when
+   * either changes.
+   */
+  async readSignIns(taskId: string, browser: Browser): Promise<void> {
     if (!browser.kept || browser.control !== "captain") return;
     const address = addressOf(browser, browser.current);
     if (!isWebAddress(address)) return;
@@ -177,8 +253,10 @@ export class SavedSignInGrants {
     const cookies = await browser.current.page.cookies.all().catch(() => undefined);
     if (!cookies || this.core.browsers.get(taskId) !== browser) return;
     const keepAs = signedInSiteOf(pageSite, cookiesOfSite(cookies, pageSite));
-    if (keepAs === browser.keepAs) return;
+    const accounts = this.accountsIn(browser, cookies);
+    if (keepAs === browser.keepAs && accounts.join() === (browser.accounts ?? []).join()) return;
     browser.keepAs = keepAs;
+    browser.accounts = accounts;
     this.core.options.onChange?.(taskId);
   }
 
@@ -192,6 +270,23 @@ export class SavedSignInGrants {
       return this.core.options.signIns?.find(site, siteOf(browser.firstUrl));
     } catch {
       return undefined;
+    }
+  }
+
+  private own(site: string): SignedInSite | undefined {
+    try {
+      return this.core.options.signIns?.own(site);
+    } catch {
+      return undefined;
+    }
+  }
+
+  private foldedInto(site: string): SignedInSite[] {
+    try {
+      const records = this.core.options.signIns?.records() ?? [];
+      return records.filter((record) => atOrUnder(record.site, site));
+    } catch {
+      return [];
     }
   }
 
@@ -222,13 +317,15 @@ export class SavedSignInGrants {
    * the entries this browser was given, and only one is marked: its own
    * site first, then one covering the browser's first address, then the one
    * given last. False when the browser uses none for the site, or that
-   * entry was removed or replaced since.
+   * entry was removed or replaced since. "blocked" marks nothing: Infinitary
+   * itself refused a page, so a signed-out page says nothing of the sign-in.
    */
-  markFailed(taskId: string, site: string): boolean {
+  markFailed(taskId: string, site: string): boolean | "blocked" {
     const key = siteNamed(site);
     const browser = this.core.browsers.get(taskId);
     const store = this.core.options.signIns;
     if (!browser || !store || browser.saved.size === 0) return false;
+    if (browser.blockedKept && !browser.kept) return "blocked";
     let records: SignedInSite[];
     try {
       records = store.records();
@@ -312,23 +409,34 @@ export class SavedSignInGrants {
     url: string,
   ): Promise<HostLoadOutcome | undefined> {
     if (browser.control !== "crewmate") return undefined;
+    const site = isWebAddress(url) ? signInSite(siteOf(url)) : undefined;
+    const given =
+      site !== undefined &&
+      [...browser.saved.keys()].some((allowed) => sameSignInSite(allowed, site));
     if (browser.kept) {
-      if (this.allows(browser, url)) return undefined;
-      return this.move(taskId, browser, false, url);
+      // An account with an entry of its own opens by that entry's rule, never
+      // only because another entry passed through it.
+      if (given || (this.allows(browser, url) && (!site || !this.own(site)))) return undefined;
+      const record = site && !browser.captains ? this.automaticFor(browser, site) : undefined;
+      if (record) {
+        browser.saved.set(record.site, record.id);
+        this.recomputePassed(browser);
+        this.usedByRule(taskId, browser, record.site);
+        return undefined;
+      }
+      const left = await this.move(taskId, browser, false, url);
+      // Still in the kept profile: a load there would sign the page in against its rule.
+      if (!left) return { ok: false, code: "ERR_FAILED" };
+      browser.blockedKept = true;
+      return left;
     }
-    if (!isWebAddress(url) || browser.captains) return undefined;
-    const site = signInSite(siteOf(url));
-    if ([...browser.saved.keys()].some((allowed) => sameSignInSite(allowed, site))) {
+    if (!site || browser.captains) return undefined;
+    if (given) {
       browser.passed = new Set([...(browser.passed ?? []), ...this.viaOf(browser)]);
       return this.move(taskId, browser, true, url);
     }
-    if (browser.saved.size >= SAVED_SIGN_INS_PER_TASK || browser.automaticTried?.has(site)) {
-      return undefined;
-    }
-    browser.automaticTried ??= new Set();
-    browser.automaticTried.add(site);
-    const record = this.find(browser, site);
-    if (!record?.automatic) return undefined;
+    const record = this.automaticFor(browser, site);
+    if (!record) return undefined;
     browser.saved.set(record.site, record.id);
     this.recomputePassed(browser);
     const outcome = await this.move(taskId, browser, true, url);
@@ -337,13 +445,29 @@ export class SavedSignInGrants {
       browser.passed = undefined;
       return undefined;
     }
-    browser.notices.notice = `The captain lets tasks use the sign-in kept for ${record.site} on ${HERE.this} without asking, so this browser opened it in the kept profile. Take a fresh look; this never authorizes a payment or final submission. ${SAVED_SIGN_IN_FAILED_WORDS}`;
-    this.core.options.note?.(
-      taskId,
-      said("recordNoteHostBrowserSignInUsedByRule", { site: record.site }),
-    );
-    this.core.options.onChange?.(taskId);
+    this.usedByRule(taskId, browser, record.site);
     return outcome;
+  }
+
+  /**
+   * The entry the captain's rule lets the browser use for `site` without
+   * asking, looked for once per site; the page's own entry decides before
+   * one that only passed through it.
+   */
+  private automaticFor(browser: Browser, site: string): SignedInSite | undefined {
+    if (browser.saved.size >= SAVED_SIGN_INS_PER_TASK || browser.automaticTried?.has(site)) {
+      return undefined;
+    }
+    browser.automaticTried ??= new Set();
+    browser.automaticTried.add(site);
+    const record = this.own(site) ?? this.find(browser, site);
+    return record?.automatic ? record : undefined;
+  }
+
+  private usedByRule(taskId: string, browser: Browser, site: string): void {
+    browser.notices.notice = `The captain lets tasks use the sign-in kept for ${site} on ${HERE.this} without asking, so this browser opened it in the kept profile. Take a fresh look; this never authorizes a payment or final submission. ${SAVED_SIGN_IN_FAILED_WORDS}`;
+    this.core.options.note?.(taskId, said("recordNoteHostBrowserSignInUsedByRule", { site }));
+    this.core.options.onChange?.(taskId);
   }
 
   /** The sign-in pages the entries a browser was given passed through, which its pages may open beside them. */
@@ -383,33 +507,60 @@ export class SavedSignInGrants {
   /**
    * The captain's Return control from the kept profile: the site signed in
    * to stays on the list, with the captain's rule, and this browser may use it.
-   * A site whose cookies and page storage hold nothing keeps no entry.
+   * A site whose cookies and page storage hold nothing keeps no entry. Each
+   * account signed in through that the question showed stays too, as an entry
+   * of its own with its own rule; this browser uses it only as that rule lets
+   * a later one.
    */
-  async keep(browser: Browser, shownSite: string, automatic: boolean): Promise<string | undefined> {
+  async keep(
+    browser: Browser,
+    shownSite: string,
+    automatic: boolean,
+    accounts: NonNullable<TaskBrowserReturn["accounts"]> = [],
+  ): Promise<string | undefined> {
     const store = this.core.options.signIns;
     if (!store) return "Control returned, but this computer keeps no sign-ins.";
     const pageSite = signInSite(siteOf(addressOf(browser, browser.current)));
     const shown = signInSite(shownSite);
-    if (!namesPage(shown, pageSite))
-      return "Control returned, but the page changed sites. Its sign-in was not added to the list.";
+    const moved = !namesPage(shown, pageSite);
+    let warning: string | undefined = moved
+      ? "Control returned, but the page changed sites. Its sign-in was not added to the list."
+      : undefined;
     try {
       const page = browser.current.page;
-      const cookies = cookiesOfSite(await page.cookies.all(), pageSite);
-      const storage = await page.storage.read().catch(() => undefined);
-      if (cookies.length === 0 && (storage?.items.length ?? 0) === 0) {
-        return "Control returned. This site holds no sign-in, so nothing was added for later tasks.";
+      const all = await page.cookies.all();
+      let kept: string | undefined;
+      if (!moved) {
+        const cookies = cookiesOfSite(all, pageSite);
+        const storage = await page.storage.read().catch(() => undefined);
+        if (cookies.length === 0 && (storage?.items.length ?? 0) === 0) {
+          warning =
+            "Control returned. This site holds no sign-in, so nothing was added for later tasks.";
+        } else {
+          // Kept for the whole site its cookies cover, but never wider than the
+          // name the captain's question showed: a session cookie set after the
+          // question last read them keeps the page's own name, as he agreed to.
+          // The page's own name stays among the pages passed through, so Remove
+          // clears its page storage too.
+          const wide = signedInSiteOf(pageSite, cookies);
+          kept = wide === shown ? wide : pageSite;
+          const via = [...(browser.passed ?? []), pageSite].filter(
+            (one) => signInSite(one) !== kept,
+          );
+          const record = store.record(kept, { automatic, via });
+          browser.saved.set(record.site, record.id);
+        }
       }
-      // Kept for the whole site its cookies cover, but never wider than the
-      // name the captain's question showed: a session cookie set after the
-      // question last read them keeps the page's own name, as he agreed to.
-      // The page's own name stays among the pages passed through, so Remove
-      // clears its page storage too.
-      const wide = signedInSiteOf(pageSite, cookies);
-      const site = wide === shown ? wide : pageSite;
-      const via = [...(browser.passed ?? []), pageSite].filter((one) => signInSite(one) !== site);
-      const record = store.record(site, { automatic, via });
-      browser.saved.set(record.site, record.id);
-      return undefined;
+      const found = this.accountsIn(browser, all);
+      for (const account of accounts) {
+        const site = signInSite(account.site);
+        if (!found.includes(site) || (kept && sameSignInSite(site, kept))) continue;
+        const via = [...(browser.passed ?? []), ...(browser.acted ?? [])].filter(
+          (one) => one !== site && atOrUnder(one, site),
+        );
+        store.record(site, { automatic: account.automatic, via });
+      }
+      return warning;
     } catch {
       return "Control returned, but the sign-in could not be added to the list. It was not retried.";
     }
@@ -598,15 +749,24 @@ export class SavedSignInGrants {
         ...(record.opened ?? []),
       ]),
     );
-    const sites = [
-      key,
-      ...[...(removed?.via ?? []), ...(removed?.opened ?? [])].filter((one) => !others.has(one)),
-    ];
+    // A page under a site still listed, such as an account's sign-in page, is that entry's to keep.
+    const listed = (store?.records() ?? []).map((record) => record.site);
+    const passed = [...(removed?.via ?? []), ...(removed?.opened ?? [])].filter(
+      (one) => !others.has(one) && !listed.some((site) => atOrUnder(one, site)),
+    );
+    // A passed-through name may lie above a listed site, whose cookies are still its own.
+    const ofListed = (cookie: HostCookie): boolean =>
+      listed.some((site) => atOrUnder(cookie.domain, site));
     let failed = false;
     try {
       await this.core.options.host.kept?.forget(
-        (cookies) => sites.flatMap((one) => cookiesOfSite(cookies, one)),
-        sites.flatMap(siteOrigins),
+        (cookies) => [
+          ...cookiesOfSite(cookies, key),
+          ...passed
+            .flatMap((one) => cookiesOfSite(cookies, one))
+            .filter((cookie) => !ofListed(cookie)),
+        ],
+        [key, ...passed].flatMap(siteOrigins),
       );
     } catch {
       failed = true;
@@ -684,7 +844,13 @@ export class SavedSignInGrants {
   private async leaveKept(taskId: string, browser: Browser, url: string): Promise<void> {
     if (this.core.browsers.get(taskId) !== browser || !browser.kept) return;
     if (this.allows(browser, url)) return;
-    await this.move(taskId, browser, false, url);
+    if (!(await this.move(taskId, browser, false, url))) return;
+    browser.blockedKept = true;
+    // i18n-exempt: the crewmate reads it, and words served to a model stay English
+    browser.notices.keep(
+      "pageNotes",
+      `Infinitary did that, not the site, so it does not mean a saved sign-in failed: do not set saved_failed. Open the address yourself with ${browserCommand("open <url>")}: a sign-in the captain lets tasks use without asking opens then.`,
+    );
   }
 
   /**
