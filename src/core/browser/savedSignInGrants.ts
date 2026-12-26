@@ -846,6 +846,7 @@ export class SavedSignInGrants {
     if (this.allows(browser, url)) return;
     if (!(await this.move(taskId, browser, false, url))) return;
     browser.blockedKept = true;
+    // i18n-exempt: the crewmate reads it, and words served to a model stay English
     browser.notices.keep(
       "pageNotes",
       `Infinitary did that, not the site, so it does not mean a saved sign-in failed: do not set saved_failed. Open the address yourself with ${browserCommand("open <url>")}: a sign-in the captain lets tasks use without asking opens then.`,
