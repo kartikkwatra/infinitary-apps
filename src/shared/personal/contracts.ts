@@ -7,6 +7,7 @@ import type {
   PanelKnowledgeFindings,
   PanelKnowledgeGraph,
 } from "./knowledgeContracts";
+import type { PanelChangeSetting } from "./panelChangeSetting";
 import type { PanelTaskLineWait, PanelTaskWait } from "./waitContracts";
 
 // --- the shared store ------------------------------------------------------
@@ -1259,78 +1260,7 @@ export type PanelTasks = {
   pin: (taskId: string, pinned: boolean) => Promise<PanelMoveResult>;
 };
 
-/** An app setting a panel may change (`manifest.json` `"actions"`): a line of the app's action catalog, the same one the first mate changes it through. */
-export type PanelChangeSetting =
-  | "account-pause"
-  | "account-prefer"
-  | "account-use-on"
-  | "account-rename"
-  | "ambient-away"
-  | "ambient-music"
-  | "ambient-own-style"
-  | "automation-edit"
-  | "automation-pause-all"
-  | "automation-state"
-  | "card-size"
-  | "card-view"
-  | "copy-stop"
-  | "cost-limit"
-  | "crew-grouping"
-  | "crew-labels"
-  | "crew-model-names"
-  | "crew-reasoning"
-  | "crew-slots"
-  | "crew-slots-reset"
-  | "crew-speed"
-  | "custom-connection-file"
-  | "decision-model"
-  | "decision-use-off"
-  | "device-fix-work"
-  | "device-hours"
-  | "device-keep"
-  | "device-rename"
-  | "device-try-again"
-  | "dictation"
-  | "firstmate-account"
-  | "firstmate-model"
-  | "focus-mode"
-  | "font"
-  | "home-move-cancel"
-  | "inbox-link"
-  | "integration-check"
-  | "integration-settings"
-  | "kept-job-check"
-  | "language"
-  | "model-pins"
-  | "models-check"
-  | "notifications"
-  | "panel"
-  | "panel-collapse"
-  | "personal-resources"
-  | "private-site-remove"
-  | "project-batch-answer"
-  | "project-batch-control"
-  | "project-move"
-  | "project-name"
-  | "project-runs-on"
-  | "project-settings"
-  | "projects-folder"
-  | "refresh-usage"
-  | "release-page"
-  | "runbook"
-  | "runbook-copy"
-  | "show-in-dock"
-  | "show-whats-new"
-  | "side-by-side-views"
-  | "start-at-login"
-  | "summary-point"
-  | "theme"
-  | "update-channel"
-  | "update-check"
-  | "usage-unit"
-  | "voice-model"
-  | "window-size"
-  | "window-wash";
+export type * from "./panelChangeSetting";
 
 /**
  * The settings a panel that names them (`manifest.json` `"actions"`) changes,

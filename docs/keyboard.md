@@ -464,7 +464,11 @@ The main process's own commands, the size keys, are never refused by the page.
 - `allowance.budget`, Set a spending budget, opens Subscriptions with the spending budget sheet on the first pay-per-use account of the first mate's computer that has a budget, else the first that takes one, with focus on its amount, as the row's Spending budget item and a custom connection's Budget button do (`docs/quota.md`, "A spending budget"); with no such account it opens Subscriptions on its rows.
 - `models.check`, Check for new models, reads the model list of every account of this Mac's whose row offers Check for new models, as that item does, and opens Subscriptions so each row says how its check ended (`docs/model-lists.md`, "Checking one account now").
 - `devices.try-again`, Try again to reach your computers, opens Settings at Devices and tries this Mac's own SSH connection once more to every Mac it stopped trying (`docs/devices.md`, "Through the home's SSH").
-- `focus-mode.toggle`, Turn focus on or off, flips focus mode wherever its key is heard; in the focus column Up and Down move between rows and Esc shuts the held list (`docs/project-focus.md`, "Focus mode").
+- `focus-mode.toggle`,
+  Turn focus on or off,
+  flips focus mode wherever its key is heard;
+  in the focus column Up and Down move between rows and Esc shuts the held list (`docs/project-focus.md`,
+  "Focus mode").
 - `project-focus.open`, Focus on a project, opens the top bar's project pill into its row with focus on the checked pill, where the arrows, Home and End move and Enter picks (`docs/project-focus.md`); it refuses in Settings and while there is only one project.
 - `project-focus.clear`, Show all projects, lets the window's project focus go; it refuses while every project is shown.
 - `first-mates.open`, Switch first mate, opens the top line's menu of the first mates this computer keeps with focus on the shown one, where the arrows move, Return or Space shows the one picked and Escape closes (`docs/view.md`, "Several first mates"); it refuses in Settings and while only one first mate is kept.
@@ -485,11 +489,39 @@ On a Mac F6 may need Fn, so like any key it can be changed in Keyboard settings.
 
 The parts go in the order a person reads the window:
 
-- home: the create-your-own-panel slot while it shows, then each side panel on the left rail, top to bottom, then its More row while present; the shown card, or side by side the list's column, the card's and the conversation's, each a part of its own; focus mode's column while it shows; each side panel on the right rail and its More row; then the main message;
+- home:
+  the create-your-own-panel slot while it shows,
+  then each side panel on the left rail,
+  top to bottom,
+  then its More row while present;
+  the shown card,
+  or side by side the list's column,
+  the card's and the conversation's,
+  each a part of its own;
+  focus mode's column while it shows;
+  each side panel on the right rail and its More row;
+  then the main message;
   folded into the top bar, focus mode's line comes after the main message;
 - Settings: its tabs, then the open section.
 
-`moveToRegion` (`src/renderer/src/app/regions.ts`) reads the parts from the window as it stands: each part's root carries `data-window-region` with its kind (`panel`, `card`, `column`, `main-message`, `settings-tabs`, `settings-section`), painted by the code that draws it (`SidePanelChrome`, `CreatePanelSlot`, `StageEntry`, `CardList`, `FocusColumn`, `HomePrompt`, `SettingsScreen`; while the list view rests, `CardList`'s listbox is the card part, and F6 lands there on its lit row), so the module keeps no list of its own.
+`moveToRegion` (`src/renderer/src/app/regions.ts`) reads the parts from the window as it stands:
+each part's root carries `data-window-region` with its kind (`panel`,
+`card`,
+`column`,
+`main-message`,
+`settings-tabs`,
+`settings-section`),
+painted by the code that draws it (`SidePanelChrome`,
+`CreatePanelSlot`,
+`StageEntry`,
+`CardList`,
+`FocusColumn`,
+`HomePrompt`,
+`SettingsScreen`;
+while the list view rests,
+`CardList`'s listbox is the card part,
+and F6 lands there on its lit row),
+so the module keeps no list of its own.
 A part that is hidden, inert, held transparent (a card selected but not ready to appear) or not drawn is skipped, and so is the main message while the first-launch gate holds it.
 A side panel on a folded rail is hidden, so it is skipped until the rail opens again (`docs/renderer.md`, "Docked rails and the input's room").
 From outside every part (the top bar, nothing), F6 starts at the first part and ⇧F6 at the last.

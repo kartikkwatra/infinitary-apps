@@ -1,3 +1,7 @@
+/**
+ * A hosted project that merges on its own, as the project registry saves one.
+ * @journey-area src/core/workspace/
+ */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

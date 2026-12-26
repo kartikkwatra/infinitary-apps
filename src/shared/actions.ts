@@ -1460,9 +1460,11 @@ const actionLines = {
     change: "inf:settings:focus-mode:set",
     current: "inf:settings:focus-mode:get",
     value: z.strictObject({ enabled: z.boolean() }),
+    // i18n-exempt: served to the first mate, a model, never shown
     line: "Turn focus mode on or off when asked: while on, cards that ask nothing are held in silence.",
     toRequest: (v) => [v.enabled],
     readValue: enabledValue,
+    // i18n-exempt: activity trail line, saved in English like the sibling settings'
     done: (v) => `focus mode ${v.enabled ? "on" : "off"}`,
   },
   runbook: {

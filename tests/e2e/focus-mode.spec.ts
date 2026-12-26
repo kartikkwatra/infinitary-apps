@@ -43,6 +43,26 @@ async function boxesApart(a: Locator, b: Locator): Promise<boolean> {
   );
 }
 
+/** The decision the person is reading while cards arrive, saved before the app opens. */
+function seedReading(userDataDir: string): void {
+  const db = openDatabase(userDataDir);
+  try {
+    new CardStore(db).upsert({
+      id: "focus-reading",
+      author: "firstmate",
+      meta: "firstmate",
+      title: READING,
+      body: "<p>Keep the launch and its review together.</p>",
+      priority: 20,
+      status: "ready",
+      createdAt: Date.now(),
+      actions: [{ id: "go", label: "Use this window", default: true }],
+    });
+  } finally {
+    db.close();
+  }
+}
+
 /**
  * The captain's ask for a focus mode, the approved plan's focus switch
  * (docs/project-focus.md, "Focus mode"): while a decision is read, notes wait
@@ -51,30 +71,12 @@ async function boxesApart(a: Locator, b: Locator): Promise<boolean> {
 test("focus mode holds notes, names decisions beside the card and offers the held ones back", async () => {
   test.setTimeout(240_000);
   const userDataDir = scratchDir("infinitary-focus-mode-");
-  const seed = (card: Parameters<CardStore["upsert"]>[0]) => {
-    const db = openDatabase(userDataDir);
-    try {
-      new CardStore(db).upsert(card);
-    } finally {
-      db.close();
-    }
-  };
   // A project that merges on its own, whose merged note the crewmate puts up.
   const bare = seedMeterlab(userDataDir);
   seedGitHubSignIn(userDataDir);
   const github = await startGitHubStub();
   github.headOf((branch) => git("-C", bare, "rev-parse", `refs/heads/${branch}`));
-  seed({
-    id: "focus-reading",
-    author: "firstmate",
-    meta: "firstmate",
-    title: READING,
-    body: "<p>Keep the launch and its review together.</p>",
-    priority: 20,
-    status: "ready",
-    createdAt: Date.now(),
-    actions: [{ id: "go", label: "Use this window", default: true }],
-  });
+  seedReading(userDataDir);
   const launched = await launchApp({
     userDataDir,
     withMockProvider: true,
@@ -222,22 +224,7 @@ test("focus stays on through a relaunch and turning it off brings held cards bac
   } finally {
     await first.close();
   }
-  const db = openDatabase(userDataDir);
-  try {
-    new CardStore(db).upsert({
-      id: "focus-reading",
-      author: "firstmate",
-      meta: "firstmate",
-      title: READING,
-      body: "<p>Keep the launch and its review together.</p>",
-      priority: 20,
-      status: "ready",
-      createdAt: Date.now(),
-      actions: [{ id: "go", label: "Use this window", default: true }],
-    });
-  } finally {
-    db.close();
-  }
+  seedReading(userDataDir);
   const second = await launchApp({
     userDataDir,
     withMockProvider: true,

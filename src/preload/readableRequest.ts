@@ -248,8 +248,8 @@ export const REQUEST_COPY = {
     prefix: "",
   },
   "inf:settings:focus-mode:set": {
-    fallback: "Could not save focus mode. Please try again.",
-    prefix: "Could not save focus mode: ",
+    fallback: m.settingsSaveFailed(),
+    prefix: "",
   },
   "inf:settings:notifications:set": {
     fallback: "Could not save notifications. Please try again.",
