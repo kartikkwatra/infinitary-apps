@@ -68,7 +68,12 @@ export async function otherMac(
 ) {
   const asked: string[] = [];
   /** What its stage shows, and its own Notifications switch. */
-  const stage = { cards: [] as Card[], notifications: true, panel: null as PanelFiles };
+  const stage = {
+    cards: [] as Card[],
+    notifications: true,
+    focusMode: false,
+    panel: null as PanelFiles,
+  };
   /** Its task browsers: each page's watchers, and the room each asked for. */
   const pages = {
     sinks: new Map<string, Set<BrowserFrameSink>>(),
@@ -139,6 +144,7 @@ export async function otherMac(
       return { status: 200, page: "Signed in to Google." };
     }
     if (channel === "inf:settings:notifications:get") return stage.notifications;
+    if (channel === "inf:settings:focus-mode:get") return stage.focusMode;
     // A panel's settings, each line read from its own current answer, as the core reads them.
     if (channel === "inf:settings:current")
       return panelSettingsNow((args as [PanelSettingName[]])[0], (name) =>

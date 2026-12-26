@@ -3,6 +3,7 @@ import { CardNotifier } from "@core/notifications";
 import { cardsSnapshotSchema } from "@shared/cards";
 import type { CoreInvokeChannel } from "@shared/ipc";
 import { readKeepingUnknown } from "@shared/openLists";
+import { focusModeHolds } from "@shared/projectFocus";
 
 /**
  * A window's card notifications for a first mate in another program
@@ -18,7 +19,9 @@ export class ViewNotices {
   private readonly notifier: CardNotifier;
   private stopped = false;
   /** The first mate's focus mode, as its last read or push said. */
-  private focusMode = false;
+  private focusMode: boolean | undefined;
+  private queue: Promise<void> | undefined;
+  private reads = 0;
 
   constructor(
     private readonly notifications: HostNotifications,
@@ -28,14 +31,28 @@ export class ViewNotices {
       enabled: () => notifications.supported(),
       focused: () => notifications.focused(),
       show: (notification) => void this.post(notification),
-      focusMode: () => this.focusMode,
+      focusMode: () => this.focusMode === true,
     });
   }
 
-  /** One `inf:cards` push. */
+  /**
+   * One `inf:cards` push. The focus setting is asked for only when a card that
+   * asks nothing first arrives, the one kind it can hold, so joining a first
+   * mate reads none of its settings; pushes behind that ask wait their turn.
+   */
   observe(payload: unknown): void {
     const cards = readKeepingUnknown(cardsSnapshotSchema, payload);
-    if (cards.success) this.notifier.observe(cards.data);
+    if (!cards.success) return;
+    const known = this.focusMode !== undefined || !cards.data.some(focusModeHolds);
+    if (this.queue === undefined && known) {
+      this.notifier.observe(cards.data);
+      return;
+    }
+    const read = this.reads;
+    this.queue = (this.queue ?? this.readFocusMode()).then(() => {
+      // A push from before everything was read again is old news.
+      if (read === this.reads) this.notifier.observe(cards.data);
+    });
   }
 
   /** One `inf:settings:focus-mode` push. */
@@ -43,13 +60,19 @@ export class ViewNotices {
     this.focusMode = payload === true;
   }
 
-  /** What the first mate shows now, so the next card it gains is news here. */
-  async seed(): Promise<void> {
+  private async readFocusMode(): Promise<void> {
+    let on = false;
     try {
-      this.focusMode = (await this.ask("inf:settings:focus-mode:get", [])) === true;
+      on = (await this.ask("inf:settings:focus-mode:get", [])) === true;
     } catch {
       // A first mate from before focus mode holds nothing.
     }
+    // A push heard meanwhile is newer than this answer.
+    this.focusMode ??= on;
+  }
+
+  /** What the first mate shows now, so the next card it gains is news here. */
+  async seed(): Promise<void> {
     try {
       const cards = readKeepingUnknown(cardsSnapshotSchema, await this.ask("inf:cards:list", []));
       if (cards.success) this.notifier.seed(cards.data);
@@ -60,6 +83,10 @@ export class ViewNotices {
 
   /** The window reads everything again: what that read finds is old news, as restored cards are. */
   startOver(): void {
+    this.reads += 1;
+    this.queue = undefined;
+    // A change made while out of reach was never pushed here.
+    this.focusMode = undefined;
     this.notifier.forget();
     void this.seed();
   }
