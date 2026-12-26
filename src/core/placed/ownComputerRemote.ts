@@ -146,9 +146,14 @@ elif [ -f "$d/exit" ]; then cat "$d/exit"
 else echo gone; fi`;
 
 export async function stopCapped(machine: RunMachine, run: Capped): Promise<void> {
+  // One stop each: systemd refuses a stop of several units whole when one of
+  // them has gone, as the setup's has once the command runs.
   // i18n-exempt: a shell script for the person's own computer
   await machine.run(
-    `${USER_SYSTEMD}\nsystemctl --user stop ${unit(run, "setup")} ${unit(run, "run")} 2>/dev/null || true`,
+    `${USER_SYSTEMD}
+for unit in ${unit(run, "setup")} ${unit(run, "run")}; do
+  systemctl --user stop "$unit" 2>/dev/null || true
+done`,
   );
 }
 

@@ -86,6 +86,10 @@ setsid "$@" </dev/null >/dev/null 2>&1 &
 echo $! >"$HOME/$unit"
 `;
 const SYSTEMCTL = `#!/bin/bash
+# As systemd does, a stop that names a unit it does not hold stops none of those it names.
+if [ "$2" = stop ]; then
+  for unit in "\${@:3}"; do [ -f "$HOME/$unit" ] || exit 5; done
+fi
 for word; do [ ! -f "$HOME/$word" ] || pid=$(cat "$HOME/$word"); done
 case "$*" in
   *is-active*) kill -0 "$pid" 2>/dev/null ;;
