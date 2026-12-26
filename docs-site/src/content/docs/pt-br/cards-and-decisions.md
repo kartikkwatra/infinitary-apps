@@ -57,7 +57,7 @@ Com espaço para duas, a lista fica ao lado do cartão, e abrir a conversa a mos
 Só uma coluna por vez recebe ↑, ↓ e Enter, e a parte dela no seletor fica sublinhada: ⌥⌘← e ⌥⌘→ passam de uma coluna para outra, e ⇧⌘U (Ctrl+Shift+U no Linux e no Windows) passa entre a lista e o cartão.
 Na lista, ↑ e ↓ mostram cada cartão ao lado conforme você avança, e Enter passa para o cartão.
 Esc volta para a coluna de onde você veio; com duas colunas, Esc na conversa a fecha e traz a lista de volta.
-Um cartão maximizado continua cobrindo as colunas, e Esc traz as colunas de volta.
+Um cartão maximizado cobre a conversa, mas mantém a lista à esquerda quando os dois cabem, e Esc traz as colunas de volta.
 Para ver uma visualização por vez, desative **Mostrar as visualizações lado a lado em janelas largas** em Ajustes, Aparência.
 
 ## Notas e decisões {#notes-and-decisions}
@@ -195,6 +195,7 @@ Um cartão mostrado dentro do cartão de uma automação se move junto com esse 
 
 **Maximizar o cartão**, as setas logo antes do menos no canto de um cartão, dá ao cartão toda a altura da janela para uma leitura longa; **Restaurar o cartão** ou Esc devolve o tamanho habitual.
 A caixa de mensagem sai do caminho enquanto um cartão está maximizado.
+Com as visualizações lado a lado ativadas, dois ou mais cartões esperando e espaço para ambos, a lista de cartões fica à esquerda de um cartão maximizado, e pressionar uma linha mostra o cartão dela maximizado.
 Seus painéis laterais abertos ficam ao lado do cartão enquanto o espaço entre eles ainda comporta um cartão Completo, e F6 continua chegando até eles.
 Numa janela mais estreita, eles saem do caminho e o cartão ocupa a janela; recolha seus painéis para dar a janela inteira a ele também numa janela larga.
 

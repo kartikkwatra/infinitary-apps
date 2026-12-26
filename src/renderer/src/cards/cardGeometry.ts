@@ -134,7 +134,7 @@ export type MaximizedStage = { folded: boolean; stage: number };
 /**
  * A maximized view's stage (design skill `components/cards/ResponseCard.prompt.md`,
  * "Maximize"): the window less the docked panels' symmetric room, as on the
- * ordinary stage and as the side-by-side columns count it (`columnBand`),
+ * ordinary stage,
  * while that leaves `MAXIMIZED_PANELS_ROOM` inside its margin; else the
  * panels fold and the window is the stage. With no panel expanded the
  * window is the stage and the rails fold too, as they always did: their

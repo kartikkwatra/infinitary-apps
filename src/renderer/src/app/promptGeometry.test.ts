@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  lastTurnRise,
   MATE_FRAME,
   PROMPT_FLOOR,
   PROMPT_HEIGHT,
@@ -9,8 +10,11 @@ import {
 
 function edges(height: number, shell: number) {
   const rise = shell - PROMPT_HEIGHT;
+  // The stage's centre (`STAGE_TOP`) drops by half of the 96 px of air the
+  // floor no longer takes, and of the 34 px a card reaches into its own.
+  const drop = (96 - PROMPT_FLOOR + 34) / 2;
   return {
-    frameBottom: height / 2 - STAGE_LIFT - rise / 2 + MATE_FRAME / 2,
+    frameBottom: height / 2 - STAGE_LIFT + drop - rise / 2 + MATE_FRAME / 2,
     shellTop: height - PROMPT_FLOOR - shell,
   };
 }
@@ -26,11 +30,21 @@ describe("promptShellMax", () => {
     }
   });
 
-  it("leaves room for eight lines at 800 and about six at the 640 minimum", () => {
+  it("leaves room for eight lines at 800 and about seven at the 640 minimum", () => {
     const line = 16 * 1.55;
     // The multi-line shell's chrome: border, the text row's padding, the foot row.
     const chrome = 2 + 24 + 40;
     expect(Math.floor((promptShellMax(800) - chrome) / line)).toBeGreaterThanOrEqual(8);
-    expect(Math.floor((promptShellMax(640) - chrome) / line)).toBe(6);
+    expect(Math.floor((promptShellMax(640) - chrome) / line)).toBe(7);
+  });
+});
+
+// The captain's ask: no more than 12 px between the card arrows and
+// the message box, with the last message and its reply 6 px under the arrows.
+describe("lastTurnRise", () => {
+  it("takes from the card all of the newest round and its gap but those 6 px", () => {
+    expect(lastTurnRise([])).toBe(0);
+    // One 44 px round and the 10 px under it.
+    expect(lastTurnRise([44])).toBe(48);
   });
 });

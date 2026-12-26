@@ -21,24 +21,24 @@
   /* The notices' height under the input, written by HomePrompt. */
   --prompt-notices: 0px;
   --stage-lift-duration: var(--dur-fast);
-  /* How much shorter the page is than 864px, the lowest page that can give
-     all 144px of the stage's air back and still keep it (docs/renderer.md,
-     "Short windows"). The stage's air gives way by that much, up to the
-     144px it can spare, so a card keeps the room it has in an 864px page
-     down to a 720px one: a 1280 by 720 window, or a 1440 by 900 one at 125%. */
+  /* How much shorter the page is than 864px, up to the 144px over which the
+     shares below are spent: all of them by a 720px page, a 1280 by 720
+     window or a 1440 by 900 one at 125% (docs/renderer.md, "Short
+     windows"). */
   --stage-squeeze: clamp(0px, 864px - 100vh, 144px);
-  /* The shares, all spent together: the 46px between the top bar and the
-     stack, the 14px between the pager and the whisper, and 84 of the 96px
-     under the input. */
+  /* The shares, spent together: the 46px between the top bar and the stack,
+     and 12 of the 24px under the input. */
   --stage-yield-top: calc(var(--stage-squeeze) * 46 / 144);
-  --stage-yield-lane: calc(var(--stage-squeeze) * 14 / 144);
+  /* How far a card reaches into the 46px the cap leaves between the pager and
+     the input: all but 12px, at every height, so it never yields more. */
+  --stage-yield-lane: 34px;
   /* How high above the floor the collapsed side panel headers that share
      the input's columns reach, written by HomePrompt (app/promptFoot.ts). */
   --prompt-panels: 0px;
-  /* The input's foot above the floor: --space-9 less its share, but never
+  /* The input's foot above the floor: --space-5 less its share, but never
      less than the notices hanging under it need. */
   --prompt-floor-base: max(
-    calc(var(--space-9) - var(--stage-squeeze) * 84 / 144),
+    calc(var(--space-5) - var(--stage-squeeze) * 12 / 144),
     calc(var(--prompt-notices) + var(--space-2))
   );
   /* With no card up, the foot stands on those headers instead of being
@@ -325,6 +325,12 @@ html[data-rails-folded-for-settings] [data-rail="right"] {
    the main message back as it was. */
 html[data-card-maximized] [data-prompt-dock],
 html[data-card-maximized] [data-prompt-notices] {
+  visibility: hidden;
+}
+/* The list beside a maximized card (docs/renderer.md, "Maximized cards")
+   stands where a side with no open panel keeps its collapsed headers. */
+html[data-list-covers-left-rail] [data-rail="left"],
+html[data-list-covers-right-rail] [data-rail="right"] {
   visibility: hidden;
 }
 [data-side-panel] {

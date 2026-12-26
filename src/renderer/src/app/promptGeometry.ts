@@ -5,8 +5,12 @@
  * bottom and no further.
  */
 
-/** The input's bottom sits this far above the floor (`--space-9`). */
-export const PROMPT_FLOOR = 96;
+/** The input's bottom sits this far above the floor (`--space-5`). */
+export const PROMPT_FLOOR = 24;
+/** The air the stage's centre is measured with, whatever the floor (`STAGE_TOP`, `--space-9`). */
+export const STAGE_AIR = 96;
+/** How far a card reaches down into its air above the input (`--stage-yield-lane`). */
+export const STAGE_YIELD_LANE = 34;
 /** One line: the pill (`--prompt-height`). */
 export const PROMPT_HEIGHT = 52;
 /** The Firstmate and the card are centred this far above the stage's middle. */
@@ -38,15 +42,15 @@ export function lastTurnLane(heights: readonly number[]): number {
 export const LAST_TURN_LANE = lastTurnLane([LAST_TURN_ROUND, LAST_TURN_ROUND]);
 
 /**
- * The stage's air between a tall card and the input already holds one 22 px
- * line and its 10 px gap above the input; the last turn takes the rest,
+ * The last turn sits 6 px under a tall card's pager, in the stage's air above
+ * the input; the last turn takes the rest of its height from the card,
  * published with the composer's growth in `--prompt-rise` while a turn
  * shows. The Firstmate and the card lift by half of it, a tall card's cap
  * shrinks by all of it, and the input's own growth gives up as much. A card
  * shows only the newest round, so it gives up one round's share.
  */
 export function lastTurnRise(heights: readonly number[]): number {
-  return heights.length === 0 ? 0 : Math.max(0, lastTurnLane(heights) - (22 + 10));
+  return heights.length === 0 ? 0 : Math.max(0, lastTurnLane(heights) - 6);
 }
 
 /** The air the input keeps from the docked rails, both sides together (2 × `--space-4`). */
@@ -76,9 +80,10 @@ export function promptFoldsRails(windowWidth: number, left: number, right: numbe
  * The tallest the input's shell may be in a window `windowHeight` tall.
  *
  * With the shell `h` tall its top is at `H - PROMPT_FLOOR - h`, and the
- * frame's bottom at `H/2 - STAGE_LIFT - (h - PROMPT_HEIGHT)/2 + MATE_FRAME/2`.
- * Keeping the first at or below the second gives this bound: 376 px in an
- * 800 px window (8 lines fit), 216 px at the 640 px minimum (about 6).
+ * frame's bottom at `H/2 - STAGE_LIFT + (STAGE_AIR - PROMPT_FLOOR +
+ * STAGE_YIELD_LANE - (h - PROMPT_HEIGHT))/2 + MATE_FRAME/2` (`STAGE_TOP`).
+ * Keeping the first at or below the second gives this bound: 414 px in an
+ * 800 px window (8 lines fit), 254 px at the 640 px minimum (about 7).
  * A window a larger size makes shorter than that gives back the stage's air
  * (design/styles.css): the input's foot comes down and the frame's centre
  * follows only half of it, so this bound stays clear of the frame there too.
@@ -86,5 +91,6 @@ export function promptFoldsRails(windowWidth: number, left: number, right: numbe
  * than the frame does, so HomePrompt takes the lift off this bound.
  */
 export function promptShellMax(windowHeight: number): number {
-  return windowHeight - 2 * PROMPT_FLOOR + 2 * STAGE_LIFT - MATE_FRAME - PROMPT_HEIGHT;
+  const air = PROMPT_FLOOR + STAGE_AIR + STAGE_YIELD_LANE;
+  return windowHeight - air + 2 * STAGE_LIFT - MATE_FRAME - PROMPT_HEIGHT;
 }

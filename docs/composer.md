@@ -118,12 +118,12 @@ The Edit menu's Redo item reaches the page only when the platform has something 
   Then the foot row appears (hint, count, send).
   A first word that starts with `/` and could still be `/feedback` shows the foot row too, its hint naming the command: "/feedback: tell Infinitary's maker about a problem or an idea" (`typingSlashCommand`; `docs/feedback.md`).
   The text keeps the send control's column clear at every height, so it wraps at the same width in both layouts and cannot flip between them.
-- The input is pinned by its bottom, `--prompt-floor` above the floor: at least `--space-9` in a page 864 px tall or taller.
-  A shorter page gives back up to 84 px of it, all of it at 720 px (`docs/renderer.md`, "Short windows").
+- The input is pinned by its bottom, `--prompt-floor` above the floor: at least `--space-5` in a page 864 px tall or taller.
+  A shorter page gives back up to 12 px of it, all of it at 720 px (`docs/renderer.md`, "Short windows").
   With no card up it stands on a collapsed side panel header it shares columns with rather than cover it, and while a card is up that header steps aside instead (`docs/renderer.md`, "Collapsed headers under the input").
   A `ResizeObserver` on the shell writes `--prompt-rise` (its height over one line, plus the last turn's `LAST_TURN_RISE` while a turn shows) on the document, and the height over one line alone as `--prompt-growth`, which a side rail that ends above the input follows (`docs/renderer.md`, "Expanded panels beside the input").
   It never goes through the store, so a new line never re-renders the stage: `HomeMate` and `HomeScreen` subscribe only to whether there is a draft.
-- Readers of `--prompt-rise`: the first mate and the card layer are centred at `50% - 60px - rise/2`; the card's cap `CARD_MAX_HEIGHT` (`ResponseCard.tsx`, also the thread pair's) subtracts the whole rise, and the card's 340 px floor yields to that cap, so the 56 px of air between a tall card and the input holds at every height, less the 14 px a short window takes back; the last turn's slot hangs from the input's top edge.
+- Readers of `--prompt-rise`: the first mate and the card layer are centred at `50% - 60px - rise/2`; the card's cap `CARD_MAX_HEIGHT` (`ResponseCard.tsx`, also the thread pair's) subtracts the whole rise, and the card's 340 px floor yields to that cap, so the 12 px between a tall card's pager and the input holds at every height; the last turn's slot hangs from the input's top edge.
   The notices hang in their own container under the input's pinned bottom, keeping it in place while they fit below it.
   `usePromptFoot` (`promptFoot.ts`) writes their height as `--prompt-notices`, and the input's foot stays high enough for the whole notice even when a refused save needs more room.
   The first-launch gate's scrolling band ends above that foot and keeps a minimum band of room, so setup remains reachable while a notice is open.

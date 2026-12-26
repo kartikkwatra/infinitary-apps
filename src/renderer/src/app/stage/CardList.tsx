@@ -40,6 +40,8 @@ export type CardListProps = {
    * the column is asked to, and the column, not the list, is the window's part.
    */
   column?: boolean;
+  /** Beside a maximized card the list may grow to the card's own height. */
+  tall?: boolean;
   minimizeAllKeys?: CommandKeys;
   onLight: (index: number) => void;
   onOpen: (index: number) => void;
@@ -145,6 +147,7 @@ export function CardList({
   width,
   resting,
   column = false,
+  tall = false,
   minimizeAllKeys,
   onLight,
   onOpen,
@@ -229,7 +232,7 @@ export function CardList({
           // The whole surface, its fold included, keeps within the room the
           // stage gives a card, so on a short window it never reaches over
           // the pager under it.
-          maxHeight: `min(60vh, 528px, ${CARD_MAX_HEIGHT})`,
+          maxHeight: tall ? CARD_MAX_HEIGHT : `min(60vh, 528px, ${CARD_MAX_HEIGHT})`,
           background: "var(--acrylic-bg)",
           border: "1px solid var(--acrylic-border)",
           borderRadius: "var(--radius-l)",

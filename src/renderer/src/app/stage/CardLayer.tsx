@@ -93,6 +93,7 @@ import {
   conversationStageEntry,
   dismissalSuccessor,
   isHeldEntry,
+  LIST_LEAST,
   listLines,
   listRests,
   newCardIndex,
@@ -124,6 +125,7 @@ import type { StackedCardProps } from "./StackedCard";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
 import {
   CARD_COLUMN,
+  COLUMN_GAP,
   CONVERSATION_COLUMN,
   type ColumnBand,
   columnBand,
@@ -131,6 +133,7 @@ import {
   columnsOnScreen,
   keepsConversation,
   LIST_COLUMN,
+  maximizedList,
 } from "./viewColumns";
 import { listSlides, slideList, useViewTurn, viewStageMove } from "./viewTurn";
 
@@ -281,9 +284,17 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // in columns of their own beside the card's. An empty stack shows the
   // first mate alone.
   const sideBySideViews = useShellStore((s) => s.sideBySideViews);
+  // The rails are laid out from the start of a line, so a right-to-left
+  // window has the "left" rail on the right of the screen.
+  const [leftPanels, rightPanels] =
+    document.documentElement.dir === "rtl"
+      ? [layout.right, layout.left]
+      : [layout.left, layout.right];
   const band: ColumnBand =
-    sideBySideViews && shown.length > 0 ? columnBand(layout.windowWidth - layout.railsWidth) : 1;
-  const focusedView = useColumnBand(band);
+    sideBySideViews && shown.length > 0
+      ? columnBand(layout.windowWidth - leftPanels - rightPanels)
+      : 1;
+  const columnsShift = (leftPanels - rightPanels) / 2;
   const focusColumn = useShellStore((s) => s.focusColumn);
   const closeConversation = useShellStore((s) => s.closeConversation);
   const listColumn = useRef<HTMLDivElement>(null);
@@ -366,13 +377,21 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     opensMaximized: boolean;
     at: MaximizedAt | null;
   }>(openingSize);
+  // The entry a row of the list beside a maximized card picked: it comes
+  // forward maximized too. Any other way of opening a card keeps the rule above.
+  const [picked, setPicked] = useState<string | null>(null);
   // Reset before the new entry paints, rather than flashing its usual size.
   if (
     sizeChoice.cardId !== cardId ||
     sizeChoice.defaultCardSize !== defaultCardSize ||
     sizeChoice.opensMaximized !== opensMaximized
   ) {
-    setSizeChoice(openingSize);
+    setSizeChoice(
+      picked !== null && picked === cardId
+        ? { ...openingSize, at: { entryId: cardId, focusRequest } }
+        : openingSize,
+    );
+    if (sizeChoice.cardId !== cardId) setPicked(null);
   }
   // The resting list is never maximized; the card keeps its size for when it opens.
   const maximized = !listing && isMaximized(sizeChoice.at, cardId, focusRequest);
@@ -384,8 +403,25 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     conversation: conversation != null,
   });
   const sideColumns = maximized ? null : columnViews;
+  // The list stays at the far left of a maximized card where the card keeps a
+  // full-size card's width and the conversation has not taken the list's place.
+  const beside =
+    maximized &&
+    sideBySideViews &&
+    shown.length >= LIST_LEAST &&
+    !conversationOn &&
+    !(conversation && band === 2)
+      ? maximizedList(layout.windowWidth, leftPanels, rightPanels)
+      : null;
+  const listBeside = beside !== null;
+  useLayoutEffect(() => {
+    useShellStore.setState({ listBesideMaximized: listBeside });
+    return () => useShellStore.setState({ listBesideMaximized: false });
+  }, [listBeside]);
+  const focusedView = useColumnBand(band, listBeside);
   useColumnFocusRequest(
     maximized,
+    listBeside,
     () => {
       setSizeChoice((choice) => ({ ...choice, at: null }));
       if (keepCardsMaximized) setCardsMaximized(false);
@@ -396,7 +432,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const facts: ViewFacts = {
     // The card's column is a stage of its own, a full-size card wide, so a
     // thread opens inside it, never over a column beside it.
-    layout: sideColumns ? CARD_COLUMN_LAYOUT : layout,
+    layout: sideColumns
+      ? CARD_COLUMN_LAYOUT
+      : beside
+        ? // The room after the list is the card's stage, with no panels in it.
+          {
+            ...CARD_COLUMN_LAYOUT,
+            windowWidth: beside.card + THREAD_STAGE_MARGIN,
+          }
+        : layout,
     threads,
     replyNotes,
     closedThreadIds,
@@ -407,7 +451,8 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     requestColumns,
   };
   const view = card ? entryView(card, pastRead, facts, maximized) : undefined;
-  const folded = !listing && (view?.folded ?? false);
+  // With the list beside it the card has its room already, so open panels stay.
+  const folded = !listing && (view?.folded ?? false) && !(beside && layout.railsWidth > 0);
   // A panel asked into sight over this entry (`askPanelRoom`), as Find a task
   // asks the Tasks panel, takes its docks back: the entry gives up what folds
   // them, as the Show panels edge tabs do (`panelsBack`). The rails never
@@ -432,14 +477,20 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     if (cardId) root.setAttribute("data-card-stack-open", "");
     else root.removeAttribute("data-card-stack-open");
     foldRails("card", foldsRails);
+    // A side with no open panel gives its room to the list and the card, so
+    // its collapsed headers step aside.
+    root.toggleAttribute("data-list-covers-left-rail", listBeside && layout.left === 0);
+    root.toggleAttribute("data-list-covers-right-rail", listBeside && layout.right === 0);
     if (maximized) root.setAttribute("data-card-maximized", "");
     else root.removeAttribute("data-card-maximized");
     return () => {
       foldRails("card", false);
       root.removeAttribute("data-card-stack-open");
       root.removeAttribute("data-card-maximized");
+      root.removeAttribute("data-list-covers-left-rail");
+      root.removeAttribute("data-list-covers-right-rail");
     };
-  }, [foldsRails, cardId, maximized]);
+  }, [foldsRails, cardId, maximized, listBeside, layout.left, layout.right]);
   // The ask is answered once, on a layout that measured the panel it brought
   // out of its collapse: this render's may predate it, and `useShellLayout`
   // has then already asked for the render that reads it. An ask over an
@@ -499,7 +550,13 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   }, [candidateId, candidateReplies, loadThread]);
   const candidateView =
     candidate && (!candidateReplies || threadsLoaded[candidate.id])
-      ? entryView(candidate, undefined, facts, opensMaximized)
+      ? entryView(
+          candidate,
+          undefined,
+          // A successor that opens at its usual size never stands beside the list.
+          beside && !opensMaximized ? { ...facts, layout } : facts,
+          opensMaximized,
+        )
       : undefined;
   const warm = candidateView && candidateView.home !== "in-place" ? candidate : undefined;
   // The following card waits until this selection's reveal and height easing
@@ -1174,7 +1231,9 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const cardShift = (() => {
     const place =
       sideColumns && view
-        ? columnPlaces(sideColumns, view.width).find((column) => column.view === "stack")
+        ? columnPlaces(sideColumns, view.width, columnsShift).find(
+            (column) => column.view === "stack",
+          )
         : undefined;
     return place ? place.left + place.width / 2 : 0;
   })();
@@ -1335,10 +1394,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       : null;
   const working = (entry: StackEntry) => entryWorking(entry, firstmateBusy, crewActivity);
 
-  const beside = layerView.home === "beside";
+  const paired = layerView.home === "beside";
   const lone = layerView.home === "none";
   // Each column's place on the stage, the group centred (`columnPlaces`).
-  const places = sideColumns && card ? columnPlaces(sideColumns, layerView.width) : null;
+  const places =
+    sideColumns && card ? columnPlaces(sideColumns, layerView.width, columnsShift) : null;
   const placeOf = (view: CenterView) => places?.find((place) => place.view === view);
   const cardPlace = placeOf("stack");
   const listPlace = placeOf("list");
@@ -1366,7 +1426,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       ? CARD_SIZES.full
       : CARD_SIZES.wide;
   const lines =
-    listView || listPlace
+    listView || listPlace || beside
       ? listLines(
           { cards, heldBackCardIds, records },
           cardsPutAside({ cards, letThroughCardIds, letThroughFocus, goingAsideCardIds }),
@@ -1385,8 +1445,12 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     // The card overlay always shows the stack, with no other view to switch to.
     card && center && !isCardOverlayPage()
       ? {
-          current: sideColumns ? (focusedView ?? "stack") : center,
-          ...(sideColumns ? { onScreen: sideColumns } : {}),
+          current: sideColumns || beside ? (focusedView ?? "stack") : center,
+          ...(sideColumns
+            ? { onScreen: sideColumns }
+            : beside
+              ? { onScreen: ["list", "stack"] as const }
+              : {}),
           views: offeredViews({ cards, heldBackCardIds, records }).map((to) => ({
             view: to,
             onPress: () => showView(to),
@@ -1421,16 +1485,28 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             transition: DEPTH_EASE,
           }
         : { position: "relative", scale: "1", opacity: 1, transition: DEPTH_EASE };
-  // While maximized, Tab and ⇧Tab go round the card and its pager (`FocusEdge`):
-  // a guard reached from inside the layer passes focus to the card's far end,
-  // and one reached from a side panel beside it to its own near end.
-  const focusRound = (edge: "head" | "foot") => {
+  // While maximized, Tab and ⇧Tab go round the card and its pager (`FocusEdge`),
+  // and the list where it stands beside them: a guard reached from inside the
+  // round passes focus on around it, and one reached from a side panel beside
+  // it to its own near end.
+  const focusRound = (edge: "list" | "head" | "foot") => {
     const layer = shellRef.current?.closest<HTMLElement>("[data-card-layer]");
     const stack = layer?.querySelector<HTMLElement>(":scope > [data-card-envelope]");
     const from = focusLeft.current;
     const inside = from instanceof Node && (layer?.contains(from) ?? false);
-    const to = (edge === "head") === inside ? "last" : "first";
-    const stop = stack ? (to === "first" ? firstTabbable(stack) : lastTabbable(stack)) : null;
+    const list = beside ? listColumn.current : null;
+    // The list comes before the card: forward from the card's end and back
+    // from its start both land in it, and back from the list's start goes to
+    // the card's end.
+    const [part, to] =
+      edge === "list"
+        ? from instanceof Node && list?.contains(from)
+          ? [stack, "last"]
+          : [list, "first"]
+        : list && inside
+          ? [list, edge === "head" ? "last" : "first"]
+          : [stack, (edge === "head") === inside ? "last" : "first"];
+    const stop = part ? (to === "first" ? firstTabbable(part) : lastTabbable(part)) : null;
     if (stop) focusWithRing(stop);
   };
   return (
@@ -1446,20 +1522,32 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           }
         />
       )}
-      {listPlace && lines && card && (
+      {beside && <FocusEdge onFocus={() => focusRound("list")} />}
+      {(listPlace || beside) && lines && card && (
         <div
           ref={listColumn}
           data-window-region="column"
           {...{ [COLUMN_ATTRIBUTE]: "list" }}
           tabIndex={-1}
-          style={{
-            position: "fixed",
-            top: STAGE_TOP,
-            left: `calc(50% + ${listPlace.left}px)`,
-            width: LIST_COLUMN,
-            transform: "translateY(-50%)",
-            outline: "none",
-          }}
+          style={
+            {
+              position: "fixed",
+              width: LIST_COLUMN,
+              outline: "none",
+              ...(listPlace
+                ? {
+                    top: STAGE_TOP,
+                    left: `calc(50% + ${listPlace.left}px)`,
+                    transform: "translateY(-50%)",
+                  }
+                : {
+                    // Level with the maximized card, and up to its height.
+                    top: MAXIMIZED_TOP,
+                    left: beside?.left,
+                    "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)),
+                  }),
+            } as CSSProperties
+          }
         >
           <CardList
             entries={lines.entries}
@@ -1470,11 +1558,16 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             width={LIST_COLUMN}
             resting={false}
             column
+            tall={listBeside}
             minimizeAllKeys={minimizeAllKeys}
             // A lit row's card shows beside the list at once; opening it
             // puts the keyboard in the card's column.
-            onLight={lightListRow}
+            onLight={(row) => {
+              if (beside) setPicked(shown[row]?.id ?? null);
+              lightListRow(row);
+            }}
             onOpen={(row) => {
+              if (beside) setPicked(shown[row]?.id ?? null);
               lightListRow(row);
               focusColumn("stack");
             }}
@@ -1484,7 +1577,10 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             }}
             onPutAllAside={putEveryCardAside}
             onDone={(row) => void pressNote(row.id, row)}
-            onBringBack={(row) => void focusCard(row.id)}
+            onBringBack={(row) => {
+              if (beside) setPicked(row.id);
+              void focusCard(row.id);
+            }}
           />
         </div>
       )}
@@ -1497,11 +1593,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         data-card-width={layerCard.width ?? "wide"}
         data-card-size={shownCardSize(layerView.card)}
         data-card-maximized={maximized ? "" : undefined}
-        {...(cardPlace ? { [COLUMN_ATTRIBUTE]: "stack" } : {})}
+        {...(cardPlace || beside ? { [COLUMN_ATTRIBUTE]: "stack" } : {})}
         style={
           {
             position: "fixed",
-            left: cardPlace ? `calc(50% + ${cardPlace.left + cardPlace.width / 2}px)` : "50%",
+            left: beside
+              ? beside.left + LIST_COLUMN + COLUMN_GAP + beside.card / 2
+              : cardPlace
+                ? `calc(50% + ${cardPlace.left + cardPlace.width / 2}px)`
+                : "50%",
             // Lifted by half the composer's growth (docs/composer.md); a
             // maximized card hangs under the top bar instead.
             top: maximized ? MAXIMIZED_TOP : STAGE_TOP,
@@ -1509,7 +1609,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             width: listing ? listWidth : layerView.width,
             // The pair fits by construction; a lone card also gets the
             // synchronous symmetric ceiling while script catches up.
-            ...(beside && !listing ? {} : { maxWidth: STAGE_CEILING }),
+            ...((paired && !listing) || beside ? {} : { maxWidth: STAGE_CEILING }),
             // Replacement bodies mount at their destination width; geometry
             // belongs only to the measured shell's height.
             transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
@@ -1543,7 +1643,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           viewSwitch={viewSwitch}
           listing={listing || conversationOn}
         >
-          {lines && card && !sideColumns && (
+          {lines && card && !sideColumns && !beside && (
             <div ref={listRef} data-card-list-stage="" style={depth(!listing, listWidth, sliding)}>
               <CardList
                 entries={lines.entries}
@@ -1574,7 +1674,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             aria-hidden={listing ? true : undefined}
             onFocusCapture={presentation.cancelGeometry}
             style={
-              lines && !sideColumns
+              lines && !sideColumns && !beside
                 ? depth(
                     listing,
                     layerView.width,

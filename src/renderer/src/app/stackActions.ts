@@ -153,6 +153,8 @@ export type StackSlice = {
    * message and its strip stand under the card's column, as the pager does.
    */
   cardColumnShift: number;
+  /** The list stands beside a maximized card: the two are columns whatever the band. */
+  listBesideMaximized: boolean;
   /** The column last asked to take the keyboard (`focusColumn`), for the card layer to focus. */
   columnFocus: { view: CenterView; seq: number };
   /**
@@ -586,13 +588,17 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     viewMove: { seq: 0, to: "stack", motion: "slide" },
     viewBand: 1,
     cardColumnShift: 0,
+    listBesideMaximized: false,
     columnFocus: { view: "stack", seq: 0 },
     focusColumn: (view) => {
       const s = get();
+      // The list beside a maximized card stands as two columns do, a kept
+      // conversation aside; in three columns it keeps its own place.
+      const pair = s.listBesideMaximized && view !== "conversation" && s.viewBand < 3;
       const facts = {
-        band: s.viewBand,
+        band: pair ? (2 as const) : s.viewBand,
         count: stackOf(s).length,
-        conversation: s.conversation != null,
+        conversation: !pair && s.conversation != null,
       };
       const change = columnChange(facts, view);
       if (change === null) return false;
@@ -624,7 +630,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     showView: (view) => {
       const s = get();
       // Side by side a segment puts the keyboard in its view's column.
-      if (sideBySide(s) && get().focusColumn(view)) return;
+      if ((sideBySide(s) || s.listBesideMaximized) && get().focusColumn(view)) return;
       const from = centerView(s);
       if (view === from) return;
       if (view === "conversation") {

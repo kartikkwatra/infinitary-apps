@@ -41,9 +41,8 @@ export const THREE_COLUMNS_FROM = LIST_COLUMN + CONVERSATION_COLUMN + 2 * COLUMN
 export type ColumnBand = 1 | 2 | 3;
 
 /**
- * The band for a stage `stage` app pixels wide: the window less the docked
- * side panels' symmetric room (`ShellLayout.railsWidth`), so the display
- * setting and the app's Size change it.
+ * The band for a stage `stage` app pixels wide: the window less each side's
+ * docked panels, so the display setting and the app's Size change it.
  */
 export function columnBand(stage: number): ColumnBand {
   const room = stage - THREAD_STAGE_MARGIN - CARD_COLUMN;
@@ -84,9 +83,11 @@ export type ColumnPlace = { view: CenterView; left: number; width: number };
 /**
  * The columns' places: the list 440, the card at `card` (its own width up to
  * `CARD_COLUMN`), the conversation 560, `COLUMN_GAP` apart, the group
- * centred on the stage; room left over stays as even margins.
+ * centred on the stage; room left over stays as even margins. `shift` is how
+ * far the middle of the room between the docked panels lies from the
+ * window's, half the left side's width less the right's.
  */
-export function columnPlaces(views: readonly CenterView[], card: number): ColumnPlace[] {
+export function columnPlaces(views: readonly CenterView[], card: number, shift = 0): ColumnPlace[] {
   const widthOf = (view: CenterView) =>
     view === "list"
       ? LIST_COLUMN
@@ -96,12 +97,32 @@ export function columnPlaces(views: readonly CenterView[], card: number): Column
   const total =
     views.reduce((sum, view) => sum + widthOf(view), 0) +
     COLUMN_GAP * Math.max(0, views.length - 1);
-  let left = -total / 2;
+  let left = shift - total / 2;
   return views.map((view) => {
     const place = { view, left, width: widthOf(view) };
     left += place.width + COLUMN_GAP;
     return place;
   });
+}
+
+/** The window's own margin beside a maximized view. */
+const EDGE = THREAD_STAGE_MARGIN / 2;
+
+/**
+ * The list beside a maximized card (docs/renderer.md, "Maximized cards"):
+ * where the list's column starts, from the window's left edge, and the room
+ * left for the card after it, up to an open right panel or the margin. `left`
+ * and `right` are the panels docked on each side of the screen. Null where the
+ * card would get less than a full-size card's width.
+ */
+export function maximizedList(
+  windowWidth: number,
+  left: number,
+  right: number,
+): { left: number; card: number } | null {
+  const start = Math.max(EDGE, left);
+  const card = windowWidth - Math.max(EDGE, right) - start - LIST_COLUMN - COLUMN_GAP;
+  return card >= CARD_COLUMN ? { left: start, card } : null;
 }
 
 /**

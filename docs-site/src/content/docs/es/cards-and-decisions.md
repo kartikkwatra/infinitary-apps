@@ -57,7 +57,7 @@ Con espacio para dos, la lista está junto a la tarjeta, y al abrir la conversac
 Solo una columna a la vez recibe ↑, ↓ y Enter, y su parte del selector aparece subrayada: ⌥⌘← y ⌥⌘→ pasan de una columna a otra, y ⇧⌘U (Ctrl+Shift+U en Linux y Windows) pasa entre la lista y la tarjeta.
 En la lista, ↑ y ↓ muestran cada tarjeta a su lado a medida que avanzas, y Enter pasa a la tarjeta.
 Esc vuelve a la columna de la que viniste; con dos columnas, Esc en la conversación la cierra y trae de vuelta la lista.
-Una tarjeta maximizada sigue cubriendo las columnas, y Esc las trae de vuelta.
+Una tarjeta maximizada cubre la conversación, pero deja la lista a su izquierda cuando ambas caben, y Esc trae de vuelta las columnas.
 Para ver una sola vista a la vez, desactiva **Mostrar las vistas lado a lado en ventanas anchas** en Configuración, Apariencia.
 
 ## Notas y decisiones {#notes-and-decisions}
@@ -195,6 +195,7 @@ Una tarjeta que se muestra dentro de la tarjeta de una automatización se mueve 
 
 **Maximizar la tarjeta**, las flechas justo antes del menos en la esquina de una tarjeta, le da a la tarjeta toda la altura de la ventana para una lectura larga; **Restaurar la tarjeta** o Esc le devuelve su tamaño habitual.
 El cuadro de mensaje se aparta mientras una tarjeta está maximizada.
+Con las vistas lado a lado activadas, dos o más tarjetas en espera y espacio para ambas, la lista de tarjetas se queda a la izquierda de una tarjeta maximizada, y al pulsar una fila se muestra esa tarjeta maximizada.
 Tus paneles laterales abiertos se quedan junto a la tarjeta mientras entre ellos aún quepa una tarjeta de tamaño Completa, y F6 sigue llegando a ellos.
 En una ventana más estrecha se apartan y la tarjeta ocupa toda la ventana; pliega tus paneles para darle toda la ventana también en una ventana ancha.
 
