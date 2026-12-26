@@ -571,6 +571,9 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     ANNOUNCED_HOMES_MAX: physical(
       "each name and address is a process; the rest go unheard this look, and the next try looks again",
     ),
+    RUN_LIMIT_MS: physical(
+      "a listening program that never ends is stopped; the dial goes on with the addresses it heard, and the next try listens again",
+    ),
   },
   "src/core/devices/publishedBuilds.ts": {
     MAX_BYTES: physical("file deleted; said as a download that stopped, bound not named"),
