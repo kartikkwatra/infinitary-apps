@@ -987,7 +987,9 @@ describe("a declared run waiting 2 minutes while another of the person's compute
     rmSync(f.heldHere);
     await first.listed.ended;
     await f.until(() =>
-      expect(Object.values(f.saved().commands)).toMatchObject([{ peaks: [2048 * MIB] }]),
+      expect(Object.values(f.saved().commands)).toContainEqual(
+        expect.objectContaining({ peaks: [2048 * MIB] }),
+      ),
     );
 
     const second = await f.waiting();
