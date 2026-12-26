@@ -11520,6 +11520,24 @@
         <item quantity="many">%1$s nové</item>
         <item quantity="other">%1$s nových</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="one">%1$s vyžaduje pozornost</item>
+        <item quantity="few">%1$s vyžadují pozornost</item>
+        <item quantity="many">%1$s vyžaduje pozornost</item>
+        <item quantity="other">%1$s vyžaduje pozornost</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="one">%1$s rozhodnutí</item>
+        <item quantity="few">%1$s rozhodnutí</item>
+        <item quantity="many">%1$s rozhodnutí</item>
+        <item quantity="other">%1$s rozhodnutí</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="one">%1$s oznámení</item>
+        <item quantity="few">%1$s oznámení</item>
+        <item quantity="many">%1$s oznámení</item>
+        <item quantity="other">%1$s oznámení</item>
+    </plurals>
     <string name="uiCardStackNext">Další karta</string>
     <string name="uiCardStackPrevious">Předchozí karta</string>
     <string name="uiCardStackShowNew">Zobrazit další novou kartu</string>

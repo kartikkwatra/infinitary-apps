@@ -4,7 +4,7 @@ export interface CardStackProps {
   /** Total cards in the stack; ghost edges peek above when > 1. */
   count?: number;
   /** Each unseen card's kind, the visible one's included: the badge says the count of each. */
-  newKinds: ("decision" | "attention" | "note")[];
+  newKinds?: ("decision" | "attention" | "note")[];
   /** Unseen cards before the visible one: an accent dot on "Previous card". */
   unreadBefore?: number;
   /** Unseen cards after the visible one: an accent dot on "Next card". */

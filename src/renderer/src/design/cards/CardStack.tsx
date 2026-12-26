@@ -214,7 +214,7 @@ export type CardStackProps = {
   /** The number names a destination whose drawing has not replaced the held one yet. */
   pendingPage?: boolean;
   /** Each unseen card's kind, the shown one's included: what "N new" says. */
-  newKinds: readonly CardPresentation[];
+  newKinds?: readonly CardPresentation[];
   /** Unseen cards before the shown one: a dot on "Previous card". */
   unreadBefore?: number;
   /** Unseen cards after the shown one: a dot on "Next card". */
@@ -264,7 +264,7 @@ export function CardStack({
   unreadBefore = 0,
   unreadAfter = 0,
   unreadCurrent = false,
-  newKinds,
+  newKinds = [],
   onPrev,
   onNext,
   onNew,
