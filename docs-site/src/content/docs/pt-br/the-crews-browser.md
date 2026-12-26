@@ -145,6 +145,10 @@ Quando você aperta **Devolver o controle**, uma pergunta acima da página pede 
 - Com **Perguntar toda vez**, uma próxima tarefa que precise do site pergunta no cartão dela, que adiciona **Usar meu login em example.com** ao lado de **Fazer login eu mesmo**.
   Um clique deixa o navegador dessa tarefa usar o site, com login feito, sem você digitar nada.
 
+Se você fizer login por meio de outra conta, como uma conta de empresa para a qual um site envia você, a pergunta também trata dessa conta, com uma escolha própria.
+Os Ajustes passam a listá-la em uma linha própria, e as próximas tarefas podem usá-la nas páginas dessa conta.
+Uma conta que faz o seu login sem um clique ou uma tecla sua não ganha linha.
+
 Uma regra vale para as tarefas de todos os projetos nesse computador.
 Um navegador que usa um site com login feito abre com login só esse site e as páginas de login pelas quais ele passou; qualquer outro site abre sem login.
 Uma tarefa mantém os sites com login que pode usar quando o navegador dela para sozinho ou o app reinicia, até você apertar **Parar o navegador** ou a tarefa ser encerrada.
