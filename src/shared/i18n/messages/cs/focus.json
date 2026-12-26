@@ -1,0 +1,28 @@
+{
+  "focusModeAskedList": "Karty, které se na něco ptají",
+  "focusModeClearMerged": "Vyčistit",
+  "focusModeClose": "Zavřít",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} pozdržená",
+    "few": "{count} pozdržené",
+    "many": "{count} pozdržené",
+    "other": "{count} pozdržených"
+  },
+  "focusModeHeldList": "Pozdržené karty",
+  "focusModeKeep": "Soustředit se dál",
+  "focusModeMerged": "Sloučeno",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} oznámení o sloučení",
+    "few": "{count} oznámení o sloučení",
+    "many": "{count} oznámení o sloučení",
+    "other": "{count} oznámení o sloučení"
+  },
+  "focusModeOfferTitle": "Pozdrženo během soustředění",
+  "focusModeOn": "Soustředění zapnuto",
+  "focusModeOpen": "Otevřít",
+  "focusModeShowFirst": "Ukázat první",
+  "focusModeTurnOff": "Vypnout soustředění",
+  "focusModeTurnOn": "Zapnout soustředění"
+}

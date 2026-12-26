@@ -1924,6 +1924,8 @@
     <string name="commandFocusCardReply">Przejdź do odpowiedzi na kartę</string>
     <string name="commandFocusCardReplyWords">coś do dodania, komentarz</string>
     <string name="commandFocusMainMessage">Przejdź do głównej wiadomości</string>
+    <string name="commandFocusModeToggle">Włącz lub wyłącz tryb skupienia</string>
+    <string name="commandFocusModeToggleWords">tryb skupienia nie przeszkadzać cisza powiadomienia przerwy</string>
     <string name="commandHomeUpdate">Zaktualizuj komputer pierwszego oficera</string>
     <string name="commandHomeUpdateWords">aktualizacja, komputer, zdalny, uruchom ponownie, wersja</string>
     <string name="commandMessageDeleteToLineEnd">Usuń do końca wiersza</string>
@@ -3090,6 +3092,30 @@
     <string name="firstCrewmateNowWorks">Członek załogi pracuje</string>
     <string name="firstCrewmatePutAway">Możesz odłożyć tę kartę. Praca trwa dalej, a ty możesz w tym czasie poprosić mnie o coś innego.</string>
     <string name="firstCrewmateTitle">Członek załogi już się tym zajmuje</string>
+    <string name="focusModeAskedList">Karty z pytaniem do ciebie</string>
+    <string name="focusModeClearMerged">Usuń je</string>
+    <string name="focusModeClose">Zamknij</string>
+    <plurals name="focusModeHeld">
+        <item quantity="one">%1$s wstrzymana</item>
+        <item quantity="few">%1$s wstrzymane</item>
+        <item quantity="many">%1$s wstrzymanych</item>
+        <item quantity="other">%1$s wstrzymanej</item>
+    </plurals>
+    <string name="focusModeHeldList">Wstrzymane karty</string>
+    <string name="focusModeKeep">Skupiaj się dalej</string>
+    <string name="focusModeMerged">Scalone</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="one">%1$s notatka o scaleniu</item>
+        <item quantity="few">%1$s notatki o scaleniu</item>
+        <item quantity="many">%1$s notatek o scaleniu</item>
+        <item quantity="other">%1$s notatki o scaleniu</item>
+    </plurals>
+    <string name="focusModeOfferTitle">Wstrzymane podczas skupienia</string>
+    <string name="focusModeOn">Skupienie włączone</string>
+    <string name="focusModeOpen">Otwórz</string>
+    <string name="focusModeShowFirst">Pokaż pierwszą</string>
+    <string name="focusModeTurnOff">Wyłącz skupienie</string>
+    <string name="focusModeTurnOn">Włącz skupienie</string>
     <string name="followOnXLead">Infinitary jest na X: obserwuj\u0020</string>
     <string name="followOnXTail">\u0020i poznawaj nowości między wydaniami.</string>
     <string name="fseventsdAfter">Użycie pamięci przez usługę zmian plików spadło z %2$s do %1$s. Infinitary ponownie otworzy rozmowy Claude Code, których to dotyczy, przy ich następnej turze.</string>

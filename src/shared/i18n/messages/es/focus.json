@@ -1,0 +1,26 @@
+{
+  "focusModeAskedList": "Tarjetas que te preguntan algo",
+  "focusModeClearMerged": "Quitarlas",
+  "focusModeClose": "Cerrar",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} retenida",
+    "many": "{count} retenidas",
+    "other": "{count} retenidas"
+  },
+  "focusModeHeldList": "Tarjetas retenidas",
+  "focusModeKeep": "Seguir concentrado",
+  "focusModeMerged": "Fusionado",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} nota de fusión",
+    "many": "{count} notas de fusión",
+    "other": "{count} notas de fusión"
+  },
+  "focusModeOfferTitle": "Retenidas mientras te concentrabas",
+  "focusModeOn": "Concentración activa",
+  "focusModeOpen": "Abrir",
+  "focusModeShowFirst": "Ver la primera",
+  "focusModeTurnOff": "Desactivar la concentración",
+  "focusModeTurnOn": "Activar la concentración"
+}

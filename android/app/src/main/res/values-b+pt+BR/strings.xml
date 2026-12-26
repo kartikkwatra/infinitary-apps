@@ -1841,6 +1841,8 @@
     <string name="commandFocusCardReply">Ir para a resposta do cartão</string>
     <string name="commandFocusCardReplyWords">algo a acrescentar, comentário, comentar</string>
     <string name="commandFocusMainMessage">Ir para a mensagem principal</string>
+    <string name="commandFocusModeToggle">Ativar ou desativar o modo foco</string>
+    <string name="commandFocusModeToggleWords">modo foco não perturbe silêncio notificações interrupções</string>
     <string name="commandHomeUpdate">Atualizar o computador do imediato</string>
     <string name="commandHomeUpdateWords">atualizar, computador, remoto, reiniciar, versão</string>
     <string name="commandMessageDeleteToLineEnd">Apagar até o fim da linha</string>
@@ -2988,6 +2990,28 @@
     <string name="firstCrewmateNowWorks">Um tripulante trabalha</string>
     <string name="firstCrewmatePutAway">Você pode guardar este cartão. O trabalho continua, e enquanto isso você pode me pedir outra coisa.</string>
     <string name="firstCrewmateTitle">Um tripulante está cuidando disso</string>
+    <string name="focusModeAskedList">Cartões que pedem algo a você</string>
+    <string name="focusModeClearMerged">Limpar</string>
+    <string name="focusModeClose">Fechar</string>
+    <plurals name="focusModeHeld">
+        <item quantity="one">%1$s retido</item>
+        <item quantity="many">%1$s retidos</item>
+        <item quantity="other">%1$s retidos</item>
+    </plurals>
+    <string name="focusModeHeldList">Cartões retidos</string>
+    <string name="focusModeKeep">Continuar focando</string>
+    <string name="focusModeMerged">Mesclado</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="one">%1$s nota de mesclagem</item>
+        <item quantity="many">%1$s notas de mesclagem</item>
+        <item quantity="other">%1$s notas de mesclagem</item>
+    </plurals>
+    <string name="focusModeOfferTitle">Retidos enquanto você focava</string>
+    <string name="focusModeOn">Foco ativado</string>
+    <string name="focusModeOpen">Abrir</string>
+    <string name="focusModeShowFirst">Ver o primeiro</string>
+    <string name="focusModeTurnOff">Desativar o foco</string>
+    <string name="focusModeTurnOn">Ativar o foco</string>
     <string name="followOnXLead">O Infinitary está no X: siga\u0020</string>
     <string name="followOnXTail">\u0020para ver as novidades entre as versões.</string>
     <string name="fseventsdAfter">O uso de memória do serviço de alterações de arquivos passou de %2$s para %1$s. O Infinitary reabrirá as sessões afetadas do Claude Code no próximo turno.</string>

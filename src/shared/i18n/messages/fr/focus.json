@@ -1,0 +1,26 @@
+{
+  "focusModeAskedList": "Cartes qui vous demandent quelque chose",
+  "focusModeClearMerged": "Les effacer",
+  "focusModeClose": "Fermer",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} en attente",
+    "many": "{count} en attente",
+    "other": "{count} en attente"
+  },
+  "focusModeHeldList": "Cartes mises en attente",
+  "focusModeKeep": "Rester concentré",
+  "focusModeMerged": "Fusionné",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} note de fusion",
+    "many": "{count} notes de fusion",
+    "other": "{count} notes de fusion"
+  },
+  "focusModeOfferTitle": "Mises en attente pendant la concentration",
+  "focusModeOn": "Concentration activée",
+  "focusModeOpen": "Ouvrir",
+  "focusModeShowFirst": "Voir la première",
+  "focusModeTurnOff": "Désactiver la concentration",
+  "focusModeTurnOn": "Activer la concentration"
+}

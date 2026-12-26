@@ -247,6 +247,10 @@ export const REQUEST_COPY = {
     fallback: "Could not save the cost limit. Please try again.",
     prefix: "",
   },
+  "inf:settings:focus-mode:set": {
+    fallback: "Could not save focus mode. Please try again.",
+    prefix: "Could not save focus mode: ",
+  },
   "inf:settings:notifications:set": {
     fallback: "Could not save notifications. Please try again.",
     prefix: "Could not save notifications: ",

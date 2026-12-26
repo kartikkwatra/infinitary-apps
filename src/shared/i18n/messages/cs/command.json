@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Přejít na odpověď na kartě",
   "commandFocusCardReplyWords": "něco dodat, komentář",
   "commandFocusMainMessage": "Přejít na hlavní zprávu",
+  "commandFocusModeToggle": "Zapnout nebo vypnout režim soustředění",
+  "commandFocusModeToggleWords": "režim soustředění, nerušit, klid, oznámení, vyrušení",
   "commandHomeUpdate": "Aktualizovat počítač prvního důstojníka",
   "commandHomeUpdateWords": "aktualizace, počítač, vzdálený, restart, verze",
   "commandMessageDeleteToLineEnd": "Smazat do konce řádku",

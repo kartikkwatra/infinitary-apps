@@ -1635,6 +1635,38 @@
       <string>%1$ld Dateipfade als Text hinzugefügt</string>
     </dict>
   </dict>
+  <key>focusModeHeld</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld zurückgehalten</string>
+      <key>other</key>
+      <string>%1$ld zurückgehalten</string>
+    </dict>
+  </dict>
+  <key>focusModeMergedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld Notiz zu Zusammengeführtem</string>
+      <key>other</key>
+      <string>%1$ld Notizen zu Zusammengeführtem</string>
+    </dict>
+  </dict>
   <key>integrationsGoogleNotOnYet</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

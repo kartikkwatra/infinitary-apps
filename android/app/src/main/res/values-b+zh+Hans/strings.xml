@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">前往卡片的回复框</string>
     <string name="commandFocusCardReplyWords">补充, 评论, 回复</string>
     <string name="commandFocusMainMessage">前往主消息框</string>
+    <string name="commandFocusModeToggle">开启或关闭专注模式</string>
+    <string name="commandFocusModeToggleWords">专注模式 勿扰 安静 通知 打断</string>
     <string name="commandHomeUpdate">更新大副所在的电脑</string>
     <string name="commandHomeUpdateWords">更新, 电脑, 远程, 重启, 版本</string>
     <string name="commandMessageDeleteToLineEnd">删除到行尾</string>
@@ -2784,6 +2786,24 @@
     <string name="firstCrewmateNowWorks">船员在工作</string>
     <string name="firstCrewmatePutAway">你可以收起这张卡片。工作会继续进行，同时你也可以让我做别的事。</string>
     <string name="firstCrewmateTitle">一位船员已接手</string>
+    <string name="focusModeAskedList">需要你处理的卡片</string>
+    <string name="focusModeClearMerged">全部清除</string>
+    <string name="focusModeClose">关闭</string>
+    <plurals name="focusModeHeld">
+        <item quantity="other">已暂留 %1$s 张</item>
+    </plurals>
+    <string name="focusModeHeldList">暂留的卡片</string>
+    <string name="focusModeKeep">继续专注</string>
+    <string name="focusModeMerged">已合并</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="other">%1$s 条合并便笺</item>
+    </plurals>
+    <string name="focusModeOfferTitle">专注期间暂留的卡片</string>
+    <string name="focusModeOn">专注模式已开启</string>
+    <string name="focusModeOpen">打开</string>
+    <string name="focusModeShowFirst">查看第一张</string>
+    <string name="focusModeTurnOff">关闭专注模式</string>
+    <string name="focusModeTurnOn">开启专注模式</string>
     <string name="followOnXLead">Infinitary 已入驻 X：关注\u0020</string>
     <string name="followOnXTail">，获取版本之间的最新消息。</string>
     <string name="fseventsdAfter">文件变更服务的内存用量从 %2$s 变为 %1$s。Infinitary 会在下一个回合重新打开受影响的 Claude Code 会话。</string>

@@ -1,0 +1,24 @@
+{
+  "focusModeAskedList": "Cards asking you something",
+  "focusModeClearMerged": "Clear them",
+  "focusModeClose": "Close",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} held",
+    "other": "{count} held"
+  },
+  "focusModeHeldList": "Held cards",
+  "focusModeKeep": "Keep focusing",
+  "focusModeMerged": "Merged",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} merged note",
+    "other": "{count} merged notes"
+  },
+  "focusModeOfferTitle": "Held while you focused",
+  "focusModeOn": "Focus on",
+  "focusModeOpen": "Open",
+  "focusModeShowFirst": "Show the first",
+  "focusModeTurnOff": "Turn focus off",
+  "focusModeTurnOn": "Turn focus on"
+}

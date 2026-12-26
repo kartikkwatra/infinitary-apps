@@ -424,6 +424,20 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandProjectFocusClearWords());
     },
   },
+  // Focus mode (docs/project-focus.md, "Focus mode").
+  "focus-mode.toggle": {
+    get label() {
+      return m.commandFocusModeToggle();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "view",
+    keys: [{ key: "d", meta: true, shift: true }],
+    get searchWords() {
+      return searchWords(m.commandFocusModeToggleWords());
+    },
+  },
   // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
   "first-mates.open": {
     get label() {

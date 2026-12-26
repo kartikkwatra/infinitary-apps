@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Ir para a resposta do cartão",
   "commandFocusCardReplyWords": "algo a acrescentar, comentário, comentar",
   "commandFocusMainMessage": "Ir para a mensagem principal",
+  "commandFocusModeToggle": "Ativar ou desativar o modo foco",
+  "commandFocusModeToggleWords": "modo foco não perturbe silêncio notificações interrupções",
   "commandHomeUpdate": "Atualizar o computador do imediato",
   "commandHomeUpdateWords": "atualizar, computador, remoto, reiniciar, versão",
   "commandMessageDeleteToLineEnd": "Apagar até o fim da linha",

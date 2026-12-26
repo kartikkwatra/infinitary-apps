@@ -1,0 +1,22 @@
+{
+  "focusModeAskedList": "답이 필요한 카드",
+  "focusModeClearMerged": "모두 지우기",
+  "focusModeClose": "닫기",
+  "focusModeHeld": {
+    "plural": "count",
+    "other": "{count}개 보류"
+  },
+  "focusModeHeldList": "보류한 카드",
+  "focusModeKeep": "계속 집중",
+  "focusModeMerged": "병합됨",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "other": "병합 알림 {count}개"
+  },
+  "focusModeOfferTitle": "집중하는 동안 보류한 카드",
+  "focusModeOn": "집중 모드 켜짐",
+  "focusModeOpen": "열기",
+  "focusModeShowFirst": "첫 카드 보기",
+  "focusModeTurnOff": "집중 모드 끄기",
+  "focusModeTurnOn": "집중 모드 켜기"
+}

@@ -15,6 +15,7 @@ import {
   onStage,
 } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
+import { focusModeHolds } from "@shared/projectFocus";
 import { cutText } from "@shared/textCut";
 import { ElementType, parseDocument } from "htmlparser2";
 
@@ -45,6 +46,11 @@ export type CardNotifierOptions = {
    * Mac, which then shows the card's own title and no project.
    */
   facts?: (card: Card, kind: CardNotice["kind"]) => NoticeFacts;
+  /**
+   * Whether focus mode is on: a new card that asks nothing then posts none
+   * (docs/project-focus.md, "Focus mode"). Absent is off.
+   */
+  focusMode?: () => boolean;
 };
 
 /**
@@ -86,7 +92,7 @@ export class CardNotifier {
    * Whether each last-seen card was waiting on its author
    * (the captain replied under it); also the "already notified" record.
    */
-  private readonly seen = new Map<string, { waiting: boolean }>();
+  private readonly seen = new Map<string, { waiting: boolean; held: boolean }>();
   /**
    * Cards that were on the stage and left it to await their author's answer
    * to the captain's reply: their return is a reply, not a new card.
@@ -116,12 +122,21 @@ export class CardNotifier {
     for (const card of cards.filter((entry) => onStage(entry) && !entry.ended)) {
       live.add(card.id);
       const before = this.seen.get(card.id);
-      this.seen.set(card.id, { waiting: card.awaiting !== undefined });
-      if (!this.primed) continue;
+      const arriving = before === undefined && !this.away.has(card.id);
+      // An answer to the captain's own reply is never held: they asked on that card.
+      const held =
+        this.primed &&
+        focusModeHolds(card) &&
+        (arriving ? (this.options.focusMode?.() ?? false) : (before?.held ?? false));
+      this.seen.set(card.id, { waiting: card.awaiting !== undefined, held });
+      if (!this.primed || held) continue;
+      // A held card that now asks something is new to the captain.
+      const released = before?.held ?? false;
       // A new card or an answered reply is news; a body update alone is not.
-      const becameReady = before === undefined || (before.waiting && card.awaiting === undefined);
+      const becameReady =
+        before === undefined || released || (before.waiting && card.awaiting === undefined);
       if (!becameReady) continue;
-      const kind = before === undefined && !this.away.has(card.id) ? "card" : "reply";
+      const kind = arriving || released ? "card" : "reply";
       // Infinitary's own note asks nothing of the person when it arrives
       // (#656), though the first mate's answer to a reply under it does:
       // every surface reads these moments, so skipping it here quiets them all.

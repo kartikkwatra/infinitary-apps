@@ -2451,6 +2451,54 @@
       <string>أُضيف %1$ld مسار ملف كنص</string>
     </dict>
   </dict>
+  <key>focusModeHeld</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>%1$ld محجوزة</string>
+      <key>one</key>
+      <string>%1$ld محجوزة</string>
+      <key>two</key>
+      <string>%1$ld محجوزتان</string>
+      <key>few</key>
+      <string>%1$ld محجوزة</string>
+      <key>many</key>
+      <string>%1$ld محجوزة</string>
+      <key>other</key>
+      <string>%1$ld محجوزة</string>
+    </dict>
+  </dict>
+  <key>focusModeMergedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>%1$ld ملاحظة دمج</string>
+      <key>one</key>
+      <string>%1$ld ملاحظة دمج</string>
+      <key>two</key>
+      <string>ملاحظتا دمج (%1$ld)</string>
+      <key>few</key>
+      <string>%1$ld ملاحظات دمج</string>
+      <key>many</key>
+      <string>%1$ld ملاحظة دمج</string>
+      <key>other</key>
+      <string>%1$ld ملاحظة دمج</string>
+    </dict>
+  </dict>
   <key>integrationsGoogleNotOnYet</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

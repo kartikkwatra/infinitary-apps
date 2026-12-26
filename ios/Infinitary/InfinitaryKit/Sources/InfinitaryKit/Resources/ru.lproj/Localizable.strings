@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Перейти к ответу в карточке";
 "commandFocusCardReplyWords" = "что добавить, комментарий";
 "commandFocusMainMessage" = "Перейти к главному сообщению";
+"commandFocusModeToggle" = "Включить или выключить режим фокусировки";
+"commandFocusModeToggleWords" = "режим фокусировки не беспокоить тишина уведомления отвлечения";
 "commandHomeUpdate" = "Обновить компьютер старпома";
 "commandHomeUpdateWords" = "обновить, компьютер, удалённый, перезапустить, версия";
 "commandMessageDeleteToLineEnd" = "Удалить до конца строки";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "Член экипажа работает";
 "firstCrewmatePutAway" = "Эту карточку можно убрать. Работа продолжается, а вы тем временем можете попросить меня о чём-то ещё.";
 "firstCrewmateTitle" = "Член экипажа взялся за дело";
+"focusModeAskedList" = "Карточки с вопросом к вам";
+"focusModeClearMerged" = "Убрать их";
+"focusModeClose" = "Закрыть";
+"focusModeHeldList" = "Отложенные карточки";
+"focusModeKeep" = "Продолжать фокусировку";
+"focusModeMerged" = "Слито";
+"focusModeOfferTitle" = "Отложено, пока вы были сосредоточены";
+"focusModeOn" = "Фокусировка включена";
+"focusModeOpen" = "Открыть";
+"focusModeShowFirst" = "Показать первую";
+"focusModeTurnOff" = "Выключить фокусировку";
+"focusModeTurnOn" = "Включить фокусировку";
 "followOnXLead" = "Infinitary есть в X: подписывайтесь на ";
 "followOnXTail" = " — там новости между выпусками.";
 "fseventsdAfter" = "Служба изменений файлов: было %2$@, стало %1$@. Infinitary заново откроет затронутые разговоры Claude Code при их следующем ходе.";

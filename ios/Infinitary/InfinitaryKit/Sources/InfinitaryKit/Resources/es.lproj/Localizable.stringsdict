@@ -1839,6 +1839,42 @@
       <string>Se agregaron %1$ld rutas de archivo como texto</string>
     </dict>
   </dict>
+  <key>focusModeHeld</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld retenida</string>
+      <key>many</key>
+      <string>%1$ld retenidas</string>
+      <key>other</key>
+      <string>%1$ld retenidas</string>
+    </dict>
+  </dict>
+  <key>focusModeMergedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld nota de fusión</string>
+      <key>many</key>
+      <string>%1$ld notas de fusión</string>
+      <key>other</key>
+      <string>%1$ld notas de fusión</string>
+    </dict>
+  </dict>
   <key>integrationsGoogleNotOnYet</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

@@ -1,6 +1,7 @@
 import { showsStageGreeting } from "@shared/firstRun";
 import { memo, useCallback, useRef, useState } from "react";
 import { FirstRunGate } from "./FirstRunGate";
+import { FocusColumn } from "./FocusColumn";
 import { useListening } from "./HomeMate";
 import { useCardUp } from "./LastTurn";
 import { StageGreeting } from "./StageGreeting";
@@ -32,6 +33,7 @@ export const HomeScreen = memo(function HomeScreen() {
       {!showCards && !greetingShown && <GateLayer open={gateOpen} />}
       {greetingShown && <StageGreeting />}
       {(showCards || layerUp) && <CardLayer onEmptied={emptied} />}
+      <FocusColumn />
     </div>
   );
 });

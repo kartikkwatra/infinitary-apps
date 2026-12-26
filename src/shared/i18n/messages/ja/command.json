@@ -122,6 +122,8 @@
   "commandFocusCardReply": "カードの返信欄へ移動",
   "commandFocusCardReplyWords": "追記, コメント, 返信",
   "commandFocusMainMessage": "メインのメッセージ欄へ移動",
+  "commandFocusModeToggle": "集中モードを切り替える",
+  "commandFocusModeToggleWords": "集中モード おやすみ 静か 通知 割り込み",
   "commandHomeUpdate": "一等航海士のコンピューターをアップデート",
   "commandHomeUpdateWords": "アップデート, コンピューター, リモート, 再起動, バージョン",
   "commandMessageDeleteToLineEnd": "行末まで削除",

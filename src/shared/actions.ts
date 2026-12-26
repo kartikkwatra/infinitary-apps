@@ -1454,6 +1454,17 @@ const actionLines = {
     readValue: enabledValue,
     done: (v) => `notifications ${v.enabled ? "on" : "off"}`,
   },
+  "focus-mode": {
+    area: "general",
+    tier: "asked",
+    change: "inf:settings:focus-mode:set",
+    current: "inf:settings:focus-mode:get",
+    value: z.strictObject({ enabled: z.boolean() }),
+    line: "Turn focus mode on or off when asked: while on, cards that ask nothing are held in silence.",
+    toRequest: (v) => [v.enabled],
+    readValue: enabledValue,
+    done: (v) => `focus mode ${v.enabled ? "on" : "off"}`,
+  },
   runbook: {
     area: "intelligence",
     tier: "asked",

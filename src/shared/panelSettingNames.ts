@@ -17,6 +17,7 @@ export const PANEL_SETTING_NAMES = [
   "crew-labels",
   "ambient-music",
   "notifications",
+  "focus-mode",
   "cost-limit",
   "summary-point",
   "personal-resources",

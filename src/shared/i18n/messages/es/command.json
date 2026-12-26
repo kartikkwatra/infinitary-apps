@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Ir a la respuesta de la tarjeta",
   "commandFocusCardReplyWords": "algo que agregar, comentario",
   "commandFocusMainMessage": "Ir al mensaje principal",
+  "commandFocusModeToggle": "Activar o desactivar el modo de concentración",
+  "commandFocusModeToggleWords": "modo concentración no molestar silencio notificaciones interrupciones",
   "commandHomeUpdate": "Actualizar la computadora del primer oficial",
   "commandHomeUpdateWords": "actualizar, computadora, remoto, reiniciar, versión",
   "commandMessageDeleteToLineEnd": "Borrar hasta el final de la línea",

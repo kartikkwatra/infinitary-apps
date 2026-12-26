@@ -551,6 +551,8 @@ export function cardNotifiers(options: {
   relay: string;
   /** What the record knows about a card, for both notifiers' words. */
   facts?: CardNotifierOptions["facts"];
+  /** Whether focus mode is on, for both notifiers. */
+  focusMode?: () => boolean;
   /**
    * The task board as a phone reads it, for the widget's facts each push
    * carries (`glanceOf`); without it, or before it is built, a push carries none.
@@ -570,8 +572,9 @@ export function cardNotifiers(options: {
   start: () => void;
   stop: () => void;
 } {
-  const { notifications, switchedOn, phones, facts } = options;
+  const { notifications, switchedOn, phones, facts, focusMode } = options;
   const mac = new CardNotifier({
+    ...(focusMode ? { focusMode } : {}),
     enabled: () => notifications.supported() && switchedOn(),
     focused: () => notifications.focused(),
     show: (notice) => notifications.show(notice),
@@ -634,6 +637,7 @@ export function cardNotifiers(options: {
   });
   someoneHere.onLeft(() => hold.left());
   const phone = new CardNotifier({
+    ...(focusMode ? { focusMode } : {}),
     enabled: () => pushes.any(),
     // A program with no window of its own and none in another program to
     // read it, as a core run alone, keeps the rule before presence: quiet

@@ -882,6 +882,10 @@ export class BesideWindow {
         if (settings.success) this.dictation = settings.data.enabled;
         break;
       }
+      // The notices here hold what its windows hold.
+      case "inf:settings:focus-mode":
+        this.notices.observeFocusMode(payload);
+        break;
       // The first mate never posts: its cards' notifications are posted here.
       case "inf:cards":
         this.notices.observe(payload);

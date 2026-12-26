@@ -17,6 +17,8 @@ import { readKeepingUnknown } from "@shared/openLists";
 export class ViewNotices {
   private readonly notifier: CardNotifier;
   private stopped = false;
+  /** The first mate's focus mode, as its last read or push said. */
+  private focusMode = false;
 
   constructor(
     private readonly notifications: HostNotifications,
@@ -26,6 +28,7 @@ export class ViewNotices {
       enabled: () => notifications.supported(),
       focused: () => notifications.focused(),
       show: (notification) => void this.post(notification),
+      focusMode: () => this.focusMode,
     });
   }
 
@@ -35,8 +38,18 @@ export class ViewNotices {
     if (cards.success) this.notifier.observe(cards.data);
   }
 
+  /** One `inf:settings:focus-mode` push. */
+  observeFocusMode(payload: unknown): void {
+    this.focusMode = payload === true;
+  }
+
   /** What the first mate shows now, so the next card it gains is news here. */
   async seed(): Promise<void> {
+    try {
+      this.focusMode = (await this.ask("inf:settings:focus-mode:get", [])) === true;
+    } catch {
+      // A first mate from before focus mode holds nothing.
+    }
     try {
       const cards = readKeepingUnknown(cardsSnapshotSchema, await this.ask("inf:cards:list", []));
       if (cards.success) this.notifier.seed(cards.data);

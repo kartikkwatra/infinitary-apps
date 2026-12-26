@@ -14,11 +14,13 @@ import {
   recordReadingPlaceId,
   retainCardReadingPlaces,
 } from "../cards/cardReadingPlace";
-import { requestCharacterNotice } from "../character/emoteSignal";
+import { requestAskedChime, requestCharacterNotice } from "../character/emoteSignal";
 import { changesOff } from "../devices/viewWords";
 import { leaveCard } from "./cardActions";
 import { readCardsAgain } from "./cardsReadAgain";
 import { forgetConversationVisit } from "./conversationVisit";
+import { focusMode } from "./focusMode";
+import { type FocusModeStack, NO_FOCUS_MODE } from "./focusModeStack";
 import { pressesSoFar } from "./presses";
 import { focusHoldsBack, heldProjectFocus } from "./projectFocus";
 import {
@@ -80,7 +82,9 @@ export type BrowserPageFocus = {
 };
 
 /** The stack's state in the store and the actions that move it (./stack.ts is its pure model). */
-export type StackSlice = {
+export type StackSlice = FocusModeStack & {
+  /** Puts the offer of held cards away: Keep focusing, or Close once focus is off. */
+  dismissFocusOffer: () => void;
   cards: Card[];
   /** Open shell-held records, newest opened first (one per task). */
   records: OpenRecord[];
@@ -578,6 +582,8 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     letThroughCardIds: [],
     letThroughFocus: null,
     cardsSeeded: false,
+    ...NO_FOCUS_MODE,
+    dismissFocusOffer: () => set({ focusOffer: null }),
     cardDrags: {},
     panelAskOver: null,
     askPanelRoom: () => set((s) => ({ panelAskOver: shownEntry(s)?.id ?? null })),
@@ -916,6 +922,12 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       const heldBackCardIds = now.heldBackCardIds.filter((id) => id !== cardId);
       const index = stackOf({ ...now, heldBackCardIds }).findIndex((card) => card.id === cardId);
       if (index < 0) return false;
+      // One shown from focus mode's held cards is held no longer; focus stays on.
+      const reading = shownEntry(now)?.id;
+      const from = now.focusPeek?.opened === reading ? now.focusPeek?.from : reading;
+      const focusPeek =
+        from && now.focusHeldCardIds.includes(cardId) ? { opened: cardId, from } : now.focusPeek;
+      const focusHeldCardIds = now.focusHeldCardIds.filter((id) => id !== cardId);
       const letThrough = letThroughUnder(now);
       // Pointed at from anywhere, it opens in front of the conversation too, which closes.
       if (conversationShown(now)) forgetConversationVisit();
@@ -928,6 +940,9 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         cardFocusTarget: cardId,
         cardFocusPresses: since,
         heldBackCardIds,
+        focusHeldCardIds,
+        focusPeek,
+        ...(s.focusOffer?.why === "finished" ? { focusOffer: null } : {}),
         ...(heldBackCardIds.length < s.heldBackCardIds.length
           ? { letThroughCardIds: [...letThrough, cardId], letThroughFocus: heldProjectFocus() }
           : {}),
@@ -941,6 +956,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     applyCards: (listed, from = "owner") => {
       retainCardReadingPlaces(new Set(listed.map((card) => card.id)));
       let noticed = 0;
+      let asking = 0;
       set((s) => {
         // Only the owner's own list settles a sighting; the window's drawn one already shows it read.
         const seenIntents =
@@ -950,8 +966,15 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         const ownedCards = from === "owner" ? listed : s.ownedCards;
         const owned = foldCards(listed, seenIntents);
         const { cards, going } = withGoingAside(owned, s.goingAsideCardIds);
-        const reconciled = reconcileStack(s, cards, holdOf(s), typingInShownCard());
+        const reconciled = reconcileStack(
+          s,
+          cards,
+          holdOf(s),
+          typingInShownCard(),
+          focusMode.isOn(),
+        );
         noticed = reconciled.noticed;
+        asking = reconciled.asking;
         const present = new Set(cards.map((card) => card.id));
         return {
           cards,
@@ -988,6 +1011,7 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
       // A card landed behind the shown one: the character's notice pulse, a
       // side channel like the emotes - never shell state.
       if (noticed > 0) requestCharacterNotice();
+      if (asking > 0) requestAskedChime();
     },
     dragCard: (cardId, width) =>
       set((s) =>
@@ -1001,9 +1025,15 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
         if (!s.cardsSeeded) return s;
         const letThrough = letThroughUnder(s);
         const held = { letThroughCardIds: letThrough, letThroughFocus: heldProjectFocus() };
-        const { state } = reconcileStack(s, s.cards, holdOf(held));
+        const { state } = reconcileStack(s, s.cards, holdOf(held), false, focusMode.isOn());
         // The focus store speaks on every rest in the pill row: unchanged, nothing is written.
-        if (state.heldBackCardIds === s.heldBackCardIds && letThrough === s.letThroughCardIds) {
+        if (
+          state.heldBackCardIds === s.heldBackCardIds &&
+          state.focusHeldCardIds === s.focusHeldCardIds &&
+          state.focusAskedCardIds.length === s.focusAskedCardIds.length &&
+          (state.focusOffer === null) === (s.focusOffer === null) &&
+          letThrough === s.letThroughCardIds
+        ) {
           return s;
         }
         return { ...state, ...held };

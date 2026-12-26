@@ -1839,6 +1839,42 @@
       <string>%1$ld chemins de fichier ajoutés comme texte</string>
     </dict>
   </dict>
+  <key>focusModeHeld</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld en attente</string>
+      <key>many</key>
+      <string>%1$ld en attente</string>
+      <key>other</key>
+      <string>%1$ld en attente</string>
+    </dict>
+  </dict>
+  <key>focusModeMergedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld note de fusion</string>
+      <key>many</key>
+      <string>%1$ld notes de fusion</string>
+      <key>other</key>
+      <string>%1$ld notes de fusion</string>
+    </dict>
+  </dict>
   <key>integrationsGoogleNotOnYet</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

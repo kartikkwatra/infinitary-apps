@@ -1,0 +1,22 @@
+{
+  "focusModeAskedList": "需要你处理的卡片",
+  "focusModeClearMerged": "全部清除",
+  "focusModeClose": "关闭",
+  "focusModeHeld": {
+    "plural": "count",
+    "other": "已暂留 {count} 张"
+  },
+  "focusModeHeldList": "暂留的卡片",
+  "focusModeKeep": "继续专注",
+  "focusModeMerged": "已合并",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "other": "{count} 条合并便笺"
+  },
+  "focusModeOfferTitle": "专注期间暂留的卡片",
+  "focusModeOn": "专注模式已开启",
+  "focusModeOpen": "打开",
+  "focusModeShowFirst": "查看第一张",
+  "focusModeTurnOff": "关闭专注模式",
+  "focusModeTurnOn": "开启专注模式"
+}

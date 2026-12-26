@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "카드 답장으로 이동";
 "commandFocusCardReplyWords" = "추가할 말, 댓글, 답장";
 "commandFocusMainMessage" = "메인 메시지 칸으로 이동";
+"commandFocusModeToggle" = "집중 모드 켜기 또는 끄기";
+"commandFocusModeToggleWords" = "집중 모드 방해 금지 조용히 알림 방해";
 "commandHomeUpdate" = "일등항해사의 컴퓨터 업데이트";
 "commandHomeUpdateWords" = "업데이트, 컴퓨터, 원격, 다시 시작, 버전";
 "commandMessageDeleteToLineEnd" = "줄 끝까지 지우기";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "선원이 일하는 중";
 "firstCrewmatePutAway" = "이 카드는 치워도 돼요. 작업은 계속되고, 그동안 다른 일을 맡겨도 돼요.";
 "firstCrewmateTitle" = "선원이 맡았어요";
+"focusModeAskedList" = "답이 필요한 카드";
+"focusModeClearMerged" = "모두 지우기";
+"focusModeClose" = "닫기";
+"focusModeHeldList" = "보류한 카드";
+"focusModeKeep" = "계속 집중";
+"focusModeMerged" = "병합됨";
+"focusModeOfferTitle" = "집중하는 동안 보류한 카드";
+"focusModeOn" = "집중 모드 켜짐";
+"focusModeOpen" = "열기";
+"focusModeShowFirst" = "첫 카드 보기";
+"focusModeTurnOff" = "집중 모드 끄기";
+"focusModeTurnOn" = "집중 모드 켜기";
 "followOnXLead" = "Infinitary가 X에 있어요. 릴리스 사이의 소식은 ";
 "followOnXTail" = " 계정을 팔로우해 받아 보세요.";
 "fseventsdAfter" = "파일 변경 서비스의 메모리 사용량이 %2$@에서 %1$@로 바뀌었어요. Infinitary는 영향받은 Claude Code 세션을 다음 턴에 다시 열어요.";

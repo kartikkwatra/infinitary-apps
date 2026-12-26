@@ -191,6 +191,7 @@ export const VIEW_PUSHES: ReadonlySet<PushChannel> = new Set<PushChannel>([
   "inf:auth:notice",
   "inf:forges",
   "inf:integrations",
+  "inf:settings:focus-mode",
   "inf:sharing",
   // Settings -> Sharing lists the first mate's card links.
   "inf:card-links",
@@ -627,6 +628,7 @@ export class ViewBackend {
         // A use or the captain's switch for this Mac changed there.
         if (channel === "inf:secrets:changed") void this.approver.refresh();
         if (channel === "inf:cards") this.notices.observe(payload);
+        if (channel === "inf:settings:focus-mode") this.notices.observeFocusMode(payload);
         if (channel === "inf:app:open-page") this.pages.openPage(payload, replayed);
         if (channel === "inf:window:captain-on-phone" && !replayed) options.phoneActed?.();
         if (channel === "inf:app:sign-in-page") void this.pages.openSignInPage(payload, replayed);

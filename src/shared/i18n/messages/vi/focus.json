@@ -1,0 +1,22 @@
+{
+  "focusModeAskedList": "Các thẻ cần bạn trả lời",
+  "focusModeClearMerged": "Xóa hết",
+  "focusModeClose": "Đóng",
+  "focusModeHeld": {
+    "plural": "count",
+    "other": "Đang giữ {count} thẻ"
+  },
+  "focusModeHeldList": "Các thẻ đang giữ",
+  "focusModeKeep": "Tiếp tục tập trung",
+  "focusModeMerged": "Đã hợp nhất",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "other": "{count} ghi chú hợp nhất"
+  },
+  "focusModeOfferTitle": "Đã giữ lại trong lúc bạn tập trung",
+  "focusModeOn": "Đang tập trung",
+  "focusModeOpen": "Mở",
+  "focusModeShowFirst": "Xem thẻ đầu tiên",
+  "focusModeTurnOff": "Tắt chế độ tập trung",
+  "focusModeTurnOn": "Bật chế độ tập trung"
+}

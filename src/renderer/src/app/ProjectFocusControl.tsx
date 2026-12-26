@@ -9,6 +9,7 @@ import { motionToken } from "../design/motion";
 import { type CommandKeys, useCommandKeys } from "./keyHints";
 import { idleMark, waitingMark, workingMark } from "./projectMarks";
 import "./projectFocus.css";
+import { FocusModeButton } from "./FocusModeButton";
 import { projectFocus, useProjectFocus } from "./projectFocus";
 
 /**
@@ -377,7 +378,13 @@ export function ProjectFocusControl({ room }: { room: () => BarRoom | null }) {
     pillRefs.current.get(id)?.focus();
   };
 
-  if (!pillShown && phase === "closed") return null;
+  // With no pill to stand beside, the focus switch stands where the pill would.
+  if (!pillShown && phase === "closed")
+    return (
+      <div data-focus-mode-alone="">
+        <FocusModeButton />
+      </div>
+    );
 
   if (phase === "closed") {
     const name = focused ? focused.name : m.shellProjectAll();
@@ -428,6 +435,7 @@ export function ProjectFocusControl({ room }: { room: () => BarRoom | null }) {
             {elsewhereWords(elsewhere)}
           </button>
         )}
+        <FocusModeButton />
       </div>
     );
   }

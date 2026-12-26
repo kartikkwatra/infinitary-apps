@@ -1,0 +1,28 @@
+{
+  "focusModeAskedList": "Karty z pytaniem do ciebie",
+  "focusModeClearMerged": "Usuń je",
+  "focusModeClose": "Zamknij",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} wstrzymana",
+    "few": "{count} wstrzymane",
+    "many": "{count} wstrzymanych",
+    "other": "{count} wstrzymanej"
+  },
+  "focusModeHeldList": "Wstrzymane karty",
+  "focusModeKeep": "Skupiaj się dalej",
+  "focusModeMerged": "Scalone",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} notatka o scaleniu",
+    "few": "{count} notatki o scaleniu",
+    "many": "{count} notatek o scaleniu",
+    "other": "{count} notatki o scaleniu"
+  },
+  "focusModeOfferTitle": "Wstrzymane podczas skupienia",
+  "focusModeOn": "Skupienie włączone",
+  "focusModeOpen": "Otwórz",
+  "focusModeShowFirst": "Pokaż pierwszą",
+  "focusModeTurnOff": "Wyłącz skupienie",
+  "focusModeTurnOn": "Włącz skupienie"
+}

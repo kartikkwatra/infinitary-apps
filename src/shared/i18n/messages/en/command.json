@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Go to the card's reply",
   "commandFocusCardReplyWords": "anything to add, comment",
   "commandFocusMainMessage": "Go to the main message",
+  "commandFocusModeToggle": "Turn focus mode on or off",
+  "commandFocusModeToggleWords": "focus mode do not disturb quiet notifications interruptions",
   "commandHomeUpdate": "Update the first mate's computer",
   "commandHomeUpdateWords": "update, computer, remote, restart, version",
   "commandMessageDeleteToLineEnd": "Delete to the end of the line",

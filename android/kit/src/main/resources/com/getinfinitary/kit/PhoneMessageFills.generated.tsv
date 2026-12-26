@@ -1505,6 +1505,8 @@ commandFocusCardBody
 commandFocusCardReply		
 commandFocusCardReplyWords		
 commandFocusMainMessage		
+commandFocusModeToggle		
+commandFocusModeToggleWords		
 commandHomeUpdate		
 commandHomeUpdateWords		
 commandMessageDeleteToLineEnd		
@@ -2576,6 +2578,20 @@ firstCrewmateNowWatch
 firstCrewmateNowWorks		
 firstCrewmatePutAway		
 firstCrewmateTitle		
+focusModeAskedList		
+focusModeClearMerged		
+focusModeClose		
+focusModeHeld	count	count
+focusModeHeldList		
+focusModeKeep		
+focusModeMerged		
+focusModeMergedCount	count	count
+focusModeOfferTitle		
+focusModeOn		
+focusModeOpen		
+focusModeShowFirst		
+focusModeTurnOff		
+focusModeTurnOn		
 followOnXLead		
 followOnXTail		
 fseventsdAfter	after,before	

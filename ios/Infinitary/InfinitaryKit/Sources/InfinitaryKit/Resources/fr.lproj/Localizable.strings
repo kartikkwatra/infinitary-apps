@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Aller à la réponse de la carte";
 "commandFocusCardReplyWords" = "ajouter, commentaire, remarque";
 "commandFocusMainMessage" = "Aller au message principal";
+"commandFocusModeToggle" = "Activer ou désactiver le mode concentration";
+"commandFocusModeToggleWords" = "mode concentration ne pas déranger silence notifications interruptions";
 "commandHomeUpdate" = "Mettre à jour l’ordinateur du second";
 "commandHomeUpdateWords" = "mise à jour, ordinateur, distance, redémarrer, version";
 "commandMessageDeleteToLineEnd" = "Supprimer jusqu’à la fin de la ligne";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "Un équipier travaille";
 "firstCrewmatePutAway" = "Vous pouvez ranger cette carte. Le travail continue, et vous pouvez me demander autre chose en attendant.";
 "firstCrewmateTitle" = "Un équipier s'en occupe";
+"focusModeAskedList" = "Cartes qui vous demandent quelque chose";
+"focusModeClearMerged" = "Les effacer";
+"focusModeClose" = "Fermer";
+"focusModeHeldList" = "Cartes mises en attente";
+"focusModeKeep" = "Rester concentré";
+"focusModeMerged" = "Fusionné";
+"focusModeOfferTitle" = "Mises en attente pendant la concentration";
+"focusModeOn" = "Concentration activée";
+"focusModeOpen" = "Ouvrir";
+"focusModeShowFirst" = "Voir la première";
+"focusModeTurnOff" = "Désactiver la concentration";
+"focusModeTurnOn" = "Activer la concentration";
 "followOnXLead" = "Infinitary est sur X : suivez ";
 "followOnXTail" = " pour les nouvelles entre les versions.";
 "fseventsdAfter" = "La mémoire utilisée par le service de suivi des fichiers est passée de %2$@ à %1$@. Infinitary rouvrira les sessions Claude Code concernées à leur prochain tour.";

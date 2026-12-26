@@ -122,6 +122,8 @@
   "commandFocusCardReply": "الانتقال إلى رد البطاقة",
   "commandFocusCardReplyWords": "إضافة, تعليق, رد",
   "commandFocusMainMessage": "الانتقال إلى الرسالة الرئيسية",
+  "commandFocusModeToggle": "تشغيل وضع التركيز أو إيقافه",
+  "commandFocusModeToggleWords": "وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات",
   "commandHomeUpdate": "تحديث حاسوب نائب القبطان",
   "commandHomeUpdateWords": "تحديث, حاسوب, عن بعد, إعادة تشغيل, نسخة",
   "commandMessageDeleteToLineEnd": "الحذف حتى نهاية السطر",

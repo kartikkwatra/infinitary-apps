@@ -195,6 +195,8 @@ describe("the command catalog", () => {
       "computers.next",
       "project-focus.open",
       "project-focus.clear",
+      // The approved focus switch: one command turns focus mode on and off.
+      "focus-mode.toggle",
       // The approved plan for several first mates on a desktop: the top line's switcher.
       "first-mates.open",
       "cards.previous",

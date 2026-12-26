@@ -1,0 +1,26 @@
+{
+  "focusModeAskedList": "Cartões que pedem algo a você",
+  "focusModeClearMerged": "Limpar",
+  "focusModeClose": "Fechar",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} retido",
+    "many": "{count} retidos",
+    "other": "{count} retidos"
+  },
+  "focusModeHeldList": "Cartões retidos",
+  "focusModeKeep": "Continuar focando",
+  "focusModeMerged": "Mesclado",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} nota de mesclagem",
+    "many": "{count} notas de mesclagem",
+    "other": "{count} notas de mesclagem"
+  },
+  "focusModeOfferTitle": "Retidos enquanto você focava",
+  "focusModeOn": "Foco ativado",
+  "focusModeOpen": "Abrir",
+  "focusModeShowFirst": "Ver o primeiro",
+  "focusModeTurnOff": "Desativar o foco",
+  "focusModeTurnOn": "Ativar o foco"
+}

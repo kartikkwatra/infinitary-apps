@@ -619,4 +619,19 @@ export const settingsChannels = {
     request: z.tuple([z.boolean()]),
     response: z.boolean(),
   },
+  // Kept by the first mate's computer, so every window and its phone sends follow one switch.
+  "inf:settings:focus-mode:get": {
+    effect: "read",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([]),
+    response: z.boolean(),
+  },
+  "inf:settings:focus-mode:set": {
+    effect: "change",
+    surface: "core",
+    reach: "views",
+    request: z.tuple([z.boolean()]),
+    response: z.boolean(),
+  },
 } as const satisfies Record<string, ChannelDeclaration>;

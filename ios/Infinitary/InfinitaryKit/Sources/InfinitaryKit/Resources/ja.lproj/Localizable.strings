@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "カードの返信欄へ移動";
 "commandFocusCardReplyWords" = "追記, コメント, 返信";
 "commandFocusMainMessage" = "メインのメッセージ欄へ移動";
+"commandFocusModeToggle" = "集中モードを切り替える";
+"commandFocusModeToggleWords" = "集中モード おやすみ 静か 通知 割り込み";
 "commandHomeUpdate" = "一等航海士のコンピューターをアップデート";
 "commandHomeUpdateWords" = "アップデート, コンピューター, リモート, 再起動, バージョン";
 "commandMessageDeleteToLineEnd" = "行末まで削除";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "乗組員が作業中";
 "firstCrewmatePutAway" = "このカードはしまって大丈夫です。作業は続きますし、その間にほかのことを頼むこともできます。";
 "firstCrewmateTitle" = "乗組員が取りかかりました";
+"focusModeAskedList" = "あなたの対応が必要なカード";
+"focusModeClearMerged" = "まとめて消す";
+"focusModeClose" = "閉じる";
+"focusModeHeldList" = "保留中のカード";
+"focusModeKeep" = "集中を続ける";
+"focusModeMerged" = "マージ済み";
+"focusModeOfferTitle" = "集中している間に保留したカード";
+"focusModeOn" = "集中モード";
+"focusModeOpen" = "開く";
+"focusModeShowFirst" = "最初のカードを見る";
+"focusModeTurnOff" = "集中モードをオフにする";
+"focusModeTurnOn" = "集中モードをオンにする";
 "followOnXLead" = "Infinitary は X にいます。リリースの合間のニュースは ";
 "followOnXTail" = " をフォローしてください。";
 "fseventsdAfter" = "ファイル変更サービスのメモリ使用量は %2$@ から %1$@ になりました。Infinitary は影響を受けた Claude Code セッションを次のターンで開き直します。";

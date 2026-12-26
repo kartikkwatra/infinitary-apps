@@ -1,0 +1,22 @@
+{
+  "focusModeAskedList": "需要你處理的卡片",
+  "focusModeClearMerged": "全部清除",
+  "focusModeClose": "關閉",
+  "focusModeHeld": {
+    "plural": "count",
+    "other": "已保留 {count} 張"
+  },
+  "focusModeHeldList": "保留的卡片",
+  "focusModeKeep": "繼續專注",
+  "focusModeMerged": "已合併",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "other": "{count} 則合併筆記"
+  },
+  "focusModeOfferTitle": "專注期間保留的卡片",
+  "focusModeOn": "專注模式已開啟",
+  "focusModeOpen": "開啟",
+  "focusModeShowFirst": "查看第一張",
+  "focusModeTurnOff": "關閉專注模式",
+  "focusModeTurnOn": "開啟專注模式"
+}

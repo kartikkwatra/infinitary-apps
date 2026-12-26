@@ -1,0 +1,138 @@
+/*
+ * Focus mode's column beside the shown card, or its one line above it
+ * (docs/project-focus.md, "Focus mode").
+ */
+
+.fm-focus {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  pointer-events: auto;
+  font: 400 var(--text-sm) / 1.4 var(--font-ui);
+  color: var(--fg-2);
+}
+
+.fm-focus[data-focus-column="line"] {
+  flex-direction: row;
+  align-items: center;
+  overflow: visible;
+  max-width: calc(100vw - 2 * var(--space-4));
+}
+
+.fm-focus-count,
+.fm-focus-row {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  background: var(--bg-1);
+  text-align: start;
+}
+
+.fm-focus-count {
+  display: flex;
+  gap: var(--space-2);
+  padding: 6px 10px;
+  white-space: nowrap;
+}
+
+.fm-focus-count[aria-disabled] {
+  cursor: default;
+}
+
+.fm-focus-on {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.fm-focus-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-focus-row {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 6px 10px;
+}
+
+.fm-focus-row:hover {
+  background: var(--bg-3);
+}
+
+.fm-focus-row[aria-current] {
+  border-color: var(--line-2);
+  color: var(--fg-1);
+}
+
+.fm-focus-kind {
+  font: 400 var(--text-xs) / 1.4 var(--font-mono);
+  color: var(--fg-3);
+}
+
+.fm-focus-title {
+  color: var(--fg-1);
+  overflow-wrap: anywhere;
+}
+
+.fm-focus-latest {
+  flex-direction: row;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: auto;
+  max-width: 360px;
+  white-space: nowrap;
+}
+
+.fm-focus-latest .fm-focus-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fm-focus-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--line-1);
+  border-radius: var(--radius-m);
+  background: var(--bg-2);
+}
+
+/* Folded, the held list and the offer hang under the line. */
+.fm-focus[data-focus-column="line"] > .fm-focus-panel {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  inset-inline-start: 0;
+  width: 320px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.fm-focus-head {
+  margin: 0;
+  font: 500 var(--text-base) / 1.3 var(--font-ui);
+  color: var(--fg-1);
+}
+
+.fm-focus-merged,
+.fm-focus-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.fm-focus-error {
+  margin: 0;
+  color: var(--danger);
+}
