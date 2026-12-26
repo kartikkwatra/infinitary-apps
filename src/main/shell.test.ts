@@ -1351,7 +1351,7 @@ describe("notifications on a view of another Mac", () => {
       }),
     ]);
     await air.until(() => air.notified.length === 1);
-    expect(air.notified.map((notification) => notification.cardId)).toEqual(["decision"]);
+    expect(air.notified).toEqual([expect.objectContaining({ cardId: "decision" })]);
   });
 
   it("follows the other Mac's own Notifications switch", async () => {
