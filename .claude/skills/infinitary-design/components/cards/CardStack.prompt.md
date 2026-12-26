@@ -17,6 +17,7 @@ A replacement uses its final width immediately, with no width easing.
 In focus mode (`quiet`) the pager draws no badge and no dots, and with `unpaged` it draws no arrows or count; the view switch stays.
 The focus column stands to the right of the card: Focus on with the count of held cards, then a row per arrived card that asks, its kind over its title.
 With no room there it is one line in the top bar between the bar's left part and the project pill: the count, the newest card that asks, and "N more", which lists them all.
+The line gives way in order: the title cuts short, the kind goes, then a moon button with the number of cards opens one list; with no room for that it draws nothing and the pager stands as with focus off.
 When the last shown card closes, a panel offers the held cards with Show the first and Keep focusing, merged notes together with Open and Clear them; turning focus off lists them with Close.
 The switch is a moon icon button beside the project pill, `--accent` while on.
 

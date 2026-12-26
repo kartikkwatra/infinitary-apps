@@ -91,7 +91,10 @@ function useRoomBeforePill(
     if (!barNode || !startNode || typeof ResizeObserver !== "function") return;
     let pill: Element | null = null;
     const measure = () => {
-      const closed = barNode.querySelector('[data-project-focus="closed"]');
+      // With no pill, the focus switch stands alone where the pill would.
+      const closed = barNode.querySelector(
+        '[data-project-focus="closed"], [data-focus-mode-alone]',
+      );
       if (closed !== pill) {
         if (pill) sizes.unobserve(pill);
         pill = closed;

@@ -275,7 +275,9 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const closeRecord = useShellStore((s) => s.closeRecord);
   const closeHeldEntry = useShellStore((s) => s.closeHeldEntry);
   const shown = stackOf({ cards, heldBackCardIds, records });
-  const calm = useFocusMode().on;
+  // Focus mode quiets the pager only while its column or line can be drawn.
+  const lineHidden = useShellStore((s) => s.focusLineHidden);
+  const calm = useFocusMode().on && !lineHidden;
   const focusAsked = useShellStore((s) => s.focusAskedCardIds);
   const index = Math.min(cardIndex, shown.length - 1);
   const layout = useShellLayout();

@@ -109,12 +109,18 @@ export function focusModeAfter(
   );
   const answered = (card: Card) =>
     waited.has(card.id) && card.awaiting === undefined && card.id !== next.shownId;
-  const arrived = next.onStack
+  // Read from every card, not the stack: one the project focus holds back is
+  // named once it comes onto the stack, when it no longer counts as arriving.
+  const arrived = next.cards
     .filter(
       (card) =>
-        !focusModeHolds(card) && (reaching.has(card.id) || wasHeld.has(card.id) || answered(card)),
+        !focusModeHolds(card) &&
+        !card.minimized &&
+        onStage(card) &&
+        (reaching.has(card.id) || wasHeld.has(card.id) || answered(card)),
     )
     .map((card) => card.id);
+  const onStack = new Set(next.onStack.map((card) => card.id));
   const stillAsking = (prev.focusAskedCardIds ?? []).filter((id) => {
     const card = byId.get(id);
     return card !== undefined && !focusModeHolds(card) && !card.minimized && onStage(card);
@@ -129,6 +135,6 @@ export function focusModeAfter(
     focusHeldCardIds: next.held,
     focusAskedCardIds: [...new Set([...stillAsking, ...arrived])],
     focusOffer: offering ? { why: "finished", ids: next.held } : null,
-    asking: arrived.length,
+    asking: arrived.filter((id) => onStack.has(id)).length,
   };
 }

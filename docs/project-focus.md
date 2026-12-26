@@ -140,6 +140,9 @@ The rule reads one saved fact, whether a card declares any action (`focusModeHol
   Closing that card returns to the one you were reading.
   With no room beside the card, the column folds to one line in the top bar, beside the project pill, so it never covers the card.
   The line names the newest card that asks, and a press on "more" lists all of them.
+  In a crowded bar the line gives way in order: the title is cut, its kind goes, then one moon control with the number of cards lists them all.
+  With no room for that either, nothing is drawn there and the pager stands again, with its count and badge.
+  A card the project focus held is named there when it comes back onto the stack.
   F6 reaches the column or the line as a part of the window.
 - While it is on the pager draws no "N new" badge and no dots, and draws nothing when every other card is one the column names.
 - When the last shown card closes, the held cards are offered with Show the first and Keep focusing; merged notes come together with Open and one button that clears them.

@@ -85,6 +85,9 @@ export type BrowserPageFocus = {
 export type StackSlice = FocusModeStack & {
   /** Puts the offer of held cards away: Keep focusing, or Close once focus is off. */
   dismissFocusOffer: () => void;
+  /** Focus mode's folded line has no room to draw, so the pager must stand (FocusColumn). */
+  focusLineHidden: boolean;
+  setFocusLineHidden: (hidden: boolean) => void;
   cards: Card[];
   /** Open shell-held records, newest opened first (one per task). */
   records: OpenRecord[];
@@ -584,6 +587,8 @@ export function stackSlice(set: ShellSet, get: ShellGet): StackSlice {
     cardsSeeded: false,
     ...NO_FOCUS_MODE,
     dismissFocusOffer: () => set({ focusOffer: null }),
+    focusLineHidden: false,
+    setFocusLineHidden: (focusLineHidden) => set({ focusLineHidden }),
     cardDrags: {},
     panelAskOver: null,
     askPanelRoom: () => set((s) => ({ panelAskOver: shownEntry(s)?.id ?? null })),

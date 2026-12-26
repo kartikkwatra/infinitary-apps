@@ -42,8 +42,8 @@ const EMPTY: StackState = {
   listOpen: false,
 };
 
-function apply(state: StackState, cards: Card[], on: boolean) {
-  const next = reconcileStack(state, cards, undefined, false, on);
+function apply(state: StackState, cards: Card[], on: boolean, holdsBack?: (card: Card) => boolean) {
+  const next = reconcileStack(state, cards, holdsBack, false, on);
   const after: StackState = { ...state, ...next.state, cards };
   return { state: after, asking: next.asking, shown: stackOf(after)[after.cardIndex]?.id };
 }
@@ -122,6 +122,25 @@ describe("focus mode on the card stack", () => {
     const wrote = apply(held.state, [reading, replied], true);
     expect(wrote.state.focusHeldCardIds).toEqual([]);
     expect(stackOf(wrote.state).map((entry) => entry.id)).toContain("note");
+  });
+
+  it("names a decision the project focus held once it comes onto the stack", () => {
+    const start = apply(EMPTY, [reading], true);
+    const away = apply(start.state, [reading, first], true, (entry) => entry.id === "gate");
+    expect(away.asking).toBe(0);
+    const back = apply(away.state, [reading, first], true);
+    expect(stackOf(back.state).map((entry) => entry.id)).toContain("gate");
+    expect(back.state.focusAskedCardIds).toEqual(["gate"]);
+  });
+
+  it("names an author's answer on a decision, and not on the one being read", () => {
+    const waiting = (entry: Card): Card => ({ ...entry, awaiting: "answer", sentBackAt: 5 });
+    const behind = apply(EMPTY, [reading, waiting(first)], true);
+    const answered = apply(behind.state, [reading, first], true);
+    expect([answered.asking, answered.state.focusAskedCardIds]).toEqual([1, ["gate"]]);
+    const read = apply(EMPTY, [waiting(reading)], true);
+    const redrawn = apply(read.state, [reading], true);
+    expect([redrawn.asking, redrawn.state.focusAskedCardIds]).toEqual([0, []]);
   });
 
   it("holds nothing that was waiting before the window had it", () => {

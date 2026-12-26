@@ -5,6 +5,7 @@ import { type KeyboardEvent, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../design";
 import { focusWithRing } from "../design/focus";
+import { FocusGlyph } from "./FocusModeButton";
 import { useFocusMode } from "./focusMode";
 import { shownEntry } from "./stack";
 import { STAGE_TOP } from "./stage/entryView";
@@ -196,6 +197,32 @@ function Rows({
   );
 }
 
+/**
+ * How far the folded line has given way to its room: the newest title shrinks
+ * first (CSS), then its kind goes, then one short control stands for the line,
+ * then nothing does.
+ */
+const SHORT = 2;
+const GONE = 3;
+
+/** Steps down until what the line holds fits it; a change of room or words starts over. */
+function useLineFit(line: HTMLElement | null, key: string): number {
+  const [fit, setFit] = useState({ key: "", level: 0 });
+  const level = fit.key === key ? fit.level : 0;
+  useLayoutEffect(() => {
+    if (!line?.isConnected || level >= GONE) return;
+    // Its children, not its scroll width, which the list hanging under it widens.
+    const parts = [...line.children].filter(
+      (part): part is HTMLElement =>
+        part instanceof HTMLElement && !part.hasAttribute("data-focus-panel"),
+    );
+    const gap = Number.parseFloat(getComputedStyle(line).columnGap) || 0;
+    const need = parts.reduce((sum, part) => sum + part.offsetWidth + gap, -gap);
+    if (need > line.clientWidth) setFit({ key, level: level + 1 });
+  });
+  return level;
+}
+
 /** The held cards offered back once the shown ones are finished, or focus is off. */
 function Offer({ cards, why }: { cards: Card[]; why: "finished" | "off" }) {
   const focusCard = useShellStore((s) => s.focusCard);
@@ -269,36 +296,61 @@ export function FocusColumn() {
   const offer = useShellStore((s) => s.focusOffer);
   const shownId = useShellStore((s) => shownEntry(s)?.id);
   const focusCard = useShellStore((s) => s.focusCard);
-  const [list, setList] = useState<"held" | "asked" | null>(null);
-  const active = on || offer !== null || error !== null;
+  const heldBack = useShellStore((s) => s.heldBackCardIds);
+  const setLineHidden = useShellStore((s) => s.setFocusLineHidden);
+  const [list, setList] = useState<"held" | "asked" | "all" | null>(null);
   const [root, setRoot] = useState<HTMLElement | null>(null);
   // A mark left in the stage: the folded line is drawn in the top bar, outside it.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const place = usePlace(anchor);
-  if (!active) return null;
 
   const byId = new Map(cards.map((card) => [card.id, card]));
   const named = (ids: readonly string[]) =>
     ids.map((id) => byId.get(id)).filter((card): card is Card => card !== undefined);
   const held = named(heldIds);
   // The card being read needs no row beside itself.
-  const asked = named(askedIds).filter((card) => card.id !== shownId);
+  const asked = named(askedIds).filter(
+    (card) => card.id !== shownId && !heldBack.includes(card.id),
+  );
   const offered = offer ? named(offer.ids) : [];
   const line = place.kind === "line";
+  const offering = offer !== null && offered.length > 0 && !line;
+  const newest = line ? asked.at(-1) : undefined;
+  const fit = useLineFit(
+    on && line ? root : null,
+    line ? `${place.width} ${held.length} ${askedIds.join()} ${newest?.title}` : "",
+  );
+  const short = on && line && fit === SHORT;
+  const gone = on && line && fit >= GONE;
+  useLayoutEffect(() => {
+    setLineHidden(gone);
+    return () => setLineHidden(false);
+  }, [gone, setLineHidden]);
   // Folded, the line shows the newest that asks; the rest open from "more".
-  const latest = line ? asked.at(-1) : undefined;
+  const latest = short ? undefined : newest;
   const more = latest ? asked.length - 1 : 0;
   const open =
-    list === "held" && held.length > 0 ? "held" : list === "asked" && more > 0 ? "asked" : null;
+    list === "held" && !short && held.length > 0
+      ? "held"
+      : list === "asked" && more > 0
+        ? "asked"
+        : list === "all" && short && held.length + asked.length > 0
+          ? "all"
+          : null;
   const bar = line ? document.querySelector<HTMLElement>("[data-topbar]") : null;
-  const offering = offer !== null && offered.length > 0 && !line;
+  const drawn = (on && !gone) || error !== null || offering;
+  const pick = (cardId: string) => {
+    focusCard(cardId);
+    setList(null);
+  };
 
   const column = (
     <section
       ref={setRoot}
       className="fm-focus"
-      aria-label={m.focusModeOn()}
+      aria-label={on ? m.focusModeOn() : offering ? m.focusModeOfferTitle() : undefined}
       data-focus-column={place.kind}
+      data-focus-fit={line ? fit : undefined}
       data-window-region={on || offering ? "column" : undefined}
       tabIndex={-1}
       // Esc shuts the open list before the card under it hears the key.
@@ -306,7 +358,7 @@ export function FocusColumn() {
         if (event.key !== "Escape" || !open) return;
         event.stopPropagation();
         setList(null);
-        const opener = open === "held" ? "[data-focus-count]" : "[data-focus-more]";
+        const opener = open === "asked" ? "[data-focus-more]" : "[data-focus-count]";
         root?.querySelector<HTMLButtonElement>(opener)?.focus();
       }}
       style={
@@ -318,7 +370,6 @@ export function FocusColumn() {
                 top: (TOP_BAR_HEIGHT - LINE_HEIGHT) / 2,
                 width: place.width,
                 height: LINE_HEIGHT,
-                display: place.width > 0 ? undefined : "none",
                 WebkitAppRegion: "no-drag",
               } as React.CSSProperties)
             : {
@@ -329,7 +380,7 @@ export function FocusColumn() {
               }
       }
     >
-      {on && (
+      {on && !short && (
         <button
           type="button"
           className="fm-focus-count"
@@ -343,6 +394,22 @@ export function FocusColumn() {
           <span>{m.focusModeHeld({ count: held.length })}</span>
         </button>
       )}
+      {short && (
+        <button
+          type="button"
+          className="fm-focus-count"
+          aria-label={m.focusModeOn()}
+          aria-description={m.focusModeHeld({ count: held.length })}
+          aria-expanded={held.length + asked.length > 0 ? open === "all" : undefined}
+          data-focus-count={held.length}
+          data-focus-short=""
+          data-column-start=""
+          onClick={() => setList(open === "all" ? null : "all")}
+        >
+          <FocusGlyph on />
+          <span>{held.length + asked.length}</span>
+        </button>
+      )}
       {error !== null && (
         <p role="alert" className="fm-focus-error">
           {error}
@@ -350,15 +417,12 @@ export function FocusColumn() {
       )}
       {on && open && (
         <div className="fm-focus-panel" data-focus-panel="">
-          <Rows
-            cards={open === "held" ? held : asked}
-            label={open === "held" ? m.focusModeHeldList() : m.focusModeAskedList()}
-            current={shownId}
-            onPick={(cardId) => {
-              focusCard(cardId);
-              setList(null);
-            }}
-          />
+          {open !== "held" && asked.length > 0 && (
+            <Rows cards={asked} label={m.focusModeAskedList()} current={shownId} onPick={pick} />
+          )}
+          {open !== "asked" && held.length > 0 && (
+            <Rows cards={held} label={m.focusModeHeldList()} current={shownId} onPick={pick} />
+          )}
         </div>
       )}
       {on && !line && asked.length > 0 && (
@@ -393,7 +457,7 @@ export function FocusColumn() {
   return (
     <>
       <span ref={setAnchor} hidden />
-      {bar ? createPortal(column, bar) : column}
+      {drawn && (bar ? createPortal(column, bar) : column)}
     </>
   );
 }
