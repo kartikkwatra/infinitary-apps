@@ -9796,6 +9796,9 @@ uiCardPutEveryCardAsideRest
 uiCardRestore		
 uiCardStackMarkShownRead		
 uiCardStackNew	count	count
+uiCardStackNewAttention	count	count
+uiCardStackNewDecisions	count	count
+uiCardStackNewNotes	count	count
 uiCardStackNext		
 uiCardStackPrevious		
 uiCardStackShowNew		

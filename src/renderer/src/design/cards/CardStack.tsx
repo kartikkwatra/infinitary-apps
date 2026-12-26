@@ -1,3 +1,4 @@
+import type { CardPresentation } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -32,6 +33,21 @@ const unreadDot: React.CSSProperties = {
   boxShadow: "0 0 0 2px var(--bg-0)",
   pointerEvents: "none",
 };
+
+// The badge says kinds, not a total, so a glance tells whether an arrival
+// asks for anything. The kinds that ask come first.
+const NEW_KIND_WORDS: [CardPresentation, (fill: { count: number }) => string][] = [
+  ["decision", m.uiCardStackNewDecisions],
+  ["attention", m.uiCardStackNewAttention],
+  ["note", m.uiCardStackNewNotes],
+];
+
+function newWords(kinds: readonly CardPresentation[]): string {
+  return NEW_KIND_WORDS.flatMap(([kind, words]) => {
+    const count = kinds.filter((each) => each === kind).length;
+    return count > 0 ? [words({ count })] : [];
+  }).join(" · ");
+}
 
 type CommandKeyHint = { keys?: string | undefined; "aria-keyshortcuts"?: string | undefined };
 
@@ -197,6 +213,8 @@ export type CardStackProps = {
   count?: number;
   /** The number names a destination whose drawing has not replaced the held one yet. */
   pendingPage?: boolean;
+  /** Each unseen card's kind, the shown one's included: what "N new" says. */
+  newKinds?: readonly CardPresentation[];
   /** Unseen cards before the shown one: a dot on "Previous card". */
   unreadBefore?: number;
   /** Unseen cards after the shown one: a dot on "Next card". */
@@ -246,6 +264,7 @@ export function CardStack({
   unreadBefore = 0,
   unreadAfter = 0,
   unreadCurrent = false,
+  newKinds = [],
   onPrev,
   onNext,
   onNew,
@@ -267,6 +286,7 @@ export function CardStack({
   // as on the phone, rather than going round (INF-7399); the arrows' dots
   // still mark the cards that stay new.
   const badge = unread > 0 && (newLeft || unreadBefore + unreadAfter === 0);
+  const words = newWords(newKinds);
   return (
     <div
       data-card-envelope={envelopeHeight ? "" : undefined}
@@ -374,7 +394,10 @@ export function CardStack({
                   position: "absolute",
                   left: "100%",
                   marginInlineStart: "var(--space-2)",
-                  whiteSpace: "nowrap",
+                  // Kinds in a long language outrun a narrow window's room
+                  // right of the pager, so they wrap there instead.
+                  width: "max-content",
+                  maxWidth: "calc(50vw - 5.5rem)",
                 }}
               >
                 {/* A new card besides the shown one: a press shows it. The shown
@@ -382,21 +405,21 @@ export function CardStack({
                     a press; the resting list's count is only counted. */}
                 {unreadBefore + unreadAfter > 0 && !listing ? (
                   <NewBadgeButton
-                    count={unread}
+                    words={words}
                     onPress={onNew}
                     keys={newKeys}
                     description={m.uiCardStackShowNew()}
                   />
                 ) : onSeeShown && !listing ? (
                   <NewBadgeButton
-                    count={unread}
+                    words={words}
                     onPress={onSeeShown}
                     keys={undefined}
                     description={m.uiCardStackMarkShownRead()}
                   />
                 ) : (
                   <Badge tone="accent" mono>
-                    {m.uiCardStackNew({ count: unread })}
+                    {words}
                   </Badge>
                 )}
               </span>
@@ -463,12 +486,12 @@ function PagerArrows({
 
 /** "N new" as a button: the badge's own look, with the pager arrows' hover and focus. */
 function NewBadgeButton({
-  count,
+  words,
   onPress,
   keys,
   description,
 }: {
-  count: number;
+  words: string;
   onPress: (() => void) | undefined;
   keys: CommandKeyHint | undefined;
   /** What a press does, read on rest and by a screen reader. */
@@ -503,7 +526,7 @@ function NewBadgeButton({
           transition: "box-shadow var(--dur-fast) var(--ease-out)",
         }}
       >
-        {m.uiCardStackNew({ count })}
+        {words}
       </Badge>
     </button>
   );

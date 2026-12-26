@@ -55,6 +55,27 @@
     "many": "{count} новых",
     "other": "{count} новые"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "one": "{count} требует внимания",
+    "few": "{count} требуют внимания",
+    "many": "{count} требуют внимания",
+    "other": "{count} требуют внимания"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "one": "{count} решение",
+    "few": "{count} решения",
+    "many": "{count} решений",
+    "other": "{count} решения"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "one": "{count} заметка",
+    "few": "{count} заметки",
+    "many": "{count} заметок",
+    "other": "{count} заметки"
+  },
   "uiCardStackNext": "Следующая карточка",
   "uiCardStackPrevious": "Предыдущая карточка",
   "uiCardStackShowNew": "Показать следующую новую карточку",

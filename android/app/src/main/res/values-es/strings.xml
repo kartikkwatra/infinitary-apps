@@ -11176,6 +11176,21 @@
         <item quantity="many">%1$s nuevas</item>
         <item quantity="other">%1$s nuevas</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="one">%1$s requiere atención</item>
+        <item quantity="many">%1$s requieren atención</item>
+        <item quantity="other">%1$s requieren atención</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="one">%1$s decisión</item>
+        <item quantity="many">%1$s decisiones</item>
+        <item quantity="other">%1$s decisiones</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="one">%1$s nota</item>
+        <item quantity="many">%1$s notas</item>
+        <item quantity="other">%1$s notas</item>
+    </plurals>
     <string name="uiCardStackNext">Tarjeta siguiente</string>
     <string name="uiCardStackPrevious">Tarjeta anterior</string>
     <string name="uiCardStackShowNew">Mostrar la siguiente tarjeta nueva</string>

@@ -2,7 +2,7 @@ import { cardCornerOf } from "@shared/cardLeave";
 import { cardShareable } from "@shared/cardLinks";
 import { placeKey } from "@shared/cardNotes";
 import { isDrawingSource, withDrawingFaces } from "@shared/cardPictures";
-import { cardTakesReplies } from "@shared/cards";
+import { cardPresentation, cardTakesReplies } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import type { FramePicture } from "@shared/plugins/bridge";
@@ -1528,6 +1528,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           unreadAfter={unread.after}
           unreadCurrent={unreadEntry !== undefined && unreadCardIds.includes(unreadEntry.id)}
           newLeft={newLeft}
+          newKinds={shown.filter((entry) => unreadCardIds.includes(entry.id)).map(cardPresentation)}
           width="100%"
           envelopeHeight={CARD_MAX_HEIGHT}
           onPrev={() => page(-1)}

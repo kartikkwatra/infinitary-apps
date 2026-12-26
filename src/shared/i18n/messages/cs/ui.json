@@ -55,6 +55,27 @@
     "many": "{count} nové",
     "other": "{count} nových"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "one": "{count} vyžaduje pozornost",
+    "few": "{count} vyžadují pozornost",
+    "many": "{count} vyžaduje pozornost",
+    "other": "{count} vyžaduje pozornost"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "one": "{count} rozhodnutí",
+    "few": "{count} rozhodnutí",
+    "many": "{count} rozhodnutí",
+    "other": "{count} rozhodnutí"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "one": "{count} oznámení",
+    "few": "{count} oznámení",
+    "many": "{count} oznámení",
+    "other": "{count} oznámení"
+  },
   "uiCardStackNext": "Další karta",
   "uiCardStackPrevious": "Předchozí karta",
   "uiCardStackShowNew": "Zobrazit další novou kartu",

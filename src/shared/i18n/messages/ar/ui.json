@@ -61,6 +61,33 @@
     "many": "{count} جديدة",
     "other": "{count} جديدة"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "zero": "{count} تنبيه",
+    "one": "{count} تنبيه",
+    "two": "{count} تنبيهان",
+    "few": "{count} تنبيهات",
+    "many": "{count} تنبيهًا",
+    "other": "{count} تنبيه"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "zero": "{count} قرار",
+    "one": "{count} قرار",
+    "two": "{count} قراران",
+    "few": "{count} قرارات",
+    "many": "{count} قرارًا",
+    "other": "{count} قرار"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "zero": "{count} ملاحظة",
+    "one": "{count} ملاحظة",
+    "two": "{count} ملاحظتان",
+    "few": "{count} ملاحظات",
+    "many": "{count} ملاحظة",
+    "other": "{count} ملاحظة"
+  },
   "uiCardStackNext": "البطاقة التالية",
   "uiCardStackPrevious": "البطاقة السابقة",
   "uiCardStackShowNew": "عرض البطاقة الجديدة التالية",

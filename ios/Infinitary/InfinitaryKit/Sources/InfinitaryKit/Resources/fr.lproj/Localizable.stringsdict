@@ -6195,6 +6195,60 @@
       <string>%1$ld nouvelles</string>
     </dict>
   </dict>
+  <key>uiCardStackNewAttention</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld demande de l’attention</string>
+      <key>many</key>
+      <string>%1$ld demandent de l’attention</string>
+      <key>other</key>
+      <string>%1$ld demandent de l’attention</string>
+    </dict>
+  </dict>
+  <key>uiCardStackNewDecisions</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld décision</string>
+      <key>many</key>
+      <string>%1$ld décisions</string>
+      <key>other</key>
+      <string>%1$ld décisions</string>
+    </dict>
+  </dict>
+  <key>uiCardStackNewNotes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld note</string>
+      <key>many</key>
+      <string>%1$ld notes</string>
+      <key>other</key>
+      <string>%1$ld notes</string>
+    </dict>
+  </dict>
   <key>uiTaskFactsFoldedDone</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

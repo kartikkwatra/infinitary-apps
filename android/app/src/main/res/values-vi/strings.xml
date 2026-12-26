@@ -10488,6 +10488,15 @@
     <plurals name="uiCardStackNew">
         <item quantity="other">%1$s mới</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="other">%1$s cần chú ý</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="other">%1$s quyết định</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="other">%1$s ghi chú</item>
+    </plurals>
     <string name="uiCardStackNext">Thẻ tiếp theo</string>
     <string name="uiCardStackPrevious">Thẻ trước</string>
     <string name="uiCardStackShowNew">Hiện thẻ mới tiếp theo</string>

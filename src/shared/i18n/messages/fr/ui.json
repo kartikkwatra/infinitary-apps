@@ -52,6 +52,24 @@
     "many": "{count} nouvelles",
     "other": "{count} nouvelles"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "one": "{count} demande de l’attention",
+    "many": "{count} demandent de l’attention",
+    "other": "{count} demandent de l’attention"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "one": "{count} décision",
+    "many": "{count} décisions",
+    "other": "{count} décisions"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "one": "{count} note",
+    "many": "{count} notes",
+    "other": "{count} notes"
+  },
   "uiCardStackNext": "Carte suivante",
   "uiCardStackPrevious": "Carte précédente",
   "uiCardStackShowNew": "Afficher la carte nouvelle suivante",

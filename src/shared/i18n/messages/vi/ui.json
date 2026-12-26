@@ -46,6 +46,18 @@
     "plural": "count",
     "other": "{count} mới"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "other": "{count} cần chú ý"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "other": "{count} quyết định"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "other": "{count} ghi chú"
+  },
   "uiCardStackNext": "Thẻ tiếp theo",
   "uiCardStackPrevious": "Thẻ trước",
   "uiCardStackShowNew": "Hiện thẻ mới tiếp theo",

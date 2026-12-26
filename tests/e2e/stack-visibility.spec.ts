@@ -14,7 +14,7 @@ import {
   REVISE_NOTE_PROMPT_MARKER,
   reviseNote,
 } from "./scenarios/reviseNote";
-import { pager, showCard, shownCard } from "./stack";
+import { newMark, pager, showCard, shownCard } from "./stack";
 
 /**
  * WI-18 stack visibility: a new card is never gone unseen. With card A on
@@ -28,7 +28,6 @@ const DECISION_TITLE = MOCK_CHOICE_CARD_TITLE;
 
 let launched: LaunchedApp;
 
-const badge = (page: Page) => page.getByRole("status").filter({ hasText: /^\d+ new$/ });
 const dots = (page: Page) => page.locator("[data-unread-dot]");
 
 test.beforeAll(async () => {
@@ -76,14 +75,14 @@ test("a new card clears when drawn; notes remain after elapsed time and revision
         .toBe(true);
     }
     await showCard(page, DECISION_TITLE);
-    await expect(badge(page)).toHaveCount(0);
+    await expect(newMark(page)).toHaveCount(0);
     await expect(dots(page)).toHaveCount(0);
 
     // Card B arrives while A is on screen.
     // The final author answer is a separate released update: wait for its real turn end.
     await askFirstmate(page, ANSWER_PROMPT_MARKER);
     await expect(pager(page, 4)).toBeVisible({ timeout: 30_000 });
-    await expect(badge(page)).toHaveText("1 new");
+    await expect(newMark(page)).toHaveText("1 note");
     await expect(dots(page)).toHaveCount(1);
     await expect(shownCard(page, DECISION_TITLE)).toBeVisible();
     await expect(shownCard(page, MOCK_ANSWER_TITLE)).toHaveCount(0);
@@ -94,7 +93,7 @@ test("a new card clears when drawn; notes remain after elapsed time and revision
       await (side === "before" ? previous : next).click();
     }
     await expect(heading).toBeVisible();
-    await expect(badge(page)).toHaveCount(0);
+    await expect(newMark(page)).toHaveCount(0);
     await expect(dots(page)).toHaveCount(0);
   });
 
@@ -111,14 +110,14 @@ test("a new card clears when drawn; notes remain after elapsed time and revision
     await page.clock.install();
     await page.clock.fastForward("20:00");
     await askFirstmate(page, ANSWER_PROMPT_MARKER);
-    await expect(badge(page)).toHaveText("1 new", { timeout: 30_000 });
+    await expect(newMark(page)).toHaveText("1 note", { timeout: 30_000 });
     await expect(pager(page, 5)).toBeVisible();
     // Two answer cards share a title, so page by the dots until none is left.
     while ((await dots(page).count()) > 0) {
       const side = await dots(page).first().getAttribute("data-unread-dot");
       await (side === "before" ? previous : next).click();
     }
-    await expect(badge(page)).toHaveCount(0);
+    await expect(newMark(page)).toHaveCount(0);
     await expect(shownCard(page, MOCK_QUOTA_NOTE_TITLE)).toHaveCount(0);
 
     await showCard(page, MOCK_QUOTA_NOTE_TITLE);
@@ -135,7 +134,7 @@ test("a new card clears when drawn; notes remain after elapsed time and revision
       { title: MOCK_QUOTA_NOTE_TITLE, text: REVISE_NOTE_PROMPT_MARKER },
     );
     await expect(pager(page, 5)).toBeVisible({ timeout: 30_000 });
-    await expect(badge(page)).toHaveText("1 new");
+    await expect(newMark(page)).toHaveText("1 note");
     await expect(dots(page)).toHaveCount(1);
     await expect(shownCard(page, DECISION_TITLE)).toBeVisible();
 
@@ -143,7 +142,7 @@ test("a new card clears when drawn; notes remain after elapsed time and revision
     await expect(
       cardBody(page, MOCK_QUOTA_NOTE_TITLE).getByText(MOCK_REVISED_NOTE_TEXT),
     ).toBeVisible();
-    await expect(badge(page)).toHaveCount(0);
+    await expect(newMark(page)).toHaveCount(0);
     await expect(dots(page)).toHaveCount(0);
   });
 });

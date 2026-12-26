@@ -3,13 +3,15 @@ export interface CardStackProps {
   index?: number;
   /** Total cards in the stack; ghost edges peek above when > 1. */
   count?: number;
+  /** Each unseen card's kind, the visible one's included: the badge says the count of each. */
+  newKinds?: ("decision" | "attention" | "note")[];
   /** Unseen cards before the visible one: an accent dot on "Previous card". */
   unreadBefore?: number;
   /** Unseen cards after the visible one: an accent dot on "Next card". */
   unreadAfter?: number;
   onPrev?: () => void;
   onNext?: () => void;
-  /** When the visible card is the only new one, "1 new" is a button whose press marks that card read. */
+  /** When the visible card is the only new one, "N new" is a button whose press marks that card read. */
   onSeeShown?: () => void;
   /** The arrows' key hints (IconButton `keys` and `aria-keyshortcuts`): the window's keys that page the same way. */
   prevKeys?: { keys?: string; "aria-keyshortcuts"?: string };

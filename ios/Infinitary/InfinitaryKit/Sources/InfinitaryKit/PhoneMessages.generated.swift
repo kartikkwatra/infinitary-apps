@@ -9802,6 +9802,9 @@ public enum PhoneMessages {
     public static func `uiCardRestore`() -> String { PhoneWords.format("uiCardRestore", []) }
     public static func `uiCardStackMarkShownRead`() -> String { PhoneWords.format("uiCardStackMarkShownRead", []) }
     public static func `uiCardStackNew`(`count`: Int) -> String { PhoneWords.format("uiCardStackNew", [`count`]) }
+    public static func `uiCardStackNewAttention`(`count`: Int) -> String { PhoneWords.format("uiCardStackNewAttention", [`count`]) }
+    public static func `uiCardStackNewDecisions`(`count`: Int) -> String { PhoneWords.format("uiCardStackNewDecisions", [`count`]) }
+    public static func `uiCardStackNewNotes`(`count`: Int) -> String { PhoneWords.format("uiCardStackNewNotes", [`count`]) }
     public static func `uiCardStackNext`() -> String { PhoneWords.format("uiCardStackNext", []) }
     public static func `uiCardStackPrevious`() -> String { PhoneWords.format("uiCardStackPrevious", []) }
     public static func `uiCardStackShowNew`() -> String { PhoneWords.format("uiCardStackShowNew", []) }
@@ -19931,6 +19934,9 @@ extension PhoneWords {
         "uiCardRestore": [],
         "uiCardStackMarkShownRead": [],
         "uiCardStackNew": ["count"],
+        "uiCardStackNewAttention": ["count"],
+        "uiCardStackNewDecisions": ["count"],
+        "uiCardStackNewNotes": ["count"],
         "uiCardStackNext": [],
         "uiCardStackPrevious": [],
         "uiCardStackShowNew": [],
@@ -20605,6 +20611,9 @@ extension PhoneWords {
         "uiCardListAside": "count",
         "uiCardListCount": "count",
         "uiCardStackNew": "count",
+        "uiCardStackNewAttention": "count",
+        "uiCardStackNewDecisions": "count",
+        "uiCardStackNewNotes": "count",
         "uiTaskFactsFoldedDone": "count",
         "uiTaskFactsFoldedMore": "count",
         "uiTaskFactsPlanSkipped": "count",

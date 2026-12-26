@@ -49,6 +49,21 @@
     "one": "{count} neu",
     "other": "{count} neu"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "one": "{count} braucht Aufmerksamkeit",
+    "other": "{count} brauchen Aufmerksamkeit"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "one": "{count} Entscheidung",
+    "other": "{count} Entscheidungen"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "one": "{count} Notiz",
+    "other": "{count} Notizen"
+  },
   "uiCardStackNext": "Nächste Karte",
   "uiCardStackPrevious": "Vorherige Karte",
   "uiCardStackShowNew": "Nächste neue Karte anzeigen",

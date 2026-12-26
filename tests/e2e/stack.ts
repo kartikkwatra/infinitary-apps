@@ -111,6 +111,9 @@ export function readAgain(
 export const pager = (page: Page, count: number) =>
   page.locator(`[data-card-pager][data-pager-count="${count}"]`);
 
+/** The pager's new mark, a button or a plain badge, whatever it says. */
+export const newMark = (page: Page) => page.locator('[data-card-pager-lane] [role="status"]');
+
 export const pagerAt = (page: Page, position: number, count: number) =>
   page.locator(`[data-card-pager][data-pager-position="${position}"][data-pager-count="${count}"]`);
 

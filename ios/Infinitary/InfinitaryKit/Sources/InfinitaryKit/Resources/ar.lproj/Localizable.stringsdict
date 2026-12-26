@@ -8259,6 +8259,78 @@
       <string>%1$ld جديدة</string>
     </dict>
   </dict>
+  <key>uiCardStackNewAttention</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>%1$ld تنبيه</string>
+      <key>one</key>
+      <string>%1$ld تنبيه</string>
+      <key>two</key>
+      <string>%1$ld تنبيهان</string>
+      <key>few</key>
+      <string>%1$ld تنبيهات</string>
+      <key>many</key>
+      <string>%1$ld تنبيهًا</string>
+      <key>other</key>
+      <string>%1$ld تنبيه</string>
+    </dict>
+  </dict>
+  <key>uiCardStackNewDecisions</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>%1$ld قرار</string>
+      <key>one</key>
+      <string>%1$ld قرار</string>
+      <key>two</key>
+      <string>%1$ld قراران</string>
+      <key>few</key>
+      <string>%1$ld قرارات</string>
+      <key>many</key>
+      <string>%1$ld قرارًا</string>
+      <key>other</key>
+      <string>%1$ld قرار</string>
+    </dict>
+  </dict>
+  <key>uiCardStackNewNotes</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>%1$ld ملاحظة</string>
+      <key>one</key>
+      <string>%1$ld ملاحظة</string>
+      <key>two</key>
+      <string>%1$ld ملاحظتان</string>
+      <key>few</key>
+      <string>%1$ld ملاحظات</string>
+      <key>many</key>
+      <string>%1$ld ملاحظة</string>
+      <key>other</key>
+      <string>%1$ld ملاحظة</string>
+    </dict>
+  </dict>
   <key>uiTaskFactsFoldedDone</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>
