@@ -1706,6 +1706,7 @@ async function buildServices(
     activity,
     knowledge,
     updateChecker,
+    terminalSteps,
     adminSteps: new HomeAdminSteps({
       host,
       standIns,

@@ -4,6 +4,8 @@ import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { POWERSHELL_7_MODULE_PATH } from "../../../tests/fixtures/powershell7ModulePath";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import type { Systemctl } from "../helper/serviceLifecycle";
+import { setWorkDisplay } from "../helper/workDisplay";
 import { runInTerminal } from "./opener";
 
 // The #399 plan's opener (docs/required-actions.md, "Opening it"): the
@@ -172,5 +174,87 @@ describe.skipIf(process.platform === "win32")("opening a step in a terminal", ()
     const group = await killWrapper(record, "running");
     expect(await result).toEqual({ status: "unknown" });
     await endGroup(group);
+  });
+});
+
+// The captain's computer (SCR-989's report): a run the computer started before
+// the desktop saved no screen and opened no terminal until it next restarted.
+// The press now reads the desktop's screen from the user's systemd, through the
+// real choice of terminal: `$TERMINAL` is a stand-in that keeps what it was
+// handed.
+describe.skipIf(process.platform === "win32")("a run that started with no screen", () => {
+  const BOOTED = "HOME=/home/sam\nXDG_RUNTIME_DIR=/run/user/1000";
+  const DESKTOP = `DISPLAY=:0\n${BOOTED}\nWAYLAND_DISPLAY=wayland-1`;
+
+  /** The work mode's own display is `:99`; `session` is what it replaced. */
+  async function press(
+    session: { DISPLAY?: string },
+    manager: { ok: boolean; output: string } | null,
+  ) {
+    const root = scratchDir("infinitary-terminal-screen-");
+    const record = join(root, "screen");
+    const terminal = join(root, "terminal");
+    writeFileSync(
+      terminal,
+      `#!/bin/sh\nprintf '%s|%s' "\${DISPLAY-}" "\${WAYLAND_DISPLAY-}" > '${record}'\nprintf 'not-run closed\\n' > "$(dirname "$3")/status"\n`,
+      { mode: 0o700 },
+    );
+    let asked = 0;
+    let opened = 0;
+    vi.stubEnv("TERMINAL", terminal);
+    vi.stubEnv("DISPLAY", ":99");
+    vi.stubEnv("WAYLAND_DISPLAY", undefined);
+    setWorkDisplay({ display: ":99", session });
+    try {
+      const result = await runInTerminal(RUN, {
+        platform: "linux",
+        pollMs: 50,
+        onOpened: () => opened++,
+        systemctl: () =>
+          manager &&
+          (Object.assign(async () => {
+            asked++;
+            return manager;
+          }) as Systemctl),
+      });
+      const screen = existsSync(record) ? readFileSync(record, "utf8") : undefined;
+      return { result: result.status, screen, asked, opened };
+    } finally {
+      setWorkDisplay(undefined);
+      vi.unstubAllEnvs();
+    }
+  }
+
+  it("opens on the desktop that came up after it, asking again at each press", async () => {
+    expect(await press({}, { ok: true, output: BOOTED })).toEqual({
+      result: "no-terminal",
+      screen: undefined,
+      asked: 1,
+      opened: 0,
+    });
+    expect(await press({}, { ok: true, output: DESKTOP })).toEqual({
+      result: "not-run",
+      screen: ":0|wayland-1",
+      asked: 1,
+      opened: 1,
+    });
+  });
+
+  it("keeps the screen a run inside the desktop saved, asking nothing", async () => {
+    expect(await press({ DISPLAY: ":1" }, { ok: true, output: DESKTOP })).toEqual({
+      result: "not-run",
+      screen: ":1|",
+      asked: 0,
+      opened: 1,
+    });
+  });
+
+  it("opens no terminal where the user's systemd fails, is missing, or names only the hidden screen", async () => {
+    for (const manager of [
+      { ok: false, output: DESKTOP },
+      null,
+      { ok: true, output: "DISPLAY=:99" },
+    ])
+      expect(await press({}, manager)).toMatchObject({ result: "no-terminal", opened: 0 });
   });
 });

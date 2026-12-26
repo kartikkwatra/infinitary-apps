@@ -609,6 +609,10 @@ export const ACTION_EXCEPTIONS: Partial<Record<CoreInvokeChannel, ActionExceptio
     "other-computer",
     "A computer's administrator policy, told to its home; no one changes it in the app",
   ],
+  "inf:work:terminal-opened": [
+    "other-computer",
+    "A computer's word that a step's terminal started there; not something anyone does in the app",
+  ],
   "inf:call:start": [
     "window",
     "A call through this window's own microphone and speakers, which only the person at it starts",

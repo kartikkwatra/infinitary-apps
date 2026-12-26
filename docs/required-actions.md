@@ -230,11 +230,13 @@ The one-time Mac file service restart, Linux boot permission and password-free u
 ### Opening it
 
 The home opens the step itself when `this-mac` was pressed, and sends a computer that runs work the `inf:computer:terminal-step` order with the step's generation and a fresh run id (`startTerminalSteps`).
+That computer says when its terminal started with `inf:work:terminal-opened` (`terminal-step-opened.md`); for one from before that request, the thread hears that it opened as the order goes.
 The opener writes a fixed wrapper, the command embedded as data, into a fresh private folder only the person can read, and hands it to the system's own opener, with no Apple Events, typed keys or administrator prompt of its own (`runInTerminal`, `src/core/terminalStep/opener.ts`):
 
 - A Mac opens the `.command` file through `/usr/bin/open`, which LaunchServices hands to the person's terminal for that kind of file.
 - A Linux computer with a display of the person's own starts `$TERMINAL`, then the first of `x-terminal-emulator`, `gnome-terminal`, `konsole`, `xfce4-terminal`, `kitty`, `alacritty` and `xterm` it finds.
   A computer that runs work opens it on the display and key file it started with, never on the hidden display it draws its own windows on (`terminalEnv`).
+  A run that started with no display, such as one the computer started before the desktop, asks the user's systemd for the session's display at each press (`readSessionDisplay`); where that names none, or does not answer, no terminal opens.
 - A Windows PC opens the PowerShell wrapper in Windows Terminal, or in a console window of its own when Windows Terminal is missing.
   A command that needs elevation carries it in its own text, such as `Start-Process -Verb RunAs`.
   The terminal gets no module path, so Windows PowerShell builds its own, the person's own module folders included, as when they open it themselves; one handed down from PowerShell 7 would name PowerShell 7's own copies of the modules both ship, and Windows PowerShell cannot load its Security module from there (`docs/windows.md`, "Windows PowerShell").
@@ -243,7 +245,7 @@ The opener writes a fixed wrapper, the command embedded as data, into a fresh pr
 The wrapper is one function called on its last line, so the shell has read all of it before anything runs (`posixWrapper`, `powershellWrapper`).
 It prints the step's title, folder and version, refuses a folder that is missing, at another commit or with uncommitted edits before asking anything, prints the command and runs exactly that text in the person's login shell only after Return.
 End of input, a closed window or anything typed before Return runs nothing.
-The thread hears that it opened, then how it ended: the exit status and the last 200 lines of output, or why nothing ran; the private folder goes once the result is read.
+The thread hears that it opened once a terminal has started, then how it ended: the exit status and the last 200 lines of output, or why nothing ran; the private folder goes once the result is read.
 Exit 0 in a local terminal completes a step with completion `terminal` as “Ran in your terminal” (`TaskDeliveries.completeCaptainAction`); a card shown again during the run, by Show the card or once a wait set and cleared during it, comes down with it, as an observed completion's does.
 Any other outcome offers the step again, as It failed does; a non-zero exit and a folder that was not ready also wake the first mate once with the outcome (the `terminal-step` wake), while the captain's own no, a closed window or typed text, wakes no one.
 A terminal that ends with no word of its own, such as a killed one or a window closed without a hang-up signal, reads as a closed window before Return and as unknown once the command started; the wrapper's process number and a mark it leaves before the command tell the two apart.

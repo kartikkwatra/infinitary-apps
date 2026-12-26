@@ -121,6 +121,7 @@ import type { TaskProtocol } from "./tasks/taskProtocol";
 import type { TaskService } from "./tasks/taskService";
 import type { TaskTimeline } from "./tasks/taskTimeline";
 import type { HomeAdminSteps } from "./terminalStep/homeAdminSteps";
+import type { TerminalSteps } from "./terminalStep/terminalSteps";
 import type { UpdateChecker } from "./update/updateChecker";
 import type { ProjectChanges } from "./workspace/projectChanges";
 import type { ProjectContributions } from "./workspace/projectContributions";
@@ -555,4 +556,5 @@ export type CoreServices = {
   knowledge?: KnowledgeService;
   updateChecker: UpdateChecker;
   adminSteps: HomeAdminSteps;
+  terminalSteps: Pick<TerminalSteps, "opened">;
 };

@@ -1468,6 +1468,11 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
       deviceTailscale.reportedFromWork(actor.deviceId, status, network);
       return { ok: true } as InvokeResponse<C>;
     }
+    if (channel === "inf:work:terminal-opened") {
+      const [runId] = parseInvokeRequest("inf:work:terminal-opened", rawArgs);
+      services.terminalSteps.opened(actor.deviceId, runId);
+      return { ok: true } as InvokeResponse<C>;
+    }
     return services.placed.answer(actor.deviceId, channel, request);
   };
 
