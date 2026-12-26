@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ANNOUNCE_SERVICE } from "./announce";
 import type { DnsSdRun } from "./dnsSd";
 import { ANNOUNCED_HOMES_MAX, announcedWithAvahi, announcedWithDnsSd } from "./findHome";
@@ -23,6 +23,10 @@ function standIn(lines: (args: readonly string[]) => readonly string[]) {
   };
   return { run, asked };
 }
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("hearing where a home announces itself", () => {
   it("asks dns-sd for each announced name and answers where each can be reached", async () => {
@@ -111,5 +115,31 @@ describe("hearing where a home announces itself", () => {
     expect(asked).toEqual([
       ["--parsable", "--resolve", "--terminate", "--no-db-lookup", ANNOUNCE_SERVICE],
     ]);
+  });
+
+  it("stops an avahi-browse that never ends, and answers what it heard", async () => {
+    // INA-110: a computer that runs work stayed cut off after its home restarted,
+    // since the dial waited for an avahi-browse that never ended.
+    vi.useFakeTimers();
+    let stopped = 0;
+    const run: DnsSdRun = (_args, heard) => {
+      heard.line("=;eth0;IPv4;studio;_infinitary._tcp;local;studio.local;192.168.1.20;47623;");
+      return {
+        stop: () => {
+          stopped += 1;
+        },
+      };
+    };
+    let found: readonly string[] | null = null;
+    void announcedWithAvahi(run).then((at) => {
+      found = at;
+    });
+    // Avahi gives one address five seconds to resolve, so a look that long is not cut.
+    await vi.advanceTimersByTimeAsync(6_000);
+    expect(found).toBeNull();
+    expect(stopped).toBe(0);
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(found).toEqual(["192.168.1.20:47623"]);
+    expect(stopped).toBe(1);
   });
 });
