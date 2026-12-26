@@ -17,6 +17,7 @@ import { INFINITARY_ENV_DTS } from "./seed/infinitaryEnv.generated";
 const inventoryFiles = [
   "src/shared/personal/contracts.ts",
   "src/shared/personal/knowledgeContracts.ts",
+  "src/shared/personal/waitContracts.ts",
 ] as const;
 // The selector reads this declaration statically, never by importing a test.
 void inventoryFiles;
@@ -39,6 +40,7 @@ describe("infinitary-env.d.ts", () => {
     const exported = [
       CONTRACTS_PATH,
       join(dirname(CONTRACTS_PATH), "knowledgeContracts.ts"),
+      join(dirname(CONTRACTS_PATH), "waitContracts.ts"),
     ].flatMap((path) => [
       ...readFileSync(path, "utf8").matchAll(/^export (type|interface) (\w+)/gm),
     ]);

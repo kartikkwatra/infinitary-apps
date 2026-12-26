@@ -7,6 +7,7 @@ import type {
   PanelKnowledgeFindings,
   PanelKnowledgeGraph,
 } from "./knowledgeContracts";
+import type { PanelTaskLineWait, PanelTaskWait } from "./waitContracts";
 
 // --- the shared store ------------------------------------------------------
 
@@ -219,20 +220,12 @@ export type PanelTaskMove =
 /** Whether a move is open to a task now, or why not, in the app's words. */
 export type PanelMoveAllowance = { ok: true } | { ok: false; text: string };
 
-/** A standing wait fact, shared with the task read; never a scheduling instruction. */
-export type PanelTaskWait = {
-  id: string;
-  kind: "dependency" | "checks" | "run" | "job" | "allowance" | "start" | "decision" | "backlog";
-  label: string;
-  taskKeys?: string[];
-  since?: number;
-  next?: { kind: "next-read" | "check-back" | "reset" | "start"; at: number };
-};
+export type * from "./waitContracts";
 
 /** One row of the live task board. */
 export type PanelTaskRow = {
   /** Its heavy run waits in a computer's line (`TaskView.lineWait`). */
-  lineWait?: { computer: string; since: number; askedBytes: number; freeBytes?: number };
+  lineWait?: PanelTaskLineWait;
   /** Optional standing wait projection, never a list-row presentation requirement. */
   waits?: PanelTaskWait[];
   id: string;

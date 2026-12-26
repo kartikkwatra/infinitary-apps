@@ -274,8 +274,15 @@ Neither ever stops, pauses or re-queues a running run.
 A crewmate is served the line's instruction (`CREWMATE_LOAD_LINE`) and the load wrapper's words in the secrets line only where the switch is on, read when its conversation starts; the load command stays in every shell, so a background job keeps its cancel line, and its bare help says when that computer's scheduler is off.
 A work computer whose Infinitary does not read the switch (`load-scheduler.md`) keeps its line on, so while its switch reads off the home grants its tasks no load command.
 
-The update that brought the switch kept it on, recorded as set, on a first mate's computer whose line had served a run before it (`LoadLine.servedBefore`) or kept a restart place, read at its first open of that version, since only a waiting run can go to GitHub ("Running on GitHub").
-On a computer that runs work it stayed on only where the line held a run then, and turned off on the others; the home reads that from the first answer to its load order, which says `holds` when that line holds a run or a restart place.
+The update that brought the switch kept it on,
+recorded as set,
+on a first mate's computer whose line had served a run before it (`LoadLine.servedBefore`) or kept a restart place,
+read at its first open of that version,
+since only a waiting run can go to GitHub ("Running on GitHub").
+On a computer that runs work it stayed on only where the line held a run then,
+and turned off on the others;
+the home reads that from the first answer to its load order,
+which says `holds` when that line holds a run or a restart place.
 Until it decides, the home sends that computer no `scheduler`, so its line stays as it was.
 A computer added later starts off.
 

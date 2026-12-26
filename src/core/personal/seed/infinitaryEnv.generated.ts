@@ -227,10 +227,18 @@ declare module "@infinitary/contracts" {
     next?: { kind: "next-read" | "check-back" | "reset" | "start"; at: number };
   };
 
+  /** A heavy run waiting in a computer's line: what it asks and, when read, what is free there. */
+  export type PanelTaskLineWait = {
+    computer: string;
+    since: number;
+    askedBytes: number;
+    freeBytes?: number;
+  };
+
   /** One row of the live task board. */
   export type PanelTaskRow = {
     /** Its heavy run waits in a computer's line (\`TaskView.lineWait\`). */
-    lineWait?: { computer: string; since: number; askedBytes: number; freeBytes?: number };
+    lineWait?: PanelTaskLineWait;
     /** Optional standing wait projection, never a list-row presentation requirement. */
     waits?: PanelTaskWait[];
     id: string;
