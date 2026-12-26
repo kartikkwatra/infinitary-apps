@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "cards-drop-change-notice-line",
+      "reason": "Removes one sentence from the card-writing instructions the first mate and crewmates are served; no view or feature changes."
+    }
+  ]
+}

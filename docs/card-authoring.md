@@ -1422,10 +1422,9 @@ Five sentence habits (contract 4.58, FI3-542): one fact per sentence in at most 
 The design skill's `copy/Vocabulary.prompt.md` ("How a line reads") is their home and says where they came from.
 They are scored by hand on recorded cards (`clear_copy_share`, `docs/replay-harness.md`) and never linted.
 
-A card about a change (INF-2326) says near its start whether people using the project will notice it, naming any loss beside any gain, or that it changes only how the project is built, checked or documented.
-A card recommending for or against a change (INF-13270's approved plan) also says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, as far as its evidence shows, and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them.
+A card recommending for or against a change (INF-13270's approved plan) says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, as far as its evidence shows, and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them.
 One recommending against a change also says what the change would put at risk, and another choice it offers gets a sentence only for a cost beyond leaving things as they are.
-`CARD_AUTHORING` carries both to every card author, and the merge card's What changed section asks for that effect first.
+`CARD_AUTHORING` carries it to every card author, and the merge card's What changed section asks for that effect first.
 The design skill's `copy/Vocabulary.prompt.md` ("A card about a change") is their home.
 They are scored by hand on recorded cards (`change_effect_share` and `change_stakes_share`, `docs/replay-harness.md`).
 

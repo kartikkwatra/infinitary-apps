@@ -111,7 +111,6 @@ The standard's dictionary was not adopted: it has no "pass", "fail", "fix", "now
 5. Three or more actions in a row are a numbered list.
 
 **A card about a change** (INF-2326; `CARD_AUTHORING` carries it to every card author).
-A card about a change says near its start whether people using the project will notice it, naming any loss beside any gain, or that it changes only how the project is built, checked or documented.
 A card recommending for or against a change (INF-13270) says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, such as privacy, reliability or speed, as far as its evidence shows.
 The same sentences say what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them; one recommending against a change also says what the change would put at risk.
 Another choice the card offers gets a sentence only for a cost beyond leaving things as they are.
