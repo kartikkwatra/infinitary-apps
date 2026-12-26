@@ -524,7 +524,7 @@ The hooks a body writes are Infinitary's (`data-inf-*`, the `inf-*` classes, `in
 For finished code-work merge cards the title carries the answer and the body opens at Why under the outline above; other cards orient the reader first, then give a brief answer.
 Explain visually wherever a picture carries a point better than prose.
 Each part of an explanation gets its own figure, never one crowded drawing, and a figure carries its own names and numbers, the deciding one at display size.
-The open body is the answer, the figures, one sentence beside each, and any questions.
+The open body is the answer, the figures and any questions.
 The rest - reasons, steps, caveats, a plan's spec for its builder, evidence, paths - folds in a `<details>` whose `<summary>` names what is inside, so long text is supporting material a reader opens, never the card's first read.
 The served words are `CARD_AUTHORING`'s and the answer brief's (`answerShape`, `src/core/orchestrator/intentBrief.ts`); the replay report counts the open words per card (`docs/replay-harness.md`) and nothing refuses a card for its length.
 
@@ -863,7 +863,7 @@ Mechanism and the security review: `docs/live-prototype-security.md`, "Agent scr
 No figure shape is prescribed.
 Draw whatever the explanation calls for - a diagram, a chart, a picture of the thing itself - and let the design system make it look like the app.
 A drawing of a project's screens is the one exception: it takes that project's own look (Style, above).
-Each part of an explanation gets its own figure, never one crowded drawing, and the figure carries its own names and numbers, the deciding one at display size, with one sentence beside it.
+Each part of an explanation gets its own figure, never one crowded drawing, and the figure carries its own names and numbers, the deciding one at display size.
 
 The design skill states the whole rule (`.claude/skills/infinitary-design/components/viz/Viz.prompt.md`); in brief:
 

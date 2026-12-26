@@ -806,7 +806,7 @@ function answerShape(internalStep: boolean): string {
       "Your report is that answer and is handed to the next step verbatim, so put all of it there: what you found and the evidence, including paths, commands and a reproduction.",
       FLEET_STARTED_ANSWER_WORDS,
       "A card you show orients the captain, then gives the answer in a sentence and draws it, with a figure for each part of the explanation, and the captain's replies come to you there, not through the first mate.",
-      "Each figure carries its own names and numbers, with one sentence beside it; everything else - reasoning, steps, caveats, evidence, paths - goes in <details> whose <summary> names what is inside.",
+      "Each figure carries its own names and numbers; everything else - reasoning, steps, caveats, evidence, paths - goes in <details> whose <summary> names what is inside.",
       ANSWER_CONTINUES_CARD,
       "When the captain's replies change the answer, report it again in full - the final agreed version, with their tweaks and anything decided on the card - before they choose.",
       "Rigor: none - this task ships nothing.",
@@ -817,7 +817,7 @@ function answerShape(internalStep: boolean): string {
   const shape = [
     "Answer shape: this task's deliverable is an answer, not a change, and it lands as one card.",
     "The card orients the captain, gives the answer in a sentence and then draws it - how the thing works, how the options differ, what the state or the layout is - with a figure for each part of the explanation.",
-    "Each figure carries its own names and numbers, the deciding number at display size, with one sentence beside it. The open card is the answer, the figures, their sentences and any questions; everything else - reasoning, steps, caveats, a plan's spec for the builder, evidence, paths and commands - goes in <details> whose <summary> names what is inside.",
+    "Each figure carries its own names and numbers, the deciding number at display size. The open card is the answer, the figures and any questions; everything else - reasoning, steps, caveats, a plan's spec for the builder, evidence, paths and commands - goes in <details> whose <summary> names what is inside.",
     "When your findings leave the captain a next step, put it in the card's actions with one recommended default, each choice saying what follows; an answer that leaves them none stays a note naming the crew's next step and its owner.",
     ANSWER_REPLY_WORDS,
     ANSWER_CONTINUES_CARD,

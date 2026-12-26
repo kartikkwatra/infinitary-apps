@@ -1,7 +1,7 @@
 How a figure should look to belong in Infinitary.
 No shape is prescribed: draw whatever the explanation calls for - a diagram, a chart, a map of a flow, a picture of the thing itself - and let these rules make it look like the app.
 A drawing of a project's screens is the one exception: it takes that project's own colors, type, spacing and controls, read from its source, and for Infinitary's own screens those are these rules (`docs/card-authoring.md`, "Style").
-Each part of an explanation gets its own figure, never one crowded drawing, and a figure carries its own names and numbers, the deciding one at display size, with one sentence beside it.
+Each part of an explanation gets its own figure, never one crowded drawing, and a figure carries its own names and numbers, the deciding one at display size.
 
 A figure is inline SVG, written by hand.
 There is no helper to call: a card body loads nothing but the host's own copies of what it names - its pictures, and a preview's project fonts - and every mark below is ordinary SVG that any body - scripted or not - can carry.

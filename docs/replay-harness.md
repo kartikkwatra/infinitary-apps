@@ -242,7 +242,7 @@ It carries:
   Both are graded `higher`, and neither is a lint - which section a question belongs to and which verb fits are the author's judgment.
 - **The open words row** (INF-3749): `mean_card_open_words`, beside `visual_card_share` and `mean_card_body_chars`, is the mean number of words an agent's card shows before the reader opens anything (`cardOpenWords`, `scripts/interaction-metrics.ts`).
   An expand counts only its summary, and a drawing, canvas, script or style counts nothing, since its labels belong to the picture; a figure's caption is open words.
-  It is observational, and nothing refuses a card for its length: it shows whether cards follow `CARD_AUTHORING`'s rule that the open body is the answer, the figures, one sentence beside each and any questions.
+  It is observational, and nothing refuses a card for its length: it shows whether cards follow `CARD_AUTHORING`'s rule that the open body is the answer, the figures and any questions.
 - **Data per metric:** its direction, the measured Sep 14 value, and the captain's target.
   A metric whose `direction` is `either` is **observational**: it is written to the baseline and printed in the report, and the gate never grades it.
   A tier mix that moves toward high is the policy working, not a regression - but the move still has to be explained, which is what having it in the baseline diff buys.

@@ -140,7 +140,7 @@ export const AFTER_MERGE_STORY_RULE =
  * the card and "follow[s] the picture-first principle as well".
  */
 export const WHAT_CHANGED_PART_RULE =
-  "Optional whatChangedPart names an HTML file in your card body folder drawn under What changed on the merge card (PR keeps bullets): lead with a figure/picture per change and one sentence beside each, rest in <details>, no question or button.";
+  "Optional whatChangedPart names an HTML file in your card body folder drawn under What changed on the merge card (PR keeps bullets): lead with a figure/picture per change, rest in <details>, no question or button.";
 
 /**
  * INF-7850's merge-card-files part: the story, not the card call, names the

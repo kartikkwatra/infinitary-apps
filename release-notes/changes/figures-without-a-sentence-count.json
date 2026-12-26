@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "figures-without-a-sentence-count",
+      "reason": "Internal: the card instructions served to the first mate and the crew no longer ask for one sentence beside each picture, and the Self-improvement review card's page no longer asks what the person declined before. No screen, control or card drawing changes."
+    }
+  ]
+}

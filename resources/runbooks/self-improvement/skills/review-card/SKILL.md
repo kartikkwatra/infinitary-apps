@@ -22,7 +22,7 @@ They should finish it feeling the review did the reading for them.
    - one sentence on what the person would notice, with any loss beside the gain;
    - its pick, a radio group in the open with the step you would take marked recommended;
    - a folded "Evidence" holding the examples with dates, the counts, and any wording to save whole (new wording beside the wording in force when it revises one).
-6. **Folded at the end.** "Left out and why" (including what the person declined before and why it is not back), "How I counted" (the window, what you read, that you changed nothing), and "What happens next" (who carries each pick out).
+6. **Folded at the end.** "Left out and why", "How I counted" (the window, what you read, that you changed nothing), and "What happens next" (who carries each pick out).
 
 When a review decides many like items, such as backlog tasks, the findings are one table instead: a row per item with its few-word reason and a radio per pick, the recommended pick outlined.
 
