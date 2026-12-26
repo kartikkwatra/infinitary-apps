@@ -80,6 +80,7 @@ import {
   expectCardSeen,
   expectEndedCard,
   expectNoCard,
+  newMark,
   pager,
   showCard,
   shownCard,
@@ -652,7 +653,7 @@ test("a reply keeps the card shown with its thread while another card waits; an 
   expect(cardId).toBeTruthy();
   await expandDock(page, "activity");
 
-  const newBadge = page.getByRole("status").filter({ hasText: /^\d+ new$/ });
+  const newBadge = newMark(page);
   const asked = feedLine(page, askedUnder(THREAD_CARD_TITLE));
   const askedBefore = await asked.count();
   const thread = shownEntry(page).locator("[data-card-thread]");

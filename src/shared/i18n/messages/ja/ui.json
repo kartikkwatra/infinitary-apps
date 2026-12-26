@@ -46,6 +46,18 @@
     "plural": "count",
     "other": "{count}件の新着"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "other": "要確認{count}件"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "other": "判断{count}件"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "other": "お知らせ{count}件"
+  },
   "uiCardStackNext": "次のカード",
   "uiCardStackPrevious": "前のカード",
   "uiCardStackShowNew": "次の新着カードを表示",

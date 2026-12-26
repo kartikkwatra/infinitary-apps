@@ -11520,6 +11520,24 @@
         <item quantity="many">%1$s nowych</item>
         <item quantity="other">%1$s nowej</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="one">%1$s wymaga uwagi</item>
+        <item quantity="few">%1$s wymagają uwagi</item>
+        <item quantity="many">%1$s wymaga uwagi</item>
+        <item quantity="other">%1$s wymaga uwagi</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="one">%1$s decyzja</item>
+        <item quantity="few">%1$s decyzje</item>
+        <item quantity="many">%1$s decyzji</item>
+        <item quantity="other">%1$s decyzji</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="one">%1$s notatka</item>
+        <item quantity="few">%1$s notatki</item>
+        <item quantity="many">%1$s notatek</item>
+        <item quantity="other">%1$s notatki</item>
+    </plurals>
     <string name="uiCardStackNext">Następna karta</string>
     <string name="uiCardStackPrevious">Poprzednia karta</string>
     <string name="uiCardStackShowNew">Pokaż następną nową kartę</string>

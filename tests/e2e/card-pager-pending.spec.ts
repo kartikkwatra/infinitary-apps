@@ -107,7 +107,7 @@ test("the pager previews pending destinations while unread cues follow the held 
     await expect(pagerAt(page, 2, 3)).toBeVisible();
     await expect(number).toHaveText("2");
     await expect(after, "the unseen booking is still after the visible tide note").toHaveCount(1);
-    await expect(badge).toHaveText("1 new");
+    await expect(badge).toHaveText("1 note");
     await expect(before).toHaveCount(0);
     await expect(number).toHaveCSS("opacity", "0.4");
 
@@ -180,7 +180,7 @@ test("New and its shortcut jump through unread destinations from the held drawin
     const held = page.locator('[data-stage-entry="outgoing"][data-stage-entry-id="harbour-0"]');
     await next.click();
     await expect(held).toHaveCSS("opacity", "1");
-    await expect(badge).toHaveText("2 new");
+    await expect(badge).toHaveText("2 notes");
     await badge.click();
     await expect(
       number,
@@ -220,7 +220,7 @@ test("the New shortcut crossfades to the only unread pending note", async () => 
     const outgoingMove = await observeOutgoingMove(page);
     await next.click();
     await expect(page.locator("[data-stage-shield]")).toHaveCount(1);
-    await expect(page.locator("[data-card-new]")).toHaveText("1 new");
+    await expect(page.locator("[data-card-new]")).toHaveText("1 note");
     await page.evaluate(() => {
       const delivered = new Promise<void>((resolve) => {
         const off = window.infinitary.keyboard.onCommand(({ command }) => {

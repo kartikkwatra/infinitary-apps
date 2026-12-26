@@ -10488,6 +10488,15 @@
     <plurals name="uiCardStackNew">
         <item quantity="other">%1$s 張新的</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="other">%1$s 項需注意</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="other">%1$s 個決定</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="other">%1$s 則筆記</item>
+    </plurals>
     <string name="uiCardStackNext">下一張卡片</string>
     <string name="uiCardStackPrevious">上一張卡片</string>
     <string name="uiCardStackShowNew">顯示下一張新卡片</string>

@@ -46,6 +46,18 @@
     "plural": "count",
     "other": "{count} 张新卡片"
   },
+  "uiCardStackNewAttention": {
+    "plural": "count",
+    "other": "{count} 项需注意"
+  },
+  "uiCardStackNewDecisions": {
+    "plural": "count",
+    "other": "{count} 个决定"
+  },
+  "uiCardStackNewNotes": {
+    "plural": "count",
+    "other": "{count} 张便笺"
+  },
   "uiCardStackNext": "下一张卡片",
   "uiCardStackPrevious": "上一张卡片",
   "uiCardStackShowNew": "显示下一张新卡片",

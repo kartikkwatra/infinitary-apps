@@ -11520,6 +11520,24 @@
         <item quantity="many">%1$s новых</item>
         <item quantity="other">%1$s новые</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="one">%1$s требует внимания</item>
+        <item quantity="few">%1$s требуют внимания</item>
+        <item quantity="many">%1$s требуют внимания</item>
+        <item quantity="other">%1$s требуют внимания</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="one">%1$s решение</item>
+        <item quantity="few">%1$s решения</item>
+        <item quantity="many">%1$s решений</item>
+        <item quantity="other">%1$s решения</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="one">%1$s заметка</item>
+        <item quantity="few">%1$s заметки</item>
+        <item quantity="many">%1$s заметок</item>
+        <item quantity="other">%1$s заметки</item>
+    </plurals>
     <string name="uiCardStackNext">Следующая карточка</string>
     <string name="uiCardStackPrevious">Предыдущая карточка</string>
     <string name="uiCardStackShowNew">Показать следующую новую карточку</string>

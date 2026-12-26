@@ -7,13 +7,12 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { windowShot } from "./pictures";
-import { showCard, shownCard } from "./stack";
+import { newMark, showCard, shownCard } from "./stack";
 import { pressKey } from "./windowKeys";
 
 // INF-2022 / INF-2020: two real desktop views of one owner, isolated homes and mock subscriptions.
 // A reading clears news after delivery, not membership or the other window's selection.
 const titles = ["Sampler result", "Latency findings", "Reconnection findings"];
-const badge = (page: Page) => page.getByRole("status").filter({ hasText: /^\d+ new$/ });
 
 // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured fixture signature.
 test("two desktop views share drawn-update sightings while retaining their own selection through reload", async ({}, testInfo) => {
@@ -69,23 +68,23 @@ test("two desktop views share drawn-update sightings while retaining their own s
     );
     await resizeWindow(view.app, view.page, { width: 1280, height: 800 });
     await showCard(view.page, titles[0]!);
-    await expect(badge(view.page)).toHaveText("2 new");
-    await expect(badge(home.page)).toHaveText("2 new");
+    await expect(newMark(view.page)).toHaveText("2 notes");
+    await expect(newMark(home.page)).toHaveText("2 notes");
     await windowShot(home.page, testInfo.outputPath("home-two-new.png"));
     await windowShot(view.page, testInfo.outputPath("view-two-new.png"));
     // A keyboard page turn reads the second card only after its body draws.
     await pressKey(view.page.getByRole("button", { name: "Next card" }), "Enter");
     await expect(shownCard(view.page, titles[1]!)).toBeVisible();
-    await expect(badge(home.page)).toHaveText("1 new");
+    await expect(newMark(home.page)).toHaveText("1 note");
     await expect(shownCard(home.page, titles[0]!)).toBeVisible();
     await windowShot(home.page, testInfo.outputPath("home-after-peer-reading.png"));
     await showCard(home.page, titles[2]!);
-    await expect(badge(view.page)).toHaveCount(0);
+    await expect(newMark(view.page)).toHaveCount(0);
     await windowShot(view.page, testInfo.outputPath("view-after-home-reading.png"));
     await expect(shownCard(view.page, titles[1]!)).toBeVisible();
     await view.page.reload();
     await showCard(view.page, titles[0]!);
-    await expect(badge(view.page)).toHaveCount(0);
+    await expect(newMark(view.page)).toHaveCount(0);
     const cards = await view.page.evaluate(() => window.infinitary.cards.list());
     expect(cards.map((card) => card.title)).toEqual(titles);
     expect(cards.every((card) => card.currentUpdateSeen === true)).toBe(true);

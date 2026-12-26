@@ -53,7 +53,7 @@ test("the new-card key and badge show each new card, and the arrows go round pas
     // The hidden test window gains focus, so the shown card's sighting reaches the owner.
     await shownCard(page, titles[0]).locator("[data-card-title]").click();
     await expectUpdateSeen(page, "ring-1");
-    await expect(newBadge(page)).toHaveText("3 new");
+    await expect(newBadge(page)).toHaveText("3 notes");
 
     // INF-4547 review, the captain's pick: each press reaches a new card it has not shown, never
     // waiting for the owner's seen mark of the one before. The count drops with the window's own
@@ -63,10 +63,10 @@ test("the new-card key and badge show each new card, and the arrows go round pas
       await pressWindowKey(app, "]", ["meta", "alt", "shift"]);
       await expect(shownCard(page, titles[1])).toBeVisible();
       await expect(pagerAt(page, 2, 4)).toBeVisible();
-      await expect(newBadge(page)).toHaveText("2 new");
+      await expect(newBadge(page)).toHaveText("2 notes");
       await newBadge(page).click();
       await expect(shownCard(page, titles[2])).toBeVisible();
-      await expect(newBadge(page)).toHaveText("1 new");
+      await expect(newBadge(page)).toHaveText("1 note");
       await pressWindowKey(app, "]", ["meta", "alt", "shift"]);
       await expect(shownCard(page, titles[3])).toBeVisible();
       await expect(pagerAt(page, 4, 4)).toBeVisible();

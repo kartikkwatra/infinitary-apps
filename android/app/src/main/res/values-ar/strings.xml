@@ -12208,6 +12208,30 @@
         <item quantity="many">%1$s جديدة</item>
         <item quantity="other">%1$s جديدة</item>
     </plurals>
+    <plurals name="uiCardStackNewAttention">
+        <item quantity="zero">%1$s تنبيه</item>
+        <item quantity="one">%1$s تنبيه</item>
+        <item quantity="two">%1$s تنبيهان</item>
+        <item quantity="few">%1$s تنبيهات</item>
+        <item quantity="many">%1$s تنبيهًا</item>
+        <item quantity="other">%1$s تنبيه</item>
+    </plurals>
+    <plurals name="uiCardStackNewDecisions">
+        <item quantity="zero">%1$s قرار</item>
+        <item quantity="one">%1$s قرار</item>
+        <item quantity="two">%1$s قراران</item>
+        <item quantity="few">%1$s قرارات</item>
+        <item quantity="many">%1$s قرارًا</item>
+        <item quantity="other">%1$s قرار</item>
+    </plurals>
+    <plurals name="uiCardStackNewNotes">
+        <item quantity="zero">%1$s ملاحظة</item>
+        <item quantity="one">%1$s ملاحظة</item>
+        <item quantity="two">%1$s ملاحظتان</item>
+        <item quantity="few">%1$s ملاحظات</item>
+        <item quantity="many">%1$s ملاحظة</item>
+        <item quantity="other">%1$s ملاحظة</item>
+    </plurals>
     <string name="uiCardStackNext">البطاقة التالية</string>
     <string name="uiCardStackPrevious">البطاقة السابقة</string>
     <string name="uiCardStackShowNew">عرض البطاقة الجديدة التالية</string>
