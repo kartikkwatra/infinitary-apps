@@ -69,7 +69,12 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A failed read of the cards leaves the stack unloaded (`cardsSnapshotLoaded`), which holds every sighting back, so the window remembers it (`cardsReadFailed`) and reads the cards again on the next return to reach: a view back in reach, or a link that came back within its grace or with a replay (`linkBack`).
   When the shown card is the only new one, "1 new" is a button that sends its sighting at once (design skill `CardStack`), so a person can always clear a mark the window did not report; a view that reads only (`readOnly`) neither sends sightings nor offers the press, as its home refuses them.
   The pager's new count includes the shown update until this window reports it drawn; arrow dots still locate only unread updates before and after it.
-  The badge, called "N new" here and on the phone, reads on the desktop as a count of each card kind (`cardPresentation`), such as "2 decisions · 1 note", so a glance says whether an arrival asks for anything; the phone's still reads "N new".
+  The badge,
+  called "N new" here and on the phone,
+  reads on the desktop as a count of each card kind (`cardPresentation`),
+  such as "2 decisions · 1 note",
+  so a glance says whether an arrival asks for anything;
+  the phone's still reads "N new".
   "N new" (`newCardIndex`) shows each new entry besides the shown one once, in the pager's order, and goes away once it has shown them all, whether or not their seen marks reached the owner, rather than going round again; before it goes, it comes back once to each entry it passed before that entry's body drew while shown (the same drawn reading the sighting waits for); a newer update of a card is new to it again (`newKey`), as on the phone (`docs/ios.md`).
   An older home without `card-current-update-seen` keeps the legacy offer request and local unread fallback; `tests/e2e/stack-visibility.spec.ts` and `card-current-seen.spec.ts` cover retention, news and multiple views.
 - The character (captain-approved spec, `firstmate/data/fm3000-character-animation-prototypes-s1/report.md`): `src/renderer/src/character/machine.ts` is an explicit input-reconciled state machine - base states idle|listening|working, one-shot emotes (greet/celebrate/ponder/confused/fidget pool: roll, yawn, orbit, the five sky fidgets, the three 6s warps, the 6s supernova, the three meteor fidgets and a 5.6s pretend black hole), and a `busy` parameter that carries the ember INDEPENDENTLY of state (heat is deliberately not in the state targets - listening mid-turn runs hot and cools in place).
