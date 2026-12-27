@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "rebuild-after-merge-rule",
+      "reason": "A line in AGENTS.md about listing a rebuild and install after a merge; it changes how the project is developed and nothing a person sees."
+    }
+  ]
+}
