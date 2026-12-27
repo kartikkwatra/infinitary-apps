@@ -159,19 +159,26 @@ done`,
 
 /**
  * The first thing a sent run needs that is not there, or none: what lays the
- * files and holds the run, then `program`.
+ * files and holds the run, then `program`, then Docker for a run that uses
+ * containers.
  */
 export async function missingOn(
   machine: RunMachine,
   program: string | undefined,
+  docker: boolean,
   signal: AbortSignal,
 ): Promise<string | undefined> {
+  // Asked from a unit, as the run will ask: the user's systemd keeps the groups
+  // it started with, so a sign-in can reach Docker where a unit cannot.
+  // i18n-exempt: a shell script for the person's own computer
+  const reachesDocker = `
+systemd-run --user --collect --quiet --wait bash -lc 'timeout 20 docker ps -q' >/dev/null 2>&1 || printf 'missing:a Docker engine its user can reach\\n'`;
   // i18n-exempt: a shell script for the person's own computer
   const script = `export PATH="$HOME/.local/bin:$PATH"
 for tool in git rsync tar setsid flock systemd-run ${program ? quote(program) : ""}; do
   command -v "$tool" >/dev/null || { printf 'missing:%s\\n' "$tool"; exit 0; }
 done
-systemctl --user show-environment >/dev/null 2>&1 || printf 'missing:a systemd user session\\n'`;
+systemctl --user show-environment >/dev/null 2>&1 || { printf 'missing:a systemd user session\\n'; exit 0; }${docker ? reachesDocker : ""}`;
   // The run itself starts in a login shell, whose profile can add to where programs are found.
   // i18n-exempt: a shell script for the person's own computer
   const stdout = await scriptOn(

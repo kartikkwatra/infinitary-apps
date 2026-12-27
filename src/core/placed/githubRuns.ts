@@ -809,8 +809,6 @@ export class GithubRuns {
   ): Promise<string | undefined> {
     const argv = candidate.argv ?? [];
     const command = this.state.commands[candidate.key] ?? { at: this.now() };
-    // i18n-exempt: served to the crewmate by the load command
-    if (command.container) return "an earlier run of this command used a container";
     const outputs = declaredOutputs(candidate.bring ?? "none", candidate.top, candidate.cwd);
     if ("invalid" in outputs) return outputs.invalid;
     const outside = await homePathOutside(argv, {
@@ -912,7 +910,9 @@ export class GithubRuns {
         const copy = await snapshotCopy(candidate.top);
         if ("tree" in copy && copy.tree === known.failed) continue;
       }
-      const why = await this.unfit(candidate, computer).catch((error) => (error as Error).message);
+      const why = await this.unfit(candidate, computer, command.container === true).catch(
+        (error) => (error as Error).message,
+      );
       if (why) {
         this.passOver(candidate, computer.id);
         candidate.why = why;
@@ -946,7 +946,11 @@ export class GithubRuns {
   }
 
   /** Why the run cannot go to this computer though it is free. */
-  private async unfit(candidate: Candidate, computer: OwnComputer): Promise<string | undefined> {
+  private async unfit(
+    candidate: Candidate,
+    computer: OwnComputer,
+    docker: boolean,
+  ): Promise<string | undefined> {
     const { computers } = this;
     if (!computers) return undefined;
     const refusal = await computers.refusal(candidate.taskId, computer);
@@ -962,7 +966,7 @@ export class GithubRuns {
     const [program = ""] = candidate.argv ?? [];
     // A program named by its path is one of the checkout's own files or the system's.
     const needed = pinned ? "mise" : program.includes("/") ? undefined : program;
-    const missing = await missingOn(machine, needed, limit);
+    const missing = await missingOn(machine, needed, docker, limit);
     // i18n-exempt: served to the crewmate by the load command
     return missing && `${missing} is not on ${computer.label}`;
   }
@@ -984,6 +988,14 @@ export class GithubRuns {
     command: Command,
     waitedMs: number,
   ): Promise<Target> {
+    if (command.container)
+      return {
+        stays:
+          // Why another computer could not take it says more than why GitHub never does.
+          (candidate.passedOver?.size && candidate.why) ||
+          // i18n-exempt: served to the crewmate by the load command
+          "an earlier run of this command used a container, which keeps it off GitHub",
+      };
     // i18n-exempt: served to the crewmate by the load command
     if (command.stays) return { stays: "it failed on GitHub and passed here with the same code" };
     if (run.demand.memoryBytes > LARGEST_MEMORY_BYTES)

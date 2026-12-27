@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "container-runs-on-your-computer",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Repeated tests that use Docker can run on another of your computers",
+      "body": "A waiting build or test that had used a container once could only wait on the same computer from then on. It can now go to another of your computers where Docker is running. GitHub still does not take it.",
+      "noPicture": "The change is where a waiting test runs; no screen changes.",
+      "provenance": { "origin": "change" },
+      "noDocsSite": "No page covers heavy runs or the line they wait in."
+    }
+  ],
+  "exclusions": []
+}

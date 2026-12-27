@@ -170,6 +170,7 @@ After 2 minutes in line, and again every 2 minutes, the run may go to a computer
   beside what the runs already sent there may still take ("Sharing that computer's memory");
 - has the system, chip and programs the project lists (`AutomaticPlacement.runRefusal`), and git, rsync, tar, systemd for its user,
   and mise when the project pins its tools with it, else the run's program;
+- has a Docker engine that answers its user from a systemd unit, as the run will ask it, when an earlier run of the command used a container;
 - answers over SSH at an address this computer already signs in to, and shows the device's own id there.
 
 So a computer holds as many sent runs as it has room for, and GitHub one ("Where it runs").
@@ -188,6 +189,8 @@ At the ceiling the kernel stops the run's own programs, and they are the first i
 The unit also ends the run when under 1 GiB is left on the computer, so work that starts there later gets its memory.
 Room is read again after setup, just before the command starts.
 While a run is there, no waiting task is moved to it.
+A container the run starts belongs to that computer's Docker engine, outside the unit: the ceiling does not hold it, and it can outlast a run that is stopped.
+What the command was measured at here counts the containers the line found ("Programs outside the group"), so the room asked for there holds them too.
 
 Runs there together are counted by `stillToTake` (`src/core/placed/sentRunRoom.ts`), which comes off the room its reading shows:
 
@@ -258,10 +261,10 @@ A declared run still waiting after 2 minutes is looked at, and again every 2 min
 It stays when:
 
 - an argument names a path in the home folder outside the working copy,
-- an earlier run of the command used a container,
 - a submodule is not checked out, or a repository inside the working copy is not a submodule,
 - the working copy or a submodule has a large-file pointer or a file over 50 MB,
 - Gitleaks finds a secret in the files or the command,
+- an earlier run of the command used a container, which keeps it off GitHub alone: another of the person's computers with Docker can still take it,
 - the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
 - it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
 

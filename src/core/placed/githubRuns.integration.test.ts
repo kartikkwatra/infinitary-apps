@@ -166,7 +166,7 @@ type Setup = {
   /** Runs while the copy is scanned, after it was read. */
   scanning?: (top: string) => void;
   /** One of the person's own computers, by its reading and what the model says of it. */
-  own?: { usedMib: number; busy?: boolean; refuses?: string; soon?: boolean };
+  own?: { usedMib: number; busy?: boolean; refuses?: string; soon?: boolean; docker?: boolean };
 };
 
 async function setup(options: Setup = {}) {
@@ -264,6 +264,11 @@ esac
   mkdirSync(programs);
   writeFileSync(join(programs, "systemd-run"), SYSTEMD_RUN, { mode: 0o755 });
   writeFileSync(join(programs, "systemctl"), SYSTEMCTL, { mode: 0o755 });
+  writeFileSync(join(programs, "docker"), `#!/bin/sh\nexit ${options.own?.docker ? 0 : 1}\n`, {
+    mode: 0o755,
+  });
+  // A system's own profile may set PATH afresh for a login shell.
+  writeFileSync(join(remoteHome, ".bash_profile"), `export PATH=${shellQuote(programs)}:"$PATH"\n`);
   const own = { ...options.own, facts: [] as OwnRunFacts[], peaks: new Map<string, number>() };
   const lent: LoadRun = {
     id: "0b7f4a52-8f5b-4c0e-9a55-0f6f3c1d2e4a",
@@ -1086,6 +1091,46 @@ describe("a declared run waiting 2 minutes while another of the person's compute
     await f.waiting({ argv: ["scripts/test.sh", "another"], memoryMib: 2048 });
     await f.until(() => expect(f.github.opened).toEqual([2]));
     expect(inUnit(f)).toHaveLength(1);
+  });
+
+  // SCR-1291: "Let repeated Docker server tests go to hdabba?", answered "File and start the
+  // fix now"; GitHub still takes none.
+  /** The command again, after a run of it here that a container served. */
+  const repeated = async (own: NonNullable<Setup["own"]>) => {
+    const f = await setup({ own: { ...own, soon: true } });
+    const first = await f.waiting();
+    await f.until(() => expect(f.own.facts).toHaveLength(1));
+    f.contained.push(first.hold);
+    await f.until(() => expect(f.contained).toEqual([]));
+    await first.free();
+    await first.listed.ended;
+    f.own.soon = false;
+    return { f, second: await f.waiting() };
+  };
+
+  it("takes a command whose earlier run used a container when Docker answers there", async () => {
+    const { f, second } = await repeated({ ...roomy, docker: true });
+    await f.until(() => expect(sentThere(f, second.hold)).toBe("server"));
+    writeFileSync(f.gate, "0");
+    expect(await second.listed.ended).toBe(0);
+    expect(second.listed.errors()).toContain("state: ran on server and exited 0");
+    expect(f.github).toMatchObject({ opened: [], scanned: 0 });
+  });
+
+  it("does not take that command when Docker does not answer there, and neither does GitHub", async () => {
+    const { f, second } = await repeated({ ...roomy, docker: false });
+    await f.until(() =>
+      expect(second.listed.errors()).toContain(
+        "a Docker engine its user can reach is not on server",
+      ),
+    );
+    // A second look, with that computer passed over, asks GitHub's side again.
+    f.clock.wall += 3 * 60_000;
+    await f.until(() => {});
+    expect(sentThere(f, second.hold)).toBeUndefined();
+    expect(inUnit(f)).toEqual([]);
+    expect(f.asked).toEqual([]);
+    expect(f.github.opened).toEqual([]);
   });
 
   it.each(["yielded", "memory"])("goes to GitHub after it ended there as %s", async (ending) => {
