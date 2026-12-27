@@ -582,6 +582,12 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const inputs = chooserInputs(journeys.jobs["choose-journeys"], { inputs: requested });
     // GitHub as it answered that chooser for main's journeys runs. The verify
     // runs' archives downloaded, so their readings are left out here.
+    let neverRan = false;
+    const getWorkflow = async ({ workflow_id }: Record<string, unknown>) => {
+      if (neverRan && workflow_id === "journeys.yml")
+        throw Object.assign(new Error("Not Found"), { status: 404 });
+      return { data: { path: `.github/workflows/${workflow_id}` } };
+    };
     const listWorkflowRuns = async (parameters: Record<string, unknown>) => {
       expect(parameters).toMatchObject({ branch: "main", exclude_pull_requests: true });
       const runs = parameters.workflow_id === "journeys.yml" ? [recorded.run] : [];
@@ -600,7 +606,12 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     };
     const github = {
       rest: {
-        actions: { listWorkflowRuns, listWorkflowRunArtifacts, listJobsForWorkflowRunAttempt },
+        actions: {
+          getWorkflow,
+          listWorkflowRuns,
+          listWorkflowRunArtifacts,
+          listJobsForWorkflowRunAttempt,
+        },
       },
       paginate: Object.assign(
         async (
@@ -706,6 +717,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
 
     const whole = await choose("whole");
     const unfetched = await choose("not fetched");
+    // A fork's first journeys request: GitHub answers 404 for a workflow the
+    // project never ran (branch check 52090422656).
+    neverRan = true;
+    const unlisted = await choose("whole");
     // The failed download stays failed on the run, and the chooser goes on to choose.
     expect([whole.failed, whole.downloads]).toEqual([false, [true]]);
     expect([unfetched.failed, unfetched.downloads]).toEqual([false, [false]]);
@@ -715,6 +730,8 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     // What runs, and where, is the same either way: the named journey on Linux.
     expect(unfetched.output).toBe(whole.output);
     expect(unfetched.placement?.linux).toEqual(whole.placement?.linux);
+    expect([unlisted.failed, unlisted.downloads]).toEqual([false, []]);
+    expect(unlisted.output).toBe(whole.output);
     expect(whole.placement?.timingSource).toBe("conservative");
     const linux = JSON.parse(whole.output?.match(/^linux=(.*)$/m)?.[1] ?? "null") as {
       include: { files: string }[];
