@@ -486,7 +486,13 @@ esac
       },
       { timeout: 15_000, interval: 100 },
     );
-  const onGithub = () => until(() => expect(existsSync(join(dir, "remote.pid"))).toBe(true));
+  // The command starts there before its start is saved, and a restart in between forgets the run.
+  const onGithub = () =>
+    until(() => {
+      expect(existsSync(join(dir, "remote.pid"))).toBe(true);
+      const { runs } = JSON.parse(readFileSync(stateFile, "utf8"));
+      expect(runs.at(-1)?.phase).toMatch(/running|done/);
+    });
   const remoteAlive = () => {
     try {
       process.kill(Number(readFileSync(join(dir, "remote.pid"), "utf8")), 0);
@@ -696,7 +702,9 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
           .claimed({ id, state: "waiting" }, { command, leave: "out" }, f.top, index + 2),
       ),
     );
-    expect(handed).toEqual(["one"]);
+    // Either may read the working copy first, so either may take the run.
+    expect(handed).toHaveLength(1);
+    expect(["one", "two"]).toContain(handed[0]);
   });
 
   it.each([
