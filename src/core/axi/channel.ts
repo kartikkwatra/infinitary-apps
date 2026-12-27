@@ -35,6 +35,7 @@ import { JOB_ID } from "../jobs/jobManager";
 import { windowsBash } from "../pi/windowsBash";
 import type { LoadClaim, LoadReceipt, TaskLoad } from "../placed/loadLine";
 import { loadDiskWords, loadLargeWords, loadWaitWords } from "../placed/loadWords";
+import { runAbout } from "../placed/runForecasts";
 import { claimShellGroup, type ShellGroups } from "../placed/shellGroups";
 import { hostPlatform } from "../platform";
 import type { SecretAskInput } from "../secrets/asks";
@@ -853,7 +854,8 @@ export class AxiChannel {
         message.op === "load.peak" ||
         message.op === "load.own" ||
         message.op === "load.program" ||
-        message.op === "load.leave")
+        message.op === "load.leave" ||
+        message.op === "load.check")
         ? `${tool}:${message.command}`
         : tool;
     const parked = grant.parked.get(parkedKey);
@@ -935,6 +937,15 @@ export class AxiChannel {
         // i18n-exempt: a command answer served to a model in English
         return { data: { declared: hold, bring } };
       }
+      if (message.op === "load.check") {
+        const { hold, name, seconds } = message.input as {
+          hold: string;
+          name: string;
+          seconds: number;
+        };
+        load.check(hold, name, seconds);
+        return { data: { recorded: name, seconds } };
+      }
       if (message.op === "load.read") return { data: load.read() };
       if (message.op === "load.groups") return { data: { groups: load.groups() } };
       if (message.op === "load.cancel") {
@@ -973,9 +984,14 @@ export class AxiChannel {
       if (message.op !== "load.claim")
         return { text: "That is not a load operation.", refused: "invalid" };
       // `command` and `leave` say what may go to GitHub (`githubRuns.ts`).
-      const claim = message.input as LoadClaim & { command?: string; leave?: string };
+      const claim = message.input as LoadClaim & {
+        command?: string;
+        leave?: string;
+        steps?: string;
+      };
+      const about = await runAbout(claim, cwd);
       const run = await load.claim(
-        claim,
+        about ? { ...claim, about } : claim,
         load.github?.away(claim.pid)
           ? undefined
           : {

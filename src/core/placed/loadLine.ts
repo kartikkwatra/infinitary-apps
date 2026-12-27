@@ -81,6 +81,7 @@ import {
   resourceCapacity,
 } from "./resourceCapacity";
 import type { CpuWindow, ProcessWindow } from "./resourceSampler";
+import { isStepName, RunForecasts } from "./runForecasts";
 import type { FindServers } from "./runPrograms";
 import { RunUse } from "./runUse";
 import { windowsJobs } from "./windowsProcesses";
@@ -119,6 +120,8 @@ export type TaskLoad = {
   read: () => LoadSnapshot;
   groups: () => LoadGroup[];
   cancel: (hold: string) => Promise<LoadCancel>;
+  /** Records one check a script in this task's running run timed. */
+  check: (hold: string, name: string, seconds: number) => void;
   /** The peak of this task's run whose recorded caller is this live process. */
   peak: (caller: number) => Promise<LoadPeak>;
   /**
@@ -181,6 +184,7 @@ export class LoadLine {
    */
   private exited = new Map<string, number>();
   readonly journalLog: LoadJournal;
+  private readonly forecasts: RunForecasts;
   private readonly journaledExits = new Set<string>();
   /** Running holds that left the line, kept until `until` so their wrapper can read their peak. */
   private leftRuns: (LoadPeak & {
@@ -355,7 +359,9 @@ export class LoadLine {
     },
   ) {
     const folder = dirname(options.stateFile);
-    this.journalLog = new LoadJournal(options.journalFile ?? join(folder, JOURNAL_FILE));
+    const journalFile = options.journalFile ?? join(folder, JOURNAL_FILE);
+    this.journalLog = new LoadJournal(journalFile);
+    this.forecasts = new RunForecasts(journalFile, (entry) => this.journal(entry));
     try {
       this.held = z.array(heldSchema).parse(JSON.parse(readFileSync(options.stateFile, "utf8")));
     } catch (error) {
@@ -496,8 +502,30 @@ export class LoadLine {
           .map((held) => ({ id: held.id, state: held.state, pid: held.pid }));
       },
       cancel: (hold) => this.runCalls.cancel(taskId, hold),
+      check: (hold, name, seconds) => this.reportCheck(taskId, hold, name, seconds),
       peak: (caller) => this.runCalls.peak(taskId, caller),
     };
+  }
+
+  /** Journals one check a script inside its task's running run timed, for later forecasts. */
+  private reportCheck(taskId: string, hold: string, check: string, seconds: number): void {
+    const running = this.held.some(
+      (held) => held.id === hold && held.taskId === taskId && held.state === "running",
+    );
+    if (!running)
+      // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+      throw new Error(`This task has no running run ${hold}; the check was not recorded.`);
+    if (!isStepName(check) || !Number.isFinite(seconds) || seconds < 0)
+      // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
+      throw new Error(
+        "Name the check in up to 80 letters, digits, dots, dashes, underscores or colons, with its seconds.",
+      );
+    this.journal({ event: "check", taskId, hold, check, seconds });
+  }
+
+  /** A held run's 100 forecast quantiles of its minutes (`RunForecasts.forecast`). */
+  forecast(holdId: string): Promise<number[] | undefined> {
+    return this.forecasts.forecast(holdId, this.wallNow());
   }
 
   takeContainerRuns(): string[] {
@@ -1380,6 +1408,7 @@ export class LoadLine {
       // Whichever pass sees a cancelled run's group end first releases it, and
       // the cancel then finds nothing left to release: the reason stays the cancel.
       const reason = this.cancelling.has(held.id) ? CANCELLED_WHY : why;
+      const neverRan = held.state === "running" && !ran && !this.restoredRunning.has(held.id);
       const peak = this.peakOf(held);
       const usedCpu = this.use.cpu(held.id);
       this.use.forget(held.id);
@@ -1406,6 +1435,7 @@ export class LoadLine {
         ...peak,
         ...(usedCpu ? { usedCpu } : {}),
         why: held.state === "waiting" ? `it left the line: ${reason}` : reason,
+        ...(neverRan ? { ran: false as const } : {}),
       });
       if (ending === null) continue;
       const record = lineEndedOf(held, how, ran, peak, this.wallNow());
@@ -1447,7 +1477,8 @@ export class LoadLine {
   }
 
   private journal(entry: Omit<LoadJournalEntry, "at"> | Omit<LineJournalEntry, "at">): void {
-    this.journalLog.add({ at: new Date(this.wallNow()).toISOString(), ...entry });
+    const at = new Date(this.wallNow()).toISOString();
+    this.journalLog.add({ at, ...entry, ...this.forecasts.observe(at, entry) });
   }
 
   private track(held: Held): void {

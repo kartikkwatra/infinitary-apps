@@ -397,15 +397,79 @@ if [ -r "/proc/$$/winpid" ]; then
     caller=(--caller "$outer")
   fi
 fi
+# The names of the checks, tests and build steps among these words, which the
+# line's forecasts keep. Only a word holding one of those names as a whole part
+# is one, so a path, an address, a value set with = or an argument of any other
+# kind stays here.
+step_names() {
+  local word part name base names=, count=0 filter= secret=
+  local -a parts segments
+  local step='(tests?|checks?|build|assemble|compile|lint|bundle|typecheck|e2e|emulator|phone|desktop|overnight|vitest|jest|playwright|pytest)'
+  local tool='^(pnpm|npm|yarn|bun|make|cargo|gradle|gradlew|go|mvn|swift|tsc|xcodebuild|docker|vitest|jest|playwright|pytest)$'
+  local whole="(^|[-_])$step([-_]|$)"
+  # A camel case word such as assembleDebug or testDebugUnitTest.
+  local camel='^(test|assemble|compile|lint|check|bundle)[A-Z][A-Za-z]*$|[a-z](Test|Tests|Check)$'
+  local plain='^:?[A-Za-z][A-Za-z0-9_-]*(:[A-Za-z][A-Za-z0-9_-]*)*$'
+  for word in "$@"; do
+    parts=()
+    IFS=$' \t\n;&|()<>"\'`' read -r -d '' -a parts <<< "$word"
+    for part in ${parts[@]+"${parts[@]}"}; do
+      name=
+      if [ -n "$filter" ]; then
+        filter=
+        case $part in *[!A-Za-z0-9_.*]*) ;; *) name=$part ;; esac
+      elif [ -n "$secret" ]; then
+        secret=
+        continue
+      else
+        case $part in
+          --tests) filter=1; continue ;;
+          -*[Pp]ass* | -*[Tt]oken* | -*[Ss]ecret* | -*[Kk]ey*) secret=1; continue ;;
+          -* | *=*) continue ;;
+        esac
+        base=$part
+        case $part in
+          *.sh | *.mjs | *.cjs | *.js | *.ts | *.py)
+            base=${part##*/}
+            base=${base%.*}
+            case $base in ''|*[!A-Za-z0-9_-]*) ;; *) name=$base ;; esac
+            ;;
+          *)
+            base=${part##*/}
+            if [[ $base =~ $tool ]]; then name=$base
+            elif [[ $part =~ $plain ]]; then
+              IFS=: read -r -a segments <<< "$part"
+              for base in ${segments[@]+"${segments[@]}"}; do
+                if [[ $base =~ $whole || $base =~ $camel ]]; then name=$part; break; fi
+              done
+            fi
+            ;;
+        esac
+      fi
+      case $name in ''|*[0-9][0-9][0-9][0-9][0-9][0-9]*) continue ;; esac
+      [ "${#name}" -le 80 ] || continue
+      case $names in *,"$name",*) continue ;; esac
+      names+=$name,
+      count=$((count + 1))
+      [ "$count" -lt 20 ] || break 2
+    done
+  done
+  names=${names#,}
+  printf '%s' "${names%,}"
+}
 # The app tells commands apart by this digest; their words go to it only for a
 # run declared able to leave, when it asks for them.
 declaration=()
+if [ -z "${INFINITARY_LOAD_HOLD:-}" ]; then
+  steps=$(step_names "$@")
+  [ -z "$steps" ] || declaration=(--steps "$steps")
+fi
 if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
   if command -v sha256sum >/dev/null 2>&1; then digest=$(printf '%s\0' "$@" | sha256sum)
   else digest=$(printf '%s\0' "$@" | shasum -a 256 2>/dev/null); fi
   digest=${digest%% *}
   if [ -n "$digest" ]; then
-    declaration=(--command "$digest")
+    declaration+=(--command "$digest")
     [ -z "$leave" ] || declaration+=(--leave "$leave")
   fi
 fi

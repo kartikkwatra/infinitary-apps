@@ -16,13 +16,15 @@ export type LoadOp =
   | "load.peak"
   | "load.own"
   | "load.program"
-  | "load.leave";
+  | "load.leave"
+  | "load.check";
 export type LoadConnection = {
   call: (
     command: string,
     op: LoadOp,
     input:
-      | (LoadClaim & { command?: string; leave?: string })
+      | (LoadClaim & { command?: string; leave?: string; steps?: string })
+      | { hold: string; name: string; seconds: number }
       | LoadReceipt
       | { hold: string; argv?: string[]; bring?: string }
       | { caller: number; code?: number }
@@ -271,6 +273,38 @@ export function loadAxi(
         },
       },
       // i18n-exempt: command help served to a model in English
+      check: {
+        usage: "check <name> --seconds <number> --hold <hold>",
+        description:
+          "For a script inside a heavy run: record one check it ran and the seconds it took, so later runs are forecast from their checks. The hold is $INFINITARY_LOAD_HOLD; outside a run it is unset and there is nothing to record.",
+        flags: { "--seconds": "value", "--hold": "value" },
+        run: async (args, connection) => {
+          const [name, ...rest] = args.positional;
+          const hold = args.flags["--hold"];
+          const seconds = Number(args.flags["--seconds"]);
+          if (
+            !name ||
+            rest.length ||
+            typeof hold !== "string" ||
+            !hold ||
+            !args.flags["--seconds"] ||
+            !Number.isFinite(seconds) ||
+            seconds < 0
+          )
+            throw new AxiError(
+              `Name one check, its seconds and its run: ${LOAD_COMMAND} check <name> --seconds <number> --hold "$INFINITARY_LOAD_HOLD".`,
+              "VALIDATION_ERROR",
+            );
+          return output(
+            await connection.call(`check:${hold}:${name}:${seconds}`, "load.check", {
+              hold,
+              name,
+              seconds,
+            }),
+          );
+        },
+      },
+      // i18n-exempt: command help served to a model in English
       groups: {
         usage: "groups",
         description:
@@ -340,7 +374,7 @@ export function loadAxi(
       },
       claim: {
         usage:
-          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--command <digest>] [--leave <paths|none>]",
+          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--command <digest>] [--leave <paths|none>] [--steps <names>]",
         description:
           "The run wrapper's admission request. It registers only its live process group; it cannot release a running hold.",
         flags: {
@@ -351,6 +385,7 @@ export function loadAxi(
           "--caller": "value",
           "--command": "value",
           "--leave": "value",
+          "--steps": "value",
         },
         run: async (args, connection) => {
           const pid = Number(args.flags["--pid"]);
@@ -371,7 +406,7 @@ export function loadAxi(
               "Name the caller by its positive process number.",
               "VALIDATION_ERROR",
             );
-          const { "--command": command, "--leave": leave } = args.flags;
+          const { "--command": command, "--leave": leave, "--steps": steps } = args.flags;
           const reply = await connection.call(`claim:${pid}:${parent ?? ""}`, "load.claim", {
             pid,
             demand: parsed.data,
@@ -379,6 +414,7 @@ export function loadAxi(
             ...(caller !== undefined ? { caller } : {}),
             ...(typeof command === "string" ? { command } : {}),
             ...(typeof leave === "string" ? { leave } : {}),
+            ...(typeof steps === "string" ? { steps } : {}),
           });
           return `${output(reply)}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n`;
         },

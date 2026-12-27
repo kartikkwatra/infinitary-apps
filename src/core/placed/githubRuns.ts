@@ -1,20 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import {
-  access,
-  mkdir,
-  mkdtemp,
-  readFile,
-  realpath,
-  rename,
-  rm,
-  writeFile,
-} from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { LoadDemand, LoadRun, LoadSnapshot } from "@shared/load";
 import { z } from "zod";
-import { git } from "../workspace/git";
 import { type Codespaces, MACHINE_IDLE_MINUTES, machineName, type RunMachine } from "./codespaces";
+import { commandOf } from "./commandKey";
 import { expectedFurtherWaitMinutes, type GithubRunFacts } from "./githubRunChoice";
 import { declaredOutputs, exportTree, homePathOutside, snapshotCopy } from "./githubRunCopy";
 import {
@@ -260,18 +251,6 @@ export type GithubRunsOptions = {
 const month = (at: number) => new Date(at).toISOString().slice(0, 7);
 const median = (values: readonly number[] | undefined) =>
   values?.length ? [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] : undefined;
-
-/** The command of one folder of one repository, whichever of its working copies runs it. */
-async function commandOf(cwd: string, digest: string) {
-  const [top, common] = (
-    await git(cwd, ["rev-parse", "--show-toplevel", "--git-common-dir"])
-  ).split("\n") as [string, string];
-  const folder = relative(await realpath(top), await realpath(cwd));
-  const key = createHash("sha256")
-    .update([await realpath(resolve(cwd, common)), folder, digest].join("\0"))
-    .digest("hex");
-  return { top: resolve(top), key };
-}
 
 export class GithubRuns {
   private readonly candidates = new Map<string, Candidate>();

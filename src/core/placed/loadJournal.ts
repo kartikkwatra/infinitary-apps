@@ -3,8 +3,11 @@ import { appendFile, readFile, rename, stat, truncate, writeFile } from "node:fs
 import { dirname } from "node:path";
 import type { LoadDemand } from "@shared/load";
 
-/** The journal keeps its newest lines within this size; the oldest half drops. */
-export const JOURNAL_MAX_BYTES = 1024 * 1024;
+/**
+ * The journal keeps its newest lines within this size; the oldest half drops.
+ * The half left holds about a thousand runs, which forecasts learn from.
+ */
+export const JOURNAL_MAX_BYTES = 3 * 1024 * 1024;
 /** The line's journal sits beside its saved holds. */
 export const JOURNAL_FILE = "journal.jsonl";
 
@@ -23,7 +26,11 @@ export type LoadJournalEntry = {
     | "lapse"
     | "release"
     | "refuse"
-    | "unread";
+    | "unread"
+    /** The range a run's forecast gave as it joined. */
+    | "forecast"
+    /** One check inside a running run, with the time its script reported. */
+    | "check";
   taskId: string;
   hold?: string;
   demand?: LoadDemand;
@@ -58,6 +65,23 @@ export type LoadJournalEntry = {
   /** The app restarted while the hold ran, so its peak and readings count only readings since. */
   countedSinceRestart?: true;
   why?: string;
+  /** A digest naming the run's command in its folder of its project; it holds no words. */
+  command?: string;
+  /** The names of the checks, tests and build steps the run's words hold. */
+  steps?: string[];
+  /** Whether its starter declared it able to leave this computer. */
+  canLeave?: boolean;
+  /** A forecast's 10th, 50th and 90th of 100 quantiles of the run's minutes. */
+  range?: [number, number, number];
+  /** Whether a forecast added up the run's checks or read its past runs. */
+  from?: "history" | "checks";
+  /** An ended run's real time, from its admission to its program's end. */
+  ranMinutes?: number;
+  /** A run released as admitted whose wrapper was never told to start it. */
+  ran?: false;
+  /** A check's name and the seconds it took. */
+  check?: string;
+  seconds?: number;
 };
 
 /**

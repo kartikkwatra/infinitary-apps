@@ -508,6 +508,7 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     const claims: unknown[] = [];
     const receipts: unknown[] = [];
     const peaks: number[] = [];
+    const checks: unknown[] = [];
     const granted = channel.grant("load-task", {
       load: {
         claim: async (input) => {
@@ -526,6 +527,9 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
         },
         read: () => ({ runs: [] }),
         groups: () => [],
+        check: (hold, name, seconds) => {
+          checks.push({ hold, name, seconds });
+        },
         cancel: async (hold) => {
           throw new Error(`This task has no run ${hold} in this computer's line.`);
         },
@@ -611,6 +615,28 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(help.exitCode).toBe(0);
     expect(decode(help.stdout)).toMatchObject({ command: "claim" });
     expect(spawns).toBe(1);
+    // INA-152: a claim's step names and whether it could leave reach the line, and a
+    // script's check report does too.
+    await load([
+      "claim",
+      "--pid",
+      "4242",
+      "--processors",
+      "2",
+      "--memory-mib",
+      "512",
+      "--steps",
+      "pnpm,test:unit,not a name",
+      "--leave",
+      "none",
+    ]);
+    expect(claims[1]).toMatchObject({
+      about: { steps: ["pnpm", "test:unit"], canLeave: true },
+    });
+    const hold = "6f1c1d4e-9a8b-4c3d-8e7f-1a2b3c4d5e6f";
+    const check = await load(["check", "smoke", "--seconds", "4.5", "--hold", hold]);
+    expect(check.exitCode).toBe(0);
+    expect(checks).toEqual([{ hold, name: "smoke", seconds: 4.5 }]);
   });
 
   it("counts the shell's limit from when the shell started, while that shell can still answer", async () => {

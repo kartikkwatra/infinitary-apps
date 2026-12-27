@@ -217,6 +217,53 @@ A failing exit code is the run's result.
 The same code is then not sent there again, and a command that passes here with it stays away from that computer.
 The task reads Running on that computer with the minutes since, and the waiting command names it when it ends.
 
+## How long a run will take
+
+The line forecasts each heavy run's minutes as 100 quantiles from the runs its own computer recorded.
+It learns minutes only, never memory, and no forecast changes what starts, waits or leaves.
+Each run that joins the line is forecast off the main thread's critical path, and its range, the 10th, 50th and 90th quantiles, is journaled.
+`LoadLine.forecast` gives the 100 quantiles of a held run; for a running run they are the times past what it has already run.
+A run that outlived every recorded time is taken to end within as long again.
+There is no forecast until `FORECAST_AFTER_RUNS` (8) runs have ended.
+
+Two methods are averaged as an equal mixture (`src/core/placed/runForecast.ts`):
+
+- A Gaussian process in log minutes over the newest `FIT_RUNS` (400) ended runs.
+  Runs share effects for all runs,
+  declared size,
+  task,
+  task and size,
+  and command,
+  plus recency within a task and size,
+  likeness of declaration and load,
+  and overlap of step names between runs of one size.
+  Their strengths are fitted by marginal likelihood, again each time the recorded runs grow by a quarter, and the range's shape comes from the leave-one-out errors.
+- Kaplan-Meier survival curves pooled from all runs to the run's size, its task and size, and its command.
+  A run still running, and a cancelled one, counts as at least as long as it has run.
+
+A run is learned from once it ends, from its admission to its program's exit.
+A run whose wrapper was never told to start, and one that left for GitHub or another computer, teaches nothing.
+
+### Step names and checks
+
+The app is never told a command's words for a forecast.
+The run wrapper sends a digest of the command and its step names:
+the words that name a check,
+test or build step,
+a script or a known build tool (`step_names` in `resources/axi-bin/infinitary-load-run`).
+A word holding `=`, the value after a password, token, secret or key flag, and a word with six digits in a row are never sent.
+A word that itself looks like a step name is sent whatever it means, so a secret shaped like one, given alone, would be journaled.
+On Windows the wrapper sends step names and no digest.
+
+A script inside a heavy run records each check it times with `infinitary-load-axi check <name> --seconds <number> --hold "$INFINITARY_LOAD_HOLD"`.
+Only a running run of the same task takes a report.
+Once each check a run is expected to make has been timed `CHECK_REPORTS` (3) times,
+the run is forecast from its checks in place of its history:
+the reported ones at their time,
+a draw for each still to run,
+and a draw of the time runs spend outside their checks.
+The expected checks are those its step names name, else those the last run of its command reported.
+
 ## Running on GitHub
 
 A run still waiting in line that no other computer of the person's can take can run on a GitHub Codespace instead,
@@ -987,6 +1034,7 @@ or `readings: 0` when no reading measured it,
 and `usedCpu`,
 the processors it averaged),
 each refused claim and its words,
+a run's forecast range (`forecast`) and each check it reported (`check`),
 and the line stopping and resuming ("When the holds cannot be kept").
 A running run's exit and release entries add `countedSinceRestart: true` when the app restarted while it ran: its peak and readings then count only the readings since, so `readings: 0` there means the restart came after its last reading, not that nothing ever measured it.
 A blocked front is written when the front, its reason or its passing rule changes, not on every two-second pass.
@@ -1001,7 +1049,14 @@ a quit waits for the entries already given,
 and a crash can lose the ones still waiting to be written.
 An entry the disk refuses, such as on a full disk, is lost alone: a part of it that was written is cut off again, so the entries after it stay whole.
 The journal is a record for reading later: a failed write never changes admission, and the saved holds stay the truth.
-It stores no command, arguments, environment, process identity or credentials.
+A join names the run's command digest,
+hashed again with its repository and folder,
+its step names and whether it could leave (`canLeave`),
+and a release names the range it was given and,
+for a run that ran,
+its real minutes (`ranMinutes`;
+"How long a run will take").
+It stores no command text or arguments beyond those step names, and no environment, process identity or credentials.
 
 ## A run that ended
 

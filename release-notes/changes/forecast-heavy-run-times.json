@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "forecast-heavy-run-times",
+      "reason": "The app now records a forecast range and the real time of each heavy run in its own log; no screen shows it and no run starts, waits or moves any differently."
+    }
+  ]
+}
