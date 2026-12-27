@@ -83,6 +83,7 @@ function run(
   shell: TaskShell,
   cwd: string,
   argv: string[],
+  flags: string[] = [],
 ): {
   child: ChildProcessWithoutNullStreams;
   output: () => string;
@@ -91,7 +92,7 @@ function run(
 } {
   const child = spawn(
     launcher,
-    ["run", "--processors", "4", "--memory-mib", "4096", "--", ...argv],
+    ["run", "--processors", "4", "--memory-mib", "4096", ...flags, "--", ...argv],
     {
       cwd,
       env: hostEnv(shell.env),
@@ -135,6 +136,24 @@ describe("a command its project lists as taking its own place", () => {
       `state: started at once with no hold, since its project lists "/bin/sh scripts/check.sh" as taking its own place in this computer's line\n`,
     );
     expect(await f.journal()).toEqual([]);
+  });
+
+  // INA-147: a script that joins the line itself must not send its emulator to GitHub, though
+  // the need for KVM was said to the wrapper that started it with no hold.
+  it("passes on that its run may leave and needs KVM", async () => {
+    const f = await setup(LISTS_CHECK);
+    writeFileSync(
+      join(f.dir, "scripts", "check.sh"),
+      'printf "%s %s\\n" "$INFINITARY_LOAD_LEAVE" "$INFINITARY_LOAD_NEEDS_KVM"\n',
+    );
+    const program = run(
+      f.shell,
+      f.dir,
+      ["/bin/sh", "scripts/check.sh"],
+      ["--can-leave", "--bring", "out", "--needs-kvm"],
+    );
+    expect(await program.ended).toBe(0);
+    expect(program.output()).toBe("out 1\n");
   });
 
   it("leaves an unlisted command, and every command of a project listing none, waiting in the line", async () => {
