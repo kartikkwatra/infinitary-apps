@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "record-card-words-reread",
+      "reason": "Internal: records that the card-writing instructions were read after one sentence was removed, so the project's checks pass; no instruction, view or feature changes."
+    }
+  ]
+}
