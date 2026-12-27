@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Go to the card's reply";
 "commandFocusCardReplyWords" = "anything to add, comment";
 "commandFocusMainMessage" = "Go to the main message";
+"commandFocusModeToggle" = "Turn focus mode on or off";
+"commandFocusModeToggleWords" = "focus mode do not disturb quiet notifications interruptions";
 "commandHomeUpdate" = "Update the first mate's computer";
 "commandHomeUpdateWords" = "update, computer, remote, restart, version";
 "commandMessageDeleteToLineEnd" = "Delete to the end of the line";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "A crewmate works";
 "firstCrewmatePutAway" = "You can put this card away. The work goes on, and you can ask me for something else meanwhile.";
 "firstCrewmateTitle" = "A crewmate is on it";
+"focusModeAskedList" = "Cards asking you something";
+"focusModeClearMerged" = "Clear them";
+"focusModeClose" = "Close";
+"focusModeHeldList" = "Held cards";
+"focusModeKeep" = "Keep focusing";
+"focusModeMerged" = "Merged";
+"focusModeOfferTitle" = "Held while you focused";
+"focusModeOn" = "Focus on";
+"focusModeOpen" = "Open";
+"focusModeShowFirst" = "Show the first";
+"focusModeTurnOff" = "Turn focus off";
+"focusModeTurnOn" = "Turn focus on";
 "followOnXLead" = "Infinitary is on X: follow ";
 "followOnXTail" = " for news between releases.";
 "fseventsdAfter" = "The file change service went from %2$@ to %1$@. Infinitary will reopen its affected Claude Code sessions at their next turn.";

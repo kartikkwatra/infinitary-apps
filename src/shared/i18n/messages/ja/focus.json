@@ -1,0 +1,26 @@
+{
+  "focusModeAskedList": "あなたの対応が必要なカード",
+  "focusModeClearMerged": "まとめて消す",
+  "focusModeClose": "閉じる",
+  "focusModeHeld": {
+    "plural": "count",
+    "other": "{count} 件を保留中"
+  },
+  "focusModeHeldList": "保留中のカード",
+  "focusModeKeep": "集中を続ける",
+  "focusModeMerged": "マージ済み",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "other": "マージのお知らせ {count} 件"
+  },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "other": "他{count}件"
+  },
+  "focusModeOfferTitle": "集中している間に保留したカード",
+  "focusModeOn": "集中モード",
+  "focusModeOpen": "開く",
+  "focusModeShowFirst": "最初のカードを見る",
+  "focusModeTurnOff": "集中モードをオフにする",
+  "focusModeTurnOn": "集中モードをオンにする"
+}

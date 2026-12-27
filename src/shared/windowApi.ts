@@ -1173,6 +1173,9 @@ export type FirstmateApi = {
     /** Keeps the key in Secrets and adds the service to the Web search list. */
     addWebSearchService: (service: SearchService, key: string) => Promise<WebSearchAdded>;
     removeWebSearchService: (service: SearchService) => Promise<WebSearchView>;
+    onFocusMode: (listener: (on: boolean) => void) => () => void;
+    getFocusMode: () => Promise<boolean>;
+    setFocusMode: (on: boolean) => Promise<boolean>;
     getNotifications: () => Promise<boolean>;
     setNotifications: (enabled: boolean) => Promise<boolean>;
     getAppearance: () => Promise<Appearance>;

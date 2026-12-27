@@ -608,3 +608,48 @@ describe("CardNotifier and Infinitary's own notes (#656)", () => {
     expect(replies).toBeGreaterThan(0);
   }, 60_000);
 });
+
+// The captain's ask for a focus mode: a note posts nothing while it is on, and
+// a card that asks something still does (docs/project-focus.md, "Focus mode").
+describe("CardNotifier in focus mode", () => {
+  const ask = [{ id: "go", label: "Go", default: true }];
+  function focused(on: { value: boolean }) {
+    const show = vi.fn();
+    const instance = new CardNotifier({
+      enabled: () => true,
+      focused: () => false,
+      show,
+      focusMode: () => on.value,
+    });
+    instance.observe([]);
+    return { instance, show, posted: () => show.mock.calls.map(([notice]) => notice.cardId) };
+  }
+
+  it("posts the decision alone of a note and a decision", () => {
+    const { instance, posted } = focused({ value: true });
+    const note = card({ id: "note" });
+    instance.observe([note]);
+    instance.observe([note, card({ id: "gate", actions: ask })]);
+    expect(posted()).toEqual(["gate"]);
+  });
+
+  it("posts the answer to a reply under a held note", () => {
+    const { instance, show } = focused({ value: true });
+    instance.observe([card({ id: "note" })]);
+    instance.observe([card({ id: "note", awaiting: "answer", sentBackAt: 5 })]);
+    expect(show).not.toHaveBeenCalled();
+    instance.observe([card({ id: "note", body: "Here is why." })]);
+    expect(show.mock.calls.map(([notice]) => notice.kind)).toEqual(["reply"]);
+  });
+
+  it("stays quiet about a held note when focus ends, and posts it once it asks", () => {
+    const on = { value: true };
+    const { instance, posted } = focused(on);
+    instance.observe([card({ id: "note" })]);
+    on.value = false;
+    instance.observe([card({ id: "note", body: "Updated." })]);
+    expect(posted()).toEqual([]);
+    instance.observe([card({ id: "note", actions: ask })]);
+    expect(posted()).toEqual(["note"]);
+  });
+});

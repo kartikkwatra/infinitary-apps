@@ -4,7 +4,8 @@
  * opens to the right into a row of project pills.
  */
 
-[data-project-focus] {
+[data-project-focus],
+[data-focus-mode-alone] {
   position: absolute;
   top: 0;
   height: 52px;
@@ -15,7 +16,8 @@
   white-space: nowrap;
 }
 
-[data-project-focus="closed"] {
+[data-project-focus="closed"],
+[data-focus-mode-alone] {
   left: 50%; /* physical: centred with translateX(-50%), which mirrors to itself */
   transform: translateX(-50%);
 }

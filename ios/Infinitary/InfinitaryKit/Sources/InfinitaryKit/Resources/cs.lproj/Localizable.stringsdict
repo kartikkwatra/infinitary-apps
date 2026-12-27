@@ -2043,6 +2043,66 @@
       <string>Přidáno %1$ld cest k souborům jako text</string>
     </dict>
   </dict>
+  <key>focusModeHeld</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld pozdržená</string>
+      <key>few</key>
+      <string>%1$ld pozdržené</string>
+      <key>many</key>
+      <string>%1$ld pozdržené</string>
+      <key>other</key>
+      <string>%1$ld pozdržených</string>
+    </dict>
+  </dict>
+  <key>focusModeMergedCount</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%1$ld oznámení o sloučení</string>
+      <key>few</key>
+      <string>%1$ld oznámení o sloučení</string>
+      <key>many</key>
+      <string>%1$ld oznámení o sloučení</string>
+      <key>other</key>
+      <string>%1$ld oznámení o sloučení</string>
+    </dict>
+  </dict>
+  <key>focusModeMoreAsked</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>ještě %1$ld</string>
+      <key>few</key>
+      <string>ještě %1$ld</string>
+      <key>many</key>
+      <string>ještě %1$ld</string>
+      <key>other</key>
+      <string>ještě %1$ld</string>
+    </dict>
+  </dict>
   <key>integrationsGoogleNotOnYet</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

@@ -122,6 +122,8 @@
   "commandFocusCardReply": "카드 답장으로 이동",
   "commandFocusCardReplyWords": "추가할 말, 댓글, 답장",
   "commandFocusMainMessage": "메인 메시지 칸으로 이동",
+  "commandFocusModeToggle": "집중 모드 켜기 또는 끄기",
+  "commandFocusModeToggleWords": "집중 모드 방해 금지 조용히 알림 방해",
   "commandHomeUpdate": "일등항해사의 컴퓨터 업데이트",
   "commandHomeUpdateWords": "업데이트, 컴퓨터, 원격, 다시 시작, 버전",
   "commandMessageDeleteToLineEnd": "줄 끝까지 지우기",

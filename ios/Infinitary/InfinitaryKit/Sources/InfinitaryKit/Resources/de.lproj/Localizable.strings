@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Zur Antwort der Karte gehen";
 "commandFocusCardReplyWords" = "ergänzen, hinzufügen, Kommentar, kommentieren";
 "commandFocusMainMessage" = "Zur Hauptnachricht gehen";
+"commandFocusModeToggle" = "Fokusmodus ein- oder ausschalten";
+"commandFocusModeToggleWords" = "fokusmodus nicht stören ruhe mitteilungen unterbrechungen";
 "commandHomeUpdate" = "Computer des ersten Offiziers aktualisieren";
 "commandHomeUpdateWords" = "aktualisieren, Computer, Fernzugriff, Neustart, Version";
 "commandMessageDeleteToLineEnd" = "Bis zum Zeilenende löschen";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "Ein Crewmitglied arbeitet";
 "firstCrewmatePutAway" = "Du kannst diese Karte weglegen. Die Arbeit geht weiter, und du kannst mich in der Zwischenzeit um etwas anderes bitten.";
 "firstCrewmateTitle" = "Ein Crewmitglied ist dran";
+"focusModeAskedList" = "Karten mit einer Frage an dich";
+"focusModeClearMerged" = "Entfernen";
+"focusModeClose" = "Schließen";
+"focusModeHeldList" = "Zurückgehaltene Karten";
+"focusModeKeep" = "Fokus behalten";
+"focusModeMerged" = "Zusammengeführt";
+"focusModeOfferTitle" = "Während des Fokus zurückgehalten";
+"focusModeOn" = "Fokus an";
+"focusModeOpen" = "Öffnen";
+"focusModeShowFirst" = "Erste anzeigen";
+"focusModeTurnOff" = "Fokus ausschalten";
+"focusModeTurnOn" = "Fokus einschalten";
 "followOnXLead" = "Infinitary ist auf X: Folge ";
 "followOnXTail" = " für Neuigkeiten zwischen den Releases.";
 "fseventsdAfter" = "Der Speicherbedarf des Dateiänderungsdienstes sank von %2$@ auf %1$@. Infinitary öffnet die betroffenen Claude-Code-Sitzungen bei der nächsten Anfrage erneut.";

@@ -1335,6 +1335,25 @@ describe("notifications on a view of another Mac", () => {
     );
   });
 
+  // The ask: while focus is on, a note arrives in silence on every computer
+  // that shows the first mate's cards (docs/project-focus.md, "Focus mode").
+  it("holds a note while the other Mac's focus mode is on, and posts a card that asks", async () => {
+    const pro = await otherMac();
+    pro.stage.focusMode = true;
+    const air = await joined(pro);
+    pro.show([shown("report", { title: "Tests fixed" })]);
+    await heard(air, "report");
+    pro.show([
+      ...pro.stage.cards,
+      shown("decision", {
+        title: "Which tide is this for?",
+        actions: [{ id: "evening", label: "Evening", default: true }],
+      }),
+    ]);
+    await air.until(() => air.notified.length === 1);
+    expect(air.notified).toEqual([expect.objectContaining({ cardId: "decision" })]);
+  });
+
   it("follows the other Mac's own Notifications switch", async () => {
     const pro = await otherMac();
     const air = await joined(pro);

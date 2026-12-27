@@ -13,7 +13,7 @@ let receivePending = false;
 let stageClearedPending = false;
 
 /** A moment the ambient music answers (../ambient/ambient.ts): a notice pulse, or a celebrate emote. */
-export type CharacterCue = "notice" | "celebrate";
+export type CharacterCue = "notice" | "celebrate" | "asked";
 const cueListeners = new Set<(cue: CharacterCue) => void>();
 
 /** Hears each notice pulse and celebrate emote as it is requested. Returns the unsubscribe. */
@@ -54,6 +54,11 @@ export function requestCharacterNotice(): void {
   noticePending = true;
   cue("notice");
   characterRequested();
+}
+
+/** A card that asks something arrived in focus mode: its one chime, and no motion. */
+export function requestAskedChime(): void {
+  cue("asked");
 }
 
 export function takeCharacterNotice(): boolean {

@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "前往卡片的回覆";
 "commandFocusCardReplyWords" = "補充, 留言, 意見";
 "commandFocusMainMessage" = "前往主要訊息";
+"commandFocusModeToggle" = "開啟或關閉專注模式";
+"commandFocusModeToggleWords" = "專注模式 勿擾 安靜 通知 打擾";
 "commandHomeUpdate" = "更新大副所在的電腦";
 "commandHomeUpdateWords" = "更新, 電腦, 遠端, 重新啟動, 版本";
 "commandMessageDeleteToLineEnd" = "刪除到行尾";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "船員在工作";
 "firstCrewmatePutAway" = "你可以收起這張卡片。工作會繼續進行，同時你也可以請我做別的事。";
 "firstCrewmateTitle" = "一位船員已接手";
+"focusModeAskedList" = "需要你處理的卡片";
+"focusModeClearMerged" = "全部清除";
+"focusModeClose" = "關閉";
+"focusModeHeldList" = "保留的卡片";
+"focusModeKeep" = "繼續專注";
+"focusModeMerged" = "已合併";
+"focusModeOfferTitle" = "專注期間保留的卡片";
+"focusModeOn" = "專注模式已開啟";
+"focusModeOpen" = "開啟";
+"focusModeShowFirst" = "查看第一張";
+"focusModeTurnOff" = "關閉專注模式";
+"focusModeTurnOn" = "開啟專注模式";
 "followOnXLead" = "Infinitary 已進駐 X：追蹤 ";
 "followOnXTail" = "，取得版本之間的最新消息。";
 "fseventsdAfter" = "檔案變更服務的記憶體用量由 %2$@ 降至 %1$@。Infinitary 會在下一回合重新開啟受影響的 Claude Code 工作階段。";

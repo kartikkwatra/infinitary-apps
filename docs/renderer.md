@@ -69,6 +69,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A failed read of the cards leaves the stack unloaded (`cardsSnapshotLoaded`), which holds every sighting back, so the window remembers it (`cardsReadFailed`) and reads the cards again on the next return to reach: a view back in reach, or a link that came back within its grace or with a replay (`linkBack`).
   When the shown card is the only new one, "1 new" is a button that sends its sighting at once (design skill `CardStack`), so a person can always clear a mark the window did not report; a view that reads only (`readOnly`) neither sends sightings nor offers the press, as its home refuses them.
   The pager's new count includes the shown update until this window reports it drawn; arrow dots still locate only unread updates before and after it.
+  Focus mode draws neither the count nor the dots (`docs/project-focus.md`, "Focus mode").
   The badge,
   called "N new" here and on the phone,
   reads on the desktop as a count of each card kind (`cardPresentation`),

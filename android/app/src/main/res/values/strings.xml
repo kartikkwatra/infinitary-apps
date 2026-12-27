@@ -1758,6 +1758,8 @@
     <string name="commandFocusCardReply">Go to the card\'s reply</string>
     <string name="commandFocusCardReplyWords">anything to add, comment</string>
     <string name="commandFocusMainMessage">Go to the main message</string>
+    <string name="commandFocusModeToggle">Turn focus mode on or off</string>
+    <string name="commandFocusModeToggleWords">focus mode do not disturb quiet notifications interruptions</string>
     <string name="commandHomeUpdate">Update the first mate\'s computer</string>
     <string name="commandHomeUpdateWords">update, computer, remote, restart, version</string>
     <string name="commandMessageDeleteToLineEnd">Delete to the end of the line</string>
@@ -2886,6 +2888,30 @@
     <string name="firstCrewmateNowWorks">A crewmate works</string>
     <string name="firstCrewmatePutAway">You can put this card away. The work goes on, and you can ask me for something else meanwhile.</string>
     <string name="firstCrewmateTitle">A crewmate is on it</string>
+    <string name="focusModeAskedList">Cards asking you something</string>
+    <string name="focusModeClearMerged">Clear them</string>
+    <string name="focusModeClose">Close</string>
+    <plurals name="focusModeHeld">
+        <item quantity="one">%1$s held</item>
+        <item quantity="other">%1$s held</item>
+    </plurals>
+    <string name="focusModeHeldList">Held cards</string>
+    <string name="focusModeKeep">Keep focusing</string>
+    <string name="focusModeMerged">Merged</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="one">%1$s merged note</item>
+        <item quantity="other">%1$s merged notes</item>
+    </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">%1$s more</item>
+        <item quantity="other">%1$s more</item>
+    </plurals>
+    <string name="focusModeOfferTitle">Held while you focused</string>
+    <string name="focusModeOn">Focus on</string>
+    <string name="focusModeOpen">Open</string>
+    <string name="focusModeShowFirst">Show the first</string>
+    <string name="focusModeTurnOff">Turn focus off</string>
+    <string name="focusModeTurnOn">Turn focus on</string>
     <string name="followOnXLead">Infinitary is on X: follow\u0020</string>
     <string name="followOnXTail">\u0020for news between releases.</string>
     <string name="fseventsdAfter">The file change service went from %2$s to %1$s. Infinitary will reopen its affected Claude Code sessions at their next turn.</string>

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "focus-mode",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Focus mode keeps notes quiet while you work on a card",
+      "body": "Turn focus on beside the project pill or with its key. Notes wait in silence, with no sound or notification. Cards that ask you something still arrive, named by kind and title beside the card you are reading, with one chime. You can open the held cards at any time, and they are offered back when you finish.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "The change stays in this computer's own build and is not sent to the project the docs site describes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

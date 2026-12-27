@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">カードの返信欄へ移動</string>
     <string name="commandFocusCardReplyWords">追記, コメント, 返信</string>
     <string name="commandFocusMainMessage">メインのメッセージ欄へ移動</string>
+    <string name="commandFocusModeToggle">集中モードを切り替える</string>
+    <string name="commandFocusModeToggleWords">集中モード おやすみ 静か 通知 割り込み</string>
     <string name="commandHomeUpdate">一等航海士のコンピューターをアップデート</string>
     <string name="commandHomeUpdateWords">アップデート, コンピューター, リモート, 再起動, バージョン</string>
     <string name="commandMessageDeleteToLineEnd">行末まで削除</string>
@@ -2784,6 +2786,27 @@
     <string name="firstCrewmateNowWorks">乗組員が作業中</string>
     <string name="firstCrewmatePutAway">このカードはしまって大丈夫です。作業は続きますし、その間にほかのことを頼むこともできます。</string>
     <string name="firstCrewmateTitle">乗組員が取りかかりました</string>
+    <string name="focusModeAskedList">あなたの対応が必要なカード</string>
+    <string name="focusModeClearMerged">まとめて消す</string>
+    <string name="focusModeClose">閉じる</string>
+    <plurals name="focusModeHeld">
+        <item quantity="other">%1$s 件を保留中</item>
+    </plurals>
+    <string name="focusModeHeldList">保留中のカード</string>
+    <string name="focusModeKeep">集中を続ける</string>
+    <string name="focusModeMerged">マージ済み</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="other">マージのお知らせ %1$s 件</item>
+    </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">他%1$s件</item>
+    </plurals>
+    <string name="focusModeOfferTitle">集中している間に保留したカード</string>
+    <string name="focusModeOn">集中モード</string>
+    <string name="focusModeOpen">開く</string>
+    <string name="focusModeShowFirst">最初のカードを見る</string>
+    <string name="focusModeTurnOff">集中モードをオフにする</string>
+    <string name="focusModeTurnOn">集中モードをオンにする</string>
     <string name="followOnXLead">Infinitary は X にいます。リリースの合間のニュースは\u0020</string>
     <string name="followOnXTail">\u0020をフォローしてください。</string>
     <string name="fseventsdAfter">ファイル変更サービスのメモリ使用量は %2$s から %1$s になりました。Infinitary は影響を受けた Claude Code セッションを次のターンで開き直します。</string>

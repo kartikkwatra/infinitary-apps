@@ -372,6 +372,8 @@ const REFUSALS: Readonly<
       : !switches(s.firstMates ?? null)
         ? m.refuseOnlyOneFirstMate()
         : null,
+  // Turning focus on or off is safe wherever its key is heard.
+  "focus-mode.toggle": () => null,
   "project-focus.open": (s, facts) =>
     s.view !== "home"
       ? m.refuseSettingsIsOpen()

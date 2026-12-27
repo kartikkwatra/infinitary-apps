@@ -121,6 +121,48 @@ How the stack draws it is the design skill's `components/cards/CardStack.prompt.
 Every reading of the window's stack passes its project-held cards through `stackOf` and `shownEntry`; no automatic note-collapse list exists.
 The hold moves with the focus and the board: the stack reads them as each cards snapshot lands and again whenever the focus store speaks (`applyHold`), and writes nothing when the held cards stay the same.
 
+## Focus mode
+
+Focus mode keeps arrivals from breaking the captain's attention without making any agent wait (the captain's ask on 2026-12-26).
+It is one switch, apart from the project focus, and the two hold together.
+The rule reads one saved fact, whether a card declares any action (`focusModeHolds`, `src/shared/projectFocus.ts`), and never a card's words.
+
+- While it is on, a card with no action that arrives is held: notes, answers and merged notes.
+  It is off the stack as a project-held card is, with nothing written, no notice pulse, no computer notification and no phone notification.
+- A card with an action is never held.
+  It lands behind the shown card, which it never replaces, is named by kind and title in the focus column, and plays one chime, with or without Ambient music.
+  The chime stays quiet while a recording, a call or a card's sound is on.
+- A card arrives when it first reaches the stage: a crewmate's card, when its turn closes out.
+  A note the captain writes under is held no longer, and its answer notifies.
+- What the window already had is never held: the shown card and its thread, a card away with its author, an author's answer, and anything the captain opens or points at.
+- The focus column stands to the right of the shown card: Focus on with the count of held cards, then each arrived card that asks something, the shown one left out.
+  A press on the count lists the held cards, and a press on one shows it in full without ending focus.
+  Closing that card returns to the one you were reading.
+  With no room beside the card, the column folds to one line in the top bar, beside the project pill, so it never covers the card.
+  The line names the newest card that asks, and a press on "more" lists all of them.
+  In a crowded bar the line gives way in order: the title is cut, its kind goes, then one moon control with the number of cards lists them all.
+  With no room for that either, nothing is drawn there and the pager stands again, with its count and badge.
+  A card the project focus held is named there when it comes back onto the stack.
+  F6 reaches the column or the line as a part of the window.
+- While it is on the pager draws no "N new" badge and no dots, and draws nothing when every other card is one the column names.
+- When the last shown card closes, the held cards are offered with Show the first and Keep focusing; merged notes come together with Open and one button that clears them.
+  Turning focus off brings them back marked new, and lists them once where there is room beside the card.
+- The switch is Turn focus on or off (⇧⌘D, Ctrl+Shift+D) and the moon control beside the project pill.
+
+The first mate's computer keeps the switch (`focus-mode` in its settings; absent means off), so every window and both notifiers follow one choice.
+Which cards a window holds is that window's own memory: after a restart or a reload, everything still open is on the stack again, marked new where unseen, and focus stays on.
+The iPhone, iPad and Android apps' own lists hold nothing back; only the notifications the computer sends them do.
+
+| Piece | Where |
+| --- | --- |
+| The held, asked and offered cards, as a pure model beside the stack | `src/renderer/src/app/focusModeStack.ts` |
+| The switch as a window reads it | `src/renderer/src/app/focusMode.ts` |
+| The column, the offer and the control | `FocusColumn.tsx`, `FocusModeButton.tsx` |
+| The chime | `focusChime.ts`, played by `src/renderer/src/ambient/ambient.ts` |
+| Notifications | `CardNotifier` (`src/core/notifications.ts`), which both notifiers on the computer and a window on another computer use |
+
+Tests: `src/renderer/src/app/focusModeStack.test.ts`, `src/core/notifications.test.ts` and `tests/e2e/focus-mode.spec.ts`.
+
 ## The conversation
 
 While the window is focused on a project, the Conversation card's Everything and Cards views and the strip above the message box keep to it, and All projects brings every round back (`docs/composer.md`, "The conversation").

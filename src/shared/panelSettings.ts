@@ -54,6 +54,7 @@ const readable = {
   // A momentary hush stays inside the window; a pause is saved, so it reads.
   "ambient-music": { value: (c) => ({ ...ambientMusicValue(c), ...ambientPausedValue(c) }) },
   notifications: { value: enabledValue },
+  "focus-mode": { value: enabledValue },
   "cost-limit": { value: costLimitValue },
   "summary-point": { value: (c) => ({ point: (c as SummaryPointView).point }) },
   "personal-resources": { value: enabledValue },

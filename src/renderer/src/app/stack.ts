@@ -4,6 +4,7 @@ import type { RestartLock } from "@shared/channels/secrets";
 import type { PanelCardHeight, PanelCardWidth, StoreValue } from "@shared/personal/contracts";
 import type { CardView } from "@shared/preferences";
 import { arrivedInBrowser } from "../cards/browserRequest";
+import { type FocusModeStack, focusModeAfter, heldByFocusMode } from "./focusModeStack";
 
 /**
  * The window's card stack as a pure model (docs/renderer.md): the entries it
@@ -520,7 +521,7 @@ export type StackState = {
    * Window memory, written by the card layer from the stage's width.
    */
   viewBand?: 1 | 2 | 3;
-};
+} & Partial<FocusModeStack>;
 
 /** The fewest entries the list draws: with one waiting, both views show that one, open. */
 export const LIST_LEAST = 2;
@@ -694,22 +695,27 @@ export function reconcileStack(
   cards: Card[],
   holdsBack: (card: Card) => boolean = HOLDS_NOTHING,
   typing = false,
+  focusModeOn = false,
 ): {
   state: Pick<
     StackState,
     "cardIndex" | "unreadCardIds" | "heldBackCardIds" | "cardsSeeded" | "listOpen"
   > &
+    FocusModeStack &
     Partial<Pick<StackState, "records" | "conversation">>;
   noticed: number;
+  /** Cards that ask something that just arrived in focus mode. */
+  asking: number;
   lostCard: boolean;
 } {
   const byId = new Map(cards.map((card) => [card.id, card]));
   const active = stackEntry(prev);
   const prevShownIds = stackOf(prev).map((card) => card.id);
+  const focusHeld = sameIds(prev.focusHeldCardIds ?? [], heldByFocusMode(prev, cards, focusModeOn));
   const heldBack = sameIds(
     prev.heldBackCardIds,
     visibleCards(cards)
-      .filter(holdsBack)
+      .filter((card) => focusHeld.includes(card.id) || holdsBack(card))
       .map((card) => card.id),
   );
   const shown = visibleStack(cards, heldBack, prev.records);
@@ -755,12 +761,19 @@ export function reconcileStack(
   // after it, else the one before it (`departureIndex`). Records remain
   // available through paging.
   const stays = shown.findIndex((card) => card.id === active?.id);
+  const peek = focusModeOn ? prev.focusPeek : null;
+  const peekedFrom =
+    stays < 0 && peek && active?.id === peek.opened
+      ? shown.findIndex((card) => card.id === peek.from)
+      : -1;
   let cardIndex =
     stays >= 0
       ? stays
-      : prev.cardsSeeded
-        ? departureIndex(shown, unseen, "depart", neighboursOf(prevShownIds, active?.id))
-        : firstCardIndex(shown);
+      : peekedFrom >= 0
+        ? peekedFrom
+        : prev.cardsSeeded
+          ? departureIndex(shown, unseen, "depart", neighboursOf(prevShownIds, active?.id))
+          : firstCardIndex(shown);
   // An entry a conversation tile opened gives the stage back to the
   // conversation as it leaves (`ConversationEntry.opened`).
   const conversation = prev.conversation ?? null;
@@ -793,7 +806,9 @@ export function reconcileStack(
   );
   // It takes the stage from the conversation too, which then closes; typing
   // in the conversation's message box is not typing in the stage entry.
-  const forwards = forward >= 0 && !(typing && stays >= 0 && !conversationShown(prev));
+  // In focus mode the shown card is never replaced.
+  const forwards =
+    forward >= 0 && !(stays >= 0 && (focusModeOn || (typing && !conversationShown(prev))));
   if (forwards) cardIndex = forward;
   const activeCard = shown[cardIndex];
   const activeId = activeCard?.id;
@@ -821,11 +836,21 @@ export function reconcileStack(
   // Nor is a card waiting on its author's first close-out: still open, only off the stage.
   const waiting = cards.filter((card) => !onStage(card) || card.minimized).map((card) => card.id);
   const kept = new Set([...shown.map((card) => card.id), ...heldBack, ...waiting]);
+  const { asking, ...focusState } = focusModeAfter(prev, {
+    cards,
+    onStack: shown.filter((entry) => !isHeldEntry(entry)),
+    held: focusHeld,
+    on: focusModeOn,
+    shownId: active?.id,
+    hadCard: stackOf(prev).some((entry) => !isHeldEntry(entry)),
+  });
   return {
+    asking,
     state: {
       cardIndex,
       unreadCardIds: unread,
       heldBackCardIds: heldBack,
+      ...focusState,
       cardsSeeded: true,
       listOpen,
       ...(records ? { records } : {}),

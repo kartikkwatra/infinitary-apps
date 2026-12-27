@@ -1,0 +1,29 @@
+{
+  "focusModeAskedList": "Karten mit einer Frage an dich",
+  "focusModeClearMerged": "Entfernen",
+  "focusModeClose": "Schließen",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} zurückgehalten",
+    "other": "{count} zurückgehalten"
+  },
+  "focusModeHeldList": "Zurückgehaltene Karten",
+  "focusModeKeep": "Fokus behalten",
+  "focusModeMerged": "Zusammengeführt",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} Notiz zu Zusammengeführtem",
+    "other": "{count} Notizen zu Zusammengeführtem"
+  },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "{count} weitere",
+    "other": "{count} weitere"
+  },
+  "focusModeOfferTitle": "Während des Fokus zurückgehalten",
+  "focusModeOn": "Fokus an",
+  "focusModeOpen": "Öffnen",
+  "focusModeShowFirst": "Erste anzeigen",
+  "focusModeTurnOff": "Fokus ausschalten",
+  "focusModeTurnOn": "Fokus einschalten"
+}

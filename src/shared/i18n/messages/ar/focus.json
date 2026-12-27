@@ -1,0 +1,41 @@
+{
+  "focusModeAskedList": "بطاقات تنتظر ردّك",
+  "focusModeClearMerged": "مسحها",
+  "focusModeClose": "إغلاق",
+  "focusModeHeld": {
+    "plural": "count",
+    "zero": "{count} محجوزة",
+    "one": "{count} محجوزة",
+    "two": "{count} محجوزتان",
+    "few": "{count} محجوزة",
+    "many": "{count} محجوزة",
+    "other": "{count} محجوزة"
+  },
+  "focusModeHeldList": "البطاقات المحجوزة",
+  "focusModeKeep": "مواصلة التركيز",
+  "focusModeMerged": "مدمج",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "zero": "{count} ملاحظة دمج",
+    "one": "{count} ملاحظة دمج",
+    "two": "ملاحظتا دمج ({count})",
+    "few": "{count} ملاحظات دمج",
+    "many": "{count} ملاحظة دمج",
+    "other": "{count} ملاحظة دمج"
+  },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "zero": "{count} أخرى",
+    "one": "{count} أخرى",
+    "two": "{count} أخرى",
+    "few": "{count} أخرى",
+    "many": "{count} أخرى",
+    "other": "{count} أخرى"
+  },
+  "focusModeOfferTitle": "حُجزت أثناء تركيزك",
+  "focusModeOn": "التركيز مفعّل",
+  "focusModeOpen": "فتح",
+  "focusModeShowFirst": "عرض الأولى",
+  "focusModeTurnOff": "إيقاف التركيز",
+  "focusModeTurnOn": "تشغيل التركيز"
+}

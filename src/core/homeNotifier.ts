@@ -29,7 +29,7 @@ export function startHomeNotifier({
   homeName,
 }: {
   host: Pick<HostCapabilities, "notifications">;
-  settings: Pick<SettingsStore, "getNotificationsEnabled">;
+  settings: Pick<SettingsStore, "getNotificationsEnabled" | "getFocusMode">;
   devices: Parameters<typeof cardNotifiers>[0]["phones"];
   /** A stand-in relay for development and end-to-end runs; absent, Infinitary's own. */
   relayUrl: string | undefined;
@@ -47,6 +47,7 @@ export function startHomeNotifier({
     notifications: host.notifications,
     someoneHere,
     switchedOn: () => settings.getNotificationsEnabled(),
+    focusMode: () => settings.getFocusMode(),
     phones: devices,
     relay: relayUrl ?? PHONE_PUSH_RELAY,
     ...(remoteAccessSignal ? { remoteAccessSignal } : {}),

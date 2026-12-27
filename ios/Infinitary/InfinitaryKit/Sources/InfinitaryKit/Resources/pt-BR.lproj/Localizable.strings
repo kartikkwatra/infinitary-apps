@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Ir para a resposta do cartão";
 "commandFocusCardReplyWords" = "algo a acrescentar, comentário, comentar";
 "commandFocusMainMessage" = "Ir para a mensagem principal";
+"commandFocusModeToggle" = "Ativar ou desativar o modo foco";
+"commandFocusModeToggleWords" = "modo foco não perturbe silêncio notificações interrupções";
 "commandHomeUpdate" = "Atualizar o computador do imediato";
 "commandHomeUpdateWords" = "atualizar, computador, remoto, reiniciar, versão";
 "commandMessageDeleteToLineEnd" = "Apagar até o fim da linha";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "Um tripulante trabalha";
 "firstCrewmatePutAway" = "Você pode guardar este cartão. O trabalho continua, e enquanto isso você pode me pedir outra coisa.";
 "firstCrewmateTitle" = "Um tripulante está cuidando disso";
+"focusModeAskedList" = "Cartões que pedem algo a você";
+"focusModeClearMerged" = "Limpar";
+"focusModeClose" = "Fechar";
+"focusModeHeldList" = "Cartões retidos";
+"focusModeKeep" = "Continuar focando";
+"focusModeMerged" = "Mesclado";
+"focusModeOfferTitle" = "Retidos enquanto você focava";
+"focusModeOn" = "Foco ativado";
+"focusModeOpen" = "Abrir";
+"focusModeShowFirst" = "Ver o primeiro";
+"focusModeTurnOff" = "Desativar o foco";
+"focusModeTurnOn" = "Ativar o foco";
 "followOnXLead" = "O Infinitary está no X: siga ";
 "followOnXTail" = " para ver as novidades entre as versões.";
 "fseventsdAfter" = "O uso de memória do serviço de alterações de arquivos passou de %2$@ para %1$@. O Infinitary reabrirá as sessões afetadas do Claude Code no próximo turno.";

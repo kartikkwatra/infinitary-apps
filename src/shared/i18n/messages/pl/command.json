@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Przejdź do odpowiedzi na kartę",
   "commandFocusCardReplyWords": "coś do dodania, komentarz",
   "commandFocusMainMessage": "Przejdź do głównej wiadomości",
+  "commandFocusModeToggle": "Włącz lub wyłącz tryb skupienia",
+  "commandFocusModeToggleWords": "tryb skupienia nie przeszkadzać cisza powiadomienia przerwy",
   "commandHomeUpdate": "Zaktualizuj komputer pierwszego oficera",
   "commandHomeUpdateWords": "aktualizacja, komputer, zdalny, uruchom ponownie, wersja",
   "commandMessageDeleteToLineEnd": "Usuń do końca wiersza",

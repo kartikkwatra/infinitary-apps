@@ -6603,6 +6603,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       "Crew actions is the captain's choice of how much the crew does without a yes"
     ],
     notifications: true,
+    "focus-mode": true,
     runbook: true,
     "runbook-copy": true,
     "personal-resources": true,
@@ -59664,6 +59665,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Go to the main message`;
   }
+  function commandFocusModeToggle() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تشغيل وضع التركيز أو إيقافه`;
+      case "cs":
+        return `Zapnout nebo vypnout režim soustředění`;
+      case "de":
+        return `Fokusmodus ein- oder ausschalten`;
+      case "es":
+        return `Activar o desactivar el modo de concentración`;
+      case "fr":
+        return `Activer ou désactiver le mode concentration`;
+      case "ja":
+        return `集中モードを切り替える`;
+      case "ko":
+        return `집중 모드 켜기 또는 끄기`;
+      case "pl":
+        return `Włącz lub wyłącz tryb skupienia`;
+      case "pt-BR":
+        return `Ativar ou desativar o modo foco`;
+      case "ru":
+        return `Включить или выключить режим фокусировки`;
+      case "vi":
+        return `Bật hoặc tắt chế độ tập trung`;
+      case "zh-Hans":
+        return `开启或关闭专注模式`;
+      case "zh-Hant":
+        return `開啟或關閉專注模式`;
+      case "en-XA":
+        return `[Ţûŕñ ƒöçûš ɱöðé öñ öŕ öƒƒ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Turn focus mode on or off‬`;
+    }
+    return `Turn focus mode on or off`;
+  }
+  function commandFocusModeToggleWords() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات`;
+      case "cs":
+        return `režim soustředění, nerušit, klid, oznámení, vyrušení`;
+      case "de":
+        return `fokusmodus nicht stören ruhe mitteilungen unterbrechungen`;
+      case "es":
+        return `modo concentración no molestar silencio notificaciones interrupciones`;
+      case "fr":
+        return `mode concentration ne pas déranger silence notifications interruptions`;
+      case "ja":
+        return `集中モード おやすみ 静か 通知 割り込み`;
+      case "ko":
+        return `집중 모드 방해 금지 조용히 알림 방해`;
+      case "pl":
+        return `tryb skupienia nie przeszkadzać cisza powiadomienia przerwy`;
+      case "pt-BR":
+        return `modo foco não perturbe silêncio notificações interrupções`;
+      case "ru":
+        return `режим фокусировки не беспокоить тишина уведомления отвлечения`;
+      case "vi":
+        return `chế độ tập trung không làm phiền yên lặng thông báo gián đoạn`;
+      case "zh-Hans":
+        return `专注模式 勿扰 安静 通知 打断`;
+      case "zh-Hant":
+        return `專注模式 勿擾 安靜 通知 打擾`;
+      case "en-XA":
+        return `[ƒöçûš ɱöðé ðö ñöţ ðîšţûŕƀ ǫûîéţ ñöţîƒîçáţîöñš îñţéŕŕûþţîöñš ~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮focus mode do not disturb quiet notifications interruptions‬`;
+    }
+    return `focus mode do not disturb quiet notifications interruptions`;
+  }
   function commandHomeUpdate() {
     switch (currentLanguage()) {
       case "ar":
@@ -99721,6 +99792,822 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮A crewmate is on it‬`;
     }
     return `A crewmate is on it`;
+  }
+  function focusModeAskedList() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بطاقات تنتظر ردّك`;
+      case "cs":
+        return `Karty, které se na něco ptají`;
+      case "de":
+        return `Karten mit einer Frage an dich`;
+      case "es":
+        return `Tarjetas que te preguntan algo`;
+      case "fr":
+        return `Cartes qui vous demandent quelque chose`;
+      case "ja":
+        return `あなたの対応が必要なカード`;
+      case "ko":
+        return `답이 필요한 카드`;
+      case "pl":
+        return `Karty z pytaniem do ciebie`;
+      case "pt-BR":
+        return `Cartões que pedem algo a você`;
+      case "ru":
+        return `Карточки с вопросом к вам`;
+      case "vi":
+        return `Các thẻ cần bạn trả lời`;
+      case "zh-Hans":
+        return `需要你处理的卡片`;
+      case "zh-Hant":
+        return `需要你處理的卡片`;
+      case "en-XA":
+        return `[Çáŕðš ášķîñĝ ýöû šöɱéţĥîñĝ ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Cards asking you something‬`;
+    }
+    return `Cards asking you something`;
+  }
+  function focusModeClearMerged() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مسحها`;
+      case "cs":
+        return `Vyčistit`;
+      case "de":
+        return `Entfernen`;
+      case "es":
+        return `Quitarlas`;
+      case "fr":
+        return `Les effacer`;
+      case "ja":
+        return `まとめて消す`;
+      case "ko":
+        return `모두 지우기`;
+      case "pl":
+        return `Usuń je`;
+      case "pt-BR":
+        return `Limpar`;
+      case "ru":
+        return `Убрать их`;
+      case "vi":
+        return `Xóa hết`;
+      case "zh-Hans":
+        return `全部清除`;
+      case "zh-Hant":
+        return `全部清除`;
+      case "en-XA":
+        return `[Çļéáŕ ţĥéɱ ~~~~]`;
+      case "ar-XB":
+        return `‮Clear them‬`;
+    }
+    return `Clear them`;
+  }
+  function focusModeClose() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إغلاق`;
+      case "cs":
+        return `Zavřít`;
+      case "de":
+        return `Schließen`;
+      case "es":
+        return `Cerrar`;
+      case "fr":
+        return `Fermer`;
+      case "ja":
+        return `閉じる`;
+      case "ko":
+        return `닫기`;
+      case "pl":
+        return `Zamknij`;
+      case "pt-BR":
+        return `Fechar`;
+      case "ru":
+        return `Закрыть`;
+      case "vi":
+        return `Đóng`;
+      case "zh-Hans":
+        return `关闭`;
+      case "zh-Hant":
+        return `關閉`;
+      case "en-XA":
+        return `[Çļöšé ~~]`;
+      case "ar-XB":
+        return `‮Close‬`;
+    }
+    return `Close`;
+  }
+  function focusModeHeld(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} محجوزة`;
+          case "one":
+            return `${count} محجوزة`;
+          case "two":
+            return `${count} محجوزتان`;
+          case "few":
+            return `${count} محجوزة`;
+          case "many":
+            return `${count} محجوزة`;
+          default:
+            return `${count} محجوزة`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} pozdržená`;
+          case "few":
+            return `${count} pozdržené`;
+          case "many":
+            return `${count} pozdržené`;
+          default:
+            return `${count} pozdržených`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} zurückgehalten`;
+          default:
+            return `${count} zurückgehalten`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} retenida`;
+          case "many":
+            return `${count} retenidas`;
+          default:
+            return `${count} retenidas`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} en attente`;
+          case "many":
+            return `${count} en attente`;
+          default:
+            return `${count} en attente`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 件を保留中`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count}개 보류`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} wstrzymana`;
+          case "few":
+            return `${count} wstrzymane`;
+          case "many":
+            return `${count} wstrzymanych`;
+          default:
+            return `${count} wstrzymanej`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} retido`;
+          case "many":
+            return `${count} retidos`;
+          default:
+            return `${count} retidos`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} отложена`;
+          case "few":
+            return `${count} отложены`;
+          case "many":
+            return `${count} отложено`;
+          default:
+            return `${count} отложено`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `Đang giữ ${count} thẻ`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `已暂留 ${count} 张`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `已保留 ${count} 張`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ĥéļð ~~]`;
+          default:
+            return `[${count} ĥéļð ~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ held‬`;
+          default:
+            return `${count}‮ held‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} held`;
+      default:
+        return `${count} held`;
+    }
+  }
+  function focusModeHeldList() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `البطاقات المحجوزة`;
+      case "cs":
+        return `Pozdržené karty`;
+      case "de":
+        return `Zurückgehaltene Karten`;
+      case "es":
+        return `Tarjetas retenidas`;
+      case "fr":
+        return `Cartes mises en attente`;
+      case "ja":
+        return `保留中のカード`;
+      case "ko":
+        return `보류한 카드`;
+      case "pl":
+        return `Wstrzymane karty`;
+      case "pt-BR":
+        return `Cartões retidos`;
+      case "ru":
+        return `Отложенные карточки`;
+      case "vi":
+        return `Các thẻ đang giữ`;
+      case "zh-Hans":
+        return `暂留的卡片`;
+      case "zh-Hant":
+        return `保留的卡片`;
+      case "en-XA":
+        return `[Ĥéļð çáŕðš ~~~~]`;
+      case "ar-XB":
+        return `‮Held cards‬`;
+    }
+    return `Held cards`;
+  }
+  function focusModeKeep() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مواصلة التركيز`;
+      case "cs":
+        return `Soustředit se dál`;
+      case "de":
+        return `Fokus behalten`;
+      case "es":
+        return `Seguir concentrado`;
+      case "fr":
+        return `Rester concentré`;
+      case "ja":
+        return `集中を続ける`;
+      case "ko":
+        return `계속 집중`;
+      case "pl":
+        return `Skupiaj się dalej`;
+      case "pt-BR":
+        return `Continuar focando`;
+      case "ru":
+        return `Продолжать фокусировку`;
+      case "vi":
+        return `Tiếp tục tập trung`;
+      case "zh-Hans":
+        return `继续专注`;
+      case "zh-Hant":
+        return `繼續專注`;
+      case "en-XA":
+        return `[Ķééþ ƒöçûšîñĝ ~~~~~]`;
+      case "ar-XB":
+        return `‮Keep focusing‬`;
+    }
+    return `Keep focusing`;
+  }
+  function focusModeMerged() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `مدمج`;
+      case "cs":
+        return `Sloučeno`;
+      case "de":
+        return `Zusammengeführt`;
+      case "es":
+        return `Fusionado`;
+      case "fr":
+        return `Fusionné`;
+      case "ja":
+        return `マージ済み`;
+      case "ko":
+        return `병합됨`;
+      case "pl":
+        return `Scalone`;
+      case "pt-BR":
+        return `Mesclado`;
+      case "ru":
+        return `Слито`;
+      case "vi":
+        return `Đã hợp nhất`;
+      case "zh-Hans":
+        return `已合并`;
+      case "zh-Hant":
+        return `已合併`;
+      case "en-XA":
+        return `[Ṁéŕĝéð ~~]`;
+      case "ar-XB":
+        return `‮Merged‬`;
+    }
+    return `Merged`;
+  }
+  function focusModeMergedCount(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} ملاحظة دمج`;
+          case "one":
+            return `${count} ملاحظة دمج`;
+          case "two":
+            return `ملاحظتا دمج (${count})`;
+          case "few":
+            return `${count} ملاحظات دمج`;
+          case "many":
+            return `${count} ملاحظة دمج`;
+          default:
+            return `${count} ملاحظة دمج`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} oznámení o sloučení`;
+          case "few":
+            return `${count} oznámení o sloučení`;
+          case "many":
+            return `${count} oznámení o sloučení`;
+          default:
+            return `${count} oznámení o sloučení`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} Notiz zu Zusammengeführtem`;
+          default:
+            return `${count} Notizen zu Zusammengeführtem`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} nota de fusión`;
+          case "many":
+            return `${count} notas de fusión`;
+          default:
+            return `${count} notas de fusión`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} note de fusion`;
+          case "many":
+            return `${count} notes de fusion`;
+          default:
+            return `${count} notes de fusion`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `マージのお知らせ ${count} 件`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `병합 알림 ${count}개`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} notatka o scaleniu`;
+          case "few":
+            return `${count} notatki o scaleniu`;
+          case "many":
+            return `${count} notatek o scaleniu`;
+          default:
+            return `${count} notatki o scaleniu`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} nota de mesclagem`;
+          case "many":
+            return `${count} notas de mesclagem`;
+          default:
+            return `${count} notas de mesclagem`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} заметка о слиянии`;
+          case "few":
+            return `${count} заметки о слиянии`;
+          case "many":
+            return `${count} заметок о слиянии`;
+          default:
+            return `${count} заметки о слиянии`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} ghi chú hợp nhất`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 条合并便笺`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count} 則合併筆記`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ɱéŕĝéð ñöţé ~~~~]`;
+          default:
+            return `[${count} ɱéŕĝéð ñöţéš ~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ merged note‬`;
+          default:
+            return `${count}‮ merged notes‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} merged note`;
+      default:
+        return `${count} merged notes`;
+    }
+  }
+  function focusModeMoreAsked(input2) {
+    const count = formatNumber(input2.count);
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `${count} أخرى`;
+          case "one":
+            return `${count} أخرى`;
+          case "two":
+            return `${count} أخرى`;
+          case "few":
+            return `${count} أخرى`;
+          case "many":
+            return `${count} أخرى`;
+          default:
+            return `${count} أخرى`;
+        }
+      case "cs":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `ještě ${count}`;
+          case "few":
+            return `ještě ${count}`;
+          case "many":
+            return `ještě ${count}`;
+          default:
+            return `ještě ${count}`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} weitere`;
+          default:
+            return `${count} weitere`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} más`;
+          case "many":
+            return `${count} más`;
+          default:
+            return `${count} más`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${count} autre`;
+          case "many":
+            return `${count} autres`;
+          default:
+            return `${count} autres`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `他${count}件`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${count}개 더`;
+        }
+      case "pl":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `jeszcze ${count}`;
+          case "few":
+            return `jeszcze ${count}`;
+          case "many":
+            return `jeszcze ${count}`;
+          default:
+            return `jeszcze ${count}`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `mais ${count}`;
+          case "many":
+            return `mais ${count}`;
+          default:
+            return `mais ${count}`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `ещё ${count}`;
+          case "few":
+            return `ещё ${count}`;
+          case "many":
+            return `ещё ${count}`;
+          default:
+            return `ещё ${count}`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `thêm ${count}`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `另有 ${count} 个`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `另有 ${count} 個`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${count} ɱöŕé ~~]`;
+          default:
+            return `[${count} ɱöŕé ~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${count}‮ more‬`;
+          default:
+            return `${count}‮ more‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${count} more`;
+      default:
+        return `${count} more`;
+    }
+  }
+  function focusModeOfferTitle() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `حُجزت أثناء تركيزك`;
+      case "cs":
+        return `Pozdrženo během soustředění`;
+      case "de":
+        return `Während des Fokus zurückgehalten`;
+      case "es":
+        return `Retenidas mientras te concentrabas`;
+      case "fr":
+        return `Mises en attente pendant la concentration`;
+      case "ja":
+        return `集中している間に保留したカード`;
+      case "ko":
+        return `집중하는 동안 보류한 카드`;
+      case "pl":
+        return `Wstrzymane podczas skupienia`;
+      case "pt-BR":
+        return `Retidos enquanto você focava`;
+      case "ru":
+        return `Отложено, пока вы были сосредоточены`;
+      case "vi":
+        return `Đã giữ lại trong lúc bạn tập trung`;
+      case "zh-Hans":
+        return `专注期间暂留的卡片`;
+      case "zh-Hant":
+        return `專注期間保留的卡片`;
+      case "en-XA":
+        return `[Ĥéļð ŵĥîļé ýöû ƒöçûšéð ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Held while you focused‬`;
+    }
+    return `Held while you focused`;
+  }
+  function focusModeOn() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `التركيز مفعّل`;
+      case "cs":
+        return `Soustředění zapnuto`;
+      case "de":
+        return `Fokus an`;
+      case "es":
+        return `Concentración activa`;
+      case "fr":
+        return `Concentration activée`;
+      case "ja":
+        return `集中モード`;
+      case "ko":
+        return `집중 모드 켜짐`;
+      case "pl":
+        return `Skupienie włączone`;
+      case "pt-BR":
+        return `Foco ativado`;
+      case "ru":
+        return `Фокусировка включена`;
+      case "vi":
+        return `Đang tập trung`;
+      case "zh-Hans":
+        return `专注模式已开启`;
+      case "zh-Hant":
+        return `專注模式已開啟`;
+      case "en-XA":
+        return `[Ƒöçûš öñ ~~~]`;
+      case "ar-XB":
+        return `‮Focus on‬`;
+    }
+    return `Focus on`;
+  }
+  function focusModeOpen() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `فتح`;
+      case "cs":
+        return `Otevřít`;
+      case "de":
+        return `Öffnen`;
+      case "es":
+        return `Abrir`;
+      case "fr":
+        return `Ouvrir`;
+      case "ja":
+        return `開く`;
+      case "ko":
+        return `열기`;
+      case "pl":
+        return `Otwórz`;
+      case "pt-BR":
+        return `Abrir`;
+      case "ru":
+        return `Открыть`;
+      case "vi":
+        return `Mở`;
+      case "zh-Hans":
+        return `打开`;
+      case "zh-Hant":
+        return `開啟`;
+      case "en-XA":
+        return `[Öþéñ ~~]`;
+      case "ar-XB":
+        return `‮Open‬`;
+    }
+    return `Open`;
+  }
+  function focusModeShowFirst() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `عرض الأولى`;
+      case "cs":
+        return `Ukázat první`;
+      case "de":
+        return `Erste anzeigen`;
+      case "es":
+        return `Ver la primera`;
+      case "fr":
+        return `Voir la première`;
+      case "ja":
+        return `最初のカードを見る`;
+      case "ko":
+        return `첫 카드 보기`;
+      case "pl":
+        return `Pokaż pierwszą`;
+      case "pt-BR":
+        return `Ver o primeiro`;
+      case "ru":
+        return `Показать первую`;
+      case "vi":
+        return `Xem thẻ đầu tiên`;
+      case "zh-Hans":
+        return `查看第一张`;
+      case "zh-Hant":
+        return `查看第一張`;
+      case "en-XA":
+        return `[Šĥöŵ ţĥé ƒîŕšţ ~~~~~]`;
+      case "ar-XB":
+        return `‮Show the first‬`;
+    }
+    return `Show the first`;
+  }
+  function focusModeTurnOff() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إيقاف التركيز`;
+      case "cs":
+        return `Vypnout soustředění`;
+      case "de":
+        return `Fokus ausschalten`;
+      case "es":
+        return `Desactivar la concentración`;
+      case "fr":
+        return `Désactiver la concentration`;
+      case "ja":
+        return `集中モードをオフにする`;
+      case "ko":
+        return `집중 모드 끄기`;
+      case "pl":
+        return `Wyłącz skupienie`;
+      case "pt-BR":
+        return `Desativar o foco`;
+      case "ru":
+        return `Выключить фокусировку`;
+      case "vi":
+        return `Tắt chế độ tập trung`;
+      case "zh-Hans":
+        return `关闭专注模式`;
+      case "zh-Hant":
+        return `關閉專注模式`;
+      case "en-XA":
+        return `[Ţûŕñ ƒöçûš öƒƒ ~~~~~]`;
+      case "ar-XB":
+        return `‮Turn focus off‬`;
+    }
+    return `Turn focus off`;
+  }
+  function focusModeTurnOn() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تشغيل التركيز`;
+      case "cs":
+        return `Zapnout soustředění`;
+      case "de":
+        return `Fokus einschalten`;
+      case "es":
+        return `Activar la concentración`;
+      case "fr":
+        return `Activer la concentration`;
+      case "ja":
+        return `集中モードをオンにする`;
+      case "ko":
+        return `집중 모드 켜기`;
+      case "pl":
+        return `Włącz skupienie`;
+      case "pt-BR":
+        return `Ativar o foco`;
+      case "ru":
+        return `Включить фокусировку`;
+      case "vi":
+        return `Bật chế độ tập trung`;
+      case "zh-Hans":
+        return `开启专注模式`;
+      case "zh-Hant":
+        return `開啟專注模式`;
+      case "en-XA":
+        return `[Ţûŕñ ƒöçûš öñ ~~~~~]`;
+      case "ar-XB":
+        return `‮Turn focus on‬`;
+    }
+    return `Turn focus on`;
   }
   function followOnXLead() {
     switch (currentLanguage()) {
@@ -344381,6 +345268,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     commandFocusCardReply,
     commandFocusCardReplyWords,
     commandFocusMainMessage,
+    commandFocusModeToggle,
+    commandFocusModeToggleWords,
     commandHomeUpdate,
     commandHomeUpdateWords,
     commandMessageDeleteToLineEnd,
@@ -345452,6 +346341,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     firstCrewmateNowWorks,
     firstCrewmatePutAway,
     firstCrewmateTitle,
+    focusModeAskedList,
+    focusModeClearMerged,
+    focusModeClose,
+    focusModeHeld,
+    focusModeHeldList,
+    focusModeKeep,
+    focusModeMerged,
+    focusModeMergedCount,
+    focusModeMoreAsked,
+    focusModeOfferTitle,
+    focusModeOn,
+    focusModeOpen,
+    focusModeShowFirst,
+    focusModeTurnOff,
+    focusModeTurnOn,
     followOnXLead,
     followOnXTail,
     fseventsdAfter,
@@ -353100,6 +354004,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "commandFocusCardReply": [],
     "commandFocusCardReplyWords": [],
     "commandFocusMainMessage": [],
+    "commandFocusModeToggle": [],
+    "commandFocusModeToggleWords": [],
     "commandHomeUpdate": [],
     "commandHomeUpdateWords": [],
     "commandMessageDeleteToLineEnd": [],
@@ -354171,6 +355077,21 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "firstCrewmateNowWorks": [],
     "firstCrewmatePutAway": [],
     "firstCrewmateTitle": [],
+    "focusModeAskedList": [],
+    "focusModeClearMerged": [],
+    "focusModeClose": [],
+    "focusModeHeld": ["count"],
+    "focusModeHeldList": [],
+    "focusModeKeep": [],
+    "focusModeMerged": [],
+    "focusModeMergedCount": ["count"],
+    "focusModeMoreAsked": ["count"],
+    "focusModeOfferTitle": [],
+    "focusModeOn": [],
+    "focusModeOpen": [],
+    "focusModeShowFirst": [],
+    "focusModeTurnOff": [],
+    "focusModeTurnOn": [],
     "followOnXLead": [],
     "followOnXTail": [],
     "fseventsdAfter": ["after", "before"],
@@ -360965,6 +361886,20 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       keys: [],
       get searchWords() {
         return searchWords(commandProjectFocusClearWords());
+      }
+    },
+    // Focus mode (docs/project-focus.md, "Focus mode").
+    "focus-mode.toggle": {
+      get label() {
+        return commandFocusModeToggle();
+      },
+      scope: "window",
+      runs: "shell",
+      repeat: false,
+      risk: "view",
+      keys: [{ key: "d", meta: true, shift: true }],
+      get searchWords() {
+        return searchWords(commandFocusModeToggleWords());
       }
     },
     // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
@@ -381856,6 +382791,7 @@ ${FRAME_KEYBOARD_SCRIPT}
     "crew-labels",
     "ambient-music",
     "notifications",
+    "focus-mode",
     "cost-limit",
     "summary-point",
     "personal-resources",

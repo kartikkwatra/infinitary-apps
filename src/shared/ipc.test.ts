@@ -850,6 +850,9 @@ describe("ipc contract", () => {
       "inf:settings:firstmate-account:set",
       "inf:settings:firstmate-model:get",
       "inf:settings:firstmate-model:set",
+      // The approved focus switch: every window follows the first mate's one.
+      "inf:settings:focus-mode:get",
+      "inf:settings:focus-mode:set",
       "inf:settings:hooks:change",
       "inf:settings:hooks:file",
       "inf:settings:hooks:get",

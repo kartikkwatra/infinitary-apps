@@ -187,3 +187,12 @@ export function holdsBack(
   const project = taskProjects.get(card.taskId);
   return project !== undefined && project !== focus;
 }
+
+/**
+ * Whether focus mode may hold a card: one that asks nothing of the captain,
+ * read from its action list alone, never from its words. A card with any
+ * action is never held, so no agent waits on a card nobody sees.
+ */
+export function focusModeHolds(card: { actions: readonly unknown[] }): boolean {
+  return card.actions.length === 0;
+}

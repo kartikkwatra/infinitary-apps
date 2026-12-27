@@ -230,6 +230,13 @@ export type CardStackProps = {
    * card's sighting at once, the press itself being someone there (INF-13019).
    */
   onSeeShown?: (() => void) | undefined;
+  /**
+   * Focus mode: neither the "N new" badge nor the arrows' dots, which the
+   * focus column answers for (docs/project-focus.md, "Focus mode").
+   */
+  quiet?: boolean;
+  /** Draws no count or arrows: the only other entries are ones the focus column names. */
+  unpaged?: boolean;
   /** A new card besides the shown one that "N new" has not yet shown (`newCardIndex`). */
   newLeft?: boolean;
   /**
@@ -280,13 +287,16 @@ export function CardStack({
   envelopeHeight,
   viewSwitch,
   listing = false,
+  quiet = false,
+  unpaged = false,
 }: CardStackProps) {
   const unread = unreadBefore + unreadAfter + Number(unreadCurrent);
   // Once "N new" has shown each new card besides the shown one it goes away,
   // as on the phone, rather than going round (INF-7399); the arrows' dots
   // still mark the cards that stay new.
-  const badge = unread > 0 && (newLeft || unreadBefore + unreadAfter === 0);
+  const badge = !quiet && unread > 0 && (newLeft || unreadBefore + unreadAfter === 0);
   const words = newWords(newKinds);
+  const paged = count > 1 && !unpaged;
   return (
     <div
       data-card-envelope={envelopeHeight ? "" : undefined}
@@ -303,12 +313,12 @@ export function CardStack({
       >
         <div style={{ position: "relative" }}>{children}</div>
       </div>
-      {drawsLane(count, viewSwitch) && (
+      {drawsLane(unpaged ? 1 : count, viewSwitch) && (
         <div
           data-card-pager-lane=""
-          data-card-pager={count > 1 ? "" : undefined}
-          data-pager-position={count > 1 ? index + 1 : undefined}
-          data-pager-count={count > 1 ? count : undefined}
+          data-card-pager={paged ? "" : undefined}
+          data-pager-position={paged ? index + 1 : undefined}
+          data-pager-count={paged ? count : undefined}
           style={{
             display: "flex",
             justifyContent: "center",
@@ -342,7 +352,7 @@ export function CardStack({
                 <ViewSegments viewSwitch={viewSwitch} />
               </span>
             )}
-            {count > 1 && (
+            {paged && (
               // The count and the arrows share one cell, the one not in use
               // hidden, so the switch and the badge stay put as the view changes.
               <div style={{ display: "grid", justifyItems: "center", alignItems: "center" }}>
@@ -375,8 +385,8 @@ export function CardStack({
                     pendingPage={pendingPage}
                     count={count}
                     turn={turn}
-                    unreadBefore={unreadBefore}
-                    unreadAfter={unreadAfter}
+                    unreadBefore={quiet ? 0 : unreadBefore}
+                    unreadAfter={quiet ? 0 : unreadAfter}
                     onPrev={onPrev}
                     onNext={onNext}
                     prevKeys={prevKeys}

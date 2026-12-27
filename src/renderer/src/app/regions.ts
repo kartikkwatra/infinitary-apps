@@ -14,7 +14,7 @@ import { useShellStore } from "./store";
  *
  * Home: each side panel on the left rail, the shown card - side by side,
  * the list's column, the card's and the conversation's, each a part of its
- * own - each side panel on the right rail, then the main message. Settings: its tabs, then the
+ * own - focus mode's column while it shows, each side panel on the right rail, then the main message. Settings: its tabs, then the
  * open section. A part that is hidden, inert, held transparent or not
  * drawn yet is skipped.
  */
@@ -72,7 +72,7 @@ function enter(kind: WindowRegion, root: HTMLElement): boolean {
       enterCard(root);
       return true;
     case "column": {
-      // A side-by-side column of the list or the conversation: where it
+      // A side-by-side column of the list or the conversation, or focus mode's: where it
       // starts, or the column itself, unringed, while it holds nothing to start on.
       const start = columnStart(root);
       if (start === root) root.focus({ preventScroll: true });

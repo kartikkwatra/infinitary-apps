@@ -1511,6 +1511,8 @@ public enum PhoneMessages {
     public static func `commandFocusCardReply`() -> String { PhoneWords.format("commandFocusCardReply", []) }
     public static func `commandFocusCardReplyWords`() -> String { PhoneWords.format("commandFocusCardReplyWords", []) }
     public static func `commandFocusMainMessage`() -> String { PhoneWords.format("commandFocusMainMessage", []) }
+    public static func `commandFocusModeToggle`() -> String { PhoneWords.format("commandFocusModeToggle", []) }
+    public static func `commandFocusModeToggleWords`() -> String { PhoneWords.format("commandFocusModeToggleWords", []) }
     public static func `commandHomeUpdate`() -> String { PhoneWords.format("commandHomeUpdate", []) }
     public static func `commandHomeUpdateWords`() -> String { PhoneWords.format("commandHomeUpdateWords", []) }
     public static func `commandMessageDeleteToLineEnd`() -> String { PhoneWords.format("commandMessageDeleteToLineEnd", []) }
@@ -2582,6 +2584,21 @@ public enum PhoneMessages {
     public static func `firstCrewmateNowWorks`() -> String { PhoneWords.format("firstCrewmateNowWorks", []) }
     public static func `firstCrewmatePutAway`() -> String { PhoneWords.format("firstCrewmatePutAway", []) }
     public static func `firstCrewmateTitle`() -> String { PhoneWords.format("firstCrewmateTitle", []) }
+    public static func `focusModeAskedList`() -> String { PhoneWords.format("focusModeAskedList", []) }
+    public static func `focusModeClearMerged`() -> String { PhoneWords.format("focusModeClearMerged", []) }
+    public static func `focusModeClose`() -> String { PhoneWords.format("focusModeClose", []) }
+    public static func `focusModeHeld`(`count`: Int) -> String { PhoneWords.format("focusModeHeld", [`count`]) }
+    public static func `focusModeHeldList`() -> String { PhoneWords.format("focusModeHeldList", []) }
+    public static func `focusModeKeep`() -> String { PhoneWords.format("focusModeKeep", []) }
+    public static func `focusModeMerged`() -> String { PhoneWords.format("focusModeMerged", []) }
+    public static func `focusModeMergedCount`(`count`: Int) -> String { PhoneWords.format("focusModeMergedCount", [`count`]) }
+    public static func `focusModeMoreAsked`(`count`: Int) -> String { PhoneWords.format("focusModeMoreAsked", [`count`]) }
+    public static func `focusModeOfferTitle`() -> String { PhoneWords.format("focusModeOfferTitle", []) }
+    public static func `focusModeOn`() -> String { PhoneWords.format("focusModeOn", []) }
+    public static func `focusModeOpen`() -> String { PhoneWords.format("focusModeOpen", []) }
+    public static func `focusModeShowFirst`() -> String { PhoneWords.format("focusModeShowFirst", []) }
+    public static func `focusModeTurnOff`() -> String { PhoneWords.format("focusModeTurnOff", []) }
+    public static func `focusModeTurnOn`() -> String { PhoneWords.format("focusModeTurnOn", []) }
     public static func `followOnXLead`() -> String { PhoneWords.format("followOnXLead", []) }
     public static func `followOnXTail`() -> String { PhoneWords.format("followOnXTail", []) }
     public static func `fseventsdAfter`(`after`: String, `before`: String) -> String { PhoneWords.format("fseventsdAfter", [`after`, `before`]) }
@@ -11645,6 +11662,8 @@ extension PhoneWords {
         "commandFocusCardReply": [],
         "commandFocusCardReplyWords": [],
         "commandFocusMainMessage": [],
+        "commandFocusModeToggle": [],
+        "commandFocusModeToggleWords": [],
         "commandHomeUpdate": [],
         "commandHomeUpdateWords": [],
         "commandMessageDeleteToLineEnd": [],
@@ -12716,6 +12735,21 @@ extension PhoneWords {
         "firstCrewmateNowWorks": [],
         "firstCrewmatePutAway": [],
         "firstCrewmateTitle": [],
+        "focusModeAskedList": [],
+        "focusModeClearMerged": [],
+        "focusModeClose": [],
+        "focusModeHeld": ["count"],
+        "focusModeHeldList": [],
+        "focusModeKeep": [],
+        "focusModeMerged": [],
+        "focusModeMergedCount": ["count"],
+        "focusModeMoreAsked": ["count"],
+        "focusModeOfferTitle": [],
+        "focusModeOn": [],
+        "focusModeOpen": [],
+        "focusModeShowFirst": [],
+        "focusModeTurnOff": [],
+        "focusModeTurnOn": [],
         "followOnXLead": [],
         "followOnXTail": [],
         "fseventsdAfter": ["after", "before"],
@@ -20373,6 +20407,9 @@ extension PhoneWords {
         "feedTagCheckFinished": "count",
         "feedTagCheckFinishedMissed": "count",
         "filePathsAnnounce": "count",
+        "focusModeHeld": "count",
+        "focusModeMergedCount": "count",
+        "focusModeMoreAsked": "count",
         "integrationsGoogleNotOnYet": "count",
         "integrationsGoogleServiceOffDetail": "count",
         "integrationsGoogleServiceWorks": "count",

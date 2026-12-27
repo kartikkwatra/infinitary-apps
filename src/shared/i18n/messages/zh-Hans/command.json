@@ -122,6 +122,8 @@
   "commandFocusCardReply": "前往卡片的回复框",
   "commandFocusCardReplyWords": "补充, 评论, 回复",
   "commandFocusMainMessage": "前往主消息框",
+  "commandFocusModeToggle": "开启或关闭专注模式",
+  "commandFocusModeToggleWords": "专注模式 勿扰 安静 通知 打断",
   "commandHomeUpdate": "更新大副所在的电脑",
   "commandHomeUpdateWords": "更新, 电脑, 远程, 重启, 版本",
   "commandMessageDeleteToLineEnd": "删除到行尾",

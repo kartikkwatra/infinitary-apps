@@ -174,6 +174,7 @@
     // The stack the views draw, which the card places' bounded check compares
     // each place against (tests/card-places.bounded.test.ts).
     "src/renderer/src/app/stack.ts",
+    "src/renderer/src/app/focusModeStack.ts",
     "src/renderer/src/cards/browserRequest.ts"
   ],
   // Extension code, not app code. The e2e fixtures are renderer-shaped

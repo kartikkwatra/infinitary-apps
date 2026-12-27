@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">Đi tới phần trả lời của thẻ</string>
     <string name="commandFocusCardReplyWords">thêm ý kiến, bình luận</string>
     <string name="commandFocusMainMessage">Đi tới tin nhắn chính</string>
+    <string name="commandFocusModeToggle">Bật hoặc tắt chế độ tập trung</string>
+    <string name="commandFocusModeToggleWords">chế độ tập trung không làm phiền yên lặng thông báo gián đoạn</string>
     <string name="commandHomeUpdate">Cập nhật máy tính của thuyền phó</string>
     <string name="commandHomeUpdateWords">cập nhật, máy tính, từ xa, khởi động lại, phiên bản</string>
     <string name="commandMessageDeleteToLineEnd">Xóa đến cuối dòng</string>
@@ -2784,6 +2786,27 @@
     <string name="firstCrewmateNowWorks">Một thủy thủ đang làm</string>
     <string name="firstCrewmatePutAway">Bạn có thể cất thẻ này đi. Công việc vẫn tiếp tục, và trong lúc đó bạn có thể nhờ tôi việc khác.</string>
     <string name="firstCrewmateTitle">Một thủy thủ đang xử lý</string>
+    <string name="focusModeAskedList">Các thẻ cần bạn trả lời</string>
+    <string name="focusModeClearMerged">Xóa hết</string>
+    <string name="focusModeClose">Đóng</string>
+    <plurals name="focusModeHeld">
+        <item quantity="other">Đang giữ %1$s thẻ</item>
+    </plurals>
+    <string name="focusModeHeldList">Các thẻ đang giữ</string>
+    <string name="focusModeKeep">Tiếp tục tập trung</string>
+    <string name="focusModeMerged">Đã hợp nhất</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="other">%1$s ghi chú hợp nhất</item>
+    </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="other">thêm %1$s</item>
+    </plurals>
+    <string name="focusModeOfferTitle">Đã giữ lại trong lúc bạn tập trung</string>
+    <string name="focusModeOn">Đang tập trung</string>
+    <string name="focusModeOpen">Mở</string>
+    <string name="focusModeShowFirst">Xem thẻ đầu tiên</string>
+    <string name="focusModeTurnOff">Tắt chế độ tập trung</string>
+    <string name="focusModeTurnOn">Bật chế độ tập trung</string>
     <string name="followOnXLead">Infinitary có mặt trên X: theo dõi\u0020</string>
     <string name="followOnXTail">\u0020để xem tin tức giữa các bản phát hành.</string>
     <string name="fseventsdAfter">Dịch vụ theo dõi thay đổi tệp đã giảm từ %2$s xuống %1$s. Infinitary sẽ mở lại các cuộc trò chuyện Claude Code bị ảnh hưởng ở lượt tiếp theo.</string>

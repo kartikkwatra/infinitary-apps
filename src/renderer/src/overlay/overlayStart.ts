@@ -3,6 +3,7 @@ import { followPresence } from "../ambient/presence";
 import { startCardDrafts } from "../app/cardDrafts";
 import { readCardsAgain } from "../app/cardsReadAgain";
 import type { DraftSync } from "../app/draftSync";
+import { focusMode } from "../app/focusMode";
 import { composerOf, mainDraftOf } from "../app/lendDraft";
 import { projectFocus } from "../app/projectFocus";
 import { useShellStore } from "../app/store";
@@ -41,6 +42,7 @@ export function startOverlayStore(): Promise<void> {
   window.infinitary.cards.onCards((cards) => get().applyCards(cards));
   // The project focus holds other projects' cards back here as in the window (docs/project-focus.md).
   projectFocus.subscribe(() => get().applyHold());
+  focusMode.subscribe(() => get().applyHold());
   window.infinitary.cards.onThread((thread) => get().applyThread(thread.cardId, thread.messages));
   drafts = startCardDrafts(get, set, subscribe);
   window.infinitary.events.on((event) => {

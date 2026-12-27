@@ -143055,7 +143055,7 @@
         "prefixItems": [
           {
             "minItems": 1,
-            "maxItems": 12,
+            "maxItems": 13,
             "type": "array",
             "items": {
               "type": "string",
@@ -143068,6 +143068,7 @@
                 "crew-labels",
                 "ambient-music",
                 "notifications",
+                "focus-mode",
                 "cost-limit",
                 "summary-point",
                 "personal-resources",
@@ -151236,6 +151237,36 @@
       }
     },
     "inf:settings:notifications:set": {
+      "effect": "change",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "prefixItems": [
+          {
+            "type": "boolean"
+          }
+        ],
+        "items": false,
+        "minItems": 1,
+        "maxItems": 1
+      },
+      "response": {
+        "type": "boolean"
+      }
+    },
+    "inf:settings:focus-mode:get": {
+      "effect": "read",
+      "reach": "views",
+      "request": {
+        "type": "array",
+        "items": false,
+        "maxItems": 0
+      },
+      "response": {
+        "type": "boolean"
+      }
+    },
+    "inf:settings:focus-mode:set": {
       "effect": "change",
       "reach": "views",
       "request": {
@@ -167328,6 +167359,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -168044,6 +168076,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -168976,6 +169009,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -204895,6 +204929,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -205611,6 +205646,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -206403,6 +206439,7 @@
                       "cost-limit",
                       "summary-point",
                       "notifications",
+                      "focus-mode",
                       "runbook",
                       "runbook-copy",
                       "personal-resources",
@@ -206629,6 +206666,11 @@
           "enabled",
           "key"
         ]
+      }
+    },
+    "inf:settings:focus-mode": {
+      "payload": {
+        "type": "boolean"
       }
     },
     "inf:shell:preferences": {

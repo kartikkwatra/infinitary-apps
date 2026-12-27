@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Перейти к ответу в карточке",
   "commandFocusCardReplyWords": "что добавить, комментарий",
   "commandFocusMainMessage": "Перейти к главному сообщению",
+  "commandFocusModeToggle": "Включить или выключить режим фокусировки",
+  "commandFocusModeToggleWords": "режим фокусировки не беспокоить тишина уведомления отвлечения",
   "commandHomeUpdate": "Обновить компьютер старпома",
   "commandHomeUpdateWords": "обновить, компьютер, удалённый, перезапустить, версия",
   "commandMessageDeleteToLineEnd": "Удалить до конца строки",

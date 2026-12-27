@@ -2090,6 +2090,8 @@
     <string name="commandFocusCardReply">الانتقال إلى رد البطاقة</string>
     <string name="commandFocusCardReplyWords">إضافة, تعليق, رد</string>
     <string name="commandFocusMainMessage">الانتقال إلى الرسالة الرئيسية</string>
+    <string name="commandFocusModeToggle">تشغيل وضع التركيز أو إيقافه</string>
+    <string name="commandFocusModeToggleWords">وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات</string>
     <string name="commandHomeUpdate">تحديث حاسوب نائب القبطان</string>
     <string name="commandHomeUpdateWords">تحديث, حاسوب, عن بعد, إعادة تشغيل, نسخة</string>
     <string name="commandMessageDeleteToLineEnd">الحذف حتى نهاية السطر</string>
@@ -3294,6 +3296,42 @@
     <string name="firstCrewmateNowWorks">فرد من الطاقم يعمل</string>
     <string name="firstCrewmatePutAway">يمكنك إخفاء هذه البطاقة. يستمر العمل، ويمكنك أن تطلب مني شيئًا آخر في الأثناء.</string>
     <string name="firstCrewmateTitle">أحد أفراد الطاقم يتولى الأمر</string>
+    <string name="focusModeAskedList">بطاقات تنتظر ردّك</string>
+    <string name="focusModeClearMerged">مسحها</string>
+    <string name="focusModeClose">إغلاق</string>
+    <plurals name="focusModeHeld">
+        <item quantity="zero">%1$s محجوزة</item>
+        <item quantity="one">%1$s محجوزة</item>
+        <item quantity="two">%1$s محجوزتان</item>
+        <item quantity="few">%1$s محجوزة</item>
+        <item quantity="many">%1$s محجوزة</item>
+        <item quantity="other">%1$s محجوزة</item>
+    </plurals>
+    <string name="focusModeHeldList">البطاقات المحجوزة</string>
+    <string name="focusModeKeep">مواصلة التركيز</string>
+    <string name="focusModeMerged">مدمج</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="zero">%1$s ملاحظة دمج</item>
+        <item quantity="one">%1$s ملاحظة دمج</item>
+        <item quantity="two">ملاحظتا دمج (%1$s)</item>
+        <item quantity="few">%1$s ملاحظات دمج</item>
+        <item quantity="many">%1$s ملاحظة دمج</item>
+        <item quantity="other">%1$s ملاحظة دمج</item>
+    </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="zero">%1$s أخرى</item>
+        <item quantity="one">%1$s أخرى</item>
+        <item quantity="two">%1$s أخرى</item>
+        <item quantity="few">%1$s أخرى</item>
+        <item quantity="many">%1$s أخرى</item>
+        <item quantity="other">%1$s أخرى</item>
+    </plurals>
+    <string name="focusModeOfferTitle">حُجزت أثناء تركيزك</string>
+    <string name="focusModeOn">التركيز مفعّل</string>
+    <string name="focusModeOpen">فتح</string>
+    <string name="focusModeShowFirst">عرض الأولى</string>
+    <string name="focusModeTurnOff">إيقاف التركيز</string>
+    <string name="focusModeTurnOn">تشغيل التركيز</string>
     <string name="followOnXLead">Infinitary موجود على X: تابع\u0020</string>
     <string name="followOnXTail">\u0020لمعرفة الأخبار بين الإصدارات.</string>
     <string name="fseventsdAfter">تغير استخدام خدمة تغييرات الملفات للذاكرة من %2$s إلى %1$s. سيعيد Infinitary فتح جلسات Claude Code المتأثرة في دورها التالي.</string>

@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "الانتقال إلى رد البطاقة";
 "commandFocusCardReplyWords" = "إضافة, تعليق, رد";
 "commandFocusMainMessage" = "الانتقال إلى الرسالة الرئيسية";
+"commandFocusModeToggle" = "تشغيل وضع التركيز أو إيقافه";
+"commandFocusModeToggleWords" = "وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات";
 "commandHomeUpdate" = "تحديث حاسوب نائب القبطان";
 "commandHomeUpdateWords" = "تحديث, حاسوب, عن بعد, إعادة تشغيل, نسخة";
 "commandMessageDeleteToLineEnd" = "الحذف حتى نهاية السطر";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "فرد من الطاقم يعمل";
 "firstCrewmatePutAway" = "يمكنك إخفاء هذه البطاقة. يستمر العمل، ويمكنك أن تطلب مني شيئًا آخر في الأثناء.";
 "firstCrewmateTitle" = "أحد أفراد الطاقم يتولى الأمر";
+"focusModeAskedList" = "بطاقات تنتظر ردّك";
+"focusModeClearMerged" = "مسحها";
+"focusModeClose" = "إغلاق";
+"focusModeHeldList" = "البطاقات المحجوزة";
+"focusModeKeep" = "مواصلة التركيز";
+"focusModeMerged" = "مدمج";
+"focusModeOfferTitle" = "حُجزت أثناء تركيزك";
+"focusModeOn" = "التركيز مفعّل";
+"focusModeOpen" = "فتح";
+"focusModeShowFirst" = "عرض الأولى";
+"focusModeTurnOff" = "إيقاف التركيز";
+"focusModeTurnOn" = "تشغيل التركيز";
 "followOnXLead" = "Infinitary موجود على X: تابع ";
 "followOnXTail" = " لمعرفة الأخبار بين الإصدارات.";
 "fseventsdAfter" = "تغير استخدام خدمة تغييرات الملفات للذاكرة من %2$@ إلى %1$@. سيعيد Infinitary فتح جلسات Claude Code المتأثرة في دورها التالي.";

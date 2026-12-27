@@ -1112,6 +1112,8 @@ declare module "@infinitary/contracts" {
     /** Whether the ambient music is on, paused by the captain, its style and its volume in percent. */
     "ambient-music": { on: boolean; paused: boolean; style: string; volume: number };
     notifications: { enabled: boolean };
+    /** Whether focus mode is on: cards that ask nothing are held in silence. */
+    "focus-mode": { enabled: boolean };
     /** The app's per-task cost limit, in estimated US dollars, or none. */
     "cost-limit": { limit: { usd: number } | { none: true } };
     "summary-point": { point: "automatic" | "model" | 150000 | 200000 | 300000 | 500000 };
@@ -1631,6 +1633,7 @@ declare module "@infinitary/contracts" {
     | "dictation"
     | "firstmate-account"
     | "firstmate-model"
+    | "focus-mode"
     | "font"
     | "home-move-cancel"
     | "inbox-link"

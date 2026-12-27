@@ -1758,6 +1758,8 @@
     <string name="commandFocusCardReply">Zur Antwort der Karte gehen</string>
     <string name="commandFocusCardReplyWords">ergänzen, hinzufügen, Kommentar, kommentieren</string>
     <string name="commandFocusMainMessage">Zur Hauptnachricht gehen</string>
+    <string name="commandFocusModeToggle">Fokusmodus ein- oder ausschalten</string>
+    <string name="commandFocusModeToggleWords">fokusmodus nicht stören ruhe mitteilungen unterbrechungen</string>
     <string name="commandHomeUpdate">Computer des ersten Offiziers aktualisieren</string>
     <string name="commandHomeUpdateWords">aktualisieren, Computer, Fernzugriff, Neustart, Version</string>
     <string name="commandMessageDeleteToLineEnd">Bis zum Zeilenende löschen</string>
@@ -2886,6 +2888,30 @@
     <string name="firstCrewmateNowWorks">Ein Crewmitglied arbeitet</string>
     <string name="firstCrewmatePutAway">Du kannst diese Karte weglegen. Die Arbeit geht weiter, und du kannst mich in der Zwischenzeit um etwas anderes bitten.</string>
     <string name="firstCrewmateTitle">Ein Crewmitglied ist dran</string>
+    <string name="focusModeAskedList">Karten mit einer Frage an dich</string>
+    <string name="focusModeClearMerged">Entfernen</string>
+    <string name="focusModeClose">Schließen</string>
+    <plurals name="focusModeHeld">
+        <item quantity="one">%1$s zurückgehalten</item>
+        <item quantity="other">%1$s zurückgehalten</item>
+    </plurals>
+    <string name="focusModeHeldList">Zurückgehaltene Karten</string>
+    <string name="focusModeKeep">Fokus behalten</string>
+    <string name="focusModeMerged">Zusammengeführt</string>
+    <plurals name="focusModeMergedCount">
+        <item quantity="one">%1$s Notiz zu Zusammengeführtem</item>
+        <item quantity="other">%1$s Notizen zu Zusammengeführtem</item>
+    </plurals>
+    <plurals name="focusModeMoreAsked">
+        <item quantity="one">%1$s weitere</item>
+        <item quantity="other">%1$s weitere</item>
+    </plurals>
+    <string name="focusModeOfferTitle">Während des Fokus zurückgehalten</string>
+    <string name="focusModeOn">Fokus an</string>
+    <string name="focusModeOpen">Öffnen</string>
+    <string name="focusModeShowFirst">Erste anzeigen</string>
+    <string name="focusModeTurnOff">Fokus ausschalten</string>
+    <string name="focusModeTurnOn">Fokus einschalten</string>
     <string name="followOnXLead">Infinitary ist auf X: Folge\u0020</string>
     <string name="followOnXTail">\u0020für Neuigkeiten zwischen den Releases.</string>
     <string name="fseventsdAfter">Der Speicherbedarf des Dateiänderungsdienstes sank von %2$s auf %1$s. Infinitary öffnet die betroffenen Claude-Code-Sitzungen bei der nächsten Anfrage erneut.</string>

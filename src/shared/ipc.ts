@@ -387,6 +387,8 @@ export const pushContract = {
   "inf:plugins:app-panels": { payload: appPanelsSchema, surface: "core" },
   // Dictation is changed only in Settings; every renderer reads the saved choice.
   "inf:settings:dictation": { payload: dictationSettingsSchema, surface: "core" },
+  // Focus mode as saved, after every write, so each window holds or releases at once.
+  "inf:settings:focus-mode": { payload: z.boolean(), surface: "core" },
   // The captain's preferences, whole, after every write: the value of the
   // `shell.preferences` read, so the window applies a change the Firstmate
   // made the moment it lands (talk-to-personalize Step 1).

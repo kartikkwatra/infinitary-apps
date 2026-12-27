@@ -1185,6 +1185,12 @@ export function createCoreDispatcher(options: CoreDispatcherOptions): CoreDispat
     "inf:card-link-input:remove": (cardId, noteId) => services.cardLinkInput.remove(cardId, noteId),
 
     ...plainSettingsChannels(services),
+    "inf:settings:focus-mode:get": () => services.settings.getFocusMode(),
+    "inf:settings:focus-mode:set": (on) => {
+      services.settings.setFocusMode(on);
+      emit("inf:settings:focus-mode", services.settings.getFocusMode());
+      return services.settings.getFocusMode();
+    },
     "inf:settings:notifications:get": () => services.settings.getNotificationsEnabled(),
 
     "inf:settings:notifications:set": (enabled) => {

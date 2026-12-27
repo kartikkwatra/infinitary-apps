@@ -1424,6 +1424,15 @@ export class SettingsStore {
     this.set("notifications", enabled);
   }
 
+  /** Focus mode (docs/project-focus.md, "Focus mode"): absent means off. */
+  getFocusMode(): boolean {
+    return this.get("focus-mode") === true;
+  }
+
+  setFocusMode(on: boolean): void {
+    this.set("focus-mode", on);
+  }
+
   /**
    * The folder the person chose for new projects (Settings -> Projects);
    * null = the app's own fleet root. `RepoRegistry` validates every write.

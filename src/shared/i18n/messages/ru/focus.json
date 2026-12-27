@@ -1,0 +1,35 @@
+{
+  "focusModeAskedList": "Карточки с вопросом к вам",
+  "focusModeClearMerged": "Убрать их",
+  "focusModeClose": "Закрыть",
+  "focusModeHeld": {
+    "plural": "count",
+    "one": "{count} отложена",
+    "few": "{count} отложены",
+    "many": "{count} отложено",
+    "other": "{count} отложено"
+  },
+  "focusModeHeldList": "Отложенные карточки",
+  "focusModeKeep": "Продолжать фокусировку",
+  "focusModeMerged": "Слито",
+  "focusModeMergedCount": {
+    "plural": "count",
+    "one": "{count} заметка о слиянии",
+    "few": "{count} заметки о слиянии",
+    "many": "{count} заметок о слиянии",
+    "other": "{count} заметки о слиянии"
+  },
+  "focusModeMoreAsked": {
+    "plural": "count",
+    "one": "ещё {count}",
+    "few": "ещё {count}",
+    "many": "ещё {count}",
+    "other": "ещё {count}"
+  },
+  "focusModeOfferTitle": "Отложено, пока вы были сосредоточены",
+  "focusModeOn": "Фокусировка включена",
+  "focusModeOpen": "Открыть",
+  "focusModeShowFirst": "Показать первую",
+  "focusModeTurnOff": "Выключить фокусировку",
+  "focusModeTurnOn": "Включить фокусировку"
+}

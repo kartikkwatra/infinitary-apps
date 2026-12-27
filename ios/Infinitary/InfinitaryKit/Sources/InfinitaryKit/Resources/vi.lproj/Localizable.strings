@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Đi tới phần trả lời của thẻ";
 "commandFocusCardReplyWords" = "thêm ý kiến, bình luận";
 "commandFocusMainMessage" = "Đi tới tin nhắn chính";
+"commandFocusModeToggle" = "Bật hoặc tắt chế độ tập trung";
+"commandFocusModeToggleWords" = "chế độ tập trung không làm phiền yên lặng thông báo gián đoạn";
 "commandHomeUpdate" = "Cập nhật máy tính của thuyền phó";
 "commandHomeUpdateWords" = "cập nhật, máy tính, từ xa, khởi động lại, phiên bản";
 "commandMessageDeleteToLineEnd" = "Xóa đến cuối dòng";
@@ -2475,6 +2477,18 @@
 "firstCrewmateNowWorks" = "Một thủy thủ đang làm";
 "firstCrewmatePutAway" = "Bạn có thể cất thẻ này đi. Công việc vẫn tiếp tục, và trong lúc đó bạn có thể nhờ tôi việc khác.";
 "firstCrewmateTitle" = "Một thủy thủ đang xử lý";
+"focusModeAskedList" = "Các thẻ cần bạn trả lời";
+"focusModeClearMerged" = "Xóa hết";
+"focusModeClose" = "Đóng";
+"focusModeHeldList" = "Các thẻ đang giữ";
+"focusModeKeep" = "Tiếp tục tập trung";
+"focusModeMerged" = "Đã hợp nhất";
+"focusModeOfferTitle" = "Đã giữ lại trong lúc bạn tập trung";
+"focusModeOn" = "Đang tập trung";
+"focusModeOpen" = "Mở";
+"focusModeShowFirst" = "Xem thẻ đầu tiên";
+"focusModeTurnOff" = "Tắt chế độ tập trung";
+"focusModeTurnOn" = "Bật chế độ tập trung";
 "followOnXLead" = "Infinitary có mặt trên X: theo dõi ";
 "followOnXTail" = " để xem tin tức giữa các bản phát hành.";
 "fseventsdAfter" = "Dịch vụ theo dõi thay đổi tệp đã giảm từ %2$@ xuống %1$@. Infinitary sẽ mở lại các cuộc trò chuyện Claude Code bị ảnh hưởng ở lượt tiếp theo.";

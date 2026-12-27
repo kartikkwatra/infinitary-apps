@@ -16,6 +16,8 @@
 
 import type { SavedOwnStyle } from "@shared/ambientOwn";
 import { type AmbientStyle, ambientStyleIn, DEFAULT_AMBIENT_STYLE } from "@shared/preferences";
+import { playFocusChime } from "../app/focusChime";
+import { focusMode } from "../app/focusMode";
 import { useShellStore } from "../app/store";
 import { anyCallOn, useCallStore, useSharedCall } from "../call/callController";
 import { useCardSound } from "../cards/playingSound";
@@ -241,6 +243,12 @@ export function followAmbientMusic(): void {
   followPresence();
   // The notice pulse's and the celebrate emote's moments.
   onCharacterCue((cue) => {
+    if (cue === "asked") {
+      if (!shouldHush()) playFocusChime();
+      return;
+    }
+    // Focus mode has one sound, the chime above.
+    if (focusMode.isOn()) return;
     if (!playing || playing.hushed || playing.ctx.state !== "running") return;
     if (cue === "notice") playing.player.waiting();
     else playing.player.merged();
