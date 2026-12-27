@@ -2,6 +2,8 @@ import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
+import { seedTask } from "../../src/core/tasks/seedTask";
+import { TaskService } from "../../src/core/tasks/taskService";
 import type { StoodInNotification } from "../../src/main/host/notificationCenterStandIn";
 import { STOOD_IN_NOTIFICATIONS } from "../../src/main/host/notificationCenterStandIn";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -13,6 +15,7 @@ import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { windowShot } from "./pictures";
+import { nowFrame } from "./rails";
 import {
   FOCUS_ARRIVALS,
   FOCUS_CREW,
@@ -250,6 +253,115 @@ test("focus stays on through a relaunch and turning it off brings held cards bac
     await expect(page.locator("[data-focus-column]")).toHaveCount(0);
   } finally {
     await second.close();
+    await mockProvider?.close();
+  }
+});
+
+/** A task for the Tasks panel to list, so the right side has a panel to close. */
+function seedListedTask(userDataDir: string): void {
+  const db = openDatabase(userDataDir);
+  try {
+    seedTask(new TaskService({ db, strict: true }), {
+      id: "focus-task",
+      title: "Chart the ferry crossing",
+      status: "queued",
+    });
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * The approved plan's "Fold side panels" piece (docs/project-focus.md, "Focus
+ * mode"): while focus is on neither side panel column is drawn, and each
+ * comes back with every panel as the person left it.
+ */
+test("focus mode closes both side panels and brings them back as they were", async () => {
+  test.setTimeout(180_000);
+  const userDataDir = scratchDir("infinitary-focus-panels-");
+  seedReading(userDataDir);
+  seedListedTask(userDataDir);
+  const launched = await launchApp({
+    userDataDir,
+    withMockProvider: true,
+    scenarios: [focusArrivals],
+  });
+  const { page, app, mockProvider } = launched;
+  const panels = page.locator("[data-side-panel]:visible");
+  const stageWidth = async () => (await page.locator("[data-stage]").boundingBox())?.width;
+  // Each panel's own collapsed and hidden state, as the rail draws it.
+  const drawn = () =>
+    page.locator("[data-side-panel]").evaluateAll((all) =>
+      all.map((panel) => ({
+        id: panel.getAttribute("data-side-panel"),
+        side: panel.parentElement?.getAttribute("data-rail"),
+        collapsed: panel.hasAttribute("data-side-panel-collapsed"),
+        hidden: panel.hasAttribute("hidden"),
+      })),
+    );
+  try {
+    await resizeWindow(app, page, { width: 1600, height: 900 });
+    await showCard(page, READING);
+    await askFirstmate(page, FOCUS_ONE_NOTE);
+    await waitForFirstmateIdle(page);
+    const activity = page.locator('[data-rail="left"] [data-side-panel="activity"]');
+    const tasks = page.locator('[data-rail="right"] [data-side-panel="now"]');
+    await expect(activity).toBeVisible();
+    await expect(tasks).toBeVisible();
+    // Both start collapsed: one is opened, so the two states differ and must both come back.
+    await activity.locator("header [data-side-panel-chevron]").click();
+    await expect(activity).not.toHaveAttribute("data-side-panel-collapsed");
+    await expect(tasks).toHaveAttribute("data-side-panel-collapsed");
+    await stageAtRest(page);
+    const before = await drawn();
+    const between = await stageWidth();
+    if (evidence) await windowShot(page, join(evidence, "panels-before.png"));
+
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(page.locator("[data-focus-count]")).toBeVisible();
+    await expect(panels).toHaveCount(0);
+    await expect.poll(stageWidth).toBe(await page.evaluate(() => window.innerWidth));
+    await expect(shownCard(page, READING)).toBeVisible();
+    await stageAtRest(page);
+    if (evidence) await windowShot(page, join(evidence, "panels-closed.png"));
+
+    // Out of reach of F6 as well as of the eye.
+    let region = await focusedRegion(page);
+    for (let press = 0; press < 6; press += 1) {
+      region = await regionAfter(app, page, region, "F6");
+      expect(region).not.toBe("panel");
+    }
+
+    // A narrow window, where the input would share a column with a panel's header.
+    await resizeWindow(app, page, { width: 960, height: 700 });
+    await stageAtRest(page);
+    await expect(page.locator("html[data-prompt-on-panels]")).toHaveCount(0);
+    await expect(page.locator("[data-rail-lifted], [data-rail-headers-only]")).toHaveCount(0);
+    if (evidence) await windowShot(page, join(evidence, "panels-closed-narrow.png"));
+    await resizeWindow(app, page, { width: 1600, height: 900 });
+
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(tasks).toBeVisible();
+    await expect.poll(drawn).toEqual(before);
+    await expect.poll(stageWidth).toBe(between);
+
+    // A panel's own command still reaches its panel while focus is on.
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(panels).toHaveCount(0);
+    await pressWindowKey(app, "f", ["meta", "shift"]);
+    await expect(tasks).toBeVisible();
+    await expect(nowFrame(page).locator("input:focus")).toBeVisible();
+    await expect(page.locator("[data-focus-count]")).toBeVisible();
+    await stageAtRest(page);
+    if (evidence) await windowShot(page, join(evidence, "panels-asked.png"));
+
+    // Turned off and on, they close again.
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(page.locator("[data-focus-count]")).toHaveCount(0);
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(panels).toHaveCount(0);
+  } finally {
+    await launched.close();
     await mockProvider?.close();
   }
 });

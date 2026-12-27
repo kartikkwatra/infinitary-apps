@@ -588,7 +588,17 @@ A larger Size makes the page narrower than that window, and between the rails th
 With no card up no card folds the rails, so the input would keep only the room between them.
 `PromptRoom` (in `HomePrompt`) reads what the docked rails ask for (`useShellLayout`, `--rail-docked-*`), never what they take, and `promptFoldsRails` (`app/promptGeometry.ts`) says whether they would leave the input under `PROMPT_MIN_WIDTH`, 328px.
 Then the rails fold as they do for a card, through the same mark (`data-rails-folded`, `design/styles.css`): they give their width back, keep their panels and running pages, and come back when a wider window or a smaller Size gives the room back.
-The mark has one writer, `foldRails` (`app/shellLayout.ts`), which holds it while either the card layer or `PromptRoom` needs it, so a card leaving never unfolds rails the input still needs folded.
+The mark has one writer,
+`foldRails` (`app/shellLayout.ts`),
+which holds it while the card layer,
+`PromptRoom`,
+Settings or focus mode needs it,
+so a card leaving never unfolds rails the input still needs folded.
+Focus mode closes the rails as Settings does,
+out of the row at their own width,
+and a closed rail (`data-rail-closed`) also asks for no room,
+so no card or input gives way to it (`docs/project-focus.md`,
+"Focus mode").
 Reading the ask, not the effective width, keeps the fold from undoing itself; saved panel choices never change.
 A held panel ("The header-only fallback") still asks for its rail, here and for a card's clearance.
 Were the ask to follow that fold, the input would widen as Tasks folded, wrap onto fewer lines, give the rail back the room, and narrow again as Tasks returned.

@@ -1,6 +1,7 @@
 import { type CommandId, panelCommandId } from "@shared/keyboard";
 import type { PanelAskVia, PanelHeaderButton, PanelHeaderIcon } from "@shared/personal/contracts";
 import type { ReactNode } from "react";
+import { focusRails } from "../app/focusRails";
 import { useCommandKeys } from "../app/keyHints";
 import { useShellStore } from "../app/store";
 import { IconButton } from "../design";
@@ -113,6 +114,7 @@ export function pressPanelAsk(panelId: string, ask: string, via: PanelAskVia): v
   const s = useShellStore.getState();
   if (s.view !== "home") s.setView("home");
   if (railStore.isCollapsed(panelId)) railStore.toggleCollapsed(panelId);
+  focusRails.bring();
   s.askPanelRoom();
   pushPanelAsk(panelId, ask, via);
 }

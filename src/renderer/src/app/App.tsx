@@ -22,6 +22,7 @@ import { ControlOffTakeOver } from "./ControlOffTakeOver";
 import { cardReadyForCommands, cardStage } from "./cardStage";
 import { followDictationKey } from "./dictationKey";
 import { focusLanding } from "./focusLanding";
+import { useFocusRailsClosed } from "./focusRails";
 import { guardLostFocus } from "./focusRecovery";
 import { HomeMate } from "./HomeMate";
 import { HomePrompt } from "./HomePrompt";
@@ -269,6 +270,12 @@ export function App() {
     return () => foldRails("settings", false);
   }, [away]);
 
+  const closed = useFocusRailsClosed();
+  useLayoutEffect(() => {
+    foldRails("focus", closed);
+    return () => foldRails("focus", false);
+  }, [closed]);
+
   // The home shell (D5): two dock rails frame a STAGE that holds the fixed
   // geometry. An empty rail is zero-width (design/styles.css), so with both
   // empty the stage is the whole window and nothing below moves. The rails
@@ -309,7 +316,9 @@ export function App() {
           pointerEvents: "none",
         }}
       >
-        {!controlOff && <Rail side="left" panels={rails.left} theme={theme} away={away} />}
+        {!controlOff && (
+          <Rail side="left" panels={rails.left} theme={theme} away={away} closed={closed} />
+        )}
         <div
           data-stage=""
           tabIndex={-1}
@@ -327,7 +336,9 @@ export function App() {
           {board && <HomeScreen />}
           {view === "settings" && <SettingsScreen />}
         </div>
-        {!controlOff && <Rail side="right" panels={rails.right} theme={theme} away={away} />}
+        {!controlOff && (
+          <Rail side="right" panels={rails.right} theme={theme} away={away} closed={closed} />
+        )}
       </div>
       {/* The panels crewmates are building, out of sight (docs/personal-panels.md, "Built apart"). */}
       {!controlOff && <PanelDrafts />}

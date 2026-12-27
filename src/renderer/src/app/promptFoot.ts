@@ -168,8 +168,8 @@ export const HEADERS_ONLY = "data-rail-headers-only";
  * as headers only, which stacks them all there (design/styles.css).
  */
 const FOOT_HEADERS = [
-  `[data-rail]:not([${LIFTED}]) > :is([data-side-panel][data-side-panel-collapsed][data-side-panel-placement-y="bottom"], [data-rail-more]):not([hidden])`,
-  `[data-rail][${HEADERS_ONLY}] > [data-side-panel][data-side-panel-collapsed]:not([hidden])`,
+  `[data-rail]:not([${LIFTED}], [data-rail-closed]) > :is([data-side-panel][data-side-panel-collapsed][data-side-panel-placement-y="bottom"], [data-rail-more]):not([hidden])`,
+  `[data-rail][${HEADERS_ONLY}]:not([data-rail-closed]) > [data-side-panel][data-side-panel-collapsed]:not([hidden])`,
 ].join(", ");
 
 /** Set on the document while the input's foot would stand on those headers. */
@@ -209,11 +209,13 @@ export function usePromptFoot(
     const root = document.documentElement;
     const rails = [...document.querySelectorAll<HTMLElement>("[data-rail]")];
     const publish = () => {
+      // A closed rail keeps its box and its marks, and is under nothing.
+      const open = rails.filter((rail) => !rail.hasAttribute("data-rail-closed"));
       const height = notices.childElementCount > 0 ? notices.getBoundingClientRect().height : 0;
       root.style.setProperty("--prompt-notices", `${height}px`);
       const input = dock.getBoundingClientRect();
       const wanted = new Set(
-        rails.filter(
+        open.filter(
           (rail) =>
             sharesColumns(input, rail.getBoundingClientRect()) &&
             rail.querySelector(EXPANDED_PANEL) !== null,
@@ -221,11 +223,11 @@ export function usePromptFoot(
       );
       const without = railsWithoutRoom(
         input,
-        rails,
+        open,
         wanted,
         root.hasAttribute("data-card-stack-open"),
       );
-      for (const rail of rails) {
+      for (const rail of open) {
         rail.toggleAttribute(LIFTED, wanted.has(rail) && !without.has(rail));
         rail.toggleAttribute(HEADERS_ONLY, without.has(rail));
       }
@@ -259,7 +261,10 @@ export function usePromptFoot(
     });
     const watch = () => {
       for (const rail of rails)
-        changes.observe(rail, { childList: true, attributeFilter: [FOOT_COUNT, HEADER_COUNT] });
+        changes.observe(rail, {
+          childList: true,
+          attributeFilter: [FOOT_COUNT, HEADER_COUNT, "data-rail-closed"],
+        });
       for (const panel of document.querySelectorAll("[data-rail] > *")) {
         sizes.observe(panel);
         changes.observe(panel, {

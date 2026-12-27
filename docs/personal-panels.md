@@ -242,7 +242,16 @@ That window answers for every panel it knows (`startPanelMounts`, `src/renderer/
 Its states are `drawn`, `collapsed`, `folded`, `gathered`, `loading`, `stopped`, `off`, `hidden` and `refused`, each with its version, its rail and the reason (`src/shared/personal/mounts.ts`).
 `folded` is a panel the rail folded to its header because it is too short for its body, and `gathered` one it gathered into its More row because it is too short even for its header; a gathered panel reads gathered whatever its collapse choice, since nothing of it is on the rail.
 A body that stopped reads stopped wherever it sits, and a panel out of sight reads by where it went even before its frame drew, since a frame out of sight may not draw until it is shown again; only a panel in sight whose body has not spoken for its version reads `loading`.
-A row whose state puts something on a rail also says when the rails themselves are out of sight (`away`, `RAILS_AWAY`): `folded` while they are folded away for a card that needs their room, a maximized card short of a Full card's width between them or with no panel expanded, or the main message (`foldRails`, `src/renderer/src/app/shellLayout.ts`), and `settings` while Settings is open, which folds the rails away too, out of its own centred composition.
+A row whose state puts something on a rail also says when the rails themselves are out of sight (`away`,
+`RAILS_AWAY`):
+`folded` while they are folded away for a card that needs their room,
+a maximized card short of a Full card's width between them or with no panel expanded,
+the main message,
+or focus mode (`foldRails`,
+`src/renderer/src/app/shellLayout.ts`),
+and `settings` while Settings is open,
+which folds the rails away too,
+out of its own centred composition.
 A folded rail keeps its panels at their size, so a docked panel is still photographed, with Settings open as well.
 A frame on a folded rail is out of sight and throttled, so its height report never comes and a version placed there keeps the earlier one's height; the capture sizes each auto-height frame from its own document instead (`readFrames` in `src/main/host/panelCapture.ts`), so the picture is the panel as it draws once the rails come back, and the live window is never touched.
 Each panel is named by its kind - the app's own, the captain's own, or one the captain added - as well as its id, since a refused panel of the captain's and the app's panel holding its id share the id, and every reader matches both (`mountOf`).

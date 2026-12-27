@@ -207,9 +207,10 @@ html[data-rails-folded-for-prompt] {
    without end. One that left its rail counts for nothing.
    `--rail-panels-left` is the same ask without the slot: a maximized view
    keeps room only for panels, so the slot alone never holds it between
-   empty bands (`ShellLayout.panelsWidth`). */
+   empty bands (`ShellLayout.panelsWidth`). A rail focus mode closed
+   (`data-rail-closed`) asks for none. */
 html:has(
-  [data-rail="left"]
+  [data-rail="left"]:not([data-rail-closed])
     > [data-side-panel]:not([data-side-panel-off-rail]):is(
       :not([data-side-panel-collapsed], [hidden]),
       [data-side-panel-held]
@@ -218,11 +219,11 @@ html:has(
   --rail-docked-left: var(--rail-width);
   --rail-panels-left: var(--rail-width);
 }
-html:has([data-rail="left"] > [data-create-panel-slot]:not([hidden])) {
+html:has([data-rail="left"]:not([data-rail-closed]) > [data-create-panel-slot]:not([hidden])) {
   --rail-docked-left: var(--rail-width);
 }
 html:has(
-  [data-rail="right"]
+  [data-rail="right"]:not([data-rail-closed])
     > [data-side-panel]:not([data-side-panel-off-rail]):is(
       :not([data-side-panel-collapsed], [hidden]),
       [data-side-panel-held]
@@ -245,7 +246,7 @@ html[data-rails-folded] {
   --occupied-rail-right: 0px;
 }
 html[data-rails-folded]:not([data-rails-folded-for-settings])
-  [data-rail]:has(
+  [data-rail]:not([data-rail-closed]):has(
     > :is([data-side-panel], [data-create-panel-slot], [data-rail-more]):not([hidden])
   ) {
   width: 0;
@@ -293,18 +294,22 @@ html[data-rails-folded]:not([data-rails-folded-for-settings])
    at their own width and padding, so no panel folds, unfolds or moves
    behind it, and hidden at once both ways, with no slide. Their panels'
    pages run on and come back as they were; the rail is inert meanwhile
-   (plugins/Rail.tsx), out of reach of Tab, F6 and the pointer. */
-html[data-rails-folded-for-settings] [data-rail] {
+   (plugins/Rail.tsx), out of reach of Tab, F6 and the pointer. Focus mode
+   closes them the same way (docs/project-focus.md, "Focus mode"). */
+html[data-rails-folded-for-settings] [data-rail],
+[data-rail][data-rail-closed] {
   position: absolute;
   top: 0;
   bottom: 0;
   visibility: hidden;
   transition: none;
 }
-html[data-rails-folded-for-settings] [data-rail="left"] {
+html[data-rails-folded-for-settings] [data-rail="left"],
+[data-rail="left"][data-rail-closed] {
   inset-inline-start: 0;
 }
-html[data-rails-folded-for-settings] [data-rail="right"] {
+html[data-rails-folded-for-settings] [data-rail="right"],
+[data-rail="right"][data-rail-closed] {
   inset-inline-end: 0;
 }
 /* An expanded panel beside the input (docs/renderer.md, "Expanded panels

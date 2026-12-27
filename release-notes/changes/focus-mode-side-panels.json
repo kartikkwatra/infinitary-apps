@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "focus-mode-side-panels",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Focus mode closes the side panels",
+      "body": "While focus is on, the panels on both sides are out of the way, leaving your card and the focus column. Turn focus off and they are back as you left them. Asking for a panel, such as with Find a task, brings them back at once.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "The change stays in this computer's own build and is not sent to the project the docs site describes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

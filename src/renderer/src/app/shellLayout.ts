@@ -89,10 +89,10 @@ export function useShellLayout(): ShellLayout {
 
 /**
  * What folds the docked rails: a card that needs their room, the main
- * message, or Settings, which keeps its own centred composition while the
- * rails' panels keep their pages behind it.
+ * message, Settings, which keeps its own centred composition while the
+ * rails' panels keep their pages behind it, or focus mode, which closes them.
  */
-export type RailFold = "card" | "prompt" | "settings";
+export type RailFold = "card" | "prompt" | "settings" | "focus";
 
 const folding = new Set<RailFold>();
 const foldListeners = new Set<() => void>();

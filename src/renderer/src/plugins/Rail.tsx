@@ -51,18 +51,22 @@ import { SidePanelChrome } from "./SidePanelChrome";
  * a hidden panel is not a shown one, so it docks nothing. The left rail
  * opens with the create-your-own-panel slot while it shows (./CreatePanelSlot).
  * Behind Settings the rail is `away`: folded out of sight and inert, so no
- * key, F6 or pointer reaches its panels while their pages run on.
+ * key, F6 or pointer reaches its panels while their pages run on. Focus mode
+ * has it `closed` the same way, and it then asks for no room either
+ * (docs/project-focus.md, "Focus mode").
  */
 export function Rail({
   side,
   panels,
   theme,
   away = false,
+  closed = false,
 }: {
   side: RailSide;
   panels: readonly SidePanelContribution[];
   theme: FrameTheme;
   away?: boolean;
+  closed?: boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const layout = useRailLayout();
@@ -173,7 +177,12 @@ export function Rail({
   const hidden = panels.filter((panel) => room.hidden.has(panel.id));
   const resting = useAtRest(PANEL_LET_GO_MS);
   return (
-    <div data-rail={side} ref={root} inert={away}>
+    <div
+      data-rail={side}
+      ref={root}
+      inert={away || closed}
+      data-rail-closed={closed ? "" : undefined}
+    >
       {side === "left" && <CreatePanelSlot />}
       {panels.map((panel) => (
         <PanelMount
