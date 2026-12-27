@@ -33,6 +33,7 @@ import {
 } from "../integrations";
 import { JOB_ID } from "../jobs/jobManager";
 import { windowsBash } from "../pi/windowsBash";
+import type { GithubDeclared } from "../placed/githubRuns";
 import type { LoadClaim, LoadReceipt, TaskLoad } from "../placed/loadLine";
 import { loadDiskWords, loadLargeWords, loadWaitWords } from "../placed/loadWords";
 import { claimShellGroup, type ShellGroups } from "../placed/shellGroups";
@@ -926,14 +927,18 @@ export class AxiChannel {
         return { data: {} };
       }
       if (message.op === "load.leave") {
-        const { hold, bring } = message.input as { hold: string; bring: string };
+        const { hold, bring, needsKvm } = message.input as {
+          hold: string;
+          bring: string;
+          needsKvm?: true;
+        };
         const refused = load.github
-          ? load.github.leave(hold, bring)
+          ? load.github.leave(hold, bring, needsKvm)
           : // i18n-exempt: a refusal the crewmate's command reads, served to a model in English
             "Runs cannot go to GitHub from this computer.";
         if (refused) return { text: refused, refused: "refused" };
         // i18n-exempt: a command answer served to a model in English
-        return { data: { declared: hold, bring } };
+        return { data: { declared: hold, bring, ...(needsKvm ? { needsKvm } : {}) } };
       }
       if (message.op === "load.read") return { data: load.read() };
       if (message.op === "load.groups") return { data: { groups: load.groups() } };
@@ -972,8 +977,8 @@ export class AxiChannel {
       }
       if (message.op !== "load.claim")
         return { text: "That is not a load operation.", refused: "invalid" };
-      // `command` and `leave` say what may go to GitHub (`githubRuns.ts`).
-      const claim = message.input as LoadClaim & { command?: string; leave?: string };
+      // `command`, `leave` and `needsKvm` say what may go where (`githubRuns.ts`).
+      const claim = message.input as LoadClaim & GithubDeclared;
       const run = await load.claim(
         claim,
         load.github?.away(claim.pid)
@@ -985,7 +990,7 @@ export class AxiChannel {
       );
       const github = await load.github?.claimed(
         run,
-        { command: claim.command, leave: claim.leave },
+        { command: claim.command, leave: claim.leave, needsKvm: claim.needsKvm },
         cwd,
         claim.pid,
       );

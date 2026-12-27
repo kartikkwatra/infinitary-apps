@@ -22,9 +22,9 @@ export type LoadConnection = {
     command: string,
     op: LoadOp,
     input:
-      | (LoadClaim & { command?: string; leave?: string })
+      | (LoadClaim & { command?: string; leave?: string; needsKvm?: true })
       | LoadReceipt
-      | { hold: string; argv?: string[]; bring?: string }
+      | { hold: string; argv?: string[]; bring?: string; needsKvm?: true }
       | { caller: number; code?: number }
       | Record<string, never>,
   ) => Promise<ChannelReply<IntegrationChannelAnswer>>;
@@ -254,10 +254,10 @@ export function loadAxi(
       },
       // i18n-exempt: command help served to a model in English
       leave: {
-        usage: "leave <id> --bring <path|none>",
+        usage: "leave <id> --bring <path|none> [--needs-kvm]",
         description:
-          "Declare one of this task's runs, waiting in line, able to run on GitHub: it needs nothing but the project's files and public downloads. --bring names a file or folder to bring back, relative to the run's folder, and repeats; none brings back only the log and exit code.",
-        flags: { "--bring": "values" },
+          "Declare one of this task's runs, waiting in line, able to run on GitHub: it needs nothing but the project's files and public downloads. --bring names a file or folder to bring back, relative to the run's folder, and repeats; none brings back only the log and exit code. --needs-kvm keeps it off GitHub: it then goes only to another computer with KVM.",
+        flags: { "--bring": "values", "--needs-kvm": "switch" },
         run: async (args, connection) => {
           const [hold, ...rest] = args.positional;
           const named = args.flags["--bring"];
@@ -267,7 +267,13 @@ export function loadAxi(
               `Name one waiting run by its id and what to bring back: ${LOAD_COMMAND} leave <id> --bring <path|none>.`,
               "VALIDATION_ERROR",
             );
-          return output(await connection.call(`leave:${hold}`, "load.leave", { hold, bring }));
+          return output(
+            await connection.call(`leave:${hold}`, "load.leave", {
+              hold,
+              bring,
+              ...(args.flags["--needs-kvm"] ? { needsKvm: true as const } : {}),
+            }),
+          );
         },
       },
       // i18n-exempt: command help served to a model in English
@@ -321,14 +327,15 @@ export function loadAxi(
       },
       run: {
         usage:
-          "run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]",
+          "run --processors <number> --memory-mib <number> [--can-leave --bring <path|none> [--needs-kvm]] [--here] -- <program> [arguments]",
         description:
-          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration; a later declaration of the same work may use it. --can-leave with --bring says the run may run on another computer or GitHub if it waits long; --here keeps it on this computer whatever INFINITARY_LOAD_LEAVE says.",
+          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration; a later declaration of the same work may use it. --can-leave with --bring says the run may run on another computer or GitHub if it waits long; --needs-kvm, or INFINITARY_LOAD_NEEDS_KVM=1 for a script that joins the line itself, says it runs an emulator or virtual machine, so it leaves only for another computer with KVM, never GitHub; --here keeps it on this computer whatever INFINITARY_LOAD_LEAVE says.",
         flags: {
           "--processors": "value",
           "--memory-mib": "value",
           "--can-leave": "switch",
           "--bring": "values",
+          "--needs-kvm": "switch",
           "--here": "switch",
         },
         run: async () => {
@@ -340,7 +347,7 @@ export function loadAxi(
       },
       claim: {
         usage:
-          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--command <digest>] [--leave <paths|none>]",
+          "claim --pid <group> --processors <number> --memory-mib <number> [--parent <hold>] [--caller <pid>] [--command <digest>] [--leave <paths|none>] [--needs-kvm]",
         description:
           "The run wrapper's admission request. It registers only its live process group; it cannot release a running hold.",
         flags: {
@@ -351,6 +358,7 @@ export function loadAxi(
           "--caller": "value",
           "--command": "value",
           "--leave": "value",
+          "--needs-kvm": "switch",
         },
         run: async (args, connection) => {
           const pid = Number(args.flags["--pid"]);
@@ -379,6 +387,7 @@ export function loadAxi(
             ...(caller !== undefined ? { caller } : {}),
             ...(typeof command === "string" ? { command } : {}),
             ...(typeof leave === "string" ? { leave } : {}),
+            ...(args.flags["--needs-kvm"] ? { needsKvm: true as const } : {}),
           });
           return `${output(reply)}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n`;
         },

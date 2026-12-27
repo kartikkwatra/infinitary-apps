@@ -29,7 +29,7 @@ import {
   type SentRun,
 } from "./githubRunRemote";
 import { fingerprints, takeOutputs } from "./githubRunReturn";
-import { MemoryCeiling, missingOn } from "./ownComputerRemote";
+import { MemoryCeiling, missingOn, reachesKvm } from "./ownComputerRemote";
 import { mostProcessors, type OwnComputer, type OwnComputers } from "./ownComputers";
 import { type MemoryUse, stillToTake } from "./sentRunRoom";
 
@@ -75,6 +75,8 @@ const ENOUGH_READINGS = 5;
 const PEAK_HEADROOM = 1.25;
 /** Looks at a run's memory kept: enough to reach back past the oldest reading still used. */
 const USES_KEPT = 6;
+// i18n-exempt: served to the crewmate by the load command
+const NO_KVM = "it needs KVM, which GitHub's machine does not have";
 /** What a run that met its memory ceiling needs there next time, as a share of that ceiling. */
 const NEED_GROWTH = 1.5;
 
@@ -182,8 +184,11 @@ export type GithubClaim = Partial<
   (GithubRunAnswer & { githubMinutes?: number; elsewhereMinutes?: number }) | { github: string }
 > & { program?: "wanted" };
 
-/** What a claim says of its run: its command's digest and its declaration. */
-export type GithubDeclared = { command?: string; leave?: string };
+/**
+ * What a claim says of its run: its command's digest and its declaration.
+ * `needsKvm` bars GitHub, whose machines have none.
+ */
+export type GithubDeclared = { command?: string; leave?: string; needsKvm?: true };
 
 /** One task's reach of the runs GitHub may take. */
 export type TaskGithubRuns = {
@@ -196,7 +201,7 @@ export type TaskGithubRuns = {
   /** The words of a run that declared it can leave. */
   program: (holdId: string, argv: string[]) => void;
   /** Declares a waiting run late; answers why it was not taken. */
-  leave: (holdId: string, bring: string) => string | undefined;
+  leave: (holdId: string, bring: string, needsKvm?: true) => string | undefined;
   /** The exit code of a run that ran here. */
   ended: (holdId: string, code: number) => void;
   /**
@@ -214,6 +219,7 @@ type Candidate = {
   top: string;
   key: string;
   bring?: string;
+  needsKvm?: true;
   argv?: string[];
   askedAt?: number;
   /** The working copy the scan last refused, and what it said. */
@@ -444,7 +450,7 @@ export class GithubRuns {
         const candidate = own(holdId);
         if (candidate && argv.length) candidate.argv = argv;
       },
-      leave: (holdId, bring) => {
+      leave: (holdId, bring, needsKvm) => {
         const candidate = own(holdId);
         const run = this.run(holdId);
         if (!candidate || run?.state !== "waiting" || run.onGithub)
@@ -454,6 +460,12 @@ export class GithubRuns {
         // i18n-exempt: served to the crewmate by the load command
         if ("invalid" in outputs) return outputs.invalid;
         candidate.bring = bring;
+        if (needsKvm) {
+          candidate.needsKvm = true;
+          // GitHub may be setting up for it already, before it was said to need KVM.
+          for (const record of this.state.runs.filter((one) => one.holdId === holdId))
+            if (!record.computer) this.drop(record);
+        }
         delete candidate.refused;
         delete candidate.why;
         return undefined;
@@ -490,6 +502,7 @@ export class GithubRuns {
       cwd: resolve(cwd),
       ...where,
       ...(declared.leave === undefined ? {} : { bring: declared.leave }),
+      ...(declared.needsKvm ? { needsKvm: true } : {}),
     };
     this.candidates.set(holdId, candidate);
     const orphans = this.state.runs.filter(
@@ -502,7 +515,13 @@ export class GithubRuns {
     for (const record of orphans) {
       // Dropped, or taken by another wrapper of the command, while the copy was read.
       if (record.holdId || !this.state.runs.includes(record)) continue;
-      if (!copy || !("tree" in copy) || record.tree !== copy.tree || record.top !== candidate.top) {
+      if (
+        !copy ||
+        !("tree" in copy) ||
+        record.tree !== copy.tree ||
+        record.top !== candidate.top ||
+        (candidate.needsKvm && !record.computer)
+      ) {
         this.drop(record);
         continue;
       }
@@ -846,6 +865,8 @@ export class GithubRuns {
         return why;
       }
       if (this.run(holdId)?.state !== "waiting") return undefined;
+      // It may have been declared since the target was chosen.
+      if (!target.computer && candidate.needsKvm) return NO_KVM;
       const record: GithubRunRecord = {
         id: randomUUID().slice(0, 8),
         taskId: candidate.taskId,
@@ -964,7 +985,11 @@ export class GithubRuns {
     const needed = pinned ? "mise" : program.includes("/") ? undefined : program;
     const missing = await missingOn(machine, needed, limit);
     // i18n-exempt: served to the crewmate by the load command
-    return missing && `${missing} is not on ${computer.label}`;
+    if (missing) return `${missing} is not on ${computer.label}`;
+    if (candidate.needsKvm && !(await reachesKvm(machine, limit)))
+      // i18n-exempt: served to the crewmate by the load command
+      return `${computer.label} has no KVM its user can use`;
+    return undefined;
   }
 
   private async waitFacts(command: Command, run: LoadRun, waitedMs: number) {
@@ -986,6 +1011,9 @@ export class GithubRuns {
   ): Promise<Target> {
     // i18n-exempt: served to the crewmate by the load command
     if (command.stays) return { stays: "it failed on GitHub and passed here with the same code" };
+    if (candidate.needsKvm)
+      // Why another computer could not take it says more than why GitHub never does.
+      return { stays: (candidate.passedOver?.size && candidate.why) || NO_KVM };
     if (run.demand.memoryBytes > LARGEST_MEMORY_BYTES)
       // i18n-exempt: served to the crewmate by the load command
       return { stays: "it declares more memory than GitHub's machine has" };

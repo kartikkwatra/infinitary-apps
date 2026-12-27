@@ -157,9 +157,10 @@ invalid() {
   exit 2
 }
 usage() {
-  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none>] [--here] -- <program> [arguments]\n'
+  printf 'infinitary-load-axi run --processors <number> --memory-mib <number> [--can-leave --bring <path|none> [--needs-kvm]] [--here] -- <program> [arguments]\n'
   printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
   printf -- '--can-leave --bring <path|none>: it needs only the project’s files and public downloads, so a long wait may send it to another computer or GitHub.\n'
+  printf -- '--needs-kvm: it runs an emulator or virtual machine, so it only leaves for another computer with KVM, never GitHub.\n'
 }
 
 group=
@@ -223,6 +224,7 @@ memory=
 separator=
 canLeave=
 bring=
+needsKvm=
 here=
 while [ "$#" -gt 0 ]; do
   case $1 in
@@ -231,6 +233,7 @@ while [ "$#" -gt 0 ]; do
       [ "$#" -ge 2 ] && [ -z "$cpu" ] || invalid 'Name processors once, with a value.'
       cpu=$2; shift 2 ;;
     --can-leave) canLeave=1; shift ;;
+    --needs-kvm) needsKvm=1; shift ;;
     --here) here=1; shift ;;
     --bring)
       [ "$#" -ge 2 ] && [ -n "$2" ] || invalid 'Name a file or folder to bring back, or none.'
@@ -250,9 +253,13 @@ if [ -n "$here" ] && [ -n "$canLeave" ]; then invalid '--here keeps the run on t
 # script that joins the line itself passes the variable on to the line it joins.
 leave=
 if [ -z "$here" ]; then leave=${bring:-${INFINITARY_LOAD_LEAVE:-}}; fi
+# Either way of saying it counts, so an outer flag never sends an inner script's
+# emulator to GitHub.
+[ -z "${INFINITARY_LOAD_NEEDS_KVM:-}" ] || needsKvm=1
 declared=()
 [ -z "$canLeave" ] || declared=(--can-leave --bring "$bring")
 [ -z "$here" ] || declared=(--here)
+[ -z "$needsKvm" ] || declared+=(--needs-kvm)
 
 # A program whose leading words match a command the working copy's project
 # lists as taking its own place (.infinitary/settings.json, ownPlaceCommands)
@@ -273,6 +280,7 @@ if [ -z "$group" ]; then
     done
     printf 'state: started at once with no hold, since its project lists "%s" as taking its own place in this computer'"'"'s line\n' "$line" >&2
     [ -z "$canLeave" ] || export INFINITARY_LOAD_LEAVE="$bring"
+    [ -z "$needsKvm" ] || export INFINITARY_LOAD_NEEDS_KVM=1
     [ -z "$here" ] || unset INFINITARY_LOAD_LEAVE
     exec -- "$@"
   done <<< "$listed"
@@ -407,6 +415,7 @@ if [ -z "${INFINITARY_LOAD_HOLD:-}" ] && [ -z "$windows" ]; then
   if [ -n "$digest" ]; then
     declaration=(--command "$digest")
     [ -z "$leave" ] || declaration+=(--leave "$leave")
+    [ -z "$leave" ] || [ -z "$needsKvm" ] || declaration+=(--needs-kvm)
   fi
 fi
 

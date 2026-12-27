@@ -81,6 +81,7 @@ while [ "\${1#-}" != "$1" ]; do
   esac
   shift
 done
+case "$*" in *' <>/dev/kvm') [ -f "$HOME/kvm" ]; exit ;; esac
 if [ -n "$wait" ]; then "$@"; exit; fi
 setsid "$@" </dev/null >/dev/null 2>&1 &
 echo $! >"$HOME/$unit"
@@ -385,7 +386,7 @@ esac
         claimed: (run, declared, cwd, pid) =>
           current.forTask(TASK).claimed(run, declared, cwd, pid),
         program: (hold, argv) => current.forTask(TASK).program(hold, argv),
-        leave: (hold, bring) => current.forTask(TASK).leave(hold, bring),
+        leave: (hold, bring, needsKvm) => current.forTask(TASK).leave(hold, bring, needsKvm),
         ended: (hold, code) => current.forTask(TASK).ended(hold, code),
         away: (pid) => current.forTask(TASK).away(pid),
       },
@@ -1110,5 +1111,121 @@ describe("a declared run waiting 2 minutes while another of the person's compute
     await f.line.forTask(TASK).cancel(hold);
     await listed.ended;
     await f.until(() => expect(f.remoteAlive()).toBe(false));
+  });
+});
+
+// INA-147: "a run declared able to leave cannot say it needs a computer with KVM, so when
+// hdabba is busy an emulator run is sent to GitHub, which cannot run it."
+// Rule: a run declared to need KVM is never sent to GitHub, whichever way it was declared and
+// whatever stands in the way of the person's other computer. Every pair of the two is run.
+// The stand-in for systemd-run answers whether that computer's user can open KVM.
+describe("a declared run that needs KVM", () => {
+  type Fixture = Awaited<ReturnType<typeof setup>>;
+  const LEAVE = ["--can-leave", "--bring", "out"];
+  const declarations: [string, { flags: string[]; env?: Record<string, string> }][] = [
+    ["by flags", { flags: [...LEAVE, "--needs-kvm"] }],
+    [
+      "by a script's variables",
+      { flags: [], env: { INFINITARY_LOAD_LEAVE: "out", INFINITARY_LOAD_NEEDS_KVM: "1" } },
+    ],
+    ["by a variable beside the flags", { flags: LEAVE, env: { INFINITARY_LOAD_NEEDS_KVM: "1" } }],
+    ["late, by id", { flags: [] }],
+  ];
+  const kvm = (f: Fixture) => write(f.remoteHome, { kvm: "" });
+  const obstacles: [string, Setup, (f: Fixture) => void, string][] = [
+    ["there is no other computer", {}, () => {}, "it needs KVM, which GitHub's machine"],
+    ["the other is busy", { own: { ...roomy, busy: true } }, kvm, "it needs KVM, which GitHub's"],
+    ["the other is full", { own: full }, kvm, "it needs KVM, which GitHub's machine"],
+    ["the other has no KVM", { own: roomy }, () => {}, "server has no KVM its user can use"],
+  ];
+  const declare = async (f: Fixture, given: (typeof declarations)[number][1]) => {
+    const run = await f.waiting(given);
+    if (given.flags.length === 0 && !given.env)
+      expect(await f.command(["leave", run.hold, "--bring", "out", "--needs-kvm"]).ended).toBe(0);
+    return run;
+  };
+
+  it.each(
+    declarations.flatMap(([how, given]) =>
+      obstacles.map(([what, ...rest]) => [how, what, given, ...rest] as const),
+    ),
+  )(
+    "declared %s waits here, saying why, when %s",
+    async (_how, _what, given, options, prepare, why) => {
+      const f = await setup(options);
+      prepare(f);
+      const { listed, free } = await declare(f, given);
+      await f.until(() => expect(listed.errors()).toContain(why));
+      // The next look, 2 minutes on, asks no more of GitHub than the first.
+      f.clock.wall += 2 * 60_000;
+      await f.until(() => {});
+      expect(f.asked).toEqual([]);
+      expect(f.github.opened).toEqual([]);
+      await free();
+      expect(await listed.ended).toBe(0);
+      expect(listed.output()).toBe("ran here\n");
+    },
+  );
+
+  it.each(declarations)(
+    "declared %s goes to the other computer that has it",
+    async (_how, given) => {
+      const f = await setup({ own: roomy });
+      kvm(f);
+      const { listed } = await declare(f, given);
+      await f.onGithub();
+      writeFileSync(f.gate, "0");
+      await f.until(() => expect(f.saved().runs[0]?.phase).toBe("done"));
+      expect(await listed.ended).toBe(0);
+      expect(listed.errors()).toContain("state: ran on server and exited 0");
+      expect(f.github.opened).toEqual([]);
+    },
+  );
+
+  it("does not go to GitHub after the other computer ran out of memory", async () => {
+    const f = await setup({ own: roomy });
+    kvm(f);
+    const { listed } = await f.waiting({ flags: [...LEAVE, "--needs-kvm"] });
+    await f.onGithub();
+    const id = f.saved().runs[0].id as string;
+    writeFileSync(join(f.remoteHome, ".cache/infinitary-runs", id, "exit"), "yielded");
+    await f.until(() => expect(listed.errors()).toContain("server was running out of memory"));
+    f.clock.wall += 2 * 60_000;
+    await f.until(() => {});
+    expect(f.asked).toEqual([]);
+    expect(f.github.opened).toEqual([]);
+  });
+
+  it("comes back from a GitHub machine still being set up when it is declared late", async () => {
+    const f = await setup();
+    let started = () => {};
+    f.github.starting = new Promise<void>((done) => {
+      started = done;
+    });
+    const { listed, hold, free } = await f.waiting();
+    await f.until(() => expect(f.github.opened).toEqual([2]));
+    expect(await f.command(["leave", hold, "--bring", "out", "--needs-kvm"]).ended).toBe(0);
+    started();
+    f.clock.wall += 2 * 60_000;
+    await f.until(() => expect(listed.errors()).toContain("it needs KVM"));
+    expect(f.saved().runs).toEqual([]);
+    expect(existsSync(join(f.dir, "remote.pid"))).toBe(false);
+    await free();
+    expect(await listed.ended).toBe(0);
+    expect(listed.output()).toBe("ran here\n");
+  });
+
+  it("does not pick up a run GitHub took before a restart, when it was not declared", async () => {
+    const f = await setup();
+    const first = await f.waiting();
+    await f.onGithub();
+    f.restart();
+    await f.line.forTask(TASK).cancel(first.hold);
+    await first.listed.ended;
+    const again = await f.waiting({ flags: [...LEAVE, "--needs-kvm"] });
+    await f.until(() => expect(again.listed.errors()).toContain("it needs KVM"));
+    await f.until(() => expect(f.remoteAlive()).toBe(false));
+    expect(again.listed.errors()).not.toContain("state: github");
+    expect(f.github.opened).toEqual([2]);
   });
 });

@@ -182,3 +182,20 @@ systemctl --user show-environment >/dev/null 2>&1 || printf 'missing:a systemd u
   );
   return /^missing:(.+)$/m.exec(stdout)?.[1];
 }
+
+/**
+ * Whether the run could open KVM there. Asked from a unit, as the run will be:
+ * the user's systemd keeps the groups it started with, so a sign-in can reach
+ * KVM where a unit cannot.
+ */
+export async function reachesKvm(machine: RunMachine, signal: AbortSignal): Promise<boolean> {
+  // i18n-exempt: a shell script for the person's own computer
+  const stdout = await scriptOn(
+    machine,
+    `${USER_SYSTEMD}
+if systemd-run --user --collect --quiet --wait bash -c ': <>/dev/kvm' >/dev/null 2>&1; then echo kvm; fi`,
+    signal,
+    `${machineName(machine)} could not be read`,
+  );
+  return stdout.trim() === "kvm";
+}

@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "emulator-runs-keep-off-github",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Tests that need an emulator no longer go to GitHub, which cannot run one",
+      "body": "A crewmate can now say that a waiting build or test starts an emulator. It then goes only to another of your computers that can run one, or waits its turn where it is.",
+      "noPicture": "The change is only where a waiting test runs; no screen looks different.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

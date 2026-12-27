@@ -170,6 +170,7 @@ After 2 minutes in line, and again every 2 minutes, the run may go to a computer
   beside what the runs already sent there may still take ("Sharing that computer's memory");
 - has the system, chip and programs the project lists (`AutomaticPlacement.runRefusal`), and git, rsync, tar, systemd for its user,
   and mise when the project pins its tools with it, else the run's program;
+- lets a systemd unit of its user open `/dev/kvm`, for a run declared to need KVM (`reachesKvm`);
 - answers over SSH at an address this computer already signs in to, and shows the device's own id there.
 
 So a computer holds as many sent runs as it has room for, and GitHub one ("Where it runs").
@@ -235,6 +236,9 @@ and Windows runs never leave.
   The wrapper sets it for a listed command it starts with no hold ("A listed command"), and a flag wins over it.
 - A run already waiting is declared by its id: `infinitary-load-axi leave <id> --bring <path|none>`.
 - `--here` keeps a run on this computer whatever the variable says.
+- `--needs-kvm`, with any of these ways to declare, says the run starts an emulator or virtual machine.
+  It then leaves only for another of the person's computers with KVM, never for GitHub.
+  A script that joins the line itself says it through `INFINITARY_LOAD_NEEDS_KVM=1`, and either way of saying it counts.
 
 The wrapper sends each claim a digest of the program and its arguments, and the words themselves only for a declared run.
 
@@ -263,6 +267,7 @@ It stays when:
 - the working copy or a submodule has a large-file pointer or a file over 50 MB,
 - Gitleaks finds a secret in the files or the command,
 - the command failed on GitHub and then passed here with the same code, or GitHub already failed it on this code,
+- it is declared to need KVM and no other computer of the person's can take it: GitHub is never asked about such a run,
 - it declares more than 14 GiB, or this month's free core-hours cannot hold another run.
 
 Then,
