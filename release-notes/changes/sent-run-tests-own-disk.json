@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "sent-run-tests-own-disk",
+      "reason": "Test fixture only: the sent-run tests state their stand-in machines' free disk instead of reading this computer's temp folder, which failed them where it is a small memory disk."
+    }
+  ]
+}

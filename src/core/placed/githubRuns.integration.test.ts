@@ -97,6 +97,12 @@ case "$*" in
   *stop*) [ -z "$pid" ] || { pkill -KILL -P "$pid"; kill -KILL "$pid"; } ;;
 esac
 `;
+/**
+ * df as the scripts call it, with this much free. The stand-in machines sit in
+ * this computer's temp folder, which may be a memory disk under the 10 GB a send asks for.
+ */
+const diskWith = (freeKb: number) => `df() { printf 'h\\nfs 1 1 %s 1%% /\\n' ${freeKb}; }`;
+const ROOMY_DISK_KB = 50 * 1024 * 1024;
 const START = Date.UTC(2027, 0, 5, 9);
 
 let entry: string;
@@ -222,7 +228,12 @@ esac
     cores,
     root: remoteRoot,
     run: (script, signal) =>
-      piped("bash", ["-s"], `export HOME=${shellQuote(remoteHome)}\n${script}`, signal),
+      piped(
+        "bash",
+        ["-s"],
+        `export HOME=${shellQuote(remoteHome)}\n${diskWith(ROOMY_DISK_KB)}\n${script}`,
+        signal,
+      ),
     send: async (folder, to, files, signal) => {
       const { code } = await piped(
         "rsync",
@@ -320,7 +331,7 @@ esac
         piped(
           "bash",
           ["-s"],
-          `export HOME=${shellQuote(remoteHome)} PATH=${shellQuote(programs)}:"$PATH"\n${script}`,
+          `export HOME=${shellQuote(remoteHome)} PATH=${shellQuote(programs)}:"$PATH"\n${diskWith(ROOMY_DISK_KB)}\n${script}`,
           signal,
         ),
     }),
@@ -895,7 +906,7 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
 describe("the files of other working copies on GitHub's machine", () => {
   it.each([
     ["removed when its disk is short", 1, false],
-    ["kept, with their caches, while it has room", 50 * 1024 * 1024, true],
+    ["kept, with their caches, while it has room", ROOMY_DISK_KB, true],
   ])("are %s", async (_how, freeKb, kept) => {
     const dir = scratchDir("infinitary-github-disk-");
     const root = join(dir, "remote");
@@ -906,12 +917,11 @@ describe("the files of other working copies on GitHub's machine", () => {
       name: "machine-2",
       cores: 2,
       root,
-      // The disk's free space is the one fact a test cannot make; the script is the real one.
       run: (script, signal) =>
         piped(
           "bash",
           ["-s"],
-          `export HOME=${shellQuote(dir)}\ndf() { printf 'h\\nfs 1 1 %s 1%% /\\n' ${freeKb}; }\n${script}`,
+          `export HOME=${shellQuote(dir)}\n${diskWith(freeKb)}\n${script}`,
           signal,
         ),
       send: async (folder, to, files) => {
