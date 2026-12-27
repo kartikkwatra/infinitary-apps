@@ -125,9 +125,10 @@ async function branch(base: string): Promise<void> {
   if (process.env.GITHUB_OUTPUT) {
     // The request ci.yml's `journeys` job makes beside the branch check: an
     // edited journey also runs on the Mac, every test once (docs/testing.md,
-    // "What a task branch requests").
+    // "What a task branch requests"), except where NO_MAC says the project
+    // has no Mac to run it: a job GitHub never places holds the change.
     const edited = git(["diff", "--name-only", `${base}...${head}`]).split("\n");
-    const mac = listed.some((file) => edited.includes(file));
+    const mac = process.env.NO_MAC !== "true" && listed.some((file) => edited.includes(file));
     // The request's chooser reads the list from this same base, so a branch
     // built on a batch's or practice version is proved by the journeys listed
     // here, never by every journey that version's other changes reach.
