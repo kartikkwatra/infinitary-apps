@@ -249,7 +249,8 @@ describe("public CI admission", () => {
     );
     const lanesOf = (job: Job | undefined) =>
       workflowValue(verify.jobs.lane.strategy.matrix.lane, {
-        inputs: { ...defaults, ...job?.with },
+        // The project's own batch: only its fork leaves the Mac lanes out (batch.test.ts).
+        inputs: { ...defaults, ...job?.with, no_mac: false },
         vars: ownMachines,
       }) as string[];
     const batchLanes = lanesOf(batch.sweep);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATUS } from "../scripts/journey-status.ts";
 import { statusProject, statusStep } from "./helpers/statusProject";
 
@@ -7,7 +7,8 @@ import { statusProject, statusStep } from "./helpers/statusProject";
 // earlier version survives a rebase onto main commits that reach none of the
 // proved journeys, and is dropped by one that reaches a proved journey.
 
-vi.setConfig({ testTimeout: 60_000, unstubEnvs: true });
+vi.setConfig({ testTimeout: 60_000 });
+afterEach(() => vi.unstubAllEnvs());
 
 const SCRIPTS = [
   "affected-journeys.ts",
