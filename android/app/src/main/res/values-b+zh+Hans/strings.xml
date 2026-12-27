@@ -3929,6 +3929,7 @@
     <string name="panelChangeDictation">听写</string>
     <string name="panelChangeFirstmateAccount">大副的账号</string>
     <string name="panelChangeFirstmateModel">大副的模型</string>
+    <string name="panelChangeFocusMode">专注模式</string>
     <string name="panelChangeFont">字体</string>
     <string name="panelChangeHomeMoveCancel">取消记录的迁移</string>
     <string name="panelChangeHomeOnly">%1$s属于运行大副的那台电脑。请在那台电脑的 Infinitary 窗口中更改。没有任何更改。</string>

@@ -4070,6 +4070,7 @@
     <string name="panelChangeDictation">Diktat</string>
     <string name="panelChangeFirstmateAccount">Konto des Ersten Offiziers</string>
     <string name="panelChangeFirstmateModel">Modell des Ersten Offiziers</string>
+    <string name="panelChangeFocusMode">Fokusmodus</string>
     <string name="panelChangeFont">Schriften</string>
     <string name="panelChangeHomeMoveCancel">Umzug der Aufzeichnung abbrechen</string>
     <string name="panelChangeHomeOnly">%1$s gehört zu dem Computer, auf dem dein erster Offizier läuft. Ändere es dort im Fenster von Infinitary. Nichts wurde geändert.</string>

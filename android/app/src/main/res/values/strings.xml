@@ -4070,6 +4070,7 @@
     <string name="panelChangeDictation">Dictation</string>
     <string name="panelChangeFirstmateAccount">The first mate\'s account</string>
     <string name="panelChangeFirstmateModel">The first mate\'s model</string>
+    <string name="panelChangeFocusMode">Focus mode</string>
     <string name="panelChangeFont">Fonts</string>
     <string name="panelChangeHomeMoveCancel">Cancel a move of the record</string>
     <string name="panelChangeHomeOnly">%1$s stays with the computer your first mate runs on. Change it in Infinitary\'s window there. Nothing was changed.</string>

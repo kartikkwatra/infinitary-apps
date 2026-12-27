@@ -4211,6 +4211,7 @@
     <string name="panelChangeDictation">Dictée</string>
     <string name="panelChangeFirstmateAccount">Le compte du second</string>
     <string name="panelChangeFirstmateModel">Le modèle du second</string>
+    <string name="panelChangeFocusMode">Mode concentration</string>
     <string name="panelChangeFont">Polices</string>
     <string name="panelChangeHomeMoveCancel">Annuler un déplacement du registre</string>
     <string name="panelChangeHomeOnly">%1$s reste sur l’ordinateur où tourne votre second. Modifiez-le dans la fenêtre d’Infinitary sur cet ordinateur. Rien n’a été modifié.</string>

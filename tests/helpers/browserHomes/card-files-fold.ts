@@ -17,7 +17,7 @@ type Input = {
   title: string;
   taskTitle: string;
   paragraph: string;
-  /** How many times the body says it: once fits beside the folded rows. */
+  /** How many times the body says it: twice still folds the card in the smallest window, as the language ledger records. */
   paragraphs: number;
   files: { name: string; bytes: number }[];
 };

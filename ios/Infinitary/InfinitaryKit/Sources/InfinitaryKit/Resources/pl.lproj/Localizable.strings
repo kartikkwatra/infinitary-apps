@@ -3503,6 +3503,7 @@
 "panelChangeDictation" = "Dyktowanie";
 "panelChangeFirstmateAccount" = "Konto pierwszego oficera";
 "panelChangeFirstmateModel" = "Model pierwszego oficera";
+"panelChangeFocusMode" = "Tryb skupienia";
 "panelChangeFont" = "Czcionki";
 "panelChangeHomeMoveCancel" = "Anulowanie przeniesienia dziennika";
 "panelChangeHomeOnly" = "Ustawienie „%1$@” pozostaje przy komputerze, na którym działa twój pierwszy oficer. Zmień je tam, w oknie Infinitary. Niczego nie zmieniono.";

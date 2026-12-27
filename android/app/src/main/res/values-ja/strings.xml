@@ -3929,6 +3929,7 @@
     <string name="panelChangeDictation">音声入力</string>
     <string name="panelChangeFirstmateAccount">一等航海士のアカウント</string>
     <string name="panelChangeFirstmateModel">一等航海士のモデル</string>
+    <string name="panelChangeFocusMode">集中モード</string>
     <string name="panelChangeFont">フォント</string>
     <string name="panelChangeHomeMoveCancel">記録の移動を取り消す</string>
     <string name="panelChangeHomeOnly">%1$sは一等航海士が動いているコンピュータのものです。そのコンピュータのInfinitaryのウインドウで変更してください。何も変更されていません。</string>

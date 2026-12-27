@@ -38,6 +38,7 @@
   "panelChangeDictation": "Dictado",
   "panelChangeFirstmateAccount": "La cuenta del primer oficial",
   "panelChangeFirstmateModel": "El modelo del primer oficial",
+  "panelChangeFocusMode": "Modo de concentración",
   "panelChangeFont": "Fuentes",
   "panelChangeHomeMoveCancel": "Cancelar un traslado del registro",
   "panelChangeHomeOnly": "{setting} pertenece al ordenador donde se ejecuta tu primer oficial. Cámbialo en la ventana de Infinitary de ese ordenador. No se cambió nada.",

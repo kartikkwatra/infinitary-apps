@@ -124110,6 +124110,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `The first mate's model`;
   }
+  function panelChangeFocusMode() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `وضع التركيز`;
+      case "cs":
+        return `Režim soustředění`;
+      case "de":
+        return `Fokusmodus`;
+      case "es":
+        return `Modo de concentración`;
+      case "fr":
+        return `Mode concentration`;
+      case "ja":
+        return `集中モード`;
+      case "ko":
+        return `집중 모드`;
+      case "pl":
+        return `Tryb skupienia`;
+      case "pt-BR":
+        return `Modo foco`;
+      case "ru":
+        return `Режим фокусировки`;
+      case "vi":
+        return `Chế độ tập trung`;
+      case "zh-Hans":
+        return `专注模式`;
+      case "zh-Hant":
+        return `專注模式`;
+      case "en-XA":
+        return `[Ƒöçûš ɱöðé ~~~~]`;
+      case "ar-XB":
+        return `‮Focus mode‬`;
+    }
+    return `Focus mode`;
+  }
   function panelChangeFont() {
     switch (currentLanguage()) {
       case "ar":
@@ -346738,6 +346773,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     panelChangeDictation,
     panelChangeFirstmateAccount,
     panelChangeFirstmateModel,
+    panelChangeFocusMode,
     panelChangeFont,
     panelChangeHomeMoveCancel,
     panelChangeHomeOnly,
@@ -355474,6 +355510,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "panelChangeDictation": [],
     "panelChangeFirstmateAccount": [],
     "panelChangeFirstmateModel": [],
+    "panelChangeFocusMode": [],
     "panelChangeFont": [],
     "panelChangeHomeMoveCancel": [],
     "panelChangeHomeOnly": ["setting"],
