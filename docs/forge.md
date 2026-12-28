@@ -3002,6 +3002,21 @@ A wrapped fetch can read the body before the request answers, as the conditional
 And the fetch's own timeout signal was seen never to fire once memory was collected, so the deadline keeps a listener of its own until the answer ends, since Node keeps a timeout signal alive only while a listener holds it.
 The deadline is an `AbortSignal.timeout`, so a unit test counts it on its worker's load clock (`docs/test-cohorts.md`, "Budgets").
 
+## Reaching the host
+
+Node's own name lookup answers only once both the IPv4 and the IPv6 half came back or timed out,
+and the whole process has two places for lookups,
+so on a network whose DNS server never answers IPv6 a few requests at once pass their 10-second connection limit.
+The app replaces that lookup when it starts,
+for every mode and every request (`src/main/addressLookup.ts`):
+a name still unanswered after a quarter of a second is asked for IPv4 alone,
+and the first answer wins.
+Lookups of both families run one at a time, so one of the two places is always left to the IPv4 ones.
+A name with no IPv4 address this computer has a route to, as on an IPv6-only network, waits for its own lookup of both families, which then starts at once.
+`git` looks names up itself, and is not changed.
+
+A request that failed before its answer ended says why: `fetchWithin` adds the cause Node's `fetch` keeps apart, such as a connect timeout or a refused connection, to the failure's message.
+
 ## Failures are typed
 
 A forge throws `ForgeError` with a `failure`: `transient` (any 5xx or the host unreachable - `ChangeMerge.merge` retries these quietly), `sign-in` (a 401), `permission` (a 403, never retried; GitHub's refusal for its rate limit, a 403 or 429 with no calls left, any 429, a 403 with a retry-after, or a 403 that names its secondary rate limit, is a `ForgeAllowanceSpent` carrying the time GitHub named, the later of its retry-after and, with no calls left, its reset, or a minute on when it named none, which the timed reads wait for), `not-found`, `refused` (a stale head, a default branch that moved on, branch protection), `unsupported`.

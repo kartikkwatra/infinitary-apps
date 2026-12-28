@@ -205,3 +205,51 @@ describe("a request that ignores its abort still ends at its time limit", () => 
     }
   }
 });
+
+// Intent (INA-167): a request that never reached the host says why, on every
+// provider; "fetch failed" alone hid a network fault for hours.
+describe("a failed request names its cause", () => {
+  for (const [name, client] of Object.entries(clients)) {
+    it(`${name}: a refused connection`, async () => {
+      const host = await stallingHost("no-answer");
+      await host.close();
+      const { port } = new URL(host.url);
+      await expect(client(host.url, fetch)()).rejects.toMatchObject({
+        failure: "transient",
+        message: expect.stringContaining(
+          `fetch failed: connect ECONNREFUSED 127.0.0.1:${port}`,
+        ) as string,
+      });
+    });
+
+    it(`${name}: a connect timeout`, async () => {
+      // As Electron's fetch rejected with IPv6 lookups unanswered.
+      const cause = Object.assign(
+        new Error("Connect Timeout Error (attempted address: api.git.test:80, timeout: 10000ms)"),
+        { name: "ConnectTimeoutError", code: "UND_ERR_CONNECT_TIMEOUT" },
+      );
+      const fetcher = async () => {
+        throw new TypeError("fetch failed", { cause });
+      };
+      await expect(client("http://api.git.test", fetcher)()).rejects.toThrow(
+        "fetch failed: Connect Timeout Error (attempted address: api.git.test:80, timeout: 10000ms) (UND_ERR_CONNECT_TIMEOUT)",
+      );
+    });
+
+    it(`${name}: every address refused`, async () => {
+      const cause = Object.assign(
+        new AggregateError([
+          new Error("connect ECONNREFUSED 2001:db8::1:443"),
+          new Error("connect ECONNREFUSED 192.0.2.1:443"),
+        ]),
+        { code: "ECONNREFUSED" },
+      );
+      const fetcher = async () => {
+        throw new TypeError("fetch failed", { cause });
+      };
+      await expect(client("http://api.git.test", fetcher)()).rejects.toThrow(
+        "fetch failed: connect ECONNREFUSED 2001:db8::1:443; connect ECONNREFUSED 192.0.2.1:443",
+      );
+    });
+  }
+});

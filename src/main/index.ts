@@ -2,6 +2,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hostPlatform } from "../core/platform";
 import { computerTrustSettled, trustComputerRootsInBackground } from "../core/trustedRoots";
+import { answerWithoutIpv6 } from "./addressLookup";
 import { appExecutable } from "./appExecutable";
 import { keepFaultSignalsFatal } from "./faultSignals";
 import { preferHybridKeyExchange } from "./hybridKeyExchange";
@@ -51,6 +52,10 @@ keepFaultSignalsFatal();
 // is made: set here, the hybrid post-quantum key exchange reaches the device
 // link and every outbound HTTPS call (./hybridKeyExchange.ts).
 preferHybridKeyExchange();
+
+// Every mode's own requests, to a project's host and a model alike, look
+// names up through this (./addressLookup.ts), so it is set before the first.
+answerWithoutIpv6();
 
 // Both modes set things Electron reads only before the app is ready - the
 // privileged schemes, userData, hardware acceleration - and Electron is

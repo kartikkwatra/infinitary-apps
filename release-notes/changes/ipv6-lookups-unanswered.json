@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "ipv6-lookups-unanswered",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Infinitary reaches your project's host on networks that ignore IPv6 lookups",
+      "body": "On a network whose DNS server never answers IPv6 lookups, reading pull requests and checks or merging could fail for as long as you stayed on it. Infinitary now goes ahead over IPv4 when the IPv6 answer does not come, and still works on networks with only IPv6. When a project's host cannot be reached, the message now says why, such as a connection that timed out.",
+      "noPicture": "Only whether requests get through and the reason in a failure's message changed; no view looks different.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

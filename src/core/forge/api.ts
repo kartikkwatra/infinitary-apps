@@ -255,6 +255,24 @@ export async function gatewayAnswerBytes(
 }
 
 /**
+ * What stopped a request, in the failure's own message. Node's `fetch` says
+ * only "fetch failed", or "terminated" once the answer began, and keeps the
+ * reason, such as a connect timeout or a refused connection, on `cause`.
+ */
+function withCause(caught: unknown): unknown {
+  if (!(caught instanceof TypeError) || !(caught.cause instanceof Error)) return caught;
+  const { cause } = caught;
+  // Several addresses tried and failed: the messages are on each, the outer one is empty.
+  const tried = cause instanceof AggregateError ? cause.errors : [cause];
+  const why = [...new Set(tried.map((each) => (each instanceof Error ? each.message : "")))]
+    .filter(Boolean)
+    .join("; ");
+  const code = "code" in cause && typeof cause.code === "string" ? cause.code : "";
+  const named = why.includes(code) ? why : why ? `${why} (${code})` : code;
+  return named ? new TypeError(`${caught.message}: ${named}`, { cause }) : caught;
+}
+
+/**
  * One request to where the project lives, headers and body, within `ms`
  * (`docs/forge.md`, "Time limits"). At the limit the request rejects as a
  * transient `ForgeError`, and so does any read of its body still under way;
@@ -321,7 +339,7 @@ export function fetchWithin(
             } else controller.enqueue(value);
           } catch (caught) {
             release();
-            throw caught;
+            throw withCause(caught);
           }
         },
         cancel(reason) {
@@ -338,7 +356,7 @@ export function fetchWithin(
     },
     (caught) => {
       release();
-      throw caught;
+      throw withCause(caught);
     },
   );
 }
