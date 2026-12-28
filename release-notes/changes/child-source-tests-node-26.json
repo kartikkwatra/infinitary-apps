@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "child-source-tests-node-26",
+      "reason": "Internal: the tests that load the app's source in a child process also run on Node 26, which removed the flag they used; no view or feature changes."
+    }
+  ]
+}
