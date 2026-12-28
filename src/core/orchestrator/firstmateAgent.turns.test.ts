@@ -1327,4 +1327,28 @@ describe("FirstmateAgent", () => {
     session.resolveNextPrompt();
     await tick();
   });
+
+  // Issue 2261: the turn stayed open, and every later message waited on it.
+  it("ends the turn and serves the next message when where it landed cannot be read", async () => {
+    const f = setup();
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(f.session, "servedState").mockImplementationOnce(() => {
+      throw new Error("EMFILE: too many open files");
+    });
+    await f.agent.converse("first");
+    f.session.emitTurnEnd("Noted.");
+    f.session.resolveNextPrompt();
+    await vi.waitFor(() => expect(f.agent.isBusy()).toBe(false));
+    expect(warned).toHaveBeenCalledWith(
+      expect.stringContaining("could not read where the turn landed"),
+      expect.any(Error),
+    );
+    warned.mockRestore();
+    await f.agent.converse("second");
+    await drained(f.session, 2);
+    expect(f.session.prompts[1]).toContain("second");
+    f.session.resolveNextPrompt();
+    await tick();
+    await closeFixture(f);
+  });
 });

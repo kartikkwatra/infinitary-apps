@@ -71,6 +71,17 @@ Die Tasten eines Panels funktionieren dort auch, etwa **Jetzt starten** und **Pa
 Vom Telefon aus kann ein Panel das eigene Aussehen deines Computers, etwa sein Design, nicht ändern.
 Solange **Filter** das Telefon auf ein Projekt konzentriert, verlässt ein Panel, das du nur in anderen Projekten zeigst, **Panels**, und **Alle Projekte** bringt es an dieselbe Stelle zurück; siehe [Ein Panel nur in manchen Projekten zeigen](/de/panels/#show-a-panel-only-in-some-projects).
 
+## Eine Karte mit mehr Platz lesen {#read-a-card-with-more-room}
+
+Auf einem iPhone, aufrecht oder quer gehalten, steht, während **Übersicht** eine Karte zeigt, das Blättern der Karten unten links, neben einem kürzeren Nachrichtenfeld mit **Frag den ersten Offizier**; auf dem iPad ebenso, solange das Fenster von Infinitary schmal ist.
+Tipp auf das Feld, um zu schreiben: Es nimmt die ganze Zeile ein, und die Fototaste und deine letzten Nachrichten kommen zurück.
+Scrollst du in einer langen Karte nach unten, gehen die obere Leiste, das Blättern, das Nachrichtenfeld und die Tasten am Fuß der Karte aus dem Weg, und die Karte füllt den Bildschirm, während die Wörter, die du liest, an ihrer Stelle bleiben.
+Kurz vor dem Ende der Karte gleiten ihre Tasten und das Nachrichtenfeld mit deinem Scrollen wieder herein.
+Scroll ein wenig nach oben, tipp auf die Titelzeile der Karte, bewege den Tastaturfokus oder erreiche ihr Ende, und sie kommen zurück.
+Solange sie weg sind, zeigt die Titelzeile der Karte, bei welcher Karte du bist.
+Mit VoiceOver oder Schaltersteuerung oder während eines Anrufs bleiben sie an ihrem Platz.
+**Panels** nimmt seine obere Leiste beim Scrollen genauso aus dem Weg; **Aufgaben** und **Aktivität** behalten ihre.
+
 ## Wischen zum Entscheiden {#swipe-to-decide}
 
 Aktiviere **Wischen zum Entscheiden** unter Einstellungen → **Darstellung**, um die **Übersicht** als Stapel darzustellen, den du per Wisch beantwortest.
@@ -104,7 +115,7 @@ Sie stehen unter der Karte, von der sie stammen, die neueste Karte zuerst; tipp 
 ## Wohin die Zeit einer Aufgabe ging {#where-a-tasks-time-went}
 
 Im Protokoll einer Aufgabe folgt **Zeitleiste** auf **Info** und zeigt, wohin die Zeit der Aufgabe ging, von ihrer Erstellung bis zu ihrem Abschluss oder bis jetzt.
-Jede Bahn - Arbeitet, Überprüfungen, Review, Wartet auf dich, Wartet in der Schlange, Zusammenführen und Nichts aufgezeichnet - zeigt ihre Abschnitte auf einer gemeinsamen Uhr mit ihrer Summe; tipp auf eine Bahn, um ihre Abschnitte aufzulisten.
+Jede Bahn - Arbeitet, Überprüfungen, Review, Wartet auf dich, Wartet auf andere Arbeit, Wartet auf Starten, Wartet in der Schlange, Zusammenführen und Nichts aufgezeichnet - zeigt ihre Abschnitte auf einer gemeinsamen Uhr mit ihrer Summe; tipp auf eine Bahn, um ihre Abschnitte aufzulisten. Die Wartezeiten vor dem Start sagen, warum die Aufgabe noch nicht begonnen hatte: Sie brauchte zuerst andere Arbeit, niemand hatte ihren Start verlangt, oder sie stand in der Schlange.
 
 ## Die eigene Darstellung deines Telefons {#your-phones-own-theme}
 
@@ -184,8 +195,10 @@ Keine Aktion beantwortet eine Karte oder ändert deine Arbeit.
 ## Einstellungen auf dem Telefon {#settings-on-the-phone}
 
 Die Einstellungen des Telefons haben zwei Seiten, oben gewählt.
-**Erster Offizier** enthält die Einstellungen deines Computers: seine Zeile, dann **Projekte**, **Intelligenz**, **Leitfäden**, **Nutzung**, **Automatisierung** und **Integrationen**, in den eigenen Worten deines Computers.
+**Erster Offizier** enthält die Einstellungen deines Computers: seine Zeile, dann **Projekte**, **Intelligenz**, **Leitfäden**, **Nutzung**, **Automatisierung**, **Integrationen** und **Community**, in den eigenen Worten deines Computers.
 Die Seite deines Computers sagt außerdem, was dieses Telefon dort tun kann, zeigt Infinitary auf diesem Computer und enthält **Tailscale in dieser App**.
+**Community** zeigt die Leitfäden und Panels, die andere teilen, und **Hinzufügen** öffnet dort dieselbe Karte wie auf deinem Computer.
+Um einen hinzugefügten Leitfaden zu aktualisieren oder zu entfernen, öffne hier **Leitfäden**; bei einem Panel nutze die Einstellungen auf deinem Computer oder bitte deinen ersten Offizier.
 **Dieses Telefon** (**Dieses iPad** auf einem iPad) enthält die Einstellungen des Geräts selbst: **Mitteilungen**, **Erscheinungsbild**, **Geheimnisfreigaben** und **Über**, mit der Version der App und unserer Datenschutzerklärung.
 Sobald dein Telefon einem Computer beigetreten ist, nennt das Telefon diesen Computer in seinen eigenen Worten beim Namen, etwa „Studio Mac mini ist nicht erreichbar“, statt „dein Computer“ zu sagen.
 Wenn auf deinem Computer ein Update bereitsteht, kann das Telefon es starten, nachdem es dich vorher gefragt hat.

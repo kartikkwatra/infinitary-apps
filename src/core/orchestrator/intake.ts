@@ -46,6 +46,7 @@ import { TaskService } from "../tasks/taskService";
 import type { CardService } from "./cardService";
 import type { InterruptSource, TaskRuntime } from "./crewRuntime";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
+import { IntakeAdvice } from "./intakeAdvice";
 import { IntakeReviews } from "./intakeReviews";
 import {
   assertDeliverableConstraints,
@@ -55,6 +56,8 @@ import {
   renderIntentBrief,
   type SpawnIntent,
 } from "./intentBrief";
+import { dropHeldByCard } from "./keepsOpen";
+import { lostQuestionsText, questionsAtRisk, questionsLostBy } from "./lostQuestions";
 import type { Reviews } from "./reviews";
 import type { SettleOwners } from "./settleOwners";
 import { describeStatus } from "./settleService";
@@ -237,6 +240,12 @@ export class TaskIntake {
     return this.reviews.commissionCritique(plannerRef, input);
   }
 
+  commissionAdvice(
+    ...args: Parameters<IntakeAdvice["commissionAdvice"]>
+  ): ReturnType<IntakeAdvice["commissionAdvice"]> {
+    return new IntakeAdvice(this.options, this.host).commissionAdvice(...args);
+  }
+
   /**
    * Commission a crewmate (the spawn_crewmate tool). Fail-loud: an unknown
    * repoId rejects rather than silently landing in the default workspace.
@@ -288,6 +297,13 @@ export class TaskIntake {
      * The app's own starts pass none.
      */
     merging?: "project" | "unsaid";
+    /**
+     * The caller's own writes about the new row, given its id, such as its
+     * record as a held batch's repair: they commit with the row, so an app
+     * that closes right after never keeps one without the other. A review
+     * or critique is filed apart and never calls it.
+     */
+    alongside?: (taskId: string) => void;
   }): Promise<{
     taskId: string;
     /** `starting` for a start behind the answer (INF-3060), or `queued` for a wait. */
@@ -336,8 +352,8 @@ export class TaskIntake {
         input.shape.review_of.trim(),
       );
     }
-    // The title is the first mate's words: past its room it is refused
-    // before anything exists, never cut (docs/task-record.md, "A task's title").
+    // The first mate's tool cuts a long title before it gets here; any other
+    // caller's is refused before anything exists (docs/task-record.md, "A task's title").
     const titleRefused = taskTitleRefusal(input.title);
     if (titleRefused) throw new Error(`${NOTHING_SPAWNED} ${titleRefused}`);
     const shortRefused = input.shortTitle ? shortTitleRefusal(input.shortTitle) : undefined;
@@ -494,10 +510,16 @@ export class TaskIntake {
       // what its typed constraints alone say; `classifyQueued` re-derives it
       // from the classifier's kind and `dispatchQueuedTask` re-renders the
       // brief if that changes the answer.
-      this.insertQueuedWork(taskId, title, renderBrief(shape), intent, boundRepoId, shape, {
-        ...wait,
-        ...graph,
-      });
+      this.insertQueuedWork(
+        taskId,
+        title,
+        renderBrief(shape),
+        intent,
+        boundRepoId,
+        shape,
+        { ...wait, ...graph },
+        input.alongside,
+      );
       if (input.origin)
         this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
       this.announcePlanSkip(shape);
@@ -536,7 +558,16 @@ export class TaskIntake {
     // can take minutes on another computer, and the captain's reply waited
     // on them. The row starts through the queue's own path with the
     // message's pictures and files; `started` settles when that start has.
-    this.insertQueuedWork(taskId, title, renderBrief(shape), intent, boundRepoId, shape, graph);
+    this.insertQueuedWork(
+      taskId,
+      title,
+      renderBrief(shape),
+      intent,
+      boundRepoId,
+      shape,
+      graph,
+      input.alongside,
+    );
     if (input.origin)
       this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
     if (escalation) await this.applyEscalation(escalation, taskId);
@@ -620,8 +651,8 @@ export class TaskIntake {
      */
     quiet?: boolean,
   ): TaskRecord {
-    // The title is its author's words - the first mate's create_task, a
-    // crewmate's start_program: past its room it is refused, never cut.
+    // The first mate's create_task cuts a long title before it gets here; a
+    // crewmate's start_program is refused one, never cut.
     const titleRefused = taskTitleRefusal(input.title);
     if (titleRefused) throw new TaskGraphRefusal(`Nothing was filed. ${titleRefused}`);
     const shortRefused = input.shortTitle ? shortTitleRefusal(input.shortTitle) : undefined;
@@ -1089,25 +1120,31 @@ export class TaskIntake {
       priority?: number;
       shortTitle?: string;
     },
+    alongside: ((taskId: string) => void) | undefined,
   ): void {
-    this.options.tasks.create({
-      id: taskId,
-      kind: "work",
-      title,
-      ...(wait.shortTitle ? { shortTitle: wait.shortTitle } : {}),
-      prompt: brief,
-      intent,
-      repoId,
-      // The tier the table gives this shape; R0 leaves it to the pin's own
-      // slot, which only the router can resolve, so the row records none.
-      difficulty: tierFor(shape).bucket ?? null,
-      shape,
-      ...(wait.gate ? { gate: wait.gate } : {}),
-      ...(wait.blockedBy ? { blockedBy: wait.blockedBy } : {}),
-      ...(wait.parentId ? { parentId: wait.parentId } : {}),
-      ...(wait.priority !== undefined ? { priority: wait.priority } : {}),
-      status: "open",
-    });
+    const file = () => {
+      this.options.tasks.create({
+        id: taskId,
+        kind: "work",
+        title,
+        ...(wait.shortTitle ? { shortTitle: wait.shortTitle } : {}),
+        prompt: brief,
+        intent,
+        repoId,
+        // The tier the table gives this shape; R0 leaves it to the pin's own
+        // slot, which only the router can resolve, so the row records none.
+        difficulty: tierFor(shape).bucket ?? null,
+        shape,
+        ...(wait.gate ? { gate: wait.gate } : {}),
+        ...(wait.blockedBy ? { blockedBy: wait.blockedBy } : {}),
+        ...(wait.parentId ? { parentId: wait.parentId } : {}),
+        ...(wait.priority !== undefined ? { priority: wait.priority } : {}),
+        status: "open",
+      });
+      alongside?.(taskId);
+    };
+    if (alongside) this.options.tasks.atomic(file, () => {});
+    else file();
   }
 
   /**
@@ -1366,6 +1403,8 @@ export class TaskIntake {
       replacedBy?: string;
       /** Who drops it: the crewmate that started a program stops its own. */
       actor?: "firstmate" | "crewmate";
+      /** The first mate's own call, which a card still asking the captain holds (`dropHeldByCard`). */
+      own?: true;
     },
   ): string {
     const actor = input.actor ?? "firstmate";
@@ -1378,9 +1417,16 @@ export class TaskIntake {
       return record.status === "active"
         ? this.startedDropRefusal(record, handle)
         : `${handle} is already ${describeStatus(record)}.`;
+    const asking = input.own
+      ? dropHeldByCard(this.host.cards.snapshot(), record, input.confirm)
+      : undefined;
+    if (asking) return asking;
     const started = this.options.tasks.graph
       .descendants(record.id)
       .filter((child) => child.status === "active");
+    const { cards } = this.host;
+    const risk = (ids: readonly string[]) =>
+      ids.flatMap((id) => questionsAtRisk(cards.asking, id, this.options.tasks));
     if (record.shape?.program) {
       // With no part started, the close below may refuse for its open parts: then the program runs on.
       const refusal =
@@ -1390,6 +1436,12 @@ export class TaskIntake {
       // parts close first, their work saved, and then it drops (INF-799).
       this.host.haltProgram(record.id);
       if (started.length > 0) {
+        const lost = lostQuestionsText(
+          risk([
+            record.id,
+            ...this.options.tasks.graph.descendants(record.id).map((child) => child.id),
+          ]),
+        );
         void (async () => {
           for (const part of started)
             await this.host.settling.closing.closeTask(part.id, {
@@ -1401,7 +1453,7 @@ export class TaskIntake {
           this.dropTask(record.id, { ...input, confirm: true });
         })().catch((caught: unknown) => console.warn("[program] drop did not finish:", caught));
         const names = started.map((child) => child.key || child.id).join(", ");
-        return `Dropping ${handle}: its program stopped, and its started ${started.length === 1 ? "part" : "parts"} ${names} close first, their work saved.`;
+        return `Dropping ${handle}: its program stopped, and its started ${started.length === 1 ? "part" : "parts"} ${names} close first, their work saved.${lost ? ` ${lost}` : ""}`;
       }
     }
     if (started.length > 0) {
@@ -1438,14 +1490,18 @@ export class TaskIntake {
     });
     this.host.cards.scheduleBroadcast();
     this.graphChanged();
+    const lost = lostQuestionsText(
+      [record, ...dropped].flatMap((task) => questionsLostBy(this.options.tasks, task.id)),
+    );
+    const andLost = lost ? ` ${lost}` : "";
     const named = dropped.map((child) => child.key || child.id).join(", ");
     if (droppedStep)
       // i18n-exempt: update_task result served to the first mate
-      return `Dropped ${handle} as superseded. Any tasks waiting on it now wait on ${other}.${named ? ` Dropped ${named} as superseded.` : ""}`;
+      return `Dropped ${handle} as superseded. Any tasks waiting on it now wait on ${other}.${named ? ` Dropped ${named} as superseded.` : ""}${andLost}`;
     if (replacement)
-      return `Closed ${handle} as done: ${other} carries on its work.${named ? ` Dropped ${named} as superseded.` : ""}`;
+      return `Closed ${handle} as done: ${other} carries on its work.${named ? ` Dropped ${named} as superseded.` : ""}${andLost}`;
     return dropped.length > 0
-      ? `Dropped ${handle} and ${named} as superseded.`
-      : `Dropped ${handle}.`;
+      ? `Dropped ${handle} and ${named} as superseded.${andLost}`
+      : `Dropped ${handle}.${andLost}`;
   }
 }

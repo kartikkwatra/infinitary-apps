@@ -110,6 +110,26 @@ const CASES: WordsCases<FirstmateCaptainWakeKind> = {
         '[fm-op] {"version":1,"event":"answer_task_closed","task":{"id":"bc46286c","key":"","title":"Verify the large-file audit"},"card":{"id":"card-plan","title":"Restructure 39 files"},"choice":{"id":"abandon","label":"Abandon","effect":null},"close":{"status":"done","reason":"answered","actor":"captain"},"read":{"tool":"tasks","arguments":{"key":"bc46286c"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates."}',
     },
   ],
+  "answer-chosen": [
+    {
+      name: "a choice whose task another card keeps open (outside #1940)",
+      wake: {
+        facts: {
+          kind: "answer-chosen",
+          handoff: {
+            version: 1,
+            event: "answer_task_chosen",
+            task: { id: "bc46286c", key: "INF-2625", title: "Verify the large-file audit" },
+            card: { id: "card-bc46286c-large-files-plan", title: "Restructure 39 files" },
+            choice: { id: "approve", label: "Approve and build", effect: null },
+            still_asks: { id: "card-bc46286c-private", title: "Make the repository private?" },
+          },
+        },
+      },
+      words:
+        '[fm-op] {"version":1,"event":"answer_task_chosen","task":{"id":"bc46286c","key":"INF-2625","title":"Verify the large-file audit"},"card":{"id":"card-bc46286c-large-files-plan","title":"Restructure 39 files"},"choice":{"id":"approve","label":"Approve and build","effect":null},"still_asks":{"id":"card-bc46286c-private","title":"Make the repository private?"},"read":{"tool":"tasks","arguments":{"key":"INF-2625"}},"read_card":{"tool":"open_work","arguments":{"card":"card-bc46286c-large-files-plan"}},"next":"This receipt is not the plan. For any choice that files, starts or saves work, use read to recover the full report, and read_card this card\'s closing offer and submitted answers before acting. Judge the choice by meaning, not its label: Approve and build, Start the next step and Save and defer are examples, not an allowlist. Routine acknowledgements and choices that abandon work (for example, Abandon) need no read. Follow HANDOFF and the plans guide: reuse an existing successor for authorized work, save deferred work unstarted, and keep design-only and later gates. Act on this choice now, and never close the task or the card in still_asks for it: the task stays open while that card asks the user. It closes by itself as answered only when the last card they answer is one of its crewmate\'s own answers. After any other last card, such as an app approval, your own question, a card its crewmate goes on from or a withdrawn card, close it as answered once nothing on it asks and its crewmate has finished."}',
+    },
+  ],
   "project-setup": [
     {
       name: "added with settings, a note and work",

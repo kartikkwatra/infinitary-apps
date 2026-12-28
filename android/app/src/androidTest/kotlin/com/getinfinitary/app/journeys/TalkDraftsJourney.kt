@@ -211,6 +211,8 @@ class TalkDraftsJourney : Journey() {
         tapRedrawn(By.res("send-button"))
         val sent = home("talk-sent")
         if (sent.optJSONObject("lastTurn")?.optString("you") != text) fail("The computer's last turn is the sent words: $sent\n${dump()}")
+        // The focus lasts through the reach and home changes below, so their reads of the last turn find it beside the hero card.
+        focusMessageBox()
         requireVisible(By.res("last-turn-you"), "The last turn shows the sent words")
         return text
     }

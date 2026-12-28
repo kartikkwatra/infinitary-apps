@@ -116,16 +116,19 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
     const { spec, granted, brief } = await opened(backend, false);
     expect(spec.appCommands).toBeUndefined();
     expect(served(spec.tools).filter(isBridgedAppTool).length).toBeGreaterThan(0);
-    expect(spec.instructions.base).not.toContain("infinitary-task-axi");
+    // It names no command but the guides', which no typed tool answers (INF-16001's plan, part 4).
+    expect(spec.instructions.base.replaceAll("infinitary-task-axi guide ", "")).not.toContain(
+      "infinitary-task-axi",
+    );
     expect(mentions(brief)).toContain("open_change");
-    // Its shell still holds the bridged tools it is also served.
-    expect(granted[0]?.tools).toEqual(served(spec.tools).filter(isBridgedAppTool));
+    // Its shell still holds the bridged tools it is also served, and the guides.
+    expect(granted[0]?.tools).toEqual([...served(spec.tools).filter(isBridgedAppTool), "guide"]);
   });
 
   it("holds its bridged tools only as commands while the switch is on", async () => {
     const off = await opened(backend, false);
     const { spec, granted, brief } = await opened(backend, true);
-    const bridged = served(off.spec.tools).filter(isBridgedAppTool);
+    const bridged = [...served(off.spec.tools).filter(isBridgedAppTool), "guide"];
     expect(served(spec.tools).filter(isBridgedAppTool)).toEqual([]);
     expect(served(spec.tools)).toEqual(served(off.spec.tools).filter((n) => !isBridgedAppTool(n)));
     expect(served(spec.appCommands ?? [])).toEqual(bridged);
@@ -139,8 +142,9 @@ describe.each<Backend>(["pi", "claude", "antigravity"])("a %s crewmate", (backen
       expect(spec.instructions.base).toContain(
         `\`${def.command}\`: ${appCommandDescription(def, held)}\n`,
       );
-      // Each held verb has its call template (INF-13056, part `call-templates`).
-      for (const verb of held)
+      // Each held verb has its call template (INF-13056, part `call-templates`), but a guide's,
+      // whose whole command the prompt names beside its moment.
+      for (const verb of held.filter((v) => v !== "guide"))
         expect(spec.instructions.base).toContain(`  - \`${def.command} ${verb}`);
     }
     expect(spec.instructions.base).toContain(

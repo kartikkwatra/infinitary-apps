@@ -3,7 +3,10 @@ import { basename, dirname, join, normalize, relative, resolve } from "node:path
 import ts from "typescript";
 import { CODE_FILE, unitFiles, VITEST_FILE } from "./unit-files.ts";
 import { ledgerReach, listersOfNewFile, type ReadLedger, readLedger } from "./read-ledger.ts";
+import { PHONE_BUILD_LINKS } from "./phone-build-links.ts";
 import { CONTRACT_DEPENDENCIES } from "./unit-reach-links.ts";
+
+const LINKS = [...CONTRACT_DEPENDENCIES, ...PHONE_BUILD_LINKS];
 
 /**
  * INF-9437's audit, the captain's pick "4. Capped two-hop reach, replacing reactive rows":
@@ -129,7 +132,7 @@ function reachWith(
     if (called) for (const module of reached.called) subjects.add(module);
   }
   const matchesContract = (file: string) =>
-    CONTRACT_DEPENDENCIES.some(
+    LINKS.some(
       ({ owns, readers, includeTests }) =>
         readers.includes(file) &&
         (includeTests ? changed : [...subjects]).some((path) => owns(path, root, lockfilePatch)),

@@ -57,13 +57,10 @@ const WORK_ASK_IDS = Type.Optional(
   }),
 );
 
-// The answering tool and the other work tools take the same list, said once on
-// spawn_crewmate's.
-// i18n-exempt: a tool description served to the first mate
-const ASK_IDS_AS_SPAWN = Type.Optional(
-  Type.Union([Type.String(), Type.Array(Type.String(), { minItems: 1 })], {
-    description: "As spawn_crewmate's ask_id.",
-  }),
+// The answering tool and the other work tools take the same list. It is served
+// bare: the core's ask_id line holds the rule for every tool.
+const WORK_ASK_IDS_BARE = Type.Optional(
+  Type.Union([Type.String(), Type.Array(Type.String(), { minItems: 1 })]),
 );
 
 // i18n-exempt: served to the first mate as a refusal, never shown to a person
@@ -147,9 +144,10 @@ const READ_REST = "read the turn's inbox wakes for the rest";
 /**
  * An `origin` the turn cannot name. The refusal names every source the turn
  * holds and offers only calls the host then lets through (docs/principles.md,
- * "A refusal carries what passes"): each name `origin` takes, each message
- * the turn holds by `ask_id`, and `ask_id ""` or `origin` left out where the
- * checks after this one take it. A wake no origin names is listed as one, so
+ * "A refusal carries what passes"): each name `origin` takes; every message
+ * the call named together, when it named several and the turn holds one of
+ * them, else each message the turn holds by `ask_id`; and `ask_id ""` or
+ * `origin` left out where the checks after this one take it. A wake no origin names is listed as one, so
  * a turn that read wakes never reads as having read none (#2108).
  */
 function unknownOriginRefusal(
@@ -157,6 +155,7 @@ function unknownOriginRefusal(
   held: HeldSources,
   capture: AskCapture,
   filing: boolean,
+  declared: readonly string[],
 ): string {
   const given = typeof named === "string" ? `"${named}"` : String(named);
   const origins = [...new Set([...capture.readSourceNames(), ...capture.toldChoiceNames()])];
@@ -175,7 +174,13 @@ function unknownOriginRefusal(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `origin set to ${origins.length > 1 ? "one of " : ""}${formatRefusalList(origins, READ_REST)}`,
     );
-  if (messages.length > 0)
+  // Earlier messages alone carry no authority, so a call naming only those may be refused again.
+  if (declared.length > 1 && declared.some((id) => messages.includes(id)))
+    calls.push(
+      // i18n-exempt: a refusal part served to the first mate, never shown to a person
+      `ask_id still set to all of ${declared.join(", ")}, with origin left out`,
+    );
+  else if (messages.length > 0)
     calls.push(
       // i18n-exempt: a refusal part served to the first mate, never shown to a person
       `ask_id set to ${messages.length > 1 ? "one of " : ""}${messages.join(", ")} for the captain's message`,
@@ -218,12 +223,9 @@ function unknownOriginRefusal(
 const BOTH_NAMED =
   "Name one source this work answers: ask_id for a captain's message, or origin for an automation run, not both.";
 
-// Every other tool's points at create_task's, so the rule is said once: any
-// action may name the run, click or report whose authority it acts on.
-// i18n-exempt: a tool description served to the first mate
-const ORIGIN_AS_CREATE_TASK = Type.Optional(
-  Type.String({ title: ORIGIN_IDS, description: "As create_task's origin." }),
-);
+// Every other tool's is served bare: the core's ask_id line says when to name
+// origin, create_task's says which ids, and the refusal names each held run.
+const ORIGIN_BARE = Type.Optional(Type.String({ title: ORIGIN_IDS }));
 
 // Distribute over the tool union so each name keeps its own argument schema.
 type AttributedTool<Tool> =
@@ -270,9 +272,9 @@ export function withAskAttribution<Tool extends BoundTool>(
         tool.name === "spawn_crewmate"
           ? WORK_ASK_IDS
           : tool.name === ANSWERING_TOOL || WORK_TOOLS.has(tool.name)
-            ? ASK_IDS_AS_SPAWN
+            ? WORK_ASK_IDS_BARE
             : ASK_ID,
-      origin: tool.name === "create_task" ? ORIGIN : ORIGIN_AS_CREATE_TASK,
+      origin: tool.name === "create_task" ? ORIGIN : ORIGIN_BARE,
     },
   };
   return {
@@ -328,7 +330,8 @@ export function withAskAttribution<Tool extends BoundTool>(
       }
       const runs = answered || !filing ? [] : capture.severalRuns();
       if (runs.length > 0) throw new Error(severalRunsRefusal(capture.runNames()));
-      if (!answered) throw new Error(unknownOriginRefusal(named, held(), capture, filing));
+      if (!answered)
+        throw new Error(unknownOriginRefusal(named, held(), capture, filing, declaredIds));
       return capture.withAsk(askId, () => tool.run(input, signal), answered, declares, also);
     },
   } as unknown as AttributedTool<Tool>;

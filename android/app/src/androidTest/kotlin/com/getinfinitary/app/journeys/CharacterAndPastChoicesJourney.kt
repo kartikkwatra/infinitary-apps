@@ -683,6 +683,8 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         tab("home")
         putPhotoInLibrary()
         val before = count(By.res("photo-chip"))
+        // Beside a card the box at rest draws no Photos button; focus draws it.
+        focusMessageBox()
         tap(By.res("photos-button"))
         requireVisible(PICKED_PHOTO, "a photo in the system's Photo Picker", 20_000).holdWhenStill()
         fact("A press-and-hold on a photo previews it and chooses nothing") {

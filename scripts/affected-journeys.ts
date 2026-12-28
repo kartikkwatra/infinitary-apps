@@ -112,6 +112,60 @@ export type Reasons = Map<string, string[]>;
 // ending in `/` names a folder and one ending in `*` a name prefix, so a file
 // added later matches too.
 const REQUESTED_FALLBACK = "targeted fallback a request runs";
+// What the computer in `signInComputer.ts` runs on: the modules its journeys reached
+// through their own imports of the helper's owners before that fixture held them.
+const SIGN_IN_COMPUTER_PATHS = [
+  "src/core/accounts/clientSetup.ts",
+  "src/core/accounts/ownAccounts.ts",
+  "src/core/accounts/providerViews.ts",
+  "src/core/antigravity/antigravityHome.ts",
+  "src/core/antigravity/placedContract.ts",
+  "src/core/claude/claudeEvents.ts",
+  "src/core/codex/savedReset.ts",
+  "src/core/codex/savedResets.ts",
+  "src/core/computers/signInsReport.ts",
+  "src/core/forge/signInValues.ts",
+  "src/core/helper/cleanUp.ts",
+  "src/core/helper/forges.ts",
+  "src/core/helper/fromWindow.ts",
+  "src/core/helper/homePlace.ts",
+  "src/core/helper/lock.ts",
+  "src/core/helper/route.ts",
+  "src/core/helper/serviceLifecycle.ts",
+  "src/core/helper/words.ts",
+  "src/core/hostEnv.ts",
+  "src/core/models/accountStore.ts",
+  "src/core/models/servedStarters.ts",
+  "src/core/pi/accountVault.ts",
+  "src/core/pi/bedrock.ts",
+  "src/core/pi/bedrockConnection.ts",
+  "src/core/pi/googleAiPlanGuard.ts",
+  "src/core/pi/piAccountBackend.ts",
+  "src/core/pi/piAuth.ts",
+  "src/core/pi/storedKeyOnly.ts",
+  "src/core/quota/auth.ts",
+  "src/core/quota/creditsSwitch.ts",
+  "src/core/quota/json.ts",
+  "src/core/quota/outcome.ts",
+  "src/core/quota/pace.ts",
+  "src/core/quota/pushedQuota.ts",
+  "src/core/quota/quotaService.ts",
+  "src/core/secrets/custody.ts",
+  "src/core/standIns.ts",
+  "src/core/update/devStarter.ts",
+  "src/core/windowsGit.ts",
+  "src/core/windowsSavedPath.ts",
+  "src/shared/allowanceReader.ts",
+  "src/shared/antigravity.ts",
+  "src/shared/authFailure.ts",
+  "src/shared/clientSetup.ts",
+  "src/shared/customApiFile.ts",
+  "src/shared/modelCheck.ts",
+  "src/shared/remoteAccessWords.ts",
+  "src/shared/savedResets.ts",
+  "src/shared/signIns.ts",
+  "src/shared/workSetup.ts",
+];
 // The host's own cards: what it raises, threads and releases, whatever task wrote them.
 const HOST_CARD_PATHS = [
   "src/shared/cardAnswers.ts",
@@ -139,6 +193,7 @@ const HOST_CARD_PATHS = [
   "src/core/orchestrator/cardWriteAsks.ts",
   "src/core/orchestrator/crewmateCards.ts",
   "src/core/orchestrator/crewmateCardChecks.ts",
+  "src/core/orchestrator/crewmateCardMerges.ts",
   "src/renderer/src/design/cards/",
 ];
 export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly string[]; request?: true }[] = [
@@ -187,14 +242,16 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     request: true,
   },
   {
-    // The continued merge republishes a change's story at its repaired
-    // version through these modules, which the journey reaches only through
-    // the running app (INF-7820's weekly audit).
+    // The continued merge shows a change's story on its merge card and
+    // republishes it at its repaired version through these modules, which the
+    // journey reaches only through the running app (INF-7820's weekly audit).
     paths: [
       "src/core/orchestrator/changePresentations.ts",
       "src/core/orchestrator/changePublication.ts",
       "src/core/orchestrator/storyAttachments.ts",
+      "src/core/orchestrator/storyCard.ts",
       "src/core/orchestrator/storyHostWords.ts",
+      "src/core/orchestrator/storyReconcile.ts",
       "src/core/orchestrator/storyRetainedMedia.ts",
     ],
     specs: ["continued-merge.spec.ts"],
@@ -213,6 +270,14 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
   {
     paths: ["src/renderer/src/app/focusRecovery.ts", "src/renderer/src/plugins/frames/frameFocus.ts"],
     specs: ["frame-focus.spec.ts", "focus-recovery.spec.ts", "card-task-keys.spec.ts"],
+  },
+  {
+    paths: [
+      "src/renderer/src/plugins/frames/frameEntry.ts",
+      "src/renderer/src/plugins/frames/framePress.ts",
+    ],
+    specs: ["browser-door-focus.spec.ts"],
+    request: true,
   },
   {
     paths: ["src/core/devices/"],
@@ -291,16 +356,17 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     specs: ["automatic-placement.spec.ts"],
   },
   {
-    // Both journeys meet the first-run screen or its join step on their way
-    // in, and a new step there stopped both on a task branch whose request
-    // ran neither (INF-6224).
+    // These journeys meet the first-run screen or its join step on their way
+    // in, and a new step there stopped the first two on a task branch whose
+    // request ran neither (INF-6224). The source start journey reads that
+    // screen as its first one (INF-17767, batch #2915).
     paths: [
       "src/renderer/src/app/FirstRunGate.tsx",
       "src/renderer/src/app/firstRunGateWords.ts",
       "src/renderer/src/devices/JoinAnotherMac.tsx",
       "src/renderer/src/devices/useFollowAdded.ts",
     ],
-    specs: ["bedrock-provider.spec.ts", "follow-along-owner.spec.ts"],
+    specs: ["bedrock-provider.spec.ts", "follow-along-owner.spec.ts", "source-start.spec.ts"],
     request: true,
   },
   // The rows below answer the weekly audit of Nov 30 to Dec 7 (INF-10224):
@@ -322,7 +388,7 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
   {
     // These journeys' scenarios read the task rows the model's task tools
     // write and look up, through lookUpTask in tests/e2e/providerRequest.ts (INF-9174).
-    paths: ["src/core/pi/taskTools.ts", "src/core/tasks/taskQuery.ts"],
+    paths: ["src/core/pi/taskTools.ts", "src/core/pi/listPages.ts", "src/core/tasks/taskQuery.ts"],
     specs: ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
     request: true,
   },
@@ -350,8 +416,18 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
   },
   {
     // The unsafe reader calls integrations through the running app (INF-10422).
-    paths: ["src/core/integrations/service.ts"],
+    paths: [
+      "src/core/integrations/service.ts",
+      "src/core/integrations/readerIntegrations.ts",
+    ],
     specs: ["reader-integrations.spec.ts"],
+    request: true,
+  },
+  {
+    // The Google journey waits on and cancels a sign-in through the running app;
+    // an edit to the service requests it by import, one step short of this file (INF-18626).
+    paths: ["src/core/integrations/browserSignInWait.ts"],
+    specs: ["integrations-google.spec.ts"],
     request: true,
   },
   {
@@ -359,6 +435,29 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     // compaction journey does not call those tools (INF-10419).
     paths: ["src/core/orchestrator/firstmateTools.ts", "src/core/orchestrator/firstmateTaskTools.ts"],
     specs: ["custom-context-compaction.spec.ts"],
+    request: true,
+  },
+  {
+    // The crash journey fills the heap inside this file's own write of an answer
+    // to a paired window, so a change to how it writes moves that point
+    // (INF-17245, batch #2929).
+    paths: ["src/core/connection/heldAnswers.ts"],
+    specs: ["crash-file.spec.ts"],
+    request: true,
+  },
+  {
+    // These journeys start the home's connection through tests/e2e/runWork.ts,
+    // whose import reaches connection.ts but not the owners only it imports.
+    paths: ["src/core/connection/connectionContacts.ts", "src/core/connection/connectionCuts.ts"],
+    specs: [
+      "antigravity-on-computers.spec.ts",
+      "run-work-command.spec.ts",
+      "run-work-folder.spec.ts",
+      "run-work-tasks.spec.ts",
+      "run-work-update.spec.ts",
+      "run-work.spec.ts",
+      "silence-guard.spec.ts",
+    ],
     request: true,
   },
   {
@@ -384,6 +483,12 @@ export const FALLBACKS: readonly { paths: readonly string[]; specs: readonly str
     // record's type, so no import reaches it from the file that owns the shape.
     paths: ["src/shared/batches.ts"],
     specs: ["batch-panel-controls.spec.ts"],
+    request: true,
+  },
+  {
+    // Both sign that computer in through a shared fixture, one import further than rule 14 reads.
+    paths: SIGN_IN_COMPUTER_PATHS,
+    specs: ["device-sign-ins.spec.ts", "device-custom-api.spec.ts"],
     request: true,
   },
 ];

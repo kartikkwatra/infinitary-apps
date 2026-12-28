@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { coverCapture } from "../../capture/windowCapture";
 import type { PictureMark } from "../../cards/annotationBridge";
 import { CardFindField } from "../../cards/CardFindField";
 import { CardPictureViewer } from "../../cards/CardPictureViewer";
@@ -72,6 +73,8 @@ import type { ViewerDemo } from "../../design/cards/PictureViewer";
 import { CARD_MAX_HEIGHT } from "../../design/cards/ResponseCard";
 import { focusWithRing } from "../../design/focus";
 import { isCardOverlayPage } from "../../overlay/overlayPage";
+import { usePhoneLayout } from "../../phone/phoneLayout";
+import { useStageCovered } from "../../phone/phoneStore";
 import {
   FRAME_WATCHDOG_INTERVAL_MS,
   FRAME_WATCHDOG_MISSES,
@@ -97,6 +100,7 @@ import {
   listLines,
   listRests,
   newCardIndex,
+  newCardOrigin,
   offeredViews,
   pagedIndex,
   type StackEntry,
@@ -265,7 +269,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const setCardsMaximized = useShellStore((s) => s.setCardsMaximized);
   // Maximized as the default, or the last size change maximized a card
   // while Keep cards maximized is on: every entry comes forward maximized.
-  const opensMaximized = defaultCardSize === "maximized" || (keepCardsMaximized && cardsMaximized);
+  // The phone layout has one size, and nothing to maximize into.
+  const phone = usePhoneLayout();
+  const covered = useStageCovered();
+  const opensMaximized =
+    !phone && (defaultCardSize === "maximized" || (keepCardsMaximized && cardsMaximized));
   const dragCard = useShellStore((s) => s.dragCard);
   // The picture viewer (card pictures, phase 3) belongs to the card that
   // opened it: renderer-only, and gone with that card from the stage.
@@ -290,7 +298,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const sideBySideViews = useShellStore((s) => s.sideBySideViews);
   const [leftPanels, rightPanels] = sidePanels(layout);
   const band: ColumnBand =
-    sideBySideViews && shown.length > 0
+    sideBySideViews && !phone && shown.length > 0
       ? columnBand(layout.windowWidth - leftPanels - rightPanels)
       : 1;
   const columnsShift = (leftPanels - rightPanels) / 2;
@@ -393,7 +401,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     if (sizeChoice.cardId !== cardId) setPicked(null);
   }
   // The resting list is never maximized; the card keeps its size for when it opens.
-  const maximized = !listing && isMaximized(sizeChoice.at, cardId, focusRequest);
+  const maximized = !listing && !phone && isMaximized(sizeChoice.at, cardId, focusRequest);
   // The views on screen side by side; a maximized card still covers them,
   // and Esc that restores it brings the columns back.
   const columnViews = columnsOnScreen({
@@ -436,6 +444,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             windowWidth: beside.card + THREAD_STAGE_MARGIN,
           }
         : layout,
+    phone,
     threads,
     replyNotes,
     closedThreadIds,
@@ -745,10 +754,10 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // Under the resting list the lit row's card is drawn but unseen: it stays new.
   const seeShown = useSeenReport(
     isHeldEntry(card) ? undefined : card,
-    shownReady && stage.revealed && !listing,
+    shownReady && stage.revealed && !listing && !covered,
   );
   // The same drawn reading tells "N new" this card was read (`newCardIndex`).
-  const drawnAtRest = shownReady && stage.revealed && !listing ? card : undefined;
+  const drawnAtRest = shownReady && stage.revealed && !listing && !covered ? card : undefined;
   useEffect(() => {
     if (drawnAtRest) noteNewDrawn(drawnAtRest);
   }, [drawnAtRest, noteNewDrawn]);
@@ -862,7 +871,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // drawing a person can still read until the stage starts its reveal.
   const heldIndex = heldPagerIndex(stage.revealed, outgoingIndex);
   const pendingPage = heldIndex !== null;
-  const unreadIndex = heldIndex ?? index;
+  const unreadIndex = newCardOrigin(conversationOn, heldIndex ?? index);
   const unread = unreadAround(shown, unreadIndex, unreadCardIds);
   const unreadEntry = shown[unreadIndex];
   const newLeft = newCardIndex(shown, unreadIndex, unreadCardIds, newPass) >= 0;
@@ -1064,6 +1073,12 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   useEffect(() => {
     if (expanded && expanded.cardId !== cardId) setExpanded(null);
   }, [expanded, cardId]);
+  const overCard = viewing !== null || expanding !== null;
+  useEffect(() => {
+    if (!overCard) return;
+    coverCapture(true);
+    return () => coverCapture(false);
+  }, [overCard]);
 
   // The arrows and the close, lent to the window's card commands (../cardStage).
   const lentStage = useRef<CardStage | null>(null);
@@ -1186,8 +1201,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         corner: isHeldEntry(card)
           ? cardCornerOf(card.recordTaskId ? "record" : "window-panel")
           : (card.corner ?? cardCornerOf("note")),
-        toggle: toggleSize,
-        ...maximizeKeys,
+        ...(phone ? {} : { toggle: toggleSize, ...maximizeKeys }),
         minimize: { run: putAside, ...minimizeKeys },
         minimizeAll: {
           // A click with right ⌥ held is not dictation (INF-4002).
@@ -1326,6 +1340,15 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     // page"). Its field folds away with the column, so focus goes to what
     // undoes the move, unless the page holds the keyboard, which it keeps.
     const request = view?.request;
+    // The phone layout has no column beside the page: the request comes forward itself.
+    if (phone && request) {
+      focusCard(request.cardId);
+      return;
+    }
+    if (phone && view?.crewColumn && card?.browserTaskId) {
+      useShellStore.getState().openCrewmateView(card.browserTaskId);
+      return;
+    }
     const focused = document.activeElement;
     const browserColumn = request || view?.crewColumn;
     const typing = browserColumn
@@ -1370,10 +1393,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           close: putAside,
           maximized,
           toggleSize: () => {
-            if (!listing) toggleSize(true);
+            if (!listing && !phone) toggleSize(true);
           },
           minimize: putAside,
-          ...(foldsThread && !listing
+          // On a phone only a thread a masked card still holds shut opens.
+          ...(foldsThread && !listing && (!phone || view.chatFirst)
             ? {
                 thread: () =>
                   showThread(view.collapsed || (view.chatFirst === true && !view.threadOpen), true),
@@ -1556,28 +1580,38 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         data-card-maximized={maximized ? "" : undefined}
         {...(cardPlace || beside ? { [COLUMN_ATTRIBUTE]: "stack" } : {})}
         style={
-          {
-            position: "fixed",
-            left: beside
-              ? beside.left + LIST_COLUMN + COLUMN_GAP + beside.card / 2
-              : cardPlace
-                ? `calc(50% + ${cardPlace.left + cardPlace.width / 2}px)`
-                : "50%",
-            // Lifted by half the composer's growth (docs/composer.md); a
-            // maximized card hangs under the top bar instead.
-            top: maximized ? MAXIMIZED_TOP : STAGE_TOP,
-            transform: maximized ? "translateX(-50%)" : "translate(-50%,-50%)",
-            width: listing ? listWidth : layerView.width,
-            // The pair fits by construction; a lone card also gets the
-            // synchronous symmetric ceiling while script catches up.
-            ...((paired && !listing) || beside ? {} : { maxWidth: STAGE_CEILING }),
-            // Replacement bodies mount at their destination width; geometry
-            // belongs only to the measured shell's height.
-            transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
-            ...(maximized
-              ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
-              : {}),
-          } as CSSProperties
+          phone
+            ? ({
+                position: "absolute",
+                top: "calc(var(--phone-top, 0px) + var(--space-2))",
+                insetInline: 0,
+                marginInline: "auto",
+                width: layerView.width,
+                "--card-max-height":
+                  "calc(var(--phone-height, 100dvh) - var(--phone-top, 0px) - var(--phone-foot, 0px) - var(--space-4))",
+              } as CSSProperties)
+            : ({
+                position: "fixed",
+                left: beside
+                  ? beside.left + LIST_COLUMN + COLUMN_GAP + beside.card / 2
+                  : cardPlace
+                    ? `calc(50% + ${cardPlace.left + cardPlace.width / 2}px)`
+                    : "50%",
+                // Lifted by half the composer's growth (docs/composer.md); a
+                // maximized card hangs under the top bar instead.
+                top: maximized ? MAXIMIZED_TOP : STAGE_TOP,
+                transform: maximized ? "translateX(-50%)" : "translate(-50%,-50%)",
+                width: listing ? listWidth : layerView.width,
+                // The pair fits by construction; a lone card also gets the
+                // synchronous symmetric ceiling while script catches up.
+                ...((paired && !listing) || beside ? {} : { maxWidth: STAGE_CEILING }),
+                // Replacement bodies mount at their destination width; geometry
+                // belongs only to the measured shell's height.
+                transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
+                ...(maximized
+                  ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
+                  : {}),
+              } as CSSProperties)
         }
       >
         {maximized && <FocusEdge onFocus={() => focusRound("head")} />}
@@ -1596,7 +1630,8 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             calm && shown.every((entry, at) => at === index || focusAsked.includes(entry.id))
           }
           width="100%"
-          envelopeHeight={CARD_MAX_HEIGHT}
+          envelopeHeight={phone ? undefined : CARD_MAX_HEIGHT}
+          lane={!phone}
           onPrev={() => page(-1)}
           onNext={() => page(1)}
           onNew={showNew}
@@ -1607,7 +1642,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           nextKeys={nextKeys}
           newKeys={newKeys}
           viewSwitch={viewSwitch}
-          listing={listing || conversationOn}
+          pagerView={conversationOn ? "conversation" : listing ? "list" : "stack"}
         >
           {lines && card && !sideColumns && !beside && (
             <div ref={listRef} data-card-list-stage="" style={depth(!listing, listWidth, sliding)}>
@@ -1662,6 +1697,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
               bootCardId,
               count: shown.length,
               listView,
+              phone,
               cardSize,
               cardFind,
               openPart,
@@ -1683,11 +1719,17 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
               <div
                 data-stage-shield=""
                 aria-hidden="true"
-                style={{ ...leavingBox(stage.outgoing.view), zIndex: 1 }}
+                style={{ ...leavingBox(stage.outgoing.view, phone), zIndex: 1 }}
               />
             )}
           </div>
-          {lone && cardId && !maximized && !listing && (
+          {phone && card && !conversationOn && shown.length > 1 && (
+            <>
+              <div className="phone-card-edge" data-side="before" aria-hidden="true" />
+              <div className="phone-card-edge" data-side="after" aria-hidden="true" />
+            </>
+          )}
+          {lone && cardId && !maximized && !listing && !phone && (
             <CardEdges
               width={layerView.card}
               max={dragMax}
@@ -1748,6 +1790,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       {expanding && (
         <ExpandedPart
           title={expanding.title}
+          cardId={expanding.cardId}
           body={expanding.body}
           index={expanding.index}
           state={expanding.state}

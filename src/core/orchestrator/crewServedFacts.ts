@@ -13,12 +13,15 @@ import type { ReviewRead } from "./reviewHandoff";
  * session's events mark read and a reopened conversation forgets. A new changing fact is a row
  * here, a block the turn composes in `composePrompt` and `candidateFrameBytes`, and an entry in
  * `crewPromptStability.test.ts`, which composes the stamp with the facts its composer takes
- * (the computer list and the zone's offset) moved and requires the same hashes.
+ * (the computer list, the zone's offset and the task's folders) moved and requires the same
+ * hashes. The task's folders seldom change, yet ride a turn too: they differ between tasks, and a
+ * prompt naming them would be new bytes for each one's provider cache.
  */
 export const SERVED_FACTS = {
   directions: { held: "directions" },
   computers: { held: "heldComputers" },
   timeZone: { held: "heldTimeZone" },
+  folders: { held: "heldFolders" },
   assignment: { held: "heldAssignment" },
   pending: { held: "heldPending" },
 } as const satisfies Record<string, { held: keyof TaskRuntime }>;

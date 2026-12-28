@@ -54,6 +54,7 @@ function attach(tasks: TaskService, inbox: InboxStore) {
       work: { ask: async () => undefined, inReach: () => false, takesCurrentWork: () => false },
       notify: () => null,
       steer: () => undefined,
+      steerOverAsk: () => undefined,
       steerProgram: (taskId, wake) => steered.push({ taskId, wake }),
       broadcast: (event) => {
         if (event.type === "firstmate_note") general.push(event.text);

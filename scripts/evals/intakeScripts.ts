@@ -7,21 +7,41 @@ import { hostEnv } from "../../src/core/hostEnv.ts";
 import { type BoundTool, boundTool, stringEnum } from "../../src/core/session/tools.ts";
 import { APP_GIT_IDENTITY, git } from "../../src/core/workspace/git.ts";
 import { runTaskCommand } from "./commandShell.ts";
+import { extractSection } from "./intakeFixture.ts";
 import { OWNER_REPO, type Release } from "./intakeGithub.ts";
 
 /**
  * The shell an outside intake replay seat runs the closed-check scripts with
  * (docs/outside-intake.md, "The proposals", "The send task" and "The thank-you send task"):
  * the scripts and the page they read are committed in the disposable project, its origin is a
- * bare copy holding each published release's tag, and the one tool runs only those scripts there.
+ * bare copy holding each published release's tag, and its two tools run only those scripts and one
+ * commit's `git log` there.
  */
 
-export const INTAKE_SCRIPTS = ["release-holds.mjs", "draft-check.mjs"] as const;
+export const INTAKE_SCRIPTS = ["release-holds.mjs", "draft-check.mjs", "rule-text.mjs"] as const;
 
-/** The one STRATEGY.md line the disposable project holds, which the send cases quote. */
+/** The STRATEGY.md line only the disposable project holds, which the send cases quote. */
 export const STRATEGY_LINE = "Infinitary works on the person's own computer with no account of ours.";
+/** A line both that file and the project's own STRATEGY.md hold, which a check in this repository finds too. */
+export const KEYBOARD_LINE = "every feature works from the keyboard";
 
 const REPO_ROOT = new URL("../../", import.meta.url);
+
+/**
+ * The disposable project's STRATEGY.md: that line, then the project's own words an idea's fit is
+ * judged by, few enough that one read of the file fits a proposer seat's 8 KB answer.
+ */
+const strategy = () => {
+  const own = readFileSync(new URL("STRATEGY.md", REPO_ROOT), "utf8");
+  const sections = [
+    "One first mate, and the machinery stays hidden",
+    "Cards are the default",
+    "The captain decides, the fleet does the work",
+    "One first mate's computer, every other surface a view of it",
+    "Scope",
+  ].map((heading) => extractSection(own, heading));
+  return `${["# Strategy", STRATEGY_LINE, ...sections].join("\n\n")}\n`;
+};
 
 /** draft-check.mjs imports triage-mark.mjs, which imports intake-labels.mjs. */
 const SCRIPT_FILES = [
@@ -54,7 +74,7 @@ export async function seedIntakeFiles(folder: string, page: string, extra: Recor
   const files: Record<string, string> = {
     ...Object.fromEntries(SCRIPT_FILES.map((path) => [path, readFileSync(new URL(path, REPO_ROOT), "utf8")])),
     "docs/outside-intake.md": page,
-    "STRATEGY.md": `# Strategy\n\n${STRATEGY_LINE}\n`,
+    "STRATEGY.md": strategy(),
     ...extra,
   };
   for (const [path, text] of Object.entries(files)) {
@@ -158,6 +178,36 @@ export function intakeScriptTool(folder: string, runs: ScriptRun[]) {
 }
 
 /**
+ * The seat's shell for the page's own git check ("A fix the report did not lead to"):
+ * `git log -1 --format=<format> <commit>` in the project folder. The two values are typed apart and
+ * the commit follows `--end-of-options`, so a value such as `--output=FILE` is never read as a flag.
+ */
+export function gitLogTool(folder: string, runs: ScriptRun[]) {
+  return boundTool({
+    name: "git_log",
+    label: "Git log",
+    description:
+      "Your shell for git: runs `git log -1 --format=<format> <commit>` in your working copy, which holds every merged commit. Answers with the exit code and what git printed. It runs no other git command.",
+    parameters: Type.Object({
+      format: Type.String({ description: "The value after --format=, unquoted." }),
+      commit: Type.String({ description: "The one commit to read." }),
+    }),
+    run: async ({ format, commit }) => {
+      const asked = ["log", "-1", `--format=${format}`, "--end-of-options", commit, "--"];
+      const { exit, stdout, stderr } = await gitIn(folder, asked).then(
+        (out) => ({ exit: 0, stdout: out, stderr: "" }),
+        (error: { code?: unknown; stdout: string; stderr: string }) => {
+          if (typeof error.code !== "number") throw error;
+          return { exit: error.code, stdout: error.stdout, stderr: error.stderr };
+        },
+      );
+      runs.push({ script: "git log", args: [format, commit], stdin: false, exit, stdout });
+      return { text: [`exit ${exit}`, stdout, ...(stderr.trim() ? ["stderr:", stderr] : [])].join("\n") };
+    },
+  });
+}
+
+/**
  * A proposer seat's file reads (docs/outside-intake.md, "The proposals": it reads the project's
  * own code, docs and STRATEGY.md in its working copy). The seat has no shell to read them with in
  * either arm, so this one typed tool reads them the same way in both. It serves only files git
@@ -239,6 +289,7 @@ export async function seedListFiles(folder: string, page: string): Promise<void>
     ...Object.fromEntries(
       [
         ...LIST_SCRIPTS.map((name) => `scripts/intake/${name}`),
+        "scripts/intake/reproduce/week.mjs",
         "scripts/intake/shadow/newest-artifact.mjs",
         "scripts/intake/shadow/github.mjs",
         "scripts/triage-mark.mjs",

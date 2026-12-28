@@ -11,8 +11,13 @@ import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
 import { keptJobOrders } from "./keptJobs";
 import { leftBehindOrders } from "./leftoverPrograms";
-import { computerLoadReadingSchema, loadOrders } from "./load";
-import type { PanelComputerResourceReading, PanelComputerResources } from "./personal/contracts";
+import { computerLoadReadingSchema, loadOrders, stopWaitingOrders } from "./load";
+import type {
+  PanelComputerResourceReading,
+  PanelComputerResources,
+} from "./personal/computerContracts";
+import { containerAppOrders } from "./runsIn";
+import { setAsideOrders } from "./setAside";
 
 /** Resource facts are observations, never a promise or an enforced process limit. */
 export const RESOURCE_SAMPLE_MS = 250;
@@ -108,11 +113,26 @@ export const FSEVENTSD_AUTO_OFF_ORDER = "inf:computer:fseventsd-auto-off";
 export const fseventsdAutoOffResultSchema = z.enum(["off", "cancelled", "failed"]);
 export type FseventsdAutoOffResult = z.infer<typeof fseventsdAutoOffResultSchema>;
 
+/**
+ * What the programs hold by the kernel's own count, graphics and compressed
+ * memory included, which every reader takes over `residentBytes`
+ * (`memoryHeld`). Only a Mac reads it; absent elsewhere and from an older
+ * computer (`held-memory.md`).
+ */
+const heldBytesSchema = bytes.optional();
+const shareSchema = z.number().min(0).max(1);
 const processShareSchema = z.object({
   processCount: z.number().int().nonnegative(),
   residentBytes: bytes,
+  heldBytes: heldBytesSchema,
   /** Processor equivalents from cumulative process-time deltas; omitted for new/unreadable processes. */
   cpuCores: z.number().nonnegative().optional(),
+  /**
+   * The share of the graphics chip its programs used. Only a Mac with an Apple
+   * chip reads it: absent elsewhere, for new or unreadable processes, and from
+   * an older computer (`graphics-use.md`).
+   */
+  graphicsFraction: shareSchema.optional(),
 });
 /**
  * A machine open tasks tie (docs/helper.md, "A task's machines"), such as a
@@ -128,6 +148,7 @@ const machineShareSchema = z.object({
   taskIds: z.array(z.string().min(1)).min(1).max(64),
   processCount: z.number().int().nonnegative(),
   residentBytes: bytes,
+  heldBytes: heldBytesSchema,
 });
 export type MachineShare = z.infer<typeof machineShareSchema>;
 export const processResourcesSchema = z.discriminatedUnion("status", [
@@ -158,6 +179,12 @@ const sampledResourceObservationSchema = z.object({
     idleFraction: z.number().min(0).max(1),
   }),
   memory: resourceMemorySchema,
+  /**
+   * The share of the graphics chip in use, by its driver. Only a Mac with an
+   * Apple chip reads it: absent elsewhere, when the chip does not answer, and
+   * from an older computer, never 0 (`graphics-use.md`).
+   */
+  graphics: z.object({ busyFraction: shareSchema }).optional(),
   /** Absent on older computers. Task process identifiers do not cross the connection. */
   processes: processResourcesSchema.optional(),
   disk: diskResourcesSchema.optional(),
@@ -250,9 +277,12 @@ export const RESOURCE_TASK_USE_DEMAND = "task-use";
 export const resourceOrders = {
   ...loadOrders,
   ...leftBehindOrders,
+  ...stopWaitingOrders,
   ...keptJobOrders,
   ...keptFilesOrders,
+  ...setAsideOrders,
   ...awakeOrders,
+  ...containerAppOrders,
   [DISK_ORDER]: {
     effect: "read",
     request: z.union([z.tuple([]), z.tuple([diskReceiptSchema])]),
@@ -326,7 +356,7 @@ export function validMemoryUsedBytes(
 
 /**
  * What a panel is given for `computers.resources`: installed memory, the one
- * figure, Mac pressure and known disks. The raw counts stay on the published reading and
+ * figure, Mac pressure, known disks and graphics use. The raw counts stay on the published reading and
  * never reach a panel, so a panel cannot compute its own RAM used.
  */
 export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {
@@ -341,7 +371,8 @@ export function panelComputerResources(view: ComputerResourcesView): PanelComput
 
 function panelReading(reading: ComputerResourceReading): PanelComputerResourceReading {
   if (reading.status !== "fresh") return reading;
-  const { memoryPressure } = reading.observation.memory;
+  const { graphics, memory } = reading.observation;
+  const { memoryPressure } = memory;
   return {
     status: "fresh",
     ageMs: reading.ageMs,
@@ -365,28 +396,52 @@ function panelReading(reading: ComputerResourceReading): PanelComputerResourceRe
         idleFraction: reading.observation.cpu.idleFraction,
       },
       memory: {
-        totalBytes: reading.observation.memory.totalBytes,
+        totalBytes: memory.totalBytes,
         ...(memoryPressure === undefined ? {} : { memoryPressure }),
       },
+      ...(graphics ? { graphics: { busyFraction: graphics.busyFraction } } : {}),
     },
   };
+}
+
+/** The memory a share's programs hold: the kernel's count where the computer read one, else resident. */
+export function memoryHeld(share: { residentBytes: number; heldBytes?: number }): number {
+  return share.heldBytes ?? share.residentBytes;
 }
 
 /** A task's share on one computer, each figure worded in the language spoken. */
 export function taskResourceWords(share: {
   cpuCores?: number;
   residentBytes: number;
+  heldBytes?: number;
+  graphicsFraction?: number;
   processCount: number;
 }): string {
   return [
     share.cpuCores === undefined
       ? m.uiTaskResourceUseProcessorsUnavailable()
       : processorsWords(share.cpuCores),
-    share.residentBytes >= 1024 ** 3
-      ? m.uiTaskResourceUseGigabytes({ memory: fixed(share.residentBytes / 1024 ** 3, 2) })
-      : m.uiTaskResourceUseMegabytes({ memory: fixed(share.residentBytes / 1024 ** 2, 1) }),
+    memoryWords(share),
+    ...(share.graphicsFraction === undefined
+      ? []
+      : [m.uiTaskResourceGraphics({ percent: fixed(share.graphicsFraction * 100, 0) })]),
     m.uiTaskResourceUseProcesses({ processes: share.processCount }),
   ].join(" · ");
+}
+
+function memoryWords(share: { residentBytes: number; heldBytes?: number }): string {
+  const held = memoryHeld(share);
+  const counted = share.heldBytes !== undefined;
+  if (held >= 1024 ** 3) {
+    const size = fixed(held / 1024 ** 3, 2);
+    return counted
+      ? m.uiTaskResourceMemoryGb({ size })
+      : m.uiTaskResourceUseGigabytes({ memory: size });
+  }
+  const size = fixed(held / 1024 ** 2, 1);
+  return counted
+    ? m.uiTaskResourceMemoryMb({ size })
+    : m.uiTaskResourceUseMegabytes({ memory: size });
 }
 
 function processorsWords(cores: number): string {

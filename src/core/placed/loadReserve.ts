@@ -1,4 +1,5 @@
 import type { LoadDemand } from "@shared/load";
+import type { MemorySize } from "./heldMemory";
 import type { Held } from "./loadRunCalls";
 
 /**
@@ -40,11 +41,11 @@ export function moved(
  */
 export function raisedReserves(
   held: readonly Held[],
-  use: { memory: ReadonlyMap<string, number>; exited: ReadonlyMap<string, number> },
+  use: { memory: ReadonlyMap<string, MemorySize>; exited: ReadonlyMap<string, number> },
 ): Map<string, LoadDemand> {
   const raised = new Map<string, LoadDemand>();
   for (const run of held) {
-    const bytes = use.memory.get(run.id) ?? 0;
+    const bytes = use.memory.get(run.id)?.residentBytes ?? 0;
     const reserve = reserveOf(run);
     if (run.state !== "running" || use.exited.has(run.id) || bytes <= reserve.memoryBytes) continue;
     raised.set(run.id, {

@@ -21,7 +21,7 @@ Nothing leaves your computer until you press **Create link**.
 The panel shows the page people will see, and what you can change before it leaves:
 
 - **Words to hide**: select words in the page and press **Hide selected words**, or type them. They are hidden everywhere they appear.
-- **Private details found**: file paths, your computers' names, email addresses and network addresses are hidden until you show them. Keys and tokens are never shown.
+- **Private details found**: file paths, your computers' names, email addresses and network addresses are hidden until you show them. So is a value after a name such as `API_KEY=`, `token:` or `--password`, listed as **Possible password or key**, since it may be ordinary text. Keys and tokens in a format Infinitary knows are never shown.
 - **Pictures**: text inside a picture is not found, so leave out a picture that shows something private. Pictures lose their hidden metadata, such as where they were taken.
 - **Your name on the page**: optional. Nobody checks it.
 - **Link lasts**: how many days the link stays open.

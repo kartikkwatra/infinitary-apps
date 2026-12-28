@@ -204,7 +204,12 @@ Each check job fetches the artifact through `.github/actions/linux-packages`, wh
 The action fetches an earlier run's artifact instead when a job names that run and a token that reads it, as the WSL computer below does.
 A copy with a missing or differing file is fetched once more, and a second damaged copy fails the job, naming each file and whether the download step stopped before it finished, rather than leaving apt or dnf to fail on a cut-short package.
 A fetch usually takes a minute or two, but one can run far slower than the same job's others, so each job gives the action ten minutes and runs it once more from the start after a try that ran out or failed.
-A release's upload job, and a rehearsal's publication job, fetch both artifacts through the same action, against the lists `linux-packages.yml` hands its caller as its `sums` and `sums_arm64` outputs, before they render or publish anything, so a cut-short download never publishes with a `SHA256SUMS` made from it.
+A release's upload job,
+which fetches both artifacts in one step with its other files and hands the action those first copies,
+and a rehearsal's publication job take both artifacts through the same action,
+against the lists `linux-packages.yml` hands its caller as its `sums` and `sums_arm64` outputs,
+before they render or publish anything,
+so a cut-short download never publishes with a `SHA256SUMS` made from it.
 They take the action and its script from the workflow's own commit, as they take the launch gate (`docs/alpha.md`), since a stable checks out an older alpha's commit.
 `scripts/check-linux-package.sh` then installs each one the way a person would, one job a system:
 

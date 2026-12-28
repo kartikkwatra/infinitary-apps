@@ -1,6 +1,7 @@
 import type { AppFollowReport } from "@shared/appFollow";
 import * as m from "@shared/i18n/messages.generated.ts";
 import { isNewerVersion, isStableVersion } from "@shared/semver";
+import { updateWorded } from "@shared/updateWords";
 import type { UpdateChecker } from "./updateChecker";
 
 /**
@@ -47,6 +48,9 @@ export type AppFollowsHomeOptions = {
   /** Runs `run` once after `ms`; answers its stop. */
   after?: (ms: number, run: () => void) => () => void;
 };
+
+/** A problem as the home hears it: in this app's language, as long as a report takes. */
+const told = (problem: string): string => updateWorded(problem).slice(0, 400);
 
 /** How often a download's progress is told to the home: the cadence a computer's own download is read at. */
 const PROGRESS_EVERY_MS = 1_000;
@@ -287,9 +291,9 @@ export class AppFollowsHome {
                 ready.reason === "home-first" && !this.options.hearsHomeFirst?.()
                   ? "package-manager"
                   : ready.reason,
-              ...(ready.problem ? { problem: ready.problem.slice(0, 400) } : {}),
+              ...(ready.problem ? { problem: told(ready.problem) } : {}),
             }
-          : { version: home, step: "failed", problem: ready.failed.slice(0, 400) },
+          : { version: home, step: "failed", problem: told(ready.failed) },
       );
       return;
     }
@@ -342,7 +346,7 @@ export class AppFollowsHome {
     this.tell({
       version,
       step: "failed",
-      ...(result.problem ? { problem: result.problem.slice(0, 400) } : {}),
+      ...(result.problem ? { problem: told(result.problem) } : {}),
     });
   }
 

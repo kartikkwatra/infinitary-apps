@@ -169,6 +169,15 @@ describe("FIRSTMATE_PROMPT_CORE (contract v1)", () => {
     }
   });
 
+  it("tells every persona once to say they for a person whose pronouns are not stated (INF-18915, outside report #2349)", () => {
+    const approved =
+      "Say they for any person, the captain included, whose pronouns are not stated, in cards, replies, reports and messages to other agents; use the stated ones otherwise, and never guess them from a name.";
+    for (const backend of ["pi", "claude", "antigravity"] as const) {
+      expect(buildFirstmateSystemPrompt(backend).split(approved)).toHaveLength(2);
+      expect(buildCrewmateSystemPrompt(backend).split(approved)).toHaveLength(2);
+    }
+  });
+
   it("tells every persona that an option or step it hands the captain leaves only the captain's part (INF-4186)", () => {
     // INF-4186: a reviewer's way forward and the first mate's option handed
     // the captain a step the crew could do, because the rule read as covering

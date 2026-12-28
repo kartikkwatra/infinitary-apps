@@ -1,5 +1,4 @@
 import { said } from "@shared/i18n/said";
-import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { type KeptWork, keptWorkSaid } from "../workspace/workspaceService";
 import type { CopyRetirement } from "./copies";
@@ -8,14 +7,6 @@ import type { CopyRetirement } from "./copies";
 export type CopyCloseRecord = Pick<TaskService, "get" | "note"> & {
   placement: Pick<TaskService["placement"], "markWorkspaceRemoved" | "releasePlacement">;
 };
-
-/**
- * The record names a working copy of its task's: here by its folder, or on
- * the computer that runs it, where its folder is that computer's own.
- */
-export function recordsCopy(record: Pick<TaskRecord, "worktreeDir" | "deviceId">): boolean {
-  return Boolean(record.worktreeDir || record.deviceId);
-}
 
 export type ClosedCopy =
   | { outcome: "removed" }

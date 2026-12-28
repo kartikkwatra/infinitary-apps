@@ -1,6 +1,6 @@
 /**
- * The project's published releases for the drafter and the checker, read with no model. The notes
- * are the maintainer's own words; a draft release is never listed.
+ * The project's published releases for the drafter, the judge and the checker, read with no model.
+ * The notes are the maintainer's own words; a draft release is never listed.
  */
 
 import { writeFileSync } from "node:fs";

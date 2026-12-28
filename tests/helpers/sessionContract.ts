@@ -1203,7 +1203,9 @@ export function describeSessionContract(harness: SessionContractHarness): void {
           await session.prompt(QUESTION);
           const [request] = world.served();
           expect(request?.system).toContain("Rivets are counted in pairs.");
-          expect(request?.system).toContain(join(world.homeDir, "AGENTS.md"));
+          // Named without its folder, which would keep the next task from sharing the prompt's bytes.
+          expect(request?.system).toContain("AGENTS.md");
+          expect(request?.system).not.toContain(join(world.homeDir, "AGENTS.md"));
           expect(`${request?.system}${request?.said}`).not.toContain("Rivets are counted alone.");
         });
 

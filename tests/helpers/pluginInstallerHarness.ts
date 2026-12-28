@@ -81,6 +81,7 @@ export async function harness(
     () => true,
     options.locks,
     (computer) => records.blocked(computer),
+    { stopped: () => records.stopped(), view: (id) => records.view(id) },
   );
   const tasks = new TaskService({ db, strict: true });
   const events: FmEvent[] = [];

@@ -171,6 +171,37 @@ describe("a memory warning in the feed", () => {
     expect(wakes[0]?.facts).toHaveProperty("tasks.length", shares.length);
   });
 
+  // INF-17878's plan: SCR-3109 held 36 GB on a Mac while its resident memory read 4.6 GB, so
+  // the warning named a smaller task.
+  it("ranks and words a task by the memory it holds where that was read", () => {
+    const wakes: TypedWake[] = [];
+    const activity: string[] = [];
+    const clock = { now: 0 };
+    const pressure = new ResourcePressure({
+      taskKey: (id) => id,
+      now: () => clock.now,
+      notify: (wake) => wakes.push(wake),
+      activity: (fact) => activity.push(fact.text),
+    });
+    const held = [
+      { taskId: "INF-2025", cpuCores: 0.5, residentBytes: 9 * 1024 * MB, processCount: 30 },
+      {
+        taskId: "SCR-3109",
+        cpuCores: 1.5,
+        residentBytes: Math.round(4.6 * 1024 * MB),
+        heldBytes: 36 * 1024 * MB,
+        processCount: 3,
+      },
+    ];
+    hold(pressure, clock, () => view("warning", 1, held, "Kun's Mac mini"));
+    expect(activity).toEqual([
+      "Kun's Mac mini · Memory pressure warning · SCR-3109 uses the most of 2 tasks: 1.50 processors · 36.00 GB memory · 3 processes",
+    ]);
+    expect(wakes[0]?.facts).toMatchObject({
+      tasks: [{ taskId: "INF-2025" }, { taskId: "SCR-3109", heldBytes: 36 * 1024 * MB }],
+    });
+  });
+
   // INF-3060 finding 6: a warning named HEAD-11, holding 268 MB and almost
   // no processor, while the pressure came from outside the crew. The outside
   // share is a reading of the Mac mini's own processes at the time of the fix.

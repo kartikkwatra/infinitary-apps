@@ -85,6 +85,7 @@ Pressing one opens a form on the list with one hidden field for its API key, whi
 Add keeps the key in Secrets as a hidden entry of the `web-search` consumer (`searchKeys`, `src/core/search/searchKeys.ts`), a key the app keeps for its own service (`docs/secrets.md`, "App services"), and saves only that entry's reference with the service in `web-search-services`; the key is never in a settings file and never comes back to the window.
 The service becomes a row after the others it was added after, before Exa Free, with its own switch, starting on.
 Adding the same service again replaces its key and forgets the old one.
+A secret already kept there can be the key instead, given with one Allow after one search with it (`docs/secrets.md`, "The other places a key goes").
 A home that keeps no Secrets offers no service to add.
 
 Each row has a Remove button, which asks on its row; Remove service drops the row and its switch and forgets the key in Secrets, and Keep service leaves it.

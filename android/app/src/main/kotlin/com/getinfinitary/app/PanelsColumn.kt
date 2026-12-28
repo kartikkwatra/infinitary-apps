@@ -48,19 +48,16 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.getinfinitary.kit.PhoneCardFileOpening
 import com.getinfinitary.kit.PhoneFileSize
 import com.getinfinitary.kit.PhoneMessages
@@ -69,19 +66,36 @@ import com.getinfinitary.kit.PhonePanelStatus
 import com.getinfinitary.kit.PhonePanelWords
 import java.time.Instant
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.launch
 
-/** The Panels tab: every panel under its title, its status mark and an added one's owner word, one under another. */
+/**
+ * The Panels tab: every panel under its title, its status mark and an added one's owner word, one under another.
+ * [readingRoom] is the room the top bar has left the column while it is read.
+ */
 @Composable
-fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
+fun PanelsColumn(model: PanelsModel, modifier: Modifier, readingRoom: Dp = 0.dp) {
     val scroll = rememberScrollState()
     PhoneMotion.Scroll(scroll)
+    // The captain's full-screen reading: the column's scroll steps the top bar aside (`HomeChrome.panelsScrolled`),
+    // and the column scrolls by the bar's move, so what is read keeps its place.
+    val chrome = LocalHomeChrome.current
+    val density = LocalDensity.current.density
+    LaunchedEffect(scroll, chrome) {
+        if (chrome == null) return@LaunchedEffect
+        launch {
+            snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
+                chrome.panelsScrolled(value / density.toDouble(), max / density.toDouble())
+            }
+        }
+        chrome.holdWords(scroll, density)
+    }
     // The column's scroller moves a panel's whole view with the finger, which its page cannot tell: a press it holds
     // does nothing once the column moves.
     LaunchedEffect(scroll) {
         snapshotFlow { scroll.isScrollInProgress }.collect { moving -> if (moving) for (page in model.pages.values) page.pressMoved() }
     }
     BoxWithConstraints(modifier.fillMaxWidth().testTag("panels-list"), contentAlignment = Alignment.TopCenter) {
-        val fillHeight = maxOf(240, (maxHeight.value * 0.7f).toInt())
+        val fillHeight = panelFillHeight(maxHeight, readingRoom)
         Column(
             Modifier.widthIn(max = 576.dp).fillMaxWidth().verticalScroll(scroll)
                 .padding(start = PhoneTheme.space4, end = PhoneTheme.space4, top = PhoneTheme.space2, bottom = PhoneTheme.space5),
@@ -93,6 +107,12 @@ fun PanelsColumn(model: PanelsModel, modifier: Modifier) {
         }
     }
 }
+
+/**
+ * The height in dp of a panel that fills its rail, in a column [room] tall. It takes none of the [readingRoom] the top bar
+ * left while the column is read: growing by it would move every panel below.
+ */
+internal fun panelFillHeight(room: Dp, readingRoom: Dp): Int = maxOf(240, ((room - readingRoom).value * 0.7f).toInt())
 
 /** One panel, as a rail draws it on the computer: its title, its status mark, an added one's maker and a fold, then its body. */
 @Composable
@@ -189,12 +209,11 @@ internal fun PanelView(page: PanelPage, tag: String, modifier: Modifier, measure
  */
 @Composable
 internal fun PanelPageView(page: Any, generation: Int, modifier: Modifier, measuresAgain: MeasuresAgain?, make: (Context) -> View, update: () -> Unit) {
-    val inputMode = LocalInputModeManager.current
     // A card's page released while its card stayed in the row (another card showed for a moment) comes back as a new page
     // at generation 0: keyed on the generation alone, the old holder would keep the destroyed view and never load the new.
     key(page, generation) {
-        AndroidView(
-            modifier = modifier.focusLeavesPageOnPress(inputMode),
+        PressPage(
+            modifier = modifier,
             factory = make,
             update = { update() },
             // The page outlives its view: the model closes it when its panel or card goes.
@@ -365,14 +384,7 @@ fun PanelFileStrip(opening: PhoneCardFileOpening, computer: String) {
             if (file != null) {
                 val size = received?.let { PhoneMessages.`phoneCardFileProgress`(PhoneFileSize.words(it), PhoneFileSize.words(file.bytes)) }
                     ?: PhoneFileSize.words(file.bytes)
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontFamily = PhoneFonts.mono.fontFamily, color = palette.text)) { append(file.name) }
-                        append(" · $size")
-                    },
-                    style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
-                    modifier = Modifier.weight(1f).testTag("panel-file-line"),
-                )
+                FileLine(file.name, size, Modifier.weight(1f).testTag("panel-file-line"))
             } else {
                 Text(
                     if (received != null) PhoneMessages.`phonePanelFileWaiting`(`computer` = computer) else "", style = PhoneFonts.caption, color = palette.secondary,

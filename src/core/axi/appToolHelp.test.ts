@@ -1,3 +1,5 @@
+import { RISK_WHY_MAX } from "@shared/risk";
+import { SQL_AGENT_VIEWS } from "@shared/sql";
 import { decode } from "@toon-format/toon";
 import { describe, expect, it } from "vitest";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
@@ -339,15 +341,15 @@ function isListType(type: string): boolean {
 
 describe("task command help gives back what each typed tool's schema gives", () => {
   /**
-   * Formal verification (bounded check): every flag of every one of the 26
+   * Formal verification (bounded check): every flag of every one of the 28
    * bridged tools, as a crewmate on commands is served them, at every depth,
    * in concise help and in `--full` help.
    * Rule: a verb's help gives back each of its schema's fields with its type,
    * whether it is required, each allowed value and each limit, required
    * flags first, and no field is left out (INF-11338).
    */
-  it("gives back every field, requirement, allowed value and limit of all 27 tools, concise and full", async () => {
-    expect(VERBS).toHaveLength(27);
+  it("gives back every field, requirement, allowed value and limit of all 28 tools, concise and full", async () => {
+    expect(VERBS).toHaveLength(28);
     let jsonFlags = 0;
     for (const { command, verb, spec } of VERBS) {
       for (const argv of [
@@ -413,6 +415,26 @@ describe("task command help gives back what each typed tool's schema gives", () 
       ])
         expect(story, `${verb} --story`).toContain(field);
     }
+  });
+
+  // Intent: outside issue #1521's fix: 73 stories in a week were refused for a risk reason past a
+  // length neither help stated.
+  it("states how long a story's risk reason may be in prepare's and merge-card's concise help", async () => {
+    for (const verb of ["prepare", "merge-card"]) {
+      const help = decode(await helpText("infinitary-change-axi", [verb, "--help"])) as {
+        fields?: { path: string; description: string }[];
+      };
+      expect(help.fields?.find((field) => field.path === "story.risk")?.description, verb).toBe(
+        `Each why: at most ${RISK_WHY_MAX} characters.`,
+      );
+    }
+  });
+
+  // Intent: outside issue #1521's fix: queries guessed table names, since only --full named the views.
+  it("names every view a query may read in sql's concise help", async () => {
+    const help = decode(await helpText("infinitary-task-axi", ["sql", "--help"])) as VerbHelp;
+    const query = rows(help).find((row) => row.flag === "--query")?.description ?? "";
+    expect(query.match(/v_\w+_v\d+/g)).toEqual([...SQL_AGENT_VIEWS]);
   });
 
   it("gives merge-card's story the same shape as prepare's story", async () => {
@@ -576,11 +598,11 @@ describe("task command help gives back what each typed tool's schema gives", () 
 
   /**
    * Intent: INF-13056's approved plan, part concise-help: concise help is a
-   * fraction of the text a session on tools reads for the same 27 tools. The
+   * fraction of the text a session on tools reads for the same 28 tools. The
    * plan's 0.4 rested on an estimate of the first sentences' length; the
    * first sentences these descriptions have make 0.6 the bound that holds.
    */
-  it("keeps the 27 verbs' concise help within 0.6 times the bridged tools' text", async () => {
+  it("keeps the 28 verbs' concise help within 0.6 times the bridged tools' text", async () => {
     const toolText = crewmateToolsFor("tools")
       .filter((tool) => isBridgedAppTool(tool.name))
       .reduce(

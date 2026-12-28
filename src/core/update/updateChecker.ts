@@ -7,13 +7,14 @@ import * as m from "@shared/i18n/messages.generated";
 import { PolicyLocked } from "@shared/managedPolicy";
 import { ALLOW_UPDATES_LINE } from "@shared/passwordFreeUpdates";
 import { isAlphaVersion, isNewerVersion, isStableVersion, parseSemver } from "@shared/semver";
-import type {
-  UpdateChannel,
-  UpdateInstallOptions,
-  UpdateInstallResult,
-  UpdateStatus,
+import {
+  nothingNewerNotice,
+  type UpdateChannel,
+  type UpdateInstallOptions,
+  type UpdateInstallResult,
+  type UpdateStatus,
 } from "@shared/update";
-import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "@shared/updateWords";
+import { UPDATE_LATER, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { PublishedBuilds } from "../devices/publishedBuilds";
 import { firstCopyOnTrial } from "../helper/firstCopyTrial";
 import type { HostAppInfo } from "../host";
@@ -522,17 +523,6 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     return target ? { version: target.version, url: target.releaseUrl } : null;
   }
 
-  const noticeFor = (offer: Offer | null, channel: UpdateChannel): Pick<UpdateStatus, "notice"> => {
-    if (offer && isNewerVersion(offer.version, options.currentVersion)) return {};
-    return {
-      notice: !offer
-        ? UPDATE_NOTICES.none
-        : isNewerVersion(options.currentVersion, offer.version)
-          ? UPDATE_NOTICES.ahead
-          : UPDATE_NOTICES.latest(channel),
-    };
-  };
-
   // One read per channel and tap at a time: a pressed check joins the quiet one.
   const reading = new Map<string, Promise<UpdateStatus>>();
   function read(channel: UpdateChannel, tap: TapNames): Promise<UpdateStatus> {
@@ -543,9 +533,10 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
     const next = (async () => {
       try {
         const offer = await readOffer(channel, tap);
+        const found = statusFor(channel, tap, offer);
         const status = {
-          ...statusFor(channel, tap, offer),
-          ...noticeFor(offer, channel),
+          ...found,
+          ...(found.updateAvailable ? {} : { notice: nothingNewerNotice(found) }),
           checkedAt: now(),
         };
         lastGood.set(key, status);
@@ -687,9 +678,9 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       ? installerFor(offer, status.channel, asked?.allowPasswordFree === true)
       : null;
     if (!installer) {
-      return { ok: false, problem: "There is no update this app can install itself." };
+      return { ok: false, problem: m.updateNoneToInstall() };
     }
-    if (installing) return { ok: false, problem: "The update is already installing." };
+    if (installing) return { ok: false, problem: m.updateAlreadyInstalling() };
     installing = true;
     handOverProblem = undefined;
     let later = false;
@@ -706,10 +697,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
       saving.release();
       return {
         ok: false,
-        problem:
-          caught instanceof UpdateInstallProblem
-            ? caught.message
-            : "The update could not be installed, so nothing changed.",
+        problem: caught instanceof UpdateInstallProblem ? caught.message : m.updateNotInstalled(),
       };
     } finally {
       installing = false;
@@ -864,8 +852,7 @@ export function createUpdateChecker(options: CreateUpdateCheckerOptions): Update
   async function setChannel(next: UpdateChannel): Promise<UpdateStatus> {
     // install() tracks only its first caller: a second call left installing
     // after the first ended is seen through `installing` alone.
-    if (installing || inFlight)
-      throw new Error("The update is installing. Change channels after Infinitary restarts.");
+    if (installing || inFlight) throw new Error(m.updateChannelWhileInstalling());
     if (!saveChannel) throw new Error("This installation's channel belongs to its installer.");
     await options.policy?.ready;
     if (locked()) throw new PolicyLocked("updateChannel");

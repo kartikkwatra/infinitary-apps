@@ -50,6 +50,11 @@ export const BASELINE: Record<string, Record<string, string>> = {
   "src/core/pi/cardTool.ts": {
     STABLE_CARD_ID_MAX: "refused in words naming 64; choose a shorter kebab-case id",
   },
+  // Three is a judgment: a model that reads its first answers corrects itself by then, and one that
+  // does not would otherwise ask again without end, spending the person's allowance.
+  "src/core/pi/customApiUnofferedTool.ts": {
+    UNOFFERED_TOOL_REPLIES_MAX: "the turn fails in words; a later reply that calls only offered tools, or another model, goes on",
+  },
   "src/core/quota/fetchQuota.ts": {
     CLAUDE_RATE_LIMIT_BACKOFF_MS: "waited out (or a longer retry-after); the last reading serves",
   },

@@ -71,6 +71,17 @@ A panel's buttons work there too, such as **Start now** and **Pause** in the **B
 From your phone, a panel cannot change your computer's own look, such as its theme.
 While **Filter** focuses your phone on one project, a panel you set to show only in other projects leaves **Panels**, and **All projects** brings it back in the same place; see [Show a panel only in some projects](/panels/#show-a-panel-only-in-some-projects).
 
+## Read a card with more room
+
+On an iPhone, held upright or on its side, while a card shows on **Home**, the card's pager sits at the bottom left, beside a shorter message box that reads **Ask first mate**; on iPad it does too while Infinitary's window is narrow.
+Tap the box to type: it takes the whole row, and your photos button and last messages come back.
+Scroll down through a long card, and the top bar, the pager, the message box and the buttons at the card's foot move out of the way, so the card fills the screen while the words you are reading stay where they are.
+Near the end of the card, its buttons and the message box slide back in with your scroll.
+Scroll up a little, tap the card's title row, move the keyboard focus or reach the end of the card, and they come back.
+While they are away, the card's title row shows which card you are on.
+With VoiceOver or Switch Control on, or during a call, they stay in place.
+**Panels** moves its top bar out of the way the same way as you scroll; **Tasks** and **Activity** keep theirs.
+
 ## Swipe to decide
 
 Turn on **Swipe to decide** under Settings → **Appearance** to turn **Home** into a deck you answer by swiping.
@@ -104,7 +115,7 @@ They sit under the card they came from, newest card first; tap a card's title to
 ## Where a task's time went
 
 In a task's record, **Timeline** comes after **Info** and shows where the task's time went, from when it was created to when it closed, or to now.
-Each lane - Working, Checks, Review, Waiting on you, Waiting in line, Merging and Nothing recorded - shows its stretches on one clock with its total; tap a lane to list its stretches.
+Each lane - Working, Checks, Review, Waiting on you, Waiting on other work, Waiting for Start, Waiting in line, Merging and Nothing recorded - shows its stretches on one clock with its total; tap a lane to list its stretches. The waits before a start say why the task had not begun: it needed other work first, nobody had asked for its start yet, or it stood in line for its turn.
 
 ## Your phone's own theme
 
@@ -184,8 +195,10 @@ No action answers a card or changes your work.
 ## Settings on the phone
 
 The phone's Settings has two sides, chosen at its top.
-**First mate** holds your computer's settings: its row, then **Projects**, **Intelligence**, **Runbooks**, **Usage**, **Automation** and **Integrations**, in your computer's own words.
+**First mate** holds your computer's settings: its row, then **Projects**, **Intelligence**, **Runbooks**, **Usage**, **Automation**, **Integrations** and **Community**, in your computer's own words.
 Your computer's page also says what this phone can do there, shows Infinitary on that computer and holds **Tailscale in this app**.
+**Community** lists the runbooks and panels people share, and **Add** there opens the same card as on your computer.
+To update or remove a runbook you added, open **Runbooks** here; for a panel, use Settings on your computer or ask your first mate.
 **This phone** (**This iPad** on an iPad) holds the device's own: **Notifications**, **Appearance**, **Secrets approvals** and **About**, with the app's version and our privacy policy.
 Once your phone has joined a computer, the phone's own words name that computer, as in "Studio Mac mini is out of reach", instead of saying "your computer".
 When your computer has an update ready, the phone can start it, after it asks you first.

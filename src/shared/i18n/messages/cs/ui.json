@@ -36,10 +36,10 @@
     "many": "{count} karty",
     "other": "{count} karet"
   },
-  "uiCardListLabel": "Karty, které čekají na vás",
+  "uiCardListLabel": "Otevřené karty",
   "uiCardListShow": "Seznam",
   "uiCardListStack": "Balíček",
-  "uiCardListTitle": "Čeká na vás",
+  "uiCardListTitle": "Otevřené karty",
   "uiCardListWorking": "Člen posádky pracuje",
   "uiCardMaximize": "Maximalizovat kartu",
   "uiCardNextQuestion": "Další otázka",
@@ -145,6 +145,10 @@
   "uiTaskFactsBrowser": "Prohlížeč",
   "uiTaskFactsBudget": "Rozpočet: {spent}",
   "uiTaskFactsChecks": "Kontroly",
+  "uiTaskFactsChecksAfter": "{checks} po {duration}",
+  "uiTaskFactsChecksFor": "{checks} už {duration}",
+  "uiTaskFactsChecksIn": "{checks} za {duration}",
+  "uiTaskFactsChecksStarted": "Začátek {started}",
   "uiTaskFactsDifficulty": "Obtížnost",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -197,6 +201,9 @@
   "uiTaskPriorityLow": "Nízká",
   "uiTaskPriorityNormal": "Běžná",
   "uiTaskPriorityUrgent": "Naléhavá",
+  "uiTaskResourceGraphics": "{percent} % grafického čipu",
+  "uiTaskResourceMemoryGb": "{size} GB paměti",
+  "uiTaskResourceMemoryMb": "{size} MB paměti",
   "uiTaskResourceRun": "Běh",
   "uiTaskResourceRunAhead": "před ním: {ahead}",
   "uiTaskResourceRunDeclared": {
@@ -232,6 +239,7 @@
     "other": "Program na tomto počítači skončil · zbývá {processes} procesů"
   },
   "uiTaskResourceRunReadingsUnavailable": "údaje nejsou k dispozici",
+  "uiTaskResourceRunRebuild": "má přednost: znovu sestavuje schválenou změnu",
   "uiTaskResourceRunRunning": "Běží na počítači {computer}",
   "uiTaskResourceRunRunningHere": "Běží na tomto počítači",
   "uiTaskResourceRunUnavailable": "Stav běhu na počítači {computer} není k dispozici",

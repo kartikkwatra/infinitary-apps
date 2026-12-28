@@ -1,3 +1,4 @@
+import { windowFrameText } from "@shared/browserFrames";
 import { type DrawnMark, keyStep, middleBox, movedBox, sizedBox } from "@shared/cardNoteMarks";
 import type { NotePlace } from "@shared/cardNotes";
 import { isDrawingSource } from "@shared/cardPictures";
@@ -823,7 +824,7 @@ export function PictureViewer({
           >
             <img
               data-demo-poster=""
-              src={picture.src}
+              src={windowFrameText(picture.src)}
               alt=""
               draggable={false}
               style={{ display: "block", width: "100%", height: "100%", objectFit: "contain" }}
@@ -832,7 +833,7 @@ export function PictureViewer({
               <img
                 key={run}
                 data-demo-animation=""
-                src={`${demo.src}?play=${run}`}
+                src={`${windowFrameText(demo.src)}?play=${run}`}
                 alt=""
                 draggable={false}
                 onLoad={(event) => {
@@ -864,8 +865,8 @@ export function PictureViewer({
           <video
             ref={videoRef}
             data-demo-video=""
-            src={demo.src}
-            poster={picture.src}
+            src={windowFrameText(demo.src)}
+            poster={windowFrameText(picture.src)}
             // Opened from its Play button it plays one pass at once; from its
             // poster it rests on the poster. Nothing else ever starts it.
             autoPlay={demo.play}
@@ -976,7 +977,7 @@ export function PictureViewer({
             <img
               key={picture.src}
               data-picture-image=""
-              src={picture.src}
+              src={windowFrameText(picture.src)}
               alt=""
               draggable={false}
               onLoad={(event) => {
@@ -1249,7 +1250,7 @@ export function PictureViewer({
                 }}
               >
                 <img
-                  src={thumb.src}
+                  src={windowFrameText(thumb.src)}
                   alt=""
                   draggable={false}
                   style={{

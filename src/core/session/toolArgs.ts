@@ -1,4 +1,4 @@
-import { zodRefusal } from "@shared/zodRefusal";
+import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { z } from "zod";
 import type { BoundTool } from "./tools";
 
@@ -146,6 +146,70 @@ function hintsFor(hints: Readonly<Record<string, string>> | undefined, error: z.
       typeof name === "string" && Object.hasOwn(hints, name) ? [` ${hints[name]}`] : [],
     )
     .join("");
+}
+
+function allowsNull(schema: JsonSchema): boolean {
+  if (schema.type === "null") return true;
+  if (Array.isArray(schema.type) && schema.type.includes("null")) return true;
+  const members = schema.anyOf ?? schema.oneOf;
+  return Boolean(members?.some((member) => member.type === "null"));
+}
+
+/**
+ * Pi's coercion rules for loosely typed arguments, on every seat: `null` on an optional field is
+ * left out, `"42"` becomes a number, `42` text, `"true"` a boolean, and a single item a list. Pi
+ * applies them only to fields its served schema lists. `piToolOf` runs this on a failed call
+ * before `validateToolArgs`, so a value Pi itself accepts is never reported as a fault alongside
+ * real ones, and `openedField` runs it on a field no served schema lists. Pi also reads `null` as
+ * the word "null" or 0 in a required field, 1 as `true` and 1.5 as 1; those stay refused by name,
+ * since each is a guess at what the call left out.
+ */
+export function coerceLikePi(schema: JsonSchema, value: unknown): unknown {
+  if (value === null || value === undefined) return value;
+  const type = Array.isArray(schema.type)
+    ? schema.type.find((entry) => entry !== "null")
+    : schema.type;
+  if (type === "object" && typeof value === "object" && !Array.isArray(value)) {
+    const props = schema.properties;
+    if (!props) return value;
+    const required = new Set(schema.required ?? []);
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+      const prop = props[key];
+      if (entry === null && prop && !required.has(key) && !allowsNull(prop)) continue;
+      out[key] = prop ? coerceLikePi(prop, entry) : entry;
+    }
+    return out;
+  }
+  if (type === "array") {
+    const list = Array.isArray(value) ? value : [value];
+    return schema.items ? list.map((item) => coerceLikePi(schema.items as JsonSchema, item)) : list;
+  }
+  if (
+    (type === "number" || type === "integer") &&
+    typeof value === "string" &&
+    value.trim() !== ""
+  ) {
+    const n = Number(value);
+    if (Number.isFinite(n)) return n;
+  }
+  if (type === "string" && typeof value === "number" && Number.isFinite(value))
+    return String(value);
+  if (type === "boolean" && typeof value === "string") {
+    if (value === "true") return true;
+    if (value === "false") return false;
+  }
+  return value;
+}
+
+/**
+ * A tool field served as an open object because a guide spells its shape, checked against the
+ * schema that owns the shape. It takes the loose values Pi would have converted had the field
+ * been listed, and refuses the rest by name.
+ */
+export function openedField<T>(schema: z.ZodType<T>, raw: unknown, name: string): T {
+  const shape = z.toJSONSchema(schema) as JsonSchema;
+  return parseWithZodRefusal(schema, coerceLikePi(shape, raw), { prefix: name });
 }
 
 /**

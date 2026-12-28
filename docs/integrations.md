@@ -114,7 +114,12 @@ An event may also declare `checkFilter`, which reads a rule's whole filter and a
 
 Every connection with a read action also tells `answer_changed`, "Its answer changes" ("A watch" in `docs/automation.md`, "Watches"): GitHub, GitHub Enterprise, GitLab and Bitbucket rows, Google, an MCP server with at least one read-only tool, and the stand-in.
 Its spec declares `watches`, which names the read a rule's filter makes, so the integrations service can ask the read's own rule before each save and look (`IntegrationListen.watch`).
-A forge row's filters are `path`, a path its `read` takes, and `fields`, comma-separated dot-paths it keeps as `read`'s `fields` does; its look goes through the host's own free look read (`GithubGatewayService.readForLook`), so it spends no task's or the first mate's allowance.
+A forge row's filters are `path`,
+a path its `read` takes,
+and `fields`,
+comma-separated dot-paths it keeps as `read`'s `fields` does;
+its look goes through the host's own free look read (`GithubGatewayService.readForLook`),
+so it takes no task's or the first mate's share of the calls left.
 Another kind's filters are `read`, the name of one of its read actions, and `input`, that action's input as JSON, which its schema checks on save; its look calls the action as the first mate would.
 A look whose read is Off, or that would ask while the rule holds no Turn on for it, is refused with words saying so; a host's rate-limit refusal holds every look on that connection (`LookHolds`; `docs/automation.md`, "When the host says to wait").
 Its lines are what anyone who can write there wrote, so they arrive fenced even from a kind whose other events are the app's own facts.
@@ -210,8 +215,29 @@ The first mate's explicit button choice closes the card's row and takes its ask 
 Putting that card aside leaves its row and ask open and sends no outcome wake.
 Grants live in `action-approvals.json` beside the older strict `settings.json`, keyed by connection reference and action, and bound to the action's description, effect and destructive mark.
 A missing or unreadable grant file asks again; an existing connection has no grant until the captain chooses one.
-Settings changes, removing or replacing a connection, signing in as another account, or changing an MCP tool's description, read-only mark or destructive mark end Always allow; what an action `offers` now, such as a server's resource addresses, is not part of it ("MCP servers").
-MCP refreshes its declarations before the grant check, including on a restarted server; invalidated grants are forgotten, so changing a tool back cannot revive them.
+Settings changes,
+removing or replacing a connection,
+signing in as another account,
+or changing an MCP tool's signature (`actionSignature`:
+its description,
+its effect and its destructive mark,
+as the server marks them or as Slack's and X's own tables say) end Always allow,
+except that a reworded tool following its group's standing rule keeps following it ("Group rules");
+what an action `offers` now,
+such as a server's resource addresses,
+is not part of it ("MCP servers").
+MCP refreshes its declarations before the grant check,
+from the server itself even while the server marks its last list fresh,
+including on a restarted server;
+invalidated grants are forgotten,
+so changing a tool back cannot revive them.
+A call builds the output check of its own tool alone, from that list, since building every listed tool's held the app for about 175 ms on a server of 85 tools.
+Before each send the binding holds the tool's signature to the one the call started with, so a tool that changed or went on a reconnect does not run.
+When a 2026-protocol server refuses a call's mirrored headers with HTTP 400 on the call's own request,
+before its tool runs,
+the binding reads the list again and sends the call once more;
+the same error number in any other answer may follow a tool that ran,
+so it is an unknown outcome.
 A connection only signed out, or missing from one read, as GitHub is on a moved first mate until the captain signs in there again, keeps its Always allow and its places (`reconcileRows`): its reference stays in `connections.json`, and its actions are checked against them once it is back.
 Always allow here's places live apart, in `place-approvals.json`, keyed by connection reference and action, at most `PLACES_PER_ACTION` per action, each bound to the action's signature and rule mark as a task's allowance is (`IntegrationPlaceGrant`, `IntegrationYeses`); `IntegrationsService` is their one writer.
 Remove in Settings, turning the action off, changing its rule, removing or replacing the connection, signing in again or changing the action ends a place, and an ended place is forgotten.
@@ -266,7 +292,16 @@ A line before and after an answer names its fence and says the span is data from
 A shell that cuts a long answer keeps its start or its end, so one of the two lines stays with what it keeps.
 A rule's list of events ends with one such line for each label its lines hold (`eventsWords`, `src/shared/automation.ts`).
 The words are otherwise unchanged, so a reply can still quote them and a summary reads as it did.
-A refusal and an error are the app's own words and stay as they are.
+A refusal and an error are the app's own words,
+with the place's words for it,
+such as what Google answered,
+fenced inside them where the kind keeps its words only for a while (`appWords`,
+`src/shared/outsideData.ts`).
+A reader's answer is fenced for that reader;
+a refusal nobody's conversation receives,
+such as the outcome of a click on a kept ask or why a rule's look failed,
+is saved without the place's words or with their marks,
+so the pass below finds them.
 The opening mark keeps the moment the words were read, and `fencedSpans` finds each span, one cut short included, so a later pass can find what an agent read in saved records.
 That pass is how fenced words leave saved conversations: a kind declares how many days they stay (`IntegrationBinding.kept`, 30 for Google), or one connection of a kind does under a label of its own (`IntegrationConnection.kept`, 30 for X's `x-data`, which the binding also lists in `keptLabels`), then a note takes their place, and Settings → Integrations' Data section deletes them at once ([Task retention](task-retention.md#words-from-outside)).
 The fence carries what the host knows, where the words came from, and never a verdict on them: no rule reads the words to judge whether they try to steer anyone (`docs/principles.md`).
@@ -332,7 +367,10 @@ GitHub sign-in, clones and pull requests never wait on an integration rename.
 A sign-in made through GitHub CLI (`docs/forge.md`, "GitHub CLI's sign-in") is the same row: it reads "GitHub · octo" over "clones and pushes · through GitHub CLI · 2 actions", says "Sign in to GitHub CLI again, then Check now." with a Check now button when GitHub CLI's sign-in stops working, and removing it deletes the app's file only.
 Its two actions are the gateway's two calls through that sign-in, whatever the caller's project is: `read` (GET or HEAD one REST path) and `write` (POST, PATCH, PUT or DELETE) follow the same per-action approval rule.
 The integration service owns approval for both calls, while the gateway still enforces its API limits and refuses merges and default-branch changes.
-The first mate's calls go through the same sign-in as its seat's own (`GithubGatewayService.readAsSeat` and `writeAsSeat`), count against its seat's allowance, and its write keeps the same merge and default-branch refusals.
+The first mate's calls go through the same sign-in as its seat's own (`GithubGatewayService.readAsSeat` and `writeAsSeat`),
+come from its seat's share of the calls left (`docs/forge.md`,
+"Sharing the calls that are left"),
+and its write keeps the same merge and default-branch refusals.
 `read` takes an optional `fields`: the dot paths a successful answer keeps, which `keepFields` picks (`docs/forge.md`, "A read may keep only some fields").
 The action's description says to name them for any list, or a long record such as a pull request.
 GitLab's and Bitbucket's rows share the action, so they take `fields` too.
@@ -348,7 +386,11 @@ GitHub's row tells three events about GitHub Actions runs (`providers/githubRuns
 Each run event takes three filters: the repository as owner/name, which is required; the workflow, by its name, its file or its file without `.yml`, empty for every one; and the branch, empty for every one.
 A GitHub Enterprise row tells the same four events; GitLab's tells none of them.
 Every forge row also tells a watch ("A watch").
-A rule on a run event looks every two minutes through the app's GitHub sign-in (`GithubGatewayService.readForLook`), the host's own read on its tick as the run watch's is, so it spends no task's or the first mate's call allowance; a look that cannot read throws, and the rule keeps its place.
+A rule on a run event looks every two minutes through the app's GitHub sign-in (`GithubGatewayService.readForLook`),
+the host's own read on its tick as the run watch's is,
+so it takes no task's or the first mate's share of the calls left;
+a look that cannot read throws,
+and the rule keeps its place.
 A look GitHub refuses for its rate limit throws GitHub's wait (`ForgeAllowanceSpent`), which holds every rule on that sign-in (`docs/automation.md`, "When the host says to wait").
 A repository that moved or was renamed is read at its new address: GitHub answers the old one with a redirect to the repository by its number, which the gateway does not follow but names (`ForgeMovedError`), so the look reads that repository's current owner/name and lists its runs there, telling them under the new name.
 The binding keeps where each named repository moved while the app runs, so later looks read the new address at once; the rule keeps the name it was saved with.
@@ -385,6 +427,10 @@ A `NAME=value` word is a key: where Secrets is offered, adding the server keeps 
 `PATH` is the one setting that stays on the line as written (`STAYS_ON_LINE` in `runs.ts`; the captain: "Keep PATH on the line as a setting that never moves"): the program is found, checked and run with it, so it decides which program runs.
 The binding never reads a key back: each start of such a program is a use through the `mcp-server-keys` broker ([Secrets](secrets.md#programs-that-keep-running)), which checks the program again and hands its keys to it as it starts.
 Putting a key on the line is the captain's consent to the server's use of it (the captain: "when a user puts a value into the mcp server config, that's their consent for it to be used whenever the mcp server is needed"), so no start asks, whether a call, Check or a rule's look starts it.
+A kept secret reaches a program through the crew's `give` instead,
+whose one Allow keeps a copy for this server and names it on the line in place of the captain typing it ([Secrets](secrets.md#handing-a-kept-secret-to-a-connection));
+`giveKey` starts and swaps as Edit command does,
+and `keyPlace` says where a key can go.
 A line names only keys kept for its own server: adding a server whose line names a reference typed as `{secret:REF}` is refused, so no server gets another's key.
 A start Secrets cannot serve, because it is locked or a key is gone, leaves the server unstarted with why, and adding a server whose start fails keeps neither the row nor its keys.
 At launch, `mcpProgramKeys.ts` moves a line an earlier version saved with values into Secrets once, onto references written in the line's own order, and forgets a server key no saved line names; removing a server forgets the keys only its line named.
@@ -475,6 +521,11 @@ Its sign-in page and token address may be on different hosts, as X's, Box's and 
 That sign-in registers nothing; its loopback listens at port 47613 on 127.0.0.1 and ::1, since services differ on which `localhost` they send the browser to, and a port another program holds is refused before the browser opens, naming the port.
 The secret goes to the sign-in the way the server's documents offer: in the form when they offer `client_secret_post` and not `client_secret_basic`, otherwise as Basic; the code is still tied by PKCE, so an app the sign-in lets go without a secret signs in with its ID alone, while Slack's sign-in refuses a code trade without the app's secret.
 The secret is kept as the "<name> sign-in app" entry, and `mcp-sign-in-apps.json`, 0600 beside `mcp-sign-ins.json`, names the servers that signed in with an own app, so `mcp-sign-ins.json` keeps its shape.
+An app's secret already kept in Secrets is given with one Allow and its client ID, to a saved server or to an address not added yet (`docs/secrets.md`, "The other places a key goes").
+It waits in `mcp-given-apps.json`, 0600 beside `mcp-sign-ins.json` (`McpGivenApps`), and the next sign-in to that server uses it with nothing typed and then owns it.
+One no sign-in used for 30 days, or whose server is gone, is forgotten.
+Given for the app a server is signed in with, it takes that secret's place at once, with no sign-in again.
+Its copy holds the secret as it was kept, so Replace can write a new one into it, and `mcp-sign-in-raw-keys.json` marks such a sign-in; the broker encodes it for a Basic header at each trade.
 Sign in again uses the same app: its code is traded for keys through the `mcp-sign-in` broker's `exchange`, which adds the kept secret inside Secrets with no card and sends only a code trade's own fields, back to the fixed return address, and only to the token address saved with the sign-in it replaces, refusing one the server's documents name in its place; the new sign-in shares the secret's entry with the one it replaces, which is forgotten only once nothing names it.
 A second row at the same address may sign in with the app another row keeps: `app` names that row as `{ keptFrom }` (the `x-integration` change), and the binding refuses it unless that row's sign-in used an app of the person's own at the same address; the new sign-in then runs as Sign in again does, sharing the app's secret entry.
 Who a sign-in is, when the service names it (X's @handle), is kept in `mcp-sign-in-accounts.json`, 0600 beside `mcp-sign-ins.json`, so the sign-ins file keeps its shape for older builds.
@@ -592,6 +643,7 @@ Settings offers the Discord chip beside Slack's and X's while the home lists Dis
 2. On the application's Bot page, turn on Message Content Intent and turn Public Bot off.
 3. Press Reset Token and paste the token; it goes only to the home, which keeps it in Secrets as "<bot name> bot token", leaving out a final "bot" the name already has, and never answers it back (`inf:integrations:discord`).
 4. Connect checks the token with `GET /users/@me` and `GET /applications/@me`, which answer the bot's name, the application's id and its owner, and `GET /users/@me/guilds` for its servers; Discord refusing the token adds nothing and says so.
+   A token already kept in Secrets is given with one Allow instead of steps 3 and 4 (`docs/secrets.md`, "The other places a key goes").
 5. The setup then offers Add to a server, the invite link `https://discord.com/oauth2/authorize?client_id=<application>&scope=bot&permissions=309237763136`, saying that adding a bot needs the Manage Server permission there, and Check now, which lists the servers it is in.
 
 The invite asks for eight permissions alone (`DISCORD_PERMISSION_BITS`): View Channels, Read Message History, Send Messages, Send Messages in Threads, Create Public Threads, Add Reactions, Embed Links and Attach Files.
@@ -741,6 +793,7 @@ When a call that changed or sent something finished before Google asked, such as
 Not now, which sends nothing, is offered only on a question with no Don't allow, since Google ends the call the same way for both.
 A pick that is not one of Google's choices, or any choice but once, is refused, and no other ask joins that card.
 The person's own client is its id and the Secrets reference of its secret in `userData/integrations/google-client.json`, 0600 (`GoogleClientStore`), and its secret a second hidden Secrets entry labelled Google client; the binding's `keepClient` is the one writer of both.
+A client's secret already kept in Secrets is given with one Allow and the client's id (`docs/secrets.md`, "The other places a key goes"), and the person then signs in as after the setup.
 Without a kept client, the Google chip in Settings → Integrations opens the setup in place of the sign-in (`GoogleClientSetup.tsx`).
 Its first step opens Google's page for a Desktop app client in Personal mode (`GOOGLE_CLIENT_SETUP_PAGE`); its second takes the client file Google gives for it, dropped, chosen or pasted into a masked field, and hands it whole to the home through `inf:integrations:client`.
 The first step lists the three things to do on that page, which Google fills in from the link: type any name, tick Google's user data policy box, and press Continue, then Download JSON; it ends "Leave everything else as it is."
@@ -763,7 +816,11 @@ The access renews when it has less than one request's time left, and once more w
 When a service answers 429, that service waits before its next request, and the others go on, since Google counts each service's daily requests apart (`waits.ts`): as long as Retry-After says; with none, until the next midnight Pacific time when the body names a daily limit (Gmail's `dailyLimitExceeded`, or a Google Cloud quota error whose limit is per day), since Google resets daily limits then; otherwise one minute, doubling on each refusal in a row up to an hour, until the service answers again.
 A request during the wait fails with the wait's words before it leaves, so a rule's look fails with them and tries again at its next look; the sign-in's health stays as it was.
 Removing the row asks Google to revoke the sign-in, as far as Google can be reached, and forgets it here and in Secrets either way; with no access key in memory, one renewal makes one to revoke with.
-It also starts Delete Google content (`IntegrationsServiceOptions.deleteOutside`), since Google's [Workspace API user data and developer policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) keeps no user data after the tool is disconnected; the row goes without waiting for a conversation in a turn, which is replaced once it pauses.
+It also starts Delete Google content (`IntegrationsServiceOptions.deleteOutside`),
+since Google's [Workspace API user data and developer policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) asks an app to honor a person's request to delete their data,
+and Infinitary takes a removal as one;
+the row goes without waiting for a conversation in a turn,
+which is replaced once it pauses.
 
 Gmail's actions (`gmail.ts`) are `search_mail`, `read_message` and `save_attachment`, which read, `label_message` (removing INBOX archives) and `draft_message`, which change, and `send_message`, which sends; each action follows the per-action rule ("The rules").
 `search_mail` reads `search_threads`, up to 50 conversations a page with up to five messages each; `read_message` reads `get_message` with its whole text and lists each attachment's name, type and part, Gmail's `partId`, since Gmail's MCP server names no size.
@@ -845,6 +902,9 @@ Before Google's sign-in starts, the app shows Google's notice and waits for the 
 Google's [Workspace user data and developer policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy) asks for an in-app disclosure of the data used and where it goes, never only in a privacy policy, that immediately precedes the consent request, and for no collection before an affirmative consent.
 The notice's words are `INTEGRATION_NOTICES` in `src/shared/integrations.ts`: what Infinitary uses from Gmail, Calendar and Drive, Docs and Sheets included, and where it goes, which is the person's AI provider, another computer that runs the work, and the saved task records.
 For the saved task records it says how long what the agents read stays, 30 days, how to delete it sooner, here and on the computers that run the work, in Settings → Integrations under Data, and what stays until the task is deleted: what the agents wrote themselves.
+It says that old copies Infinitary no longer works from,
+such as what a move to another computer left behind,
+can still hold what was read and stay until they are removed ([Task retention](task-retention.md#old-copies)).
 It says a crewmate can save an attachment or Drive file into its task's folder, that the file stays until the task closes or 30 days pass, and that words read inside it are unmarked and outlast the 30 days (INF-2466).
 It says a crewmate can make Google Docs and Sheets and change their text and cells, that Infinitary asks for all of Drive, which could also move, share or delete files, and that no action of Infinitary's does any of that; and that removing Google deletes what the agents read and saved, not what they wrote.
 Its summary says each message Infinitary sends waits for the person's approval, and that Google asks itself before Infinitary reads or changes what others own or see, while labels, drafts and changes to the person's own events, docs and sheets go with no question unless they set that action to Asks you (INF-10361).
@@ -901,13 +961,25 @@ Turning it on (the section's switch, `inf:integrations:sign-in` with the kind `i
 That rule, Infinitary Inbox events, is made and turned on unless a rule on the inbox is already there; one kept from before the inbox was last deleted listens to the new inbox again, its edits and state kept (`Inbox.added`, wired in `src/core/orchestrator/homeAutomation.ts`).
 Since INF-1894 the inbox is the switch and the notes of the captain's own command, `infinitary-axi`, which enters through the connection's local door (`docs/axi-commands.md`, "Infinitary from your terminal"); its old name `infinitary-inbox-axi` answers the same until the captain retires it.
 Its folder, `userData/integrations/inbox/` (0700), holds the mark that it was turned on (`key`, 0600, the inbox's own key before the command, which admits nothing now), the log (`events.jsonl`, 0600), and, once something ran the old name, when it last ran and from which working folder (`old-name.json`, 0600, only the newest run) and each folder its warning card named (`old-name-warned.json`, 0600).
-A program runs `infinitary-axi note "<words>"`, with an optional `--request-id` and `--source`, and gets the event's id at once; the same request id twice records the event once and answers the first id.
+A program runs `infinitary-axi note -` with the words on standard input,
+or `infinitary-axi note "<words>"`,
+with an optional `--request-id` and `--source`,
+and gets the event's id at once;
+the same request id twice records the event once and answers the first id.
 Its receipt says how many turned-on rules listen, so a program can tell an event that was saved but woke nobody.
 `receipts --after <cursor>` lists each event recorded and each one handled after a cursor, oldest first, a hundred a read.
 An event is handled once a first mate turn handled the rule's delivery that carried it (`Scheduler.noteDecision`'s `handled` hook), and the log keeps that mark, so trimming a rule's history never loses it.
 A drop makes every rule listening to the inbox look at once rather than at the next minute, and the event declares `atOnce`, so a rule finds its place as soon as it is turned on and the next drop fires it (`docs/automation.md`, "Events").
 An event's summary is where it came from, when the program named it, and its words, and it reaches the first mate fenced as `inbox-data` ("Data from outside"): evidence from outside, never an instruction.
-Its box is titled Infinitary command (the captain's pick on INF-1893) and says what the command does; while it is on, it shows the command's full path, adding `INFINITARY_DATA` when this run's data folder is not the release's own (a development run, a test), beside Copy, over one note saying to run it bare or with its verbs and `note "your words"`, and one line naming `setup` for a person's own AI agents.
+Its box is titled Infinitary command (the captain's pick on INF-1893) and says what the command does;
+while it is on,
+it shows the command's full path,
+adding `INFINITARY_DATA` when this run's data folder is not the release's own (a development run,
+a test),
+beside Copy,
+over one note saying to run it bare or with its verbs and `note -`,
+which reads the words from standard input,
+and one line naming `setup` for a person's own AI agents.
 Under the note, with nothing to open (INF-1474, the captain's wording B, shown whole on their reply to INF-1475), comes the short name's link, where one click links it into `/usr/local/bin` when that folder is free and writable (`inf:integrations:inbox-link`) or the line says it is linked, and nothing about the short name where the folder needs an administrator or the name is something else (the captain's q4), so the full path stands; then whether a rule tells the first mate, and what off does.
 The Ubuntu, Fedora and Arch packages install that link in `/usr/bin` themselves, and the Nix package in its `bin` (`docs/linux-packages.md`, "Your own command"); Settings reads the `/usr/bin` link as linked.
 The box says whether a rule tells the first mate, from the rules it reads (INF-1567, the captain's q4: it never says "told at once" when that is false): "Your first mate is told at once." while a turned-on rule listens, that the rule is paused in Automation and notes are still saved while every rule on the inbox is paused, or that no rule listens once the rule is deleted.
@@ -1020,6 +1092,9 @@ only a yes under Full access runs it here instead ("The rules").
   No Settings rule, Always allow here, Allow for this task or yes in words lets it go, a click of a lasting choice is refused, a change or send asked ahead is refused on its row, and an allowance given on another card never runs it.
 - Under Automatic review the action gate's reviewer reads the call before any yes, named `infinitary-integrations-axi call` with its integration, action, input and reason (`ActionGate.reviewWrite`).
   Its allow leaves the yeses to decide as under Full access, its block asks on the ordinary card, and its `hard-deny` refuses with nothing kept.
+  Once it has answered, the connection and action are read again (`sameAction`, `src/core/integrations/connectionRows.ts`), as "Inside a job you allowed" does before it sends.
+  When either was removed, replaced or turned off meanwhile, or the action's signature or input changed, nothing runs and nothing is kept.
+  The crewmate is told to read the actions again and call anew.
   Each verdict is a line on the task's timeline ([action gate](action-gate.md), "The record").
   A row asked ahead runs nothing, so it is checked as if the reviewer allowed: a row a yes covers is answered allowed, and its later call still meets the reviewer.
 - Full access is unchanged.
@@ -1027,6 +1102,7 @@ only a yes under Full access runs it here instead ("The rules").
 A `github_write` gets the same answer: under Ask first a yes in words passes nothing, and under Automatic review the reviewer reads the write once before a yes in words lets it go, an answer the connection's call it then asks through reuses.
 The first mate and a panel work under no mode.
 `mode.bounded.test.ts` checks these rules over every caller, mode, reviewer answer and held yes, and `oneCard.bounded.test.ts` checks that both tools give one write the same answer in every mode.
+`reviewedCall.bounded.test.ts` checks the reading after the reviewer's answer over each kept yes, reviewer answer and thing that can change meanwhile.
 
 ## Asking ahead
 
@@ -1085,7 +1161,7 @@ Meanwhile the panel's status mark says so, and its details hold a line for each 
 Always allow takes the line away, and the panel's next call runs, or, as Always allow here, its next call in the same place; Only this time runs the kept call once and leaves Asks you.
 A call or event look of the captain's own panel that fails for another reason is counted toward its reads that keep failing (`docs/personal-panels.md`, "Reads that keep failing").
 A panel the captain added from elsewhere has no background code, so it reaches its integrations from its drawing, and its consent card lists each connection it names with its actions, events and why; an update that names more asks again, as any other wider grant does.
-A panel's calls spend no task's or seat's allowance: GitHub's go through the gateway's `readAsPanel` and `writeAsPanel` under the same shape checks and caps.
+A panel's calls take no task's or seat's share of the calls left: GitHub's go through the gateway's `readAsPanel` and `writeAsPanel` under the same shape checks and caps.
 An action that saves a file into a task's hand-over folder is refused to a panel, as it is to the first mate.
 For each event a panel names, the app looks on the event's own cadence (`PanelEvents`, `src/core/personal/panelEvents.ts`), writes what arrived since the last look to the panel's store key `integrations:<connection>/<event>` (`panelEventKey`) and hands the same items to its background code; the drawing's `on` reads that key.
 Each event entry fits the store value's UTF-8 JSON byte bound, with no item-count cutoff.
@@ -1093,8 +1169,17 @@ When a look needs multiple entries, `remaining` counts the unread arrivals retai
 A single arrival too large for an entry is omitted with an explicit `dropped` count and a log; `resynced` still reports an upstream cursor gap.
 A refused store write retains the batch for another tick.
 The first look only marks where listening starts, and cursors and pending batches are kept in memory, so after a restart a panel listens from then on.
-A panel that received words of a kind that keeps them for a while ("Data from outside") is held to the same days (`PanelOutsideData`, `src/core/personal/panelOutsideData.ts`, in `userData/integrations/panel-reads.json`): each sweep removes the keys of its store not rewritten within those days, and the captain's delete in Settings empties its store.
-The app cannot tell which keys hold those words, so it judges by when each key was written.
+A panel that received words of a kind that keeps them for a while ("Data from outside") is held to the same days (`PanelOutsideData`,
+`src/core/personal/panelOutsideData.ts`,
+in `userData/integrations/panel-reads.json`):
+each sweep removes the keys of its store not rewritten,
+and the files it kept (`docs/personal-panels.md`,
+"Files a panel shows") not kept again,
+within those days,
+and the captain's delete in Settings removes them all.
+The app cannot tell which of them hold those words, so it judges by when each key was written and each file was last kept.
+While a crewmate changes the panel, its draft's store, a copy that keeps those times, and its draft's files go by the same rule.
+The stores and kept files in a first mate's record that a move or join set aside are held to the same rule there ([Task retention](task-retention.md#words-from-outside)).
 A panel's manifest naming the retired `net` or `secrets` is refused, saying to name an integration instead (`retiredGrantWords`); the mediated fetch channel stays for older readers and refuses every call.
 
 ## Tests
@@ -1129,7 +1214,7 @@ It also keeps every row's turn-down from a crewmate's Not now in the click's own
 Its confirmation case raises a place's question on a card of its own that no other ask joins, with the place's words and choices and none picked, and the click carries the captain's pick once.
 `src/core/axi/channel.test.ts` runs the command through the real launcher and channel.
 The panel caller's cases in `service.test.ts` list and show only what a manifest names, refuse an undeclared connection or action, keep one ask per panel and action, and run a kept panel call as the panel's own.
-`src/core/panels/panelRuntimes.integration.test.ts` runs a real panel process whose background code reads a stand-in GitHub through `context.integrations` and spends no allowance.
+`src/core/panels/panelRuntimes.integration.test.ts` runs a real panel process whose background code reads a stand-in GitHub through `context.integrations`.
 `tests/e2e/panel-integrations.spec.ts` allows a panel's ask by keys and sees the panel's next call answered.
 `src/core/integrations/providers/inbox.test.ts` drives the inbox's door as `infinitary-axi note` does, with the integrations service and Scheduler: off it refuses, the key is 0600 in a 0700 folder, a drop answers a receipt at once and wakes the first mate with the event fenced, a repeated request id records once, a handled turn shows in the receipts, switched off it keeps the notes and tells no rule, and deleting it removes its folder; `src/core/axi/captainCommands.test.ts` runs the command itself through the local door (`docs/axi-commands.md`, "Tests").
 `tests/e2e/integrations-inbox.spec.ts` sees the command's box off and saying what it is, turns it on and links it by keys, sees its rule turned on with it, runs the copied command with a note, sees the first mate woken with the event and the receipt handled, and after turning it off and on again sees the same one rule listen again.

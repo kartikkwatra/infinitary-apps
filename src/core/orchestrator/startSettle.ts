@@ -320,7 +320,10 @@ export class StartSettle {
       // Its computer refused this start until it is updated: the feed said so once.
       if (this.core.updates.waitsForUpdateThere(taskId)) {
         const name = this.core.options.machines?.nameOf(now.deviceId) ?? who;
-        return { text: m.updateStartWaits({ handle, name, here: HERE.this }), shown: true };
+        return {
+          text: m.updateStartWaits({ handle, name, here: m.placeThisComputer() }),
+          shown: true,
+        };
       }
       return told(
         `${handle} waits for ${who}, which is out of reach. It never runs on ${HERE.this} instead.`,

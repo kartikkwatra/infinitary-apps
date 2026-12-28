@@ -17,9 +17,9 @@ import { seedDelivery } from "../../../../../tests/helpers/taskDelivery";
 import { createChangeDelivery } from "../../../orchestrator/changeDelivery";
 import {
   armWatch,
-  CHECK_WATCH_FAST_READS,
+  CHECK_WATCH_SLOW_MS,
+  CHECK_WATCH_WHOLE_AFTER_MS,
   CheckWatcher,
-  checkWatchDelay,
 } from "../../../orchestrator/checkWatch";
 import { type CardChecksDeps, pendingCiGate } from "../../../orchestrator/crewmateCardChecks";
 import type { TypedWake } from "../../../orchestrator/wakes";
@@ -280,9 +280,10 @@ describe("a pull request GitHub reads as conflicting with its base (#544, #1757)
         if (wake.once) inbox.enqueueSteerOnce(taskId, { ...wake, once: wake.once });
       },
     });
-    // The pull request is read on the watch's slow reads, past its fast ones.
-    for (let read = 0; read <= CHECK_WATCH_FAST_READS && steers.length === 0; read += 1) {
-      advance(checkWatchDelay(read));
+    // The pull request is read whole once the watch has stood a while, then every so often.
+    const until = clock() + CHECK_WATCH_WHOLE_AFTER_MS + CHECK_WATCH_SLOW_MS;
+    while (clock() < until && steers.length === 0) {
+      advance(30_000);
       await watcher.poll(clock());
     }
     expect(steers).toHaveLength(1);

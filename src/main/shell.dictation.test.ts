@@ -35,6 +35,10 @@ describe("dictation in a view of another computer", () => {
     const off = { enabled: false, key: "ControlRight" };
     expect(await ask("inf:settings:dictation:set", [off])).toEqual({ ok: true, result: off });
     expect(air.shell.dictationEnabled()).toBe(false);
+    // The broadcast that ends a stuck voice helper hears a change no window asked for (#1686).
+    expect(
+      air.pushes.filter((p) => p.channel === "inf:settings:dictation").at(-1)?.payload,
+    ).toEqual(off);
     expect(await ask("inf:settings:dictation:get")).toEqual({ ok: true, result: off });
     try {
       expect(await ask("inf:voice:ensure-model")).toEqual({ ok: true, result: { ok: true } });

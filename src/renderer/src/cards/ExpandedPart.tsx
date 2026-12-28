@@ -19,6 +19,7 @@ import { HtmlCardBody } from "./PrototypeBody";
 export type ExpandedPartProps = {
   /** The card's title: the header names the card. */
   title: string;
+  cardId: string;
   /** The body the part is in, as its author wrote it. */
   body: string;
   index: number;
@@ -29,7 +30,15 @@ export type ExpandedPartProps = {
   onClose: (state: string) => void;
 };
 
-export function ExpandedPart({ title, body, index, state, theme, onClose }: ExpandedPartProps) {
+export function ExpandedPart({
+  title,
+  cardId,
+  body,
+  index,
+  state,
+  theme,
+  onClose,
+}: ExpandedPartProps) {
   const latest = useRef(state);
   const dialogRef = useRef<HTMLDivElement>(null);
   // The body is the one it opened with: a revision of the card while it is
@@ -94,6 +103,7 @@ export function ExpandedPart({ title, body, index, state, theme, onClose }: Expa
           theme={theme}
           title={title}
           declaredActionIds={[]}
+          capture={{ cardId, asks: false }}
           onAction={() => Promise.reject(new Error("A part full screen raises no action."))}
           expanded={{
             index: opened.index,

@@ -56,6 +56,25 @@ export const PASSED = " · Batch passed (";
 const FAILED = ["failure", "timed_out"];
 
 /**
+ * The step a Mac lane (verify.yml) and a Linux journey group
+ * (source-journeys.yml) confirm their own failed test files in. The job stays
+ * failed whatever the step answers, so the step is the only record of it.
+ */
+export const JOB_CONFIRM_STEPS = [
+  "Confirm the failed test files, three rounds",
+  "Confirm the failed journey files, three rounds",
+];
+
+/**
+ * What `job`'s own confirm answered: `passed`, `failed` for any other end of a
+ * step that ran, or null when the job ran none.
+ */
+export function ownConfirm(job) {
+  const step = job.steps?.find(({ name, conclusion }) => JOB_CONFIRM_STEPS.includes(name) && conclusion !== "skipped");
+  return step ? (step.conclusion === "success" ? "passed" : "failed") : null;
+}
+
+/**
  * What one reading of the run's jobs says of the code checks: `failed`,
  * `passed` (ended any other way), `running` (queued or in progress, or not
  * created yet while another job still runs), or `absent` when no job but
@@ -110,10 +129,13 @@ export function confirmedAgain(log) {
   return [];
 }
 
-/** The failed confirm jobs of one reading. */
+/** The failed jobs of one reading whose confirm failed: confirm jobs, and jobs that confirm their own files. */
 export const failedConfirms = (jobs) =>
   jobs.filter(
-    (job) => job.name.includes(CONFIRM) && job.status === "completed" && FAILED.includes(job.conclusion),
+    (job) =>
+      job.status === "completed" &&
+      FAILED.includes(job.conclusion) &&
+      (job.name.includes(CONFIRM) || ownConfirm(job) === "failed"),
   );
 
 /**
@@ -167,12 +189,23 @@ function windowsEnded(jobs) {
   return WINDOWS_CHECKS.every((name) => windows.some((job) => job.name.endsWith(name) && completed(job)));
 }
 
+/**
+ * Whether a Mac lane still running can yet be stopped by another lane's own
+ * confirm: a Mac lane or a Linux journey group, each of which confirms its
+ * failed files in its own job.
+ */
+function lanesCanStop(jobs) {
+  const mac = (job) => MAC_LANE.test(lastPart(job.name));
+  const running = jobs.filter((job) => !completed(job) && (mac(job) || callers(job.name).includes("Linux journeys")));
+  return running.length > 1 && running.some(mac);
+}
+
 /** The later confirm waits for the sweep, but can still stop Windows. */
 function batchState(jobs, read) {
   const checks = codeChecksState(jobs);
   if (checks === "passed" && failedConfirms(jobs).every((job) => read.has(job.id))) {
     if (confirmMatrixEnded(jobs.filter(isLater))) return "ended";
-    if (windowsEnded(jobs) && confirmMatrixEnded(jobs.filter(isGroupConfirm))) return "ended";
+    if (windowsEnded(jobs) && !lanesCanStop(jobs) && confirmMatrixEnded(jobs.filter(isGroupConfirm))) return "ended";
   }
   const fallback = runState(jobs);
   // This sweep has a final batch job even if it skips. Two quiet readings

@@ -146,15 +146,20 @@ function seedCards(userDataDir: string): void {
   }
 }
 
-/** Links of earlier cards, open at the service and kept as the app keeps them; the first was made 20 days ago. */
-async function seedOpenLinks(userDataDir: string, address: string, count: number): Promise<void> {
+/** Links of earlier cards, open at the service and kept as the app keeps them; the first was made `firstDaysAgo`. */
+async function seedOpenLinks(
+  userDataDir: string,
+  address: string,
+  count: number,
+  firstDaysAgo = 20,
+): Promise<void> {
   const db = openDatabase(userDataDir);
   try {
     const links = new CardLinkStore(db);
     const day = 86_400_000;
     const at = Date.now();
     links.keepFingerprint(base64url(newShareKey()));
-    links.firstLinkMade(at - 20 * day);
+    links.firstLinkMade(at - firstDaysAgo * day);
     for (let index = 0; index < count; index++) {
       const made = await fetch(`${address}/v1/links`, { method: "POST", body: "sealed" });
       const { id, owner, expires } = (await made.json()) as {
@@ -170,8 +175,8 @@ async function seedOpenLinks(userDataDir: string, address: string, count: number
         title: `Earlier card ${index + 1}`,
         choices: { show: [], hide: [], leaveOut: [], days: 30 },
         sharedDigest: "earlier",
-        createdAt: at - 3 * day,
-        updatedAt: at - 3 * day,
+        createdAt: at - Math.min(firstDaysAgo, 3) * day,
+        updatedAt: at - Math.min(firstDaysAgo, 3) * day,
         expiresAt: expires,
         version: 1,
         showDecision: false,
@@ -481,6 +486,51 @@ test("Create link goes past ten open links once the service says it counts none"
       await expect(allowance).toHaveText(m.cardShareAllowanceUnlimited({ count: 11 }));
       const url = (await link.textContent()) ?? "";
       expect((await served(service.address, url)).card?.title).toBe(SCRIPTED);
+    });
+  } finally {
+    await close();
+    await service.close();
+  }
+});
+
+// INF-18940, the captain's words "unlimited plan means there's no first-week limit either".
+test("In the first week, Create link asks the service past three open links and drops the week once it counts none", async () => {
+  test.setTimeout(3 * 60_000);
+  const service = await shareService();
+  service.standIn.openLinks = null;
+  const userDataDir = scratchDir("infinitary-card-share-week-");
+  seedCards(userDataDir);
+  await seedOpenLinks(userDataDir, service.address, 3, 2);
+  const { page, close } = await launchApp({
+    userDataDir,
+    withMockProvider: true,
+    env: { INFINITARY_SHARE_SERVICE_URL: service.address },
+  });
+  const openPanel = async (title: string) => {
+    await showCard(page, title);
+    await stageAtRest(page);
+    await openCardMenu(page);
+    await page.getByRole("menuitem", { name: m.cardShareOpen() }).click();
+    await expect(panel(page).locator("[data-share-preview]")).toBeVisible();
+  };
+  const allowance = panel(page).locator("[data-share-allowance]");
+  // Read as the option's own property: Playwright's enabled checks follow the list's label to the list instead.
+  const month = panel(page).locator('[data-share-days] option[value="30"]');
+  try {
+    await test.step("at three of three, the fourth link is made and the first week's line goes", async () => {
+      await openPanel(DECISION);
+      await expect(allowance).toContainText(m.cardShareAllowance({ inUse: "3", links: "3" }));
+      await expect(month).toHaveJSProperty("disabled", true);
+      await panel(page).locator("[data-share-create]").click();
+      await expect(panel(page).locator("[data-share-link-url]")).toBeVisible();
+      await expect(allowance).toHaveText(m.cardShareAllowanceUnlimited({ count: 4 }));
+      await panel(page).getByRole("button", { name: m.cardShareClose(), exact: true }).click();
+    });
+
+    await test.step("the next link may last 30 days", async () => {
+      await openPanel(SCRIPTED);
+      await expect(allowance).toHaveText(m.cardShareAllowanceUnlimited({ count: 4 }));
+      await expect(month).toHaveJSProperty("disabled", false);
     });
   } finally {
     await close();

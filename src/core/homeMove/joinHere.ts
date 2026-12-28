@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { writePrivate } from "../devices/identity";
@@ -113,6 +114,16 @@ function readJoining(homeData: string): { joining: Joining; log: HandOverStepLog
   const steps = log.read();
   if (!joining || !steps) return null;
   return { joining: { ...joining, steps }, log };
+}
+
+/** Whether a join not settled yet may still take back what it set aside under `move`; one whose journal cannot be read may name any. */
+export async function joinNeeds(homeData: string, move: string): Promise<boolean> {
+  try {
+    const joining = await readFile(join(homeData, JOINING_FILE), "utf8");
+    return joiningSchema.parse(JSON.parse(joining)).id === move;
+  } catch (caught) {
+    return (caught as NodeJS.ErrnoException).code !== "ENOENT";
+  }
 }
 
 /** Removes the join's journal: its step log first, so a stop between leaves a journal that reads whole. */

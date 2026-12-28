@@ -68,6 +68,8 @@ describe("the feedback guard", () => {
 
   it.each([
     ["email address", "Reach me at maria.torres@example.com about it.", "maria.torres@example.com"],
+    // An email whose name reads as a key was refused as the key alone, its domain unnamed.
+    ["email address", "Reach me at xai-team@example.com about it.", "xai-team@example.com"],
     // The screen leaves a user name at a local computer drawn; a report still refuses it.
     ["email address", "It connected to maria@studio-mac.local first.", "maria@studio-mac.local"],
     ["home-folder path", "It wrote into /home/someone/notes today.", "/home/someone"],

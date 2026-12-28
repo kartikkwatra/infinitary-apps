@@ -12,12 +12,15 @@ import {
   type PlacementFacts,
   type PlacementFactsRequest,
 } from "@shared/placement";
+import { runtimeOfTool } from "@shared/runsIn";
 import type { ComputerSignIns } from "@shared/signIns";
 import { type WorkOrderResponse, workOrders } from "@shared/work";
 import { primeClaudeExecutable } from "../claude/claudeCli";
+import { runtimeFact } from "../environments/runtimeFacts";
 import { gitFound } from "../helper/found";
 import { captureLoginPath, hostEnv } from "../hostEnv";
 import { hostPlatform, thisDeviceSystem } from "../platform";
+import { programOutput } from "../programThread";
 import { onSearchPath } from "../userBin";
 import { forgeAuthRequired } from "../workspace/forgeAuth";
 import { git } from "../workspace/git";
@@ -36,12 +39,12 @@ export async function physicalComputerId(): Promise<string | null> {
     const platform = hostPlatform();
     if (platform === "darwin") {
       // Every user of this Mac, or of this virtual Mac, reads one platform UUID.
-      const { stdout } = await promisify(execFile)(
-        "/usr/sbin/ioreg",
-        ["-rd1", "-c", "IOPlatformExpertDevice"],
-        { env: hostEnv(), timeout: 5_000, maxBuffer: 64 * 1024 },
+      const args = ["-rd1", "-c", "IOPlatformExpertDevice"];
+      const listed = await programOutput(
+        { file: "/usr/sbin/ioreg", args, env: hostEnv(), maxBuffer: 64 * 1024 },
+        5_000,
       );
-      return hardwareIdentity(/"IOPlatformUUID"\s*=\s*"([0-9a-f-]{36})"/i.exec(stdout)?.[1]);
+      return hardwareIdentity(/"IOPlatformUUID"\s*=\s*"([0-9a-f-]{36})"/i.exec(listed)?.[1]);
     }
     if (platform === "linux") {
       // DMI's UUID is common to the machine's users and its containers, but
@@ -124,8 +127,10 @@ export async function readPlacementFacts(
     await Promise.all(
       request.tools.map(async (tool) => {
         try {
-          const found =
-            tool === "git"
+          const runtime = runtimeOfTool(tool);
+          const found = runtime
+            ? (await runtimeFact(runtime)).state === "ready"
+            : tool === "git"
               ? await gitFound(env)
               : tool === "claude"
                 ? (await primeClaudeExecutable(env)) !== undefined

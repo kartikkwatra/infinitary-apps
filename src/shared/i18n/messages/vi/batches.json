@@ -17,6 +17,7 @@
     "plural": "count",
     "other": "Lô #{number} · {count} thay đổi"
   },
+  "batchesPanelChangeClashesKey": "Xung đột với {key}",
   "batchesPanelChangeClashesTrial": "Xung đột trên lượt chạy sớm của #{number}",
   "batchesPanelChangeClashesWith": "Xung đột với {branch}",
   "batchesPanelChangeFits": "Khớp",
@@ -24,6 +25,8 @@
   "batchesPanelChangeMoved": "Đã thay đổi sau khi phê duyệt",
   "batchesPanelChangeRebuilding": "Đang xây dựng lại",
   "batchesPanelChangeRebuildingAhead": "Đang xây dựng lại, xung đột với {key}",
+  "batchesPanelChangeRefused": "Không thể vào lô: {reason}",
+  "batchesPanelChangeTrying": "Đang được thử",
   "batchesPanelChangeUnchecked": "Chưa kiểm tra",
   "batchesPanelChangeWaitsBatchCombine": "Chờ #{number} được kết hợp lại",
   "batchesPanelChangeWaitsBatchRepair": "Chờ lượt sửa chữa của #{number}",
@@ -136,6 +139,10 @@
     "plural": "count",
     "other": "{count} xung đột"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "other": "{count} xung đột với {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "other": "{count} xung đột với {branch}"
@@ -155,7 +162,15 @@
     "plural": "count",
     "other": "{count} đang xây dựng lại"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "other": "{count} không thể vào lô"
+  },
   "batchesPanelPracticeTrialNote": "Đã kiểm tra trên lượt chạy sớm của lô đang tạm giữ #{number}. Thay đổi xung đột ở đó chỉ được yêu cầu xây dựng lại khi lượt chạy đó trở thành phiên bản của lô.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "other": "{count} đang được thử"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "other": "{count} chưa kiểm tra"

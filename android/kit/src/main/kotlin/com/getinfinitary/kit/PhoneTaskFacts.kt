@@ -82,7 +82,13 @@ class PhoneTaskFacts(task: PhoneTask, modelName: (String) -> String, unreadable:
     val priority: String? = PhoneTaskList.Priority.of(task.priority)?.word
 
     data class CheckSummary(val overall: String, val words: String, val dot: String, val problem: String?)
-    data class PlanCounts(val done: Int, val total: Int, val skipped: Int, val current: String?)
+    data class PlanCounts(val done: Int, val total: Int, val skipped: Int, val current: String?) {
+        /**
+         * `2 of 4` in the summary. The message takes both numbers as text, so they are written in the region's digits
+         * here, as the skipped count and the folded ends beside them are: in Egypt's Arabic ٨ من ٢٣, never 8 من 23.
+         */
+        val countWords: String get() = PhoneMessages.uiTaskFactsPlanCount(done = PhoneCardLinks.number(done), total = PhoneCardLinks.number(total))
+    }
 
     /** One dot on the summary's plan line: an item, or a counted fold of finished or later items. */
     data class PlanNode(val label: String, val short: String, val state: String, val group: Int?)
@@ -117,6 +123,9 @@ class PhoneTaskFacts(task: PhoneTask, modelName: (String) -> String, unreadable:
         internal fun restWords(posture: PhoneTask.WorkPosture): String? {
             posture.critique?.let { critique ->
                 return critique.model?.let { PhoneMessages.taskPostureCritique(model = it) } ?: PhoneMessages.taskPostureCritiqueStarting()
+            }
+            posture.advice?.let { advice ->
+                return advice.model?.let { PhoneMessages.taskPostureAdvice(model = it) } ?: PhoneMessages.taskPostureAdviceStarting()
             }
             if (posture.maintainers == true) return PhoneMessages.taskPostureMaintainers()
             if (posture.putOff == "event" && posture.outside != null) return PhoneMessages.taskPosturePutOffEvent(source = posture.outside)

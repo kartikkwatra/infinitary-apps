@@ -36,13 +36,19 @@ Pas encore d’ordinateur ? Touchez Découvrir un exemple pour essayer l’app a
 
 ## What's New
 
-- L’app et son widget d’écran d’accueil s’ouvrent de nouveau sur les iPhone et iPad sous iOS 18 à 25.
-- Une tâche a désormais un onglet « Chronologie » qui montre où est passé son temps : travail, vérifications, revue, attente de votre part et plus.
-- Une carte de plan prête à approuver a désormais un bouton « Critiquer » : un relecteur indépendant lit le plan, qui est revu avant votre décision.
-- Quand votre ordinateur est hors de portée, « Votre ordinateur », dans les Réglages, permet d’essayer une autre adresse pour le joindre.
-- Quand vous vous concentrez sur un projet, l’onglet « Panneaux » laisse de côté les panneaux réservés à d’autres projets.
-- Votre équipage peut désormais créer des images, comme des icônes et des illustrations, avec votre forfait Codex payant ou votre abonnement Grok.
-- Un balayage sur vos cartes tourne désormais la carte même quand le téléphone est occupé.
+- Appelez votre second avec le bouton à côté du champ de message et parlez-en de vive voix. Pendant l’appel, demandez-lui de parcourir vos cartes ou de répondre à celle affichée. Un modèle de voix en direct doit être choisi sur votre ordinateur.
+- Les cartes remplissent l’écran pendant la lecture, sur iPhone et dans les fenêtres étroites d’iPad.
+- Partagez une carte sous forme de lien web que d’autres peuvent lire, voter et annoter.
+- Copiez d’une carte un brouillon d’e-mail, une réponse ou une commande d’une seule pression.
+- Affichez en plein écran une photo en attente avant de l’envoyer.
+- Les Réglages ont désormais deux côtés, « Second » et « Ce téléphone », et vous pouvez y rechercher les mises à jour de votre ordinateur.
+- Signalez un contenu offensant ou nuisible écrit par un modèle.
+- L’app parle désormais polonais et tchèque.
+- Moins de chauffe et de batterie consommée : les panneaux que vous ne voyez pas se reposent jusqu’à leur ouverture, et l’animation de l’équipage travaille bien moins.
+- Le défilement et le balayage sont plus fluides pendant que votre équipage travaille.
+- Annoter ouvre désormais une note sur n’importe quels mots sélectionnés dans une carte.
+- L’onglet Tâches ne se fige plus quand vos tâches sont nombreuses.
+- La vidéo d’une carte a désormais le son, même en mode silencieux.
 
 Certaines de ces nouveautés demandent la dernière version d’Infinitary sur votre ordinateur.
 

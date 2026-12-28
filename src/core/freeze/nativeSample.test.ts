@@ -282,7 +282,7 @@ class Bench {
       work: () =>
         start(
           (name: string) => standIns[name] ?? real(name),
-          { platform: "darwin", pid: 4242, hrtime: process.hrtime },
+          { platform: "darwin", pid: 4242, hrtime: process.hrtime, on: () => {} },
           (work: () => void, ms: number) => setTimeout(due(work), ms),
           (work: () => void, ms: number) => setInterval(due(work), ms),
         ),

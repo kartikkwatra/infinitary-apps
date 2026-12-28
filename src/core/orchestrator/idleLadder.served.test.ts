@@ -1210,11 +1210,12 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
 
     it("the job bound", async () => {
       let started = clock.now;
-      const { ops, ledger, taskId, at, idleSince } = await stopped({
+      const { ops, ledger, taskId, at, idleSince, answersJobAsk } = await stopped({
         hasRunningJobs: () => true,
         oldestRunningJob: () => ({ jobId: "poll-1", command: "gh run watch", startedAt: started }),
       });
       started = idleSince;
+      await answersJobAsk();
       await at(JOB_BOUND_MS + minutes(30));
       expect(boundWakes(ops)).toEqual([
         `[fm-op] task ${taskId} "Job" has had a background job running for 2.5 hours: "gh run watch". It no longer counts as the task moving, so the idle ladder now watches the task; the job itself keeps running.`,
@@ -1317,6 +1318,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       job = { ...job, startedAt: idleSince };
       const boundRows = (sorts: { rule: string }[]) =>
         sorts.filter((sort) => sort.rule === "job-bound");
+      await harness.answersJobAsk();
       await at(JOB_BOUND_MS);
       expect(boundWakes(harness.ops)).toHaveLength(1);
       expect(boundRows(harness.sorts)).toHaveLength(1);
@@ -1411,6 +1413,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
       await settle();
       await sweepWhenDue(harness, taskId);
       await endTurn(crewmate, taskId);
+      await harness.answersJobAsk();
       clock.now = idleSince + JOB_BOUND_MS;
       supervisor.watch.reconcileIdle(clock.now);
       await settle();

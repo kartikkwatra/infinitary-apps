@@ -201,6 +201,40 @@ describe("a crewmate's start_program (INF-3022)", () => {
     expect(h.ops.filter((line) => line.includes(`the program on task ${program.key}`))).toEqual([]);
   });
 
+  // The wait's end names no question, so the first mate would never hear of this one.
+  it("tells the first mate of a question the program's end took down, though the crewmate waits on it", async () => {
+    const h = await started();
+    await h.spec?.onStartProgram?.({
+      title: "Cap each renderer",
+      goal: "Cap the result each renderer draws at 4 KiB.",
+      script: TWO_PARTS,
+      args: { files: ["src/meter.ts"] },
+      bound: 1,
+    });
+    const program = h.tasks.list().find((row) => row.shape?.program);
+    if (!program) throw new Error("No program was filed");
+    await h.spec?.onReport?.("Started the program that caps each renderer.");
+    await h.endTurn();
+    await h.part(program.id, 0);
+    h.supervisor.cards.put({
+      id: "ask",
+      taskId: program.id,
+      author: "firstmate",
+      priority: 50,
+      title: "Cap the gauge too?",
+      meta: "",
+      body: "<p>The gauge renders as much.</p>",
+      actions: [{ id: "yes", label: "Yes", default: true }],
+      status: "ready",
+      createdAt: Date.now(),
+    });
+    await h.report(program.id, 0, "Capped src/meter.ts.");
+    await vi.waitFor(() => expect(h.tasks.get(program.id)?.status).toBe("done"), WAIT);
+    const ended = h.ops.filter((line) => line.includes(`the program on task ${program.key}`));
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toContain('"Cap the gauge too?" (card ask; choices: "Yes")');
+  });
+
   it("steers the bound to the crewmate that started it, which raises it and later stops another", async () => {
     const h = await started();
     await h.spec?.onStartProgram?.({

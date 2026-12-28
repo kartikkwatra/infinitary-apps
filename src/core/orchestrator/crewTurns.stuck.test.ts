@@ -7,7 +7,7 @@
  * inbox (tests/helpers/idleLadderHarness.ts), and reads the feed, the
  * status, the first mate's wakes and the prompts the crewmate was sent.
  */
-import { AT_PROVIDER_WORDS, workPostureLabel } from "@shared/workPosture";
+import { atProviderWords, workPostureLabel } from "@shared/workPosture";
 import { describe, expect, it } from "vitest";
 import { endTurn, fakeCrewmate, fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
 import {
@@ -73,7 +73,7 @@ describe("a crewmate stuck at its provider", () => {
       /^Problem: the provider refused the crewmate's request - the app tries again on its own \(1 try failed since .+\)$/,
     );
     expect(first).not.toMatch(/\btry again\b/);
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.retrying);
+    expect(statusOf(harness)).toBe(atProviderWords("retrying"));
     expect(ops.filter((op) => op.includes("failed at the provider"))).toHaveLength(1);
 
     await sweepWhenDue(harness, taskId);
@@ -84,7 +84,7 @@ describe("a crewmate stuck at its provider", () => {
 
     // Stuck: the status and one updated feed line say so, the timeline keeps
     // each refusal in the provider's own words, and the first mate hears once.
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     const outageLines = feedOf(harness).filter((line) => line.includes("provider refused"));
     expect(outageLines).toHaveLength(1);
     expect(outageLines[0]).toMatch(
@@ -134,7 +134,7 @@ describe("a crewmate stuck at its provider", () => {
     await failTurn(crewmate, taskId, REFUSAL);
     expect(inbox.stuck(taskId)).toBeUndefined();
     expect(stuckWakes(ops)).toEqual([]);
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.retrying);
+    expect(statusOf(harness)).toBe(atProviderWords("retrying"));
     // An outage in the same words, however often, keeps the honest retry.
     for (let outage = 0; outage < STUCK_REFUSAL_LIMIT + 1; outage++) {
       await sweepWhenDue(harness, taskId);
@@ -159,7 +159,7 @@ describe("a crewmate stuck at its provider", () => {
     }
     expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
     expect(stuckWakes(ops)).toHaveLength(1);
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
   });
 
   // INF-7250's finding 1, started by the captain: a refusal by the model's
@@ -215,7 +215,7 @@ describe("a crewmate stuck at its provider", () => {
       await failTurn(crewmate, taskId, safetyRefusal(refusal), refused);
     }
     expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     // The feed names the refusal as a stuck 400 refusal's line does.
     expect(feedOf(harness).filter((line) => line.startsWith("Stuck at its provider"))).toEqual([
       expect.stringMatching(
@@ -251,7 +251,7 @@ describe("a crewmate stuck at its provider", () => {
     const prompts = crewmate.promptCalls.length;
     await failTurn(crewmate, taskId, CLAUDE_BYPASS_WITHHELD_TEXT, { bypassWithheld: true });
     expect(inbox.stuck(taskId)).toMatchObject({ refusals: 1 });
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     expect(feedOf(harness).at(-1)).toMatch(
       /^Stuck at its provider: a Claude Code policy leaves this crewmate neither permission bypass nor auto mode, so it cannot run commands or edit files, 1 try in a row since .+ - the app stopped retrying, and your first mate is choosing what to do$/,
     );
@@ -327,7 +327,7 @@ describe("a crewmate stuck at its provider", () => {
       await failTurn(crewmate, taskId, safetyRefusal(1));
     }
     expect(inbox.stuck(taskId)).toBeUndefined();
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.retrying);
+    expect(statusOf(harness)).toBe(atProviderWords("retrying"));
 
     // One refusal, then a turn that goes through: nothing stays stuck or held.
     await sweepWhenDue(harness, taskId);
@@ -358,7 +358,7 @@ describe("a crewmate stuck at its provider", () => {
     await failTurn(crewmate, taskId, REFUSAL);
     expect(stuckWakes(ops)).toHaveLength(2);
     expect(stuckWakes(ops)[1]).toContain("the same way 4 times in a row");
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
 
     await supervisor.steer.steerCrewmate(taskId, "answer with what you have");
     await settle();
@@ -457,7 +457,7 @@ describe("a crewmate stuck at its provider", () => {
     await refuseUntilStuck(harness, notSupported);
     expect(crewmate.promptCalls).toHaveLength(prompts + 2);
     expect(inbox.stuck(taskId)).toMatchObject({ refusals: STUCK_REFUSAL_LIMIT });
-    expect(statusOf(harness)).toBe(AT_PROVIDER_WORDS.stuck);
+    expect(statusOf(harness)).toBe(atProviderWords("stuck"));
     expect(stuckWakes(ops)).toHaveLength(1);
     expect(stuckWakes(ops)[0]).toContain(notSupported);
     expect(stuckWakes(ops)[0]).toContain("unstick move, to move it to Claude Opus 5.5");

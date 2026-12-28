@@ -147,6 +147,7 @@ async function main() {
     usage: (reading, read) => console.log(`${reading}: ${JSON.stringify(read.tokens ?? null)}`),
   });
   const verdict = await review(JSON.parse(readFileSync(values.input, "utf8")), ask);
+  mkdirSync(dirname(values.out), { recursive: true });
   writeFileSync(values.out, `${JSON.stringify(verdict, null, 2)}\n`);
   console.log(`Verdict: ${verdict.result}`);
 }

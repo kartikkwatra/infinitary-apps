@@ -16,9 +16,9 @@ export const WAITING = "waiting on author";
 export const ACCEPTED = "accepted";
 /** On an issue whose work a release holds, once its reporter was thanked; its mark closes the issue if still open. */
 export const RELEASED = "released";
-/** On an issue the maintainer's crew will not plan, whose change a pull request from anyone is welcome to make. */
+/** On a bug the maintainer's crew does not take or an issue it will not plan, whose change a pull request from anyone is welcome to make. */
 export const PR_WELCOME = "pr-welcome";
-/** On a bug GitHub's side of intake answered first; the local round files its reproduce step. */
+/** On a high priority bug from GitHub's side of intake, with or without its first reply; the local round sends the reply it lacks and files its reproduce step. */
 export const NEEDS_REPRODUCE = "needs reproduce";
 /** On an issue GitHub's side of intake left to the local round, for a decision or a reply it will not send. */
 export const NEEDS_MAINTAINER = "needs maintainer";

@@ -19,11 +19,12 @@ import {
 } from "../../../tests/helpers/scriptedClaudeContract";
 import { renderDirections } from "../knowledge/directions";
 import { crewmateRenewedNote, crewmateRestartText } from "../orchestrator/crewSession";
-import { JOB_BOUND_MS } from "../orchestrator/idleLadder";
+import { JOB_ASK_MS, JOB_BOUND_MS } from "../orchestrator/jobBound";
 import { unnamedBackgroundWork } from "../orchestrator/jobWakes";
 import { crewmateSessionsDir } from "../paths";
 import { CREWMATE_TOOLS } from "../pi/crewmateTaskTools";
 import { crewmateComputersNote } from "../pi/piResources";
+import { crewmateFoldersNote } from "../prompts/crewGuides";
 import type { CrewmateTool } from "../session/tools";
 
 /**
@@ -83,6 +84,7 @@ describe("a task that runs on a computer that runs work", () => {
   // in the Claude client".
   describe("words about a Pi crewmate's background job there (INF-1536)", () => {
     async function endTurnWithJob(at: Awaited<ReturnType<typeof world>>, taskId: string) {
+      const waiting = "The suite runs as a background job; I will pick up its result.";
       const answered = "I pick up its result when it ends.";
       model([
         {
@@ -93,11 +95,14 @@ describe("a task that runs on a computer that runs work", () => {
             },
           ],
         },
-        { text: "The suite runs as a background job; I will pick up its result." },
+        { text: waiting },
         { text: answered },
       ]);
       const requests = api.requests.length;
       await at.start(taskId);
+      await expect.poll(() => at.home().tasks.get(taskId)?.outcome).toBe(waiting);
+      ahead += JOB_ASK_MS;
+      at.home().supervisor.watch.reconcileIdle(now());
       await expect.poll(() => at.home().tasks.get(taskId)?.outcome).toBe(answered);
       // The check-back ask is the newest thing its turn after the job's receipt was told.
       const ask = JSON.stringify(api.requests[requests + 2]?.body.messages?.at(-1) ?? null);
@@ -199,13 +204,16 @@ describe("a task that runs on a computer that runs work", () => {
         ],
       },
       { text: waiting },
-      // Its turn ended with the job running: the one check-back ask (INF-1244).
+      // The one question about the job its turn left running (INF-1244).
       { text: answered },
       { text: "Running the suite again." },
     ]);
     const requests = api.requests.length;
     await at.start("t-job");
     const home = at.home();
+    await expect.poll(() => home.tasks.get("t-job")?.outcome).toBe(waiting);
+    ahead += JOB_ASK_MS;
+    home.supervisor.watch.reconcileIdle(now());
     await expect.poll(() => home.tasks.get("t-job")?.outcome).toBe(answered);
     const job = /background job ([0-9a-f]{8})/.exec(said(api.requests[requests + 1]))?.[1];
     expect(job).toBeDefined();
@@ -391,7 +399,16 @@ describe("a task that runs on a computer that runs work", () => {
       here: "Builder",
       workers: [{ name: "Builder", sameComputer: true }],
     });
-    expect(claude.served().at(-1)?.said).toBe(`${told}\n\nMake it blue too.\n\n${computers}`);
+    // It names the task's folders there too, since the prompt names none.
+    const own = at.folders("t-renew");
+    const folders = crewmateFoldersNote({
+      evidenceDir: own.evidence,
+      tempDir: own.temp,
+      cardBodiesDir: own.cardBodies,
+    });
+    expect(claude.served().at(-1)?.said).toBe(
+      `${told}\n\nMake it blue too.\n\n${folders}\n\n${computers}`,
+    );
     await expect.poll(() => home.tasks.get("t-renew")?.activity).toBe("idle");
 
     const completedSessions = home.tasks.archive.sessions("t-renew");
@@ -527,10 +544,12 @@ describe("a task that runs on a computer that runs work", () => {
       relative(moved.sessions, file),
     );
     await expect.poll(() => readFileSync(copy, "utf8")).toBe(readFileSync(file, "utf8"));
+    // Its next turn names the folders where they are now, and its prompt none of the old ones.
+    const next = said(api.requests[requests]);
+    expect(next).toContain(`Your evidence folder is ${moved.evidence} (`);
+    expect(next).toContain(`Your temporary folder is ${moved.temp} (`);
+    expect(next).toContain(`Your card body folder is ${moved.cardBodies} (`);
     const system = JSON.stringify(api.requests[requests]?.body.system);
-    expect(system).toContain(moved.evidence);
-    expect(system).toContain(moved.cardBodies);
-    expect(system).toContain(moved.temp);
     expect(system).not.toContain(`${join(older.root, "..", "..", "..")}/`);
     expect(said(api.requests[requests])).not.toContain("Your working copy was");
 

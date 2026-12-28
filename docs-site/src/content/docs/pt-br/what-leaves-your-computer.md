@@ -33,6 +33,13 @@ Nada mais do seu projeto vai junto.
 Desligue **Geração de imagens** em Ajustes → **Inteligência** e nada sai.
 Veja [Geração de imagens](/pt-br/subscriptions-and-quota/#image-generation).
 
+## Vídeos que sua tripulação cria {#videos-your-crew-makes}
+
+Quando um tripulante cria um vídeo, o prompt dele e a imagem inicial que ele indica, se houver, saem para a xAI pela sua assinatura do Grok, e o vídeo volta.
+Nada mais do seu projeto vai junto.
+Desligue **Geração de vídeos** em Ajustes → **Inteligência** e nada sai.
+Veja [Geração de vídeos](/pt-br/subscriptions-and-quota/#video-generation).
+
 ## Seus projetos vão para onde eles ficam {#your-projects-go-where-they-live}
 
 Um tripulante trabalha em uma cópia de trabalho do seu projeto no seu computador.
@@ -46,6 +53,9 @@ Quando um tripulante prepara uma cópia de trabalho ou faz a tarefa dele, ele po
 Os computadores e celulares que você adiciona conversam com o computador onde seu imediato mora.
 Ajustes → **Dispositivos** diz como eles o encontram.
 **Pela internet** diz “Nunca. O Infinitary não abre este computador para a internet.”
+
+Quando você ativa as notificações em um navegador pareado, seu computador envia o título e as primeiras palavras de cada cartão novo ao serviço de notificações desse navegador, operado pelo Google, pela Mozilla, pela Microsoft ou pela Apple.
+Elas são criptografadas de ponta a ponta, então só esse navegador consegue lê-las: o serviço sabe que uma chegou, mas nunca o que ela diz.
 
 Um login que você digita para outro computador vai para esse computador uma vez.
 O computador onde seu imediato mora não guarda nenhuma cópia.
@@ -135,10 +145,11 @@ Veja [Atualizar e remover o Infinitary](/pt-br/update-and-remove/).
 
 ## Painéis e manuais compartilhados {#shared-panels-and-runbooks}
 
-O Infinitary lê uma vez por dia a lista pública de painéis e manuais que as pessoas compartilham, um único arquivo no GitHub, e lê de novo quando você pede para adicionar um.
-A solicitação é igual em todos os computadores: não leva conta, ID nem contagem, nem nada sobre você ou seu trabalho.
+O Infinitary lê uma vez por dia a lista pública de painéis e manuais que as pessoas compartilham, um único arquivo no GitHub, e lê de novo quando você abre **Comunidade** em Ajustes ou pede para adicionar um.
+A solicitação informa a versão da lista que já tem, então uma lista sem mudanças não é enviada de novo.
+Ela não leva conta, ID nem contagem, nem nada sobre você, seu trabalho ou o que você busca.
 O GitHub vê o endereço de internet de onde ela vem, como qualquer site.
-Quando você pede para adicionar um da lista, os arquivos vêm do repositório público do autor no GitHub.
+Quando você abre um item da lista ou pede para adicioná-lo, os arquivos vêm do repositório público do autor no GitHub.
 
 ## Ditado {#dictation}
 
@@ -147,11 +158,20 @@ Na primeira vez que você o usa, ele pergunta antes de baixar, uma única vez, o
 Mesmo quando o imediato roda em outro computador, o áudio não sai do computador em que você dita.
 Cada computador tem sua própria tecla de ditado, seu próprio botão para ativá-lo e seu próprio modelo de fala.
 
+## Um cartão que usa sua câmera ou seu microfone {#a-card-that-uses-your-camera-or-microphone}
+
+O que um cartão vê ou ouve por uma câmera ou um microfone que você permitiu fica naquele computador até você pressionar algo no cartão.
+Ao pressionar, um pouco disso pode ser enviado como parte da sua resposta, como uma pontuação, um movimento ou um instante de som.
+Isso vai para o seu imediato ou para o tripulante que escreveu o cartão e, portanto, para o provedor por meio do qual eles pensam.
+Veja [Um cartão que usa sua câmera ou seu microfone](/pt-br/cards-and-decisions/#a-card-that-uses-your-camera-or-microphone).
+
 ## Ligações com o seu imediato {#calls-with-your-first-mate}
 
-Uma ligação é a única vez em que a sua voz sai do seu computador.
-Durante uma ligação que você iniciou, o que você diz, o título, o texto e as opções do cartão à sua frente e as respostas faladas do seu imediato vão para o modelo de voz ao vivo que você escolheu, com o seu próprio login ou chave: para a xAI no Grok Voice, o Google no Gemini, a OpenAI no GPT-Live e no GPT-Realtime, a Amazon no Nova Sonic, ou o OpenRouter, que os repassa à xAI.
+Uma ligação envia a sua voz enquanto você fala.
+Durante uma ligação que você iniciou, o que você diz, o título, o texto e as opções do cartão à sua frente, o título, o título da tarefa e a chave da tarefa de cada cartão aberto e as respostas faladas do seu imediato vão para o modelo de voz ao vivo que você escolheu, com o seu próprio login ou chave: para a xAI no Grok Voice, o Google no Gemini, a OpenAI no GPT-Live e no GPT-Realtime, a Amazon no Nova Sonic, ou o OpenRouter, que os repassa à xAI.
+O GPT-Live, que só conversa, não recebe a lista dos seus cartões abertos.
 Escolher um modelo também faz uma breve ligação de teste, que envia palavras fixas, não a sua voz.
+**Ouvir**, nos ajustes da voz, também envia palavras fixas, não a sua voz, e só na primeira vez de cada voz e ritmo.
 Nada vai até você aceitar a tela de aprovação desse provedor em Ajustes → **Inteligência** → **Voz ao vivo**.
 Uma ligação do seu celular ou tablet envia a sua voz ao seu computador pela mesma conexão que o resto do trabalho dele ([Seus outros computadores e seu celular](#your-other-computers-and-your-phone)), e o seu computador a repassa.
 O Infinitary guarda as palavras ouvidas e ditas como texto no seu computador e nunca guarda o som.
@@ -198,6 +218,16 @@ Seu clique em **Enviar feedback** a publica, publicamente, na sua própria conta
 - Antes do seu clique, uma única coisa vai para o GitHub: uma busca por issues parecidas, cujas palavras passam pela mesma verificação.
 
 Veja [Obter ajuda](/pt-br/get-help/#send-feedback-from-the-app).
+
+## Um painel ou manual que você compartilha {#a-panel-or-runbook-you-share}
+
+É você quem começa: pressione **Compartilhar** em um painel ou manual que você fez, ou peça ao seu imediato.
+Um cartão mostra cada arquivo, a ficha e a conta do GitHub, e seu clique em **Compartilhar publicamente** os publica para qualquer pessoa ler.
+
+- Os arquivos vão para um repositório público seu no GitHub, e um pull request os lista no projeto público do Infinitary.
+- Sua conta do GitHub também recebe uma cópia desse projeto, de que o GitHub precisa para o pull request.
+- O Infinitary interrompe o que contiver uma chave, um caminho para sua pasta pessoal ou um dado pessoal que ele conhece, a menos que você diga que esse dado deve ser público.
+- Antes do seu clique, o Infinitary só lê do GitHub: sua conta, seu repositório com esse nome e as fichas que já estão lá.
 
 ## Uma denúncia que você envia do seu celular {#a-report-you-send-from-your-phone}
 

@@ -35,8 +35,9 @@ import {
 import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 import type { TaskSeed } from "../tasks/seedTask";
 import { DELIVERY_CHANGES, DELIVERY_COMPACT, DELIVERY_COMPLETE } from "./contextDelivery";
+import { FOLD_RECOVERY } from "./contextRecovery";
 import type { FirstmateAgent } from "./firstmateAgent";
-import { FOLD_RECOVERY, OPEN_ASKS_LISTED } from "./firstmateContext";
+import { OPEN_ASKS_LISTED } from "./firstmateContext";
 import { IN_TURN } from "./openWork";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -769,7 +770,6 @@ describe("INF-1712: a context carries what changed, and a fold's context brings 
       ] satisfies TaskSeed[],
       seedCards: [crewCard("card-t3-1", "t3", "Which oil?", "<p>Two oils would do.</p>")],
       knowledge: true,
-      automaticReadsHours: () => false,
       appToolCommands: () => true,
       now: () => Date.parse("2026-12-22T08:43:41.544Z"),
     };
@@ -1428,7 +1428,7 @@ describe("INF-1712: a context carries what changed, and a fold's context brings 
       words: `Message 3: ${"keep the meter steady ".repeat(40)}`,
     });
     const card = jsonOf(textOf(await read?.execute("o3", { card: "card-t1-1" })));
-    expect(card).toMatchObject({ state: "open", body: "<p>Two ways to retry.</p>" });
+    expect(card).toMatchObject({ state: "open", body: "Two ways to retry." });
     expect(card.messages).toEqual([expect.objectContaining({ who: "captain", text: replied })]);
     // INF-1879: put-away keeps the question open; an author withdrawal supplies closed history to this reader.
     supervisor.close("card-t1-1");

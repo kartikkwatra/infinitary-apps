@@ -30,7 +30,10 @@ export const CLOSED_ORIGIN = "http://127.0.0.1:9";
  * never in CI (docs/test-cohorts.md, "Live tests").
  */
 export const LIVE_LANES = [
+  "INFINITARY_ANTIGRAVITY_TOOLS_LIVE",
+  "INFINITARY_CLAUDE_REATTACH_LIVE",
   "INFINITARY_CLAUDE_SEAT_LIVE",
+  "INFINITARY_CLAUDE_REVIEWER_LOOK_LIVE",
   "INFINITARY_CLAUDE_TIMED_WAIT_LIVE",
   "INFINITARY_LIVE_PUSH_RELAY",
 ] as const;
@@ -90,6 +93,7 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
   listingsUrl: setting("LISTINGS_URL", at("/listings/index.json")),
   piCatalogUrl: setting("PI_CATALOG_URL", at("/pi-dev")),
   pushRelayUrl: setting("PUSH_RELAY_URL", at("/v1/push")),
+  browserPushService: setting("BROWSER_PUSH_SERVICE", CLOSED_ORIGIN),
   shareServiceUrl: setting("SHARE_SERVICE_URL", CLOSED_ORIGIN),
   jevUrl: setting("JEV_URL", at("/jev")),
   geminiUrl: setting("GEMINI_DECISIONS_URL", at("/gemini-decisions")),
@@ -98,7 +102,9 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
     "OPENCODE_GO_DECISIONS_BASE_URL",
     at("/inference/go/systemone/v1"),
   ),
+  grokVideoUrl: setting("GROK_VIDEO_URL", at("/v1")),
   liveVoiceGrokUrl: setting("LIVE_VOICE_GROK_URL", "ws://127.0.0.1:9/v1/realtime"),
+  liveVoiceGeminiUrl: setting("LIVE_VOICE_GEMINI_URL", "http://127.0.0.1:9"),
   liveVoiceOpenAiUrl: setting("LIVE_VOICE_OPENAI_URL", "ws://127.0.0.1:9/v1"),
   // Macs nearby listen through a stand-in that finds none (docs/devices.md, "Macs nearby").
   dnsSd: {
@@ -116,6 +122,7 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
   fseventsdFixturePrompt: { open: "a switch on that fixture" },
   earlyLaunchMs: { open: "a period; reaches nothing" },
   inboxGraceMs: { open: "a period; reaches nothing" },
+  reportHoldMs: { open: "a period; reaches nothing" },
   homeMoveOfferMs: { open: "a period; reaches nothing" },
   quotaFixtureDir: { open: "fixture files a journey names, read instead of the endpoints above" },
   placedClaudePolicy: {
@@ -124,6 +131,9 @@ export const CLOSED_STAND_INS: { [K in keyof StandIns]-?: Closed } = {
   claudePolicy: { open: "a fixture file a journey names" },
   managedClaudeSettings: { open: "a fixture file a journey names" },
   loopbackPort: { open: "the port a launch keeps its own connection to; the launcher names it" },
+  browserDoorPort: {
+    open: "the loopback port a journey's own browser door answers on; the journey names it",
+  },
   addresses: { open: "addresses a picture shows; no connection is made to them" },
   joinsFromAnotherMac: { open: "a flag whose unset value, false, is the closed one" },
   comingSoonRuns: { open: "a switch on dormant code; reaches nothing" },
@@ -153,6 +163,8 @@ const CLOSED_OWNER_READS = (where: Where): Record<string, string> => ({
   INFINITARY_GIT_UPSTREAM_URL: CLOSED_ORIGIN,
   INFINITARY_GITHUB_CLI: "none",
   INFINITARY_TAILSCALE_BIN: "none",
+  // The browser door never reads or asks this computer's own Tailscale app (docs/browser-door.md).
+  INFINITARY_TAILSCALE_APP_BIN: "none",
   INFINITARY_RUN_START_ENTRY: join(where.dir, "no-start-entry"),
 });
 

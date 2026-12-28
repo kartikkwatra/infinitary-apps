@@ -38,7 +38,7 @@ import SwiftUI
     /// The entry Home shows, when it is one of the panels' cards.
     var shownCard: String? { didSet { if shownCard != oldValue { releaseCardPages() } } }
 
-    private let session: ReadOnlySession
+    private var session: ReadOnlySession
     private let context: PhoneMessageContext
     /// The captain's panels and the app's own the computer shows (INF-6295 piece A), as the column and the cards read them.
     private var all: [PhonePanel] { personal + app }
@@ -65,8 +65,11 @@ import SwiftUI
     private func counts(_ panel: PhonePanel) -> Bool { !panel.ownPresence || hosts[panel.id]?.decidedShown == true }
     private func offForFocus(_ id: String) -> Bool { PhonePanelOrder.offForFocus(id, layout: layout, focus: focus) }
 
-    /// Reads the computer's panels and layout and hears their pushes, for as long as the computer serves them.
-    func run() async {
+    /// Reads the computer's panels and layout and hears their pushes, for as long as the computer serves them, on
+    /// `session`: a join of the same computer again keeps the workspace and hands it a new connection, and every page made
+    /// on the one it stopped would wait on it forever under its title.
+    func run(on session: ReadOnlySession) async {
+        if session !== self.session { serve(session) }
         session.onPanelPush = { [weak self] pushes in self?.heard(pushes) }
         session.onPanelResync = { [weak self] in
             guard let self else { return }
@@ -78,6 +81,21 @@ import SwiftUI
             for host in pages { host.regrant() }
         }
         await read()
+        var turn = 0
+        while (try? await Task.sleep(for: .seconds(PhonePanelHold.turnSeconds))) != nil {
+            turn += 1
+            for host in pages { host.take(turn: turn) }
+        }
+    }
+
+    /// Moves to a new connection to the same computer: every page closes, and the next read draws the panels afresh on
+    /// it. The folds stay, as they do across a relaunch.
+    private func serve(_ next: ReadOnlySession) {
+        for host in pages { host.close() }
+        hosts = [:]; cardHosts = [:]
+        // A read still waiting on the stopped connection never ends: each is asked again on the new one.
+        libraries = [:]; appPanelFiles = [:]
+        session = next
     }
 
     private func read() async {
@@ -92,19 +110,12 @@ import SwiftUI
               layout: prefs.map(PhonePanelLayout.of(preferences:)) ?? layout)
     }
 
-    /// One live push, or a replay's pushes in order, which each page hears in one call: those its reads, store or cards
-    /// hear (`PhonePanelRequest.pagePushes`), never the panel list's own, which only this model reads.
+    /// One live push, or a replay's pushes in order, which each page hears in one call: those its own reads and store
+    /// hear (`PhonePanel.hears`), never the panel list's own, which only this model reads. A page nobody sees hears them
+    /// later (`PhonePanelHold`).
     private func heard(_ pushes: [PhonePanelPush]) {
         for push in pushes { heardList(push.channel, push.payload) }
-        let paged = pushes.filter { PhonePanelRequest.pagePushes.contains($0.channel) }
-        if paged.count == 1, let push = paged.first {
-            for host in pages { host.push(push.channel, push.payload) }
-            return
-        }
-        // Read into the page's form once for every page, rather than once a page.
-        let list = paged.compactMap { push in (try? push.payload.foundation).map { ["channel": push.channel, "payload": $0] as [String: Any] } }
-        guard !list.isEmpty else { return }
-        for host in pages { host.pushes(list) }
+        for host in pages { host.hear(pushes) }
     }
 
     private func heardList(_ channel: String, _ payload: PhoneJSON) {
@@ -142,6 +153,8 @@ import SwiftUI
         // A panel that left the computer's list, or whose code is not built, takes its cards with it (`closeCards`).
         cards.keepOnly(panels: Set(all.filter { $0.frame != nil }.map(\.id)))
         syncCardPages()
+        // The card Home shows asks for its page only as it comes to show; one shown through a new connection gets it here.
+        if let shownCard, cardHosts[shownCard] == nil { _ = cardHost(shownCard) }
         tellStates()
     }
 
@@ -344,10 +357,45 @@ import SwiftUI
     }
 }
 
+/// What the panels model's run is for: one connection, while it serves panels. A join of the same computer again keeps the
+/// computer's id, so the connection itself, not the computer, starts the run afresh.
+struct PhonePanelsRun: Hashable {
+    let session: ObjectIdentifier
+    let serves: Bool
+}
+
+/// The top margin of the Panels column's scroller: the inset the top bar and the lines under it take while they show. The
+/// margin stays as the bar steps aside, and the scroller runs under the bar, so nothing in it changes as the bar moves and
+/// the words keep their place. Left to the safe area, iOS takes the bar's height out twice from a page a finger holds,
+/// which puts the page at its top and brings the bar straight back.
+struct PhonePanelsTop: Equatable {
+    private(set) var margin: CGFloat = 0
+    /// The column's height below the margin.
+    private(set) var room: CGFloat = 600
+    private var top: CGFloat = 0
+    private var width: CGFloat?
+
+    /// The column's size and top inset. While the bar shows, an inset that shrinks is a line under it leaving, and one that
+    /// grows may be the bar still on its way back, which is not yet the inset at rest. A new width is a new layout.
+    mutating func read(_ size: CGSize, top: CGFloat, barAside: Bool) {
+        if width != size.width || (!barAside && top < self.top) { margin = top }
+        else if !barAside { margin = max(margin, top) }
+        width = size.width; self.top = top
+        room = size.height + top - margin
+    }
+    /// A drag began with the bar in place, so the inset now is the one at rest: a line may have left while the bar was
+    /// aside. An animation's completion cannot say so, since the navigation bar's return is not one of SwiftUI's.
+    mutating func dragBegan() {
+        room += margin - top
+        margin = top
+    }
+}
+
 /// The Panels tab: every panel under its title, its status mark and an added one's owner word, one under another, at the column's width.
 struct PhonePanelsColumn: View {
     let model: PhonePanelsModel
-    @State private var room: CGFloat = 600
+    @State private var top = PhonePanelsTop()
+    @Environment(PhoneMessageContext.self) private var messageContext: PhoneMessageContext?
 
     var body: some View {
         ScrollView {
@@ -355,7 +403,7 @@ struct PhonePanelsColumn: View {
                 ForEach(model.drawn) { panel in
                     if let host = model.hosts[panel.id] {
                         PhonePanelSection(panel: panel, host: host, folded: model.folded.contains(panel.id),
-                                          pressing: { model.pressing.contains($0.key(panel.id)) }, fillHeight: max(240, room * 0.7),
+                                          pressing: { model.pressing.contains($0.key(panel.id)) }, fillHeight: max(240, top.room * 0.7),
                                           fold: { model.toggleFold(panel.id) }, statusPress: { model.statusPress($0, of: panel) },
                                           press: { model.press($0, of: panel) })
                     }
@@ -364,10 +412,22 @@ struct PhonePanelsColumn: View {
             .padding(.horizontal, PhoneTheme.space4).padding(.top, PhoneTheme.space2).padding(.bottom, PhoneTheme.space5)
             .frame(maxWidth: PhoneColumn.inside + 2 * PhoneTheme.space4).frame(maxWidth: .infinity)
         }
-        .background {
-            GeometryReader { geometry in Color.clear.onChange(of: geometry.size.height, initial: true) { _, height in room = height } }
-        }
+        .contentMargins(.top, top.margin, for: .automatic)
+        // The captain's full-screen reading: the column's scroll steps the top bar aside (`PhoneMessageContext.panelsScrolled`).
+        .onScrollGeometryChange(for: [Double].self) { geometry in
+            [geometry.fromTop, geometry.travel, geometry.contentInsets.top]
+        } action: { _, reading in messageContext?.panelsScrolled(offset: reading[0], travel: reading[1], inset: reading[2]) }
+        .onScrollPhaseChange { _, phase in if phase == .interacting, messageContext?.panelsBarHidden != true { top.dragBegan() } }
         .accessibilityIdentifier("panels-list")
+        .ignoresSafeArea(.container, edges: .top)
+        .background {
+            GeometryReader { geometry in
+                let reading = [geometry.size.width, geometry.size.height, geometry.safeAreaInsets.top]
+                Color.clear.onChange(of: reading, initial: true) { _, reading in
+                    top.read(CGSize(width: reading[0], height: reading[1]), top: reading[2], barAside: messageContext?.panelsBarHidden == true)
+                }
+            }
+        }
     }
 }
 

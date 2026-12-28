@@ -18,6 +18,7 @@ import { GITHUB_COM } from "@shared/forge";
 import { forgeSignInCardId } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
 import { type Said, said, saidLine, wordedLine, wordSaid } from "@shared/i18n/said";
+import { SaidError } from "@shared/i18n/saidError";
 import { findNamedOffering, namesOffering, offeringKey, type Slot } from "@shared/modelSlots";
 import {
   AUTOMATIC_COMPUTER,
@@ -34,7 +35,7 @@ import { type RepoView, RUNS_ON_THIS_MAC, runsHereOnly } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
 import { RUNS_ON_SOURCE_WORDS, type TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskPlace } from "@shared/tasks";
-import { resolveWorkComputer, takesNoNewWorkWords } from "@shared/workComputer";
+import { resolveWorkComputer, takesNoNewWorkSaid, takesNoNewWorkWords } from "@shared/workComputer";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
 import { seatTool } from "../axi/appToolWords";
 import { contractChange } from "../connection/contractChanges";
@@ -219,7 +220,7 @@ export class TaskPlacement {
     prompt: string,
     shape: WorkShape,
     machine: string | null,
-    route: Pick<RouteOptions, "avoidProvider" | "images"> = {},
+    route: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images"> = {},
     publish?: (routed: RouteResult | undefined) => void,
   ): Promise<RouteResult | undefined> {
     const router = this.options.router;
@@ -285,7 +286,7 @@ export class TaskPlacement {
     prompt: string,
     shape: WorkShape,
     machine: string | null,
-    route: Pick<RouteOptions, "avoidProvider" | "images" | "taskId"> = {},
+    route: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images" | "taskId"> = {},
   ): Promise<ReturnType<Router["reviewerModels"]> | undefined> {
     const prepared = await this.prepared(machine, route);
     return prepared?.router.reviewerModels(prompt, shape, prepared.options);
@@ -303,7 +304,7 @@ export class TaskPlacement {
     shape: WorkShape,
     shapeAt: (level: Slot) => WorkShape,
     machine: string | null,
-    route: Pick<RouteOptions, "avoidProvider" | "images" | "taskId"> = {},
+    route: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images" | "taskId"> = {},
   ): Promise<
     | {
         models: ReturnType<Router["reviewerModels"]>["models"];
@@ -330,7 +331,7 @@ export class TaskPlacement {
    */
   private async prepared(
     machine: string | null,
-    route: Pick<RouteOptions, "avoidProvider" | "images" | "taskId"> = {},
+    route: Pick<RouteOptions, "avoidProvider" | "avoidAlso" | "images" | "taskId"> = {},
   ): Promise<{ router: Router; options: PreparedRouteOptions } | undefined> {
     const router = this.options.router;
     if (!router) return undefined;
@@ -384,7 +385,7 @@ export class TaskPlacement {
       if (!own)
         throw new Error(
           m.accountsAntigravitySignedOut({
-            here: this.options.machines?.nameOf?.(machine) ?? COMPUTER.one,
+            here: this.options.machines?.nameOf?.(machine) ?? m.placeOtherComputer(),
           }),
         );
       return { backend: "antigravity", accountId: own };
@@ -431,8 +432,8 @@ export class TaskPlacement {
   /**
    * Whether a started task's place still follows Automatic: no computer
    * named for it, its parent or its project, and nothing that keeps it on
-   * this Mac. The hours in a direction move only such a task
-   * (docs/helper.md, "When the hours in a direction end").
+   * this Mac. The end of a computer's own work hours moves only such a task
+   * (docs/helper/computer-work-hours.md).
    */
   followsAutomatic(record: PlacementRecord): boolean {
     return Boolean(
@@ -641,7 +642,7 @@ export class TaskPlacement {
     );
     if (resolved !== AUTOMATIC_COMPUTER && resolved !== RUNS_ON_THIS_MAC && machines)
       if (!this.takesNewWork(resolved))
-        throw new Error(takesNoNewWorkWords(machines.nameOf(resolved)));
+        throw new SaidError(takesNoNewWorkSaid(machines.nameOf(resolved)));
     return resolved;
   }
 

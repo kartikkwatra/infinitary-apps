@@ -3,6 +3,7 @@ import { isForgeHostName } from "@shared/forges";
 import type { TaskShell } from "../session/session";
 import { APP_GIT_EMAIL, APP_GIT_NAME, configValues, effectiveConfigValues, git } from "./git";
 import { branchOfTask } from "./taskBranches";
+import { taskCloneAt } from "./taskCloneFile";
 
 export type CommitName = { name: string; email: string };
 
@@ -75,18 +76,20 @@ export async function sessionCommitName(
   task: { branch: string | null | undefined } | { taskId: string },
   names: (host: string) => HostCommitNames,
 ): Promise<CommitName> {
+  // A task's own clone has settings its container can write, so its project's say who commits.
+  const from = taskCloneAt(cwd)?.repoDir ?? cwd;
   const signal = AbortSignal.timeout(RESOLVE_TIMEOUT_MS);
   // A review can detach HEAD. Attribution belongs to the assigned branch,
   // not its checkout or a URL rewritten to a transport mirror.
-  const branch = "branch" in task ? task.branch : await branchOfTask(cwd, task.taskId, signal);
-  const values = (key: string) => configValues(cwd, [], key, signal);
+  const branch = "branch" in task ? task.branch : await branchOfTask(from, task.taskId, signal);
+  const values = (key: string) => configValues(from, [], key, signal);
   const remote = branch && (await values(`branch.${branch}.remote`)).at(-1);
   const url = effectiveConfigValues(await values(`remote.${remote || "origin"}.url`))[0];
   if (remote && remote !== "." && !url) throw new Error("The task's saved remote has no address.");
   const host = forgeOf(url).host;
   const named = host && isForgeHostName(host) ? names(host) : NO_HOST_NAMES;
   if (named.commitsAs) return named.commitsAs;
-  return (await savedCommitName(cwd, signal)) ?? named.account ?? CREW_FALLBACK_COMMIT_NAME;
+  return (await savedCommitName(from, signal)) ?? named.account ?? CREW_FALLBACK_COMMIT_NAME;
 }
 
 /**
@@ -98,6 +101,7 @@ export async function sessionCommitName(
  */
 export function withCommitName(shell: TaskShell | undefined, commit: CommitName): TaskShell {
   return {
+    ...shell,
     env: {
       ...shell?.env,
       GIT_AUTHOR_NAME: commit.name,

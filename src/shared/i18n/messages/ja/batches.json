@@ -17,6 +17,7 @@
     "plural": "count",
     "other": "一括プルリクエスト #{number} · 変更{count}件"
   },
+  "batchesPanelChangeClashesKey": "{key} と競合",
   "batchesPanelChangeClashesTrial": "#{number} の先行実行で競合",
   "batchesPanelChangeClashesWith": "{branch} と競合",
   "batchesPanelChangeFits": "適合",
@@ -24,6 +25,8 @@
   "batchesPanelChangeMoved": "承認後に変更あり",
   "batchesPanelChangeRebuilding": "再構築中",
   "batchesPanelChangeRebuildingAhead": "再構築中（{key} と競合）",
+  "batchesPanelChangeRefused": "入れません: {reason}",
+  "batchesPanelChangeTrying": "試行中",
   "batchesPanelChangeUnchecked": "未確認",
   "batchesPanelChangeWaitsBatchCombine": "#{number} の再結合を待機中",
   "batchesPanelChangeWaitsBatchRepair": "#{number} の修復を待機中",
@@ -136,6 +139,10 @@
     "plural": "count",
     "other": "{count} 件が競合"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "other": "{count} 件が {key} と競合"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "other": "{count} 件が {branch} と競合"
@@ -155,7 +162,15 @@
     "plural": "count",
     "other": "{count} 件再構築中"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "other": "{count} 件は入れません"
+  },
   "batchesPanelPracticeTrialNote": "保留中の #{number} の先行実行で確認済みです。そこで競合する変更は、その実行が一括のバージョンになってから再構築を依頼されます。",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "other": "{count} 件を試行中"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "other": "{count} 件未確認"

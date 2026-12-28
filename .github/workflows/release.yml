@@ -134,6 +134,13 @@ concurrency:
   cancel-in-progress: ${{ inputs.dry_run == true }}
 
 env:
+  # A git fetch that stops receiving data never fails on its own, so the
+  # checkout's tries never start and the job ends at its time limit. git gives
+  # up when its downloads average under 1000 bytes a second for 60 seconds; a
+  # healthy fetch from GitHub starts its pack within a second and moves
+  # megabytes a second.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 60
   BUNDLE_ID: com.getinfinitary.infinitary
   APP_NAME: "Infinitary.app"
   # The private alpha (roadmap 1.2, docs/alpha.md): the product repository
@@ -947,6 +954,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
+          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - name: Build the shared card page
         run: node scripts/build-share-page.ts --out "$RUNNER_TEMP/share-page" --archive "$RUNNER_TEMP/share-page-release" --version "$VERSION"
@@ -1188,6 +1196,8 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+        env:
+          INFINITARY_PHONE_FILES: skip
 
       # INF-1613: private source never blocks the public Homebrew/Linux path.
       # Direct installers activate only after the storage setup supplies every setting.
@@ -1398,6 +1408,7 @@ jobs:
             scripts/check-app-launch.sh
             scripts/app-runtime-version.mjs
             scripts/notarize.ts
+            scripts/gh-patience.sh
             .github/actions/electron-download/zips.mjs
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
@@ -1455,6 +1466,35 @@ jobs:
         id: packaged-notes
         run: node scripts/release-notes.ts verify-package --catalog "dist/mac-universal/$APP_NAME/Contents/Resources/release-notes.json" --version "$VERSION" --source "$SOURCE_COMMIT"
 
+      # Apple's wait overlaps the app's own checks: the archive, its upload and
+      # the wait run in the background from here, and only read the app. The
+      # ticket is written into the app, so it waits for the Notarize step,
+      # which runs once the next four checks and Apple all passed.
+      - name: Start the app's notarization beside its checks
+        id: notary-start
+        env:
+          APPLE_API_KEY: ${{ steps.asc-key.outputs.key_path }}
+          APPLE_API_KEY_ID: ${{ secrets[format('{0}APP_STORE_CONNECT_KEY_ID', needs.resolve.outputs.signing_secrets)] }}
+          APPLE_API_ISSUER: ${{ secrets[format('{0}APP_STORE_CONNECT_ISSUER_ID', needs.resolve.outputs.signing_secrets)] }}
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/notary"
+          rm -rf "$WORK" && mkdir -p "$WORK"
+          cat > "$WORK/submit.sh" <<'SH'
+          set -euo pipefail
+          ditto -c -k --sequesterRsrc --keepParent "dist/mac-universal/$APP_NAME" "$RUNNER_TEMP/notary/notarize.zip"
+          node .release-tooling/scripts/notarize.ts "$RUNNER_TEMP/notary/notarize.zip" "dist/mac-universal/$APP_NAME" "$RUNNER_TEMP/notary/app.json" --accept-only
+          SH
+          (
+            STATUS=0
+            bash --noprofile --norc "$WORK/submit.sh" </dev/null >"$WORK/log" 2>&1 || STATUS=$?
+            echo "$STATUS" > "$WORK/status"
+          ) </dev/null >/dev/null 2>&1 &
+          {
+            echo "pid=$!"
+            echo "work=$WORK"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Verify the signed app
         id: signed-app
         run: scripts/verify-app.sh "dist/mac-universal/$APP_NAME" --signed
@@ -1479,7 +1519,24 @@ jobs:
         id: work-mode
         run: scripts/check-helper.sh "dist/mac-universal/$APP_NAME"
 
-      # Notarize the exact bundle, then staple and validate its ticket. A
+      - name: Wait for Apple to accept the app
+        id: notary-wait
+        env:
+          BESIDE_PID: ${{ steps.notary-start.outputs.pid }}
+          WORK: ${{ steps.notary-start.outputs.work }}
+          WHAT: The app's notarization
+        run: &wait-beside |
+          set -euo pipefail
+          while [[ ! -s "$WORK/status" ]] && kill -0 "$BESIDE_PID" 2>/dev/null; do sleep 2; done
+          cat "$WORK/log"
+          STATUS="$(cat "$WORK/status" 2>/dev/null || true)"
+          if [[ "$STATUS" != 0 ]]; then
+            echo "::error title=$WHAT failed::$WHAT ended with status ${STATUS:-unknown}; its log is above." >&2
+            exit 1
+          fi
+
+      # The submission Apple accepted, read again from its journal, then its
+      # ticket stapled to the exact bundle that was checked and validated. A
       # dropped connection to Apple does not end the release: an upload it
       # broke off is uploaded again, and status reads and stapling are retried
       # (scripts/notarize.ts; alpha run 43170881035 lost its disk image's
@@ -1492,8 +1549,6 @@ jobs:
           APPLE_API_ISSUER: ${{ secrets[format('{0}APP_STORE_CONNECT_ISSUER_ID', needs.resolve.outputs.signing_secrets)] }}
         run: |
           set -euo pipefail
-          rm -rf "$RUNNER_TEMP/notary" && mkdir -p "$RUNNER_TEMP/notary"
-          ditto -c -k --sequesterRsrc --keepParent "dist/mac-universal/$APP_NAME" "$RUNNER_TEMP/notary/notarize.zip"
           node .release-tooling/scripts/notarize.ts "$RUNNER_TEMP/notary/notarize.zip" "dist/mac-universal/$APP_NAME" "$RUNNER_TEMP/notary/app.json"
 
       - name: Build the distribution zip
@@ -1517,7 +1572,10 @@ jobs:
       # never reproduces the same bytes - keeps it, so its disk image and the
       # handoff carry that zip, never this attempt's rebuild. This only reads
       # the record, whose tag must name the source commit; the upload job
-      # records, and refuses a record that changed since this read.
+      # records, and refuses a record that changed since this read. A spent
+      # rate limit is waited out for half an hour, which leaves the disk image
+      # its time; an answer that does not say whether the record holds the
+      # release fails, since a rebuild handed over beside a recorded zip would.
       - name: Read what the record already holds
         id: recorded
         if: ${{ needs.resolve.outputs.dry_run == 'false' }}
@@ -1527,20 +1585,27 @@ jobs:
           set -euo pipefail
           WORK="$RUNNER_TEMP/recorded"
           rm -rf "$WORK" && mkdir -p "$WORK"
-          if ! ASSETS="$(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"; then
+          RELEASE_WAIT_UNTIL=$(($(date +%s) + 30 * 60))
+          source .release-tooling/scripts/gh-patience.sh
+          STATUS=0
+          ASSETS="$(release_assets "$GITHUB_REPOSITORY" "$TAG_NAME")" || STATUS=$?
+          if ((STATUS == 1)); then
             echo "No release records $TAG_NAME yet: this attempt's zip is the one to record."
             exit 0
+          elif ((STATUS != 0)); then
+            echo "::error title=The record could not be read::GitHub did not say whether $GITHUB_REPOSITORY holds the release $TAG_NAME." >&2
+            exit 1
           fi
           if ! grep -qxF -- "$ZIP_NAME" <<<"$ASSETS"; then
             echo "$TAG_NAME records no $ZIP_NAME yet: this attempt's zip is the one to record."
             exit 0
           fi
-          TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG_NAME" --jq .sha)"
+          TAG_COMMIT="$(patient_gh api "repos/$GITHUB_REPOSITORY/commits/$TAG_NAME" --jq .sha)"
           if [[ "$TAG_COMMIT" != "$SOURCE_COMMIT" ]]; then
             echo "::error title=The record names another commit::$GITHUB_REPOSITORY's tag $TAG_NAME names $TAG_COMMIT, not this release's source $SOURCE_COMMIT." >&2
             exit 1
           fi
-          gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --pattern "$ZIP_NAME" --dir "$WORK"
+          held_release download "$GITHUB_REPOSITORY" "$TAG_NAME" --pattern "$ZIP_NAME" --dir "$WORK"
           SHA256="$(shasum -a 256 "$WORK/$ZIP_NAME" | awk '{print $1}')"
           echo "$TAG_NAME already records $ZIP_NAME (sha256 $SHA256): it is the zip this release hands over."
           {
@@ -1656,17 +1721,10 @@ jobs:
         id: dmg-done
         if: ${{ steps.dmg.outcome == 'success' }}
         env:
-          DMG_PID: ${{ steps.dmg.outputs.pid }}
+          BESIDE_PID: ${{ steps.dmg.outputs.pid }}
           WORK: ${{ steps.dmg.outputs.work }}
-        run: |
-          set -euo pipefail
-          while [[ ! -s "$WORK/status" ]] && kill -0 "$DMG_PID" 2>/dev/null; do sleep 2; done
-          cat "$WORK/log"
-          STATUS="$(cat "$WORK/status" 2>/dev/null || true)"
-          if [[ "$STATUS" != 0 ]]; then
-            echo "::error title=The disk image failed::Building, signing, notarizing or checking the disk image ended with status ${STATUS:-unknown}; its log is above." >&2
-            exit 1
-          fi
+          WHAT: The disk image
+        run: *wait-beside
 
       # The disk image is the key's last reader. Runs after a failure or a
       # cancel too, and names the key's folder itself rather than the restore
@@ -1757,7 +1815,8 @@ jobs:
             build=${{ steps.build.outcome }} package=${{ steps.package.outcome }}
             packaged-notes=${{ steps.packaged-notes.outcome }} signed-app=${{ steps.signed-app.outcome }}
             launch=${{ steps.launch.outcome }} data-folder=${{ steps.data-folder.outcome }}
-            work-mode=${{ steps.work-mode.outcome }} notarize=${{ steps.notarize.outcome }}
+            work-mode=${{ steps.work-mode.outcome }} notary-start=${{ steps.notary-start.outcome }}
+            notary-wait=${{ steps.notary-wait.outcome }} notarize=${{ steps.notarize.outcome }}
             zip=${{ steps.zip.outcome }} checksum=${{ steps.checksum.outcome }}
             zip-build=${{ steps.zip-build.outcome }} read-record=${{ steps.recorded.outcome }}
             dmg=${{ steps.dmg.outcome }} dmg-done=${{ steps.dmg-done.outcome }}
@@ -1864,7 +1923,11 @@ jobs:
       version: ${{ needs.resolve.outputs.version }}
       handoff_id: ${{ needs.zip.outputs.id }}
       zip_name: ${{ needs.resolve.outputs.zip_name }}
-      runner: ${{ needs.resolve.outputs.dry_run == 'false' && fromJSON(vars.MAC_QUEUES || '{}').release_light || '' }}
+      # Asks for release_publish first, as the final copy check does: a Mac that
+      # stops its running job when its disk runs low serves release_light too,
+      # and a stopped update check fails the whole release
+      # (docs/testing/release-publish-queue.md).
+      runner: ${{ needs.resolve.outputs.dry_run == 'false' && (fromJSON(vars.MAC_QUEUES || '{}').release_publish || fromJSON(vars.MAC_QUEUES || '{}').release_light) || '' }}
 
   signed-installer:
     name: ${{ format('{0} · Signed installer publication gate', needs.resolve.outputs.trigger) }}
@@ -1987,6 +2050,7 @@ jobs:
           - verify-lane-parallel-5
           - verify-lane-parallel-6
           - verify-lane-parallel-7
+          - verify-lane-parallel-8
           - verify-lane-desktop-1
           - verify-lane-desktop-2
           - verify-lane-desktop-3
@@ -1997,6 +2061,9 @@ jobs:
           - verify-lane-desktop-8
           - verify-lane-desktop-9
           - verify-lane-desktop-10
+          - verify-lane-desktop-11
+          - verify-lane-desktop-12
+          - verify-lane-desktop-13
           - verify-tests-Unit tests-1
           - verify-tests-Unit tests-2
           - verify-tests-Unit tests-3
@@ -2006,6 +2073,7 @@ jobs:
           - verify-tests-Environment checks-1
           - verify-tests-Environment checks-2
           - verify-tests-Browser tests-1
+          - verify-tests-Browser tests-2
           - journeys-full-source-parallel-1
           - journeys-full-source-parallel-2
           - journeys-full-source-parallel-3
@@ -2089,7 +2157,9 @@ jobs:
     # A release's Linux jobs run on GitHub's hosted machines (docs/testing.md, "A release's hosted machines").
     runs-on: ubuntu-24.04
     # Run 129's Cloudflare upload took ~22 min for ~1.8 GB; ARM64 adds ~700 MB.
-    timeout-minutes: 50
+    # Its work has 50 minutes, its checkout included; the other 70 are for
+    # GitHub's hourly limit, which resets within 60 (`patience` below).
+    timeout-minutes: 120
     concurrency:
       group: ${{ format('release-upload-{0}-{1}', needs.resolve.outputs.version, needs.resolve.outputs.dry_run) }}
       cancel-in-progress: false
@@ -2135,20 +2205,54 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with: *upload-checkout
 
+      # Every wait for a spent rate limit, on any place, ends by this time
+      # (scripts/gh-patience.sh), so the job's other work keeps its 50 minutes.
+      - id: patience
+        name: Set when waits for GitHub's rate limits must end
+        if: ${{ needs.resolve.outputs.dry_run == 'false' }}
+        run: echo "until=$(($(date +%s) + 70 * 60))" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
 
-      # By the immutable id the signing job recorded, never by a name a later
-      # attempt could reuse. The download fails on an archive whose digest
-      # differs from the one GitHub recorded at upload; the next step is
-      # still the gate, holding the files to the signing job's manifest.
-      - name: Fetch the checked files
+      # The signing job's two artifacts, both chips' Linux packages and the
+      # Windows installer, five in all, which the action fetches at once (one
+      # after another they took 3.7 minutes of run 51739517855). Each by the
+      # immutable id its own job recorded, never by a name a later attempt
+      # could reuse. The download fails on an archive whose digest differs
+      # from the one GitHub recorded at upload; the steps below are still the
+      # gates, holding each set to its own job's list.
+      - id: fetch
+        name: Fetch the checked files
+        timeout-minutes: 10
+        continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          artifact-ids: ${{ needs.release.outputs.handoff_id }}
-          path: ${{ runner.temp }}/handoff-download
-          merge-multiple: true
+        with: &checked-files
+          artifact-ids: ${{ needs.release.outputs.handoff_id }},${{ needs.linux.outputs.artifact_id }},${{ needs.linux.outputs.artifact_id_arm64 }},${{ needs.windows.outputs.artifact_id }}
+          path: ${{ runner.temp }}/checked-files
+      - id: fetch-again
+        name: Fetch the checked files again
+        if: ${{ steps.fetch.outcome == 'failure' }}
+        timeout-minutes: 10
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with: *checked-files
+
+      # Each artifact arrives in a folder of its own name; the gates below read
+      # the folders these moves make. A set that did not arrive is left for its
+      # own gate to refuse, or for the Linux packages' to fetch.
+      - name: Lay out the checked files
+        run: |
+          set -euo pipefail
+          FROM="$RUNNER_TEMP/checked-files"
+          mkdir -p "$RUNNER_TEMP/handoff-download"
+          for DIR in "$FROM"/release-handoff-*; do
+            [[ ! -d "$DIR" ]] || mv "$DIR"/* "$RUNNER_TEMP/handoff-download/"
+          done
+          place() { [[ ! -d "$FROM/$1" ]] || mv "$FROM/$1" "$RUNNER_TEMP/$2"; }
+          place linux-packages linux-packages-x64
+          place linux-packages-arm64 linux-packages-arm64
+          place windows-installer windows-download
 
       # Before any effect: the manifest is the one the signing job recorded,
       # it names this run, an attempt no later than this one, this workflow
@@ -2236,7 +2340,7 @@ jobs:
       # (INF-1768): a stable checks out an older alpha's commit, which may
       # predate it. So is the Cloudflare upload, so a release from an older
       # commit uploads every file the workflow publishes, the Windows
-      # installer included.
+      # installer included, and the reads of what each place holds.
       - id: tooling
         name: Check out the workflow's own package check
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -2251,6 +2355,7 @@ jobs:
             scripts/linux-package-sums.ts
             scripts/publish-downloads.ts
             scripts/release-storage.mjs
+            scripts/gh-patience.sh
       - name: Wait until GitHub takes the job's token
         if: ${{ !cancelled() && steps.tooling.outcome == 'failure' }}
         env:
@@ -2266,8 +2371,9 @@ jobs:
       # chip's copy is checked against the linux job's SHA256SUMS before
       # anything renders or publishes it; a damaged copy is fetched once more,
       # and a second fails the job naming each file (.github/actions/linux-packages).
-      # A fetch gets ten minutes and a slow or failed one is tried once more
-      # from the start, as a check job's is (linux-packages.yml).
+      # The first copy is the one fetched above. A fetch gets ten minutes and a
+      # slow or failed one is tried once more from the start, as a check job's
+      # is (linux-packages.yml).
       - id: packages
         name: Fetch the Linux x64 packages
         timeout-minutes: 10
@@ -2276,6 +2382,7 @@ jobs:
         with: &upload-packages
           sums: ${{ needs.linux.outputs.sums }}
           path: ${{ runner.temp }}/linux-packages-x64
+          fetched: ${{ steps.fetch.outputs.download-path || steps.fetch-again.outputs.download-path }}
       - name: Fetch the Linux x64 packages again
         if: steps.packages.outcome == 'failure'
         timeout-minutes: 10
@@ -2290,6 +2397,7 @@ jobs:
           artifact-name: linux-packages-arm64
           sums: ${{ needs.linux.outputs.sums_arm64 }}
           path: ${{ runner.temp }}/linux-packages-arm64
+          fetched: ${{ steps.fetch.outputs.download-path || steps.fetch-again.outputs.download-path }}
       - name: Fetch the Linux arm64 packages again
         if: steps.packages-arm64.outcome == 'failure'
         timeout-minutes: 10
@@ -2301,11 +2409,6 @@ jobs:
       # (docs/windows.md): checked against the build's own SHA256SUMS, carried
       # as a job output so it never trusts a list from the same download,
       # before anything publishes either file.
-      - name: Fetch the Windows installer
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: windows-installer
-          path: ${{ runner.temp }}/windows-download
       - name: Check the Windows installer
         id: windows-file
         env:
@@ -2386,7 +2489,9 @@ jobs:
       # The recipes and SHA256SUMS are then
       # rendered again from exactly the packages adopted, so they name their
       # bytes. Cloudflare is read through its storage interface, never the
-      # public address, whose cache could keep a missing file's answer.
+      # public address, whose cache could keep a missing file's answer. A
+      # place counts as empty only when GitHub says its release is missing: a
+      # spent rate limit is waited out, and any other answer fails here.
       - name: Keep what any place already holds
         id: adopt
         if: ${{ needs.resolve.outputs.dry_run == 'false' }}
@@ -2408,8 +2513,10 @@ jobs:
           WINDOWS_ZIP: ${{ steps.windows-file.outputs.zip }}
           WINDOWS_ZIP_SHA256: ${{ steps.windows-file.outputs.zip_sha256 }}
           RECIPE_HOST: ${{ needs.release.outputs.direct == 'true' && 'downloads' || 'tap' }}
+          RELEASE_WAIT_UNTIL: ${{ steps.patience.outputs.until }}
         run: |
           set -euo pipefail
+          source .release-tooling/scripts/gh-patience.sh
           LINUX="$RUNNER_TEMP/linux-release"
           CHOSEN="$RUNNER_TEMP/chosen-files"
           HELD="$RUNNER_TEMP/held-files"
@@ -2452,15 +2559,19 @@ jobs:
             done
           }
           read_release() {
-            local place="$1" repo="$2" tag="$3" token="$4" assets name
+            local place="$1" repo="$2" tag="$3" token="$4" assets name status=0
             mkdir -p "$HELD/$place"
-            if ! assets="$(GH_TOKEN="$token" gh release view "$tag" --repo "$repo" --json assets --jq '.assets[].name' 2>/dev/null)"; then
+            assets="$(GH_TOKEN="$token" release_assets "$repo" "$tag")" || status=$?
+            if ((status == 1)); then
               echo "$place has no release $tag yet"
               return 0
+            elif ((status != 0)); then
+              echo "::error title=A place could not be read::GitHub did not say whether $place holds $tag, so nothing was uploaded." >&2
+              exit 1
             fi
             while IFS= read -r name; do
               if grep -qxF -- "$name" <<<"$assets"; then
-                GH_TOKEN="$token" gh release download "$tag" --repo "$repo" --pattern "$name" --dir "$HELD/$place"
+                GH_TOKEN="$token" held_release download "$repo" "$tag" --pattern "$name" --dir "$HELD/$place"
               fi
             done <<<"$NAMES"
             settle "$place"
@@ -2540,6 +2651,7 @@ jobs:
           TITLE: infinitary ${{ needs.resolve.outputs.version }}
           TARGET: ${{ needs.resolve.outputs.source_commit }}
           LATEST: ${{ needs.resolve.outputs.prerelease == 'true' && 'false' || '' }}
+          RELEASE_WAIT_UNTIL: ${{ steps.patience.outputs.until }}
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/private-release"
@@ -2600,6 +2712,7 @@ jobs:
           WINDOWS_ZIP: ${{ steps.adopt.outputs.windows_zip }}
           TAP_TITLE: Infinitary ${{ needs.resolve.outputs.version }} (private alpha${{ needs.resolve.outputs.channel == 'alpha' && ', alpha channel' || '' }})
           OLD_TAP_TITLE: Infinitary ${{ needs.resolve.outputs.version }} for Firstmate 3000's ${{ needs.resolve.outputs.channel }} cask
+          RELEASE_WAIT_UNTIL: ${{ steps.patience.outputs.until }}
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/uploads"
@@ -2753,7 +2866,7 @@ jobs:
     if: ${{ always() && !cancelled() && needs.upload.result == 'success' && needs.resolve.result == 'success' && (needs.resolve.outputs.installer_source == '' || needs.signed-installer.result == 'success') && needs.notes.result == 'success' && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.phone.result == 'success' && needs.release.result == 'success' && ((needs.resolve.outputs.verify_required == 'true' && (needs.verify.result == 'success' || needs.mac-retry.result == 'success' || (needs.resolve.outputs.main_journeys == 'true' && needs.verify.result == 'skipped')) && needs.update.result == 'success') || (needs.resolve.outputs.verify_required == 'false' && needs.verify.result == 'skipped' && needs.update.result == 'skipped')) }}
     # A publishing run asks for release_publish, the one queue that starts this
     # job only where the disk its copies fill is free, then release_light; a dry
-    # run asks for light (docs/testing.md, "Each Mac job's kind and size").
+    # run asks for light (docs/testing/release-publish-queue.md).
     runs-on: ${{ needs.resolve.outputs.dry_run == 'false' && (fromJSON(vars.MAC_QUEUES || '{}').release_publish || fromJSON(vars.MAC_QUEUES || '{}').release_light) || fromJSON(vars.MAC_QUEUES || '{}').light || 'mini-mac-virtual' }}
     timeout-minutes: 90
     # Its token only reads: it fetches the record back and writes nothing.
@@ -2861,6 +2974,8 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+        env:
+          INFINITARY_PHONE_FILES: skip
 
       # What every copy must be, before anything is fetched: the upload job's
       # list of names and checksums, whose zip is the one the signing job

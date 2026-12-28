@@ -37,6 +37,7 @@ The served live-validation record leaves out earlier scenario revisions and ever
 A review's basis section names the builder it reviews and copies none of the builder's reports.
 It says how many the builder's record holds and that the assignment carries the newest, and names the `tasks` query that reads the rest (`basisSectionParts`, `src/core/orchestrator/intentBrief.ts`).
 So a restarted reviewer reads one report, never every report the builder sent before.
+The advice on a review's findings carries the builder's report in its own brief, as a review does.
 A repair assessment's brief and a plan critique's carry no builder's report, so their basis keeps the builder's or planner's reports as any other basis does (`isHostAssessment`).
 A review started before this rule keeps the brief it was started with.
 
@@ -66,6 +67,15 @@ A later turn whose assignment changed is served only the difference (`renderRevi
 
 A turn whose assignment did not change serves none.
 A handoff the conversation has not read yet is not counted as read: the next turn serves the whole assignment again.
+
+A Claude reviewer that waits for its builder gets a quiet look inside its prompt cache's hour (`docs/report-sort.md`, "The quiet look"),
+so the handoff that ends the wait reads this same conversation from the cache.
+A look's turn reads no assignment and moves none:
+the reviewer's working copy and `heldReview` stay at the version its verdict read,
+and the handoff serves the difference from there.
+A look that opens a new conversation is the exception:
+that conversation has read no assignment,
+so its turn takes the builder's newest version.
 
 ## On another computer
 

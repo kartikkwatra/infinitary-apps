@@ -39,7 +39,20 @@ A one-off answer the captain reads once is a card ([cards-and-consent.md](cards-
 
 Registration is atomic: `registerPlugin` refuses any grant the host cannot serve (`PluginCapabilityError`), requires a binding for every declared contribution and no stray one, and unwinds everything on a refusal.
 Visibility is data, never a verb: a panel's content source returns null while its presence rule is unsatisfied, and `presence: { "code": true }` lets a panel's own code say whether it shows.
-The manifest declares title, placement, order, size, reads, views, integrations, store cap, card views, header buttons and commands; the host draws them as its own chrome and attributes the panel ("yours", the maker's name, or nothing for the app's own).
+The manifest declares title,
+placement,
+order,
+size,
+reads,
+views,
+integrations,
+store cap,
+card views,
+header buttons and commands;
+the host draws them as its own chrome and attributes the panel:
+the maker's or project's name,
+or nothing for the app's own,
+the captain's own and an added one that names no maker.
 A personal panel lives in `userData/fleet/personal/<id>/` and is built by a crewmate on a personal task that builds in place ([projects-and-working-copies.md](projects-and-working-copies.md)); the rails keep the last commit while working files run apart as a draft.
 The compiler output is content-addressed, so a new hash is the version, the hot reload (a new frame) and the core's cache bust.
 A captain's own `server.ts` runs in a process of its own, owned by the core's `PanelRuntimes` for every source: actions are callable by name, its store answers asynchronously one ask at a time, background tasks run on its own timers clamped up to `MIN_BACKGROUND_INTERVAL_MS`, a run in flight is skipped rather than overlapped, and a throw is logged with the timer kept.

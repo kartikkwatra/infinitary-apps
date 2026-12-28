@@ -1,28 +1,85 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { type FileHandle, open } from "node:fs/promises";
 import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
+import { fenced } from "@shared/outsideData";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { dueRule, rewrite } from "../integrations/outsideDataFiles";
 import { type CallLine, PlacedLedger } from "./placedLedger";
 
 setFlagsFromString("--expose-gc");
 const collect = runInNewContext("gc") as () => void;
 
 /**
- * Each sync to disk a keep asks for, held while `held` is set until the check
- * runs it, so the check chooses the order the syncs finish in rather than the
- * thread pool; the sync itself is the real one.
+ * Each sync to disk a keep or a begin asks for, held while `held` is set
+ * until the check runs it, so the check chooses the order the syncs finish in
+ * rather than the thread pool; the sync itself is the real one. `asked` hears
+ * each one held, and what runs one resolves once its file is closed. `none`
+ * leaves the disk's part out, for a check of many orders.
  */
-const syncs = vi.hoisted(() => ({ held: false, waiting: [] as (() => void)[] }));
-vi.mock("node:fs", async (importOriginal) => {
-  const real = await importOriginal<typeof import("node:fs")>();
-  const fsync = ((fd: number, done: (error: NodeJS.ErrnoException | null) => void) => {
-    if (syncs.held) syncs.waiting.push(() => real.fsync(fd, done));
-    else real.fsync(fd, done);
-  }) as typeof real.fsync;
-  return { ...real, default: { ...real, fsync }, fsync };
+const syncs = vi.hoisted(() => ({
+  held: false,
+  none: false,
+  waiting: [] as (() => Promise<void>)[],
+  asked: () => {},
+}));
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  const open = (async (...args: Parameters<typeof real.open>) => {
+    const handle = await real.open(...args);
+    const sync = handle.sync.bind(handle);
+    const close = handle.close.bind(handle);
+    const run = async () => {
+      if (!syncs.none) await sync();
+    };
+    handle.sync = () => {
+      if (!syncs.held) return run();
+      return new Promise<void>((done, fail) => {
+        syncs.waiting.push(() => {
+          const closed = new Promise<void>((resolve) => {
+            handle.close = () => close().then(resolve);
+          });
+          void run().then(done, fail);
+          return closed;
+        });
+        syncs.asked();
+      });
+    };
+    return handle;
+  }) as typeof real.open;
+  return { ...real, default: { ...real, open }, open };
 });
+
+/** Runs `ask`, resolving once the sync it asks for is held. */
+async function heldSync<T>(ask: () => T): Promise<{ asked: T; finish: () => Promise<void> }> {
+  const held = new Promise<void>((resolve) => {
+    syncs.asked = resolve;
+  });
+  const asked = ask();
+  await held;
+  const [finish, ...others] = syncs.waiting.splice(0);
+  if (!finish || others.length > 0) throw new Error("Not one sync was asked for.");
+  return { asked, finish };
+}
+
+/** Every order of up to `most` steps: one of `asks`, or finishing any one of the syncs `holds` asks left held. */
+function orders<Ask extends string>(
+  most: number,
+  asks: readonly Ask[],
+  holds: (ask: Ask) => boolean,
+): (Ask | number)[][] {
+  const all: (Ask | number)[][] = [];
+  const grow = (order: (Ask | number)[], held: number) => {
+    if (order.length > 0) all.push(order);
+    if (order.length === most) return;
+    for (const ask of asks) grow([...order, ask], held + (holds(ask) ? 1 : 0));
+    for (let index = 0; index < held; index++) grow([...order, index], held - 1);
+  };
+  grow([], 0);
+  return all;
+}
 
 /**
  * The answers the home keeps for a task on a computer that runs work
@@ -69,6 +126,31 @@ async function answerWeakly(ledger: PlacedLedger, callId: string): Promise<WeakR
   return new WeakRef(await (ledger.answered(callId) as Promise<CallLine>));
 }
 
+const READ_AT = Date.UTC(2026, 11, 20, 9, 30);
+const GONE = "[Google content deleted]";
+/** The captain's delete of Google's words, asked an hour after they were read. */
+const GOOGLE_DUE = dueRule([{ label: "google-data", until: READ_AT + 60 * 60 * 1000, note: GONE }]);
+
+/** The answer to a crewmate's read of a mail message, whose words from outside a delete clears. */
+function mailRead(callId: string): CallLine {
+  const words = fenced("Ça va, Ada? 請求書 2214 is attached.\n\nLena", {
+    label: "google-data",
+    value: "6b1f0c9e2a4d7385",
+    at: READ_AT,
+  });
+  return { callId, channel: "inf:work:use-integration", after: 1, answer: { text: words } };
+}
+
+/** Every write to an open file from here on, spied on, beside the real one. */
+async function openedFiles(dir: string) {
+  // Node exports the class of an open file as a type alone.
+  const handle = await open(join(dir, "calls.jsonl"), "r");
+  const opened = Object.getPrototypeOf(handle) as Pick<FileHandle, "appendFile">;
+  await handle.close();
+  const { appendFile } = opened;
+  return { writes: vi.spyOn(opened, "appendFile"), appendFile };
+}
+
 /** The code of the error `read` throws in the same step, before any promise it answers settles. */
 function failure(read: () => unknown): string | undefined {
   try {
@@ -109,22 +191,13 @@ describe("a placed task's kept answers", () => {
   // Bounded check: every order of up to five steps, each step keeping an
   // answer or finishing any one sync still held.
   it("holds answers in keep order and answers each only once its keep resolved, in every order of keeps and finished syncs up to five steps", async () => {
-    type Step = "keep" | number;
-    const orders: Step[][] = [];
-    const grow = (order: Step[], held: number) => {
-      if (order.length > 0) orders.push(order);
-      if (order.length === 5) return;
-      grow([...order, "keep"], held + 1);
-      for (let index = 0; index < held; index++) grow([...order, index], held - 1);
-    };
-    grow([], 0);
     syncs.held = true;
     try {
-      for (const order of orders) {
+      for (const order of orders(5, ["keep"], () => true)) {
         const dir = join(scratchDir("placed-ledger-"), "placed");
         const ledger = new PlacedLedger(dir);
         const kept: CallLine[] = [];
-        const held: { finish: () => void; keeping: Promise<void> }[] = [];
+        const held: { finish: () => Promise<void>; keeping: Promise<void> }[] = [];
         const resolved = new Set<string>();
         const holds = async (step: string) => {
           const why = `${order.join(",")} at ${step}`;
@@ -139,7 +212,7 @@ describe("a placed task's kept answers", () => {
         };
         const finish = async (index: number) => {
           for (const sync of held.splice(index, 1)) {
-            sync.finish();
+            await sync.finish();
             await sync.keeping;
           }
         };
@@ -152,12 +225,11 @@ describe("a placed task's kept answers", () => {
               answer: { ok: true },
             };
             kept.push(line);
-            const keeping = ledger.keep(line).then(() => void resolved.add(line.callId));
-            expect(
-              syncs.waiting,
-              `${order.join(",")}: each keep asks for its sync at once`,
-            ).toHaveLength(1);
-            held.push(...syncs.waiting.splice(0).map((finish) => ({ finish, keeping })));
+            // Held only once the line is written, whatever other syncs are still held.
+            const { asked, finish } = await heldSync(() => ({
+              keeping: ledger.keep(line).then(() => void resolved.add(line.callId)),
+            }));
+            held.push({ finish, keeping: asked.keeping });
           } else await finish(step);
           await holds(`${step} ${index}`);
         }
@@ -165,6 +237,149 @@ describe("a placed task's kept answers", () => {
         await holds("end");
         expect(await new PlacedLedger(dir).lines()).toEqual(kept);
       }
+    } finally {
+      syncs.held = false;
+      syncs.waiting.length = 0;
+    }
+  });
+
+  // INF-18706: answers left the main thread, on which nothing came between a
+  // rewrite's last look at the file and its rename.
+  // Rule (docs/helper/kept-answers-off-the-main-thread.md;
+  // docs/task-retention.md, "Words from outside"): every answer kept is in the
+  // file of the conversation it was kept under, once and in keep order, and
+  // answered from there, and a rewrite clears every answer kept before it.
+  // Bounded check: every order of up to four keeps, rewrites, set-asides and
+  // stays that end, none waiting for another, asked 0 to 3 turns of the event
+  // loop apart.
+  it("loses no answer to a rewrite, a set-aside or a stay's end, in every order of up to four of them", async () => {
+    syncs.none = true;
+    try {
+      for (const order of orders(4, ["keep", "rewrite", "aside", "stay"], () => false))
+        for (let apart = 0; apart <= 3; apart++) {
+          const why = `${order.join(",")}, ${apart} turns apart`;
+          const root = scratchDir("placed-ledger-");
+          const dir = join(root, "placed");
+          let ledger = new PlacedLedger(dir);
+          let now = { dir, kept: [] as string[], cleared: 0 };
+          const places = [now];
+          const by = new Map<string, PlacedLedger>();
+          const asked: Promise<unknown>[] = [];
+          for (const [index, step] of order.entries()) {
+            const callId = `files-${index}`;
+            const to = join(root, `placed-before-${index}`);
+            if (step === "keep") {
+              now.kept.push(callId);
+              by.set(callId, ledger);
+              asked.push(ledger.keep(mailRead(callId)));
+            } else if (step === "rewrite") {
+              now.cleared = now.kept.length;
+              asked.push(ledger.rewriteCalls((file) => rewrite(file, GOOGLE_DUE, [])));
+            } else {
+              if (step === "aside") ledger.setAside(to);
+              else {
+                expect(
+                  new PlacedLedger(dir).leave(to, () => {}),
+                  why,
+                ).toBe(true);
+                ledger.left(to);
+                ledger = new PlacedLedger(dir);
+              }
+              // A rewrite under way as its file moves may find nothing there to clear.
+              Object.assign(now, { dir: to, cleared: 0 });
+              now = { dir, kept: [], cleared: 0 };
+              places.push(now);
+            }
+            for (let turn = 0; turn < apart; turn++)
+              await new Promise((resolve) => setImmediate(resolve));
+          }
+          await Promise.all(asked);
+
+          for (const [callId, keeper] of by)
+            expect((await keeper.answered(callId))?.callId, why).toBe(callId);
+          for (const place of places) {
+            const lines = await new PlacedLedger(place.dir).lines();
+            expect(
+              lines.map((line) => line.callId),
+              why,
+            ).toEqual(place.kept);
+            for (const line of lines.slice(0, place.cleared))
+              expect(line.answer, why).toEqual({ text: GONE });
+          }
+        }
+    } finally {
+      syncs.none = false;
+    }
+  }, 60_000);
+
+  // INF-18706: a write can wait seconds for the disk with its file already
+  // open, and a rewrite's rename meanwhile left it writing to the file the
+  // rename replaced.
+  it("loses no answer whose write waits for the disk while words from outside are cleared", async () => {
+    const dir = join(scratchDir("placed-ledger-"), "placed");
+    const ledger = new PlacedLedger(dir);
+    await ledger.keep(mailRead("files-before"));
+    const { writes, appendFile } = await openedFiles(dir);
+    let disk = () => {};
+    const waiting = new Promise<void>((resolve) => {
+      writes.mockImplementationOnce(async function (this: FileHandle, data) {
+        resolve();
+        await new Promise<void>((free) => {
+          disk = free;
+        });
+        await appendFile.call(this, data);
+      });
+    });
+    const keeping = ledger.keep(mailRead("files-waiting"));
+    await waiting;
+    const clearing = ledger.rewriteCalls((file) => rewrite(file, GOOGLE_DUE, []));
+    // Time for the rewrite to end, were it not waiting for its turn.
+    for (let turn = 0; turn < 500; turn++) await new Promise((resolve) => setImmediate(resolve));
+    disk();
+    await Promise.all([keeping, clearing]);
+
+    const lines = await new PlacedLedger(dir).lines();
+    expect(lines.map((line) => line.callId)).toEqual(["files-before", "files-waiting"]);
+    expect(lines.map((line) => line.answer)).toEqual([{ text: GONE }, { text: GONE }]);
+  });
+
+  // INF-18706: a write that failed partway, as on a full disk, left part of a
+  // line, and the next answer glued onto it was lost with it at the next read.
+  it("keeps an answer after one whose write was cut short", async () => {
+    const dir = join(scratchDir("placed-ledger-"), "placed");
+    const ledger = new PlacedLedger(dir);
+    await ledger.keep(answered);
+    const { writes, appendFile } = await openedFiles(dir);
+    writes.mockImplementationOnce(async function (this: FileHandle, data) {
+      await appendFile.call(this, (data as Buffer).subarray(0, 20));
+      throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+    });
+    await expect(ledger.keep(listing("listing-cut"))).rejects.toThrow("no space left on device");
+    await ledger.keep(listing("listing-after"));
+
+    expect(await ledger.answered("listing-after")).toEqual(listing("listing-after"));
+    expect(await new PlacedLedger(dir).lines()).toEqual([answered, listing("listing-after")]);
+  });
+
+  // The quit waits for this (`startCore`): an answer a crewmate's change got
+  // is on file for the next start, which would otherwise say the change may
+  // already be done.
+  it("has every answer asked to be kept in its file once written, synced or not", async () => {
+    const dir = join(scratchDir("placed-ledger-"), "placed");
+    const ledger = new PlacedLedger(dir);
+    syncs.held = true;
+    try {
+      const bothHeld = new Promise<void>((resolve) => {
+        syncs.asked = () => {
+          if (syncs.waiting.length === 2) resolve();
+        };
+      });
+      const keeping = [ledger.keep(answered), ledger.keep(listing("listing-last"))];
+      await ledger.written();
+      expect(await new PlacedLedger(dir).lines()).toEqual([answered, listing("listing-last")]);
+      await bothHeld;
+      for (const finish of syncs.waiting.splice(0)) await finish();
+      await Promise.all(keeping);
     } finally {
       syncs.held = false;
       syncs.waiting.length = 0;
@@ -276,4 +491,67 @@ describe("a placed task's kept answers", () => {
       report("report-after", 7),
     ]);
   });
+});
+
+describe("a placed task's begun changes", () => {
+  // Rule (docs/helper/kept-answers-off-the-main-thread.md): a change starts only once its mark
+  // is synced, so a crash or power loss never leaves an effect without one,
+  // and every request starts in the order it was asked, as each did when the
+  // mark was synced on the main thread (INF-18706). Bounded check: every order
+  // of up to five steps, each asking for a change, a read or a change already
+  // begun, or finishing any one sync still held.
+  it("starts each request once its mark is synced and those asked before it started, in every order up to five steps", async () => {
+    const report = (callId: string) => ({ task: "t-1", callId, text: "The footer is blue." });
+    syncs.none = true;
+    for (const order of orders(5, ["change", "read", "begun"], (ask) => ask === "change")) {
+      const ledger = new PlacedLedger(join(scratchDir("placed-ledger-"), "placed"));
+      await ledger.begin("inf:work:report", report("report-begun"));
+      syncs.held = true;
+      try {
+        const asked: { callId: string; synced: boolean }[] = [];
+        const held: { finish: () => Promise<void>; of: (typeof asked)[number] }[] = [];
+        const started: string[] = [];
+        for (const [index, step] of order.entries()) {
+          const callId = `${step}-${index}`;
+          if (step === "change") {
+            const { finish } = await heldSync(() => {
+              void ledger.begin("inf:work:report", report(callId)).then(() => started.push(callId));
+            });
+            const of = { callId, synced: false };
+            asked.push(of);
+            held.push({ finish, of });
+          } else if (step === "read") {
+            void ledger
+              .begin("inf:work:tasks", { task: "t-1", callId, input: {} })
+              .then(() => started.push(callId));
+            asked.push({ callId, synced: true });
+          } else if (step === "begun")
+            await expect(ledger.begin("inf:work:report", report("report-begun"))).rejects.toThrow(
+              "the report may already be recorded",
+            );
+          else
+            for (const sync of held.splice(step, 1)) {
+              await sync.finish();
+              sync.of.synced = true;
+            }
+          let all = false;
+          void ledger.allBegun().then(() => {
+            all = true;
+          });
+          await new Promise((resolve) => setImmediate(resolve));
+          const why = `${order.join(",")} at ${step} ${index}`;
+          const waiting = asked.findIndex((each) => !each.synced);
+          expect(started, why).toEqual(
+            asked.slice(0, waiting < 0 ? undefined : waiting).map((each) => each.callId),
+          );
+          expect(all, why).toBe(waiting < 0);
+        }
+        for (const { finish } of held) await finish();
+      } finally {
+        syncs.held = false;
+        syncs.waiting.length = 0;
+      }
+    }
+    syncs.none = false;
+  }, 30_000);
 });

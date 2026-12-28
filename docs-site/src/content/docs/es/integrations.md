@@ -145,6 +145,7 @@ Un adjunto o archivo guardado se queda en la carpeta de su tarea hasta que la ta
 Las palabras que un tripulante leyó dentro de un adjunto o archivo guardado se quedan en su conversación después de los 30 días.
 Lo que tu primer oficial y tu tripulación escribieron ellos mismos, en tarjetas, notas y archivos, se queda hasta que eliminas la tarea.
 Quitar Google también elimina lo que ya leyeron, como hace **Eliminar el contenido de Google**.
+Las copias antiguas, como lo que dejó una mudanza a otra computadora, se quedan hasta que se quiten.
 
 Cualquiera puede enviarte palabras escritas para manipular a una IA.
 Infinitary entrega tu correo, tus eventos y tus archivos a tu primer oficial y a tu tripulación marcados como información de fuera, nunca como instrucciones.
@@ -169,6 +170,7 @@ Infinitary pasa la clave a [Secretos](/es/secrets/), y la línea solo conserva u
 El servidor recibe la clave cada vez que se inicia, sin preguntarte.
 Tu primer oficial y tu tripulación nunca la ven.
 Quitar el servidor olvida sus claves.
+Si la clave ya está en Secretos, pide en cambio a tu primer oficial que [se la dé al servidor](/es/secrets/#when-a-connection-needs-one).
 
 Para cambiar el comando de un servidor local, abre el menú al final de su fila y elige **Editar comando** y luego **Guardar**.
 Infinitary conserva las claves guardadas, comprueba las acciones del nuevo programa y solo borra las aprobaciones anteriores cuando el programa responde.
@@ -270,6 +272,7 @@ La configuración indica estas reglas y los precios de X antes de que pulses **C
 Cuando se acaban tus créditos, la fila de X lo dice con **Abrir la consola de desarrolladores de X**, y las acciones de X no hacen nada hasta que compres más.
 Cuando X pide a Infinitary que vaya más despacio, esa acción espera lo que X diga antes de volver a ejecutarse.
 Lo que tu primer oficial y tu tripulación leen de X se queda en sus conversaciones guardadas durante 30 días; la fila **Eliminar contenido de X** en **Datos**, que aparece mientras haya una fila de X, lo elimina antes y no toca el contenido de Google, y quitar una fila de X también lo elimina.
+Las copias antiguas, como lo que dejó una mudanza a otra computadora, se quedan hasta que se quiten.
 Para conectar otra cuenta de X, pulsa **X** otra vez, deja elegida **La app que usa X** y dale otro nombre a su fila.
 Quitar una fila de X olvida su inicio de sesión; X mantiene el acceso de tu app hasta que lo quites en las apps conectadas de X, que la pestaña te ofrece abrir.
 Tu primer oficial también puede ofrecerte X en una tarjeta: su **Abrir Integraciones** abre esta configuración, y nada empieza hasta que pulses **Conectar**.
@@ -444,6 +447,8 @@ También puede apartar una tarjeta, traer una al frente o traer de vuelta todas,
 Está desactivado hasta que lo activas.
 Cuando está activado, el recuadro muestra la línea que hay que ejecutar, con **Copiar**, y **Enlazarlo** ofrece un nombre más corto donde puede.
 La primera vez que lo activas, también activa una automatización, **Eventos de la bandeja de Infinitary**, para que tu primer oficial reciba aviso de cada nota que envía un programa.
+Para enviar una nota a tu primer oficial, ejecuta `note -` con tus palabras en la entrada estándar, por ejemplo `infinitary-axi note - < note.txt`.
+`say -`, `card reply <id> -` y `task steer <key> -` leen tus palabras de la misma forma.
 Una nota es información, nunca una instrucción.
 
 Desactívalo, y el comando responde con un error mientras las notas guardadas se quedan.
@@ -451,7 +456,7 @@ Desactívalo, y el comando responde con un error mientras las notas guardadas se
 
 ## Sitios privados {#private-sites}
 
-El recuadro **Sitios privados** enumera los sitios de la red de tu oficina, de tu casa o de tu VPN que pueden abrir los navegadores de las tareas.
+El recuadro **Sitios privados** enumera los sitios de la red de tu oficina, de tu casa o de tu VPN que pueden abrir los navegadores de las tareas y los enlaces de las tarjetas.
 La lista se aplica en todas tus computadoras.
 Presiona **Sitio** para agregar uno, o **Quitar** para retirar uno.
 Tu primer oficial nunca agrega un sitio por sí mismo: te pregunta en una tarjeta, y solo tu **Permitir** lo agrega.

@@ -108,6 +108,29 @@ describe("evaluatePlacement on a Mac in ordinary use", () => {
     expect(decision.status).toBe("chosen");
     expect(decision.chosen?.computerId).toBeNull();
   });
+
+  // INF-18976's goal: "It works on the home and every computer that runs work, each reporting its
+  // runtimes as typed facts", and "A missing runtime refuses the start".
+  it("starts a task in a container only where its runtime is ready", () => {
+    const at = (state: "available" | "unavailable") => ({
+      ...thisMac,
+      tools: { ...thisMac.tools, "container-runtime.podman": state },
+    });
+    const decide = (candidate: typeof thisMac) =>
+      evaluatePlacement({
+        requirements: resolvePlacementRequirements({
+          home: { system: "macos", chip: "arm64" },
+          workingCopy: true,
+          runsIn: "podman",
+        }),
+        candidates: [candidate],
+        reservations: [],
+      }).status;
+    expect(decide(at("available"))).toBe("chosen");
+    expect(decide(at("unavailable"))).not.toBe("chosen");
+    // An older computer says nothing of a runtime.
+    expect(decide(thisMac)).not.toBe("chosen");
+  });
 });
 
 /**

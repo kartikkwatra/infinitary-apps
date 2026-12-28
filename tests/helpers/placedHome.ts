@@ -31,6 +31,7 @@ import {
   OutsideReads,
   SavedOutsideData,
 } from "../../src/core/integrations";
+import { rowPlace } from "../../src/core/integrations/outsidePlaces";
 import { jobExitWake } from "../../src/core/jobs/jobManager";
 import { KnowledgeService } from "../../src/core/knowledge/knowledgeService";
 import {
@@ -88,6 +89,7 @@ import type { CatalogModelView } from "../../src/shared/quota";
 import { computerSelectors } from "./accountSelectors";
 import { STAND_IN_CLIENT_ID, STAND_IN_CLIENT_SECRET } from "./googleStandIn";
 import { integrationKeys } from "./integrationKeys";
+import { outsidePlaces } from "./outsidePlaces";
 
 /**
  * A home whose crew runs on a computer that runs work (docs/helper.md,
@@ -406,6 +408,9 @@ export function startPlacedHome(options: {
     ...(options.policyOf ? { policyOf: options.policyOf } : {}),
     ...(options.updatingOf ? { updatingOf: options.updatingOf } : {}),
     ...(options.browsers ? { browsers: options.browsers } : {}),
+    // Late-bound, as `createServices` binds it: the pass is set up below.
+    leftRecordHome: (taskId, from, copy) =>
+      outsideData ? outsideData.leftRecordHome(taskId, from, copy) : copy(),
     broadcastEvent: (event) => events.push(event),
     now,
     ...(homePersonalSet ? { personal: homePersonalSet } : {}),
@@ -687,7 +692,9 @@ export function startPlacedHome(options: {
           paths,
           reads: outsideReads,
           task: (id) => tasks.get(id),
+          tasksWithLeftCopies: () => tasks.withLeftCopies(),
           tasks: () => tasks.list(),
+          openTasks: () => tasks.liveOrClosedSinceIds(Number.POSITIVE_INFINITY),
           kept: () => composed.kept(),
           legacy: () => composed.legacyCalls(),
           claudeConfigDirs: () => [join(options.userData, "claude")],
@@ -702,9 +709,24 @@ export function startPlacedHome(options: {
           },
           placed: (record, due, files, filesOnly) =>
             placed.deleteOutside(record, due, files, filesOnly),
-          setAside: homeSetAsideWords(paths.userData, devices, options.pairing(), now),
-          runs: { rewrite: () => 0 },
-          inbox: { rewrite: (scrub) => inbox.rewritePending(scrub) },
+          setAside: homeSetAsideWords(
+            paths.userData,
+            devices,
+            options.pairing(),
+            now,
+            { terminalFolder: () => join(options.userData, "claude") },
+            (taskId) => tasks.get(taskId),
+          ),
+          outputs: {
+            computers: () => ["", ...placed.cleaningOutputs()],
+            tasks: () => tasks.list(),
+          },
+          places: outsidePlaces({
+            "waiting-messages": rowPlace({
+              now,
+              rewrite: (scrub) => inbox.rewritePending(scrub),
+            }),
+          }),
           now,
           log: options.log ?? (() => {}),
         })
@@ -749,6 +771,8 @@ export function startPlacedHome(options: {
       supervisor.watch.deliverJobResult(taskId, jobExitWake(exit, "crewmate")),
     reopened: (taskId) => supervisor.placedReopened(taskId),
     toolsNow: (taskId) => supervisor.toolsNow(taskId),
+    reportHeard: (taskId) => supervisor.reportHeard(taskId),
+    reportReplayed: (taskId, heard) => supervisor.reportReplayed(taskId, heard),
     reopenModel: (taskId, machine, attach) => supervisor.reopenModel(taskId, machine, attach),
     modelKept: (taskId, machine) => supervisor.moves.keepsModel(taskId, machine),
     letGo: (taskId, now) =>
@@ -803,6 +827,7 @@ export function startPlacedHome(options: {
     if (quitted) return;
     quitted = true;
     await Promise.all([supervisor.disposeAll(), placed.stopCopies()]);
+    await placed.answersWritten();
     signIns.dispose();
     await integrations?.dispose();
     await drop();

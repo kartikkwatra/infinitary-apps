@@ -17,9 +17,20 @@ import {
   workRequests,
 } from "@shared/work";
 import { describe, expect, it, vi } from "vitest";
+import {
+  closes,
+  type Emit,
+  opens,
+  result,
+  says,
+} from "../../../tests/helpers/claudeCrewmateScript";
 import { expectBytesEqual } from "../../../tests/helpers/expectBytes";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { scriptedClaudeWorld } from "../../../tests/helpers/scriptedClaudeContract";
+import {
+  scriptedClaudeFactory,
+  scriptedClaudeQuery,
+} from "../../../tests/helpers/scriptedClaudeQuery";
 import {
   api,
   MODEL,
@@ -30,12 +41,13 @@ import {
   sessionHostHooks,
   TASK,
 } from "../../../tests/helpers/sessionHostWorld";
+import { CLAUDE_STEER_PRIORITY } from "../claude/claudeSessionOptions";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
 import type { SecretsCommand } from "../secrets/requests";
 import { answersDir, savedAnswerText } from "../session/answerFiles";
 import { compactionNow, SESSION_COMPACTION } from "../session/compaction";
 import type { ConversationFacts } from "../session/conversationRules";
-import type { SessionEvent, SessionSpec } from "../session/session";
+import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
 import { PlacedTasks } from "./placedTasks";
 import type { SessionHostOptions } from "./sessionHostOptions";
 import { PLACED_REQUEST_WAIT_MS } from "./toolWait";
@@ -448,6 +460,94 @@ describe("a conversation held on a computer that runs work", () => {
     for (const listener of listeners) listener({ type: "continuation_started" });
     for (const listener of listeners) listener({ type: "continuation_ended" });
     expect(heard).toEqual([false, true, false]);
+  });
+
+  // INF-17878's approved plan: a waiting command moves to the background on work computers too.
+  it("asks its own session to move a waiting command, once an order, and says when it cannot", async () => {
+    const at = await placed();
+    const factory = (
+      at.host() as unknown as {
+        options: { factories: { pi: { open: (spec: never) => Promise<ModelSession> } } };
+      }
+    ).options.factories.pi;
+    const open = factory.open.bind(factory);
+    let asked = 0;
+    vi.spyOn(factory, "open").mockImplementationOnce(async (spec) =>
+      Object.assign(await open(spec), {
+        backgroundCommands: async () => {
+          asked += 1;
+          return true;
+        },
+      }),
+    );
+    await at.open();
+    const move = (id: string) =>
+      at.order("inf:session:background", [{ orderId: `background:${id}`, task: TASK }]);
+    expect(await move("1")).toEqual({ moved: true });
+    expect(await move("1")).toEqual({ moved: true });
+    expect(asked).toBe(1);
+
+    const plain = await placed();
+    await plain.open();
+    expect(
+      await plain.order("inf:session:background", [{ orderId: "background:2", task: TASK }]),
+    ).toEqual({ moved: false });
+  });
+
+  // INF-17878's review: a client that never answers held every later order of its task.
+  it("delivers the next steer when the client never answers the move", async () => {
+    let emit: Emit = () => {};
+    const query = scriptedClaudeQuery({
+      onInput: (message, say) => {
+        emit = say;
+        if (message.priority === CLAUDE_STEER_PRIORITY) return;
+        opens(say, message);
+        say(says.toolCall("waiting", "Bash"));
+      },
+    });
+    const world = await scriptedClaudeWorld();
+    const factory = scriptedClaudeFactory({
+      configDir: scratchDir("background-order-"),
+      query: query.factory,
+    });
+    const at = await placed({ claude: { ...world, factory } });
+    const spec: PlacedSpec = { ...at.spec, binding: { backend: "claude" }, model: world.model };
+    await at.order("inf:session:open", [{ orderId: "open:held", task: TASK, spec }]);
+    await at.order("inf:session:prompt", [
+      { orderId: "rows:held", task: TASK, text: "Run the checks." },
+    ]);
+    await expect
+      .poll(() => at.home.events.some(({ event }) => event.type === "tool_start"))
+      .toBe(true);
+    let reached = () => {};
+    const asked = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    Object.assign(query.harness().query, {
+      backgroundTasks: () => {
+        reached();
+        return new Promise<boolean>(() => {});
+      },
+    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const moved = at.order("inf:session:background", [
+        { orderId: "background:held", task: TASK },
+      ]);
+      await asked;
+      const steered = at.order("inf:session:steer", [
+        { orderId: "steer:held", task: TASK, text: "Your heavy run is past its ask." },
+      ]);
+      await vi.advanceTimersByTimeAsync(3_000);
+      vi.useRealTimers();
+      expect(await moved).toEqual({ moved: false });
+      expect(await steered).toEqual({ delivered: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(JSON.stringify(query.harness().inputs.at(-1))).toContain("past its ask");
+    closes(emit, result({ cost: 0.01, input: 10, output: 2 }));
+    await at.ended(1);
   });
 
   it("answers an order it already applied as it did, without doing it again", async () => {

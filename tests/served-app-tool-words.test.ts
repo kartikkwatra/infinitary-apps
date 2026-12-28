@@ -433,11 +433,9 @@ async function collectCrewmateSurfaces(): Promise<Surface[]> {
         name: `crewmate prompt (${runtime ?? "unplaced"}, ${kind ? `${kind.delivery}/${kind.rigor}` : "unknown"})`,
         text: buildCrewmateSystemPrompt(
           runtime,
-          "/tmp/evidence",
-          "/tmp/card-bodies",
+          true,
           true,
           kind,
-          "/tmp/temp",
           COMPUTERS,
           true,
           true,

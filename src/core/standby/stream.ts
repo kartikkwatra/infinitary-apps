@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+// biome-ignore lint/plugin: it watches a database's log, a file, which the Mac's file change service has no part in.
 import {
   existsSync,
   type FSWatcher,

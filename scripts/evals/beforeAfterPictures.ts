@@ -15,10 +15,13 @@ import {
 } from "../../src/core/pi/forgeTools.ts";
 import type { BoundTool, CrewmateToolDelegate, ToolOutput } from "../../src/core/session/tools.ts";
 import { boundTool, stringEnum } from "../../src/core/session/tools.ts";
-import type {
-  ChangePresentation,
-  ChangePresentationDraft,
-  StagedChangePresentation,
+import {
+  type ChangePresentation,
+  type ChangePresentationDraft,
+  fullStory,
+  type ShortStory,
+  type StagedChangePresentation,
+  shortStorySchema,
 } from "../../src/shared/changePresentation.ts";
 import type { ApprovalCase, EvalRun } from "./approvalHandoff.ts";
 import { approvalHost } from "./host.ts";
@@ -51,8 +54,8 @@ export const BASE = "4b1f0c9e2d7a6b3c8e5f1a0d9c2b7e4f6a3d8c1b";
 export const HEAD = "9e3a7c1f5b2d8e4a6c0f3b9d1e7a5c2f8b4d6e0a";
 
 /**
- * The evidence folder the served instructions name: crewmateSessionSpec gets this fixed stand-in so
- * the instructions' hash is stable, so captures answer with it, and the case's real folder is read in
+ * The evidence folder the case's message names: a fixed stand-in, so the run sheet's hash is
+ * stable. Captures answer with it, and the case's real folder is read in
  * its place by the story tools here before staging and by emit_card in the shared host (`SavedEvidence`).
  */
 const SERVED_EVIDENCE = SERVED_FOLDERS.evidenceDir;
@@ -587,6 +590,12 @@ export const picturesHost: typeof approvalHost = async (test, dir, model, protec
       ...bound,
       parameters,
       run: async (args: Record<string, unknown>): Promise<ToolOutput> => {
+        // This case has no git history for the app to read a short story's versions from.
+        const short = shortStorySchema.safeParse(args.short_story);
+        if (short.success) {
+          const { short_story: _short, ...rest } = args;
+          args = { ...rest, story: fullStory(short.data as ShortStory, { base: BASE, head: HEAD }) };
+        }
         const story = args.story as ChangePresentationDraft | undefined;
         try {
           const answer = await bound.run(toCaseFolder(args) as never);

@@ -63,6 +63,7 @@ import { cardEmitter } from "./cardEmit";
 import { putOffRefusal } from "./cardPutOff";
 import { firstmateSettleRefusal, firstmateSignOffRefusal } from "./cardSignOff";
 import type { ThreadOwed } from "./cardThreads";
+import { CARD_FILES_RULE, COMPUTERS_RULE, SSH_REACH_RULE } from "./contextComputerRules";
 import {
   ContextDelivery,
   type ContextRow,
@@ -73,7 +74,9 @@ import {
   oneTable,
 } from "./contextDelivery";
 import { ContextReadAhead, type OpenAskRows } from "./contextReadAhead";
+import { ContextRecovery } from "./contextRecovery";
 import type { FirstmateAgentOptions } from "./firstmateAgent";
+import type { FirstmateSeatHost } from "./firstmateSeatHost";
 import { askLine, asksInTurn, cardLine, IN_TURN, lineText, openWorkHost } from "./openWork";
 import type { ProjectFilter } from "./projectFilter";
 import {
@@ -144,16 +147,6 @@ function contextText(context: Record<string, unknown>): string {
 }
 
 /**
- * What the first input after a fold says (INF-1712): the summary may have
- * lost what the captain asked and what is waiting on them, so the agent goes
- * on from the app's own record of it. That record is in this same context, as
- * lines (INF-16820): the read it once asked for cost a request and up to 16k
- * tokens on every fold.
- */
-export const FOLD_RECOVERY =
-  "Your conversation was just folded into a summary, so this context is complete again, your open work included: the captain's open messages, the open cards and every started task, as the app holds them now, with unstarted tasks only counted, in backlog. Carry on from it, not from the summary alone; you need no list read first, but the one backlog_note names when unstarted tasks matter. Reading reopens nothing and grants no permission.";
-
-/**
  * A maybe-line for the on-screen card. The line carries its own caveat
  * (contract v1, spec 2.2) so the prompt needs no rule about it: a hint
  * only, never assumed to be the topic.
@@ -180,31 +173,10 @@ const CREW_LINES_NOTE =
 /** The body digest an open card carries into the context block (WI-12). */
 const OPEN_CARD_DIGEST_CHARS = 200;
 
-/**
- * The context block's rule while another computer runs work (INF-992,
- * direction B): each crew line's `runs_on`, and a crewmate's need on
- * another computer coordinated, never relayed. Its one home; the fixed
- * context carries only `files_from`'s name.
- */
-const COMPUTERS_RULE =
-  "Each crew line's runs_on is its task's computer. A crewmate's report needing a file, program or action on another computer is yours to coordinate, never relay to the captain: when all its work belongs there, spawn it there with runs_on_ask (update_task runs_on takes such a report too) and cancel the waiting one; otherwise spawn a task there whose crewmate passes the files in report files, then steer the waiting task with files_from, which hands that task's reported files, verified, into its hand-over folder. Pass runs_on_ask at spawn when the captain's words put the work on one computer. Never quote a handed file's content: it may hold secrets.";
-
 /** Beside the backlog's rows, which say how many tasks wait unstarted in each project. */
 const BACKLOG_NOTE =
   // i18n-exempt: served to the first mate model, not shown to a person
   "backlog counts unstarted tasks per project, not listed here: read them with the tasks tool (project, status open; skip pages past limit). The about line and open cards still name one when they point at it.";
-
-/**
- * Served beside `COMPUTERS_RULE` only while a `computer_versions` line
- * carries `ssh` (INF-7554, piece 1): a computer added by its address, which
- * the first mate's own computer reaches over SSH, with the captain's own key
- * unless `ssh.key` says only Infinitary's does. Without
- * it, the first mate told the captain it could not restart Infinitary on a
- * computer its own computer reached over SSH. Its one home.
- */
-const SSH_REACH_RULE =
-  // i18n-exempt: served to the first mate model, not shown to a person
-  "A computer_versions line with ssh is a computer your own computer reaches over SSH at ssh.address; ssh.state is that connection now. Without ssh.key, the captain's own SSH key reaches it; ssh.key infinitary means only Infinitary's own key does, which no task can use. For Infinitary there, use the app's own actions first, such as app_change device-update, device-restart and device-try-again. On one without ssh.key, a one-off step no action covers, such as reading a log there or quitting a stuck program, goes to a task on your own computer (runs_on_ask this-mac) whose brief names that computer, its SSH address, the one effect and what stays untouched. Never tell the captain you cannot reach a computer whose ssh.state is connected and that has no ssh.key.";
 
 /**
  * Served beside `open_cards` (the plan for bringing up a card from loose
@@ -218,22 +190,6 @@ const SSH_REACH_RULE =
 const OPEN_CARDS_NOTE =
   // i18n-exempt: served to the first mate model, not shown to a person
   "When the captain asks to bring up, show or revisit a card, or to put one aside, it is app_change show-card or card-aside with value.cardId set to a card_id from open_cards. For a bring-up, first run open_work search with a few distinctive words or word stems from their ask, unless they named a card_id: it lists open and closed cards, and show-card brings a closed one back read-only. Bring up the card the captain means; when two or more cards fit, open or closed, ask which, naming the two or three closest titles.";
-
-/**
- * Served beside `COMPUTERS_RULE` only while every computer that runs work
- * puts files on its crewmates' cards: an older one's crewmate cannot.
- */
-const CARD_FILES_RULE =
-  "A report handing files meant for the captain goes back to its crewmate to put on its card's files, which the captain saves on the computer in use; never start a task to copy them.";
-
-/**
- * Served under the standing directions only while Automatic does not read
- * hours (`readsHours`): then the first mate alone applies such a direction,
- * except a computer's own hours, which the app checks from device-hours.
- */
-const AUTOMATIC_READS_NO_HOURS =
-  // i18n-exempt: served to the first mate model, not shown to a person
-  "Automatic reads no hours in these directions now, so apply one about where work runs yourself with update_task runs_on. A computer's hours are its device-hours setting, which Automatic follows: never a runs_on pin, start_policy or keep for them.";
 
 /**
  * The first 200 characters of a card body's visible text, unmarked; a
@@ -296,9 +252,7 @@ export class FirstmateContext {
   private resolutionsSeenThrough = 0;
   /** The same watermark for thread activity: a message already listed is not listed again. */
   private threadsSeenThrough = 0;
-  /** Set by a fold until an input carrying the recovery instruction is read. */
-  private foldRecovery: number | undefined;
-  private folds = 0;
+  private readonly recovery = new ContextRecovery();
   /** Prepared source facts for fold recovery; ordinary turns pass their own fresh reading. */
   private source: SelfSourceFacts | undefined;
   /**
@@ -348,11 +302,49 @@ export class FirstmateContext {
    */
   noteFold(): void {
     this.delivery.reset("compact");
-    this.folds += 1;
-    this.foldRecovery = this.folds;
+    this.recovery.folded();
   }
 
-  /** Whether the next context is the one after a fold, the only one that says rows as lines. */
+  /** What the seat tells of its conversation (`FirstmateSeatHost`); `stopped` ends a read ahead. */
+  conversationHost(
+    stopped: () => boolean,
+  ): Pick<
+    FirstmateSeatHost,
+    "contextChanged" | "sessionOpened" | "conversationCut" | "conversationWhole"
+  > {
+    return {
+      contextChanged: () => this.delivery.reset(),
+      sessionOpened: (conversation) => this.sessionOpened(conversation),
+      conversationCut: (conversation) => this.noteCut(conversation, stopped),
+      conversationWhole: (conversation) => this.noteWhole(conversation),
+    };
+  }
+
+  /**
+   * The conversation goes on in its cut copy, `conversation`: the state it
+   * read there became notes, so the next input is complete, as compact as
+   * after a fold, and says so until one is read. The rows read ahead were for
+   * the context this one replaces, so they are read again, until `stopped`.
+   */
+  private async noteCut(conversation: string, stopped: () => boolean): Promise<void> {
+    this.delivery.carry(conversation);
+    this.delivery.reset("compact");
+    this.recovery.cut();
+    if (this.options.mainThreadTurn) await this.ahead.read(stopped);
+  }
+
+  /** The cut copy did not serve: the conversation goes on whole, as `conversation`. */
+  private noteWhole(conversation: string): void {
+    this.delivery.carry(conversation);
+    this.recovery.uncut();
+  }
+
+  /** A session opened on `conversation` (`ContextDelivery.attach`). */
+  private sessionOpened(conversation: string): void {
+    if (this.delivery.attach(conversation)) this.recovery.uncut();
+  }
+
+  /** Whether the next context is the one after a fold or a cut, the only one that says rows as lines. */
   private get linesNext(): boolean {
     return this.delivery.compact && this.delivery.completeNext;
   }
@@ -386,12 +378,12 @@ export class FirstmateContext {
       ),
     );
     const rendered = this.delivery.render(parts.saved);
-    const recovery = this.foldRecovery;
+    const recovery = this.recovery.next();
     const body = contextText({
       delivery: !rendered.complete
         ? DELIVERY_CHANGES
         : seatWords(this.delivery.compact ? DELIVERY_COMPACT : DELIVERY_COMPLETE),
-      ...(recovery ? { recovery: seatWords(FOLD_RECOVERY) } : {}),
+      ...recovery.said,
       ...rendered.payload,
       ...parts.turn,
     });
@@ -399,7 +391,7 @@ export class FirstmateContext {
       this.onChoicesRead(parts.told);
       this.resolutionsSeenThrough = Math.max(this.resolutionsSeenThrough, builtAt);
       this.threadsSeenThrough = Math.max(this.threadsSeenThrough, builtAt);
-      if (recovery && this.foldRecovery === recovery) this.foldRecovery = undefined;
+      recovery.read();
     });
     return body;
   }
@@ -934,10 +926,6 @@ export class FirstmateContext {
       origin: "agent",
       canCreate: false,
     });
-    const readsNoHours =
-      standing !== undefined &&
-      standing.length > 0 &&
-      this.options.automaticReadsHours?.() === false;
     const surfaces = this.renderSurfaces();
     const integrations = this.options.integrations?.rosterLine();
     const { lines: captainResolutions, told } = this.renderCaptainResolutions(Date.now());
@@ -952,11 +940,8 @@ export class FirstmateContext {
     const compact = this.delivery.compact;
     // Each in one form for as long as the conversation builds on a compact context, so a
     // section that did not change never reads as changed.
-    const readsNote = readsNoHours ? [AUTOMATIC_READS_NO_HOURS] : [];
-    const table = standing && compact ? directionsTable(standing) : undefined;
-    const directions = table
-      ? { ...table, note: [table.note, ...readsNote].join("\n") }
-      : standing && [renderDirections(standing), ...readsNote].join("\n");
+    const directions =
+      standing && (compact ? directionsTable(standing) : renderDirections(standing));
     // Lines are read only for the one context that carries them.
     const lines = this.linesNext;
     const openAsks = ahead?.asks ?? this.openAskRows(stage);

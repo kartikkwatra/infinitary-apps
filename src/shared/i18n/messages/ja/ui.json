@@ -30,10 +30,10 @@
     "plural": "count",
     "other": "{count}枚のカード"
   },
-  "uiCardListLabel": "対応を待つカード",
+  "uiCardListLabel": "開いているカード",
   "uiCardListShow": "リスト",
   "uiCardListStack": "スタック",
-  "uiCardListTitle": "あなた待ち",
+  "uiCardListTitle": "開いているカード",
   "uiCardListWorking": "乗組員が作業中",
   "uiCardMaximize": "カードを最大化",
   "uiCardNextQuestion": "次の質問",
@@ -127,6 +127,10 @@
   "uiTaskFactsBrowser": "ブラウザ",
   "uiTaskFactsBudget": "予算：{spent}",
   "uiTaskFactsChecks": "チェック",
+  "uiTaskFactsChecksAfter": "{checks}（{duration}後）",
+  "uiTaskFactsChecksFor": "{checks}（{duration}経過）",
+  "uiTaskFactsChecksIn": "{checks}（{duration}）",
+  "uiTaskFactsChecksStarted": "開始 {started}",
   "uiTaskFactsDifficulty": "難易度",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -170,6 +174,9 @@
   "uiTaskPriorityLow": "低",
   "uiTaskPriorityNormal": "通常",
   "uiTaskPriorityUrgent": "緊急",
+  "uiTaskResourceGraphics": "グラフィックチップ {percent}%",
+  "uiTaskResourceMemoryGb": "メモリ {size} GB",
+  "uiTaskResourceMemoryMb": "メモリ {size} MB",
   "uiTaskResourceRun": "実行",
   "uiTaskResourceRunAhead": "前に {ahead} 件",
   "uiTaskResourceRunDeclared": {
@@ -193,6 +200,7 @@
     "other": "このコンピューターでプログラム終了 · 残りのプロセス {processes} 個"
   },
   "uiTaskResourceRunReadingsUnavailable": "読み取りなし",
+  "uiTaskResourceRunRebuild": "優先実行: 承認済みの変更の作り直し",
   "uiTaskResourceRunRunning": "{computer} で実行中",
   "uiTaskResourceRunRunningHere": "このコンピューターで実行中",
   "uiTaskResourceRunUnavailable": "{computer} の実行状況を取得できません",

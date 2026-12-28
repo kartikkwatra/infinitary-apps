@@ -19,6 +19,7 @@
     "many": "Lote #{number} · {count} alterações",
     "other": "Lote #{number} · {count} alterações"
   },
+  "batchesPanelChangeClashesKey": "Em conflito com {key}",
   "batchesPanelChangeClashesTrial": "Em conflito na execução antecipada de #{number}",
   "batchesPanelChangeClashesWith": "Em conflito com {branch}",
   "batchesPanelChangeFits": "Encaixa",
@@ -26,6 +27,8 @@
   "batchesPanelChangeMoved": "Alterada desde a aprovação",
   "batchesPanelChangeRebuilding": "Reconstruindo",
   "batchesPanelChangeRebuildingAhead": "Reconstruindo, conflito com {key}",
+  "batchesPanelChangeRefused": "Não pode entrar: {reason}",
+  "batchesPanelChangeTrying": "Em teste agora",
   "batchesPanelChangeUnchecked": "Ainda não verificada",
   "batchesPanelChangeWaitsBatchCombine": "Aguarda #{number} ser combinado de novo",
   "batchesPanelChangeWaitsBatchRepair": "Aguarda o reparo de #{number}",
@@ -146,6 +149,12 @@
     "many": "{count} em conflito",
     "other": "{count} em conflito"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} em conflito com {key}",
+    "many": "{count} em conflito com {key}",
+    "other": "{count} em conflito com {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} em conflito com {branch}",
@@ -173,7 +182,19 @@
     "many": "{count} reconstruindo",
     "other": "{count} reconstruindo"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} não pode entrar",
+    "many": "{count} não podem entrar",
+    "other": "{count} não podem entrar"
+  },
   "batchesPanelPracticeTrialNote": "Verificado na execução antecipada do lote retido #{number}. Uma mudança em conflito ali só é reconstruída quando essa execução virar a versão do lote.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} em teste agora",
+    "many": "{count} em teste agora",
+    "other": "{count} em teste agora"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} ainda não verificada",

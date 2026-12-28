@@ -178,20 +178,32 @@ describe("signed release workflow", () => {
       // signs the source; the phone check reads the company's app record.
       MAC_DEVELOPER_ID_CERT_P12: ["release:developer_id_cert"],
       MAC_DEVELOPER_ID_CERT_PASSWORD: ["release:developer_id_cert"],
-      APP_STORE_CONNECT_KEY_ID: ["release:asc-key", "release:notarize", "release:dmg"],
-      APP_STORE_CONNECT_ISSUER_ID: ["release:asc-key", "release:notarize", "release:dmg"],
+      APP_STORE_CONNECT_KEY_ID: [
+        "release:asc-key",
+        "release:notary-start",
+        "release:notarize",
+        "release:dmg",
+      ],
+      APP_STORE_CONNECT_ISSUER_ID: [
+        "release:asc-key",
+        "release:notary-start",
+        "release:notarize",
+        "release:dmg",
+      ],
       APP_STORE_CONNECT_API_KEY: ["release:asc-key"],
       COMPANY_MAC_DEVELOPER_ID_CERT_P12: ["release:developer_id_cert"],
       COMPANY_MAC_DEVELOPER_ID_CERT_PASSWORD: ["release:developer_id_cert"],
       COMPANY_APP_STORE_CONNECT_KEY_ID: [
         phone,
         "release:asc-key",
+        "release:notary-start",
         "release:notarize",
         "release:dmg",
       ],
       COMPANY_APP_STORE_CONNECT_ISSUER_ID: [
         phone,
         "release:asc-key",
+        "release:notary-start",
         "release:notarize",
         "release:dmg",
       ],
@@ -238,7 +250,9 @@ describe("signed release workflow", () => {
     // Notarizing, stapling and validating the ticket are the workflow's own
     // scripts/notarize.ts's (tests/installer-notarize.test.ts).
     expect(workflow).toContain("node .release-tooling/scripts/notarize.ts ");
-    expect(workflow).toContain("gh release download");
+    // Every published copy is downloaded again and checked by the workflow's
+    // own scripts/fetch-back-copies.sh (tests/release-workflows-fetch-back.test.ts).
+    expect(workflow).toContain("run: .release-tooling/scripts/fetch-back-copies.sh $PLACES");
     expect(workflow).toContain("shasum -a 256 -c");
   });
 

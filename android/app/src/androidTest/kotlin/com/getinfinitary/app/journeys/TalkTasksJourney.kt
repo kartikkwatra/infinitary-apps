@@ -442,6 +442,7 @@ class TalkTasksJourney : TalkJourney() {
         }
         tab("home")
         requireVisible(By.res("card-title"), "Home's card")
+        focusMessageBox()
         requireVisible(By.res("last-turn-you"), "Home's last turn")
     }
 

@@ -30,10 +30,10 @@
     "plural": "count",
     "other": "카드 {count}개"
   },
-  "uiCardListLabel": "기다리는 카드",
+  "uiCardListLabel": "열린 카드",
   "uiCardListShow": "목록",
   "uiCardListStack": "스택",
-  "uiCardListTitle": "선장님을 기다림",
+  "uiCardListTitle": "열린 카드",
   "uiCardListWorking": "선원이 작업 중",
   "uiCardMaximize": "카드 최대화",
   "uiCardNextQuestion": "다음 질문",
@@ -127,6 +127,10 @@
   "uiTaskFactsBrowser": "브라우저",
   "uiTaskFactsBudget": "예산: {spent}",
   "uiTaskFactsChecks": "검사",
+  "uiTaskFactsChecksAfter": "{duration} 후 {checks}",
+  "uiTaskFactsChecksFor": "{duration}째 {checks}",
+  "uiTaskFactsChecksIn": "{duration} 만에 {checks}",
+  "uiTaskFactsChecksStarted": "{started} 시작",
   "uiTaskFactsDifficulty": "난이도",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -170,6 +174,9 @@
   "uiTaskPriorityLow": "낮음",
   "uiTaskPriorityNormal": "보통",
   "uiTaskPriorityUrgent": "긴급",
+  "uiTaskResourceGraphics": "그래픽 칩 {percent}%",
+  "uiTaskResourceMemoryGb": "메모리 {size}GB",
+  "uiTaskResourceMemoryMb": "메모리 {size}MB",
   "uiTaskResourceRun": "실행",
   "uiTaskResourceRunAhead": "앞에 {ahead}개",
   "uiTaskResourceRunDeclared": {
@@ -193,6 +200,7 @@
     "other": "이 컴퓨터에서 프로그램 종료 · 남은 프로세스 {processes}개"
   },
   "uiTaskResourceRunReadingsUnavailable": "측정값 없음",
+  "uiTaskResourceRunRebuild": "먼저 실행: 승인된 변경을 다시 만드는 중",
   "uiTaskResourceRunRunning": "{computer}에서 실행 중",
   "uiTaskResourceRunRunningHere": "이 컴퓨터에서 실행 중",
   "uiTaskResourceRunUnavailable": "{computer}에서 실행 상태를 알 수 없음",

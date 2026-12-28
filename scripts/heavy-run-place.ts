@@ -41,8 +41,8 @@ export const LOCAL_RUN_MAX_PROCESSORS = 4;
 export const VITEST_RUN_MAX_PROCESSORS = 2;
 
 /**
- * What a local Vitest run measured on the 14-core Mac mini since each start runs `vitest.config.ts` once, as the line
- * counts it (summed resident memory of the run's processes, INF-17803), of files that start no whole core: 2 to 4.3 GiB
+ * What a local Vitest run measured on the 14-core Mac mini since each start runs `vitest.config.ts` once, while
+ * the line still counted summed resident memory there (INF-17803), of files that start no whole core: 2 to 4.3 GiB
  * for one file on one worker, and 4.8 GiB for one whose worker alone holds 3.3; 3.9 to 6 GiB for 8 to 33 files on one;
  * and on two, 2.3 to 6.1 GiB for 3 to 12 files, 3.9 to 5.7 for 32 to 41, 6.7 for 128 and 6 for 320 quick ones. A round
  * of `pnpm test:repeats` is one such run, so the same figures size both. Vitest's own process and the esbuild service
@@ -266,7 +266,7 @@ export function phoneRunNeeds(simulators: number) {
  * `check:changed` asks 2 processors for (measured 1.38 avg processors on the Mac mini).
  * A wrapper declaring 4 waited a median 7.7 minutes in the line for a run of 0.1 minutes.
  * Its memory is one `check:changed` lane's, whose typecheck it is: 15 bare runs in crew sessions on the Mac mini
- * from 16 to 20 December 2026 measured a median 2.5 GiB and at most 3.4 GiB as the line counts it, where 2 GiB
+ * from 16 to 20 December 2026 measured a median 2.5 GiB and at most 3.4 GiB of resident memory, where 2 GiB
  * let the line admit other runs beside it, and the same typecheck after a rebase up to 4 GiB (INF-16200).
  */
 export const TYPECHECK_NEEDS: HeavyRunNeeds = { processors: 2, memoryMib: CHECK_CHANGED_ONE_LANE_MIB };

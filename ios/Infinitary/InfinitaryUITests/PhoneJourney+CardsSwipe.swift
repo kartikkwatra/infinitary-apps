@@ -9,7 +9,8 @@ import XCTest
 /// card that comes up after a throw is the card drawn under it, going round past the last, and a diagram opened during the
 /// hold stays open past its end; a card arriving while a throw's menu is parked waits, and a held card changed on the
 /// computer comes back with a not-sent line and sends nothing (INF-11143). A plan card's Critique tap reaches the
-/// computer as a critique and takes the card off the deck unanswered until the critique ends (#426, INF-16580). A note whose body has not drawn takes neither
+/// computer as a critique and takes the card off the deck unanswered until the critique ends (#426, INF-16580), and a Review finding
+/// card's Advise tap does the same as advice. A note whose body has not drawn takes neither
 /// a tap nor a throw toward its button until the body draws, and one whose body stopped keeps both (INF-14163).
 extension PhoneJourney {
     func testCardsSwipeToDecide() async throws {
@@ -40,7 +41,7 @@ extension PhoneJourney {
         XCTAssertTrue(toggle.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertEqual(toggle.value as? String, "0", "Swipe to decide must start off by default")
         waitForSteadyTarget(phoneThemeTiles)
-        // Down past Language reaches Swipe to decide; Space turns it on, Return turns it off, and tapOnPhone turns it back on.
+        // Down past Language reaches Swipe to decide; Space turns it on, Return turns it off, and toggleOnPhone turns it back on.
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
         app.typeKey(XCUIKeyboardKey.downArrow.rawValue, modifierFlags: [])
         app.typeKey(" ", modifierFlags: [])
@@ -49,16 +50,16 @@ extension PhoneJourney {
         app.typeKey("\n", modifierFlags: [])
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '0'"), object: toggle, timeout: 10),
                        .completed, "Return must turn Swipe to decide off from keyboard focus")
-        tapOnPhone(toggle)
+        toggleOnPhone(toggle)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '1'"), object: toggle, timeout: 10),
                        .completed, "Swipe to decide did not turn on")
         picture("swipe-settings-on")
         // Toggle off and back on while scrolled onto the row so swipe-settings-off captures the switch itself.
-        tapOnPhone(toggle)
+        toggleOnPhone(toggle)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '0'"), object: toggle, timeout: 10),
                        .completed, "Swipe to decide did not turn off")
         picture("swipe-settings-off")
-        tapOnPhone(toggle)
+        toggleOnPhone(toggle)
         XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value == '1'"), object: toggle, timeout: 10),
                        .completed, "Swipe to decide did not turn back on")
         closeComputerDetails()
@@ -185,8 +186,10 @@ extension PhoneJourney {
 
         try await verifySwipeDeckOrder()
         try await verifySwipeHeldDeck()
+        try await verifyStripRewriteKeepsTheChoice()
         try await verifyDiscardQuestion()
         try await verifyPlanCritiqueTap()
+        try await verifyFindingAdviseTap()
         try await verifyNoteWaitsForItsBody()
     }
 
@@ -207,6 +210,15 @@ extension PhoneJourney {
         tapOnPhone(cancel)
         let unchanged = try await swipeHomeState()
         XCTAssertTrue(unchanged.openIds.contains("buoy-merge"))
+        // The computer rewriting only the card's checks line leaves the question open.
+        tapOnPhone(app.buttons["card-action-discard"].firstMatch)
+        XCTAssertTrue(cancel.waitForPresence(timeout: 10), app.debugDescription)
+        _ = try await home("swipe-strip-rewrite")
+        let pager = app.descendants(matching: .any).matching(identifier: "card-pager").firstMatch
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "label ENDSWITH ' of 2'"), object: pager, timeout: 10),
+                       .completed, "The rewritten checks line must reach the phone while the question is open: \(pager.label)")
+        XCTAssertTrue(cancel.exists, "A rewritten checks line must leave the Discard question open: \(app.debugDescription)")
+        tapOnPhone(cancel)
         tapOnPhone(app.buttons["card-action-discard"].firstMatch)
         let confirm = app.buttons["card-discard-confirm"].firstMatch
         XCTAssertTrue(confirm.waitForPresence(timeout: 10), app.debugDescription)
@@ -345,6 +357,27 @@ extension PhoneJourney {
         XCTAssertTrue(afterChange.openIds.contains("held-first"), "A held card that changed must stay open on the home")
     }
 
+    /// The captain: "the first time i swiped it, it came back by itself after a few seconds. and i had to swipe again". The
+    /// computer rewrites only a merge card's checks line while its thrown choice is held, and the choice still goes.
+    private func verifyStripRewriteKeepsTheChoice() async throws {
+        let fixture = try await home("swipe-strip-fixture")
+        let title = try XCTUnwrap(fixture["title"] as? String)
+        let behind = try XCTUnwrap(fixture["behind"] as? String)
+        showCard(title)
+        waitForShownBodyRevealed()
+        throwCard(right: false, from: cardHeading(title))
+        XCTAssertTrue(app.buttons["swipe-undo"].firstMatch.waitForPresence(timeout: 10), "The throw must enter the Undo hold: \(app.debugDescription)")
+        _ = try await home("swipe-strip-rewrite")
+        try await waitForHomeAction("strip-merge", expectedActionID: "not-now")
+        // Undo hides the count that shows an arrival, so the computer's own times say the rewrite had time to reach the phone.
+        let lead = try await home("swipe-decide-state", method: "GET")["stripLeadMs"] as? Int ?? -1
+        XCTAssertGreaterThanOrEqual(lead, 1_000, "The rewrite must reach the phone inside the hold; it was sent \(lead) ms before the choice came")
+        XCTAssertFalse(app.staticTexts["swipe-not-sent"].exists, "A rewritten checks line must not drop the choice")
+        XCTAssertTrue(cardHeading(behind).exists, "The card behind must stay shown: \(app.debugDescription)")
+        XCTAssertFalse(cardHeading(title).exists, "The swiped card must not come back")
+        picture("swipe-strip-rewritten")
+    }
+
     /// #426, "Critique on plan cards": a ready plan card shows Critique beside its default; a tap sends the critique
     /// to the computer and takes the card off the deck, unanswered, so the card behind it comes up (INF-16580: "dismiss
     /// the plan card and let it come back when critique is done"); once the critique ends the plan is back, and a throw
@@ -378,6 +411,39 @@ extension PhoneJourney {
         try await waitForCritiqueEnded(plan)
         throwCard(right: true, from: cardHeading(plan))
         try await waitForHomeAction("swipe-plan", expectedActionID: "approve")
+    }
+
+    /// The ask, an "advise" button on review finding cards "somewhat similar to critique": a tap sends the advice to the
+    /// computer, answers nothing and takes the card off the deck; once the advice ends the finding is back with its line.
+    private func verifyFindingAdviseTap() async throws {
+        let fixture = try await home("swipe-finding-fixture")
+        let finding = try XCTUnwrap(fixture["finding"] as? String)
+        let behind = try XCTUnwrap(fixture["behind"] as? String)
+        showCard(finding)
+        waitForShownBodyRevealed()
+        let advise = app.buttons["card-action-advise"].firstMatch
+        XCTAssertTrue(advise.waitForPresence(timeout: 10), "A Review finding card must offer Advise: \(app.debugDescription)")
+        picture("swipe-finding-advise")
+        reveal(advise); tapOnPhone(advise)
+        let pressed = try await readPhoneUntil(10, read: { try await home("swipe-finding-advice", method: "GET") }) { $0["advice"] as? String != nil }
+        XCTAssertNotNil(pressed["advice"] as? String, "The computer must receive the Advise tap as advice on the finding")
+        XCTAssertTrue(cardHeading(behind).waitForPresence(timeout: 10), "An Advise tap must bring up the card behind the finding: \(app.debugDescription)")
+        XCTAssertFalse(app.buttons["swipe-undo"].exists, "An Advise tap answers nothing, so it has no Undo")
+        let afterTap = try await swipeHomeState()
+        XCTAssertNil(afterTap.pastActions["swipe-finding"], "An Advise tap must not answer the card")
+        XCTAssertTrue(afterTap.openIds.contains("swipe-finding"), "An Advise tap must leave the card open on the computer")
+        picture("swipe-finding-advise-sent")
+
+        let ended = try await readPhoneUntil(20, read: { try await home("swipe-finding-advice", method: "GET") }) { ($0["advice"] as? String).map { $0 != "running" } == true }
+        guard let state = ended["advice"] as? String, state != "running", let line = ended["line"] as? String else {
+            XCTFail("The finding's advice must end on the computer: \(ended)")
+            return
+        }
+        showCard(finding)
+        waitForShownBodyRevealed()
+        XCTAssertTrue(app.webViews.matching(identifier: "card-body").firstMatch.staticTexts[line].waitForPresence(timeout: 10),
+                      "The finding must be back with its Advice line \"\(line)\": \(app.debugDescription)")
+        picture("swipe-finding-advise-back")
     }
 
     /// Waits until the plan's critique has ended on the computer, which then draws the card no more and puts it back on

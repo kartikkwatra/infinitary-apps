@@ -95,21 +95,16 @@ export function taskMarkerCommands(heard: string[][]): Scenario {
         };
       if (!hasToolResults) return undefined;
       const { results } = sinceLastUser(body);
-      if (shells === 1) {
-        heard.push(results.slice(-1));
-        const key =
-          /Filed follow-up ([A-Z][A-Z0-9]*-\d+)/.exec(results.join("\n"))?.[1] ?? "missing";
-        return {
-          calls: [
-            { name: "bash", args: { command: "infinitary-task-axi tasks --marker item:2090" } },
-            {
-              name: "bash",
-              args: { command: "infinitary-task-axi tasks --marker-prefix item:209" },
-            },
-            { name: "bash", args: { command: `infinitary-task-axi tasks --key ${key}` } },
-          ],
-        };
-      }
+      if (shells === 1) heard.push(results.slice(-1));
+      const key = /Filed follow-up ([A-Z][A-Z0-9]*-\d+)/.exec(results.join("\n"))?.[1] ?? "missing";
+      // One read a step: each command is a process of its own that answers within the shell's
+      // 3 seconds, and three started at once on a slow Mac all ran out of them.
+      const command = [
+        "infinitary-task-axi tasks --marker item:2090",
+        "infinitary-task-axi tasks --marker-prefix item:209",
+        `infinitary-task-axi tasks --key ${key}`,
+      ][shells - 1];
+      if (command) return { calls: [{ name: "bash", args: { command } }] };
       if (shells === 4 && heard.length === 1) heard.push(results.slice(-3));
       return { text: "Filed the follow-up through the shell and found it by its markers." };
     };

@@ -80,7 +80,7 @@ describe('the check watch\'s side of a reading (docs/forge.md, "The check watch"
     expect(tasks.get("ab12cd34")?.delivery?.ciWatch).toEqual({
       head: "feedbeef",
       since: 1_000_000,
-      nextAt: 1_060_000,
+      nextAt: 1_029_000,
       tries: 0,
     });
     // The host's own reading of the same head keeps the watch.

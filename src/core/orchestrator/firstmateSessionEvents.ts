@@ -1,7 +1,9 @@
 import type { AgentEmote } from "@shared/emotes";
 import { PROGRESS_TOOL_NAMES } from "@shared/events";
+import { turnRefusalWords } from "@shared/plainProblem";
 import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import type { SessionEvent } from "../session/session";
+import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { AskCapture } from "./askCapture";
 import type { DecisionCapture, ServedInput } from "./decisionCapture";
 import { EmoteMarkReader, withoutEmoteMarks, wordsSoFar } from "./emoteMarks";
@@ -19,6 +21,16 @@ import { wakeTakenBy } from "./wakes";
 /** The progress a shortening of the conversation reports itself by. */
 const [FOLD_TOOL] = PROGRESS_TOOL_NAMES;
 
+/** What an interrupted turn no longer hears of its session; its usage and its tools' ends still count. */
+const DEAF_ONCE_INTERRUPTED: ReadonlySet<SessionEvent["type"]> = new Set([
+  "input_read",
+  "context_compacted",
+  "assistant_delta",
+  "tool_start",
+  "turn_closed",
+  "turn_failed",
+]);
+
 /** What the session's events reach of the agent, which owns the running turn. */
 export type FirstmateSessionEventsHost = {
   options: FirstmateAgentOptions;
@@ -32,6 +44,8 @@ export type FirstmateSessionEventsHost = {
   contextRecoveryAttempted(): boolean;
   servedSources(): ReadonlyMap<number, HeldRead>;
   appSteer(input: ServedInput, first?: boolean): void;
+  /** The session read this text; the running turn holds it, or none runs. */
+  steerRead(textSha256: string): void;
   /** Play an emote the first mate's words marked (`./emoteMarks`), as an action of the turn. */
   emote(emote: AgentEmote): void;
 };
@@ -60,10 +74,52 @@ export class FirstmateSessionEvents {
   private writingFrom = 0;
   /** The words so far last sent to the windows, so an unchanged read is not sent again. */
   private written = "";
+  private requestStartedAt: number | undefined;
 
   constructor(private readonly host: FirstmateSessionEventsHost) {}
 
+  /**
+   * The turn about to be served opens with why the last one stopped, when
+   * the seat's own time limit cut it: the row is queued here, not at the
+   * cut, so it rides that turn instead of draining as a turn of its own. An
+   * interrupt is announced the same way, from the settings, so a restart
+   * before that turn still says it.
+   */
+  announceLimitCut(): void {
+    const { inbox, settings } = this.host.options;
+    const run = settings.getFirstmateInterrupted();
+    if (run)
+      inbox.transaction(() => {
+        inbox.enqueue(
+          FIRSTMATE_RECIPIENT,
+          { facts: { kind: "turn-resumed", stopped: "interrupted", run } },
+          undefined,
+          "agent",
+        );
+        settings.setFirstmateInterrupted(null);
+      });
+    const limit = this.limitCut;
+    if (!limit) return;
+    this.limitCut = undefined;
+    // Always a new row: a second cut soon after the first is a fact of its own.
+    this.host.options.inbox.enqueue(
+      FIRSTMATE_RECIPIENT,
+      { facts: { kind: "turn-resumed", stopped: "time-limit", limit } },
+      undefined,
+      "agent",
+    );
+  }
+
+  /** The captain interrupted the turn: nothing it half wrote or met reaches the next one. */
+  turnInterrupted(): void {
+    this.limitCut = undefined;
+    this.marks.restart();
+    this.writingFrom = 0;
+    this.written = "";
+  }
+
   onSessionEvent(event: SessionEvent): void {
+    if (this.host.turn.interrupted && DEAF_ONCE_INTERRUPTED.has(event.type)) return;
     if (event.type === "context_compacted") {
       this.afterFold(event.turn);
       return;
@@ -71,6 +127,7 @@ export class FirstmateSessionEvents {
     if (event.type === "input_read") {
       if (this.host.context.delivery.read(event.textSha256))
         this.host.seat.summaryPoint.wholeContextRead();
+      this.host.steerRead(event.textSha256);
       const index = this.host.turn.pendingReads.findIndex(
         (input) => input.sha === event.textSha256,
       );
@@ -90,7 +147,12 @@ export class FirstmateSessionEvents {
       }
       return;
     }
+    if (event.type === "late_cut") {
+      this.host.seat.lateCutSettled(event);
+      return;
+    }
     if (event.type === "request_started") {
+      this.requestStartedAt = this.host.options.now?.() ?? Date.now();
       this.marks.restart();
       this.writingFrom = 0;
       this.written = "";
@@ -104,6 +166,7 @@ export class FirstmateSessionEvents {
     if (
       event.type === "background_work_changed" ||
       event.type === "request_started" ||
+      // The boundaries of the client's own turns are the agent's (`FirstmateOwnTurns`).
       event.type === "continuation_started" ||
       event.type === "continuation_ended" ||
       event.type === "model_served" ||
@@ -173,6 +236,12 @@ export class FirstmateSessionEvents {
       this.host.options.broadcastEvent(labeled);
       this.host.turn.error = labeled.error;
       this.host.turn.failureKind ??= turnFailureReason(event.error, true);
+      // A policy that withholds bypass holds every model of the client alike,
+      // so its card's own words are the way out, never another model.
+      const words = event.bypassWithheld ? undefined : turnRefusalWords(event.error, event);
+      this.host.turn.refusal = words
+        ? this.host.seat.refusals.met(words, event.refused !== undefined)
+        : undefined;
       this.host.seat.noteRunaway(event.error);
       if (event.cutOff) this.host.turn.cutOff = event.cutOff;
       if (event.cutOff && this.host.seat.pausesOnCutOff()) {
@@ -183,7 +252,7 @@ export class FirstmateSessionEvents {
         this.host.seat.raiseSessionFailureCard(event.error);
       }
     } else if (event.type === "turn_end" || event.type === "tool_end") {
-      if (event.type === "turn_end" && !this.host.turn.failed) {
+      if (event.type === "turn_end" && !this.host.turn.failed && !this.host.turn.interrupted) {
         this.host.seat.runawayStreak = 0;
         this.host.seat.runawayRefused = false;
       }
@@ -201,6 +270,9 @@ export class FirstmateSessionEvents {
           ...(wokenBy !== undefined ? { wokenBy } : {}),
           ...(event.usage ? {} : { observed: true as const }),
           ...(session ? { sessionId: session.sessionId } : {}),
+          ...(this.requestStartedAt !== undefined
+            ? { requestStartedAt: this.requestStartedAt }
+            : {}),
         });
       }
     }

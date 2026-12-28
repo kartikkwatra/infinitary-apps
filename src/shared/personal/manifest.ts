@@ -388,7 +388,8 @@ export const personalExtensionViewSchema = z.object({
   source: z.enum(PLUGIN_SOURCES),
   /**
    * An installed plugin's `name`, or the name of the runbook a panel comes
-   * with: the attribution on its header. Null for the captain's own.
+   * with: the attribution on its header. Null for the captain's own, and
+   * for one added from a folder whose manifest names no maker.
    */
   by: z.string().min(1).max(40).nullable(),
   /**

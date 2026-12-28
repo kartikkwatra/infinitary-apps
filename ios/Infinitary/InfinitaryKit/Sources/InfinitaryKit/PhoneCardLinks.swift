@@ -383,13 +383,14 @@ public enum PhoneCardLinks {
         }
     }
 
-    public static func kindWords(_ kind: String) -> String {
-        switch kind {
+    /// A key with its words was found by the name before it, such as `API_KEY=`, and may be ordinary text.
+    public static func kindWords(_ detail: PhonePrivateDetail) -> String {
+        switch detail.kind {
         case "path": PhoneMessages.cardShareKindPath()
         case "computer": PhoneMessages.cardShareKindComputer()
         case "email": PhoneMessages.cardShareKindEmail()
         case "address": PhoneMessages.cardShareKindAddress()
-        default: PhoneMessages.cardShareKindKey()
+        default: detail.text == nil ? PhoneMessages.cardShareKindKey() : PhoneMessages.cardShareKindNamed()
         }
     }
 

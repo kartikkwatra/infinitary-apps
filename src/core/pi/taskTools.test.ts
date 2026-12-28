@@ -3,7 +3,12 @@ import { cardWords } from "@shared/cardWords";
 import { HOME } from "@shared/deviceNames";
 import { describe, expect, it, vi } from "vitest";
 import { CLAUDE_MCP_UNCONDITIONAL_TEXT_CHARACTERS } from "../../../tests/helpers/claudeMcpLimit";
-import { pageTaskField, readPagedTaskQuery } from "../../../tests/helpers/taskQueryText";
+import {
+  filledFields,
+  namedFields,
+  pageTaskField,
+  readPagedTaskQuery,
+} from "../../../tests/helpers/taskQueryText";
 import { renderIntentBrief } from "../orchestrator/intentBrief";
 import { bindTool } from "../session/tools";
 import { CardStore } from "../storage/cardStore";
@@ -663,10 +668,10 @@ it("pages the large design record without losing the report, answers or offer", 
   expect(first.text).not.toContain("$ref");
   expect(first.text).not.toContain("$text");
   const reads = [first.text];
-  for (const omitted of parseTasksQueryText(first.text).omitted) {
-    reads.push(...(await pageTaskField((args) => tool.run(args), "182c1d82", omitted.field)));
+  for (const field of namedFields(first.text)) {
+    reads.push(...(await pageTaskField((args) => tool.run(args), "182c1d82", field)));
   }
-  expect(readPagedTaskQuery(reads)).toEqual(original);
+  expect(readPagedTaskQuery(reads)).toEqual(original.map(filledFields));
   expect(rows).toEqual(original);
   const row = readPagedTaskQuery(reads)[0]!;
   expect(row.outcome).toBe(original[0].outcome);

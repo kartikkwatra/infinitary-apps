@@ -62,7 +62,8 @@ export type FirstmateThinkingLevel = ThinkingLevel;
  * Hard wall-clock abort of ONE uninterrupted Firstmate inference. A request
  * runs from the prompt / a model request's start / the last tool's end
  * until the next tool starts; a tool in flight stops the clock. This is not
- * a user-facing Firstmate abort (inf:firstmate:abort stays absent). The one
+ * the captain's interrupt (`FirstmateStop.interrupt`), and a turn that
+ * ignores this stop stays open until they press that. The one
  * watcher checks it on the host's ticker for both backends
  * (`session/bounds.ts`), so it fires between 300 and 360 seconds in, and
  * cuts the turn with `abort(failure)`.

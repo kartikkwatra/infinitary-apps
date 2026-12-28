@@ -435,6 +435,11 @@ export type NewPass = { passed: string[]; drawn: string[]; returned: string[] };
 
 export const NO_NEW_PASS: NewPass = { passed: [], drawn: [], returned: [] };
 
+/** A single-column conversation covers the stack, so no card is excluded as already showing. */
+export function newCardOrigin(conversationOn: boolean, visibleIndex: number): number {
+  return conversationOn ? -1 : visibleIndex;
+}
+
 /**
  * The entry a press on "N new" shows (INF-4541, the phone's rule): the first
  * new entry in the pager's order besides the shown one, most important

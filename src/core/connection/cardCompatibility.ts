@@ -66,6 +66,10 @@ export const SIZES_BELOW_100 = "sizesBelow100";
 export const COLOR_THEME = contractChange("color-theme");
 /** The person's own color themes in the look (`own-color-themes.md`). */
 export const OWN_COLOR_THEMES = contractChange("own-color-themes");
+/** An own theme's look beside its colors (`theme-looks.md`). */
+export const THEME_LOOKS = contractChange("theme-looks");
+/** What `unreadLook` names for a view without `theme-looks`: a field of each own theme, not of the look. */
+export const THEME_LOOKS_UNREAD = "ownColorThemes.look";
 export const AMBIENT_OWN_STYLES = contractChange("ambient-own-styles");
 /** Own styles past the 12 an older view reads (`ambient-own-styles-uncapped.md`). */
 export const AMBIENT_OWN_STYLES_UNCAPPED = contractChange("ambient-own-styles-uncapped");
@@ -103,8 +107,14 @@ export const WORK_JOINS_HOME = contractChange("work-joins-home");
 export const DEVICE_SAVED_NAMES = contractChange("device-saved-names");
 /** Built-in Tailscale device support (`computer-tailnet.md`). */
 export const COMPUTER_TAILNET = contractChange("computer-tailnet");
+/** The Tailscale device a browser's newest tab is open from, on the browsers list (`browser-door-tailnet.md`). */
+export const BROWSER_DOOR_TAILNET = contractChange("browser-door-tailnet");
+/** What `unreadLook` names for a view without `browser-door-tailnet`, apart from a device's own caller. */
+export const BROWSER_CALLER_UNREAD = "browserTailscaleCaller";
 /** Addresses a window gave its home, and Remove on one (`home-added-addresses.md`). */
 export const HOME_ADDED_ADDRESSES = contractChange("home-added-addresses");
+/** A Linux home's firewall at the browser door's port, beside where devices find it (`browser-door-firewall.md`). */
+export const BROWSER_DOOR_FIREWALL = contractChange("browser-door-firewall");
 /** A phone's own Tailscale on its device entry (`phone-tailscale.md`). */
 export const PHONE_TAILSCALE = contractChange(PHONE_TAILSCALE_CHANGE);
 /** The answers and push of where devices find a home, which an older desktop reads strictly. */
@@ -132,8 +142,6 @@ export const GOOGLE_ACCOUNTS = contractChange("google-accounts");
 export const GOOGLE_ACCOUNTS_UNREAD = "googleAccounts";
 /** The first Google account's connection id, the one an older view reads. */
 const FIRST_GOOGLE = "google";
-/** The person's own app for an MCP server's sign-in (`mcp-own-app.md`). */
-export const MCP_OWN_APPS = contractChange("mcp-own-app");
 /**
  * A view that reads the host an own app's code and secret go to in the
  * integrations view's `signingIn`, which an older view reads strictly.
@@ -249,6 +257,8 @@ export const PAST_CARD_TASK_KEY = contractChange("past-card-task-key");
 export const CARD_LABEL_FACTS = contractChange("card-label-facts");
 /** A past card's files for the captain (`past-card-files.md`). */
 export const PAST_CARD_FILES = contractChange("past-card-files");
+/** A past card saying its merge note was never shown (`quiet-merge-notes.md`). */
+export const QUIET_MERGE_NOTES = contractChange("quiet-merge-notes");
 export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
 
 /**
@@ -257,7 +267,8 @@ export const FIRSTMATE_CARD_EFFORT = contractChange("firstmate-card-effort");
  * `sent-pictures` gets what was carried without the pictures' `sent`, one that does not list
  * `sent-files` gets it without its text files' `files`, one that does not list
  * `past-card-task-key` gets it without its task key, which such a window reads for itself, and one
- * that does not list `past-card-files` gets it without its files for the captain. One that
+ * that does not list `past-card-files` gets it without its files for the captain, and one that does not
+ * list `quiet-merge-notes` reads an unshown merge note as taken down by the app. One that
  * does not list `plan-steps-in-body` draws a plan's steps above the body itself, so it gets the body
  * without the host's panel of them.
  */
@@ -283,6 +294,15 @@ export function pastCardFor(
     "labelSaid" in asSent.ending
   ) {
     const { labelSaid: _fact, ...ending } = asSent.ending;
+    asSent = { ...asSent, ending };
+  }
+  if (
+    !listsChange(changes, QUIET_MERGE_NOTES) &&
+    asSent.ending &&
+    typeof asSent.ending === "object" &&
+    "quietMerge" in asSent.ending
+  ) {
+    const { quietMerge: _unshown, ...ending } = asSent.ending;
     asSent = { ...asSent, ending };
   }
   const record =
@@ -454,7 +474,8 @@ function withoutLinkSaid(links: unknown): unknown {
  * (`phone-tailscale`), `packageOrder`, `packageLine`
  * and `packageLineUbuntu` (`package-install-order`) on the device list, and an update question's
  * `line` (`package-install-order`) and a password question's `continues` (`update-save-limit`),
- * whose answer then saves as Update does.
+ * whose answer then saves as Update does. A browser's `tailscaleCaller`
+ * (`browser-door-tailnet`) is left out of the browsers list.
  */
 export function lookFor(channel: string, value: unknown, unread: readonly string[]): unknown {
   if (unread.length === 0 || !value || typeof value !== "object") return value;
@@ -483,12 +504,19 @@ export function lookFor(channel: string, value: unknown, unread: readonly string
     };
   }
   if (channel === "inf:settings:appearance:get") return appearanceFor(value, unread);
+  if (THEME_LIST_CHANNELS.has(channel) && unread.includes(THEME_LOOKS_UNREAD))
+    return withoutThemeLooks(value);
   if (
     unread.includes(CREW_GROUPING_NONE_UNREAD) &&
     (channel === "inf:settings:crew-grouping:get" || channel === "inf:settings:crew-grouping:set")
   )
     return (value as { grouping?: unknown }).grouping === "none" ? { grouping: "computer" } : value;
   if (ADDRESS_CHANNELS.has(channel)) return without(value, unread);
+  if (browsersRead(channel, unread) && "browsers" in value && Array.isArray(value.browsers))
+    return {
+      ...value,
+      browsers: value.browsers.map((browser) => without(browser, ["tailscaleCaller"])),
+    };
   if (devicesRead(channel, unread)) {
     const fields = DEVICE_FIELDS.filter((field) => unread.includes(field));
     // An update's question for the address carries the line by hand, and a
@@ -604,6 +632,11 @@ function withNarrowedKind(device: unknown): unknown {
   };
 }
 
+/** The browsers list's answer or push, for a view that cannot read the device a browser is open from. */
+function browsersRead(channel: string, unread: readonly string[]): boolean {
+  return channel.startsWith("inf:browsers") && unread.includes(BROWSER_CALLER_UNREAD);
+}
+
 /** A device list's answer or push, or a device's, holding a field or a system word the view cannot read. */
 function devicesRead(channel: string, unread: readonly string[]): boolean {
   return (
@@ -675,14 +708,40 @@ function without(appearance: unknown, unread: readonly string[]): unknown {
   );
 }
 
+/** The answers that carry own themes outside the look: the own list, a joined one and the themes worked out. */
+const THEME_LIST_CHANNELS: ReadonlySet<string> = new Set([
+  "inf:settings:own-list:get",
+  "inf:settings:own-list:set",
+  "inf:settings:own-list:remove",
+  "inf:settings:own-list:join",
+  "inf:settings:own-themes:get",
+]);
+
+function withoutThemeLooks(value: object): object {
+  const list = "list" in value ? value.list : undefined;
+  if (list && typeof list === "object") return { ...value, list: withoutThemeLooks(list) };
+  return "themes" in value && Array.isArray(value.themes)
+    ? { ...value, themes: value.themes.map((theme) => without(theme, ["look"])) }
+    : value;
+}
+
 /**
  * The look a view reads: without the choices it cannot read, 100 for a size
  * below 100 it does not know, and no crew grouping, by computer, for a none it
  * does not know.
  */
 function appearanceFor(appearance: unknown, unread: readonly string[]): unknown {
-  const kept = without(appearance, unread);
-  if (!kept || typeof kept !== "object") return kept;
+  const read = without(appearance, unread);
+  if (!read || typeof read !== "object") return read;
+  const kept =
+    unread.includes(THEME_LOOKS_UNREAD) &&
+    "ownColorThemes" in read &&
+    Array.isArray(read.ownColorThemes)
+      ? {
+          ...read,
+          ownColorThemes: read.ownColorThemes.map((theme: unknown) => without(theme, ["look"])),
+        }
+      : read;
   const { size, crewGrouping } = kept as { size?: unknown; crewGrouping?: unknown };
   const sized =
     unread.includes(SIZES_BELOW_100) && typeof size === "number" && size < 100
@@ -980,6 +1039,7 @@ function lookPushFor(entry: JournalEntry, spelling: Spelling, unread: readonly s
     entry.channel === "inf:plugins:personal" ||
     ADDRESS_CHANNELS.has(entry.channel) ||
     integrationRowsRead(entry.channel, unread) ||
+    browsersRead(entry.channel, unread) ||
     devicesRead(entry.channel, unread);
   if (unread.length === 0 || !looks) return spelled;
   const frame = JSON.parse(spelled);

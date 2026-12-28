@@ -75,7 +75,11 @@ export async function listed(client: Client): Promise<{
   if (capabilities.tools) {
     let cursor: string | undefined;
     do {
-      const page = await client.listTools(cursor ? { cursor } : undefined);
+      // The library answers from its own copy while the server's `ttlMs` calls
+      // that fresh, so a tool changed meanwhile would run on its old yes.
+      const page = await client.listTools(cursor ? { cursor } : undefined, {
+        cacheMode: "refresh",
+      });
       tools.push(...page.tools);
       cursor = page.nextCursor;
     } while (cursor);
@@ -335,11 +339,15 @@ export function toolAnswer(
     const text = result.structuredContent
       ? JSON.stringify(result.structuredContent)
       : "The tool answered with nothing.";
-    return result.isError ? { text: `The tool failed: ${text}`, refused: "refused" } : { text };
+    return result.isError ? toolFailed(text) : { text };
   }
   const answer = answerOf(parts);
   // A failed call's media is not saved: the service saves nothing a refusal carries.
-  return result.isError ? { text: `The tool failed: ${answer.text}`, refused: "refused" } : answer;
+  return result.isError ? toolFailed(answer.text) : answer;
+}
+
+function toolFailed(said: string): IntegrationAnswer {
+  return { text: `The tool failed: ${said}`, refused: "refused", said };
 }
 
 export function resourceAnswer(result: ReadResourceResult): IntegrationAnswer {

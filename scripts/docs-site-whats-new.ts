@@ -11,7 +11,7 @@ import {
   type ReleaseManifest,
 } from "../src/core/releaseNotes/catalog.ts";
 import { compareSemver, isStableVersion } from "../src/shared/semver.ts";
-import { ledgerProblems, run } from "./release-notes.ts";
+import { ledgerProblems, manifestReader } from "./release-notes.ts";
 
 /**
  * The docs site's What's new pages (docs/docs-site.md, "Generated pages"),
@@ -191,12 +191,15 @@ export function releasePage(
   return `${lines.join("\n")}\n`;
 }
 
-function manifestOf(version: string, root: string): ListedRelease {
-  const committed = join(root, "release-notes", "releases", `${version}.json`);
-  const text = existsSync(committed)
-    ? readFileSync(committed, "utf8")
-    : run(["manifest", "--version", version, "--repo", root]);
-  return JSON.parse(text) as ListedRelease;
+/** Each release's record, in the order given: its committed manifest, or the one its tag derives. */
+function manifestsOf(versions: string[], root: string): ListedRelease[] {
+  let derived: ReturnType<typeof manifestReader> | null = null;
+  return versions.map((version) => {
+    const committed = join(root, "release-notes", "releases", `${version}.json`);
+    if (existsSync(committed)) return JSON.parse(readFileSync(committed, "utf8")) as ListedRelease;
+    derived ??= manifestReader(root);
+    return derived(version);
+  });
 }
 
 /** Every stable release, newest first, each with the stable before it. */
@@ -220,10 +223,8 @@ export function stableReleases(root = ROOT): StableRelease[] {
   const versions = [...new Set([...tags, ...Object.keys(pins?.archive?.releases ?? {})])]
     .filter(isStableVersion)
     .sort((a, b) => compareSemver(b, a) ?? 0);
-  return versions.map((version, index) => {
-    const previous = versions[index + 1];
-    return { release: manifestOf(version, root), before: previous ? manifestOf(previous, root) : null };
-  });
+  const releases = manifestsOf(versions, root);
+  return releases.map((release, index) => ({ release, before: releases[index + 1] ?? null }));
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

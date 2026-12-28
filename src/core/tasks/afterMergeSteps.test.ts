@@ -417,6 +417,8 @@ describe("after-merge steps at the merge", () => {
 
     expect(continueTasks(tasks)).toEqual([]);
     expect(tasks.get(queues.id)).toMatchObject({ status: "open", startPolicy: "when-ready" });
+    // The clock's wait for Start ends at this line, whatever later moves the task's row.
+    expect(tasks.startMoves(queues.id, 0).map((each) => each.move)).toEqual(["queued"]);
     expect(tasks.graph.listReady().map((row) => row.id)).not.toContain(queues.id);
     expect(tasks.delivery.filedAfterMergeSteps(origin.id)).toEqual([
       { key: queues.key, title: queues.title },

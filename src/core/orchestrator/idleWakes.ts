@@ -217,7 +217,7 @@ export type IdleFacts =
 // i18n-exempt: served to the crewmate, never shown to a person
 const IDLE_OPENING = "You stopped with nothing running and nothing up for the captain to decide.";
 
-export const IDLE_NUDGE_TEXT = `${IDLE_OPENING} Either finish - report under the five headings and emit your merge card - or say what blocks you.`;
+export const IDLE_NUDGE_TEXT = `${IDLE_OPENING} Either finish with your report and merge card, as your instructions say, or say what blocks you.`;
 
 /** How the nudge naming a note up on the task begins (`idleNoteNudgeText`). */
 // i18n-exempt: served to the crewmate, never shown to a person
@@ -289,7 +289,7 @@ export function idleNoteNudgeText(
   const waits = `If that note is your outcome and only the captain can act next, ${appTool("report")} with waiting_on_captain naming it; do not post it again.`;
   if (step) return `${noted} ${STEP_ANSWER_WORDS} ${waits} Otherwise either ${STEP_FINISH_WORDS}`;
   if (answer) return `${noted} ${ANSWER_WORDS} ${waits} Otherwise, ${answerFinishWords()}`;
-  return `${noted} ${waits} Otherwise either finish - report under the five headings and emit your merge card - or say what blocks you.`;
+  return `${noted} ${waits} Otherwise either finish with your report and merge card, as your instructions say, or say what blocks you.`;
 }
 
 /**

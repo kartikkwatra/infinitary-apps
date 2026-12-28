@@ -36,13 +36,19 @@ Ještě nemáte počítač? Klepněte na „Prohlédnout si ukázku“ a vyzkou�
 
 ## What's New
 
-- Aplikace a její widget na ploše se znovu otevírají na iPhonu a iPadu se systémem iOS 18 až 25.
-- Úkol má nově záložku „Časová osa“, která ukazuje, kam šel jeho čas: práce, kontroly, posouzení, čekání na vás a další.
-- Karta s plánem připraveným ke schválení má nově tlačítko „Kritizovat“: nezávislý kritik plán přečte a plán se upraví dřív, než se rozhodnete.
-- Když je váš počítač mimo dosah, můžete v Nastavení v části „Váš počítač“ zkusit jeho jinou adresu.
-- Když je aplikace zaměřená na projekt, záložka „Panely“ vynechá panely přiřazené k jiným projektům.
-- Vaše posádka teď umí vytvářet obrázky, například ikony a ilustrace, s vaším placeným tarifem Codex nebo předplatným Grok.
-- Přejetí přes karty teď kartu otočí, i když je telefon zaneprázdněný.
+- Zavolejte svému prvnímu důstojníkovi tlačítkem vedle pole zprávy a proberte vše hlasem. Během hovoru ho můžete požádat, aby procházel vaše karty nebo odpověděl na tu před vámi. Vyžaduje model pro živý hlas vybraný na počítači.
+- Karty při čtení vyplní obrazovku na iPhonu a v úzkých oknech na iPadu.
+- Sdílejte kartu jako webový odkaz, na kterém ji ostatní mohou číst, hlasovat a nechávat poznámky.
+- Zkopírujte z karty koncept e-mailu, odpověď nebo příkaz jedním stiskem.
+- Čekající fotku si před odesláním prohlédněte na celou obrazovku.
+- Nastavení má nově dvě strany, „První důstojník“ a „Tento telefon“, a můžete v něm vyhledat aktualizace počítače.
+- Nahlaste urážlivý nebo škodlivý obsah, který napsal model.
+- Aplikace teď mluví polsky a česky.
+- Méně zahřívání a menší spotřeba baterie: panely, které nevidíte, odpočívají, dokud je neotevřete, a animace posádky má mnohem méně práce.
+- Posouvání i přejíždění prstem je plynulejší, i když vaše posádka pracuje.
+- Připomínkovat teď otevře poznámku k libovolným slovům, která na kartě vyberete.
+- Záložka Úkoly už nezamrzá, když máte hodně úkolů.
+- Video na kartě teď přehrává zvuk i v tichém režimu.
 
 Některé z těchto změn vyžadují nejnovější verzi Infinitary na vašem počítači.
 

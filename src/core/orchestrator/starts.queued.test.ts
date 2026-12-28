@@ -1489,6 +1489,27 @@ describe("the task graph (R1)", () => {
     expect(crewmate.promptCalls[0]).toContain("The draft is written; tests remain.");
   });
 
+  // INF-20218's review: Start again waits on the clean-up its predecessor's own close began.
+  it("start again starts though the discard it waits on cannot remove the old working copy", async () => {
+    const { supervisor, tasks, workspace } = setup(fakeCrewmate());
+    const old = seedTask(tasks, {
+      id: "stuck-copy",
+      title: "Chart the harbour",
+      status: "idle",
+      worktreeDir: "/stuck-copy",
+      branch: "fm/task-stuck-copy",
+    });
+    const removal = deferred<never>();
+    vi.mocked(workspace.retireTaskWorktree).mockReturnValueOnce(removal.promise);
+    const discarded = supervisor.settling.settle.settleTask(old.id, "discard", true);
+    await vi.waitFor(() => expect(workspace.retireTaskWorktree).toHaveBeenCalledOnce());
+    const result = supervisor.starts.startAgain(old.id);
+    if (!result.ok) throw new Error(result.text);
+    removal.reject(new Error("the folder is in use"));
+    await Promise.allSettled([discarded, result.started]);
+    await vi.waitFor(() => expect(tasks.get(result.task.id)?.status).toBe("active"));
+  });
+
   // Intent: INF-6426 piece A. An offer row's reproduce step started again is
   // the same captain-picked step, with its kind and typed result.
   it("start again keeps an offer row's reproduce step and its typed result", async () => {

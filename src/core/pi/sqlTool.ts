@@ -43,10 +43,11 @@ const DESCRIPTION = () =>
     `An answer shows at most ${servedNumber(SERVED_CHARACTERS)} characters, cut at a whole row, and each cell at most ${CELL_CHARACTERS}: let SQL do the counting.`,
   ].join(" ");
 
+/** Concise help cuts at the first sentence, so that sentence names every view. */
 // i18n-exempt: served to agents in English
 const QUERY_DESCRIPTION = () =>
   [
-    "One SELECT, ? per param.",
+    `One SELECT, each param a ?, over these views: ${SQL_AGENT_VIEWS.join(", ")}.`,
     `It is at most 4 KB, names each view exactly as written below, runs for at most 2 seconds and answers at most ${servedNumber(SQL_LIMITS.rows)} rows or ${SQL_LIMITS.resultBytes / 1024} KB.`,
     "Times are milliseconds since 1970 (closed_at > ? with a param), and a value an unsafe data reader wrote reads (reader words: read <KEY> by key).",
     `The views and their columns: ${viewCatalog()}.`,

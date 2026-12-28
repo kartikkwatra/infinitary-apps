@@ -1,6 +1,6 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import { Worker } from "node:worker_threads";
+import { watchFolder } from "../folderWatch";
 import { hostEnv } from "../hostEnv";
 import { CHANGED_PER_MESSAGE } from "./lookThread";
 
@@ -27,8 +27,8 @@ export type WatchHeard = {
  * (`watchHere`) and a worker thread (`WatchThread`) run, so the two open
  * the same watches with the same folders skipped.
  *
- * The skip goes through `fs.watch`'s own `ignore`, never a filter after an
- * event: Node's recursive watch on Linux lists and tracks every entry under
+ * The skip goes through the watch's own `ignore`, never a filter here after
+ * an event: Node's recursive watch on Linux lists and tracks every entry under
  * its folder, so a task's temporary folder filled with packages costs the
  * watch for each of them, and their removal costs it the whole list for
  * each entry removed (#1697). An ignored folder is never entered.
@@ -96,7 +96,7 @@ openWatches(require("node:fs"), require("node:path"), workerData.places, workerD
 `;
 
 type OpenWatches = (
-  fsModule: typeof fs,
+  fsModule: { watch: typeof watchFolder },
   pathModule: typeof path,
   places: readonly WatchPlace[],
   skipped: readonly string[],
@@ -112,7 +112,7 @@ export function watchHere(
 ): () => void {
   // i18n-exempt: the watch's own source, which no person reads
   const open = new Function(`${CORE}\nreturn openWatches;`)() as OpenWatches;
-  return open(fs, path, places, skipped, false, {
+  return open({ watch: watchFolder }, path, places, skipped, false, {
     touched: (abs) => heard.touched([abs]),
     lost: heard.lost,
     failed: heard.failed,

@@ -46,11 +46,15 @@ export type LoadJournalEntry = {
   ahead?: number;
   /** The run's task priority when it is not normal (2): 0 urgent, 1 high, 3 low. */
   priority?: number;
+  /** Its task's owed rebuild of an approved change ranked it before high (`LoadRun.rebuild`). */
+  rebuild?: true;
   /** A passing admission: the hold first in line that it started ahead of. */
   passed?: string;
   residentBytes?: number;
-  /** A running hold's highest summed resident memory over the readings that measured it. */
+  /** The most a running hold's programs held together over the readings that measured it. */
   peakBytes?: number;
+  /** The peak counts graphics and compressed memory (`LoadEndedRun.peakFootprint`). */
+  peakFootprint?: true;
   /** Processors a running hold used on average over its readings. */
   usedCpu?: number;
   /** How many readings measured the running hold; 0 when the run ended before the first. */

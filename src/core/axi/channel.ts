@@ -14,6 +14,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { FEEDBACK_COMMAND, GITHUB_ISSUE_BODY_MAX } from "@shared/feedback";
 import { FILES_COMMAND, type FilesAnswer } from "@shared/files";
 import { STOPS_COMMAND } from "@shared/leftoverPrograms";
+import { SHARE_COMMAND } from "@shared/listingShare";
 import { LOAD_COMMAND } from "@shared/load";
 import { RESOURCE_REFRESH_MS } from "@shared/resources";
 import { HERE } from "../../shared/deviceNames";
@@ -32,6 +33,8 @@ import {
   type TaskIntegrations,
 } from "../integrations";
 import { JOB_ID } from "../jobs/jobManager";
+import type { ShareAnswer, TaskShare } from "../listings/shareCommand";
+import { errorText } from "../personal/errorText";
 import { windowsBash } from "../pi/windowsBash";
 import type { LoadClaim, LoadReceipt, TaskLoad } from "../placed/loadLine";
 import { loadDiskWords, loadLargeWords, loadWaitWords } from "../placed/loadWords";
@@ -45,10 +48,12 @@ import {
   refusedWords,
   SECRET_ASK_WORDS,
   SECRET_BRING_WORDS,
+  SECRET_GIVE_COMMAND_WORDS,
   SECRETS_CHECK_WORDS,
   SECRETS_ELSEWHERE_HELP,
   SECRETS_STATUS_WORDS,
 } from "../secrets/commandWords";
+import type { SecretGiveRequest } from "../secrets/give";
 import {
   type InjectAnswer,
   type Injection,
@@ -90,6 +95,7 @@ import {
   type IntegrationOpInput,
 } from "./protocol";
 import type { SecretsAnswer } from "./secretsCommands";
+import type { ShareOpInput } from "./shareCommands";
 import type { StopsOpInput } from "./stopCommands";
 
 const NO_LEFT_BEHIND: TaskStopsAnswer = {
@@ -130,9 +136,10 @@ const NO_LEFT_BEHIND: TaskStopsAnswer = {
  * still answer, not from when this request arrives: a slow launcher must not
  * answer after Pi has already turned the command into a background job. A
  * request that arrives once that limit has run out counts from receipt. An
- * operation still running then goes on, and its answer is kept for the task's
- * next command, which gets it instead of running, even when the limit has
- * already run out. Nothing is ever sent twice.
+ * operation still running then goes on, and its answer is kept for a later
+ * command of its tool, which gets it instead of running, even when the limit
+ * has already run out. Overlapping commands that both run past the limit keep
+ * both answers, read back oldest first, each once. Nothing is ever sent twice.
  *
  * The answer still has to come back through the shell, and a loaded Mac can
  * hold up that way back, or this process, past the limit, which no margin
@@ -165,6 +172,8 @@ export type TaskTools = {
    * docs/feedback.md), for a task on this Mac.
    */
   feedback?: TaskFeedback;
+  /** Sharing a panel or runbook (`infinitary-share-axi`, docs/listing-share.md), for a task on this Mac. */
+  share?: TaskShare;
   /**
    * The Secrets catalog alone, for a task on another computer: its command
    * lists and shows, and every use answers unavailable (docs/secrets.md).
@@ -205,6 +214,7 @@ type OpAnswer =
   | FilesAnswer
   | TaskStopsAnswer
   | FeedbackAnswer
+  | ShareAnswer
   | AppToolAnswer;
 
 export type AxiChannelOptions = {
@@ -229,6 +239,12 @@ export type AxiChannelOptions = {
    * running until its task closes. Without it, nothing is kept.
    */
   shellGroups?: Pick<ShellGroups, "add">;
+  /**
+   * Resolves once everything the app saved before it is asked is on the disk
+   * (`OnDisk`), which a command's answer waits for. Absent on a computer that
+   * runs work, whose answers come from the first mate's own.
+   */
+  onDisk?: () => Promise<void>;
   /** On Windows, the Git Bash the task commands' `.cmd` launchers run in (tests); absent asks `windowsBash`. */
   windowsBash?: () => string | undefined;
   /** Platform override for tests; defaults to `hostPlatform()`. */
@@ -243,6 +259,16 @@ const KEY_HEADER = AXI_KEY_HEADER;
 
 /** Time a command needs around its operation: the launcher, the process, the answer's way back. */
 const CAP_MARGIN_MS = 750;
+/**
+ * How long an operation is given at the least, however late in its shell it
+ * starts: its answer waits for the disk (`onDisk`), and one put by for that would
+ * have the shell's next command read it back instead of running. It covers a disk
+ * that keeps up, where the wait measured 20 ms at the middle and 168 at most; an
+ * overloaded one took seconds, and still has a late command put by. Past the
+ * shell's limit is safe, since a shell told its command reached the app waits up to
+ * one limit more (`answering`).
+ */
+const LATE_ANSWER_MS = 250;
 /** A command process that has not answered by now is stopped. */
 const PROCESS_BOUND_MS = 60_000;
 /** The largest request a command sends: its arguments and working folder. */
@@ -270,11 +296,12 @@ type Grant = {
   /** How served app-tool mentions render for this task's command processes, captured when granted. */
   appToolWords: AppToolWordsMode;
   /**
-   * An operation that ran past its shell's limit, kept for the task's next
-   * command of the same tool: a browser's answer never reaches an
-   * integrations command, nor the other way.
+   * Operations that ran past their shell's limit, oldest first, each kept for
+   * one later command of the same tool: a browser's answer never reaches an
+   * integrations command, nor the other way. Overlapping commands can each
+   * run past the limit, so one tool can hold several.
    */
-  parked: Map<string, { command: string; work: Promise<OpAnswer> }>;
+  parked: Map<string, { command: string; work: Promise<OpAnswer> }[]>;
 };
 
 type Outcome = { exitCode: number; stdout: string };
@@ -327,6 +354,11 @@ async function within<T>(
   } finally {
     if (timer) clearTimeout(timer);
   }
+}
+
+/** When an operation that starts now is put by: at its shell's deadline, or `LATE_ANSWER_MS` from now if that is later. */
+function startedDeadline(deadline: number | undefined): number | undefined {
+  return deadline === undefined ? undefined : Math.max(deadline, Date.now() + LATE_ANSWER_MS);
 }
 
 /**
@@ -689,6 +721,7 @@ export class AxiChannel {
       (tool === FILES_COMMAND && grant.tools.files !== undefined) ||
       (tool === STOPS_COMMAND && grant.tools.stops !== undefined) ||
       (tool === FEEDBACK_COMMAND && grant.tools.feedback !== undefined) ||
+      (tool === SHARE_COMMAND && grant.tools.share !== undefined) ||
       (appSpecs !== undefined && appSpecs.length > 0);
     if (!has) {
       answer(
@@ -856,11 +889,18 @@ export class AxiChannel {
         message.op === "load.leave")
         ? `${tool}:${message.command}`
         : tool;
-    const parked = grant.parked.get(parkedKey);
-    if (parked) {
+    for (;;) {
+      const parked = grant.parked.get(parkedKey)?.[0];
+      if (!parked) break;
       const settled = await within(parked.work, deadline);
       if (settled === TIMEOUT) return { kind: "busy", command: parked.command };
-      if (grant.parked.get(parkedKey) === parked) grant.parked.delete(parkedKey);
+      // Another later command may have read this one back while both waited:
+      // an answer is read back once, so this command takes the next kept one.
+      const queue = grant.parked.get(parkedKey);
+      const at = queue ? queue.indexOf(parked) : -1;
+      if (!queue || at < 0) continue;
+      queue.splice(at, 1);
+      if (queue.length === 0) grant.parked.delete(parkedKey);
       // A browser command refused only because the captain held the browser
       // did nothing, and its words go stale once he returns control: this
       // command runs in its place and reads who holds the browser now.
@@ -890,21 +930,40 @@ export class AxiChannel {
                   ? this.stops(grant, message, command.cwd)
                   : tool === FEEDBACK_COMMAND
                     ? this.feedback(grant, message, command.cwd)
-                    : isAppToolCommand(tool)
-                      ? this.appTool(grant, tool, message)
-                      : this.operate(grant, message, command.cwd),
-    );
+                    : tool === SHARE_COMMAND
+                      ? this.share(grant, message)
+                      : isAppToolCommand(tool)
+                        ? this.appTool(grant, tool, message)
+                        : this.operate(grant, message, command.cwd),
+    ).then(async (answer) => {
+      // An app tool's own answer waited already (`onceOnDisk`), and a refused
+      // command saved nothing. Any other waits, a read too: nothing here says
+      // which of them saved something. A secret's answer has no `refused`, and
+      // waits: a use that ends tells its task through the record. The refusal
+      // itself is in the journal of Secrets, which syncs on its own.
+      const refused = "refused" in answer && answer.refused !== undefined;
+      if (isAppToolCommand(tool) || refused) return answer;
+      try {
+        await this.options.onDisk?.();
+      } catch (error) {
+        return { text: errorText(error), refused: "refused" };
+      }
+      return answer;
+    });
     // A copy or bridged app-tool verb may outlast the command's process: park it
     // before the 60-second process bound even on shells with no cap (such as
     // Claude's) so a slow write never loses its answer while its effect lands.
+    const putBy = startedDeadline(deadline);
     const settled = await within(
       work,
       tool === FILES_COMMAND || isAppToolCommand(tool)
-        ? Math.min(deadline ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
-        : deadline,
+        ? Math.min(putBy ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
+        : putBy,
     );
     if (settled === TIMEOUT) {
-      grant.parked.set(parkedKey, { command: message.command, work });
+      const kept = grant.parked.get(parkedKey);
+      if (kept) kept.push({ command: message.command, work });
+      else grant.parked.set(parkedKey, [{ command: message.command, work }]);
       return { kind: "running", command: message.command };
     }
     return { kind: "answer", answer: settled };
@@ -996,6 +1055,13 @@ export class AxiChannel {
           ahead: run.ahead,
           // Its task's priority when not normal (2), which ranks it in the line.
           ...("priority" in run && run.priority !== undefined ? { priority: run.priority } : {}),
+          ...("rebuild" in run && run.rebuild
+            ? // i18n-exempt: a wait the crewmate's command prints, served to a model in English
+              {
+                goesAhead:
+                  "after urgent runs and before high ones, as an approved change's rebuild",
+              }
+            : {}),
           // Whole minutes, so the wrapper can tell a new minute from a new reading.
           // A started run's wait ends at its admission, so the wrapper can say how
           // long it waited when it starts the program.
@@ -1178,6 +1244,47 @@ export class AxiChannel {
     }
   }
 
+  /** One of the share command's operations, for this task alone. */
+  private async share(grant: Grant, message: AxiCallMessage): Promise<ShareAnswer> {
+    const { share } = grant.tools;
+    // i18n-exempt: the share command's answers are read by a crewmate, in English
+    if (!share) return { text: "This task has no share command.", refused: "refused" };
+    const input = (message.input ?? {}) as Partial<ShareOpInput["share.draft"]> & { id?: unknown };
+    const words = (value: unknown) => (typeof value === "string" ? value : "");
+    const meantPublic = Array.isArray(input.meantPublic) ? input.meantPublic.map(String) : [];
+    try {
+      switch (message.op) {
+        case "share.list":
+          return await share.items();
+        case "share.check":
+          return await share.check({ folder: words(input.folder), meantPublic });
+        case "share.draft":
+          return await share.draft({
+            folder: words(input.folder),
+            name: words(input.name),
+            description: words(input.description),
+            license: words(input.license),
+            ...(typeof input.repository === "string" ? { repository: input.repository } : {}),
+            meantPublic,
+          });
+        case "share.withdraw":
+          return await share.withdraw({ id: words(input.id) });
+        case "share.status":
+          return await share.status(typeof input.id === "string" ? { id: input.id } : {});
+        case "share.finish":
+          return await share.finish();
+        default:
+          // i18n-exempt: the share command's answers are read by a crewmate, in English
+          return { text: "The share command does not do that.", refused: "invalid" };
+      }
+    } catch (caught) {
+      return {
+        text: caught instanceof Error ? caught.message : String(caught),
+        refused: "refused",
+      };
+    }
+  }
+
   /**
    * One of the stops command's operations, for this task alone: a stop is
    * registered with the folder its shell was in, where the close runs it.
@@ -1350,11 +1457,24 @@ export class AxiChannel {
             help: answer.state === "unavailable" ? answer.help : SECRET_BRING_WORDS.waiting,
           };
         }
+        case "secrets.give": {
+          if (!secrets.give) return { unavailable: true, help: SECRET_GIVE_COMMAND_WORDS.notHere };
+          const answer = await secrets.give(message.input as SecretGiveRequest);
+          if (answer.state === "unavailable") {
+            const { help, ...give } = answer;
+            return { give, help };
+          }
+          return answer.state === "waiting"
+            ? { give: answer, help: SECRET_GIVE_COMMAND_WORDS.waiting }
+            : { give: answer };
+        }
         case "secrets.status": {
           const id = (message.input as { request: string }).request;
           // A bring answers by the id it was asked with: its state and each outcome, never a value.
           const bring = await secrets.bringStatus?.(id);
           if (bring) return { bring };
+          const give = await secrets.giveStatus?.(id);
+          if (give) return { give };
           const receipt = await secrets.status(id);
           if (receipt) return receiptAnswer(receipt);
           // An ask answers by the id it was asked with: waiting, or how it ended, never a value.
@@ -1392,6 +1512,8 @@ export class AxiChannel {
             return { ask: { ask: request, state: "withdrawn" } };
           if (await secrets.cancelBring?.(request))
             return { bring: { bring: request, state: "withdrawn" } };
+          if (await secrets.cancelGive?.(request))
+            return { give: { give: request, state: "withdrawn" } };
           const receipt = await secrets.cancel(request);
           return receipt ? { receipt } : { unavailable: true };
         }

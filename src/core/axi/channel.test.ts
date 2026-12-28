@@ -282,6 +282,52 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(browser.calls.filter((call) => call.op === "inspect")).toEqual([]);
   });
 
+  it("keeps the answer of each overlapping command that runs past the shell's limit and reads each back once", async () => {
+    // INF-18683: two commands of one tool that both ran past the limit kept
+    // one answer, so the first's was lost though it had printed running.
+    const channel = await openChannel();
+    const browser = standIn("Sign up");
+    const releases: (() => void)[] = [];
+    browser.act = vi.fn(
+      (input?: unknown) =>
+        new Promise<BrowserAnswer>((done) => {
+          const ref = JSON.stringify(input).includes("e3") ? "g1:e3" : "g1:e2";
+          releases.push(() => done(page("Sign up", `Clicked button [${ref}].`)));
+        }),
+    );
+    const granted = channel.grant("task-a", { browser });
+    // One start for both shells: each counts the same limit, so both reach
+    // the browser before either is kept.
+    const limit = { [SHELL_CAP_ENV]: "3000", [SHELL_STARTED_ENV]: String(Date.now()) };
+
+    const clicks = await Promise.all([
+      shell(granted, ["click", "@g1:e2"], limit),
+      shell(granted, ["click", "@g1:e3"], limit),
+    ]);
+    for (const click of clicks) {
+      expect(click.exitCode).toBe(0);
+      expect(decode(click.stdout)).toMatchObject({ running: "click" });
+    }
+    expect(browser.act).toHaveBeenCalledTimes(2);
+
+    for (const release of releases) release();
+    const first = await shell(granted, []);
+    const second = await shell(granted, []);
+    const readBack = [first, second].map((look) => {
+      expect(look.exitCode).toBe(0);
+      expect(look.stdout).toContain("earlier: Your earlier click finished");
+      return look.stdout.includes("[g1:e3]") ? "g1:e3" : "g1:e2";
+    });
+    expect(readBack.sort()).toEqual(["g1:e2", "g1:e3"]);
+
+    // Both read back, the next command runs afresh.
+    const fresh = await shell(granted, []);
+    expect(fresh.exitCode).toBe(0);
+    expect(fresh.stdout).not.toContain("earlier:");
+    expect(browser.calls.filter((call) => call.op === "inspect")).toHaveLength(1);
+    expect(browser.act).toHaveBeenCalledTimes(2);
+  });
+
   // Outside issue #743: a refusal kept while the captain held the browser must not answer after Return control.
   it("runs the next command afresh instead of serving a kept refusal over who held the browser", async () => {
     const channel = await openChannel();
@@ -537,6 +583,7 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
             peakBytes: 3994 * 1024 ** 2,
             readings: 41,
             ended: true,
+            ...(peaks.length > 1 && { peakFootprint: true as const }),
           };
         },
       },
@@ -604,7 +651,12 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(peak.stdout).toBe(
       "peak memory 3994 MiB measured of 512 MiB declared (summed resident memory of the run's processes, highest of 41 readings, one every 2 seconds)\n",
     );
-    expect(peaks).toEqual([4242]);
+    // INF-17878's plan: a peak that counts graphics and compressed memory says so.
+    const heldPeak = await load(["peak", "--caller", "4243"]);
+    expect(heldPeak.stdout).toBe(
+      "peak memory 3994 MiB measured of 512 MiB declared (summed memory, graphics and compressed memory included, of the run's processes, highest of 41 readings, one every 2 seconds)\n",
+    );
+    expect(peaks).toEqual([4242, 4243]);
     expect(spawns).toBe(0);
     // The bare command, its help and anything else still run in a command process.
     const help = await load(["claim", "--help"]);
@@ -890,6 +942,69 @@ describe("the infinitary-files-axi command", () => {
 
     const browserOnly = channel.grant("task-b", { browser: standIn("Sign up") });
     expect((await run(browserOnly, [])).stdout).toContain("code: NO_TOOL");
+  });
+
+  // INF-19703's ask: "Once the app answers a write as saved ... that write is on disk".
+  it("answers only once the disk holds what the command saved, and says when it does not", async () => {
+    const disk = deferred<void>();
+    const onDisk = vi.fn(() => disk.promise);
+    const channel = await openChannel(undefined, undefined, onDisk);
+    const files = filesStandIn();
+    let answered = false;
+    const copying = run(channel.grant("task-a", { files }), ["get", "home:~/clips.csv"]).then(
+      (result) => {
+        answered = true;
+        return result;
+      },
+    );
+    await vi.waitFor(() => expect(onDisk).toHaveBeenCalledTimes(1), { timeout: 20_000 });
+    expect(files.calls).toEqual([["copy", "home:~/clips.csv"]]);
+    expect(answered).toBe(false);
+    disk.reject(new Error("The disk did not confirm the app's newest saves."));
+    const refused = await copying;
+    expect(refused.exitCode).toBe(1);
+    expect(decode(refused.stdout)).toMatchObject({ code: "REFUSED" });
+    expect(refused.stdout).toContain("The disk did not confirm the app's newest saves.");
+  });
+
+  // docs/architecture.md, "An answer waits for the disk": a refusal waits for none.
+  it("gives a command's own refusal at once, in its own words, whatever the disk does", async () => {
+    const onDisk = vi.fn(async () => {
+      throw new Error("The disk did not confirm the app's newest saves.");
+    });
+    const channel = await openChannel(undefined, undefined, onDisk);
+    const granted = channel.grant("task-a", { files: filesStandIn() });
+    const refused = await run(granted, ["get", "home:~/auth.json"]);
+    expect(refused.exitCode).toBe(1);
+    expect(refused.stdout).toContain("holds the app's own sign-ins or keys");
+    expect(onDisk).not.toHaveBeenCalled();
+  });
+
+  // INF-19703's ask, "without a freeze people would notice": in its staged power cuts, commands that
+  // started in their shell's last 650 ms were put by for the wait for the disk, 60 to 80 ms there,
+  // and the next command read that answer back instead of running.
+  it.each([
+    ["past the deadline", 2_350],
+    ["50 ms before the shell's limit", 2_950],
+  ])("answers a command that starts %s, wait for the disk included", async (_when, age) => {
+    const onDisk = vi.fn(() => new Promise<void>((done) => setTimeout(done, 80)));
+    const channel = await openChannel(undefined, undefined, onDisk);
+    const files = filesStandIn();
+    const granted = channel.grant("task-a", { files });
+    // The app's clock stands still, so the shell is as far along whatever this computer is doing.
+    const now = Date.now();
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    try {
+      const late = await run(granted, ["get", "home:~/clips.csv"], {
+        [SHELL_CAP_ENV]: "3000",
+        [SHELL_STARTED_ENV]: String(now - age),
+      });
+      expect(late.exitCode).toBe(0);
+      expect(late.stdout).toContain("copied: /handover/0123456789abcdef-clips.csv");
+      expect(onDisk).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a copy that runs past the shell's limit for the next command, never copying it twice", async () => {

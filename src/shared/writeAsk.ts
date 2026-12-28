@@ -1,4 +1,5 @@
 import type { ChangeRequestKind } from "./forgeKinds";
+import type { ShareAskFacts } from "./listingShare";
 import { pickedChoice, type ReaderOfferChoice, type ReaderOfferRow } from "./readerOffers";
 
 /**
@@ -57,6 +58,12 @@ export type ForgeWriteAsk = {
    * strip draws its title and body as readable text, never JSON.
    */
   feedback?: FeedbackAskFacts;
+  /**
+   * A panel or runbook the captain shares (docs/listing-share.md): the click
+   * publishes these files and this listing by the app's own steps, of which
+   * the kept call, the listing's pull request, is the last.
+   */
+  share?: ShareAskFacts;
   /**
    * The host's approval card that lists it: an unsafe data reader's write
    * (docs/agents-reach.md, "An unsafe data reader") joins its task's card of
@@ -516,6 +523,7 @@ export function replaceableAsk(old: WriteAsk, ask: WriteAsk): old is ForgeWriteA
     old.card !== undefined &&
     old.file === undefined &&
     old.feedback === undefined &&
+    old.share === undefined &&
     old.validationEffect === undefined &&
     old.kind === ask.kind &&
     old.host === ask.host &&

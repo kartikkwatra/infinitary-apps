@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { fieldToFlag } from "./appToolCommands";
 import {
   APP_TOOL_COMMANDS,
   appCommandForTool,
@@ -109,10 +110,23 @@ const NAMED_SEAT_TOOL = new RegExp(
 const NAMED_APP_READ =
   /(?<![\w{:.-])app_state read (?<read>[\w-]+(?:\.[\w-]+)+)(?:, args (?<args>\{[^{}\n]*\}))?/g;
 
+/** A whole call the app's text shows, such as `spawn_crewmate with args {"title": "<title>"}`. */
+// i18n-exempt: matches wording served to the first mate in English
+const SHOWN_CALL = /(?<![\w{:.-])(?<tool>[a-z]+(?:_[a-z]+)+) with args (?<args>\{"[^{}\n]*\})/g;
+
+/** A shown call as the command line that makes it, a flag for each of its text arguments. */
+function shownCommand(tool: string, args: string): string | undefined {
+  const command = seatCommandWords(tool);
+  if (!command) return undefined;
+  const fields = Object.entries(JSON.parse(args) as Record<string, string>);
+  return [command, ...fields.map(([name, value]) => `${fieldToFlag(name)} "${value}"`)].join(" ");
+}
+
 /**
  * Fixed app text, such as a prompt or a tool's description, with each first
  * mate tool it names as its command. A read named in words becomes the flags
- * that run it: copied as words it is a line the command refuses.
+ * that run it: copied as words it is a line the command refuses. A whole call
+ * shown with its arguments becomes the whole line for the same reason.
  */
 export function inSeatCommands(text: string): string {
   return text
@@ -120,6 +134,10 @@ export function inSeatCommands(text: string): string {
       [seatCommandWords("app_state"), "--read", read, ...(args ? [`--args '${args}'`] : [])].join(
         " ",
       ),
+    )
+    .replace(
+      SHOWN_CALL,
+      (mention, tool: string, args: string) => shownCommand(tool, args) ?? mention,
     )
     .replace(
       NAMED_SEAT_TOOL,
@@ -136,7 +154,7 @@ export function seatWords(text: string): string {
   return storedMode() === "seat" ? inSeatCommands(text) : text;
 }
 
-/** All 27 bridged crewmate app tool names, in registry order. */
+/** All 28 bridged crewmate app tool names, in registry order. */
 export const BRIDGED_APP_TOOL_NAMES: readonly BridgedAppToolName[] = APP_TOOL_COMMANDS.flatMap(
   (entry) => entry.verbs.map((verb) => verb.tool),
 );

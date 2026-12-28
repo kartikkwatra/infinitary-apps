@@ -37,6 +37,9 @@ A group is one component wherever its computer is (`AccountGroup`): the same row
   Then paste the code it shows.", a secondary "Open the link", a mono password `Input` "paste the code", and a primary "Send to Mac mini", disabled while the box is empty.
 - a key, for OpenRouter: "Paste an OpenRouter API key for Mac mini.", a mono password `Input` "paste your key", and "Send to Mac mini".
 
+Wherever the step offers "Open the link", the link's full address stands above it in the mono `--bg-3` box this computer's own sign-in uses, with a secondary "Copy address" beside "Open the link", before any press and after the box is sent.
+When the browser here opens nothing, the no-browser alert joins above the address, naming "Sign in with a device code" where the sign-in offered it; a later open that works takes the alert away.
+
 Under a box that takes typing, the mono `--text-xs --fg-3` line "It goes to Mac mini once.
 This computer keeps no copy."
 What the person types goes to that device once and is kept nowhere on this computer: not in Settings, a card, a thread, a feed line or a conversation.

@@ -136,12 +136,41 @@ export class CrewSessionPlacement {
   }
 
   /**
+   * A project's folder moved from `from` to `to` and these tasks came along:
+   * an open crewmate in a working copy of its own goes on as it is, a running
+   * turn included, since that copy stayed where it was. One that works in the
+   * folder itself was opened in a folder that is gone, so its conversation is
+   * let go, after the turn it is in, and opens again in the new place.
+   */
+  followFolder(taskIds: readonly string[], from: string, to: string): void {
+    for (const id of taskIds) {
+      const workspace = this.core.tasks.get(id)?.workspace;
+      if (workspace?.repoDir !== from) continue;
+      workspace.repoDir = to;
+      if (workspace.cwd !== from) continue;
+      workspace.cwd = to;
+      this.placedLetGo(id);
+    }
+  }
+
+  /**
    * How the task's open conversation's served text names the app's tools
    * (`TaskRuntime.appToolWords`), which its computer's answers to its tool
    * calls speak in too; tools while none is open.
    */
   appToolWordsOf(taskId: string): AppToolWordsMode {
     return this.core.tasks.get(taskId)?.appToolWords ?? "tools";
+  }
+
+  /** The review verdict the task's crewmate knew at its newest report (`PlacedHost.reportHeard`). */
+  reportHeard(taskId: string): number | undefined {
+    return this.core.tasks.get(taskId)?.explicitHeard;
+  }
+
+  /** A report kept before this Mac restarted keeps the verdict known as it was made (`PlacedHost.reportReplayed`). */
+  reportReplayed(taskId: string, heard: number | undefined): void {
+    const task = this.core.tasks.get(taskId);
+    if (task) task.explicitHeard = heard;
   }
 
   /**

@@ -770,6 +770,34 @@ describe("a reworked merge card's return (INF-6241)", () => {
     expect(at.raised()).toHaveLength(2);
   });
 
+  // Outside request #1748's plan: past the two-hour bound no watch stands, and the new version's
+  // checks still run, so the card still waits for them.
+  it("stays aside while the new version's checks run on past their watch's bound", async () => {
+    const at = await answeredWhileChecksRun(true);
+    const readAt = at.tasks.get(at.taskId)?.delivery?.ciAt ?? 0;
+    seedDelivery(at.tasks, at.taskId, {
+      runWatches: [],
+      checks: {
+        headSha: PUSHED,
+        items: [{ name: "linux", state: "pending" }],
+        absenceDeclared: false,
+      },
+      ciWatch: undefined,
+      ciToldRunning: {
+        head: PUSHED,
+        since: readAt - 2 * 60 * 60_000,
+        at: readAt,
+        checks: [{ name: "linux", state: "pending" }],
+      },
+    });
+    await at.minute();
+    await endTurn(at.crewmate, at.taskId);
+    await tick();
+    expect(at.tasks.get(at.taskId)?.delivery?.ciWatch).toBeUndefined();
+    expect(at.held()).toBe(true);
+    expect(at.onStage()?.minimized).toBe(true);
+  });
+
   it("stays aside across a restart while held, then returns once when its checks end", async () => {
     const at = await answeredWhileChecksRun(true);
     at.supervisor.disposeAll();

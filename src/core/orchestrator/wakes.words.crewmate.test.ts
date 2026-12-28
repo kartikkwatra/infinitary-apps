@@ -21,6 +21,20 @@ import { SECRET_ASK_WORDS, SECRET_BRING_WORDS } from "../secrets/commandWords";
 const completedSecret = await secretsReceipt("completed");
 const unknownSecret = await secretsReceipt("unknown");
 
+const give = {
+  give: "notes-key",
+  secret: "s-4f2a",
+  connection: "Notes",
+  variable: "NOTES_KEY",
+};
+const placed = {
+  give: "search-key",
+  secret: "s-4f2a",
+  place: "web-search",
+  connection: "Brave Search",
+  variable: "API key",
+};
+
 const CASES: WordsCases<CrewmateOtherWakeKind> = {
   "review-handoff": [
     {
@@ -166,6 +180,68 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words: `[fm-op] Your ask to keep a secret stripe-key ended with nothing kept: ${SECRET_ASK_WORDS.cancelled}`,
+    },
+  ],
+  // INF-17632: the asker hears how its give ended, by name, and that a failure changed nothing.
+  "secrets-give-ended": [
+    {
+      name: "a give the connection holds",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...give, state: "given" } } },
+      words:
+        "[fm-op] Your give of a secret notes-key: Notes started with reference s-4f2a in NOTES_KEY and uses it at every start. Use the connection's actions as usual; you never receive the value.",
+    },
+    {
+      name: "a give the captain did not allow",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...give, state: "not-given" } } },
+      words:
+        "[fm-op] Your give of a secret notes-key: the captain chose Not now. Nothing was given, and what it was for is as it was. Do not ask again unless the captain says to; say in your answer or report that the work still needs it.",
+    },
+    {
+      name: "a give whose program did not start with it",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...give, state: "failed" } } },
+      words:
+        "[fm-op] Your give of a secret notes-key: the captain allowed it, but Notes did not start and answer with reference s-4f2a, or it changed first. Nothing was given, and what it was for is as it was. Check the variable's name, the program and which secret it needs before asking again with a new id.",
+    },
+    {
+      name: "a give whose card went out of date",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...give, state: "changed" } } },
+      words:
+        "[fm-op] Your give of a secret notes-key: the secret, where it was going or what is allowed there changed while the card waited. Nothing was given, and what it was for is as it was. If the work still needs it, ask again with a new id.",
+    },
+    {
+      name: "a give a restart withdrew",
+      wake: {
+        facts: { kind: "secrets-give-ended", ended: { give: "notes-key", state: "withdrawn" } },
+      },
+      words:
+        "[fm-op] Your give of a secret notes-key ended before the captain answered. Nothing was given, and what it was for is as it was. If the work still needs it, ask again with a new id.",
+    },
+    {
+      name: "a give the app's close cut off",
+      wake: {
+        facts: { kind: "secrets-give-ended", ended: { give: "notes-key", state: "unknown" } },
+      },
+      words:
+        "[fm-op] Your give of a secret notes-key: the app closed while where it was going was starting with it, so the outcome is unknown. Read its state before asking again.",
+    },
+    // INF-17634: the other key fields name the service and its field, never a program or a variable.
+    {
+      name: "a give a service holds",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...placed, state: "given" } } },
+      words:
+        "[fm-op] Your give of a secret search-key: Brave Search took reference s-4f2a as its API key and uses it with no further question. You never receive the value.",
+    },
+    {
+      name: "a give a service refused",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...placed, state: "failed" } } },
+      words:
+        "[fm-op] Your give of a secret search-key: the captain allowed it, but Brave Search did not take reference s-4f2a as its API key: the service refused it or could not be reached, or something changed first. Nothing was given, and what it was for is as it was. Check which secret it needs and the settings you named before asking again with a new id.",
+    },
+    {
+      name: "a give the app's close cut off at a service",
+      wake: { facts: { kind: "secrets-give-ended", ended: { ...placed, state: "unknown" } } },
+      words:
+        "[fm-op] Your give of a secret search-key: the app closed while Brave Search was trying it, so the outcome is unknown. Read its state before asking again.",
     },
   ],
   "secrets-bring-ended": [
@@ -395,13 +471,13 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       name: "reopened while idle",
       wake: { facts: { kind: "work-handed-over", running: false } },
       words:
-        "Your first mate moved to the computer your task already ran on and took over the work that computer ran for it. Your conversation reopened here as it was. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your instructions name now. Paths in your earlier messages that name your task's folders name the old ones, so use the ones your instructions name now. Keep working without restarting; this notice changes nothing else.",
+        "Your first mate moved to the computer your task already ran on and took over the work that computer ran for it. Your conversation reopened here as it was. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your messages name now. Paths in your earlier messages that name your task's folders name the old ones, so use the ones your messages name now. Keep working without restarting; this notice changes nothing else.",
     },
     {
       name: "reopened after its turn was stopped for the hand-over",
       wake: { facts: { kind: "work-handed-over", running: true } },
       words:
-        "Your first mate moved to the computer your task already ran on and took over the work that computer ran for it. Your conversation reopened here as it was. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your instructions name now. Paths in your earlier messages that name your task's folders name the old ones, so use the ones your instructions name now. Your turn was under way when the work was handed over, and it stopped where nothing was lost: read your task's record, then carry on from where it stopped.",
+        "Your first mate moved to the computer your task already ran on and took over the work that computer ran for it. Your conversation reopened here as it was. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your messages name now. Paths in your earlier messages that name your task's folders name the old ones, so use the ones your messages name now. Your turn was under way when the work was handed over, and it stopped where nothing was lost: read your task's record, then carry on from where it stopped.",
     },
   ],
   // INF-15034: every end of a task's move, naming what left the line for it and where the task runs now.
@@ -578,6 +654,59 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         "The captain pressed Critique on your plan card card-9c09d82d, and an independent critic read it, without your session. It read an earlier version than the card shows now; weigh each finding against the current plan. It found the plan's direction and shape sound and raised nothing. The card already says so; leave it as it is unless you see something yourself.",
     },
   ],
+  "review-advice": [
+    {
+      name: "advice goes to the reviewer once, with the captain's press words and a new option",
+      wake: {
+        facts: {
+          kind: "review-advice",
+          task: { id: TASK.id, key: "INF-2761", title: TASK.title },
+          cardId: "card-7d10a4be",
+          earlier: false,
+          questions: [
+            {
+              question: "retry-limit",
+              correct: "partly",
+              evidence:
+                "src/upload.ts:41 retries without a limit, but only while the window is open.",
+              pick: "five",
+              new_options: [
+                { id: "stop-on-close", label: "Stop when the window closes", size: "small" },
+              ],
+              why: "Five tries fit the upload limit.",
+            },
+          ],
+          model: "Grok 5 Heavy",
+          words: "Is there a smaller way?",
+        },
+      },
+      words:
+        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent advisor on Grok 5 Heavy read it and the change, without your session. Their words with the press, verbatim: \"Is there a smaller way?\". Its advice, by each question's control name:\n- retry-limit: is the finding correct? partly. Evidence: src/upload.ts:41 retries without a limit, but only while the window is open. It would pick five: Five tries fit the upload limit. New option stop-on-close: Stop when the window closes (small).\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with emit_card, under the same id, and add one folded section, <details><summary>Advice from Grok 5 Heavy</summary>, holding each point in the advisor's own words with what you did about it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
+    },
+    {
+      name: "advice on an earlier version that finds the finding wrong",
+      wake: {
+        facts: {
+          kind: "review-advice",
+          task: { id: TASK.id, key: "INF-2761", title: TASK.title },
+          cardId: "card-7d10a4be",
+          earlier: true,
+          questions: [
+            {
+              question: "retry-limit",
+              correct: "no",
+              evidence: "src/upload.ts:52 already stops after three tries.",
+              pick: "keep",
+              new_options: [],
+              why: "The code already does what the finding asks.",
+            },
+          ],
+        },
+      },
+      words:
+        "The captain pressed Advise on your Review finding card card-7d10a4be, and an independent advisor read it and the change, without your session. It read an earlier version than the card shows now; weigh each point against the current card. Its advice, by each question's control name:\n- retry-limit: is the finding correct? no. Evidence: src/upload.ts:52 already stops after three tries. It would pick keep: The code already does what the finding asks.\n\nWeigh each point yourself against the change you read and the captain's words; you hear this advice once and nothing reads your answer but the captain. Where you agree that another option is better, move data-inf-recommended to it and rewrite your pick line. Where you agree that a new option belongs, add it to the question with its rough size and its row in the tradeoff table. Where you agree that the finding is wrong, take its question off the card and list it under Settled without asking you, with what was found and why it does not hold. Where you disagree, keep the question as it is and say why in one sentence under it.\nThen revise the same card with emit_card, under the same id, and add one folded section, <details><summary>Advice</summary>, holding each point in the advisor's own words with what you did about it. If no question is left, revise it into a note with no actions that says which findings you withdrew and why, and report a new review record at your assigned head without them. Otherwise report without a new review record once the card is revised, then stay idle.",
+    },
+  ],
   "task-override-changed": [
     {
       name: "standing",
@@ -694,7 +823,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       name: "plain",
       wake: { facts: { kind: "idle-nudge", thread: false } },
       words:
-        "You stopped with nothing running and nothing up for the captain to decide. Either finish - report under the five headings and emit your merge card - or say what blocks you.",
+        "You stopped with nothing running and nothing up for the captain to decide. Either finish with your report and merge card, as your instructions say, or say what blocks you.",
     },
     {
       name: "a thread naming its cards",
@@ -779,7 +908,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        'You stopped with nothing running, and the note "Coverage measured" (card-n) is up, asking the captain nothing. If that note is your outcome and only the captain can act next, report with waiting_on_captain naming it; do not post it again. Otherwise either finish - report under the five headings and emit your merge card - or say what blocks you.',
+        'You stopped with nothing running, and the note "Coverage measured" (card-n) is up, asking the captain nothing. If that note is your outcome and only the captain can act next, report with waiting_on_captain naming it; do not post it again. Otherwise either finish with your report and merge card, as your instructions say, or say what blocks you.',
     },
     {
       name: "a step",
@@ -998,7 +1127,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
     },
     {
       // The crossing map's told words for a move off a computer that runs work (moveCrossing.ts).
@@ -1016,7 +1145,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "Your conversation has restarted: your task moved to this computer, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now. What stays on Mac mini: the jobs the captain asked you to keep, which keep running there, listed under Kept running; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on Mac mini when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy; the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, removed with the task's folder there; the stops you registered there, which ran when the task's conversation there closed. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+        "Your conversation has restarted: your task moved to this computer, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. What stays on Mac mini: the jobs the captain asked you to keep, which keep running there, listed under Kept running; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on Mac mini when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy; the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, removed with the task's folder there; the stops you registered there, which ran when the task's conversation there closed. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
     },
     {
       // The crossing map's told words for a move off the first mate's computer, named for the crewmate now elsewhere.
@@ -1034,7 +1163,29 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your instructions name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your instructions name now. What stays on the computer where your first mate lives: the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, which the first mate can hand you if you need one; the stops you registered there, which run at your task's close; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on the computer where your first mate lives when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. What stays on the computer where your first mate lives: the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, which the first mate can hand you if you need one; the files of a share you drafted, which stay on the first mate's computer, where its card's click still publishes them, though following or drafting one needs this task there; the stops you registered there, which run at your task's close; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on the computer where your first mate lives when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+    },
+    {
+      // Only a task whose commands run in a container is told of one: its stops may run there (docs/worker-environments.md, "Its life").
+      name: "a task with a container moved off the first mate's computer",
+      wake: {
+        facts: {
+          kind: "conversation-restart",
+          restart: {
+            from: "s-77",
+            changed: "computer",
+            to: "Builder",
+            left: {
+              on: "the computer where your first mate lives",
+              home: true,
+              inContainer: true,
+            },
+          },
+          taskKey: "INF-2696",
+        },
+      },
+      words:
+        "Your conversation has restarted: your task moved to Builder, where your working copy, your evidence, your card bodies and your handed files were moved with it, in the folders your messages name now. Paths in your earlier messages and your brief name the folders on the computer it left, so use the ones your messages name now. What stays on the computer where your first mate lives: the files in your temporary folder and anything else you wrote in your task's folder outside the folders that moved, which the first mate can hand you if you need one; the files of a share you drafted, which stay on the first mate's computer, where its card's click still publishes them, though following or drafting one needs this task there; the stops you registered there, which run at your task's close, or in your container there before it goes; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ended on the computer where your first mate lives when your task left it: files git ignores that the move was not asked to keep, which went with the old working copy. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
     },
     {
       name: "a task moved off a computer out of reach",
@@ -1051,7 +1202,7 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
         },
       },
       words:
-        "Your conversation has restarted: your task moved to this computer while Mac mini, where it ran, was out of reach, so nothing came from Mac mini. Your working copy starts at commit 9f2c1e4, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them. What stays on Mac mini: commits after the one you continue from, edits you had not committed and files git did not track, in the working copy kept there; files git ignores, in the working copy kept there; the evidence, card bodies and handed files you wrote there that the first mate's computer did not hold; the files in your temporary folder there; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ends on Mac mini once it is back: a turn of yours still running there, which ends once that computer is back; commands you started there that were still running, which end once that computer is back; the stops you registered there, which run once that computer is back; your task browser's page there, which closes once that computer is back. Check your working copy against your record before you act, and redo what it lacks. When Mac mini is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on Mac mini, so use the ones your instructions name now. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
+        "Your conversation has restarted: your task moved to this computer while Mac mini, where it ran, was out of reach, so nothing came from Mac mini. Your working copy starts at commit 9f2c1e4, the newest of your commits that the computer the first mate lives on held, and your task folders hold only what that computer had of them. What stays on Mac mini: commits after the one you continue from, edits you had not committed and files git did not track, in the working copy kept there; files git ignores, in the working copy kept there; the evidence, card bodies and handed files you wrote there that the first mate's computer did not hold; the files in your temporary folder there; the jobs the captain asked you to keep, which keep running there; any Allow for this task the captain gave a program there, which covers runs there only, so a run where you are now asks again; the stopped page and the sites your task browser was signed in to there, which the browser where you are now does not have. What ends on Mac mini once it is back: a turn of yours still running there, which ends once that computer is back; commands you started there that were still running, which end once that computer is back; the stops you registered there, which run once that computer is back; your task browser's page there, which closes once that computer is back. Check your working copy against your record before you act, and redo what it lacks. When Mac mini is back, the app keeps that copy and tells you where it is. Paths in your earlier messages and your brief name the folders on Mac mini, so use the ones your messages name now. Your earlier conversation is not in this one.\n\nYou are continuing your task, not starting it. What you committed and changed is in your working copy, and your reports, your last card and your brief are on your task's record: read it with tasks (key INF-2696) before you act, and do not redo work it shows done.\n\nThe message that brought you back follows.",
     },
   ],
   "batch-repair-refused": [
@@ -1162,6 +1313,18 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       words:
         "Nothing new has arrived; this message only keeps your conversation ready. You still wait for Release (run 4211), which the app watches, and the app wakes you when that run ends. End this turn now with no tool call.",
     },
+    // The review of the captain's pick on INF-18127: a look names the run the crewmate asked about.
+    {
+      name: "a look while a newer run goes in place of a cancelled one",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "run", name: "Release", runId: 4212, replaced: 4211 },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for Release (run 4212, watched in place of run 4211, which was cancelled after a newer run of its workflow started on its branch), which the app watches, and the app wakes you when that run ends. End this turn now with no tool call.",
+    },
     {
       name: "a look under the first mate's hold names its reason",
       wake: {
@@ -1173,6 +1336,40 @@ const CASES: WordsCases<CrewmateOtherWakeKind> = {
       },
       words:
         'Nothing new has arrived; this message only keeps your conversation ready. You still wait for the first mate\'s hold: "after the batch", and the app wakes you in about 70 minutes, when the hold ends. End this turn now with no tool call.',
+    },
+    // Issue #2533's approved plan: "The words name the builder and what it owes."
+    {
+      name: "a reviewer's look while its builder fixes findings",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "findings" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to answer the findings of your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
+    },
+    {
+      name: "a reviewer's look while its builder clears a block",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "blocked" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to clear what blocked your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
+    },
+    {
+      name: "a reviewer's look while its passed code waits for the live proof",
+      wake: {
+        facts: {
+          kind: "quiet-look",
+          wait: { kind: "builder", builder: "INF-2696", owes: "proof" },
+        },
+      },
+      words:
+        "Nothing new has arrived; this message only keeps your conversation ready. You still wait for INF-2696 to run its live proof, since its code passed your review, and the app wakes you when it hands its work back. End this turn now with no tool call.",
     },
   ],
   "task-priority-changed": [

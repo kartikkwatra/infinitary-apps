@@ -70,6 +70,20 @@ const CASES: WordsCases<CrewmateCaptainWakeKind> = {
       words: 'Card "Guardrails ready": the user chose "Keep going" (keep).',
     },
     {
+      name: "the captain's choice while another card keeps the task open (outside #1940)",
+      wake: {
+        facts: {
+          kind: "card-choice",
+          to: "crewmate",
+          card: { title: "Split the repository", id: "card-a" },
+          choice: { id: "split", label: "Split it" },
+          stillAsks: { id: "card-p", title: "Make the repository private?" },
+        },
+      },
+      words:
+        'Card "Split the repository": the user chose "Split it" (split). The first mate has this choice and starts what it asks for. Your task stays open, since its card "Make the repository private?" (card-p) still asks the user. If this settled that question too, withdraw it with close_card when it is your card or draws your ask; otherwise leave it up. When nothing on this task asks the user any more, report with finished true.',
+    },
+    {
       name: "a script's choice to a crewmate",
       wake: {
         facts: {
@@ -141,6 +155,18 @@ const CASES: WordsCases<CrewmateCaptainWakeKind> = {
       },
       words:
         'The captain pressed Got it on your note "Coverage measured" (card-n). Got it on an ordinary note acknowledges it, not task completion. After Got it, report finished if nothing remains. Aside is not acknowledgement; a marked saved answer waits for Done.',
+    },
+    {
+      name: "Done on its answer while another card keeps the task open (outside #1940)",
+      wake: {
+        facts: {
+          kind: "card-closed",
+          card: { id: "card-a", title: "How the split went" },
+          done: { stillAsks: { id: "card-p", title: "Make the repository private?" } },
+        },
+      },
+      words:
+        'The captain pressed Done on your answer "How the split went" (card-a). Your task stays open, since its card "Make the repository private?" (card-p) still asks the user. If this settled that question too, withdraw it with close_card when it is your card or draws your ask; otherwise leave it up. When nothing on this task asks the user any more, report with finished true.',
     },
     {
       name: "put aside",

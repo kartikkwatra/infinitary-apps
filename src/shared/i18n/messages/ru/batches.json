@@ -20,6 +20,7 @@
     "many": "Пакет #{number} · {count} изменений",
     "other": "Пакет #{number} · {count} изменения"
   },
+  "batchesPanelChangeClashesKey": "Конфликтует с {key}",
   "batchesPanelChangeClashesTrial": "Конфликтует на раннем прогоне #{number}",
   "batchesPanelChangeClashesWith": "Конфликтует с {branch}",
   "batchesPanelChangeFits": "Подходит",
@@ -27,6 +28,8 @@
   "batchesPanelChangeMoved": "Изменено после одобрения",
   "batchesPanelChangeRebuilding": "Пересобирается",
   "batchesPanelChangeRebuildingAhead": "Пересобирается, конфликт с {key}",
+  "batchesPanelChangeRefused": "Не может войти: {reason}",
+  "batchesPanelChangeTrying": "Пробуется сейчас",
   "batchesPanelChangeUnchecked": "Ещё не проверено",
   "batchesPanelChangeWaitsBatchCombine": "Ждёт повторной сборки #{number}",
   "batchesPanelChangeWaitsBatchRepair": "Ждёт починки #{number}",
@@ -151,6 +154,13 @@
     "many": "{count} конфликтуют",
     "other": "{count} конфликтуют"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} конфликтует с {key}",
+    "few": "{count} конфликтуют с {key}",
+    "many": "{count} конфликтуют с {key}",
+    "other": "{count} конфликтуют с {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} конфликтует с {branch}",
@@ -182,7 +192,21 @@
     "many": "{count} пересобираются",
     "other": "{count} пересобираются"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} не может войти",
+    "few": "{count} не могут войти",
+    "many": "{count} не могут войти",
+    "other": "{count} не могут войти"
+  },
   "batchesPanelPracticeTrialNote": "Проверено на раннем прогоне приостановленного пакета #{number}. Изменение с конфликтом получит просьбу пересобраться, только когда этот прогон станет версией пакета.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} пробуется сейчас",
+    "few": "{count} пробуются сейчас",
+    "many": "{count} пробуются сейчас",
+    "other": "{count} пробуются сейчас"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} ещё не проверено",

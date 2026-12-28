@@ -129,7 +129,7 @@ describe("an unsafe data reader's command tool", () => {
         .map((verb) => `${def.command} ${verb.verb} --text 'x' --id 'x' --name 'x'`),
     );
     // Every bridged verb outside the reader's holds, the record query (sql) among them.
-    expect(others).toHaveLength(17);
+    expect(others).toHaveLength(18);
     expect(others.some((line) => line.startsWith("infinitary-task-axi sql "))).toBe(true);
     for (const line of others) {
       const answer = await run(tool, line);

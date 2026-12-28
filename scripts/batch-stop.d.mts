@@ -16,7 +16,13 @@ export function codeChecksFailure(
 ): string;
 /** The test files a confirm's log says failed again, or none when no round failed or ran. */
 export function confirmedAgain(log: string): string[];
-/** The failed confirm jobs of one reading. */
+/** The names of the step a job confirms its own failed test files in. */
+export const JOB_CONFIRM_STEPS: readonly string[];
+/** What a job's own confirm answered, or null when it ran none. */
+export function ownConfirm(job: {
+  steps?: readonly { name: string; conclusion?: string | null }[];
+}): "passed" | "failed" | null;
+/** The failed jobs of one reading whose confirm failed. */
 export function failedConfirms<Job extends StopJob>(jobs: readonly Job[]): Job[];
 /** Whether every job but the watch ended: `ended` with the last check job among them, `quiet` without it. */
 export function runState(jobs: readonly StopJob[]): "running" | "quiet" | "ended";

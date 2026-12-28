@@ -67,9 +67,9 @@ Directions, knowledge, runbooks and panels are the captain's to read and change.
 
 ### One first mate's computer, every other surface a view of it
 
-A first mate lives on one computer; every other computer and mobile device is a view of it or a place its crew works, and none becomes a second first mate for the same work.
+A first mate lives on one computer; every other computer and mobile device, and every browser the captain pairs, is a view of it or a place its crew works, and none becomes a second first mate for the same work.
 One person may be part of many unrelated projects or businesses, so the app on any device can switch between several first mates, each with its own record, knowledge and secrets.
-Infinitary on mobile devices adds no feature the desktop app lacks: it may adapt how things work and where they sit, and anything new there needs the captain's deliberate decision first.
+Infinitary on mobile devices and in a browser adds no feature the desktop app lacks: it may adapt how things work and where they sit, and anything new there needs the captain's deliberate decision first.
 What one surface can do, every surface does the same way: every feature works from the keyboard, every word ships in every language the app speaks, the first mate and crew look and move the same everywhere, and an integration serves the first mate, a crewmate, a schedule and a panel alike.
 Closing the window ends nothing: the first mate and crew keep working while their computer is awake.
 
@@ -85,7 +85,7 @@ Work beyond code - a question answered, a web page driven while the captain watc
 ### Scope
 
 Infinitary is not a chat app, not a code editor, not a terminal or session manager, not a dashboard for watching agents, and not a model provider.
-This vision covers what the apps do for the person using them, on the desktop and on mobile devices; pricing and the company are not decided here.
+This vision covers what the apps do for the person using them, on the desktop, in a browser and on mobile devices; pricing and the company are not decided here.
 The project holds itself to its own standard: a change to it arrives with its evidence and merges on the captain's yes or a grant they made.
 
 A change aligns when it gives the captain more finished, proven work for the same attention; lets them move faster; removes a concept, a click or a word they must handle; makes a decision clearer or a result more visible; keeps their words and work theirs to copy, move and delete; or reaches every surface at once.

@@ -48,10 +48,28 @@ export const PLACED_SESSION_MEMBERS = {
   promptOrJoin: "serves",
   // The steer order's `first` (`steer-first.md`); an older computer is sent a steer.
   steerFirst: "serves",
+  // Its own order (`background-commands.md`); an older computer is never asked.
+  backgroundCommands: "serves",
   letGoIdle: "serves",
   cutSummary: {
     stays: "one-record",
     why: "only the watched time bounds' watcher calls it (`BoundsWatcher`), and only the first mate's seat, which the home alone holds, opens with watched bounds; a crewmate's conversation there carries none (`bounds` carries only `retries`)",
+  },
+  endTurn: {
+    stays: "one-record",
+    why: "only the watched time bounds' watcher answers it (`BoundsWatcher`), for the first mate's seat, which the home alone holds; a crewmate's turn is stopped by Interrupt",
+  },
+  letGoNow: {
+    stays: "one-record",
+    why: "only `endTurn` asks it, of the first mate's seat, which the home alone holds",
+  },
+  steersInQuestion: {
+    stays: "one-record",
+    why: "only the first mate's seat, which the home alone holds, asks after the steers a turn left with its client; a crewmate's go back on its lane at the turn's end (`takeUndeliveredSteers`)",
+  },
+  cutForLateTurn: {
+    stays: "one-record",
+    why: "only the first mate's seat, which the home alone holds, cuts a late turn's conversation",
   },
   shellCommands: {
     stays: "owns",
@@ -92,6 +110,7 @@ export const PLACED_SPEC_FIELDS = {
   instructions: { carries: ["instructions"] },
   builtins: { home: "the home refuses any but the coding set before it sends (`refuseUnheld`)" },
   fenced: { carries: ["fenced"] },
+  runsIn: { carries: ["runsIn"] },
   providerSearch: { carries: ["providerSearch"] },
   clientSearch: {
     home: "only the app's one-shot search opens with it, and the home refuses a one-shot before it sends (`refuseUnheld`)",
@@ -106,6 +125,10 @@ export const PLACED_SPEC_FIELDS = {
   },
   noClaudePluginSkills: { carries: ["noClaudePluginSkills", "personalResources"] },
   noRepositorySkills: { carries: ["noRepositorySkills"] },
+  projectFilesSkipped: {
+    stays: "owns",
+    why: "the computer that reads the working copy says what it left out in the conversation's state (`project-files-skipped.md`)",
+  },
   runbookSkills: { carries: ["runbookSkills"] },
   runbooks: { carries: ["runbooks"] },
   tools: { carries: ["tools"] },

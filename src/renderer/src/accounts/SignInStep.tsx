@@ -231,6 +231,11 @@ function StepBody({
     );
   }
   if (place || !notice) {
+    const cancel = (
+      <Button variant="ghost" size="sm" onClick={onCancel}>
+        {m.settingsDevicesCancel()}
+      </Button>
+    );
     return (
       <>
         <div className="fm-sign-in-step-line">
@@ -239,12 +244,13 @@ function StepBody({
             provider: providerName,
           })}
         </div>
-        <div className="fm-code-step-actions">
-          {flow.link && <OpenLink link={flow.link} />}
-          <Button variant="ghost" size="sm" onClick={onCancel}>
-            {m.settingsDevicesCancel()}
-          </Button>
-        </div>
+        {flow.link ? (
+          <LinkStep link={flow.link} deviceCode={notice?.deviceCodeOption}>
+            {cancel}
+          </LinkStep>
+        ) : (
+          <div className="fm-code-step-actions">{cancel}</div>
+        )}
       </>
     );
   }
@@ -273,9 +279,7 @@ function NoticeLine({
   waiting: boolean;
   onCancel: () => void;
 }) {
-  const [openErrorUrl, setOpenErrorUrl] = useState<string | null>(null);
-  const openFailed =
-    Boolean(notice.openFailed) || (Boolean(notice.url) && openErrorUrl === notice.url);
+  const page = useSignInPage(notice.url, notice.openFailed);
   return (
     <div className="fm-sign-in-step-line" data-sign-in-notice={notice.kind}>
       {notice.message}
@@ -284,38 +288,17 @@ function NoticeLine({
           {m.accountsConnectClaudeOwnSubscription()}
         </div>
       )}
-      {openFailed && (
-        <p
-          role="alert"
-          className="fm-code-step-error"
-          data-sign-in-open-failed=""
-          style={{ marginTop: 8 }}
-        >
-          {notice.deviceCodeOption
-            ? m.accountsConnectNoBrowserCodex()
-            : m.accountsConnectNoBrowser()}
-        </p>
-      )}
       {notice.url && (
-        <div className="fm-sign-in-url" data-sign-in-url="">
-          {notice.url}
-        </div>
+        <SignInAddress
+          url={notice.url}
+          openFailed={page.openFailed}
+          deviceCode={notice.deviceCodeOption}
+        />
       )}
       {(notice.url || waiting) && (
         <div className="fm-code-step-actions" style={{ marginTop: 8 }}>
           {notice.url && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                const url = notice.url;
-                if (!url) return;
-                void window.infinitary.app.openExternal(url).then(
-                  () => setOpenErrorUrl((prev) => (prev === url ? null : prev)),
-                  () => setOpenErrorUrl(url),
-                );
-              }}
-            >
+            <Button variant="secondary" size="sm" onClick={page.open}>
               {m.accountsConnectOpenSignIn()}
             </Button>
           )}
@@ -329,6 +312,53 @@ function NoticeLine({
       )}
       {notice.userCode && <span className="fm-code-step-code">{notice.userCode}</span>}
     </div>
+  );
+}
+
+/**
+ * A sign-in's page opened in the browser here, and whether the newest open
+ * found no browser. `alreadyFailed` is the sign-in's own opener failing before
+ * any press; an open that works clears it too.
+ */
+function useSignInPage(url: string | undefined, alreadyFailed = false) {
+  const [last, setLast] = useState<{ url: string; failed: boolean } | null>(null);
+  return {
+    openFailed: last && last.url === url ? last.failed : alreadyFailed,
+    open: () => {
+      if (!url) return;
+      void window.infinitary.app.openExternal(url).then(
+        () => setLast({ url, failed: false }),
+        () => setLast({ url, failed: true }),
+      );
+    },
+  };
+}
+
+/**
+ * A sign-in's address and, above it, that no browser opened. The address never
+ * waits for a failure: an opener can report success and open nothing.
+ */
+function SignInAddress({
+  url,
+  openFailed,
+  deviceCode = false,
+}: {
+  url: string;
+  openFailed: boolean;
+  /** This sign-in offered a device code, so the alert names it as the other way in. */
+  deviceCode?: boolean | undefined;
+}) {
+  return (
+    <>
+      {openFailed && (
+        <p role="alert" className="fm-code-step-error" data-sign-in-open-failed="">
+          {deviceCode ? m.accountsConnectNoBrowserCodex() : m.accountsConnectNoBrowser()}
+        </p>
+      )}
+      <div className="fm-sign-in-url" data-sign-in-url="">
+        {url}
+      </div>
+    </>
   );
 }
 
@@ -361,15 +391,29 @@ function hostOf(url: string | undefined): string | undefined {
   }
 }
 
-function OpenLink({ link }: { link: string }) {
+/** The link of a sign-in that runs on another computer, opened or copied here. */
+function LinkStep({
+  link,
+  deviceCode,
+  children,
+}: {
+  link: string;
+  deviceCode?: boolean | undefined;
+  /** What else the row of buttons offers. */
+  children?: React.ReactNode;
+}) {
+  const page = useSignInPage(link);
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      onClick={() => void window.infinitary.app.openExternal(link).catch(() => {})}
-    >
-      {m.settingsDevicesSignInsOpenLink()}
-    </Button>
+    <>
+      <SignInAddress url={link} openFailed={page.openFailed} deviceCode={deviceCode} />
+      <div className="fm-code-step-actions">
+        <Button variant="secondary" size="sm" onClick={page.open}>
+          {m.settingsDevicesSignInsOpenLink()}
+        </Button>
+        <CopyAddress key={link} url={link} />
+        {children}
+      </div>
+    </>
   );
 }
 
@@ -416,7 +460,7 @@ function PasteBack({
   onCancel: () => void;
 }) {
   const home = useFirstMatePlace();
-  const { prompt, link } = flow;
+  const { notice, prompt, link } = flow;
   const [typed, setTyped] = useState(prompt?.kind === "text" ? (prompt.value ?? "") : "");
   const code = prompt?.kind === "manual_code" || (prompt?.kind !== "secret" && Boolean(link));
   const asked = !code ? "key" : returnsToLoopback(link) ? "address" : "code";
@@ -433,6 +477,7 @@ function PasteBack({
               ? m.settingsDevicesSignInsPasteBackHere({ who: place.who })
               : m.settingsDevicesSignInsPasteBackAddress()}
       </div>
+      {code && link && <LinkStep link={link} deviceCode={notice?.deviceCodeOption} />}
       <form
         className="fm-code-step-actions"
         onSubmit={(event: React.FormEvent) => {
@@ -440,7 +485,6 @@ function PasteBack({
           if (typed) onAnswer(typed);
         }}
       >
-        {code && link && <OpenLink link={link} />}
         <div style={{ flex: 1, minWidth: 200 }}>
           <Input
             mono
@@ -518,7 +562,7 @@ function CodeStep({
   enterprise?: EnterpriseChoice;
 }) {
   const { state, copy, status } = useCopyCode(code, true);
-  const [openError, setOpenError] = useState(Boolean(openFailed));
+  const opened = useSignInPage(url, openFailed);
   const [enterpriseOpen, setEnterpriseOpen] = useState(false);
   const fieldId = useId();
   const [host, setHost] = useState("");
@@ -587,16 +631,7 @@ function CodeStep({
         <CopyCodeButton state={state} onCopy={() => void copy()} />
         {status}
       </div>
-      {url && openError && (
-        <p role="alert" className="fm-code-step-error" data-sign-in-open-failed="">
-          {m.accountsConnectNoBrowser()}
-        </p>
-      )}
-      {url && (
-        <div className="fm-sign-in-url" data-sign-in-url="" style={{ marginTop: 0 }}>
-          {url}
-        </div>
-      )}
+      {url && <SignInAddress url={url} openFailed={opened.openFailed} />}
       <div className="fm-code-step-actions">
         {url && (
           <Button
@@ -605,10 +640,7 @@ function CodeStep({
             autoFocus
             onClick={() => {
               void copy();
-              void window.infinitary.app.openExternal(url).then(
-                () => setOpenError(false),
-                () => setOpenError(true),
-              );
+              opened.open();
             }}
           >
             {m.accountsCodeStepCopyAndOpen({ site: page })}

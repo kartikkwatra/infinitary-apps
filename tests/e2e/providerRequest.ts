@@ -365,6 +365,21 @@ export function latestServedTurn(body: string): ServedTurn | undefined {
 }
 
 /**
+ * The served answers a scripted turn's clipped results came from: the first
+ * mate step whose results open with each clipped answer's text.
+ */
+export function wholeAnswers(steps: string[][], clippedAnswers: string[]): string[] {
+  const opening = clippedAnswers.map((answer) => answer.replace(/\.\.\.$/, ""));
+  const whole = steps.findLast(
+    (results) =>
+      results.length === opening.length &&
+      results.every((result, index) => result.startsWith(opening[index] ?? "")),
+  );
+  if (!whole) throw new Error(`No served answers open with ${JSON.stringify(clippedAnswers)}`);
+  return whole;
+}
+
+/**
  * A segment as the model receives it: the product's own framing, mark and
  * all, less the words marks, which only cut the request's text blocks.
  */

@@ -165,7 +165,7 @@ if (word) {
 } else if (status) {
   // Read before readiness: no screen, lock, core, migration or saved-data write.
   const { runStatusCommand } = await import("./runStatus");
-  const result = runStatusCommand(status, await commandDataDir());
+  const result = await runStatusCommand(status, await commandDataDir());
   const stream = result.error ? process.stderr : process.stdout;
   stream.write(result.error || result.out, () => process.exit(result.code));
 } else if (link) {

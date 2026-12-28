@@ -10,10 +10,9 @@ import {
   crewCases,
   crewHost,
   evaluation,
-  KINDS,
+  type Kind,
   largestTool,
   NOT_CONNECTED,
-  RUNS,
   TASK_BRANCH,
 } from "../scripts/evals/antigravityCrew";
 import { AXI_BIN } from "../scripts/evals/caseChannel";
@@ -38,10 +37,7 @@ import { scratchDir } from "./helpers/scratchDirs";
 const model = { provider: ANTIGRAVITY_PROVIDER_ID, id: "gemini-fixture" };
 type Host = Awaited<ReturnType<typeof crewHost>>;
 
-async function withCase<T>(
-  kind: (typeof KINDS)[number],
-  body: (host: Host, test: CrewCase) => Promise<T>,
-) {
+async function withCase<T>(kind: Kind, body: (host: Host, test: CrewCase) => Promise<T>) {
   const test = crewCases(scratchDir("antigravity-crew-root-"), 1).find((row) => row.kind === kind)!;
   const host = await crewHost(test, scratchDir("antigravity-crew-host-"), model, []);
   try {
@@ -72,9 +68,26 @@ const stateOf = (host: Host) => (host.state() as unknown as { antigravity: CrewS
 
 describe("the Antigravity crewmate evaluation", { timeout: 15_000 }, () => {
   it("runs each of the six kinds three times within the run's ceilings", () => {
-    expect(evaluation.cases.map((test) => test.id)).toEqual(
-      Array.from({ length: RUNS }, (_, i) => KINDS.map((kind) => `${kind}-${i + 1}`)).flat(),
-    );
+    expect(evaluation.cases.map((test) => test.id)).toEqual([
+      "answer-card-1",
+      "decision-click-1",
+      "reply-answers-message-1",
+      "record-tools-1",
+      "shell-commit-report-1",
+      "largest-tool-1",
+      "answer-card-2",
+      "decision-click-2",
+      "reply-answers-message-2",
+      "record-tools-2",
+      "shell-commit-report-2",
+      "largest-tool-2",
+      "answer-card-3",
+      "decision-click-3",
+      "reply-answers-message-3",
+      "record-tools-3",
+      "shell-commit-report-3",
+      "largest-tool-3",
+    ]);
     expect(evaluation.providerReruns).toBe(0);
     // The run sheet gives every case its whole workspace allowance (`workspacePlan`).
     expect([evaluation.runCalls, evaluation.runInputTokens]).toEqual([
@@ -270,7 +283,12 @@ describe("the Antigravity crewmate evaluation", { timeout: 15_000 }, () => {
     );
     // The runner's own launch: its tap file must be a path Node can open, which a URL's
     // escaped form is not once the checkout's path holds a space or other escaped character.
-    const agy = join(dir, "agy");
+    // Its stand-in sits in its own home's `.local/bin`, the first folder the lookup reads
+    // (`agyExecutable.test.ts`): on the search path alone, a program installed in Homebrew's
+    // folder or `/usr/local/bin` is found first and the launch is that program's.
+    const bin = join(dir, ".local", "bin");
+    mkdirSync(bin, { recursive: true });
+    const agy = join(bin, "agy");
     writeFileSync(
       agy,
       `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} ${JSON.stringify(program)}\n`,
@@ -279,7 +297,7 @@ describe("the Antigravity crewmate evaluation", { timeout: 15_000 }, () => {
       },
     );
     const log = join(dir, "calls.jsonl");
-    const launch = agyTapLaunch({ PATH: dir, HOME: dir }, log);
+    const launch = agyTapLaunch({ HOME: dir }, log);
     expect(launch?.args.slice(1)).toEqual([log, agy, "acp"]);
     const ran = spawnSync(launch!.command, launch!.args, { input: "ping\n", encoding: "utf8" });
     expect(ran.status).toBe(0);

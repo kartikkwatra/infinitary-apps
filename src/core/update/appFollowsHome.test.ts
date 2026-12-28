@@ -1,6 +1,8 @@
 import type { AppFollowReport, AppFollowResult } from "@shared/appFollow";
+import { setCurrentLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import type { UpdateInstallResult, UpdateStatus } from "@shared/update";
+import { UPDATE_PROBLEMS } from "@shared/updateWords";
 import { describe, expect, it, vi } from "vitest";
 import { AppFollowsHome } from "./appFollowsHome";
 import type { UpdateChecker } from "./updateChecker";
@@ -414,6 +416,21 @@ describe("an app following the version of the computer it controls", () => {
       reason: "package-manager",
     });
     expect(a.install).not.toHaveBeenCalled();
+  });
+
+  // The ask: the update's problems read in the app's language. The home's rows show the problem as
+  // it comes, so this app words it.
+  it("tells the home why this copy cannot be replaced in this app's language", async () => {
+    setCurrentLanguage("de");
+    try {
+      const a = app();
+      a.follows.connected();
+      await a.settle();
+      await a.ready({ ok: false, reason: "installation", problem: UPDATE_PROBLEMS.unwritable });
+      expect(a.told.at(-1)?.problem).toMatch(/^Infinitary kann diese Kopie nicht ersetzen\./);
+    } finally {
+      setCurrentLanguage("en");
+    }
   });
 
   // The captain's rule: the home updates first on a click, and the other computers then catch up.

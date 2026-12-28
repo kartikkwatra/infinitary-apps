@@ -186,10 +186,23 @@ abstract class KeyboardJourney : CardBodyJourney() {
      * does. Keeps the field's height with the keyboard down, the height a probe reads it squeezed from.
      */
     protected fun press(tag: String) {
+        if (tag == "message-input") rowBack()
         val look = waitForLook("the $tag field shows") { it.part(tag)?.shown?.isEmpty == false }
         val field = look.part(tag)!!
         if (look.keyTop == null) resting[tag] = field.whole.height()
         device.tapWhenStill(field.shown.centerX(), field.shown.centerY())
+    }
+
+    /**
+     * Reading a card steps Home's bottom row aside, as a person scrolling down sees; a slow scroll back up brings the
+     * message box in, as a person reaching for it does, before a press on it.
+     */
+    private fun rowBack() {
+        if (look()?.part("message-input")?.shown?.isEmpty == false) return
+        val scroller = waitForLook("the card's scroller shows") { it.scroller != null }.scroller!!
+        val x = scroller.centerX()
+        drag(x, scroller.top + scroller.height() * 3 / 10, x, scroller.top + scroller.height() * 6 / 10, millis = 600)
+        waitForLook("the message box is back after a scroll up") { it.part("message-input")?.shown?.isEmpty == false }
     }
 
     /**
@@ -200,16 +213,24 @@ abstract class KeyboardJourney : CardBodyJourney() {
      * caret there, inside words already typed, so End takes it to the line's end first.
      */
     protected fun type(words: String, reads: String, into: () -> String?) {
-        typeKeys(words)
+        typeKeys(words, into)
         if (CardNodes.waitUntil(WAIT_MS, 100) { into()?.replace("\r", "") == reads }) return
         fail("The field never read \"$reads\": it reads \"${into()}\"\n${dump()}")
     }
 
-    /** The keys of `type`, for a field that cannot be read while they go in. */
-    protected fun typeKeys(words: String) {
+    /**
+     * The keys of `type`, for a field whose words the caller reads later. The keyboard can put a letter sent after Enter
+     * into the field before Enter's new line, so each line waits until `into` reads the new line before it.
+     */
+    protected fun typeKeys(words: String, into: () -> String?) {
+        fun newLines() = into().orEmpty().count { it == '\n' }
         device.executeShellCommand("input keyevent ${KeyEvent.KEYCODE_MOVE_END}")
         words.split("\n").forEachIndexed { index, line ->
-            if (index > 0) device.executeShellCommand("input keyevent ${KeyEvent.KEYCODE_ENTER}")
+            if (index > 0) {
+                val before = newLines()
+                device.executeShellCommand("input keyevent ${KeyEvent.KEYCODE_ENTER}")
+                if (!CardNodes.waitUntil(WAIT_MS) { newLines() > before }) fail("Enter's new line never reached the field: it reads \"${into()}\"")
+            }
             if (line.isNotEmpty()) device.executeShellCommand("input text ${line.replace(" ", "%s")}")
         }
     }

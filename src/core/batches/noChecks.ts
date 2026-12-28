@@ -1,5 +1,5 @@
 import { checksThatRan } from "@shared/checkSnapshot";
-import type { ForgeChecks } from "../forge";
+import type { ForgeCheck, ForgeChecks } from "../forge";
 
 /**
  * How long after the app pushed a batch's version, or the host confirmed its pull request,
@@ -40,4 +40,25 @@ export function noneStartedOn(
   checks: Pick<ForgeChecks, "items" | "complete" | "problem">,
 ): boolean {
   return checks.complete !== false && !checks.problem && checksThatRan(checks.items).length === 0;
+}
+
+/**
+ * The checks of a held batch's reading that never ran to an end on its
+ * changes, each name once: cancelled, skipped or not finished yet, a manual
+ * job nobody started, and a job its project allows to fail that was
+ * cancelled. A row that sums up a whole run (`ForgeCheck.summary`) names no
+ * check: its jobs are the checks. Undefined when the reading is incomplete,
+ * so which checks never ran is not known.
+ */
+export function notRun(checks: ForgeChecks): string[] | undefined {
+  if (checks.complete === false || checks.problem || checks.notStarted) return undefined;
+  const unfinished = (item: ForgeCheck) =>
+    item.summary !== true &&
+    (item.state === "cancelled" ||
+      item.state === "skipped" ||
+      item.state === "pending" ||
+      (item.state === "neutral" &&
+        (item.manual === true ||
+          (item.failureAllowed === true && /^cancell?ed$/.test(item.status ?? "")))));
+  return [...new Set(checks.items.filter(unfinished).map((item) => item.name))];
 }

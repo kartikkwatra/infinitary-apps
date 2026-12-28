@@ -30,10 +30,10 @@
     "plural": "count",
     "other": "{count} 張卡片"
   },
-  "uiCardListLabel": "等你處理的卡片",
+  "uiCardListLabel": "開啟的卡片",
   "uiCardListShow": "清單",
   "uiCardListStack": "卡片堆",
-  "uiCardListTitle": "等你處理",
+  "uiCardListTitle": "開啟的卡片",
   "uiCardListWorking": "船員正在工作",
   "uiCardMaximize": "放大卡片",
   "uiCardNextQuestion": "下一個問題",
@@ -127,6 +127,10 @@
   "uiTaskFactsBrowser": "瀏覽器",
   "uiTaskFactsBudget": "預算：{spent}",
   "uiTaskFactsChecks": "檢查",
+  "uiTaskFactsChecksAfter": "{duration}後{checks}",
+  "uiTaskFactsChecksFor": "{checks}，持續 {duration}",
+  "uiTaskFactsChecksIn": "{checks}，耗時 {duration}",
+  "uiTaskFactsChecksStarted": "{started} 開始",
   "uiTaskFactsDifficulty": "難度",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -170,6 +174,9 @@
   "uiTaskPriorityLow": "低",
   "uiTaskPriorityNormal": "普通",
   "uiTaskPriorityUrgent": "緊急",
+  "uiTaskResourceGraphics": "圖形晶片 {percent}%",
+  "uiTaskResourceMemoryGb": "{size} GB 記憶體",
+  "uiTaskResourceMemoryMb": "{size} MB 記憶體",
   "uiTaskResourceRun": "執行",
   "uiTaskResourceRunAhead": "前面還有 {ahead} 個",
   "uiTaskResourceRunDeclared": {
@@ -193,6 +200,7 @@
     "other": "這台電腦上的命令已結束 · 剩餘 {processes} 個處理程序"
   },
   "uiTaskResourceRunReadingsUnavailable": "沒有讀數",
+  "uiTaskResourceRunRebuild": "優先執行：重建已核准的變更",
   "uiTaskResourceRunRunning": "正在 {computer} 上執行",
   "uiTaskResourceRunRunningHere": "正在這台電腦上執行",
   "uiTaskResourceRunUnavailable": "無法取得 {computer} 上的執行狀態",

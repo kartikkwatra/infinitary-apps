@@ -21,16 +21,18 @@ import java.util.regex.Pattern
  * The `cards-share` part (scripts/android-test-plan.ts), what the iPhone's `testCardShare` checks. INF-14427, the captain's
  * ask to share a card as a link from the phones as from the Mac (docs/card-links.md, "Sharing from the app").
  *
- * Data: the test home's first mate decision with a question, two choices and a file path (`share-card`), shared through
- * the computer to the share service's stand-in, where a person named Ana votes Every week and leaves a note
- * (`share-card-vote`). INF-15953, the captain's answer that a sharer's first week keeps 7 days and lists 14 and 30 days
- * unavailable with when they open: the test home has made no link yet, so its week has not started.
- * Completion: the card menu offers Share; the sheet finds the path among the private details; a word typed in Hide words
- * is listed as hidden; Link lasts lists 14 and 30 days, held off, as opening after the first week; Create link opens
- * Android's own share sheet and leaves one link open; the bar counts one vote and one note and the body draws 1 beside
- * Every week; From the link shows the note and its writer's typed name, marked unchecked; Use in my reply puts the marked
- * quote in the card's reply; Remove takes the note away and the bar counts no notes; hiding another word on the shared
- * card and pressing Update link sends the computer's link a second version; End link leaves no link open.
+ * Data: the test home's first mate decision with a question, two choices, a file path and a door password
+ * (`share-card`), shared through the computer to the share service's stand-in, where a person named Ana votes
+ * Every week and leaves a note (`share-card-vote`). INF-15953, the captain's answer that a sharer's first week
+ * keeps 7 days and lists 14 and 30 days unavailable with when they open: the test home has made no link yet, so its
+ * week has not started.
+ * Completion: the card menu offers Share; the sheet finds the path among the private details, and the password by the
+ * name before it, with its words and a switch to show them; a word typed in Hide words is listed as hidden; Link lasts
+ * lists 14 and 30 days, held off, as opening after the first week; Create link opens Android's own share sheet
+ * and leaves one link open; the bar counts one vote and one note and the body draws 1 beside Every week; From
+ * the link shows the note and its writer's typed name, marked unchecked; Use in my reply puts the marked quote in the
+ * card's reply; Remove takes the note away and the bar counts no notes; hiding another word on the shared card and
+ * pressing Update link sends the computer's link a second version; End link leaves no link open.
  */
 @RunWith(AndroidJUnit4::class)
 class CardsShareJourney : CardBodyJourney() {
@@ -54,11 +56,17 @@ class CardsShareJourney : CardBodyJourney() {
         openShare()
         val detail = inSheet("share-sheet", By.res("share-detail-text").text(path), "the file path among the private details")
         assertEquals(path, detail.text)
+        val named = fixture.getString("named")
+        inSheet("share-sheet", By.res("share-detail-text").text(named), "the words found by the name before them")
+        inSheet("share-sheet", By.textStartsWith("Possible password or key"), "what those words may be")
+        inSheet("share-sheet", By.desc("Show $named on the page"), "the switch that shows those words")
         appearances("share-sheet", By.res("share-sheet"), "the Share sheet")
         hideWord("group")
 
         // Link lasts lists the lengths past the first week's 7 days, held off and saying when they open.
         for (days in listOf(14, 30)) {
+            // A row cut by the sheet's foot can show without its words, so the sheet scrolls until the words show.
+            inSheet("share-sheet", By.textStartsWith("$days days"), "the words of $days days in Link lasts")
             val later = inSheet("share-sheet", By.res("share-day-$days"), "$days days in Link lasts")
             assertFalse("Link lasts lets $days days be picked in the first week", later.isEnabled)
             val words = later.text ?: later.findObject(By.textStartsWith("$days days"))?.text

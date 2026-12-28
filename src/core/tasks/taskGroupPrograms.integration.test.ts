@@ -11,6 +11,7 @@ import type { TaskRecord } from "../storage/taskRecords";
 import { LeftoverPrograms } from "./leftoverPrograms";
 import { taskGroupPrograms } from "./taskGroupPrograms";
 import { taskStopsCommand } from "./taskStops";
+import { TEMP_DIR_NAME } from "./taskTemp";
 
 // Budget from docs/test-cohorts.md: the slowest case waits out one settle and one end request.
 vi.setConfig({ testTimeout: 10_000 });
@@ -40,8 +41,8 @@ afterEach(() => {
 });
 
 /** A server working in `cwd`, in a session of its own, and the port it answers on. */
-async function server(cwd: string): Promise<{ pid: number; port: number }> {
-  const child = spawn(process.execPath, ["-e", SERVER], {
+async function server(cwd: string, code = SERVER): Promise<{ pid: number; port: number }> {
+  const child = spawn(process.execPath, ["-e", code], {
     cwd,
     detached: true,
     stdio: ["ignore", "pipe", "ignore"],
@@ -161,6 +162,26 @@ describe.runIf(process.platform === "linux")("a closed task's own group", () => 
     expect(report).toMatchObject({ programs: [{ pid: idle.pid, outcome: "ended" }] });
     expect(report?.left).toBeUndefined();
     expect([alive(job.pid), alive(idle.pid)]).toEqual([true, false]);
+  });
+
+  it("leaves a machine other work may share, and ends one that writes only in the task's folders", async () => {
+    const shared = scratchDir("infinitary-shared-");
+    const { crewmatesDir, sweeps, notes, group } = world({});
+    const temp = join(crewmatesDir, "closed01", TEMP_DIR_NAME);
+    mkdirSync(temp, { recursive: true });
+    const machine = (disk: string) =>
+      `process.title = "dockerd"; require("node:fs").openSync(${JSON.stringify(disk)}, "w"); ${SERVER}`;
+    const common = await server(shared, machine(join(shared, "disk")));
+    const own = await server(shared, machine(join(temp, "disk")));
+    group("closed01", [common.pid, own.pid]);
+
+    await sweeps.begin("closed01");
+
+    expect(leftoversOf(notes[0]?.data)).toMatchObject({
+      programs: [{ pid: own.pid, outcome: "ended" }],
+      left: [{ pid: common.pid, name: "dockerd", why: "unchecked" }],
+    });
+    expect([alive(common.pid), alive(own.pid)]).toEqual([true, false]);
   });
 
   it("leaves every program when the kept job's own cannot be told apart", async () => {

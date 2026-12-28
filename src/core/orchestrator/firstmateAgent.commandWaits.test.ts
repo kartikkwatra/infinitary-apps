@@ -148,6 +148,28 @@ describe("a command that does not answer", () => {
   });
 });
 
+describe("a command that still runs as the captain purges task data", () => {
+  // INF-18694: its answer opened a turn of the conversation that started next.
+  it("answers no one, and the next conversation is handed its own message only", async () => {
+    const f = withSlowStart();
+    await f.agent.converse(ASKED);
+    await f.leave();
+    await f.finish();
+    await f.agent.reset();
+    const before = f.session.prompts.length;
+    f.starts[0]?.answer();
+    await tick();
+    expect(f.session.prompts.slice(before)).toEqual([]);
+    await f.agent.converse("what is the weather like?");
+    await tick();
+    const [handed, ...more] = f.session.prompts.slice(before);
+    expect(handed).toContain("what is the weather like?");
+    expect(handed).not.toContain("told to wait for");
+    expect(more).toEqual([]);
+    f.agent.dispose();
+  });
+});
+
 describe("the captain's message a command still runs for", () => {
   it("is not taken for missed while it runs, and is judged by the turn that reads the answer", async () => {
     const f = withSlowStart();

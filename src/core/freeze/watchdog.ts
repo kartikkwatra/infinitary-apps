@@ -1,6 +1,7 @@
 import { Worker } from "node:worker_threads";
 import { settingFrom } from "@shared/envSettings";
 import { isAlphaVersion } from "@shared/semver";
+import { KOFFI_GATE_SOURCE } from "./koffiGate";
 import { NATIVE_SAMPLER_SOURCE } from "./nativeSample";
 import { READY_OF_SOURCE, READY_SAMPLE_MS, READY_SAMPLER_SOURCE } from "./readyTime";
 import { RECORD_WRITER_SOURCE } from "./recordWriter";
@@ -91,7 +92,10 @@ export function isFreezeRecorderEnabled(build: {
  * main thread, such as a stuck disk, can hold those too, and a held watchdog
  * asks for nothing. A watchdog look that came the line or more past its due
  * time means the whole process or computer paused, such as for sleep, and the
- * main thread's silence until then is no freeze.
+ * main thread's silence until then is no freeze. Node ends the threads it
+ * started along with it, so whoever ends it first closes the ready thread's
+ * gate (./koffiGate.ts): the recorder before `terminate()`, which runs none of
+ * this code, and its own "exit" listener when it fails.
  */
 export const WATCHDOG_SOURCE = String.raw`
 const { parentPort, Worker, workerData } = require("node:worker_threads");
@@ -101,6 +105,7 @@ const { randomUUID } = require("node:crypto");
 const { lateMs, systemMs, nativeAfterMs, readyEveryMs, samplerSource, writerSource, readerSource, readySource,
   armed } = workerData;
 ${READY_OF_SOURCE}
+${KOFFI_GATE_SOURCE}
 
 // Milliseconds on the process's monotonic clock, which every thread reads
 // alike and which stops while the computer sleeps. The main thread stamps
@@ -456,7 +461,7 @@ function takeRecord(given) {
   }
   if (readySupported) {
     readySampler = startHelper(readySource, { beatClock: record.beatClock, atSlot: BEAT_SLOT.at, slots: readySlots,
-      everyMs: readyEveryMs, koffiPath: record.koffiPath }, () => {});
+      everyMs: readyEveryMs, koffiPath: record.koffiPath, koffiGate: record.koffiGate }, () => {});
     if (!readySampler) Atomics.store(readySlots, READY_SLOT.failed, 1n);
   }
 }
@@ -479,6 +484,11 @@ function end(done, at, message, probe) {
   if (done.frames || capturing !== done) write(done);
   else done.timer = setTimeout(() => write(done), lateMs);
 }
+
+// Runs when this thread fails, before Node ends the threads it started.
+process.on("exit", () => {
+  if (record) closeKoffi(record.koffiGate);
+});
 
 parentPort.on("message", (message) => {
   const now = monoNow();

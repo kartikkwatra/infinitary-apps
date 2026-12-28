@@ -198,6 +198,10 @@ describe("plainProblem", () => {
         "could not bring it up to date - the work and your project changed the same place",
       ],
       [
+        "Git could not merge fm/task-1 into main, and nothing of the merge is left in /work/app: fatal: chart.chart: smudge filter chart failed",
+        "git could not merge it into your project, which was left as it was - your first mate has git's reason",
+      ],
+      [
         "main is checked out at /work/video-script; switch that folder to another branch first.",
         "the branch it merges into is open in another folder - switch that folder to another branch first",
       ],

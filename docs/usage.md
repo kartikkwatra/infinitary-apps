@@ -29,6 +29,11 @@ The session delivers one completion per call, including manual, threshold and ov
 A Codex crewmate on a computer whose app predates the Web search list still searches with its own `web_search`, whose call carries its search session's summed usage on its `tool_end` (`src/core/pi/codexSearch.ts`), with no request kind and no measured counts; a failed search that reported nothing supplies none.
 A routed `web_search` that ran on a Codex or Claude plan row books that search's usage itself, under the task that asked and the account and model it ran on (`WebSearchService`, `docs/web-search.md`); one that ran on a computer that runs work is booked at the home with `inf:work:web-search-usage`, on that computer's account.
 A `generate_image` picture books its picture session's usage itself, with the image tool's own tokens the Responses API reports apart (`tool_usage.image_gen`) added to its input and output and priced at `gpt-image-2`'s listed rates, or a Grok picture with the cost xAI reports for its request, under the task that asked and the account and model it ran on (`generateImage`, `docs/image-generation.md`); one made on a computer that runs work is booked at the home with `inf:work:image-usage`, on that computer's account.
+A `generate_video` video is booked once,
+with the cost xAI reports for its request,
+under the task that asked and the account and model it ran on (`generateVideo`,
+`docs/video-generation.md`);
+one made on a computer that runs work is booked at the home with `inf:work:video-usage`.
 The first mate and crewmate owners record it under the serving task, account and requested model, including calls settling while a task closes.
 A decision question books its usage itself, under the task it asks about or under its purpose when it asks about none, and names the question by that purpose in `question` (`UsageInput.question`, `docs/decision-models.md`), such as `action-review` or `task-tags`; every other record leaves it null.
 So a question asked about a task, such as an action review of its crewmate's call, counts toward the task's usage while the ledger keeps it apart from the task's own conversation, which the quiet look reads (`docs/report-sort.md`, "The quiet look") and the possible-repetition wake quotes (`docs/tool-repetition.md`); a request that never had an accounting record keeps no question in `usage_requests`.
@@ -120,6 +125,7 @@ Rolling Claude sessions use the client's standard OpenTelemetry request-cost exp
 The client keeps its five-second default log batching; the app makes no allowance request or transcript-history scan for these reports.
 With no company setup ("A company's Claude Code setup" below) it disables content, metric and trace exports for this app-owned path.
 It projects only required request-cost fields, and never persists the raw export, prompts, identity metadata or endpoint secret.
+The receiver sets no idle limit on the client's connection: after a main-thread stall such a limit would reset a batch still waiting to be read, and the client never sends a batch again after a reset.
 The last attachment removes its route and stops the receiver; a failed startup or malformed export never fails the model prompt.
 A reporting choice in the host environment other than a company setup's keys, an exporter the receiver cannot carry (one other than OTLP), a managed reporting setting, a policy helper or an unavailable policy read keeps result-only accounting rather than overwriting that configuration (`claudeCostPolicy.ts`).
 The policy read loads no personal settings or credential.
@@ -190,9 +196,13 @@ Nothing deletes or rewrites ledger rows; a writer that did would have to count t
 
 ## Off the main thread
 
-The summary, the recent tasks, the cost per task and the Wrapped numbers run in the read-only record process (`src/core/recordReads/`), never on the main thread that handles clicks and keys and runs the core (`usageReads`, `src/core/storage/homeUsage.ts`).
+The summary,
+the recent tasks,
+the cost per task and the Wrapped numbers run in the record process (`src/core/recordReads/`),
+never on the main thread that handles clicks and keys and runs the core (`usageReads`,
+`src/core/storage/homeUsage.ts`).
 While the tab is open each re-runs after every model response and task change, and on a long record each one took 15 to 200 ms (INF-6716).
-The core folds the daily totals first, as their one writer, and then hands the read to the process, which cannot write.
+The core folds the daily totals first, as their one writer, and then hands the read to the process, which runs it on its read-only connection and never folds the totals.
 The process answers the summary's and Wrapped's models by their recorded ids, and the core names them as Settings does (`nameUsageSummary`, `nameUsageWrapped`).
 Settings → Intelligence's cost limit row counts its recent task families there too (`appCostLimitView`, `src/core/storage/homeUsage.ts`; "The cost limit"): the count reads every ledger record of the last 30 days, so on the main thread a long record held the window with each read (issue #1144).
 It reads the ledger itself, not the daily totals, since its 30 days are a rolling window rather than whole local days, so it needs no fold first; the core passes the limit and the window's first moment, and a read the process fails counts on the main thread, so a saved limit still answers with its count.
@@ -207,7 +217,12 @@ The project and the program's parent of each task come from the `tasks_lineage` 
 The summary reads the task contract and routing fields it needs for work kind without assembling the full saved task shape.
 
 - **Work.**
-  A call's live voice tokens are booked with the task id `live-voice-call`, and a pick's test call's with `live-voice-check`, as the provider reports them for each response, so both count as other work (`docs/live-voice.md`, "The record and usage").
+  A call's live voice tokens are booked with the task id `live-voice-call`,
+  a pick's test call's with `live-voice-check`,
+  and a sample's with `live-voice-sample` (`docs/live-voice/hear-it.md`),
+  as the provider reports them for each response,
+  so all three count as other work (`docs/live-voice.md`,
+  "The record and usage").
   `firstmate` is the first mate's own task id; `task` is any record whose task is on the record, its supporting model calls (classifiers, decisions made for it) included; `other` is everything else, a call made for no task or for a task the record no longer has.
   Usage is never dropped for want of a task.
 - **Days.**

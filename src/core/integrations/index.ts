@@ -32,18 +32,23 @@ export {
 export { withRan } from "./keptAsks";
 export {
   ClaudeFiles,
+  ClearedFiles,
   conversationFiles,
   type DueFile,
   type DueKind,
   dueAmong,
   dueIn,
+  dueInRunning,
   dueRule,
+  removeNamedFiles,
   removeSavedFiles,
   rewrite as rewriteOutsideData,
-  textFilesUnder,
+  sessionIdsIn,
+  storeDue,
   writeDue as writeDueOutsideData,
 } from "./outsideDataFiles";
 export { FIRSTMATE_READER, OutsideReads, READ_HOUR_MS } from "./outsideReads";
+export { OverflowWords } from "./overflowWords";
 export { type PanelAskLine, PanelAsks } from "./panelAsks";
 export {
   DISCORD_BROKER,
@@ -100,3 +105,5 @@ export {
   type TaskIntegrations,
 } from "./service";
 export { IntegrationSettingsStore } from "./store";
+export { keptOutputs, keptTaskFolders, savedOutputs, taskWordFiles } from "./taskWordFiles";
+export { textFilesUnder } from "./textFiles";

@@ -132,6 +132,11 @@ struct PhoneSteadyTarget {
     waitForTarget(element, timeout: timeout) { _ in true }
 }
 
+/// Points a second for a drag whose travel a check measures. Holding still before the lift does not always stop a glide:
+/// in phone run 51725918896 the app stalled for 0.27 s mid-drag, and a 125 point drag at 300 points a second glided
+/// 148 points on after a 0.6 s hold. A glide runs about half its speed in points, so at this one it stays within 15.
+let phoneNoGlideSpeed: CGFloat = 30
+
 /// INF-1477 / INF-1541 piece 1: XCTest no longer waits out a view's entrance either, and a control that has just appeared
 /// can read no tap point yet: on a busy iPad the sidebar's first group read none right after it appeared. So a check that
 /// a control can be pressed waits on the load clock until XCTest finds its tap point (`isHittable`).
@@ -319,6 +324,7 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
 /// below proves the tap reached it.
 @MainActor func focusForPhoneTyping(_ input: XCUIElement, in app: XCUIApplication, overWebContent: Bool = false) {
     XCTAssertTrue(input.waitForPresence(timeout: 10), app.debugDescription)
+    if !overWebContent && !input.isHittable { chromeBackOnPhone(in: app) }
     let window = app.windows.firstMatch
     let reachable = { overWebContent ? window.frame.contains(input.frame) : input.isHittable }
     XCTAssertEqual(waitForPhonePredicate(NSPredicate { _, _ in input.isEnabled && reachable() },

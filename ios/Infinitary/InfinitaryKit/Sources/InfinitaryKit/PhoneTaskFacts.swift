@@ -111,6 +111,9 @@ public struct PhoneTaskFacts: Sendable {
         if let critique = posture.critique {
             return critique.model.map { PhoneMessages.taskPostureCritique(model: $0) } ?? PhoneMessages.taskPostureCritiqueStarting()
         }
+        if let advice = posture.advice {
+            return advice.model.map { PhoneMessages.taskPostureAdvice(model: $0) } ?? PhoneMessages.taskPostureAdviceStarting()
+        }
         if posture.maintainers == true { return PhoneMessages.taskPostureMaintainers() }
         if posture.putOff == "event", let source = posture.outside { return PhoneMessages.taskPosturePutOffEvent(source: source) }
         if posture.putOff == "date" { return PhoneMessages.taskPosturePutOffDate() }
@@ -480,7 +483,15 @@ public struct PhoneTaskFacts: Sendable {
     static let planFoldPast = 8
     static let planLineMax = 12
 
-    public struct PlanCounts: Equatable, Sendable { public let done: Int; public let total: Int; public let skipped: Int; public let current: String? }
+    public struct PlanCounts: Equatable, Sendable {
+        public let done: Int; public let total: Int; public let skipped: Int; public let current: String?
+
+        /// `2 of 4` in the summary. The message takes both numbers as text, so they are written in the region's digits
+        /// here, as the skipped count and the folded ends beside them are: in Egypt's Arabic ٨ من ٢٣, never 8 من 23.
+        public func countWords(locale: Locale = PhoneFormats.locale) -> String {
+            PhoneMessages.uiTaskFactsPlanCount(done: PhoneCardLinks.number(done, locale: locale), total: PhoneCardLinks.number(total, locale: locale))
+        }
+    }
 
     /// "2 of 4" counts finished items against those not skipped; the current item is the first marked current.
     public static func planCounts(_ items: [PhoneTask.Plan.Item]) -> PlanCounts {

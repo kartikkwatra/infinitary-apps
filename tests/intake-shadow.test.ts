@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { readMethodTemplates } from "../scripts/intake/draft-check.mjs";
+import { readMethodTemplates, renderBugWelcome } from "../scripts/intake/draft-check.mjs";
 import {
   ROLES,
   readFence,
@@ -29,8 +29,9 @@ import {
 import { dropAlreadyRead, nextCursor, sinceFrom } from "../scripts/intake/shadow/cursor.mjs";
 import { checkDigest, dateDigest } from "../scripts/intake/shadow/digest.mjs";
 import { fetchItems } from "../scripts/intake/shadow/fetch-items.mjs";
-import { decide, gateBatch, owesReply } from "../scripts/intake/shadow/gate.mjs";
+import { ANSWERS, decide, gateBatch, JUDGES, owesReply } from "../scripts/intake/shadow/gate.mjs";
 import { gitHubReader } from "../scripts/intake/shadow/github.mjs";
+import { ISSUES_PER_JUDGE, issuesToJudge } from "../scripts/intake/shadow/judge-items.mjs";
 import {
   BATCHES_PER_DAY,
   BATCHES_PER_RUN,
@@ -44,6 +45,7 @@ import { type Artifact, newestArtifact } from "../scripts/intake/shadow/newest-a
 import { TOKEN_SHAPES, tokenShapes } from "../scripts/intake/shadow/token-shape.mjs";
 import { DISPOSITIONS } from "../scripts/triage-mark.mjs";
 import { artifactReader, type ListedRun, OUTSIDE_RUN, OWN_RUN } from "./helpers/intakeArtifacts";
+import { batchesOf } from "./helpers/intakeBatches";
 
 const STRATEGY = join(process.cwd(), "STRATEGY.md");
 const CREWMATE = readMethodTemplates().crewmateLine;
@@ -68,7 +70,7 @@ afterEach(() => {
 });
 
 describe("the list's caps", () => {
-  const batches = Array.from({ length: 40 }, (_, i) => [i * 20 + 1]);
+  const batches = batchesOf(40, 20);
   const noon = Date.parse("2026-12-19T20:00:00Z");
 
   it("starts at most 25 batches in one run and keeps the rest waiting", () => {
@@ -104,7 +106,9 @@ describe("the list's caps", () => {
   it("reads every open item's comments on the day's first run, and since the kept window after", () => {
     const now = Date.parse("2026-12-19T22:00:00Z");
     const kept = { day: "2026-12-19", since: "2026-12-19T21:30:00Z", read: {} };
-    expect(sinceFrom(kept, now)).toBe("2026-12-19T21:30:00Z");
+    // 6 hours earlier while GitHub's side hands issues over, so an unanswered one is seen whole.
+    expect(sinceFrom(kept, now, true)).toBe("2026-12-19T15:30:00.000Z");
+    expect(sinceFrom(kept, now, false)).toBe("2026-12-19T21:30:00Z");
     expect(sinceFrom({ ...kept, day: "2026-12-18" }, now)).toBeNull();
     expect(sinceFrom(null, now)).toBeNull();
   });
@@ -225,7 +229,7 @@ describe("Rule: however GitHub orders its artifacts, one Pacific day starts at m
     const RUNS = 5;
     // Midnight in Los Angeles is 08:00 UTC; runs are 10 minutes apart.
     const MIDNIGHT = Date.parse("2026-12-24T08:00:00Z");
-    const batches = Array.from({ length: 40 }, (_, i) => [i + 1]);
+    const batches = batchesOf(40, 20);
     const broken: string[] = [];
     let cases = 0;
     type Kept = { row: Artifact; ledger: { day: string; batches: number } };
@@ -295,7 +299,7 @@ describe("Rule: however a day's runs are started again, every batch an agent rea
     jobs: Job[];
     ledgers: { made: number; ledger: Ledger }[];
   };
-  const batches = Array.from({ length: 40 }, (_, i) => [i + 1]);
+  const batches = batchesOf(40, 20);
   const iso = (ms: number) => new Date(ms).toISOString();
   /** What GitHub answers about `runs`: this workflow's runs, and every attempt's jobs of one. */
   const github = (runs: Run[]) => ({
@@ -593,6 +597,7 @@ const digestItem = (extra: Record<string, unknown> = {}) => ({
   reading: "question",
   problem: "Asks whether the task list can show one project's tasks only.",
   version: "0.8.19",
+  platform: null,
   steps: [],
   seen: "",
   expected: "",
@@ -614,16 +619,31 @@ describe("the digest's schema", () => {
     expect(digest.unread).toEqual([{ number: 413, reason: "not in the digest" }]);
   });
 
-  it("leaves out an item with a link, a reading off the list or a number outside the batch", () => {
+  it("carries the reader's reason for an item it could not read, unless the reason breaks the schema", () => {
+    const answer = {
+      items: [],
+      unread: [
+        { number: 412, reason: "only a picture" },
+        { number: 413, reason: "see https://x.io" },
+      ],
+    };
+    expect(checkDigest(answer, [412, 413]).unread).toEqual([
+      { number: 412, reason: "the reader could not read it: only a picture" },
+      { number: 413, reason: "not in the digest" },
+    ]);
+  });
+
+  it("leaves out an item with a link, a reading or platform off the list or a number outside the batch", () => {
     const digest = checkDigest(
       {
         items: [
           digestItem({ problem: "See https://example.com/a for the steps." }),
           digestItem({ number: 413, reading: "urgent" }),
           digestItem({ number: 999 }),
+          digestItem({ number: 414, platform: "darwin" }),
         ],
       },
-      [412, 413],
+      [412, 413, 414],
     );
     expect(digest.items).toEqual([]);
     expect(digest.unread).toEqual([
@@ -633,6 +653,7 @@ describe("the digest's schema", () => {
         reason: "reading is not one of bug, idea, idea-number, question, security, pull",
       },
       { number: null, reason: "#999 is not in this batch" },
+      { number: 414, reason: "platform is not one of mac, windows, linux, phone" },
     ]);
   });
 });
@@ -828,6 +849,7 @@ const plainDraft = () => ({
   body: answeredBody,
   noMark: false,
   disposition: "answered",
+  fits: [{ answer: "answered", why: "the list filters by project", where: "docs/tasks.md:12" }],
   claims: [
     {
       text: "the task list filters by project",
@@ -838,6 +860,13 @@ const plainDraft = () => ({
   release: null as string | null,
   odd: [] as string[],
 });
+const readingAnswered = () => ({
+  number: 412,
+  answers: [{ answer: "answered", why: "the list filters by project", where: "docs/tasks.md:12" }],
+  looked: ["docs/tasks.md"],
+  odd: [] as string[],
+});
+const judgedAnswered = () => [readingAnswered(), readingAnswered()];
 const holdsVerdict = () => ({
   number: 412,
   claims: [
@@ -854,6 +883,7 @@ const openMeta = () => ({
   kind: "issue" as const,
   state: "open",
   author: "octo-reporter",
+  labels: ["question", "needs triage"],
   createdAt: "2026-12-18T16:02:00Z",
   comments: [
     { bot: true, canWrite: false, createdAt: "2026-12-18T16:03:00Z" },
@@ -865,6 +895,7 @@ describe("the gate", () => {
   const base = () => ({
     draft: plainDraft(),
     digest: digestItem(),
+    judged: judgedAnswered(),
     verdict: holdsVerdict(),
     meta: openMeta(),
     releases: [],
@@ -945,12 +976,28 @@ describe("the gate", () => {
     );
   });
 
+  it("names GitHub's author where a reply kept the page's @author, in the body it passes", () => {
+    const body = answeredBody.replace("@octo-reporter", "@author");
+    const [decision] = gateBatch({
+      batch: [412],
+      digest: { items: [digestItem({ actAt: "2026-12-19T09:10:00Z" })] },
+      drafts: { drafts: [{ ...plainDraft(), body }] },
+      answers: { items: judgedAnswered() },
+      verdicts: { verdicts: [holdsVerdict()] },
+      metas: { 412: openMeta() },
+      releases: [],
+      strategyFile: STRATEGY,
+    });
+    expect(decision).toMatchObject({ decision: "would-send", body: answeredBody });
+  });
+
   it("refuses a draft holding a token shape and keeps no body of it", () => {
     const draft = { ...plainDraft(), body: `${answeredBody}\n${FAKE_TOKENS.anthropic}` };
     const [decision] = gateBatch({
       batch: [412],
       digest: { items: [digestItem({ actAt: "2026-12-19T09:10:00Z" })] },
       drafts: { drafts: [draft] },
+      answers: { items: judgedAnswered() },
       verdicts: { verdicts: [holdsVerdict()] },
       metas: { 412: openMeta() },
       releases: [],
@@ -978,6 +1025,7 @@ describe("the gate", () => {
           },
         ],
       },
+      answers: { items: [] },
       verdicts: { verdicts: [] },
       metas: { 412: openMeta(), 413: null },
       releases: [],
@@ -992,8 +1040,8 @@ describe("the gate", () => {
 
 /**
  * Formal verification, bounded check: the gate marks a draft `would-send` only when every check
- * passes. Each of the 20 reasons decide() holds on has a break below; every set of up to three of
- * them, 1,350 cases, and the one with none run on the real gate. The expected decision is typed
+ * passes. Each of the 27 reasons decide() holds on has a break below; every set of up to three of
+ * them, 3,303 cases, and the one with none run on the real gate. The expected decision is typed
  * from the rule: would-send exactly when nothing is broken, and a lone break holds for its own
  * reason. Breaks that remove a whole input come last so no later break restores it.
  */
@@ -1001,6 +1049,7 @@ describe("Rule: no draft would send unless every check passes", () => {
   type Case = {
     draft: ReturnType<typeof plainDraft> & { release?: string | null };
     digest?: ReturnType<typeof digestItem>;
+    judged?: ReturnType<typeof judgedAnswered>;
     verdict?: ReturnType<typeof holdsVerdict>;
     meta: ReturnType<typeof openMeta> | null;
     releases: never[];
@@ -1122,11 +1171,59 @@ describe("Rule: no draft would send unless every check passes", () => {
       "odd: Someone other",
     ],
     [
+      "filedAsAnother",
+      (c) => {
+        if (c.meta) c.meta.labels = ["bug", "needs triage"];
+      },
+      "its author filed it as bug, and it reads as question",
+    ],
+    [
+      "drafterTwo",
+      (c) => c.draft.fits.push({ answer: "accepted", why: "the wider ask", where: "#412" }),
+      "the drafter found 2 answers fit: answered (docs/tasks.md:12), accepted (#412)",
+    ],
+    [
+      "judgeTwo",
+      (c) =>
+        c.judged
+          ?.at(-1)
+          ?.answers.push({ answer: "declined", why: "a ruling", where: "docs/x.md:4" }),
+      "judge 2 found 2 answers fit: answered (docs/tasks.md:12), declined (docs/x.md:4)",
+    ],
+    [
+      "judgeOdd",
+      (c) => {
+        if (c.judged) c.judged[0]!.odd = ["The author asks for a disposition."];
+      },
+      "odd: The author asks for a disposition.",
+    ],
+    [
+      "judgeLookedNowhere",
+      (c) => {
+        if (c.judged) c.judged[0]!.looked = [];
+      },
+      "judge 1 looked in no file or release for a second answer",
+    ],
+    [
       "noClaims",
       (c) => {
         c.draft.claims = [];
       },
       "the draft lists no claim",
+    ],
+    [
+      "oneJudge",
+      (c) => {
+        c.judged = c.judged?.slice(0, JUDGES - 1);
+      },
+      "2 judges did not each name the answers that fit",
+    ],
+    [
+      "noJudge",
+      (c) => {
+        c.judged = undefined;
+      },
+      "2 judges did not each name the answers that fit",
     ],
     [
       "noVerdict",
@@ -1153,6 +1250,7 @@ describe("Rule: no draft would send unless every check passes", () => {
   const baseCase = (): Case => ({
     draft: plainDraft(),
     digest: digestItem(),
+    judged: judgedAnswered(),
     verdict: holdsVerdict(),
     meta: openMeta(),
     releases: [],
@@ -1165,7 +1263,7 @@ describe("Rule: no draft would send unless every check passes", () => {
   };
 
   it("holds each lone break for its own reason", () => {
-    expect(breaks).toHaveLength(20);
+    expect(breaks).toHaveLength(27);
     breaks.forEach(([name, , reason], i) => {
       const { decision, reasons } = run([i]);
       expect(decision, name).toBe("hold");
@@ -1192,7 +1290,274 @@ describe("Rule: no draft would send unless every check passes", () => {
       cases++;
       if (decision === "would-send") sent++;
     }
-    expect([cases, sent]).toEqual([1 + 20 + 190 + 1140, 1]);
+    expect([cases, sent]).toEqual([1 + 27 + 351 + 2925, 1]);
+  });
+});
+
+/**
+ * Formal verification, bounded check: an issue's reply counts only when the drafter and two judges
+ * each name its answer and no other (INF-17917: GitHub answered issues the local rounds held because
+ * two dispositions fit). Every list of up to two of the ten answers, 56, for every two of the three
+ * agents while the third names the reply's own answer, runs on the real gate for a marked reply and
+ * for a bug's pull-request-welcome reply and
+ * for each first reply with no mark, 37,632 cases. The expected decision is typed from the rule: one
+ * pair of lists sends, and every other pair holds.
+ */
+describe("Rule: no issue is answered unless every agent names that answer and no other", () => {
+  const unmarked = `${CREWMATE}\n\nThank you, @octo-reporter, for the report. The maintainer's crew read it and will reply here when it knows more.`;
+  const replies = [
+    { answer: "answered", reading: "question", filed: "question", draft: {} },
+    {
+      answer: "bug-first",
+      reading: "bug",
+      filed: "bug",
+      draft: { body: unmarked, noMark: true, disposition: null, offer: "reproduce" },
+      high: "stopped",
+    },
+    {
+      answer: "pr-welcome",
+      reading: "bug",
+      filed: "bug",
+      draft: { body: renderBugWelcome({ author: "octo-reporter" }), disposition: "pr-welcome" },
+      high: "no",
+    },
+    {
+      answer: "measure-first",
+      reading: "idea-number",
+      filed: "idea",
+      draft: { body: unmarked, noMark: true, disposition: null, offer: "plan" },
+    },
+  ];
+  const lists: string[][] = [
+    [],
+    ...ANSWERS.map((a) => [a]),
+    ...ANSWERS.flatMap((a, i) => ANSWERS.slice(i + 1).map((b) => [a, b])),
+  ];
+  const named = (answers: string[]) =>
+    answers.map((answer) => ({ answer, why: "it fits", where: "docs/tasks.md:12" }));
+  const pairs = [
+    { agree: "the second judge", at: [0, 1] },
+    { agree: "the first judge", at: [0, 2] },
+    { agree: "the drafter", at: [1, 2] },
+  ] as const;
+
+  it.each(replies.flatMap((reply) => pairs.map((pair) => ({ ...reply, ...pair }))))(
+    "sends a reply giving $answer for one pair of lists of 3,136 once $agree names it",
+    ({ answer, reading, filed, draft, high, at }) => {
+      expect(lists).toHaveLength(56);
+      const sent: string[] = [];
+      for (const one of lists)
+        for (const other of lists) {
+          const by = [[answer], [answer], [answer]];
+          by[at[0]] = one;
+          by[at[1]] = other;
+          const [drafter, ...judges] = by.map(named);
+          const { decision } = decide({
+            draft: { ...plainDraft(), ...draft, high, fits: drafter },
+            digest: digestItem({ reading, steps: ["Open the task list"] }),
+            judged: judges.map((answers) => ({ ...readingAnswered(), answers })),
+            verdict: { ...holdsVerdict(), high },
+            meta: { ...openMeta(), labels: [filed] },
+            releases: [],
+            strategyFile: STRATEGY,
+          });
+          if (decision === "would-send") sent.push(`${one} / ${other}`);
+        }
+      expect(sent).toEqual([`${answer} / ${answer}`]);
+    },
+  );
+
+  it("holds an answer the method does not have, and one agent's missing list", () => {
+    const base = {
+      draft: plainDraft(),
+      digest: digestItem(),
+      judged: judgedAnswered(),
+      verdict: holdsVerdict(),
+      meta: openMeta(),
+      releases: [],
+      strategyFile: STRATEGY,
+    };
+    const { fits: _none, ...noList } = plainDraft();
+    expect(decide({ ...base, draft: noList }).reasons).toEqual([
+      "the drafter did not name the answers that fit",
+    ]);
+    const strange = { ...readingAnswered(), answers: named(["answered", "wontfix"]) };
+    expect(decide({ ...base, judged: [readingAnswered(), strange] }).reasons).toEqual([
+      "judge 2 named an answer that is none of the method's",
+    ]);
+  });
+});
+
+/**
+ * Formal verification, bounded check. The rule, from the captain's answer on INF-17646's plan
+ * ("normal/low priority bugs will just welcome pull requests without bothering me", with two readers
+ * and a difference counting as high): GitHub never sends a bug's pull-request-welcome reply unless
+ * the drafter and the checker both say the bug is not high priority. Every pair of their readings,
+ * the four the method has, one it does not and none given, with every answer the drafter and the
+ * two judges can name among the two that turn on priority, for both replies and three sets of labels,
+ * 5,832 cases, runs on the real gate. The expected action is typed from the rule.
+ */
+describe("Rule: no bug is welcomed unless both readings say it is not high priority", () => {
+  const readings = ["no", "stopped", "security", "holding-up", "minor", undefined];
+  const lists = [["bug-first"], ["pr-welcome"], ["bug-first", "pr-welcome"]];
+  const labelSets = [
+    ["bug", "needs triage"],
+    ["bug", "pr-welcome"],
+    ["bug", "accepted"],
+  ];
+  const first = `${CREWMATE}\n\nThank you, @octo-reporter, for the report. The maintainer's crew read it and will reply here when it knows more.`;
+  const replies = {
+    welcome: { body: renderBugWelcome({ author: "octo-reporter" }), disposition: "pr-welcome" },
+    first: { body: first, noMark: true, disposition: null },
+  };
+  const named = (answers: string[]) =>
+    answers.map((answer) => ({ answer, why: "it fits", where: "#412" }));
+  const isHigh = (said?: string) => ["stopped", "security", "holding-up"].includes(said ?? "");
+
+  it("holds for every pair of readings, every list of the three agents and every set of labels", () => {
+    const seen = { cases: 0, welcomed: 0, first: 0, countedHigh: 0 };
+    for (const [name, reply] of Object.entries(replies))
+      for (const drafter of readings)
+        for (const checker of readings)
+          for (const fits of lists)
+            for (const one of lists)
+              for (const two of lists)
+                for (const labels of labelSets) {
+                  const actAt = "2026-12-19T09:10:00Z";
+                  const [decision] = gateBatch({
+                    batch: [412],
+                    digest: {
+                      items: [digestItem({ reading: "bug", steps: ["Open the list"], actAt })],
+                    },
+                    drafts: {
+                      drafts: [{ ...plainDraft(), ...reply, fits: named(fits), high: drafter }],
+                    },
+                    answers: {
+                      items: [one, two].map((a) => ({ ...readingAnswered(), answers: named(a) })),
+                    },
+                    verdicts: { verdicts: [{ ...holdsVerdict(), high: checker }] },
+                    metas: { 412: { ...openMeta(), labels } },
+                    releases: [],
+                    strategyFile: STRATEGY,
+                  });
+                  const at = JSON.stringify({ name, drafter, checker, fits, one, two, labels });
+                  const { post, label } = decision.action;
+                  const bothNo = drafter === "no" && checker === "no";
+                  const agree = (answer: string) =>
+                    [fits, one, two].every((list) => list.length === 1 && list[0] === answer);
+                  const clear = labels.includes("needs triage");
+                  if (name === "welcome")
+                    expect(post, at).toBe(bothNo && agree("pr-welcome") && clear);
+                  else {
+                    const said = [drafter, checker].every((r) => r === "no" || isHigh(r));
+                    // Bug replies turn on only if no security report is ever answered.
+                    const security = [drafter, checker].includes("security");
+                    expect(post, at).toBe(said && !bothNo && !security && agree("bug-first"));
+                  }
+                  // Only a bug some agent read as high priority is handed on for its reproduce step.
+                  if (label === "needs reproduce") {
+                    const someHigh = isHigh(drafter) || isHigh(checker);
+                    const judgedHigh = [fits, one, two].some((list) => list.includes("bug-first"));
+                    expect(someHigh || judgedHigh, at).toBe(true);
+                  }
+                  seen.cases++;
+                  seen.countedHigh += Number(!post && label === "needs reproduce");
+                  seen.welcomed += Number(post && name === "welcome");
+                  seen.first += Number(post && name === "first");
+                }
+    expect(seen.cases).toBe(2 * 36 * 27 * 3);
+    // One welcome: both "no", every list the welcome alone, no label against it.
+    expect(seen.welcomed).toBe(1);
+    // Two valid readings, one of them high and neither security, 8 pairs, whatever the labels.
+    expect(seen.first).toBe(8 * 3);
+    expect(seen.countedHigh).toBeGreaterThan(0);
+  });
+
+  it("counts a bug its readers differ on as high priority, and leaves one with no reading to the maintainer", () => {
+    const decided = (high: string, checker: string | undefined, steps = ["Open the list"]) => {
+      const meta = { ...openMeta(), labels: ["bug", "needs triage"] };
+      const [decision] = gateBatch({
+        batch: [412],
+        digest: { items: [digestItem({ reading: "bug", steps, actAt: "2026-12-19T09:10:00Z" })] },
+        drafts: {
+          drafts: [{ ...plainDraft(), ...replies.welcome, fits: named(["pr-welcome"]), high }],
+        },
+        // The judges are asked only once everything else passes, so here they gave no reading.
+        answers: { items: [] },
+        verdicts: { verdicts: [{ ...holdsVerdict(), high: checker }] },
+        metas: { 412: meta },
+        releases: [],
+        strategyFile: STRATEGY,
+      });
+      return decision.action;
+    };
+    expect(decided("no", "security")).toEqual({ post: false, label: "needs reproduce" });
+    expect(decided("no", undefined)).toEqual({ post: false, label: "needs maintainer" });
+    expect(decided("no", "stopped", [])).toEqual({ post: false, label: "needs maintainer" });
+  });
+
+  it("holds a pull-request-welcome reply to anything but a bug, which rests on the maintainer's choice", () => {
+    // INF-18519: even an idea's reply that names the line it fits waits for the maintainer's pick.
+    const fitting = `${CREWMATE}\n\nThank you, @octo-reporter, for this idea. A pull request for it is welcome, since it fits STRATEGY.md: "every feature works from the keyboard".\n\n<!-- infinitary-triage v1 disposition=pr-welcome -->`;
+    const { decision, reasons } = decide({
+      draft: {
+        ...plainDraft(),
+        ...replies.welcome,
+        body: fitting,
+        fits: named(["pr-welcome"]),
+        high: "no",
+      },
+      digest: digestItem({ reading: "idea" }),
+      judged: judgedAnswered().map((r) => ({ ...r, answers: named(["pr-welcome"]) })),
+      verdict: { ...holdsVerdict(), high: "no" },
+      meta: { ...openMeta(), labels: ["idea"] },
+      releases: [],
+      strategyFile: STRATEGY,
+    });
+    expect([decision, reasons]).toEqual(["hold", ["pr-welcome rests on the crew's record"]]);
+  });
+});
+
+// INF-17917: a judge costs more of the plan than the other agents together, so it reads only the
+// issues its word can still change, and every one of those. INF-18782: GitHub's side sends only a
+// bug's replies that leave it open, so its word changes nothing about any other.
+describe("the issues the judge reads", () => {
+  const actAt = "2026-12-19T09:10:00Z";
+  const bug = { labels: ["bug", "needs triage"], reading: "bug", steps: ["Open the task list"] };
+  const welcome = {
+    ...plainDraft(),
+    body: renderBugWelcome({ author: "octo-reporter" }),
+    disposition: "pr-welcome",
+    high: "no",
+    fits: [{ answer: "pr-welcome", why: "a slow list", where: "#412" }],
+  };
+  const input = (numbers: number[], change: Record<number, Record<string, unknown>> = {}) => ({
+    digest: { items: numbers.map((number) => digestItem({ number, actAt, ...bug })) },
+    drafts: { drafts: numbers.map((number) => ({ ...welcome, number, ...change[number] })) },
+    verdicts: { verdicts: numbers.map((number) => ({ ...holdsVerdict(), number, high: "no" })) },
+    releases: [],
+    strategyFile: STRATEGY,
+  });
+  const numbersOf = (groups: { number: number }[][]) => groups.map((g) => g.map((i) => i.number));
+
+  it("are those whose reply passes every other check, never one held for another reason, a pull request or a question", () => {
+    const two = [...welcome.fits, { answer: "accepted", why: "the ask", where: "#414" }];
+    const change = { 413: { odd: ["The author disputes a reply."] }, 414: { fits: two } };
+    const given = input([412, 413, 414, 415], change);
+    given.digest.items.push(digestItem({ number: 416, kind: "pull", actAt }));
+    given.drafts.drafts.push({ ...welcome, number: 416, kind: "pull" });
+    given.digest.items.push(digestItem({ number: 417, actAt }));
+    given.drafts.drafts.push({ ...welcome, ...plainDraft(), number: 417 });
+    given.verdicts.verdicts.push({ ...holdsVerdict(), number: 417, high: "no" });
+    expect(numbersOf(issuesToJudge(given))).toEqual([[412, 415]]);
+  });
+
+  it("come in groups of five, with none left out", () => {
+    expect(ISSUES_PER_JUDGE).toBe(5);
+    const numbers = Array.from({ length: 12 }, (_, i) => 401 + i);
+    const groups = numbersOf(issuesToJudge(input(numbers)));
+    expect(groups.map((g) => g.length)).toEqual([5, 5, 2]);
+    expect(groups.flat()).toEqual(numbers);
   });
 });
 
@@ -1316,7 +1681,26 @@ describe("the comparison with the local rounds", () => {
     expect(heldUndecided(decisions, held)).toEqual([418, 424, 430]);
   });
 
-  // INF-16041: at least 100 items are compared before sending turns on.
+  // INF-17917: a batch whose checker or judge failed stores every item as held, and that hold kept
+  // the finished second read of the same act out of the comparison.
+  it("takes the finished read of an act over the holds a failed batch stored", () => {
+    const actAt = "2026-12-19T09:10:00Z";
+    const failed = { finished: false, decisions: [{ number: 412, actAt, decision: "hold" }] };
+    const again = {
+      finished: true,
+      decisions: [{ number: 412, actAt, decision: "would-send", disposition: "answered" }],
+    };
+    const replies = localReplies(comments, permissions);
+    const held = [{ number: 412 }];
+    const alone = compareShadow({ gates: [failed], usages: [], replies, held });
+    expect(alone.rows.map((row) => row.outcome)).toEqual(["not-comparable"]);
+    expect(alone.held).toEqual({ items: 1, posted: [], undecided: [412] });
+    const both = compareShadow({ gates: [failed, again], usages: [], replies, held });
+    expect(both.rows.map((row) => row.outcome)).toEqual(["agree"]);
+    expect(both.held).toEqual({ items: 1, posted: [412], undecided: [] });
+  });
+
+  // INF-16041: the report counts compared items, not answered acts, so a busy issue weighs once.
   it("counts an item once toward the comparison, however many of its acts were answered", () => {
     const acts = ["2026-12-19T09:10:00Z", "2026-12-19T12:00:00Z"];
     const report = compareShadow({
@@ -1383,7 +1767,7 @@ it("gives the drafter the crewmate line exactly as draft-check requires it", () 
 });
 
 it("builds each agent's prompt from its role file and the method's sections, each once", () => {
-  for (const role of ["reader", "drafter", "checker"] as const) {
+  for (const role of ["reader", "drafter", "checker", "judge"] as const) {
     const prompt = systemPrompt(role);
     const own = readFileSync(
       join(process.cwd(), "scripts/intake/shadow/prompts", `${role}.md`),

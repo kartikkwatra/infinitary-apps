@@ -116,6 +116,50 @@ describe("a Bitbucket sign-in at the home", () => {
   });
 });
 
+// INF-18500's approved plan, part logs-once: the home keeps a finished job's log "by sign-in".
+// A host's first account is always kept under the host's name, so the key alone would hand one
+// account's kept logs to the next.
+describe("the stamp a project's kept answers are held under", () => {
+  it("stays through later reads, and changes when another account signs in on the host", async () => {
+    const accounts: Record<string, string> = {
+      [FIRST_KEY]: "{7c1f2a3e-0001-4b7e-9d43-1f0f2b9a7c11}",
+      [NEW_KEY]: "{7c1f2a3e-0002-4b7e-9d43-1f0f2b9a7c11}",
+    };
+    vi.stubEnv("INFINITARY_BITBUCKET_API_URL", API);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(async (_input, init) => {
+        const token = new Headers(init?.headers).get("Authorization")?.replace(/^Bearer /, "");
+        return Response.json({ type: "user", nickname: "octo", uuid: accounts[token ?? ""] });
+      }),
+    );
+    const ctx = setup(fakeCrewmate());
+    const forges = startHomeForges({
+      host: {
+        app: { packaged: false, appDir: ctx.paths.fleetDir, resourcesDir: ctx.paths.fleetDir },
+      } as unknown as Pick<HostCapabilities, "app">,
+      paths: ctx.paths,
+      repos: ctx.repos,
+      push: () => {},
+    });
+    const project = {
+      path: "/unused",
+      origin: ORIGIN,
+      host: { kind: "bitbucket", name: HOST },
+    } as Parameters<typeof forges.forgeFor>[0];
+    const stamp = () => forges.forgeFor(project).signInStamp?.();
+    expect(stamp()).toBeUndefined();
+    await forges.signIns.signInWithKey({ kind: "bitbucket", address: HOST, key: FIRST_KEY });
+    const first = stamp();
+    expect(first).toContain(accounts[FIRST_KEY]);
+    expect(stamp()).toBe(first);
+    forges.signIns.signOut(HOST);
+    expect(stamp()).toBeUndefined();
+    await forges.signIns.signInWithKey({ kind: "bitbucket", address: HOST, key: NEW_KEY });
+    expect(stamp()).toContain(accounts[NEW_KEY]);
+  });
+});
+
 // The task's Add project rule (docs/forge.md, "Several accounts on one host"):
 // no account opens it, ask to sign in; one does, use it; several do, use the
 // only one that can push, else ask.

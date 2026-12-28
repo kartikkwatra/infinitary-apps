@@ -25,10 +25,17 @@ import {
 } from "./rails";
 import { readSavedData } from "./savedData";
 import {
+  ASKED_CARD_TITLE,
   FILE_FOLLOWUP_PROMPT_MARKER,
+  FILE_HIGH_MARKER,
+  FILE_NORMAL_MARKER,
   fileFollowup,
+  HIGH_FILING_TITLE,
   MOCK_FOLLOWUP_GOAL,
   MOCK_PROGRESS_TEXT,
+  NORMAL_FILING_TITLE,
+  SECOND_NORMAL_FILING_TITLE,
+  STILL_READING_REPORT,
 } from "./scenarios/fileFollowup";
 import { SPAWNED_TASK_START } from "./taskTimeline";
 
@@ -183,8 +190,8 @@ test("a crewmate's follow-up is its own task, not a child, and the Firstmate hea
     { kind: "note", actor: "crewmate" },
   ]);
 
-  // The filing rode the crewmate's report wake, which the whose-turn rule
-  // hands to the Firstmate (S7c, branch 2); no wake of its own reached anyone.
+  // The crewmate stopped with nothing else running, so its report wakes the
+  // Firstmate and lists what it filed; no wake of its own reached anyone.
   await expect
     .poll(
       () =>
@@ -192,7 +199,9 @@ test("a crewmate's follow-up is its own task, not a child, and the Firstmate hea
           (body) =>
             body.includes(FIRSTMATE_PERSONA) &&
             body.includes("reported on task") &&
-            body.includes(`Filed this turn: SCR-2 \\"${MOCK_FOLLOWUP_TITLE}\\" (not blocking)`),
+            body.includes(
+              `Filed this turn: SCR-2 \\"${MOCK_FOLLOWUP_TITLE}\\" (normal priority, not blocking)`,
+            ),
         ),
       { timeout: 30_000 },
     )
@@ -306,4 +315,77 @@ test("a crewmate's follow-up is its own task, not a child, and the Firstmate hea
     expect(followupTools).not.toContain("open_change");
     expect(followupTools).not.toContain("check_change");
   });
+});
+
+// INF-17646's plan, part followup-priority: the captain found that judging
+// every filing put too much on the first mate, so a normal one never wakes
+// them by itself and a high one always does, even past the captain's card.
+test("a normal follow-up from work still under way leaves the Firstmate alone, and a high one filed beside a card reaches them with its priority", async () => {
+  const app = await launchApp({ scenarios: [fileFollowup], withMockProvider: true });
+  try {
+    const { page, userDataDir, mockProvider } = app;
+    const filed = () =>
+      readSavedData(
+        userDataDir,
+        (db) =>
+          db
+            .prepare(`SELECT id, title, priority, status, start_policy FROM ${taskReadTable(db)}`)
+            .all() as { id: string; title: string; priority: number }[],
+      );
+    /** Asks for the work, then waits for its report; returns the task that filed the follow-up. */
+    const run = async (marker: string, filing: string, report: string) => {
+      await askFirstmate(page, `${SPAWN_PROMPT_MARKER} ${marker}`, 30_000);
+      const origin = () =>
+        readSavedData(
+          userDataDir,
+          (db) =>
+            db
+              .prepare(
+                `SELECT to_id FROM task_links WHERE type = 'discovered-from'
+                 AND from_id = (SELECT id FROM ${taskReadTable(db)} WHERE title = ?)`,
+              )
+              .get(filing) as { to_id: string } | undefined,
+        )?.to_id;
+      await expect.poll(origin, { timeout: 30_000 }).toBeTruthy();
+      const id = origin() as string;
+      await expect
+        .poll(() => page.evaluate((task) => window.infinitary.tasks.detail(task), id), {
+          timeout: 30_000,
+        })
+        .toMatchObject({ outcome: report });
+      return id;
+    };
+    const reportWakes = (id: string) =>
+      (mockProvider?.requestBodies() ?? []).filter(
+        (body) => body.includes(FIRSTMATE_PERSONA) && body.includes(`${REPORTED_ON_TASK}${id}`),
+      );
+
+    const quiet = await run(FILE_NORMAL_MARKER, NORMAL_FILING_TITLE, STILL_READING_REPORT);
+    await waitForFirstmateIdle(page, 20_000);
+    expect(filed().find((row) => row.title === NORMAL_FILING_TITLE)).toMatchObject({
+      priority: 2,
+      status: "open",
+      start_policy: "on-request",
+    });
+
+    const loud = await run(FILE_HIGH_MARKER, HIGH_FILING_TITLE, MOCK_COMPLETION_TEXT);
+    expect(
+      (await page.evaluate(() => window.infinitary.cards.list())).find(
+        (card) => card.taskId === loud,
+      )?.title,
+    ).toBe(ASKED_CARD_TITLE);
+    await expect.poll(() => reportWakes(loud).length, { timeout: 30_000 }).toBeGreaterThan(0);
+    const wake = reportWakes(loud)[0] ?? "";
+    expect(wake).toContain(`\\"${SECOND_NORMAL_FILING_TITLE}\\" (normal priority, not blocking)`);
+    expect(wake).toContain(`\\"${HIGH_FILING_TITLE}\\" (high priority, not blocking)`);
+    expect(filed().find((row) => row.title === HIGH_FILING_TITLE)).toMatchObject({
+      priority: 1,
+      status: "open",
+      start_policy: "on-request",
+    });
+    // The later wake went out, so the earlier report's would have too.
+    expect(reportWakes(quiet)).toEqual([]);
+  } finally {
+    await app.close();
+  }
 });

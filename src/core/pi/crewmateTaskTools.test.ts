@@ -10,6 +10,7 @@ import { ORDINARY_NOTE_READ_ACK, ORDINARY_NOTE_READ_GUIDANCE } from "../prompts/
 import { crewmateTool, zodParameter } from "../session/tools";
 import { CREWMATE_TOOLS, CREWMATE_TOOLS_MODULE, crewmateToolManifest } from "./crewmateTaskTools";
 import { createCrewmateTools } from "./crewmateTools";
+import { prepareChangeToolFor } from "./forgeTools";
 import { buildCrewmateSystemPrompt } from "./piResources";
 
 /**
@@ -22,6 +23,7 @@ import { buildCrewmateSystemPrompt } from "./piResources";
 
 type PiTool = ReturnType<typeof createCrewmateTools>[number];
 type ClaudeTool = ReturnType<typeof claudeCrewmateTools>[number];
+type Schema = { description?: string; properties?: Record<string, Schema> };
 
 /** A JSON Schema without the wrapper keys each library adds on its own. */
 function normalized(schema: unknown): unknown {
@@ -87,8 +89,8 @@ const RISK = {
   deps: { level: "high", why: "Adds a parser package" },
 } as const;
 
-/** One valid call per crewmate tool, with the callback it must reach. */
-const CALLS: Record<string, { params: Record<string, unknown>; callback: string }> = {
+/** One valid call per crewmate tool, with the callback it must reach; a guide's text needs none. */
+const CALLS: Record<string, { params: Record<string, unknown>; callback: string | null }> = {
   emit_card: {
     params: {
       title: "Ready to merge",
@@ -144,6 +146,7 @@ const CALLS: Record<string, { params: Record<string, unknown>; callback: string 
     params: { query: "SELECT state, count(*) AS n FROM v_tasks_v1 GROUP BY state" },
     callback: "onSql",
   },
+  guide: { params: { name: "evidence" }, callback: null },
   knowledge: { params: { action: "search", query: "wake queue" }, callback: "knowledge.read" },
   record_knowledge: {
     params: {
@@ -183,6 +186,10 @@ const CALLS: Record<string, { params: Record<string, unknown>; callback: string 
   generate_image: {
     params: { prompt: "A red fox sprite", path: "art/fox.png", background: "transparent" },
     callback: "onGenerateImage",
+  },
+  generate_video: {
+    params: { prompt: "Waves on a dark beach", path: "waves.mp4", seconds: 4, quality: "480p" },
+    callback: "onGenerateVideo",
   },
   prepare_change: {
     params: {
@@ -352,7 +359,7 @@ describe("the crewmate tool spec", () => {
       expect(
         piDelegate.calls.map((entry) => entry.callback),
         spec.name,
-      ).toEqual([call.callback]);
+      ).toEqual(call.callback === null ? [] : [call.callback]);
       expect(claudeDelegate.calls, spec.name).toEqual(piDelegate.calls);
     }
   });
@@ -381,6 +388,78 @@ describe("the crewmate tool spec", () => {
       expect(delegate.calls).toEqual([]);
     }
   });
+
+  // INF-19186, "lose no rule": on tools, a story's risk and requiredActions are served open and point
+  // to emit_card's shapes, so a malformed one must still be refused, naming its field, before the host.
+  it.each([
+    [
+      "risk.undo.level",
+      { risk: { ...RISK, undo: { level: "severe", why: "Saved receipts change shape." } } },
+    ],
+    [
+      "requiredActions[0].title",
+      { requiredActions: [{ id: "enter-code", target: "The person's phone" }] },
+    ],
+  ])("refuses a prepared story whose %s is wrong on both runtimes", async (field, wrong) => {
+    const media = scratchDir("infinitary-invalid-story-part-");
+    const params = {
+      story: { ...(CALLS.prepare_change?.params.story as object), ...wrong },
+    };
+    for (const runtime of ["pi", "claude"] as const) {
+      const delegate = { ...crewmateToolDelegate(), picturesDir: media, cwd: media };
+      const answer =
+        runtime === "pi"
+          ? runPi(
+              createCrewmateTools(delegate).find(
+                (entry) => entry.name === "prepare_change",
+              ) as PiTool,
+              params,
+            )
+          : runClaude(
+              claudeCrewmateTools(delegate).find(
+                (entry) => entry.name === "prepare_change",
+              ) as ClaudeTool,
+              params,
+            );
+      await expect(answer, runtime).rejects.toThrow(field);
+      expect(delegate.calls, runtime).toEqual([]);
+    }
+  });
+
+  // INF-19186, "lose no rule": a review found that a story served open on tools no longer said a
+  // step's completion is keyed by kind. A command still serves the whole shape, so each name and
+  // fixed value in it must be in the words a session on tools reads instead.
+  it.each([
+    ["risk", "risk"],
+    ["requiredActions", "required_actions"],
+  ])(
+    "names all of a story's %s shape in the words served beside it on tools",
+    (part, parameter) => {
+      const names = new Set<string>();
+      const visit = (node: unknown, key = ""): void => {
+        if (Array.isArray(node)) for (const member of node) visit(member, key);
+        else if (node && typeof node === "object")
+          for (const [name, value] of Object.entries(node)) {
+            if (key === "properties") names.add(name);
+            visit(value, name);
+          }
+        else if ((key === "const" || key === "enum") && typeof node === "string") names.add(node);
+      };
+      const story = (tool: { parameters: unknown }) =>
+        (tool.parameters as Schema).properties?.story as Schema;
+      visit(story(prepareChangeToolFor("commands")).properties?.[part]);
+      expect(names.size).toBeGreaterThan(0);
+
+      const pointer = story(prepareChangeToolFor("tools"))
+        .description?.split(/(?<=\.) /)
+        .find((sentence) => sentence.includes(part));
+      const emitCard = CREWMATE_TOOLS.find((tool) => tool.name === "emit_card")?.parameters as
+        | Schema
+        | undefined;
+      const words = `${pointer} ${emitCard?.properties?.[parameter]?.description}`;
+      expect([...names].filter((name) => !new RegExp(`\\b${name}\\b`).test(words))).toEqual([]);
+    },
+  );
 
   it("carries a report's declarations to the host on both runtimes (FI3-435, FI3-710)", async () => {
     const declared: unknown[] = [];

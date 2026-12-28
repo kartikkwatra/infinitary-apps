@@ -44,6 +44,8 @@ export const PHONE_SHY_ID = "phone-shy";
 export const PHONE_DESK_ID = "phone-desk";
 /** The task the desk queues: waiting for the captain's word. */
 export const PHONE_DESK_TASK = "phone-desk-task";
+/** The task the computer makes while the desk is out of sight. */
+export const PHONE_DESK_LATER = "phone-desk-later";
 /** The batched project whose waiting change the Batches panel shows on the phone. */
 export const PHONE_BATCHED_REPO = "repo-meterlab";
 
@@ -189,6 +191,7 @@ export function phonePanelControls(
         "POST panel-automation-on": () => this.automationOn(),
         "POST panel-automation-off": () => this.automationOff(),
         "POST panel-desk-seed": () => this.deskSeed(),
+        "POST panel-desk-later": async () => this.deskLater(),
         "POST panel-desk-remove": () => this.deskRemove(),
         "GET panel-desk-state": () => this.deskState(),
         "POST panel-batches-seed": () => this.batchesSeed(),
@@ -388,6 +391,16 @@ export function phonePanelControls(
         startPolicy: task?.startPolicy ?? null,
         panel: moved?.data?.panel ?? null,
       };
+    },
+    /** Work the desk's board read shows, made on the computer while the phone shows another tab. */
+    deskLater() {
+      seedTask(core.services.tasks, {
+        id: PHONE_DESK_LATER,
+        title: "Chart the spring tide",
+        status: "queued",
+        startPolicy: "on-request",
+      });
+      return { ok: true };
     },
     async deskRemove() {
       rmSync(join(core.paths.personalWorkspaceDir, PHONE_DESK_ID), {

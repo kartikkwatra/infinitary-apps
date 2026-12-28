@@ -479,6 +479,35 @@ describe("a past card's task key", () => {
 });
 
 /**
+ * Turning off notes for work that merges on its own (`quiet-merge-notes.md`): a note closed
+ * unshown says so on its past card; an older desktop reads a card's ending strictly, so it
+ * gets the ending without the mark when its hello does not list the change.
+ */
+describe("a past card of a merge note never shown", () => {
+  const past = pastCardSchema.parse({
+    id: "meter-story",
+    taskId: "t1",
+    author: "crewmate",
+    title: "The upload survives restart",
+    meta: "crewmate",
+    body: "<p>Merged on its own at 9:30 AM</p>",
+    actions: [],
+    ending: { how: "host-withdrawal", at: 1, quietMerge: true },
+    answers: [],
+    messages: [],
+  });
+
+  it("says so to a reader that lists the change, and to an older one only that the app took it down", () => {
+    expect(pastCardFor("inf:cards:past", past, ["quiet-merge-notes"])).toEqual(past);
+    for (const channel of ["inf:cards:show", "inf:cards:past", "inf:cards:show-past"])
+      expect(pastCardFor(channel, past, ["past-card-files"])).toEqual({
+        ...past,
+        ending: { how: "host-withdrawal", at: 1 },
+      });
+  });
+});
+
+/**
  * INF-9315 part 1 (`past-card-files.md`): a past card carries its latest version's files for the
  * captain; an older desktop reads past cards strictly, so it gets the card without `files` when
  * its hello does not list `past-card-files`.

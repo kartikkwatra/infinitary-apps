@@ -60,8 +60,8 @@ import { type VoiceSlice, voiceSlice } from "./voice";
  */
 export type ShellView = "home" | "settings";
 
-/** What command search lists alone: open cards (Go to a card) or Settings' rows (Find a setting). */
-export type CommandSearchOnly = "cards" | "settings" | null;
+/** What command search lists alone: open cards (Go to a card), the shown card's sections (Go to a section) or Settings' rows (Find a setting). */
+export type CommandSearchOnly = "cards" | "sections" | "settings" | null;
 
 /** The window's own state: where it is, what it read from the core, and its boot. */
 type ShellCore = {
@@ -273,6 +273,8 @@ type ShellCore = {
   markFirstTurn: () => void;
   /** Read the last turn from the core; a message seen sent meanwhile is newer and wins. */
   loadLastTurn: () => Promise<void>;
+  /** Ask the home whether the first mate works now; a push heard meanwhile is newer. */
+  loadFirstmateBusy: () => Promise<void>;
   /** Read the strip's page of the conversation again; a message sent meanwhile reads it once more. */
   loadStripPage: () => Promise<void>;
   noteCrewWord: (word: CrewWord) => void;
@@ -416,6 +418,9 @@ function seatCrew(board: TaskBoard): void {
 let firstRunReads = 0;
 let firstRunApplied = 0;
 
+/** The first mate's state pushes heard, so an answer read before one never overwrites it. */
+let firstmateStatesHeard = 0;
+
 /** The newest round as the older one once a new message is sent: everything but its own older round. */
 function olderRound({ previous: _previous, ...round }: LastTurn): LastRound {
   return round;
@@ -522,9 +527,9 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       reads.push(
         askThread(get, cardId, () => window.infinitary.cards.thread(cardId)).catch(() => {}),
       );
-    // A turn that ended while this Mac was away said so to nobody here.
-    set({ firstmateBusy: false, firstmateFolding: false, firstmateWriting: null });
-    reads.push(get().loadFirstRun(), get().loadLastTurn());
+    // A turn that began or ended while this Mac was away said so to nobody here.
+    set({ firstmateFolding: false, firstmateWriting: null });
+    reads.push(get().loadFirstmateBusy(), get().loadFirstRun(), get().loadLastTurn());
     await Promise.allSettled(reads);
   },
   init: () => {
@@ -618,6 +623,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
     // push, which follows each account change (docs/first-launch.md).
     void get().loadFirstRun();
     void get().loadLastTurn();
+    void get().loadFirstmateBusy();
     window.infinitary.quota.onSnapshot(() => {
       void get().loadFirstRun();
     });
@@ -669,6 +675,16 @@ export const useShellStore = create<ShellState>()((set, get) => ({
         ? { firstRun: { ...s.firstRun, firstTurnAt: Date.now() } }
         : {},
     ),
+  loadFirstmateBusy: async () => {
+    const heard = firstmateStatesHeard;
+    let busy = false;
+    try {
+      ({ busy } = await window.infinitary.conversation.state());
+    } catch {
+      // Out of reach, or an older home: rest, since no push may ever say a turn ended.
+    }
+    if (heard === firstmateStatesHeard) set({ firstmateBusy: busy });
+  },
   loadLastTurn: async () => {
     const seq = get().lastTurnSeq;
     try {
@@ -819,6 +835,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
         ...(event.eligibility ? { eligibility: event.eligibility } : {}),
         ...(event.words ? { words: event.words } : {}),
         ...(event.withdrawn ? { withdrawn: true as const } : {}),
+        ...(event.interrupted ? { interrupted: true as const } : {}),
       };
       set((s) => {
         const turn = s.lastTurn;
@@ -850,6 +867,7 @@ export const useShellStore = create<ShellState>()((set, get) => ({
       }));
     }
     if (event.type === "firstmate_state") {
+      firstmateStatesHeard += 1;
       const folding = event.folding === true;
       set((s) => ({
         firstmateBusy: event.busy,

@@ -2,7 +2,13 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type { BrowserCommandContext } from "vitest/node";
 import { commandChromiumOptions } from "./browserChromiumTemp";
-import type { GuardMediaCase, GuardMediaReading } from "./browserProvided";
+import type {
+  GuardCaptureCase,
+  GuardCaptureReading,
+  GuardCaptureStates,
+  GuardMediaCase,
+  GuardMediaReading,
+} from "./browserProvided";
 
 /**
  * The task browser's page guard (`pickerGuard`, src/main/host/pageGuard.ts)
@@ -23,58 +29,13 @@ export async function pageGuardMedia(
   context: BrowserCommandContext,
   cases: GuardMediaCase[],
 ): Promise<GuardMediaReading[]> {
-  const { pickerGuard } = await context.project.import<
-    typeof import("../../src/main/host/pageGuard")
-  >(join(context.project.config.root, "src/main/host/pageGuard.ts"));
-  const { answerScript } = await context.project.import<
-    typeof import("../../src/main/host/pageHold")
-  >(join(context.project.config.root, "src/main/host/pageHold.ts"));
-  const kind = context.page.context().browser()?.browserType();
-  if (!kind) throw new Error("The test's page has no browser to launch another of its kind from");
-  const browser = await kind.launch(
-    commandChromiumOptions({
-      headless: true,
-      args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
-    }),
-  );
+  const site = await guardedMediaSite(context, MEDIA_PAGE);
   try {
-    const own = await browser.newContext();
-    await own.grantPermissions(["camera", "microphone"], { origin: SITE_ORIGIN });
-    await own.route(`${SITE_ORIGIN}/**`, (route) =>
-      route.fulfill({ contentType: "text/html; charset=utf-8", body: MEDIA_PAGE }),
-    );
-    const page = await own.newPage();
-    const session = await own.newCDPSession(page);
-    const binding = `b${randomUUID().replaceAll("-", "")}`;
-    const answer = `a${randomUUID().replaceAll("-", "")}`;
-    const key = randomUUID();
-    let allow = false;
-    let asked: string[] = [];
-    session.on("Runtime.bindingCalled", (event) => {
-      if (event.name !== binding) return;
-      const [said, n, asking] = event.payload.split(" ");
-      if (said !== "ask") return;
-      asked.push(asking ?? "");
-      void session
-        .send("Runtime.evaluate", {
-          expression: answerScript(answer, key, Number(n), allow),
-          contextId: event.executionContextId,
-        })
-        .catch(() => undefined);
-    });
-    // Without its page domain on, this second session's scripts never run in a new document.
-    await session.send("Page.enable");
-    await session.send("Runtime.enable");
-    await session.send("Runtime.addBinding", { name: binding });
-    await session.send("Page.addScriptToEvaluateOnNewDocument", {
-      source: pickerGuard(binding, answer, key),
-      runImmediately: true,
-    });
+    const { page } = site;
     const readings: GuardMediaReading[] = [];
     for (const each of cases) {
       await page.goto(`${SITE_ORIGIN}/`);
-      allow = each.who === "captain";
-      asked = [];
+      site.answers(each.who === "captain");
       await page.evaluate((chosen) => {
         (globalThis as unknown as { mediaCase: GuardMediaCase }).mediaCase = chosen;
       }, each);
@@ -89,15 +50,155 @@ export async function pageGuardMedia(
             setTimeout(() => resolve({ tracks: [], error: "no answer" }), 2_000);
           }),
       );
-      readings.push({ case: each, ...got, asked: [...asked] });
+      readings.push({ case: each, ...got, asked: site.asked() });
     }
     return readings;
   } finally {
-    await browser.close();
+    await site.close();
   }
 }
 
 const SITE_ORIGIN = "https://media.example";
+
+/** A site in a browser of its own, guarded as the host guards it, its asks answered as `answers` last said. */
+async function guardedMediaSite(context: BrowserCommandContext, body: string) {
+  const { pickerGuard } = await context.project.import<
+    typeof import("../../src/main/host/pageGuard")
+  >(join(context.project.config.root, "src/main/host/pageGuard.ts"));
+  const { answerScript, holdScript } = await context.project.import<
+    typeof import("../../src/main/host/pageHold")
+  >(join(context.project.config.root, "src/main/host/pageHold.ts"));
+  const kind = context.page.context().browser()?.browserType();
+  if (!kind) throw new Error("The test's page has no browser to launch another of its kind from");
+  const browser = await kind.launch(
+    commandChromiumOptions({
+      headless: true,
+      args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"],
+    }),
+  );
+  try {
+    const own = await browser.newContext();
+    await own.grantPermissions(["camera", "microphone"], { origin: SITE_ORIGIN });
+    await own.route(`${SITE_ORIGIN}/**`, (route) =>
+      route.fulfill({ contentType: "text/html; charset=utf-8", body }),
+    );
+    const page = await own.newPage();
+    const session = await own.newCDPSession(page);
+    const binding = `b${randomUUID().replaceAll("-", "")}`;
+    const answer = `a${randomUUID().replaceAll("-", "")}`;
+    const key = randomUUID();
+    let allow = false;
+    let asked: string[] = [];
+    let withRelease = false;
+    let waiting = "";
+    session.on("Runtime.bindingCalled", (event) => {
+      if (event.name !== binding) return;
+      const [said, n, asking] = event.payload.split(" ");
+      if (said !== "ask") return;
+      asked.push(asking ?? "");
+      const expression = answerScript(answer, key, Number(n), allow);
+      if (withRelease) {
+        waiting += expression;
+        return;
+      }
+      void session
+        .send("Runtime.evaluate", {
+          expression,
+          contextId: event.executionContextId,
+        })
+        .catch(() => undefined);
+    });
+    // Without its page domain on, this second session's scripts never run in a new document.
+    await session.send("Page.enable");
+    await session.send("Runtime.enable");
+    await session.send("Runtime.addBinding", { name: binding });
+    await session.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: pickerGuard(binding, answer, key),
+      runImmediately: true,
+    });
+    return {
+      page,
+      /**
+       * With `atRelease`, each answer waits for the release and runs in one
+       * script with it: a page is handed a device only once a script ends, so
+       * the devices a yes lets open are still opening as the release arrives.
+       */
+      answers: (yes: boolean, atRelease = false): void => {
+        allow = yes;
+        withRelease = atRelease;
+        waiting = "";
+        asked = [];
+      },
+      asked: (): string[] => [...asked],
+      /** Return control, in every document of the page, as the host releases one (`holdPage`). */
+      release: async (): Promise<void> => {
+        const { identifier } = await session.send("Page.addScriptToEvaluateOnNewDocument", {
+          source: waiting + holdScript(answer, key, false),
+          runImmediately: true,
+        });
+        waiting = "";
+        await session.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+      },
+      close: () => browser.close(),
+    };
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
+}
+
+/**
+ * What stays live of a camera or microphone the site was let use, once the
+ * captain gives control back (docs/task-browser.md, "A site's asks"): each
+ * case opens the devices, keeps copies of the tracks as it says, and has the
+ * host release the page after, or while the devices are still opening. The
+ * browser's own permission stays granted, so only the guard ends a track. A
+ * canvas's track and its copy stand beside them, which no release may end.
+ */
+export async function pageGuardCaptures(
+  context: BrowserCommandContext,
+  cases: GuardCaptureCase[],
+): Promise<GuardCaptureReading[]> {
+  const site = await guardedMediaSite(context, CAPTURE_PAGE);
+  try {
+    const { page } = site;
+    const readings: GuardCaptureReading[] = [];
+    for (const each of cases) {
+      await page.goto(`${SITE_ORIGIN}/`);
+      site.answers(true, each.release === "while opening");
+      const opening = page.evaluate(
+        (chosen) => (globalThis as unknown as CapturePage).openCase(chosen),
+        each,
+      );
+      if (each.release === "while opening") {
+        await expectAsked(site.asked);
+        await site.release();
+      }
+      const error = await opening;
+      const before = await page.evaluate(() => (globalThis as unknown as CapturePage).states());
+      await site.release();
+      const after = await page.evaluate(() => (globalThis as unknown as CapturePage).states());
+      readings.push({ case: each, error, before, after });
+    }
+    return readings;
+  } finally {
+    await site.close();
+  }
+}
+
+type CapturePage = {
+  openCase: (chosen: GuardCaptureCase) => Promise<string>;
+  states: () => GuardCaptureStates;
+};
+
+/** An answer that waits for the release is ready only once its ask was heard. */
+async function expectAsked(asked: () => string[]): Promise<void> {
+  const until = Date.now() + 5_000;
+  while (asked().length === 0) {
+    if (Date.now() > until) throw new Error("The site never asked for a device");
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
 
 /**
  * A site whose button asks for what the page's `mediaCase` says. `answered`
@@ -166,5 +267,152 @@ const MEDIA_PAGE = `<!doctype html>
         return { tracks: [], error: error && error.name ? error.name : String(error) };
       }
     })();
+  });
+</script>`;
+
+/**
+ * A site that opens the devices the case names and keeps every track it can
+ * reach: the ones it was given (`given`), the copies it made (`copies`), and
+ * any a callback or a tampered built-in was handed (`taken`).
+ */
+const CAPTURE_PAGE = `<!doctype html>
+<meta charset="utf-8">
+<iframe id="same" srcdoc="<p>A part of the site</p>" allow="camera; microphone"></iframe>
+<canvas id="drawn"></canvas>
+<script>
+  const WANTED = { camera: { video: true }, microphone: { audio: true }, both: { audio: true, video: true } };
+  const kept = { given: [], copies: [], taken: [], called: [], drawn: [] };
+  let ended = 0;
+  const ownThen = Promise.prototype.then;
+  // The built-ins a call reads are those of the document it runs in.
+  let realm = globalThis, realmThen = ownThen;
+  const take = (value) => { if (value instanceof realm.MediaStream) kept.taken.push(value); };
+  // A stream read for its then is taken, and never answered to the page's call.
+  const stealing = { configurable: true, get() {
+    if (!(this instanceof realm.MediaStream)) return undefined;
+    take(this);
+    return () => {};
+  } };
+  const define = (owner, name, value) => Object.defineProperty(owner, name, { configurable: true, writable: true, value });
+  const tamper = {
+    "stream then": () => { try { Object.defineProperty(realm.MediaStream.prototype, "then", stealing); } catch {} },
+    "object then": () => { Object.defineProperty(realm.Object.prototype, "then", stealing); },
+    "promise then": () => {
+      define(realm.Promise.prototype, "then", function (ok, no) { ownThen.call(this, take, () => {}); return ownThen.call(this, ok, no); });
+    },
+    "promise constructor": () => {
+      const { prototype } = realm.Promise;
+      const reading = { configurable: true, get() {
+        define(prototype, "constructor", realm.Promise);
+        ownThen.call(this, take, () => {});
+        Object.defineProperty(prototype, "constructor", reading);
+        throw new Error("not made");
+      } };
+      Object.defineProperty(prototype, "constructor", reading);
+    },
+  };
+  const restore = () => {
+    delete realm.Object.prototype.then;
+    define(realm.Promise.prototype, "then", realmThen);
+    define(realm.Promise.prototype, "constructor", realm.Promise);
+  };
+  const called = (call, owner, constraints) =>
+    new Promise((resolve, reject) => call.call(owner, constraints, (stream) => { kept.called.push(stream); resolve([stream]); }, reject));
+  const request = async (path, constraints) => {
+    const same = document.getElementById("same").contentWindow;
+    if (path === "own") return navigator.mediaDevices.getUserMedia(constraints);
+    if (path === "frame's own") return same.navigator.mediaDevices.getUserMedia(constraints);
+    if (path === "borrowed from a frame") {
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      const call = frame.contentWindow.MediaDevices.prototype.getUserMedia.call(navigator.mediaDevices, constraints);
+      const stream = await call;
+      frame.remove();
+      return stream;
+    }
+    const [stream] = await called(navigator[path], navigator, constraints);
+    return stream;
+  };
+  const playing = async (stream) => {
+    const player = document.body.appendChild(document.createElement("video"));
+    player.muted = true;
+    player.srcObject = stream;
+    await player.play();
+    return player;
+  };
+  // Asked for before the element plays anything, so its tracks come later.
+  const playedLater = async (stream) => {
+    const player = document.body.appendChild(document.createElement("video"));
+    player.muted = true;
+    const made = player.captureStream();
+    player.srcObject = stream;
+    await player.play();
+    while (made.getTracks().length < stream.getTracks().length) await new Promise((next) => setTimeout(next, 10));
+    return made;
+  };
+  const copy = {
+    none: () => [],
+    "track clone": (stream) => stream.getTracks().map((track) => track.clone()),
+    "copy of a copy": (stream) => stream.getTracks().flatMap((track) => { const first = track.clone(); return [first, first.clone()]; }),
+    "stream clone": (stream) => stream.clone().getTracks(),
+    "element stream": async (stream) => (await playing(stream)).captureStream().getTracks(),
+    "element stream made first": async (stream) => (await playedLater(stream)).getTracks(),
+    "element stream copied": async (stream) => (await playing(stream)).captureStream().getTracks().map((track) => track.clone()),
+    "element moved to a frame": async (stream) => {
+      const player = await playing(stream);
+      document.getElementById("same").contentDocument.body.append(player);
+      await player.play();
+      return player.captureStream().getTracks();
+    },
+    "borrowed from a frame": (stream) => {
+      const frame = document.body.appendChild(document.createElement("iframe"));
+      const { MediaStream: S, MediaStreamTrack: T } = frame.contentWindow;
+      const made = [...stream.getTracks().map((track) => T.prototype.clone.call(track)), ...S.prototype.clone.call(stream).getTracks()];
+      frame.remove();
+      return made;
+    },
+    "borrowed from a window": (stream) => {
+      const opened = window.open("");
+      const { MediaStream: S, MediaStreamTrack: T } = opened;
+      const made = [...stream.getTracks().map((track) => T.prototype.clone.call(track)), ...S.prototype.clone.call(stream).getTracks()];
+      opened.close();
+      return made;
+    },
+  };
+  // A tampered built-in breaks this page's own promises too, and may leave the
+  // call unanswered: made-up devices open well within the wait.
+  const stolen = (chosen) => new Promise((resolve) => {
+    // Once whoever waits on this answer heard its promise with the browser's own built-ins.
+    setTimeout(() => {
+      if (chosen.path === "frame's own") realm = document.getElementById("same").contentWindow;
+      realmThen = realm.Promise.prototype.then;
+      tamper[chosen.tamper]();
+      const call = request(chosen.path, WANTED[chosen.wants]);
+      try { ownThen.call(call, take, () => {}); } catch {}
+      setTimeout(() => { restore(); resolve(""); }, 700);
+    }, 20);
+  });
+  globalThis.openCase = async (chosen) => {
+    const canvas = document.getElementById("drawn");
+    canvas.getContext("2d").fillRect(0, 0, 9, 9);
+    const drawn = canvas.captureStream().getTracks()[0];
+    kept.drawn.push(drawn, drawn.clone());
+    if (chosen.tamper !== "none") return stolen(chosen);
+    try {
+      const stream = await request(chosen.path, WANTED[chosen.wants]);
+      kept.given = stream.getTracks();
+      for (const track of kept.given) track.addEventListener("ended", () => ended++);
+      kept.copies = await copy[chosen.copy](stream);
+      return "";
+    } catch (error) {
+      return error && error.name ? error.name : String(error);
+    }
+  };
+  const states = (tracks) => tracks.map((track) => track.readyState);
+  globalThis.states = () => ({
+    given: states(kept.given),
+    copies: states(kept.copies),
+    taken: states([...kept.taken, ...kept.called].flatMap((stream) => stream.getTracks())),
+    drawn: states(kept.drawn),
+    ended,
   });
 </script>`;

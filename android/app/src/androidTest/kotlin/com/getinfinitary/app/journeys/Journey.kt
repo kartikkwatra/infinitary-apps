@@ -68,14 +68,22 @@ abstract class Journey {
         CardAlerts.isolated = true
         device.pressHome()
         // A class run before this one can leave the soft keyboard up, which squeezes a bottom sheet to a few pixels and
-        // hides its fields from the next class; Back closes the keyboard first.
-        if (device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")) {
+        // hides its fields from the next class.
+        keyboardDownIfUp()
+    }
+
+    /** Puts the soft keyboard down with Back where it is up; Back with no keyboard up would leave the screen. */
+    protected fun keyboardDownIfUp() {
+        if (imeUp()) {
             device.pressBack()
             assertTrue("The previous keyboard stayed open", CardNodes.waitUntil(WAIT_MS) {
                 !device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
             })
         }
     }
+
+    /** Whether the soft keyboard is up, as the input method service reads it. */
+    protected fun imeUp(): Boolean = device.executeShellCommand("dumpsys input_method").contains("mInputShown=true")
 
     /**
      * Asks the test home for one of its controls, as the iPhone's `home(_:)` does, and reads its JSON answer. A refused
@@ -182,6 +190,7 @@ abstract class Journey {
         if (waitFor(By.res("phone-sidebar"), 1_500) != null) {
             if (name != "home") tap(By.res("sidebar-tab-$name"))
         } else {
+            chromeBack()
             tap(By.res("tab-$name"))
         }
         CardNodes.awaitSettled()
@@ -307,6 +316,36 @@ abstract class Journey {
     protected fun tap(selector: BySelector, timeout: Long = WAIT_MS): UiObject2 = tapRedrawn(selector, timeout)
 
     /**
+     * Brings back the top bar and the bottom row where reading a card's words stepped them aside, as a person does with a
+     * tap on the card's bar, which shows the card's count while they are aside
+     * (docs/android/reading-nearly-full-screen.md).
+     */
+    protected fun chromeBack() {
+        val count = device.findObject(By.res("card-head-count")) ?: return
+        count.tapWhenStill()
+        if (waitFor(By.res("settings-button"), 5_000) == null) fail("A tap on the card's bar left the top bar aside\n${dump()}")
+    }
+
+    /**
+     * Opens Home's message box with a tap where it rests, as a person does, which raises the keyboard. Beside a card on a
+     * compact phone the box at rest draws no last turn, which shows above it only while the box is focused
+     * (docs/android/reading-nearly-full-screen.md); words put in through the field's set-text action, a relaunch, a change of
+     * appearance, a tab and a card reply's send all leave the box unfocused.
+     */
+    protected fun focusMessageBox() {
+        chromeBack()
+        // The box narrows as a card arriving beside it brings the pager's pill, which also takes Photos out of it, so
+        // whether it draws Photos is read once the box stands still.
+        withLatest("the message box", find = { requireVisible(By.res("message-input"), "the message box") }) { it.whenStill() }
+        // A box that already draws Photos is open, as beside no card or on a wide window, where it draws its last turn too.
+        if (device.hasObject(By.res("photos-button"))) return
+        tap(By.res("message-input"))
+        assertTrue("The message box never took focus\n${dump()}", device.wait(Until.hasObject(By.res("message-input").focused(true)), WAIT_MS))
+        if (!CardNodes.waitUntil(WAIT_MS) { imeUp() }) fail("The keyboard never came up for the focused box\n${dump()}")
+        CardNodes.awaitSettled()
+    }
+
+    /**
      * What `use` reads from or does to the node `find` answers, found again whenever the app replaced that node first, as
      * a card the computer sends again or a body that draws in does. A found node is a reference to what the screen held
      * at the find: UiAutomator waits for the app to settle before each read of it, and a node gone by then throws
@@ -389,7 +428,7 @@ abstract class Journey {
     }
 
     /** Where what matches stands on the screen, or null while it is not shown or is drawn again. */
-    private fun placeOf(selector: BySelector): Rect? = try {
+    protected fun placeOf(selector: BySelector): Rect? = try {
         device.findObject(selector)?.visibleBounds
     } catch (_: StaleObjectException) {
         null
@@ -412,7 +451,7 @@ abstract class Journey {
         val node = Regex("<node [^>]*>")
         fun attribute(tag: String, name: String) = Regex("""$name="([^"]*)"""").find(tag)?.groupValues?.get(1).orEmpty()
         return node.findAll(xml).map { it.value }.filter { attribute(it, "text").isNotEmpty() || attribute(it, "resource-id").isNotEmpty() || attribute(it, "content-desc").isNotEmpty() }
-            .joinToString("\n") { "${attribute(it, "resource-id")} | ${attribute(it, "text")} | ${attribute(it, "content-desc")} | ${attribute(it, "class").substringAfterLast('.')} | ${attribute(it, "bounds")}" }
+            .joinToString("\n") { "${attribute(it, "resource-id")} | ${attribute(it, "text")} | ${attribute(it, "content-desc")} | ${attribute(it, "class").substringAfterLast('.')} | ${attribute(it, "bounds")}${if (attribute(it, "focused") == "true") " | focused" else ""}" }
             .take(DUMP_LIMIT)
     }
 

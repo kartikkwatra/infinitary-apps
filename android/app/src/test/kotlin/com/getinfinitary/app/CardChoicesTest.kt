@@ -233,7 +233,7 @@ class CardChoicesTest {
 
     /**
      * #426, "Critique on plan cards": a tap on the drawn Critique hands the card page that very action, which it sends
-     * as the card's `act` (`PhoneCard.isCritique`).
+     * as the card's `act` (`PhoneCard.asksSecondRead`).
      */
     @Test fun aTapOnCritiqueChoosesTheCritique() {
         val chosen = mutableListOf<JsonElement>()
@@ -242,7 +242,7 @@ class CardChoicesTest {
         compose.onNodeWithTag("card-action-critique").performClick()
 
         assertEquals(listOf("critique"), chosen.map { it["id"].text })
-        assertTrue("The tapped action reads as the Critique", PhoneCard.isCritique(chosen.single()))
+        assertTrue("The tapped action reads as the Critique", PhoneCard.asksSecondRead(chosen.single()))
     }
 
     /**

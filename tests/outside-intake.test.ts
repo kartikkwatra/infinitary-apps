@@ -125,7 +125,8 @@ describe("the triage mark", () => {
       },
     ],
     ["needs-info", issue(), { labels: ["bug", WAITING] }],
-    ["accepted", issue([NEEDS_TRIAGE, WAITING, "bug"]), { labels: ["bug", ACCEPTED] }],
+    // INF-17646: a welcomed bug judged high priority on new facts is the crew's once accepted.
+    ["accepted", issue([NEEDS_TRIAGE, WAITING, PR_WELCOME, "bug"]), { labels: ["bug", ACCEPTED] }],
     [
       "declined",
       issue([NEEDS_TRIAGE, "idea"]),
@@ -236,6 +237,43 @@ describe("the triage mark", () => {
           );
         }
     }
+  });
+
+  // The captain's words on INF-18519: a rejection can be wrong, and an idea whose author clarifies
+  // is judged again, so its new answer has to open the issue the first one closed. Bounded check:
+  // every disposition on every state GitHub gives an issue or a pull request.
+  it("opens an issue closed as not planned again exactly when its new answer closes nothing", async () => {
+    const closes = new Set(["duplicate", "declined", "answered", "released"]);
+    const states: [string, string | null][] = [
+      ["open", null],
+      ["open", "reopened"],
+      ["closed", "not_planned"],
+      ["closed", "completed"],
+      ["closed", "duplicate"],
+      ["closed", null],
+    ];
+    const opened: string[] = [];
+    for (const disposition of Object.keys(DISPOSITIONS))
+      for (const kind of [issue, pull])
+        for (const [state, state_reason] of states) {
+          const item = { ...kind(["idea"]), state, state_reason };
+          if (disposition === (item.pull_request ? "pr-welcome" : "changes-requested")) continue;
+          const api = gitHub(item);
+          await applyMark({
+            github: api.github,
+            context: commented(item, maintainer, mark(disposition)),
+            core,
+          });
+          const what = `${disposition} on ${item.pull_request ? "a pull request" : "an issue"} ${state} as ${state_reason}`;
+          const states = api.updates.map((update) => update.state);
+          expect(states.includes("closed"), what).toBe(state === "open" && closes.has(disposition));
+          if (states.includes("open")) opened.push(what);
+        }
+    expect(opened.toSorted()).toEqual([
+      "accepted on an issue closed as not_planned",
+      "needs-info on an issue closed as not_planned",
+      "pr-welcome on an issue closed as not_planned",
+    ]);
   });
 
   // INF-15909's approved plan, part intake-send: every disposition takes both

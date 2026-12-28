@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { type FSWatcher, realpathSync, watch } from "node:fs";
-import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { isPanelChange } from "@shared/panelChanges";
 import type {
@@ -49,6 +48,7 @@ import {
   stoppedLine,
 } from "../panels/panelRuntimes";
 import type { PanelStop } from "../panels/panelStops";
+import { removePastRefusals } from "../removePastRefusals";
 import { APP_GIT_IDENTITY, git, isGitRepo } from "../workspace/git";
 import {
   type CompiledModule,
@@ -61,6 +61,7 @@ import { errorText } from "./errorText";
 import {
   checkFramed,
   type FramedGrants,
+  type FramedPanel,
   type InstalledPluginEntry,
   type RunbookPanelEntry,
   runbookRefusal,
@@ -86,7 +87,9 @@ import { type LiveTurnCommit, PanelLiveBuilds } from "./panelLiveBuilds";
 import { PanelReadCounting } from "./panelReadCounting";
 import type { PersonalExtensionsOptions } from "./personalExtensionsOptions";
 import { retiredViewsLine } from "./retiredViews";
+import { SliceLoads } from "./sliceLoads";
 import { seedPersonalWorkspace } from "./workspace";
+import { WorkspaceWatch } from "./workspaceWatch";
 
 /**
  * The personal extension host, core side (talk-to-personalize Step 2,
@@ -101,13 +104,7 @@ import { seedPersonalWorkspace } from "./workspace";
  *   edited server module is disposed and loaded again, a removed
  *   directory is unmounted, a refused import is recorded against the
  *   extension with the offending path named and its panel stays absent.
- *   The watcher is `fs.watch`. macOS can lose its event: libuv restarts
- *   the process's one FSEvents stream whenever any folder watch opens or
- *   closes, and ignores the kernel's dropped-event flags. A missed save
- *   would leave the old panel drawing, so for a few seconds after each
- *   sign of activity (the watch opening, a folder event, a crewmate's
- *   write) the source mtimes are read again on a short clock, and once
- *   more when a window comes to the front. At rest no clock runs. A rescan
+ *   A save the watcher missed is found again (./workspaceWatch.ts). A rescan
  *   that did not change the snapshot is silent - the renderer already has it;
  * - the renderer mounts from ONE snapshot (`inf:plugins:personal`): every
  *   extension with its title, placement, the compiled panel URL and
@@ -190,7 +187,7 @@ export { PLACE_WAIT_MS };
 type Loaded = {
   id: string;
   source: PluginSource;
-  /** An added plugin's name, or the runbook's a panel comes with; null for the captain's own. */
+  /** An added plugin's maker, or the runbook a panel comes with; null for the captain's own or when it names none. */
   by: string | null;
   /** The runbook it comes with (docs/runbooks.md, "Panels"); null for every other panel. */
   runbook: string | null;
@@ -222,10 +219,6 @@ type Loaded = {
   builder: string | null;
 };
 
-const DEBOUNCE_MS = 150;
-const POLL_MS = 500;
-/** How long the workspace is read again after the last sign of activity. */
-const SETTLE_MS = 5_000;
 /** Why a `server.ts` written for the store that answered at once does not run. */
 export function olderServerApiLine(id: string): string {
   return (
@@ -244,6 +237,7 @@ export class PersonalExtensions {
   private readonly loaded = new Map<string, Loaded>();
   /** The working files of the extensions crewmates are building, run apart ("Built apart"). */
   private readonly drafts = new Map<string, Loaded>();
+  private readonly sliceLoads = new SliceLoads();
   /** Each refused `server.ts` already logged, by id and the hash of its text: one line per code version. */
   private readonly refusalsLogged = new Set<string>();
   private refusedRunbookPanels: NonNullable<PersonalSnapshot["refused"]> = [];
@@ -254,12 +248,6 @@ export class PersonalExtensions {
    * still refused never landed: the press is free again (INF-3307 audit).
    */
   private readonly updateAsked = new Map<string, string | null>();
-  private watcher: FSWatcher | null = null;
-  private debounce: ReturnType<typeof setTimeout> | null = null;
-  private poll: ReturnType<typeof setInterval> | null = null;
-  private settle: ReturnType<typeof setInterval> | null = null;
-  private settleUntil = 0;
-  private lastFingerprint = "";
   /** Bumped on every enable/disable so an in-flight reconcile cannot push over the switch. */
   private generation = 0;
   private refreshing: Promise<void> | null = null;
@@ -284,6 +272,7 @@ export class PersonalExtensions {
   /** The host-owned switch (Step 5); off means nothing personal runs at all. */
   private enabled: boolean;
 
+  private readonly workspaceWatch: WorkspaceWatch;
   private readonly buildTools: PanelBuildTools;
   /** The live build loop: holders, stamps, a turn's commit, and the copies the rails take apart. */
   private readonly liveBuilds: PanelLiveBuilds;
@@ -294,6 +283,17 @@ export class PersonalExtensions {
     this.log = options.log ?? (() => {});
     this.enabled = options.enabled !== false;
     const self = this;
+    this.workspaceWatch = new WorkspaceWatch({
+      options,
+      log: (message) => this.log(message),
+      get enabled() {
+        return self.enabled;
+      },
+      get disposed() {
+        return self.disposed;
+      },
+      refresh: () => this.refresh(),
+    });
     this.liveBuilds = new PanelLiveBuilds({
       options,
       log: (message) => this.log(message),
@@ -395,7 +395,7 @@ export class PersonalExtensions {
     await this.options.keptFiles?.clearWhere((slice) => draftSliceOwner(slice) !== null);
     await this.refresh();
     this.options.savedPanels?.([...this.loaded.values()].map((entry) => this.panelCaller(entry)));
-    if (this.options.watch !== false) this.startWatching();
+    if (this.options.watch !== false) this.workspaceWatch.startWatching();
   }
 
   get isEnabled(): boolean {
@@ -414,7 +414,7 @@ export class PersonalExtensions {
     this.generation += 1;
     this.enabled = enabled;
     if (!enabled) {
-      this.stopWatching();
+      this.workspaceWatch.stopWatching();
       this.refreshAgain = false;
       this.unloadAll();
       this.push();
@@ -428,7 +428,7 @@ export class PersonalExtensions {
   /**
    * The panels Settings lists for removal while none is mounted: every one
    * while the switch has your panels off, and, whatever the switch says,
-   * the added panels the policy keeps from serving (`listBlockedPanels`).
+   * the added panels a policy or a withdrawal keeps from serving (`listBlockedPanels`).
    */
   async offPanels(): Promise<OffPanel[]> {
     if (this.disposed) return [];
@@ -440,14 +440,16 @@ export class PersonalExtensions {
         ]
       : await listBlockedPanels(this.options.workspaceDir, this.options.installed);
     if (this.disposed) return [];
-    return off === !this.enabled ? panels : panels.filter((panel) => panel.blocked);
+    return off === !this.enabled
+      ? panels
+      : panels.filter((panel) => panel.blocked || panel.stopped);
   }
 
   async offPanel(id: string, source: RemovablePanelSource): Promise<OffPanel | null> {
     if (this.disposed) return null;
     const panel = await findOffPanel(this.options.workspaceDir, this.options.installed, id, source);
     if (this.disposed) return null;
-    return !this.enabled || panel?.blocked ? panel : null;
+    return !this.enabled || panel?.blocked || panel?.stopped ? panel : null;
   }
 
   hasOwnFolder(id: string): Promise<boolean> {
@@ -515,7 +517,7 @@ export class PersonalExtensions {
    */
   wrote(taskId: string, path: string): void {
     this.liveBuilds.wrote(taskId, path);
-    this.lookAgain();
+    this.workspaceWatch.lookAgain();
   }
 
   /**
@@ -523,8 +525,7 @@ export class PersonalExtensions {
    * lost while the workspace was at rest, such as a hand edit, shows now.
    */
   windowFocused(): void {
-    if (!this.watcher) return;
-    void this.pollWorkspace();
+    this.workspaceWatch.windowFocused();
   }
 
   lint(id?: string): Promise<string> {
@@ -935,24 +936,30 @@ export class PersonalExtensions {
     return this.options.keptFiles.piece(entry.slice, fileId, offset);
   }
 
-  /** The D-13 purge: every store slice and every compiled module; the workspace itself stays. */
-  async purge(): Promise<void> {
+  /**
+   * The D-13 purge: every store slice, kept file and compiled module; the
+   * workspace itself stays. A folder that refuses removal leaves the rest to
+   * go and the panels to load again; the answer is the refusals.
+   */
+  async purge(): Promise<unknown[]> {
     this.unloadAll();
     this.options.store.clear();
     this.options.presses?.forget(() => true);
-    await this.options.keptFiles?.purge();
-    await rm(this.options.cacheRoot, { recursive: true, force: true });
-    if (this.options.installed) {
-      await rm(this.options.installed.cacheRoot, { recursive: true, force: true });
-    }
+    const { keptFiles, cacheRoot, installed } = this.options;
+    const refusals = [
+      ...((await keptFiles?.purge()) ?? []),
+      ...(await removePastRefusals(cacheRoot)),
+      ...(installed ? await removePastRefusals(installed.cacheRoot) : []),
+    ];
     await this.refresh();
+    return refusals;
   }
 
   /** Resolves once a rebuild already running has ended, so it writes nothing after the stop. */
   async dispose(): Promise<void> {
     this.disposed = true;
     this.generation += 1;
-    this.stopWatching();
+    this.workspaceWatch.stopWatching();
     this.events?.dispose();
     for (const off of this.unsubscribe) off();
     // Also ends one still loading, whose code may never load and would hold the rebuild.
@@ -982,101 +989,6 @@ export class PersonalExtensions {
     void this.options.keptFiles?.clear(draftSlice(id));
   }
 
-  private stopWatching(): void {
-    this.watcher?.close();
-    this.watcher = null;
-    if (this.debounce) clearTimeout(this.debounce);
-    this.debounce = null;
-    if (this.poll) clearInterval(this.poll);
-    this.poll = null;
-    if (this.settle) clearInterval(this.settle);
-    this.settle = null;
-  }
-
-  private startWatching(): void {
-    let dir = this.options.workspaceDir;
-    try {
-      dir = realpathSync(dir);
-    } catch {
-      // The path we have is still watchable if realpath cannot resolve it.
-    }
-    try {
-      this.watcher = watch(dir, { recursive: true }, (_event, name) => {
-        if (typeof name === "string" && name.split(/[\\/]/)[0] === ".git") return;
-        this.scheduleRefresh();
-        this.lookAgain();
-      });
-      this.watcher.on("error", (error) => {
-        this.log(`personal workspace: watcher stopped: ${errorText(error)}`);
-        this.pollWithoutWatch();
-      });
-      // A save just after the watch opens is not reported.
-      this.lookAgain();
-    } catch (error) {
-      this.log(
-        `personal workspace: cannot watch ${this.options.workspaceDir}: ${errorText(error)}`,
-      );
-      this.pollWithoutWatch();
-    }
-  }
-
-  // A workspace at rest costs nothing while its watch holds: the clock runs only without one.
-  private pollWithoutWatch(): void {
-    this.watcher?.close();
-    this.watcher = null;
-    const pollMs = this.options.pollMs ?? POLL_MS;
-    if (this.settle) clearInterval(this.settle);
-    this.settle = null;
-    if (this.poll || pollMs <= 0 || this.disposed) return;
-    this.poll = setInterval(() => void this.pollWorkspace(), pollMs);
-    this.poll.unref?.();
-  }
-
-  // The clock that backs the watch up runs only until SETTLE_MS after the
-  // last sign of activity, so a workspace at rest wakes nothing.
-  private lookAgain(): void {
-    const pollMs = this.options.pollMs ?? POLL_MS;
-    if (!this.watcher || this.poll || pollMs <= 0 || this.disposed) return;
-    this.settleUntil = Date.now() + (this.options.settleMs ?? SETTLE_MS);
-    if (this.settle) return;
-    this.settle = setInterval(() => {
-      if (Date.now() < this.settleUntil) {
-        void this.pollWorkspace();
-        return;
-      }
-      if (this.settle) clearInterval(this.settle);
-      this.settle = null;
-    }, pollMs);
-    this.settle.unref?.();
-  }
-
-  private scheduleRefresh(): void {
-    if (this.debounce) clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => {
-      this.debounce = null;
-      void this.refresh();
-    }, this.options.debounceMs ?? DEBOUNCE_MS);
-    this.debounce.unref?.();
-  }
-
-  private async pollWorkspace(): Promise<void> {
-    if (!this.enabled || this.disposed) return;
-    const fingerprint = await this.workspaceFingerprint();
-    if (fingerprint === this.lastFingerprint) return;
-    this.lookAgain();
-    void this.refresh();
-  }
-
-  /** mtime+size of every non-hidden file under each loaded extension. */
-  private async workspaceFingerprint(): Promise<string> {
-    const ids = await this.discover();
-    const parts: string[] = [];
-    for (const id of ids) {
-      await walkSourceStats(join(this.options.workspaceDir, id), id, parts);
-    }
-    return parts.join("\n");
-  }
-
   private async reconcile(): Promise<void> {
     // A live task's edits carry its id (Step 4): stamp before loading, so
     // the manifest the load reads already names the task.
@@ -1091,7 +1003,11 @@ export class PersonalExtensions {
         ? await this.touched()
         : await this.serialWrite(() => this.liveBuilds.stamp());
     if (!this.enabled || generation !== this.generation) return;
-    const ids = await this.discover();
+    // Taken before any panel is read, after the stamps it would otherwise
+    // count as a save: a save landing while this pass reads or compiles then
+    // differs at the next look, which builds it again.
+    const fingerprint = await this.workspaceWatch.workspaceFingerprint();
+    const ids = await this.workspaceWatch.discover();
     // Built apart: what a crewmate is building, the rails take from its
     // last commit, or not at all until it has one. While a crewmate's
     // session is live they take every panel from there, so a save landing
@@ -1140,11 +1056,13 @@ export class PersonalExtensions {
       // The switch can be thrown mid-scan (Step 5): whatever this pass had
       // loaded is dropped by `setEnabled`, so it must not push over it.
       if (this.disposed || !this.enabled || generation !== this.generation) return;
-      await this.load(id, live.get(id) as string, building.get(id) ?? null, generation);
+      const load = this.load(id, live.get(id) as string, building.get(id) ?? null, generation);
+      await this.sliceLoads.run(id, load);
     }
     for (const id of drafted) {
       if (this.disposed || !this.enabled || generation !== this.generation) return;
-      await this.loadDraft(id, building.get(id) as string, generation);
+      const load = this.loadDraft(id, building.get(id) as string, generation);
+      await this.sliceLoads.run(draftSlice(id), load);
     }
     // The second root (Phase A item 2): the plugins the captain added, by
     // the record. An id his own workspace also holds is his own panel's.
@@ -1212,25 +1130,8 @@ export class PersonalExtensions {
     }
     if (!this.enabled || generation !== this.generation) return;
     this.refusedRunbookPanels = refused;
-    this.lastFingerprint = await this.workspaceFingerprint();
+    this.workspaceWatch.lastFingerprint = fingerprint;
     this.pushIfChanged();
-  }
-
-  private async discover(): Promise<string[]> {
-    let entries: import("node:fs").Dirent[];
-    try {
-      entries = await readdir(this.options.workspaceDir, { withFileTypes: true });
-    } catch {
-      return [];
-    }
-    const ids: string[] = [];
-    for (const entry of entries) {
-      if (!entry.isDirectory()) continue;
-      if (await isPanelFolder(entry.name, join(this.options.workspaceDir, entry.name))) {
-        ids.push(entry.name);
-      }
-    }
-    return ids.sort();
   }
 
   /** The panel on the rails: the working files, or the last commit of one being built. */
@@ -1422,7 +1323,13 @@ export class PersonalExtensions {
     const installed = this.options.installed;
     if (!installed) return;
     await this.loadFramed(
-      { id: plugin.id, dir: join(installed.dir, plugin.id), by: plugin.name, runbook: null },
+      {
+        id: plugin.id,
+        dir: join(installed.dir, plugin.id),
+        by: plugin.name,
+        runbook: null,
+        fromFolder: plugin.fromFolder,
+      },
       plugin.capabilities,
       generation,
     );
@@ -1435,15 +1342,7 @@ export class PersonalExtensions {
    * nothing.
    */
   private async loadFramed(
-    panel: {
-      id: string;
-      slice?: string;
-      dir: string;
-      by: string;
-      runbook: string | null;
-      project?: { id: string; name: string };
-      asksMore?: true;
-    },
+    panel: FramedPanel,
     grants: FramedGrants,
     generation: number,
   ): Promise<void> {
@@ -1452,7 +1351,7 @@ export class PersonalExtensions {
     const next: Loaded = {
       id: panel.id,
       source: "installed",
-      by: panel.by.slice(0, 40),
+      by: panel.by?.slice(0, 40) ?? null,
       runbook: panel.runbook,
       ...(panel.project ? { project: panel.project } : {}),
       ...(panel.asksMore ? { asksMore: true as const } : {}),
@@ -1469,14 +1368,7 @@ export class PersonalExtensions {
       slice: panel.slice ?? panel.id,
       builder: null,
     };
-    Object.assign(
-      next,
-      await checkFramed(
-        { id: panel.id, dir: panel.dir, runbook: panel.runbook, project: Boolean(panel.project) },
-        grants,
-        installed.cacheRoot,
-      ),
-    );
+    Object.assign(next, await checkFramed(panel, grants, installed.cacheRoot));
     if (!this.enabled || this.disposed || generation !== this.generation) return;
     this.loaded.set(panel.id, next);
   }
@@ -1519,15 +1411,18 @@ export class PersonalExtensions {
     });
   }
 
-  /** A background call on its integrations, by the slice its process writes. */
-  private slicedIntegrations(slice: string, request: PanelIntegrationsRequest): Promise<unknown> {
+  /** The panel a server's slice writes, once a load of it in progress has recorded it. */
+  private async sliceEntry(slice: string): Promise<Loaded | undefined> {
+    await this.sliceLoads.settled(slice);
     const draftOf = draftSliceOwner(slice);
-    const entry = draftOf ? this.drafts.get(draftOf) : this.loaded.get(slice);
-    if (!entry)
-      return Promise.resolve(
-        request.op === "list" ? [] : { text: NO_PANEL_INTEGRATIONS, refused: "refused" },
-      );
-    return this.answerIntegrations(entry, request);
+    return draftOf ? this.drafts.get(draftOf) : this.loaded.get(slice);
+  }
+
+  /** A background call on its integrations, by the slice its process writes. */
+  private async slicedIntegrations(slice: string, request: PanelIntegrationsRequest) {
+    const entry = await this.sliceEntry(slice);
+    if (entry) return this.answerIntegrations(entry, request);
+    return request.op === "list" ? [] : { text: NO_PANEL_INTEGRATIONS, refused: "refused" };
   }
 
   /** A running server the host just stopped: its panel says so and its actions are refused. */
@@ -1558,8 +1453,7 @@ export class PersonalExtensions {
       );
     }
     if (!this.options.sql) throw new Error("this app has no query process");
-    const draftOf = draftSliceOwner(slice);
-    const entry = draftOf ? this.drafts.get(draftOf) : this.loaded.get(slice);
+    const entry = await this.sliceEntry(slice);
     const views = (entry?.granted.sql ?? []).filter(isPublishedView);
     return this.options.sql({ ...parsed.data, views });
   }
@@ -1737,30 +1631,6 @@ export class PersonalExtensions {
     if (JSON.stringify(next) === JSON.stringify(this.lastSnapshot)) return;
     this.lastSnapshot = next;
     this.options.emit("inf:plugins:personal", next);
-  }
-}
-
-async function walkSourceStats(dir: string, rel: string, parts: string[]): Promise<void> {
-  let entries: import("node:fs").Dirent[];
-  try {
-    entries = await readdir(dir, { withFileTypes: true });
-  } catch {
-    return;
-  }
-  entries.sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-    const path = join(dir, entry.name);
-    const child = rel ? `${rel}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) await walkSourceStats(path, child, parts);
-    else if (entry.isFile()) {
-      try {
-        const info = await stat(path);
-        parts.push(`${child}:${info.mtimeMs}:${info.size}`);
-      } catch {
-        // The file left between readdir and stat; skip it.
-      }
-    }
   }
 }
 

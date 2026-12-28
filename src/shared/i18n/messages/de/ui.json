@@ -32,10 +32,10 @@
     "one": "{count} Karte",
     "other": "{count} Karten"
   },
-  "uiCardListLabel": "Karten, die auf dich warten",
+  "uiCardListLabel": "Offene Karten",
   "uiCardListShow": "Liste",
   "uiCardListStack": "Stapel",
-  "uiCardListTitle": "Wartet auf dich",
+  "uiCardListTitle": "Offene Karten",
   "uiCardListWorking": "Crewmitglied arbeitet",
   "uiCardMaximize": "Karte maximieren",
   "uiCardNextQuestion": "Nächste Frage",
@@ -133,6 +133,10 @@
   "uiTaskFactsBrowser": "Browser",
   "uiTaskFactsBudget": "Budget: {spent}",
   "uiTaskFactsChecks": "Überprüfungen",
+  "uiTaskFactsChecksAfter": "{checks} nach {duration}",
+  "uiTaskFactsChecksFor": "{checks} seit {duration}",
+  "uiTaskFactsChecksIn": "{checks} in {duration}",
+  "uiTaskFactsChecksStarted": "Gestartet {started}",
   "uiTaskFactsDifficulty": "Schwierigkeit",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -179,6 +183,9 @@
   "uiTaskPriorityLow": "Niedrig",
   "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Dringend",
+  "uiTaskResourceGraphics": "{percent} % des Grafikchips",
+  "uiTaskResourceMemoryGb": "{size} GB Arbeitsspeicher",
+  "uiTaskResourceMemoryMb": "{size} MB Arbeitsspeicher",
   "uiTaskResourceRun": "Lauf",
   "uiTaskResourceRunAhead": "{ahead} davor",
   "uiTaskResourceRunDeclared": {
@@ -206,6 +213,7 @@
     "other": "Programm auf diesem Computer beendet · {processes} Prozesse übrig"
   },
   "uiTaskResourceRunReadingsUnavailable": "keine Messwerte verfügbar",
+  "uiTaskResourceRunRebuild": "hat Vorrang: baut eine freigegebene Änderung neu",
   "uiTaskResourceRunRunning": "Läuft auf {computer}",
   "uiTaskResourceRunRunningHere": "Läuft auf diesem Computer",
   "uiTaskResourceRunUnavailable": "Laufstatus auf {computer} nicht verfügbar",

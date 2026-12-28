@@ -26,6 +26,8 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { closedCopiesParked } from "../../../tests/helpers/crewHarnessGit";
+import { deferred } from "../../../tests/helpers/deferred";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { modelReasonOf } from "../routing/modelReason";
 import { forkChildProcess } from "../sql/forkChildProcess";
@@ -917,6 +919,37 @@ describe("programs (INF-799 piece 2)", () => {
     );
   });
 
+  // An outside report of a closed task whose unanswered question vanished
+  // (docs/task-record.md, "A question a close takes down"): a program ends by itself.
+  it.each([
+    ["finishes", "return 1;", "done"],
+    ["stops on an error", 'throw new Error("no meter");', "dropped"],
+  ])("names the question its close takes down when it %s", async (_how, ending, status) => {
+    const h = await programHarness(`await task("Cap the meter."); ${ending}`, 1);
+    await h.part(0);
+    h.supervisor.cards.put({
+      id: "ask",
+      taskId: h.program.id,
+      author: "firstmate",
+      priority: 50,
+      title: "Cap the gauge too?",
+      meta: "",
+      body: "<p>The gauge renders as much.</p>",
+      actions: [{ id: "yes", label: "Yes", default: true }],
+      status: "ready",
+      createdAt: Date.now(),
+    });
+    await h.report(0, "Capped the meter.");
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe(status), PROGRAM_WAIT);
+    const ended = h.ops.filter((line) => line.includes(`the program on task ${h.program.key}`));
+    expect(ended).toHaveLength(1);
+    expect(ended[0]).toContain('"Cap the gauge too?" (card ask; choices: "Yes")');
+    expect(
+      h.tasks.timeline(h.program.id).flatMap((event) => event.data?.lostQuestion ?? []),
+    ).toEqual([{ cardId: "ask", title: "Cap the gauge too?", choices: ["Yes"] }]);
+    expect(h.supervisor.cards.get("ask")).toBeUndefined();
+  });
+
   it.each([
     ["a null", null],
     ["an empty", ""],
@@ -1121,9 +1154,9 @@ describe("programs (INF-799 piece 2)", () => {
     }
   });
 
-  // The two combining tests each chain real git through a program: 2.3 and
-  // 2.6 s on the Linux check's fastest run, so five times that rounded up
-  // to a whole 5 s (docs/test-cohorts.md, "Budgets").
+  // The tests that start a part from other parts' saved work each chain real
+  // git through a program: up to 2.6 s on the Linux check's fastest run, so
+  // five times that rounded up to a whole 5 s (docs/test-cohorts.md, "Budgets").
   const COMBINE_BUDGET = 15_000;
 
   // INF-10622 part combine-parts, the captain's Approve and build: a part
@@ -1226,6 +1259,7 @@ describe("programs (INF-799 piece 2)", () => {
       expect(readFileSync(join(both.worktreeDir, "readme.md"), "utf8")).toBe("Meter lab.\n");
       await h.report(3, "Combined the caps.");
       await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+      await closedCopiesParked(h);
     },
     COMBINE_BUDGET,
   );
@@ -1290,9 +1324,121 @@ describe("programs (INF-799 piece 2)", () => {
         combined: "Combined the caps.",
         branch: "both",
       });
+      await closedCopiesParked(h);
     },
     COMBINE_BUDGET,
   );
+
+  // INF-20218: a retire deletes a part's branch before it records the copy as
+  // removed, and nothing starts a part again whose start failed for reading in
+  // between. The first `parts` retires stay in that gap until a start asks to
+  // wait for them. The answer resolves once each is there; the bell's part keeps
+  // the next one from starting sooner.
+  function heldPastTheirBranch(h: Awaited<ReturnType<typeof programHarness>>, parts: number) {
+    const gaps = new Map<string, ReturnType<typeof deferred<void>>>();
+    const workspace = h.realWorkspace;
+    if (!workspace) throw new Error("these parts need working copies of their own");
+    const retire = workspace.retireTaskWorktree.bind(workspace);
+    vi.spyOn(workspace, "retireTaskWorktree").mockImplementation(async (copy, options) => {
+      const retired = await retire(copy, options);
+      if ((h.tasks.get(copy.taskId)?.shape?.program_part?.call ?? parts) >= parts) return retired;
+      const gap = deferred<void>();
+      gaps.set(copy.taskId, gap);
+      await gap.promise;
+      return retired;
+    });
+    const closing = h.supervisor.settling.closing;
+    const wait = closing.workspaceRetired.bind(closing);
+    vi.spyOn(closing, "workspaceRetired").mockImplementation((taskId) => {
+      gaps.get(taskId)?.resolve();
+      return wait(taskId);
+    });
+    return () => vi.waitFor(() => expect(gaps.size).toBe(parts), PROGRAM_WAIT);
+  }
+
+  it(
+    "combines parts whose branches just went, each at its saved commit or left out with nothing saved",
+    async () => {
+      const h = await programHarness(
+        `
+      await task("Cap the meter.", { label: "meter" });
+      await task("Look over the dial.", { label: "dial" });
+      await task("Ring the bell.", { label: "bell" });
+      return { combined: await task("Combine the caps.", { label: "both", from: ["meter", "dial"] }), branch: "both" };
+      `,
+        4,
+        { extras: { realWorkspace: true }, files: { "meter.ts": "export const meter = 1;\n" } },
+      );
+      const branchesGone = heldPastTheirBranch(h, 2);
+      const meter = await h.part(0);
+      writeFileSync(join(meter.worktreeDir, "meter.ts"), "export const meter = 2;\n");
+      gitIn(meter.worktreeDir, "commit", "-am", "feat: cap the meter");
+      const cap = gitIn(meter.worktreeDir, "rev-parse", "HEAD");
+      await h.report(0, "Capped the meter.");
+      const dial = await h.report(1, "The dial needs no cap.");
+      await branchesGone();
+      await h.report(2, "Rang the bell.");
+      await h.part(3);
+      const brief = h.sessions[3]?.promptCalls[0] ?? "";
+      const saved = new RegExp(`git commit: 1\\. ${meter.key} "meter": ([0-9a-f]{40})\\.`).exec(
+        brief,
+      )?.[1];
+      expect(gitIn(h.dir, "merge-base", "--is-ancestor", cap, saved ?? "none")).toBe("");
+      expect(brief).toContain(
+        `Left out, with nothing to bring in: ${dial.key} "dial" closed with no saved work.`,
+      );
+      await closedCopiesParked(h);
+    },
+    COMBINE_BUDGET,
+  );
+
+  it(
+    "starts a part at the saved commit of an earlier one whose branch just went",
+    async () => {
+      const h = await programHarness(
+        `
+      await task("Cap the meter.", { label: "meter" });
+      await task("Ring the bell.", { label: "bell" });
+      return await task("Polish the meter.", { from: "meter" });
+      `,
+        4,
+        { extras: { realWorkspace: true }, files: { "meter.ts": "export const meter = 1;\n" } },
+      );
+      const branchGone = heldPastTheirBranch(h, 1);
+      const meter = await h.part(0);
+      writeFileSync(join(meter.worktreeDir, "meter.ts"), "export const meter = 2;\n");
+      gitIn(meter.worktreeDir, "commit", "-am", "feat: cap the meter");
+      const cap = gitIn(meter.worktreeDir, "rev-parse", "HEAD");
+      await h.report(0, "Capped the meter.");
+      await branchGone();
+      await h.report(1, "Rang the bell.");
+      const polish = await h.part(2);
+      expect(gitIn(polish.worktreeDir, "merge-base", "--is-ancestor", cap, "HEAD")).toBe("");
+      await closedCopiesParked(h);
+    },
+    COMBINE_BUDGET,
+  );
+
+  // Issue #2004's accepted fix: "receipt and sort must agree in every case". A part's
+  // checked result is its program's to read, whatever wait it declares beside it.
+  it("tells a part that hands on its result that its wait on the captain wakes nobody", async () => {
+    const h = await programHarness(
+      `return await task("List the meter's files.", { schema: ${JSON.stringify(FILES)} });`,
+      1,
+    );
+    const part = await h.part(0);
+    const receipt = await h.specs[0]?.onReport?.("Listed the files.", undefined, {
+      result: { files: ["meter.ts"] },
+      wait: { reason: "read the list" },
+    });
+    h.sessions[0]?.emit({ type: "turn_end", taskId: part.id });
+    h.sessions[0]?.finishPrompt();
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    expect(receipt).toContain("this wait wakes nobody when your turn ends");
+    expect(h.sorts.filter((sort) => sort.taskId === part.id)).toEqual([
+      { taskId: part.id, verdict: "routine", rule: "program-part" },
+    ]);
+  });
 
   // INF-8592 finding 3 part 1: the captain asked why a program needed a project; its parts
   // run in working copies of the default workspace instead.

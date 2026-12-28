@@ -16,7 +16,9 @@ import { INFINITARY_ENV_DTS } from "./seed/infinitaryEnv.generated";
 // These literal project-relative paths declare that indirect read to it.
 const inventoryFiles = [
   "src/shared/personal/contracts.ts",
+  "src/shared/personal/computerContracts.ts",
   "src/shared/personal/knowledgeContracts.ts",
+  "src/shared/personal/projectBatchContracts.ts",
   "src/shared/personal/waitContracts.ts",
 ] as const;
 // The selector reads this declaration statically, never by importing a test.
@@ -39,7 +41,9 @@ describe("infinitary-env.d.ts", () => {
     expect(INFINITARY_ENV_DTS).toContain('declare module "@infinitary/contracts" {');
     const exported = [
       CONTRACTS_PATH,
+      join(dirname(CONTRACTS_PATH), "computerContracts.ts"),
       join(dirname(CONTRACTS_PATH), "knowledgeContracts.ts"),
+      join(dirname(CONTRACTS_PATH), "projectBatchContracts.ts"),
       join(dirname(CONTRACTS_PATH), "waitContracts.ts"),
     ].flatMap((path) => [
       ...readFileSync(path, "utf8").matchAll(/^export (type|interface) (\w+)/gm),

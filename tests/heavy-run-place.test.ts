@@ -538,7 +538,8 @@ describe("repo checks and local Vitest runs in this computer's load line", () =>
   });
 
   // INF-16170: pnpm test declared 1 GiB per worker and 1 GiB more, 3 GiB for two workers, while a run of
-  // 33 files on two measured 7850 MiB as the line counts it, so the line admitted other runs beside it.
+  // 33 files on two measured 7850 MiB, so the line admitted other runs beside it. The figures here were taken while the
+  // line still counted resident memory on a Mac.
   describe("a local Vitest run's memory", () => {
     // Peaks on the Mac mini since each start runs the test config once, of files that start no whole core, as the line's end
     // line named them on Dec 24 or a sampler read the same way: other tasks' runs, a browser file and one with a 3.3 GiB

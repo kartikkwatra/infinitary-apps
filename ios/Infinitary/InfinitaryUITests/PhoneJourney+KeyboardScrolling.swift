@@ -22,6 +22,8 @@ extension PhoneJourney {
         reply.typeText("one\ntwo\nthree")
         keyboardViewportProbe("reply, merge card, three lines", reply, into: &failures)
         keyboardAfterScroll("reply focused, flick the card up", into: &failures) { flickForProbe(scroll) }
+        // The flick read the card, which stepped Home's bottom row aside; a slow scroll back brings the message box in.
+        for _ in 0..<3 where !box.isHittable { scroll.swipeDown(velocity: .slow); waitForSteadyTarget(scroll) }
         focusForPhoneTyping(box, in: app)
         keyboardAfterScroll("message box focused, flick the card up", into: &failures) { flickForProbe(scroll) }
         turnForProbe(.landscapeLeft)

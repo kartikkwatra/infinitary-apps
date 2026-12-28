@@ -71,7 +71,16 @@ A card made large takes the display's whole work area while it stays large, and 
 There is no glass, dimmer, sound or badge; the card moves in once from the edge, and under Reduce Motion it is there at once.
 
 The page is marked as the overlay's by a preload argument (`--inf-card-overlay`), which sets `html[data-card-overlay]` before its first paint.
-It starts only the stack's reads (`startOverlayStore`): the cards, their threads and drafts, and the project focus, and what the message box needs - the first-launch gate, the last turn, and the events that draw the newest round - never the board, crew, voice or a notification's card.
+It starts only the stack's reads (`startOverlayStore`):
+the cards,
+their threads and drafts,
+and the project focus,
+and what the message box needs - the first-launch gate,
+the last turn,
+whether the first mate works now,
+and the events that draw the newest round - never the board,
+crew,
+voice or a notification's card.
 It draws `CardLayer` itself, so every card's peeks, pager, replies, fields, thread and host choices work as in the window, and so does card admission: a choice runs once through the same action path, and a refusal stays on the card.
 
 Only the stack's place differs from the window's (`overlay.css`).

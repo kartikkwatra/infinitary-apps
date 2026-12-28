@@ -27,6 +27,8 @@ import SwiftUI
     private(set) var contentHeight: CGFloat = 48
     /// A panel whose own code decides whether it shows (`rail.show`) hides until it says so.
     private(set) var decidedShown = false
+    /// Its code has said whether it shows, one way or the other.
+    private var said = false
     /// Counts the panel's pages, so the column makes a new view for a remounted one.
     private(set) var generation = 0
     private(set) var panel: PhonePanel
@@ -68,6 +70,14 @@ import SwiftUI
     private var focusedProjectId: String?
     /// What a stop of its page comes to: drawn afresh now or once it shows, or Retry.
     private var stops = PhonePanelStops()
+    /// The pushes its page has not heard while nobody saw it.
+    private var hold = PhonePanelHold()
+    @ObservationIgnored private lazy var handover = PhonePanelHandover { [weak self] list in
+        guard let self, stand == .drawn, let view else { return }
+        // One call however many there are, so the page's reads run once for them all. Text, not a value: WebKit copies a
+        // value's every member on the main thread.
+        view.callAsyncJavaScript("window.phonePanel.pushes(JSON.parse(list))", arguments: ["list": list], in: nil, in: .page, completionHandler: nil)
+    }
     /// The granted settings its page was mounted with (`PhonePanel.grantedChanges`): a page holds them in its frame's
     /// config, so a change of grant mounts it again; nil before its first load.
     private var granted: [String]?
@@ -178,11 +188,12 @@ import SwiftUI
         }
     }
 
-    /// The parent page: it runs only the bundled runtime and frames only the panel's own host.
+    /// The parent page: it runs only the bundled catalog file and runtime, and frames only the panel's own host.
     private static let page = """
     <!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src app-frame://runtime; style-src 'unsafe-inline'; frame-src app-frame:; base-uri 'none'; form-action 'none'">
     <style>html,body{margin:0;padding:0;background:transparent;height:100%}</style>
+    <script src="app-frame://runtime/CardCatalog.generated.js"></script>
     <script src="app-frame://runtime/PanelHost.generated.js"></script></head><body></body></html>
     """
 
@@ -211,7 +222,8 @@ import SwiftUI
         let sight: PhonePanelStops.Sight = if !active { .hidden }
             else if card == nil, panel.ownPresence, !decidedShown { .deciding }
             else { shown && !collapsed ? .inView : .hidden }
-        if stops.see(sight) { remount() }
+        // Before any later push, so the page hears them in order.
+        if stops.see(sight) { remount() } else { catchUp() }
     }
 
     /// The panel changed on the computer (a new version, a stop): a new version draws from its own files.
@@ -236,7 +248,7 @@ import SwiftUI
         assets?.cancel(); assets = nil
         view?.stopLoading(); view?.navigationDelegate = nil; view?.uiDelegate = nil; view = nil
         // What a self-deciding panel said stays through a remount, as the desktop keeps it until the panel leaves.
-        input = nil; stand = .loading
+        input = nil; stand = .loading; hold.clear(); handover.clear()
     }
 
     func updateTheme(_ theme: String, colorTheme: PhoneDrawnTheme?) {
@@ -311,22 +323,41 @@ import SwiftUI
         }
     }
 
-    /// A push from the computer the page may hear.
-    func push(_ channel: String, _ payload: PhoneJSON) {
-        guard stand == .drawn, let view, let value = try? payload.foundation else { return }
-        view.callAsyncJavaScript("window.phonePanel.push(channel, payload)", arguments: ["channel": channel, "payload": value],
-                                 in: nil, in: .page, completionHandler: nil)
+    private var hearsNow: Bool { PhonePanelHold.hears(stops.sight, said: said) }
+
+    /// The computer's pushes, one live or a replay's in order: the ones its panel hears reach the page now, or its hold
+    /// notes them.
+    func hear(_ pushes: [PhonePanelPush]) {
+        guard stand == .drawn else { return }
+        let own = pushes.filter(panel.hears)
+        guard !own.isEmpty else { return }
+        if hearsNow { handover.pushes(own) } else { hold.miss(own, keep: card == nil && panel.actsOutOfSight) }
     }
 
-    /// A replay's pushes, each `channel` and `payload`, in order in one call, so the page's reads run once for them all.
-    func pushes(_ list: [[String: Any]]) {
-        guard stand == .drawn, let view else { return }
-        view.callAsyncJavaScript("window.phonePanel.pushes(list)", arguments: ["list": list], in: nil, in: .page, completionHandler: nil)
+    /// One of the panels' turns (`PhonePanelHold.turnSeconds`): a page in view takes any reread that waited for reach.
+    func take(turn: Int) {
+        let keepsItselfOff = panel.ownPresence && said && !decidedShown
+        if hearsNow || PhonePanelHold.handsOver(turn: turn, keepsItselfOff: keepsItselfOff) { catchUp() }
     }
 
-    /// The phone reloaded what it held: every read the page made runs again.
+    /// Hands the page what it missed.
+    private func catchUp() {
+        guard stand == .drawn else { return }
+        switch hold.take(hears: hearsNow, acts: card == nil && panel.actsOutOfSight, inReach: session.contact == "in-reach") {
+        case .nothing: break
+        case .pushes(let missed): handover.pushes(missed)
+        case .reread: handover.then { [weak self] in self?.reread() }
+        }
+    }
+
+    /// The phone reloaded what it held: every read the page made runs again, once it shows.
     func resync() {
         guard stand == .drawn else { return }
+        hold.missReload()
+        if hearsNow { catchUp() }
+    }
+
+    private func reread() {
         view?.evaluateJavaScript("window.phonePanel?.resync()", completionHandler: nil)
     }
 
@@ -376,8 +407,12 @@ import SwiftUI
             contentHeight = max(1, min(20_000, payload["height"].numeric ?? 1))
             replyHandler(true, nil)
         case "shown":
-            decidedShown = payload["shown"] == .bool(true)
-            look()
+            let shown = payload["shown"] == .bool(true)
+            // A panel may say it again after each of its reads, which moves nothing and asks for no hand-over of its own.
+            if !said || shown != decidedShown {
+                decidedShown = shown; said = true
+                look()
+            }
             replyHandler(true, nil)
         case "unresponsive":
             follow(stops.stopped())
@@ -488,8 +523,9 @@ import SwiftUI
         guard !path.split(separator: "/").contains(where: { $0 == ".." || $0 == "." }) else { return nil }
         let script = ["Content-Type": "text/javascript"]
         switch host {
-        case "runtime" where path == "PanelHost.generated.js":
-            guard let file = Bundle.main.url(forResource: "PanelHost.generated", withExtension: "js"),
+        // The catalog file first, which the host reads the catalog and the language it sets from.
+        case "runtime" where path == "CardCatalog.generated.js" || path == "PanelHost.generated.js":
+            guard let file = Bundle.main.url(forResource: String(path.dropLast(3)), withExtension: "js"),
                   let data = try? Data(contentsOf: file) else { return nil }
             return (data, script)
         case "fonts" where path.range(of: "^[a-z0-9-]+\\.woff2$", options: .regularExpression) != nil:

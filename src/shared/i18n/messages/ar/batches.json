@@ -22,6 +22,7 @@
     "many": "الدفعة #{number} · التغييرات: {count}",
     "other": "الدفعة #{number} · التغييرات: {count}"
   },
+  "batchesPanelChangeClashesKey": "يتعارض مع {key}",
   "batchesPanelChangeClashesTrial": "يتعارض على التشغيل المبكر لـ #{number}",
   "batchesPanelChangeClashesWith": "يتعارض مع {branch}",
   "batchesPanelChangeFits": "جاهز",
@@ -29,6 +30,8 @@
   "batchesPanelChangeMoved": "تغيّر منذ الموافقة",
   "batchesPanelChangeRebuilding": "قيد إعادة البناء",
   "batchesPanelChangeRebuildingAhead": "قيد إعادة البناء، تعارض مع {key}",
+  "batchesPanelChangeRefused": "لا يمكنه الانضمام: {reason}",
+  "batchesPanelChangeTrying": "يُجرَّب الآن",
   "batchesPanelChangeUnchecked": "لم يُفحص بعد",
   "batchesPanelChangeWaitsBatchCombine": "بانتظار إعادة دمج #{number}",
   "batchesPanelChangeWaitsBatchRepair": "بانتظار إصلاح #{number}",
@@ -161,6 +164,15 @@
     "many": "{count} متعارضاً",
     "other": "{count} متعارضة"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "zero": "{count} متعارضة مع {key}",
+    "one": "{count} متعارض مع {key}",
+    "two": "{count} متعارضان مع {key}",
+    "few": "{count} متعارضة مع {key}",
+    "many": "{count} متعارضاً مع {key}",
+    "other": "{count} متعارضة مع {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "zero": "{count} متعارضة مع {branch}",
@@ -200,7 +212,25 @@
     "many": "{count} قيد إعادة البناء",
     "other": "{count} قيد إعادة البناء"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "zero": "{count} لا يمكنها الانضمام",
+    "one": "{count} لا يمكنه الانضمام",
+    "two": "{count} لا يمكنهما الانضمام",
+    "few": "{count} لا يمكنها الانضمام",
+    "many": "{count} لا يمكنه الانضمام",
+    "other": "{count} لا يمكنها الانضمام"
+  },
   "batchesPanelPracticeTrialNote": "تم التحقق على التشغيل المبكر للدفعة المعلّقة #{number}. التغيير المتعارض هناك يُطلب إعادة بنائه فقط عندما يصبح هذا التشغيل نسخة الدفعة.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "zero": "{count} تُجرَّب الآن",
+    "one": "{count} يُجرَّب الآن",
+    "two": "{count} يُجرَّبان الآن",
+    "few": "{count} تُجرَّب الآن",
+    "many": "{count} يُجرَّب الآن",
+    "other": "{count} تُجرَّب الآن"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "zero": "{count} لم تُفحص بعد",

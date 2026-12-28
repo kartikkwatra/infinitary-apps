@@ -28,8 +28,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  STABLE_VERSION: 0.8.22
-  STABLE_CODE: 8022
+  STABLE_VERSION: 0.8.23
+  STABLE_CODE: 8023
 
 jobs:
   release:
@@ -76,6 +76,8 @@ jobs:
           printf 'systemProp.org.gradle.internal.repository.%s\n' \
             "max.tentatives=7" "initial.backoff=5000" >> "$home/gradle.properties"
       - uses: ./.github/actions/android-tailscale
+      # Gradle reads the phone's generated files, which git does not hold.
+      - uses: ./.github/actions/phone-files
       # The release build type signs with the upload key only when one is given, so this build is unsigned and the
       # next steps align and sign it.
       - name: Build the release APK

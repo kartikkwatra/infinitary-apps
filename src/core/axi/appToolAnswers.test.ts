@@ -300,6 +300,25 @@ describe("appToolAnswers AXI output shaping", () => {
     ]);
   });
 
+  it("shapes a search that finds one task as a list, not as that task's overview", () => {
+    // The plan (INF-8383): a search's row adds `match`. Read as an overview, the
+    // answer lost how many tasks the search found.
+    const match = { in: "report" as const, ref: "7", snippet: "wrote parquet files" };
+    const { decoded } = renderAndDecode(
+      "infinitary-task-axi",
+      "tasks",
+      "tasks",
+      { text: "parquet" },
+      renderTasksList({
+        rows: [makeTaskRow({ key: "INF-1", status: "open", title: "First", match })],
+        total: 12,
+      }),
+    );
+    expect(decoded.shown).toBe(1);
+    expect(decoded.total).toBe(12);
+    expect(decoded.tasks).toEqual([{ key: "INF-1", status: "open", title: "First", match }]);
+  });
+
   it("shapes tasks --field pages from renderTasksFieldPage and --projects from renderProjectsResult", () => {
     const row = makeTaskRow({
       reports: [{ event_id: 1, text: "Verified" }],
@@ -451,6 +470,34 @@ describe("appToolAnswers AXI output shaping", () => {
         l.includes("--run-id 47563 --job-id 145809 --offset 3"),
       ),
     ).toBe(true);
+  });
+
+  // INF-18500's approved plan, part logs-once: the saved log's answer says where it is and how
+  // big, and a page's answer offers saving before the next page.
+  it("shapes a read_workflow log saved whole, and names --save before the next page", () => {
+    const run = { id: 47563, name: "batch", headSha: "b53b4e9d", attempt: 1, status: "completed" };
+    const job = {
+      id: 145809,
+      name: "Desktop journeys",
+      status: "completed",
+      conclusion: "failure",
+    };
+    const path = "/tasks/6f9a45eb/evidence/workflow-47563-job-145809-0a1b2c3d4e5f.txt";
+    const shaped = (answer: object) =>
+      renderAndDecode(
+        "infinitary-forge-axi",
+        "workflow",
+        "read_workflow",
+        { runId: 47563, jobId: 145809 },
+        JSON.stringify({ run, job, ...answer }),
+      ).decoded;
+    const saved = shaped({ path, bytes: 512_044, sha256: "0a1b2c3d4e5f", totalLines: 4_120 });
+    expect(saved).toMatchObject({ path, bytes: 512_044, totalLines: 4_120 });
+    expect(saved).not.toHaveProperty("lines");
+    const help = shaped({ offset: 1, nextOffset: 201, totalLines: 4_120, lines: ["Set up job"] })
+      .help as string[];
+    expect(help[0]).toContain("--run-id 47563 --job-id 145809 --save");
+    expect(help[1]).toContain("--offset 201");
   });
 
   it("shapes check_change with real ForgeCheckState values, keeps batch detail and link, and handles 0 checks", () => {

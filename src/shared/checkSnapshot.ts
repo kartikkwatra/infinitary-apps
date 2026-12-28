@@ -569,6 +569,18 @@ export function currentCheckState(delivery: {
   if (delivery.headSha && delivery.headSha !== reading.headSha) return CHECKS_OTHER_VERSION_WORDS;
   return checkSnapshotState(reading);
 }
+
+/** `currentCheckState` as a fact a person's window words in its own language. */
+export function currentCheckStateSaid(delivery: {
+  checks?: CheckSnapshot;
+  headSha?: string;
+}): SaidPart | undefined {
+  const reading = delivery.checks;
+  if (!reading) return undefined;
+  if (delivery.headSha && delivery.headSha !== reading.headSha) return CHECKS_OTHER_VERSION_SAID;
+  return checkSnapshotStateSaid(reading);
+}
+
 /** Existing merge-check status from facts, not a separate judgment of the work. */
 export function currentCheckStatus(
   delivery:

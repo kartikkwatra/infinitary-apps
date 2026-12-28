@@ -1,5 +1,10 @@
 import * as m from "@shared/i18n/messages.generated";
-import type { UpdateChannel, UpdateInstallResult, UpdateStatus } from "@shared/update";
+import {
+  nothingNewerNotice,
+  type UpdateChannel,
+  type UpdateInstallResult,
+  type UpdateStatus,
+} from "@shared/update";
 import { UPDATE_LATER, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { REMOTE_TIMEOUT_MS, git as runGit } from "../workspace/git";
 import { requestSourceUpdate, type StarterSession } from "./devStarter";
@@ -205,7 +210,7 @@ export function createSourceUpdateChecker(options: SourceUpdateOptions): UpdateC
       return {
         ...base,
         source,
-        notice: m.updateSourceUpToDate({ branch: copy.upstream }),
+        notice: nothingNewerNotice({ ...base, source }),
         ...(lastProblem ? { problem: lastProblem } : {}),
       };
     return {

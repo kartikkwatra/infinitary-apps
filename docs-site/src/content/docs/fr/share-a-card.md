@@ -21,7 +21,7 @@ Rien ne quitte votre ordinateur tant que vous n’appuyez pas sur **Créer le li
 Le panneau montre la page que les gens verront, et ce que vous pouvez changer avant qu’elle parte :
 
 - **Mots à masquer** : sélectionnez des mots dans la page et appuyez sur **Masquer les mots sélectionnés**, ou saisissez-les. Ils sont masqués partout où ils apparaissent.
-- **Informations privées trouvées** : les chemins de fichiers, les noms de vos ordinateurs, les adresses e-mail et les adresses réseau sont masqués jusqu’à ce que vous les affichiez. Les clés et les jetons ne sont jamais affichés.
+- **Informations privées trouvées** : les chemins de fichiers, les noms de vos ordinateurs, les adresses e-mail et les adresses réseau sont masqués jusqu’à ce que vous les affichiez. Il en va de même pour une valeur qui suit un nom comme `API_KEY=`, `token:` ou `--password`, listée comme **Mot de passe ou clé possible**, car il peut s’agir de texte ordinaire. Les clés et les jetons dans un format qu’Infinitary connaît ne sont jamais affichés.
 - **Images** : le texte contenu dans une image n’est pas détecté, alors excluez une image qui montre quelque chose de privé. Les images perdent leurs métadonnées cachées, comme l’endroit où elles ont été prises.
 - **Votre nom sur la page** : facultatif. Personne ne le vérifie.
 - **Durée du lien** : combien de jours le lien reste actif.

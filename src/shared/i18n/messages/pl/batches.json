@@ -20,6 +20,7 @@
     "many": "Pakiet #{number} · {count} zmian",
     "other": "Pakiet #{number} · {count} zmiany"
   },
+  "batchesPanelChangeClashesKey": "Koliduje z zadaniem {key}",
   "batchesPanelChangeClashesTrial": "Koliduje na wczesnym przebiegu pakietu #{number}",
   "batchesPanelChangeClashesWith": "Koliduje z gałęzią {branch}",
   "batchesPanelChangeFits": "Pasuje",
@@ -27,6 +28,8 @@
   "batchesPanelChangeMoved": "Zmieniona od zatwierdzenia",
   "batchesPanelChangeRebuilding": "Przebudowa",
   "batchesPanelChangeRebuildingAhead": "Przebudowa, kolidowała z zadaniem {key}",
+  "batchesPanelChangeRefused": "Nie może dołączyć: {reason}",
+  "batchesPanelChangeTrying": "Właśnie próbowana",
   "batchesPanelChangeUnchecked": "Jeszcze niesprawdzona",
   "batchesPanelChangeWaitsBatchCombine": "Czeka na ponowne połączenie pakietu #{number}",
   "batchesPanelChangeWaitsBatchRepair": "Czeka na naprawę pakietu #{number}",
@@ -151,6 +154,13 @@
     "many": "{count} koliduje",
     "other": "{count} koliduje"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} koliduje z zadaniem {key}",
+    "few": "{count} kolidują z zadaniem {key}",
+    "many": "{count} koliduje z zadaniem {key}",
+    "other": "{count} koliduje z zadaniem {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} koliduje z gałęzią {branch}",
@@ -182,7 +192,21 @@
     "many": "{count} w przebudowie",
     "other": "{count} w przebudowie"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} nie może dołączyć",
+    "few": "{count} nie mogą dołączyć",
+    "many": "{count} nie może dołączyć",
+    "other": "{count} nie może dołączyć"
+  },
   "batchesPanelPracticeTrialNote": "Sprawdzono na wczesnym przebiegu wstrzymanego pakietu #{number}. Zmiana, która tam koliduje, dostanie polecenie przebudowy dopiero wtedy, gdy ten przebieg stanie się wersją pakietu.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} właśnie próbowana",
+    "few": "{count} właśnie próbowane",
+    "many": "{count} właśnie próbowanych",
+    "other": "{count} właśnie próbowanej"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} jeszcze niesprawdzona",
