@@ -738,6 +738,58 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     };
     expect(linux.include.map((group) => group.files)).toEqual([requested.files]);
   });
+
+  /**
+   * INA-171: only GitHub's 404 for a workflow it does not list, as journeys.yml
+   * in a fork (run 52360803080), means there are no Linux timings to read. A
+   * server error there, or a main run's artifact list that cannot be read, must
+   * still fail the step.
+   */
+  it("still fails when GitHub cannot answer for a workflow or a run's artifacts", async () => {
+    const step = chooserSteps().find((each) => each.id === "linux-timing-runs");
+    const refusal = (status: number) => Object.assign(new Error("Refused"), { status });
+    type Method = (parameters: Record<string, unknown>) => Promise<unknown>;
+    const paginate = Object.assign(
+      async (method: Method, parameters: Record<string, unknown>) => method(parameters),
+      {
+        iterator: async function* (method: Method, parameters: Record<string, unknown>) {
+          yield { data: await method(parameters) };
+        },
+      },
+    );
+    const findTimings = (answers: { workflow?: Error; artifacts?: Error }) => {
+      const actions = {
+        getWorkflow: async () => {
+          if (answers.workflow) throw answers.workflow;
+          return { data: { state: "active" } };
+        },
+        listWorkflowRuns: async () => [{ id: 42921411028, conclusion: "success", run_attempt: 1 }],
+        listWorkflowRunArtifacts: async () => {
+          if (answers.artifacts) throw answers.artifacts;
+          return [];
+        },
+      };
+      return githubScript(String(step?.with?.script), [
+        "core",
+        "github",
+        "context",
+        "process",
+        "require",
+      ])(
+        {},
+        { rest: { actions }, paginate },
+        {
+          repo: { owner: "example", repo: "fork" },
+          payload: { repository: { default_branch: "main" } },
+        },
+        { env: { RUNNER_TEMP: scratchDir("refused-chooser-") } },
+        createRequire(import.meta.url),
+      );
+    };
+    await expect(findTimings({ workflow: refusal(502) })).rejects.toMatchObject({ status: 502 });
+    await expect(findTimings({ artifacts: refusal(404) })).rejects.toMatchObject({ status: 404 });
+  });
+
   /**
    * The chooser's own steps, from finding the newest passing batch's hosted
    * Linux timings to choosing, against GitHub's record of a passing batch that
