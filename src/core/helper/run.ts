@@ -405,7 +405,7 @@ export function startHelper(options: StartHelperOptions): StartHelperOutcome {
     },
     repeat: restClock.every,
     observed: (observation, processes, started, window, cpuWindow) =>
-      loadLine.observe(observation, processes, started, window, cpuWindow),
+      void loadLine.sample(observation, processes, started, window, cpuWindow),
     diskObserved: (disk) => loadLine.observeDisk(disk),
   });
   // Its git reaches where projects live through its own endpoint, which adds

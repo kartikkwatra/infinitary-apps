@@ -83,6 +83,7 @@ import {
 import type { CpuWindow, ProcessWindow } from "./resourceSampler";
 import type { FindServers } from "./runPrograms";
 import { RunUse } from "./runUse";
+import { NO_SERVICE_ROOM, readServiceRoom, SERVICES_FILE, type ServiceRoom } from "./serviceRoom";
 import { windowsJobs } from "./windowsProcesses";
 
 export { PASSING_WINDOW_MS } from "./loadFront";
@@ -265,6 +266,8 @@ export class LoadLine {
    * claim verifies a caller it already lists without another listing.
    */
   private table: { rows: ProcessReading[]; at: number } | undefined;
+  /** The named services as read beside the newest reading, whose memory figure theirs comes off. */
+  private services: ServiceRoom = NO_SERVICE_ROOM;
   /** Held claims, each told when the line changes so it can see whether its run did. */
   private readonly listeners = new Set<LoadListener>();
   /** Runs that left the line, oldest first, until the home keeps them (`loadEnded.ts`). */
@@ -289,6 +292,11 @@ export class LoadLine {
        * a saved run's job again after a restart (`adopt`). Absent on other systems.
        */
       jobs?: LoadJobs;
+      /**
+       * The room held for named services outside every task, read before each
+       * sample; absent reads this computer's (`readServiceRoom`).
+       */
+      services?: () => Promise<ServiceRoom>;
       /** Finds the programs that serve a run's own from outside its tree (`usedServers`). */
       servers?: FindServers;
       overridden?: (taskId: string) => boolean;
@@ -539,6 +547,17 @@ export class LoadLine {
     // A held claim answers on this: its run's order may be the same without it.
     this.notify();
     this.options.changed?.();
+  }
+
+  /**
+   * The sampler's reading, taken with the named services as they stand now: they
+   * are read first, so no run is admitted on the reading without them.
+   */
+  async sample(...reading: Parameters<LoadLine["observe"]>): Promise<void> {
+    this.services = await (this.options.services
+      ? this.options.services()
+      : readServiceRoom(join(dirname(this.options.stateFile), SERVICES_FILE)));
+    this.observe(...reading);
   }
 
   /** Reuses the sampler's completed reading and metadata; never starts another CPU window. */
@@ -957,7 +976,8 @@ export class LoadLine {
   }
 
   /**
-   * Memory counted as used less the measured resident memory of every run's programs, from
+   * Memory counted as used less the measured resident memory of every run's programs and
+   * what the named services use, whose growth is their jobs' own and no run's, from
    * a fresh reading with a process table. Without the table a run's own memory cannot
    * be told from memory outside it, so there is no figure. A daemon whose run has left the
    * line stays out too: handing it back as growth would credit it to the runs still going.
@@ -968,7 +988,7 @@ export class LoadLine {
     if (!current || !this.use.measured || awaitsLinux(current.value.memory)) return undefined;
     const used = memoryUsedBytes(current.value.memory);
     if (used === undefined) return undefined;
-    return used - this.use.resident();
+    return used - this.use.resident() - this.services.usedBytes;
   }
 
   private capacity(): LoadDemand | null {
@@ -1017,6 +1037,8 @@ export class LoadLine {
     this.front.mark(priorities);
     const remaining = off ? null : this.capacity();
     const outside = this.outsideUsed();
+    // What a running service job may still take, which no reading shows yet.
+    const serviceBytes = off ? 0 : this.services.heldBytes;
     let running = 0;
     // What the running runs hold together, each the larger of its reservation and its use.
     let reserved = 0;
@@ -1027,6 +1049,9 @@ export class LoadLine {
     // What the running runs' reservations leave of the crew's ceiling.
     let underCeiling = Infinity;
     if (remaining) {
+      // Services run outside the crew's groups, so this comes off the computer's free
+      // memory and not off the crew's ceiling.
+      remaining.memoryBytes -= serviceBytes;
       const unused = new Map<string, number>();
       for (const held of this.held) {
         if (held.state !== "running") continue;
@@ -1067,7 +1092,13 @@ export class LoadLine {
     // With nothing running, the front run's memory ask is judged against installed
     // memory less the same margin, not today's free reading (INF-2165 direction A).
     // Pressure and a fresh reading still gate it through capacity().
-    const installed = most ?? 0;
+    // A service's job comes off installed memory too, never off `most`: a run waits
+    // out a job, and is not refused for it.
+    const lone = this.empty()?.memoryBytes;
+    const installed = Math.min(
+      (lone ?? 0) - serviceBytes,
+      this.options.crewCeiling?.() ?? Number.POSITIVE_INFINITY,
+    );
     let front: string | undefined;
     let frontPassing = false;
     let blocked: string | undefined;
@@ -1089,7 +1120,7 @@ export class LoadLine {
     const compared = (kept: number): LoadDemand | null =>
       remaining === null
         ? null
-        : running === 0
+        : running === 0 && serviceBytes === 0
           ? { cpu: round(remaining.cpu), memoryBytes: installed }
           : {
               cpu: round(remaining.cpu),
@@ -1131,11 +1162,8 @@ export class LoadLine {
       }
       const ask = askOf(held.demand);
       const kept = Math.max(lowered, held.demand.memoryBytes - ask.memoryBytes);
-      const measured =
-        remaining !== null &&
-        running > 0 &&
-        ask.cpu <= remaining.cpu &&
-        ask.memoryBytes <= roomBeside(remaining.memoryBytes, kept);
+      const free = remaining !== null && ask.memoryBytes <= roomBeside(remaining.memoryBytes, kept);
+      const measured = remaining !== null && running > 0 && ask.cpu <= remaining.cpu && free;
       // Behind a blocked front only measured room counts: the lone-run rule is the front's.
       // Only a run of the front's own priority, whose task holds no more, passes it.
       const fits =
@@ -1146,7 +1174,9 @@ export class LoadLine {
             priority === frontPriority &&
             (holdings.get(held.taskId) ?? 0) <= (holdings.get(frontTask) ?? 0)
           : running === 0
-            ? held.demand.memoryBytes <= installed
+            ? // While a service's job runs, installed memory is not the run's alone:
+              // it needs the memory free as well, whatever the processors are doing.
+              held.demand.memoryBytes <= installed && (serviceBytes === 0 || free)
             : measured);
       const entry = {
         taskId: held.taskId,
@@ -1155,6 +1185,7 @@ export class LoadLine {
         ...moved(held.demand, ask),
         ...(priority === NORMAL_PRIORITY ? {} : { priority }),
         capacity: compared(kept),
+        ...(serviceBytes ? { serviceBytes } : {}),
         ...(pressure ? { pressure } : {}),
         running,
       };
@@ -1191,7 +1222,7 @@ export class LoadLine {
       entries.push({
         ...entry,
         event: "admit",
-        basis: !fits ? "override" : running === 0 ? "installed" : "capacity",
+        basis: !fits ? "override" : running === 0 && serviceBytes === 0 ? "installed" : "capacity",
         ...(fits && front !== undefined ? { passed: front } : {}),
       });
       if (remaining) {

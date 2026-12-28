@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "heavy-runs-leave-room-for-services",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Heavy work leaves room for your own CI runner",
+      "body": "A Linux computer can now name a self-hosted GitHub runner and the memory one of its jobs needs. While a job runs there, your crew's heavy commands wait rather than take that memory. Ask your first mate to name the service on the computer that runs it.",
+      "noPicture": "Nothing new appears on screen: a command that waits reads as waiting, as before.",
+      "noDocsSite": "No page of the site describes how heavy commands wait for memory, and nothing changes on a computer that names no service.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

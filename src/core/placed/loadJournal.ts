@@ -32,7 +32,7 @@ export type LoadJournalEntry = {
   /** What the line had left to give when it compared, or null without a fresh normal reading. */
   capacity?: LoadDemand | null;
   /**
-   * installed: judged against installed memory with nothing running; override: a recorded
+   * installed: judged against installed memory with nothing running and nothing held for a service; override: a recorded
    * override passed it; scheduler-off: the computer's System resource scheduler is off, so
    * the line compared nothing and admitted it at its claim.
    */
@@ -40,6 +40,8 @@ export type LoadJournalEntry = {
   /** Blocked front's passing rule: window while smaller runs may pass (PASSING_WINDOW_MS), closed after it. */
   passing?: "window" | "closed";
   pressure?: string;
+  /** What was held back for named services' running jobs when it compared. */
+  serviceBytes?: number;
   /** A run held because its task's disk read this many free bytes, under the floor. */
   diskFreeBytes?: number;
   running?: number;

@@ -362,6 +362,7 @@ Missing or stale readings admit nothing.
 The shared `resourceCapacity` owner retains the existing placement margins: 80 percent of observed idle processor capacity, and available memory minus the greater of 512 MiB or 10 percent of installed memory.
 With no admitted run, the first waiting request starts when its memory declaration is at most installed memory less that same memory margin, regardless of processor load or today's available memory (INF-1685 and INF-2165, direction A).
 It still needs a fresh reading with a memory figure and normal pressure.
+While a named service runs a job, it needs more ("Room for services outside the line").
 Where task programs run under the crew's memory ceiling,
 in groups of their own on Linux or in the crew job on Windows,
 the most is the lower of that and the crew's memory ceiling,
@@ -594,6 +595,36 @@ The look reads names and sizes only, with no administrator rights: the app's own
 A finished task's folder in Claude's scratch folder is a finished task's leftover, offered and recommended.
 It offers finished tasks' leftovers, recommended, and files a tool makes again, never recommended; anything else large with no established owner, the first mate's record, open tasks' files and personal files are named, never offered.
 It deletes only the captain's explicit picks, after reading each owner's status again and checking the folder is the one it measured, and then measures the free space again against the short figure.
+
+## Room for services outside the line
+
+A program outside every task, such as a self-hosted CI runner kept as a systemd user service, is in the memory reading only as it stands now.
+What its job may still take is not, so a run admitted into that room can leave the computer short and the kernel stops one of the two.
+A computer names such services in `load/services.json`, beside its saved holds, with the memory one job needs, the service's own programs included:
+
+```json
+{ "services": [{ "unit": "bayescal-checks.service", "memoryMiB": 5000 }] }
+```
+
+A service runs a job while its control group lists a program named `Runner.Worker`, which GitHub's runner starts for each job.
+Meanwhile the line holds back that figure less what the group already uses without its file cache (`readServiceRoom`, `src/core/placed/serviceRoom.ts`).
+An idle runner, a stopped service and a group past its figure hold nothing.
+The line reads the file and the group with each resource reading, so an edit needs no restart.
+
+The room held comes off every admission:
+
+- A run beside others gets the free memory less that room.
+  Its own reservation stays 60% of what it declares, and the crew's ceiling is unchanged, since a service is no task's program.
+- A run with nothing running is judged against installed memory less that room, and its reservation must also fit in the free memory, as beside others.
+  Idle processors are still not asked of it.
+- A run that declares more than what is left waits for the job to end; only the most this computer can ever give refuses one.
+
+A started run is never stopped or paused, and a recorded override and a scheduler that is off still admit ("When the scheduler is off").
+What the named groups use is left out of the growth credited back to running runs.
+A service sits in a slice of the person's systemd, `app.slice` unless its unit names another.
+A job must run inside its service's group to be seen and counted: work it hands to a container engine or another service is neither.
+Only Linux has these groups, so a Mac or Windows computer holds nothing.
+A run another of the person's computers sends here reads this computer's memory itself and takes no account of the file ("Sharing that computer's memory").
 
 ## What a run reserves
 
@@ -972,7 +1003,7 @@ Beside its saved holds the line appends one JSON line per event to `load/journal
 Each line about a run whose task priority is not normal names it (`priority`).
 It records a run joining the line and how many runs wait ahead of it,
 each admission with the capacity it compared against and its basis (measured capacity,
-installed memory for a lone run,
+installed memory for a lone run with nothing held for a service,
 or a recorded override) and,
 for a run that passed the first in line,
 that run's hold,
@@ -981,6 +1012,7 @@ a blocked front with that capacity and which passing rule applied (`window` whil
 an admission that lapsed uncollected,
 a running run that passed its reservation with the one it holds from then on (`raise`),
 a program that exited with its leftovers' resident memory and its peak so far,
+the memory held for named services' jobs when it compared (`serviceBytes`),
 each release and why,
 a running run's release with its peak (`peakBytes` and `readings`,
 or `readings: 0` when no reading measured it,
