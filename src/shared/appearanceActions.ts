@@ -21,6 +21,7 @@ import {
   crewGroupingValue,
   crewLabelsValue,
   crewModelNamesValue,
+  panelsInFocusValue,
   sideBySideValue,
   sizeValue,
   washValue,
@@ -148,6 +149,19 @@ export const appearanceLines = {
     toRequest: (v, current) => [{ ...(current as Appearance), sideBySideViews: v.on }],
     readValue: sideBySideValue,
     done: (v) => `side-by-side views ${v.on ? "on" : "off"}`,
+  },
+  "panels-in-focus": {
+    fields: ["panelsInFocus"],
+    area: "appearance",
+    tier: "asked",
+    change: "inf:settings:appearance:set",
+    current: "inf:settings:appearance:get",
+    value: z.strictObject({ shown: z.boolean() }),
+    // i18n-exempt: served to the first mate, a model, never shown
+    line: "Side panels in focus mode, when asked: shown true keeps both side panel columns while focus mode is on; false (the default) closes them until focus goes off. It changes nothing while focus is off.",
+    toRequest: (v, current) => [{ ...(current as Appearance), panelsInFocus: v.shown }],
+    readValue: panelsInFocusValue,
+    done: (v) => `side panels in focus mode ${v.shown ? "shown" : "hidden"}`,
   },
   "crew-grouping": {
     fields: ["crewGrouping"],

@@ -12,6 +12,7 @@
   "refuseEveryProjectIsShown": "すべてのプロジェクトが表示されています",
   "refuseFirstMateCannotControl": "このコンピュータからは操作できません",
   "refuseFirstMateShownNow": "すでに表示中です",
+  "refuseFocusModeIsOff": "集中モードはオフです",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary はこのコピーのインストール方法を確認できませんでした",
   "refuseNoCallIsOn": "通話中ではありません",
   "refuseNoCardInThisProjectIsPutAside": {

@@ -68,6 +68,8 @@ export type AppearanceSlice = {
   cardView: CardView;
   /** Whether a wide window shows the views side by side as columns (docs/renderer.md, "Side-by-side views"). */
   sideBySideViews: boolean;
+  /** Whether the side panels stay while focus mode is on (docs/project-focus.md, "Focus mode"). */
+  panelsInFocus: boolean;
   /**
    * Whether the window draws emails, network addresses and keys in the open,
    * rather than hidden until pressed (docs/private-details.md).
@@ -121,6 +123,7 @@ export type AppearanceSlice = {
   setCrewGrouping: (grouping: CrewGrouping) => void;
   setCardView: (view: CardView) => void;
   setSideBySideViews: (on: boolean) => void;
+  setPanelsInFocus: (shown: boolean) => void;
   setPrivateDetailsShown: (shown: boolean) => void;
   setAmbientMusic: (on: boolean) => void;
   setAmbientPlaysWhenAway: (plays: boolean) => void;
@@ -153,6 +156,7 @@ function lookOf(s: ShellState, appearance: Appearance): Partial<ShellState> {
     // disk, never from these, so the overlay leaves the window's look as it is.
     cardView: overlay ? "stack" : (appearance.cardView ?? "stack"),
     sideBySideViews: overlay ? false : (appearance.sideBySideViews ?? true),
+    panelsInFocus: appearance.panelsInFocus ?? false,
     privateDetailsShown: appearance.privateDetailsShown ?? false,
     ambientMusic: appearance.ambientMusic ?? false,
     ambientPlaysWhenAway: appearance.ambientPlaysWhenAway ?? false,
@@ -279,6 +283,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
         crewGrouping: s.crewGrouping,
         cardView: s.cardView,
         sideBySideViews: s.sideBySideViews,
+        panelsInFocus: s.panelsInFocus,
         ...(s.privateDetailsShown ? { privateDetailsShown: true } : {}),
         ambientMusic: s.ambientMusic,
         ambientPlaysWhenAway: s.ambientPlaysWhenAway,
@@ -310,6 +315,7 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     crewGrouping: "computer",
     cardView: "stack",
     sideBySideViews: true,
+    panelsInFocus: false,
     privateDetailsShown: false,
     ambientMusic: false,
     ambientPlaysWhenAway: false,
@@ -389,6 +395,10 @@ export function appearanceSlice(set: ShellSet, get: ShellGet): AppearanceSlice {
     setSideBySideViews: (sideBySideViews) => {
       set({ sideBySideViews });
       saveAppearance("sideBySideViews", { sideBySideViews });
+    },
+    setPanelsInFocus: (panelsInFocus) => {
+      set({ panelsInFocus });
+      saveAppearance("panelsInFocus", { panelsInFocus });
     },
     setPrivateDetailsShown: (privateDetailsShown) => {
       set({ privateDetailsShown });

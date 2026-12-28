@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Перейти к ответу в карточке",
   "commandFocusCardReplyWords": "что добавить, комментарий",
   "commandFocusMainMessage": "Перейти к главному сообщению",
+  "commandFocusModePanels": "Показать или скрыть боковые панели в режиме фокусировки",
+  "commandFocusModePanelsWords": "режим фокусировки боковые панели показать скрыть оставить",
   "commandFocusModeToggle": "Включить или выключить режим фокусировки",
   "commandFocusModeToggleWords": "режим фокусировки не беспокоить тишина уведомления отвлечения",
   "commandHomeUpdate": "Обновить компьютер старпома",

@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Ir a la respuesta de la tarjeta",
   "commandFocusCardReplyWords": "algo que agregar, comentario",
   "commandFocusMainMessage": "Ir al mensaje principal",
+  "commandFocusModePanels": "Mostrar u ocultar los paneles laterales en el modo de concentración",
+  "commandFocusModePanelsWords": "modo de concentración paneles laterales mostrar ocultar mantener",
   "commandFocusModeToggle": "Activar o desactivar el modo de concentración",
   "commandFocusModeToggleWords": "modo concentración no molestar silencio notificaciones interrupciones",
   "commandHomeUpdate": "Actualizar la computadora del primer oficial",

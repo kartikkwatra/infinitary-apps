@@ -122,6 +122,8 @@
   "commandFocusCardReply": "カードの返信欄へ移動",
   "commandFocusCardReplyWords": "追記, コメント, 返信",
   "commandFocusMainMessage": "メインのメッセージ欄へ移動",
+  "commandFocusModePanels": "集中モードでサイドパネルの表示を切り替える",
+  "commandFocusModePanelsWords": "集中モード サイドパネル 表示 非表示",
   "commandFocusModeToggle": "集中モードを切り替える",
   "commandFocusModeToggleWords": "集中モード おやすみ 静か 通知 割り込み",
   "commandHomeUpdate": "一等航海士のコンピューターをアップデート",

@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Đi tới phần trả lời của thẻ",
   "commandFocusCardReplyWords": "thêm ý kiến, bình luận",
   "commandFocusMainMessage": "Đi tới tin nhắn chính",
+  "commandFocusModePanels": "Hiện hoặc ẩn bảng bên trong chế độ tập trung",
+  "commandFocusModePanelsWords": "chế độ tập trung bảng bên hiện ẩn giữ",
   "commandFocusModeToggle": "Bật hoặc tắt chế độ tập trung",
   "commandFocusModeToggleWords": "chế độ tập trung không làm phiền yên lặng thông báo gián đoạn",
   "commandHomeUpdate": "Cập nhật máy tính của thuyền phó",

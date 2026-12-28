@@ -12,6 +12,7 @@
     "other": "{count} محجوزة"
   },
   "focusModeHeldList": "البطاقات المحجوزة",
+  "focusModeHidePanels": "إخفاء اللوحات الجانبية",
   "focusModeKeep": "مواصلة التركيز",
   "focusModeMerged": "مدمج",
   "focusModeMergedCount": {
@@ -36,6 +37,7 @@
   "focusModeOn": "التركيز مفعّل",
   "focusModeOpen": "فتح",
   "focusModeShowFirst": "عرض الأولى",
+  "focusModeShowPanels": "إظهار اللوحات الجانبية",
   "focusModeTurnOff": "إيقاف التركيز",
   "focusModeTurnOn": "تشغيل التركيز"
 }

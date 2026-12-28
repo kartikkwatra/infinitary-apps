@@ -12,6 +12,7 @@
   "refuseEveryProjectIsShown": "Показаны все проекты",
   "refuseFirstMateCannotControl": "Этот компьютер не может им управлять",
   "refuseFirstMateShownNow": "Он показан сейчас",
+  "refuseFocusModeIsOff": "Режим фокусировки выключен",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary не удалось определить, как была установлена эта копия",
   "refuseNoCallIsOn": "Сейчас нет звонка",
   "refuseNoCardInThisProjectIsPutAside": {

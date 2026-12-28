@@ -92,6 +92,7 @@ const FIRST_MATE_TRAILS: ReadonlySet<ActionName> = new Set([
   "show-card",
   "card-aside",
   "card-view",
+  "panels-in-focus",
 ]);
 const CARD_VIEW_FOLLOWS = contractChange("card-view-follows");
 

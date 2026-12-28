@@ -438,6 +438,19 @@ export const KEYBOARD_COMMANDS = {
       return searchWords(m.commandFocusModeToggleWords());
     },
   },
+  "focus-mode.panels": {
+    get label() {
+      return m.commandFocusModePanels();
+    },
+    scope: "window",
+    runs: "shell",
+    repeat: false,
+    risk: "view",
+    keys: [{ key: "b", meta: true, shift: true }],
+    get searchWords() {
+      return searchWords(m.commandFocusModePanelsWords());
+    },
+  },
   // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
   "first-mates.open": {
     get label() {

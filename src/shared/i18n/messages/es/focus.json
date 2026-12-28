@@ -9,6 +9,7 @@
     "other": "{count} retenidas"
   },
   "focusModeHeldList": "Tarjetas retenidas",
+  "focusModeHidePanels": "Ocultar los paneles laterales",
   "focusModeKeep": "Seguir concentrado",
   "focusModeMerged": "Fusionado",
   "focusModeMergedCount": {
@@ -27,6 +28,7 @@
   "focusModeOn": "Concentración activa",
   "focusModeOpen": "Abrir",
   "focusModeShowFirst": "Ver la primera",
+  "focusModeShowPanels": "Mostrar los paneles laterales",
   "focusModeTurnOff": "Desactivar la concentración",
   "focusModeTurnOn": "Activar la concentración"
 }

@@ -59,6 +59,7 @@ import { commandRefusal, FIND_A_TASK, type WindowFacts } from "./commandRefusals
 import { callRefusal, mainMessageRefusal } from "./composer";
 import { landLostFocus, typingWhereFocusRested } from "./focusLanding";
 import { focusMode } from "./focusMode";
+import { focusRails } from "./focusRails";
 import { available, modalOpen } from "./focusRecovery";
 import { checkHomeUpdate, homeLeads, useHomeUpdateState } from "./homeUpdateState";
 import { noteNativeFocusPress, pressesSoFar } from "./presses";
@@ -488,6 +489,7 @@ const SHELL_COMMANDS: Readonly<Record<ShellCommandId, (via: CommandVia) => void>
   "crew.browse": () => window.dispatchEvent(new Event("inf:browse-crew")),
   "computers.next": () => crewOrbit().setPage(crewOrbit().page + 1),
   "focus-mode.toggle": () => focusMode.toggle(),
+  "focus-mode.panels": () => focusRails.toggle(),
   "project-focus.open": () => projectFocus.askOpen(),
   "project-focus.clear": () => projectFocus.pick(null),
   "first-mates.open": () => useShellStore.setState({ firstMatesOpen: true }),

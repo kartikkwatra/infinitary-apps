@@ -10,6 +10,7 @@
     "other": "{count} отложено"
   },
   "focusModeHeldList": "Отложенные карточки",
+  "focusModeHidePanels": "Скрыть боковые панели",
   "focusModeKeep": "Продолжать фокусировку",
   "focusModeMerged": "Слито",
   "focusModeMergedCount": {
@@ -30,6 +31,7 @@
   "focusModeOn": "Фокусировка включена",
   "focusModeOpen": "Открыть",
   "focusModeShowFirst": "Показать первую",
+  "focusModeShowPanels": "Показать боковые панели",
   "focusModeTurnOff": "Выключить фокусировку",
   "focusModeTurnOn": "Включить фокусировку"
 }

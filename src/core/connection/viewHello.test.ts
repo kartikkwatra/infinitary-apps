@@ -176,3 +176,19 @@ describe("a device list sent to a view that may not know a work service's join",
     expect(lookFor("inf:devices", [service], unreadLook(newer))).toEqual([service]);
   });
 });
+
+// The ask: an option to see the side panels in focus mode, kept per computer.
+// A window that has not the `panels-in-focus` change reads the look strictly,
+// so it is never sent the choice (docs/saved-data-compatibility.md).
+describe("a look sent to a view that may not know side panels in focus mode", () => {
+  const older = { protocolVersion: "16.0.0", system: "macos", changes: ["side-by-side-views"] };
+  const newer = { ...older, changes: ["side-by-side-views", "panels-in-focus"] };
+
+  it("leaves the choice out for an older view and sends it to a newer one", () => {
+    const look = { theme: "light", panelsInFocus: true };
+    expect(lookFor("inf:settings:appearance:get", look, unreadLook(older))).toEqual({
+      theme: "light",
+    });
+    expect(lookFor("inf:settings:appearance:get", look, unreadLook(newer))).toEqual(look);
+  });
+});

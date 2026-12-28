@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Aller à la réponse de la carte",
   "commandFocusCardReplyWords": "ajouter, commentaire, remarque",
   "commandFocusMainMessage": "Aller au message principal",
+  "commandFocusModePanels": "Afficher ou masquer les panneaux latéraux en mode concentration",
+  "commandFocusModePanelsWords": "mode concentration panneaux latéraux afficher masquer garder",
   "commandFocusModeToggle": "Activer ou désactiver le mode concentration",
   "commandFocusModeToggleWords": "mode concentration ne pas déranger silence notifications interruptions",
   "commandHomeUpdate": "Mettre à jour l’ordinateur du second",

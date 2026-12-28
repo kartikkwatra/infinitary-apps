@@ -7,6 +7,7 @@
     "other": "{count} 件を保留中"
   },
   "focusModeHeldList": "保留中のカード",
+  "focusModeHidePanels": "サイドパネルを隠す",
   "focusModeKeep": "集中を続ける",
   "focusModeMerged": "マージ済み",
   "focusModeMergedCount": {
@@ -21,6 +22,7 @@
   "focusModeOn": "集中モード",
   "focusModeOpen": "開く",
   "focusModeShowFirst": "最初のカードを見る",
+  "focusModeShowPanels": "サイドパネルを表示",
   "focusModeTurnOff": "集中モードをオフにする",
   "focusModeTurnOn": "集中モードをオンにする"
 }

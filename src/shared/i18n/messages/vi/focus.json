@@ -7,6 +7,7 @@
     "other": "Đang giữ {count} thẻ"
   },
   "focusModeHeldList": "Các thẻ đang giữ",
+  "focusModeHidePanels": "Ẩn bảng bên",
   "focusModeKeep": "Tiếp tục tập trung",
   "focusModeMerged": "Đã hợp nhất",
   "focusModeMergedCount": {
@@ -21,6 +22,7 @@
   "focusModeOn": "Đang tập trung",
   "focusModeOpen": "Mở",
   "focusModeShowFirst": "Xem thẻ đầu tiên",
+  "focusModeShowPanels": "Hiện bảng bên",
   "focusModeTurnOff": "Tắt chế độ tập trung",
   "focusModeTurnOn": "Bật chế độ tập trung"
 }

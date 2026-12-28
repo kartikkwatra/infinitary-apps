@@ -12,6 +12,7 @@
   "refuseEveryProjectIsShown": "Ya se muestran todos los proyectos",
   "refuseFirstMateCannotControl": "Este ordenador no puede controlarlo",
   "refuseFirstMateShownNow": "Ya se muestra",
+  "refuseFocusModeIsOff": "El modo de concentración está desactivado",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Infinitary no pudo confirmar cómo se instaló esta copia",
   "refuseNoCallIsOn": "No hay ninguna llamada en curso",
   "refuseNoCardInThisProjectIsPutAside": {

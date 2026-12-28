@@ -594,7 +594,7 @@ which holds it while the card layer,
 `PromptRoom`,
 Settings or focus mode needs it,
 so a card leaving never unfolds rails the input still needs folded.
-Focus mode closes the rails as Settings does,
+Focus mode, unless the captain keeps the panels, closes the rails as Settings does,
 out of the row at their own width,
 and a closed rail (`data-rail-closed`) also asks for no room,
 so no card or input gives way to it (`docs/project-focus.md`,

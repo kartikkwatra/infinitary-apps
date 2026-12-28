@@ -1661,6 +1661,7 @@ declare module "@infinitary/contracts" {
     | "runbook-copy"
     | "show-in-dock"
     | "show-whats-new"
+    | "panels-in-focus"
     | "side-by-side-views"
     | "start-at-login"
     | "summary-point"

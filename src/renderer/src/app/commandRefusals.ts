@@ -32,6 +32,7 @@ import { secretsMoveRefusal } from "../settings/secretsMove";
 import { searchableCard } from "./cardSearchRows";
 import { cardStage } from "./cardStage";
 import { callRefusal, mainMessageRefusal } from "./composer";
+import { focusMode } from "./focusMode";
 import {
   cardFindable,
   isHeldEntry,
@@ -374,6 +375,7 @@ const REFUSALS: Readonly<
         : null,
   // Turning focus on or off is safe wherever its key is heard.
   "focus-mode.toggle": () => null,
+  "focus-mode.panels": () => (focusMode.isOn() ? null : m.refuseFocusModeIsOff()),
   "project-focus.open": (s, facts) =>
     s.view !== "home"
       ? m.refuseSettingsIsOpen()

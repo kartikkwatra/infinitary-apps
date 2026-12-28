@@ -8,6 +8,7 @@
     "other": "{count} held"
   },
   "focusModeHeldList": "Held cards",
+  "focusModeHidePanels": "Hide side panels",
   "focusModeKeep": "Keep focusing",
   "focusModeMerged": "Merged",
   "focusModeMergedCount": {
@@ -24,6 +25,7 @@
   "focusModeOn": "Focus on",
   "focusModeOpen": "Open",
   "focusModeShowFirst": "Show the first",
+  "focusModeShowPanels": "Show side panels",
   "focusModeTurnOff": "Turn focus off",
   "focusModeTurnOn": "Turn focus on"
 }

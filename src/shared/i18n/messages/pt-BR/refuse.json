@@ -12,6 +12,7 @@
   "refuseEveryProjectIsShown": "Todos os projetos estão sendo mostrados",
   "refuseFirstMateCannotControl": "Este computador não pode controlá-lo",
   "refuseFirstMateShownNow": "Ele já está sendo exibido",
+  "refuseFocusModeIsOff": "O modo foco está desativado",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "O Infinitary não conseguiu confirmar como esta cópia foi instalada",
   "refuseNoCallIsOn": "Nenhuma ligação em andamento",
   "refuseNoCardInThisProjectIsPutAside": {

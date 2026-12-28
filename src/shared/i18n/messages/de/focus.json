@@ -8,6 +8,7 @@
     "other": "{count} zurückgehalten"
   },
   "focusModeHeldList": "Zurückgehaltene Karten",
+  "focusModeHidePanels": "Seitenleisten ausblenden",
   "focusModeKeep": "Fokus behalten",
   "focusModeMerged": "Zusammengeführt",
   "focusModeMergedCount": {
@@ -24,6 +25,7 @@
   "focusModeOn": "Fokus an",
   "focusModeOpen": "Öffnen",
   "focusModeShowFirst": "Erste anzeigen",
+  "focusModeShowPanels": "Seitenleisten anzeigen",
   "focusModeTurnOff": "Fokus ausschalten",
   "focusModeTurnOn": "Fokus einschalten"
 }

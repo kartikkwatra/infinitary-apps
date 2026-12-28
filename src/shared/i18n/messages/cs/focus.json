@@ -10,6 +10,7 @@
     "other": "{count} pozdržených"
   },
   "focusModeHeldList": "Pozdržené karty",
+  "focusModeHidePanels": "Skrýt postranní panely",
   "focusModeKeep": "Soustředit se dál",
   "focusModeMerged": "Sloučeno",
   "focusModeMergedCount": {
@@ -30,6 +31,7 @@
   "focusModeOn": "Soustředění zapnuto",
   "focusModeOpen": "Otevřít",
   "focusModeShowFirst": "Ukázat první",
+  "focusModeShowPanels": "Zobrazit postranní panely",
   "focusModeTurnOff": "Vypnout soustředění",
   "focusModeTurnOn": "Zapnout soustředění"
 }

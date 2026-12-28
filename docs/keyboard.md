@@ -160,6 +160,7 @@ Every reader takes the installed map ("The installed map"), never the catalog's 
 | `models.check`, Check for new models | window, run by the shell page | none: chosen by name (models, refresh, new, list, subscription and account find it too) |
 | `devices.try-again`, Try again to reach your computers | window, run by the shell page | none: chosen by name (devices, ssh, reconnect and connect find it too), only where Devices shows |
 | `focus-mode.toggle`, Turn focus on or off | window, run by the shell page | ⇧⌘D (the control beside the project pill finds it too) |
+| `focus-mode.panels`, Show or hide side panels in focus mode | window, run by the shell page | ⇧⌘B; refused while focus is off |
 | `project-focus.open`, Focus on a project | window, run by the shell page | ⇧⌘P (filter, project and pill find it too) |
 | `project-focus.clear`, Show all projects | window, run by the shell page | none: chosen by name (filter, focus, project and clear find it too) |
 | `first-mates.open`, Switch first mate | window, run by the shell page | ⌘I (first mate, computer, switch and other find it too) |
@@ -194,7 +195,7 @@ These keys are not commands and keep their own owners:
 A side panel adds its own commands to the window's (`commands` in its `manifest.json`; `docs/ui-plugins.md`, "A panel's cards"), whoever made it.
 Each is a window command the shell page runs, `panel:<panel>/<command>`, that never repeats on a held key and only shows or brings forward: it puts up one of the panel's named cards at the front of the stack, from anywhere, the panel collapsed or not, with the keyboard's focus in the card once it is drawn, or it presses one of the panel's header buttons, or asks the panel by a name of its own with no button (`asks`), either of which opens the panel and asks it.
 An ask brings its panel into sight: a shown card that folds the docks gives up what folds them, as its Show panels edge tabs would, its thread collapsed into its foot and then its width returned to regular, each only where the docks need it (`askPanelRoom`; `panelsBack` in `app/stage/entryView.ts`), so what the ask opens, such as the Tasks search, keeps its caret.
-While focus mode has the side panels closed, the ask brings both sides back until focus is turned off (`docs/project-focus.md`, "Focus mode").
+While focus mode has the side panels closed, the ask brings both sides back until focus is turned off or the captain hides them (`docs/project-focus.md`, "Focus mode").
 A maximized card, or one that would still fold the docks after both moves, as any card does in the smallest window with a dock open, gives up nothing, and the panel stays folded with it.
 A focus move still waiting for the card to draw is forgotten once command search opens or the stage has shown that card and then shows another entry, even if the first card returns before it draws.
 The id is how a key a person gives it is kept: a saved key whose panel is not here now is listed under the commands this window does not know, runs nothing, survives Reset all keys, and works again when the panel comes back.

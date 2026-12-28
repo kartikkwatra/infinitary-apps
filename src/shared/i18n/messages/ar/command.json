@@ -122,6 +122,8 @@
   "commandFocusCardReply": "الانتقال إلى رد البطاقة",
   "commandFocusCardReplyWords": "إضافة, تعليق, رد",
   "commandFocusMainMessage": "الانتقال إلى الرسالة الرئيسية",
+  "commandFocusModePanels": "إظهار أو إخفاء اللوحات الجانبية في وضع التركيز",
+  "commandFocusModePanelsWords": "وضع التركيز اللوحات الجانبية إظهار إخفاء إبقاء",
   "commandFocusModeToggle": "تشغيل وضع التركيز أو إيقافه",
   "commandFocusModeToggleWords": "وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات",
   "commandHomeUpdate": "تحديث حاسوب نائب القبطان",

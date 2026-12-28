@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Zur Antwort der Karte gehen",
   "commandFocusCardReplyWords": "ergänzen, hinzufügen, Kommentar, kommentieren",
   "commandFocusMainMessage": "Zur Hauptnachricht gehen",
+  "commandFocusModePanels": "Seitenleisten im Fokusmodus ein- oder ausblenden",
+  "commandFocusModePanelsWords": "Fokusmodus Seitenleisten Bereiche anzeigen ausblenden behalten",
   "commandFocusModeToggle": "Fokusmodus ein- oder ausschalten",
   "commandFocusModeToggleWords": "fokusmodus nicht stören ruhe mitteilungen unterbrechungen",
   "commandHomeUpdate": "Computer des ersten Offiziers aktualisieren",

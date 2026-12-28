@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "focus-mode-side-panels-option",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "You can keep the side panels while focus mode is on",
+      "body": "While focus is on, a button beside the moon shows or hides the panels on both sides, as does Ctrl+Shift+B (⇧⌘B on a Mac). Your choice is remembered the next time you focus. Panels start hidden.",
+      "noPicture": "This computer's own build; no release picture is published from it.",
+      "noDocsSite": "No hand-written page covers focus mode; the keyboard shortcuts page is written from the app's own data.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

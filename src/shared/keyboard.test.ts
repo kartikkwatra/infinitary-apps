@@ -197,6 +197,8 @@ describe("the command catalog", () => {
       "project-focus.clear",
       // The approved focus switch: one command turns focus mode on and off.
       "focus-mode.toggle",
+      // The ask for an option to see the side panels in focus mode.
+      "focus-mode.panels",
       // The approved plan for several first mates on a desktop: the top line's switcher.
       "first-mates.open",
       "cards.previous",

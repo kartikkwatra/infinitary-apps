@@ -272,8 +272,10 @@ function seedListedTask(userDataDir: string): void {
 }
 
 /**
- * The approved plan's "Fold side panels" piece (docs/project-focus.md, "Focus
- * mode"): while focus is on neither side panel column is drawn, and each
+ * The approved plan's "Fold side panels" piece and the captain's ask for an
+ * option to see the panels in focus mode (docs/project-focus.md, "Focus
+ * mode"): while focus is on neither side panel column is drawn until the
+ * person asks for them with the button beside the moon or its key, and each
  * comes back with every panel as the person left it.
  */
 test("focus mode closes both side panels and brings them back as they were", async () => {
@@ -281,13 +283,15 @@ test("focus mode closes both side panels and brings them back as they were", asy
   const userDataDir = scratchDir("infinitary-focus-panels-");
   seedReading(userDataDir);
   seedListedTask(userDataDir);
-  const launched = await launchApp({
+  let launched = await launchApp({
     userDataDir,
     withMockProvider: true,
     scenarios: [focusArrivals],
   });
-  const { page, app, mockProvider } = launched;
-  const panels = page.locator("[data-side-panel]:visible");
+  const { mockProvider } = launched;
+  let { page, app } = launched;
+  const panels = () => page.locator("[data-side-panel]:visible");
+  const panelsSwitch = () => page.locator("[data-focus-panels-switch]");
   const stageWidth = async () => (await page.locator("[data-stage]").boundingBox())?.width;
   // Each panel's own collapsed and hidden state, as the rail draws it.
   const drawn = () =>
@@ -317,9 +321,11 @@ test("focus mode closes both side panels and brings them back as they were", asy
     const between = await stageWidth();
     if (evidence) await windowShot(page, join(evidence, "panels-before.png"));
 
+    await expect(panelsSwitch()).toHaveCount(0);
     await pressWindowKey(app, "d", ["meta", "shift"]);
     await expect(page.locator("[data-focus-count]")).toBeVisible();
-    await expect(panels).toHaveCount(0);
+    await expect(panels()).toHaveCount(0);
+    await expect(panelsSwitch()).toHaveAccessibleName(m.focusModeShowPanels());
     await expect.poll(stageWidth).toBe(await page.evaluate(() => window.innerWidth));
     await expect(shownCard(page, READING)).toBeVisible();
     await stageAtRest(page);
@@ -329,7 +335,7 @@ test("focus mode closes both side panels and brings them back as they were", asy
     let region = await focusedRegion(page);
     for (let press = 0; press < 6; press += 1) {
       region = await regionAfter(app, page, region, "F6");
-      expect(region).not.toBe("panel");
+      expect(region ?? "").not.toMatch(/^panel:/);
     }
 
     // A narrow window, where the input would share a column with a panel's header.
@@ -347,7 +353,7 @@ test("focus mode closes both side panels and brings them back as they were", asy
 
     // A panel's own command still reaches its panel while focus is on.
     await pressWindowKey(app, "d", ["meta", "shift"]);
-    await expect(panels).toHaveCount(0);
+    await expect(panels()).toHaveCount(0);
     await pressWindowKey(app, "f", ["meta", "shift"]);
     await expect(tasks).toBeVisible();
     await expect(nowFrame(page).locator("input:focus")).toBeVisible();
@@ -359,7 +365,63 @@ test("focus mode closes both side panels and brings them back as they were", asy
     await pressWindowKey(app, "d", ["meta", "shift"]);
     await expect(page.locator("[data-focus-count]")).toHaveCount(0);
     await pressWindowKey(app, "d", ["meta", "shift"]);
-    await expect(panels).toHaveCount(0);
+    await expect(panels()).toHaveCount(0);
+
+    // Shown on a press: every panel as it was left, Tasks open since Find a task
+    // opened it, and within F6's reach.
+    await panelsSwitch().click();
+    await expect
+      .poll(drawn)
+      .toEqual(
+        before.map((panel) => (panel.id === "now" ? { ...panel, collapsed: false } : panel)),
+      );
+    await expect(tasks).toBeVisible();
+    await expect(panelsSwitch()).toHaveAccessibleName(m.focusModeHidePanels());
+    await expect(panelsSwitch()).toHaveAttribute("aria-pressed", "true");
+    await expect(shownCard(page, READING)).toBeVisible();
+    await stageAtRest(page);
+    if (evidence) await windowShot(page, join(evidence, "panels-shown.png"));
+    region = await focusedRegion(page);
+    for (let press = 0; press < 8 && !region?.startsWith("panel:"); press += 1)
+      region = await regionAfter(app, page, region, "F6");
+    expect(region).toMatch(/^panel:/);
+
+    // The key hides and shows them as the button does.
+    await pressWindowKey(app, "b", ["meta", "shift"]);
+    await expect(panels()).toHaveCount(0);
+    await expect(panelsSwitch()).toHaveAttribute("aria-pressed", "false");
+    await pressWindowKey(app, "b", ["meta", "shift"]);
+    await expect(tasks).toBeVisible();
+
+    // The choice holds through focus off and on, and through a restart.
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(panelsSwitch()).toHaveCount(0);
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(page.locator("[data-focus-count]")).toBeVisible();
+    await expect(tasks).toBeVisible();
+    await launched.close();
+    launched = await launchApp({ userDataDir });
+    ({ page, app } = launched);
+    await resizeWindow(app, page, { width: 1600, height: 900 });
+    await expect(page.locator("[data-focus-count]")).toBeVisible();
+    await expect(page.locator('[data-rail="right"] [data-side-panel="now"]')).toBeVisible();
+    await expect(panelsSwitch()).toHaveAttribute("aria-pressed", "true");
+
+    // A panel's own command brings them back without saving the choice, and
+    // the button then hides them.
+    await panelsSwitch().click();
+    await expect(panels()).toHaveCount(0);
+    await pressWindowKey(app, "f", ["meta", "shift"]);
+    await expect(nowFrame(page).locator("input:focus")).toBeVisible();
+    await expect(panelsSwitch()).toHaveAccessibleName(m.focusModeHidePanels());
+    await panelsSwitch().click();
+    await expect(panels()).toHaveCount(0);
+    await pressWindowKey(app, "f", ["meta", "shift"]);
+    await expect(panelsSwitch()).toHaveAttribute("aria-pressed", "true");
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(panelsSwitch()).toHaveCount(0);
+    await pressWindowKey(app, "d", ["meta", "shift"]);
+    await expect(panels()).toHaveCount(0);
   } finally {
     await launched.close();
     await mockProvider?.close();

@@ -9,6 +9,7 @@
     "other": "{count} en attente"
   },
   "focusModeHeldList": "Cartes mises en attente",
+  "focusModeHidePanels": "Masquer les panneaux latéraux",
   "focusModeKeep": "Rester concentré",
   "focusModeMerged": "Fusionné",
   "focusModeMergedCount": {
@@ -27,6 +28,7 @@
   "focusModeOn": "Concentration activée",
   "focusModeOpen": "Ouvrir",
   "focusModeShowFirst": "Voir la première",
+  "focusModeShowPanels": "Afficher les panneaux latéraux",
   "focusModeTurnOff": "Désactiver la concentration",
   "focusModeTurnOn": "Activer la concentration"
 }

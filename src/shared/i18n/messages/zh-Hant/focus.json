@@ -7,6 +7,7 @@
     "other": "已保留 {count} 張"
   },
   "focusModeHeldList": "保留的卡片",
+  "focusModeHidePanels": "隱藏側邊面板",
   "focusModeKeep": "繼續專注",
   "focusModeMerged": "已合併",
   "focusModeMergedCount": {
@@ -21,6 +22,7 @@
   "focusModeOn": "專注模式已開啟",
   "focusModeOpen": "開啟",
   "focusModeShowFirst": "查看第一張",
+  "focusModeShowPanels": "顯示側邊面板",
   "focusModeTurnOff": "關閉專注模式",
   "focusModeTurnOn": "開啟專注模式"
 }

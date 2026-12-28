@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Ir para a resposta do cartão",
   "commandFocusCardReplyWords": "algo a acrescentar, comentário, comentar",
   "commandFocusMainMessage": "Ir para a mensagem principal",
+  "commandFocusModePanels": "Mostrar ou ocultar os painéis laterais no modo foco",
+  "commandFocusModePanelsWords": "modo foco painéis laterais mostrar ocultar manter",
   "commandFocusModeToggle": "Ativar ou desativar o modo foco",
   "commandFocusModeToggleWords": "modo foco não perturbe silêncio notificações interrupções",
   "commandHomeUpdate": "Atualizar o computador do imediato",

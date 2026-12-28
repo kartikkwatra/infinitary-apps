@@ -12,6 +12,7 @@
   "refuseEveryProjectIsShown": "Zobrazují se všechny projekty",
   "refuseFirstMateCannotControl": "Tento počítač ho nemůže ovládat",
   "refuseFirstMateShownNow": "Už je zobrazený",
+  "refuseFocusModeIsOff": "Režim soustředění je vypnutý",
   "refuseInfinitaryCouldNotConfirmHowThisCopy": "Nepodařilo se ověřit, jak byla tato kopie aplikace Infinitary nainstalována",
   "refuseNoCallIsOn": "Neprobíhá žádný hovor",
   "refuseNoCardInThisProjectIsPutAside": {

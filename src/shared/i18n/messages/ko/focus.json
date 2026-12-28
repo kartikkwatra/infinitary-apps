@@ -7,6 +7,7 @@
     "other": "{count}개 보류"
   },
   "focusModeHeldList": "보류한 카드",
+  "focusModeHidePanels": "사이드 패널 숨기기",
   "focusModeKeep": "계속 집중",
   "focusModeMerged": "병합됨",
   "focusModeMergedCount": {
@@ -21,6 +22,7 @@
   "focusModeOn": "집중 모드 켜짐",
   "focusModeOpen": "열기",
   "focusModeShowFirst": "첫 카드 보기",
+  "focusModeShowPanels": "사이드 패널 표시",
   "focusModeTurnOff": "집중 모드 끄기",
   "focusModeTurnOn": "집중 모드 켜기"
 }

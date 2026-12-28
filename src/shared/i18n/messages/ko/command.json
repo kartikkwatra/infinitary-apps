@@ -122,6 +122,8 @@
   "commandFocusCardReply": "카드 답장으로 이동",
   "commandFocusCardReplyWords": "추가할 말, 댓글, 답장",
   "commandFocusMainMessage": "메인 메시지 칸으로 이동",
+  "commandFocusModePanels": "집중 모드에서 사이드 패널 표시 또는 숨기기",
+  "commandFocusModePanelsWords": "집중 모드 사이드 패널 표시 숨기기 유지",
   "commandFocusModeToggle": "집중 모드 켜기 또는 끄기",
   "commandFocusModeToggleWords": "집중 모드 방해 금지 조용히 알림 방해",
   "commandHomeUpdate": "일등항해사의 컴퓨터 업데이트",

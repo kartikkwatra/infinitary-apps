@@ -9,6 +9,7 @@
     "other": "{count} retidos"
   },
   "focusModeHeldList": "Cartões retidos",
+  "focusModeHidePanels": "Ocultar os painéis laterais",
   "focusModeKeep": "Continuar focando",
   "focusModeMerged": "Mesclado",
   "focusModeMergedCount": {
@@ -27,6 +28,7 @@
   "focusModeOn": "Foco ativado",
   "focusModeOpen": "Abrir",
   "focusModeShowFirst": "Ver o primeiro",
+  "focusModeShowPanels": "Mostrar os painéis laterais",
   "focusModeTurnOff": "Desativar o foco",
   "focusModeTurnOn": "Ativar o foco"
 }

@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Go to the card's reply",
   "commandFocusCardReplyWords": "anything to add, comment",
   "commandFocusMainMessage": "Go to the main message",
+  "commandFocusModePanels": "Show or hide side panels in focus mode",
+  "commandFocusModePanelsWords": "focus mode side panels rails show hide keep",
   "commandFocusModeToggle": "Turn focus mode on or off",
   "commandFocusModeToggleWords": "focus mode do not disturb quiet notifications interruptions",
   "commandHomeUpdate": "Update the first mate's computer",

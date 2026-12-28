@@ -10,6 +10,7 @@
     "other": "{count} wstrzymanej"
   },
   "focusModeHeldList": "Wstrzymane karty",
+  "focusModeHidePanels": "Ukryj panele boczne",
   "focusModeKeep": "Skupiaj się dalej",
   "focusModeMerged": "Scalone",
   "focusModeMergedCount": {
@@ -30,6 +31,7 @@
   "focusModeOn": "Skupienie włączone",
   "focusModeOpen": "Otwórz",
   "focusModeShowFirst": "Pokaż pierwszą",
+  "focusModeShowPanels": "Pokaż panele boczne",
   "focusModeTurnOff": "Wyłącz skupienie",
   "focusModeTurnOn": "Włącz skupienie"
 }

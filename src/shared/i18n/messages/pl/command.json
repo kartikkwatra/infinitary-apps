@@ -122,6 +122,8 @@
   "commandFocusCardReply": "Przejdź do odpowiedzi na kartę",
   "commandFocusCardReplyWords": "coś do dodania, komentarz",
   "commandFocusMainMessage": "Przejdź do głównej wiadomości",
+  "commandFocusModePanels": "Pokaż lub ukryj panele boczne w trybie skupienia",
+  "commandFocusModePanelsWords": "tryb skupienia panele boczne pokaż ukryj zachowaj",
   "commandFocusModeToggle": "Włącz lub wyłącz tryb skupienia",
   "commandFocusModeToggleWords": "tryb skupienia nie przeszkadzać cisza powiadomienia przerwy",
   "commandHomeUpdate": "Zaktualizuj komputer pierwszego oficera",
