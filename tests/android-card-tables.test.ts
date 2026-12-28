@@ -11,11 +11,15 @@ import { commandChromiumOptions } from "./helpers/browserChromiumTemp";
  * captain's later word that the redrawn text must not sit tight against the left and right edges.
  */
 const SCRIPT = readFileSync("android/app/src/main/assets/card-tables.js", "utf8");
-const RUNTIME = readFileSync("android/app/src/main/assets/cards/CardHost.generated.js", "utf8");
+// The page's two files, the words before the runtime that reads them as it loads (`PhoneCardPage.kt`).
+const PAGE_FILES = ["CardCatalog.generated.js", "CardHost.generated.js"].map((name) => ({
+  name,
+  body: readFileSync(`android/app/src/main/assets/cards/${name}`, "utf8"),
+}));
 const ORIGIN = "https://card.test";
 const PAGE = `<!doctype html><style>body{margin:0}iframe{width:100%;border:0}</style><script>window.webkit={messageHandlers:{cardHost:{
   postMessage:async(message)=>message.type==="hash"?await window.hashScripts(message.scripts):null}}}</script>
-  <script src="/CardHost.generated.js"></script><body></body>`;
+  ${PAGE_FILES.map(({ name }) => `<script src="/${name}"></script>`).join("")}<body></body>`;
 
 // The style a real card wrote for its comparison table, which broke words into pieces of one to three letters.
 const AUTHOR_STYLE = `<style>.cmp{width:100%;border-collapse:collapse;table-layout:fixed}.cmp th,.cmp td{text-align:left;
@@ -45,11 +49,12 @@ async function card(body: string): Promise<{ page: Page; frame: Frame }> {
     scripts.map((script) => `sha256-${createHash("sha256").update(script).digest("base64")}`),
   );
   await page.addInitScript(SCRIPT);
-  await page.route(`${ORIGIN}/**`, (route) =>
-    route.request().url().endsWith(".js")
-      ? route.fulfill({ contentType: "text/javascript; charset=utf-8", body: RUNTIME })
-      : route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGE }),
-  );
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const file = PAGE_FILES.find(({ name }) => route.request().url() === `${ORIGIN}/${name}`);
+    return file
+      ? route.fulfill({ contentType: "text/javascript; charset=utf-8", body: file.body })
+      : route.fulfill({ contentType: "text/html; charset=utf-8", body: PAGE });
+  });
   await page.goto(`${ORIGIN}/`);
   const input = JSON.stringify({
     body,

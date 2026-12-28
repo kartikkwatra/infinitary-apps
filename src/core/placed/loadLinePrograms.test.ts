@@ -68,7 +68,11 @@ async function building(shared: boolean) {
     await read();
   }
   // It waits for processors and asks almost no memory, so the room it is shown is the line's.
-  void line.forTask("waits").claim({ pid: WAITS, demand: { cpu: 11, memoryBytes: gib / 2 } });
+  // Closing the line in afterEach can refuse this claim while it waits on its save, after the case ended.
+  void line
+    .forTask("waits")
+    .claim({ pid: WAITS, demand: { cpu: 11, memoryBytes: gib / 2 } })
+    .catch(() => undefined);
   await read();
   await read();
   return {
