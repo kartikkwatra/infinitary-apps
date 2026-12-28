@@ -6,7 +6,6 @@ This page lists every patch and says how our desktop package and Android app are
 Everything else works as upstream's pages describe ([the docs index](README.md)).
 
 A patch's details live in the page of the feature it changes, and its entry here says what it does, why we carry it and where to read on.
-A change that adds, alters or drops a patch updates its entry in the same commit.
 A patch upstream takes over leaves this page with the release that brings it.
 
 The release `main` stands on is `STABLE_VERSION` in `.github/workflows/android-patched-release.yml`.
