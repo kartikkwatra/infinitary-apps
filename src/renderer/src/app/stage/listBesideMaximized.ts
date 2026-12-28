@@ -1,9 +1,28 @@
 import { type CSSProperties, useLayoutEffect } from "react";
+import { THREAD_STAGE_MARGIN } from "../../cards/threadGeometry";
 import { firstTabbable, lastTabbable } from "../regions";
 import type { ShellLayout } from "../shellLayout";
 import { useShellStore } from "../store";
 import { STAGE_TOP } from "./entryView";
-import { type ColumnPlace, LIST_COLUMN, maximizedList } from "./viewColumns";
+import {
+  CARD_COLUMN,
+  COLUMN_GAP,
+  type ColumnPlace,
+  LIST_COLUMN,
+  maximizedList,
+} from "./viewColumns";
+
+/**
+ * The card's column as the thread ladder reads it (`entryView`): a stage a
+ * full-size card wide with its margin and no docked panels.
+ */
+export const CARD_COLUMN_LAYOUT: ShellLayout = {
+  windowWidth: CARD_COLUMN + THREAD_STAGE_MARGIN,
+  left: 0,
+  right: 0,
+  railsWidth: 0,
+  panelsWidth: 0,
+};
 
 /** The docked panels' width on the screen's left and right. */
 export function sidePanels(layout: ShellLayout): [left: number, right: number] {
@@ -37,7 +56,14 @@ export function useListBeside(wanted: boolean, layout: ShellLayout) {
       root.removeAttribute("data-list-covers-right-rail");
     };
   }, [listBeside, layout.left, layout.right]);
-  return beside;
+  return (
+    beside && {
+      left: beside.left,
+      cardCenter: beside.left + LIST_COLUMN + COLUMN_GAP + beside.card / 2,
+      // The room after the list is the card's stage, with no panels in it.
+      layout: { ...CARD_COLUMN_LAYOUT, windowWidth: beside.card + THREAD_STAGE_MARGIN },
+    }
+  );
 }
 
 /**

@@ -86,7 +86,7 @@ import { dictationKeyTakenByPointer } from "../dictationKey";
 import { useFocusMode } from "../focusMode";
 import { useCommandKeys } from "../keyHints";
 import { oncePressesHeard, pressesSoFar } from "../presses";
-import { foldRails, readShellLayout, type ShellLayout, useShellLayout } from "../shellLayout";
+import { foldRails, readShellLayout, useShellLayout } from "../shellLayout";
 import {
   type CenterView,
   CONVERSATION_ENTRY_ID,
@@ -125,19 +125,23 @@ import {
   type ViewFacts,
 } from "./entryView";
 import { entryCrewmateWorking, entryWorking } from "./entryWorking";
-import { focusRoundStop, listColumnStyle, sidePanels, useListBeside } from "./listBesideMaximized";
+import { ListColumn, type ListColumnProps } from "./ListColumn";
+import {
+  CARD_COLUMN_LAYOUT,
+  focusRoundStop,
+  sidePanels,
+  useListBeside,
+} from "./listBesideMaximized";
 import type { StackedCardProps } from "./StackedCard";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
 import {
   CARD_COLUMN,
-  COLUMN_GAP,
   CONVERSATION_COLUMN,
   type ColumnBand,
   columnBand,
   columnPlaces,
   columnsOnScreen,
   keepsConversation,
-  LIST_COLUMN,
 } from "./viewColumns";
 import { listSlides, slideList, useViewTurn, viewStageMove } from "./viewTurn";
 
@@ -157,17 +161,6 @@ const MAXIMIZED_TOP = `calc(${TOP_BAR_HEIGHT}px + var(--space-4))`;
  * row of the pager or the view switch.
  */
 const STACK_LANE = 40;
-/**
- * The card's column as the thread ladder reads it (`entryView`): a stage a
- * full-size card wide with its margin and no docked panels.
- */
-const CARD_COLUMN_LAYOUT: ShellLayout = {
-  windowWidth: CARD_COLUMN + THREAD_STAGE_MARGIN,
-  left: 0,
-  right: 0,
-  railsWidth: 0,
-  panelsWidth: 0,
-};
 /** The conversation's column with nothing opened in it yet: the latest rounds. */
 const LATEST_ROUNDS: ConversationEntry = {};
 /**
@@ -302,7 +295,6 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
       ? columnBand(layout.windowWidth - leftPanels - rightPanels)
       : 1;
   const columnsShift = (leftPanels - rightPanels) / 2;
-  const focusColumn = useShellStore((s) => s.focusColumn);
   const closeConversation = useShellStore((s) => s.closeConversation);
   const listColumn = useRef<HTMLDivElement>(null);
   const conversationColumn = useRef<HTMLDivElement>(null);
@@ -435,15 +427,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   const facts: ViewFacts = {
     // The card's column is a stage of its own, a full-size card wide, so a
     // thread opens inside it, never over a column beside it.
-    layout: sideColumns
-      ? CARD_COLUMN_LAYOUT
-      : beside
-        ? // The room after the list is the card's stage, with no panels in it.
-          {
-            ...CARD_COLUMN_LAYOUT,
-            windowWidth: beside.card + THREAD_STAGE_MARGIN,
-          }
-        : layout,
+    layout: sideColumns ? CARD_COLUMN_LAYOUT : (beside?.layout ?? layout),
     phone,
     threads,
     replyNotes,
@@ -1450,6 +1434,22 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         .filter((entry) => entryCrewmateWorking(entry, crewActivity))
         .map((entry) => entry.id)
     : [];
+  const listed: ListColumnProps["list"] | null = lines && {
+    entries: lines.entries,
+    aside: lines.aside,
+    lit: index,
+    unreadIds: unreadCardIds,
+    workingIds,
+    minimizeAllKeys,
+    onLight: lightListRow,
+    onPutAside: (entry) => {
+      if (isHeldEntry(entry)) closeHeldEntry(entry.id);
+      else closeCard(entry.id, entry);
+    },
+    onPutAllAside: putEveryCardAside,
+    onDone: (row) => void pressNote(row.id, row),
+    onBringBack: (row) => void focusCard(row.id),
+  };
   // The switch beside the pager (design skill CardStack, "The view
   // switch"): a segment per view the stage offers, the one on it lit. The
   // list's and the stack's segment name ⇧⌘U's key where it goes, and the
@@ -1522,52 +1522,18 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
         />
       )}
       {beside && <FocusEdge onFocus={() => focusRound("list")} />}
-      {(listPlace || beside) && lines && card && (
-        <div
+      {(listPlace || beside) && listed && card && (
+        <ListColumn
           ref={listColumn}
-          data-window-region="column"
-          {...{ [COLUMN_ATTRIBUTE]: "list" }}
-          tabIndex={-1}
-          style={listColumnStyle(listPlace, {
+          list={listed}
+          place={listPlace}
+          maximized={{
             top: MAXIMIZED_TOP,
             left: beside?.left,
             maxHeight: maximizedHeight(drawsLane(shown.length, viewSwitch)),
-          })}
-        >
-          <CardList
-            entries={lines.entries}
-            aside={lines.aside}
-            lit={index}
-            unreadIds={unreadCardIds}
-            workingIds={workingIds}
-            width={LIST_COLUMN}
-            resting={false}
-            column
-            tall={listBeside}
-            minimizeAllKeys={minimizeAllKeys}
-            // A lit row's card shows beside the list at once; opening it
-            // puts the keyboard in the card's column.
-            onLight={(row) => {
-              if (beside) setPicked(shown[row]?.id ?? null);
-              lightListRow(row);
-            }}
-            onOpen={(row) => {
-              if (beside) setPicked(shown[row]?.id ?? null);
-              lightListRow(row);
-              focusColumn("stack");
-            }}
-            onPutAside={(entry) => {
-              if (isHeldEntry(entry)) closeHeldEntry(entry.id);
-              else closeCard(entry.id, entry);
-            }}
-            onPutAllAside={putEveryCardAside}
-            onDone={(row) => void pressNote(row.id, row)}
-            onBringBack={(row) => {
-              if (beside) setPicked(row.id);
-              void focusCard(row.id);
-            }}
-          />
-        </div>
+          }}
+          onPick={beside ? setPicked : undefined}
+        />
       )}
       <div
         // The layer is the stack's while a card is up; once the stack empties
@@ -1593,7 +1559,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             : ({
                 position: "fixed",
                 left: beside
-                  ? beside.left + LIST_COLUMN + COLUMN_GAP + beside.card / 2
+                  ? beside.cardCenter
                   : cardPlace
                     ? `calc(50% + ${cardPlace.left + cardPlace.width / 2}px)`
                     : "50%",
@@ -1644,27 +1610,9 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           viewSwitch={viewSwitch}
           pagerView={conversationOn ? "conversation" : listing ? "list" : "stack"}
         >
-          {lines && card && !sideColumns && !beside && (
+          {listed && card && !sideColumns && !beside && (
             <div ref={listRef} data-card-list-stage="" style={depth(!listing, listWidth, sliding)}>
-              <CardList
-                entries={lines.entries}
-                aside={lines.aside}
-                lit={index}
-                unreadIds={unreadCardIds}
-                workingIds={workingIds}
-                width={listWidth}
-                resting={listing}
-                minimizeAllKeys={minimizeAllKeys}
-                onLight={lightListRow}
-                onOpen={openListRow}
-                onPutAside={(entry) => {
-                  if (isHeldEntry(entry)) closeHeldEntry(entry.id);
-                  else closeCard(entry.id, entry);
-                }}
-                onPutAllAside={putEveryCardAside}
-                onDone={(row) => void pressNote(row.id, row)}
-                onBringBack={(row) => void focusCard(row.id)}
-              />
+              <CardList {...listed} width={listWidth} resting={listing} onOpen={openListRow} />
             </div>
           )}
           <div
