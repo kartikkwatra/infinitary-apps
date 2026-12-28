@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "document-our-copy",
+      "reason": "Documentation only: a page listing what this fork changes and how it is built, installed and released; nothing a person using the app notices changes."
+    }
+  ]
+}
