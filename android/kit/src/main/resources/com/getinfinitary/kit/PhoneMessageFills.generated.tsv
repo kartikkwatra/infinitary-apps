@@ -3665,6 +3665,7 @@ panelChangeOrigin
 panelChangeOwnWindow	setting	
 panelChangePanel		
 panelChangePanelCollapse		
+panelChangePanelsInFocus		
 panelChangePersonalResources		
 panelChangePrivateSiteRemove		
 panelChangeProjectBatchAnswer		

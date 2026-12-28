@@ -4233,6 +4233,7 @@
     <string name="panelChangeOwnWindow">%1$s pertence à janela de cada computador. Altere nos Ajustes deste dispositivo. Nada foi alterado.</string>
     <string name="panelChangePanel">Onde ficam os painéis</string>
     <string name="panelChangePanelCollapse">Recolher ou abrir um painel</string>
+    <string name="panelChangePanelsInFocus">Painéis laterais no modo foco</string>
     <string name="panelChangePersonalResources">Seus recursos pessoais</string>
     <string name="panelChangePrivateSiteRemove">Retirar um site privado que o navegador de uma tarefa pode abrir</string>
     <string name="panelChangeProjectBatchAnswer">Responder à pergunta de lote de um projeto</string>

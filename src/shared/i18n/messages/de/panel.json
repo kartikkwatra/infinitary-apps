@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "{setting} gehört zum eigenen Fenster jedes Computers. Ändere es in den Einstellungen dieses Geräts. Nichts wurde geändert.",
   "panelChangePanel": "Wo Panels sitzen",
   "panelChangePanelCollapse": "Panel ein- oder ausklappen",
+  "panelChangePanelsInFocus": "Seitenleisten im Fokusmodus",
   "panelChangePersonalResources": "Deine persönlichen Ressourcen",
   "panelChangePrivateSiteRemove": "Privaten Ort zurücknehmen, den ein Aufgaben-Browser erreichen darf",
   "panelChangeProjectBatchAnswer": "Batch-Frage eines Projekts beantworten",

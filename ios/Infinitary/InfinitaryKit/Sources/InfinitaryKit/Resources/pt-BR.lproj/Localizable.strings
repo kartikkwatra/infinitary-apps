@@ -3525,6 +3525,7 @@
 "panelChangeOwnWindow" = "%1$@ pertence à janela de cada computador. Altere nos Ajustes deste dispositivo. Nada foi alterado.";
 "panelChangePanel" = "Onde ficam os painéis";
 "panelChangePanelCollapse" = "Recolher ou abrir um painel";
+"panelChangePanelsInFocus" = "Painéis laterais no modo foco";
 "panelChangePersonalResources" = "Seus recursos pessoais";
 "panelChangePrivateSiteRemove" = "Retirar um site privado que o navegador de uma tarefa pode abrir";
 "panelChangeProjectBatchAnswer" = "Responder à pergunta de lote de um projeto";

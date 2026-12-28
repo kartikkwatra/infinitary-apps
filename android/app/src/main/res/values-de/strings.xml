@@ -4092,6 +4092,7 @@
     <string name="panelChangeOwnWindow">%1$s gehört zum eigenen Fenster jedes Computers. Ändere es in den Einstellungen dieses Geräts. Nichts wurde geändert.</string>
     <string name="panelChangePanel">Wo Panels sitzen</string>
     <string name="panelChangePanelCollapse">Panel ein- oder ausklappen</string>
+    <string name="panelChangePanelsInFocus">Seitenleisten im Fokusmodus</string>
     <string name="panelChangePersonalResources">Deine persönlichen Ressourcen</string>
     <string name="panelChangePrivateSiteRemove">Privaten Ort zurücknehmen, den ein Aufgaben-Browser erreichen darf</string>
     <string name="panelChangeProjectBatchAnswer">Batch-Frage eines Projekts beantworten</string>

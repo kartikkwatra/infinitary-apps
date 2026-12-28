@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "{setting} belongs to each computer's own window. Change it in this device's own Settings. Nothing was changed.",
   "panelChangePanel": "Where panels sit",
   "panelChangePanelCollapse": "Fold or open a panel",
+  "panelChangePanelsInFocus": "Side panels in focus mode",
   "panelChangePersonalResources": "Your personal resources",
   "panelChangePrivateSiteRemove": "Take back a private site a task browser may reach",
   "panelChangeProjectBatchAnswer": "Answer a project's batch question",

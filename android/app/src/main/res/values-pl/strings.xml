@@ -4374,6 +4374,7 @@
     <string name="panelChangeOwnWindow">Ustawienie %1$s należy do okna każdego komputera z osobna. Zmień je w Ustawieniach tego urządzenia. Niczego nie zmieniono.</string>
     <string name="panelChangePanel">Położenie paneli</string>
     <string name="panelChangePanelCollapse">Zwiń lub otwórz panel</string>
+    <string name="panelChangePanelsInFocus">Panele boczne w trybie skupienia</string>
     <string name="panelChangePersonalResources">Twoje zasoby osobiste</string>
     <string name="panelChangePrivateSiteRemove">Cofnij dostęp przeglądarki zadania do strony prywatnej</string>
     <string name="panelChangeProjectBatchAnswer">Odpowiedz na pytanie projektu o pakiet</string>

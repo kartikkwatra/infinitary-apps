@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "{setting} относится к собственному окну каждого компьютера. Измените это в настройках этого устройства. Ничего не изменено.",
   "panelChangePanel": "Расположение панелей",
   "panelChangePanelCollapse": "Свернуть или развернуть панель",
+  "panelChangePanelsInFocus": "Боковые панели в режиме фокусировки",
   "panelChangePersonalResources": "Ваши личные ресурсы",
   "panelChangePrivateSiteRemove": "Убрать частный сайт, доступный браузеру задачи",
   "panelChangeProjectBatchAnswer": "Ответить на вопрос проекта о пакетах",

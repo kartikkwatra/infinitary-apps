@@ -3951,6 +3951,7 @@
     <string name="panelChangeOwnWindow">%1$sは各コンピュータのウインドウごとの設定です。このデバイスの設定で変更してください。何も変更されていません。</string>
     <string name="panelChangePanel">パネルの配置</string>
     <string name="panelChangePanelCollapse">パネルを折りたたむ・開く</string>
+    <string name="panelChangePanelsInFocus">集中モードのサイドパネル</string>
     <string name="panelChangePersonalResources">個人リソース</string>
     <string name="panelChangePrivateSiteRemove">タスクのブラウザが開ける非公開サイトを取り消す</string>
     <string name="panelChangeProjectBatchAnswer">プロジェクトのバッチの質問に答える</string>

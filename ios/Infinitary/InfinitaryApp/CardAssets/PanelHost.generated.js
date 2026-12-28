@@ -125154,6 +125154,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Fold or open a panel`;
   }
+  function panelChangePanelsInFocus() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `اللوحات الجانبية في وضع التركيز`;
+      case "cs":
+        return `Postranní panely v režimu soustředění`;
+      case "de":
+        return `Seitenleisten im Fokusmodus`;
+      case "es":
+        return `Paneles laterales en el modo de concentración`;
+      case "fr":
+        return `Panneaux latéraux en mode concentration`;
+      case "ja":
+        return `集中モードのサイドパネル`;
+      case "ko":
+        return `집중 모드의 사이드 패널`;
+      case "pl":
+        return `Panele boczne w trybie skupienia`;
+      case "pt-BR":
+        return `Painéis laterais no modo foco`;
+      case "ru":
+        return `Боковые панели в режиме фокусировки`;
+      case "vi":
+        return `Bảng bên trong chế độ tập trung`;
+      case "zh-Hans":
+        return `专注模式中的侧边面板`;
+      case "zh-Hant":
+        return `專注模式中的側邊面板`;
+      case "en-XA":
+        return `[Šîðé þáñéļš îñ ƒöçûš ɱöðé ~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Side panels in focus mode‬`;
+    }
+    return `Side panels in focus mode`;
+  }
   function panelChangePersonalResources() {
     switch (currentLanguage()) {
       case "ar":
@@ -347206,6 +347241,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     panelChangeOwnWindow,
     panelChangePanel,
     panelChangePanelCollapse,
+    panelChangePanelsInFocus,
     panelChangePersonalResources,
     panelChangePrivateSiteRemove,
     panelChangeProjectBatchAnswer,
@@ -355947,6 +355983,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "panelChangeOwnWindow": ["setting"],
     "panelChangePanel": [],
     "panelChangePanelCollapse": [],
+    "panelChangePanelsInFocus": [],
     "panelChangePersonalResources": [],
     "panelChangePrivateSiteRemove": [],
     "panelChangeProjectBatchAnswer": [],

@@ -4374,6 +4374,7 @@
     <string name="panelChangeOwnWindow">%1$s относится к собственному окну каждого компьютера. Измените это в настройках этого устройства. Ничего не изменено.</string>
     <string name="panelChangePanel">Расположение панелей</string>
     <string name="panelChangePanelCollapse">Свернуть или развернуть панель</string>
+    <string name="panelChangePanelsInFocus">Боковые панели в режиме фокусировки</string>
     <string name="panelChangePersonalResources">Ваши личные ресурсы</string>
     <string name="panelChangePrivateSiteRemove">Убрать частный сайт, доступный браузеру задачи</string>
     <string name="panelChangeProjectBatchAnswer">Ответить на вопрос проекта о пакетах</string>

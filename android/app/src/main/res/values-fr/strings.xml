@@ -4233,6 +4233,7 @@
     <string name="panelChangeOwnWindow">%1$s appartient à la fenêtre propre de chaque ordinateur. Modifiez-le dans les Réglages de cet appareil. Rien n’a été modifié.</string>
     <string name="panelChangePanel">L’emplacement des panneaux</string>
     <string name="panelChangePanelCollapse">Replier ou ouvrir un panneau</string>
+    <string name="panelChangePanelsInFocus">Panneaux latéraux en mode concentration</string>
     <string name="panelChangePersonalResources">Vos ressources personnelles</string>
     <string name="panelChangePrivateSiteRemove">Retirer un site privé accessible au navigateur d’une tâche</string>
     <string name="panelChangeProjectBatchAnswer">Répondre à la question de lot d’un projet</string>

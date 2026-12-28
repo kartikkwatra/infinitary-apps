@@ -3671,6 +3671,7 @@ object PhoneMessages {
     fun `panelChangeOwnWindow`(`setting`: String): String = PhoneWords.format("panelChangeOwnWindow", listOf(`setting`))
     fun `panelChangePanel`(): String = PhoneWords.format("panelChangePanel", listOf())
     fun `panelChangePanelCollapse`(): String = PhoneWords.format("panelChangePanelCollapse", listOf())
+    fun `panelChangePanelsInFocus`(): String = PhoneWords.format("panelChangePanelsInFocus", listOf())
     fun `panelChangePersonalResources`(): String = PhoneWords.format("panelChangePersonalResources", listOf())
     fun `panelChangePrivateSiteRemove`(): String = PhoneWords.format("panelChangePrivateSiteRemove", listOf())
     fun `panelChangeProjectBatchAnswer`(): String = PhoneWords.format("panelChangeProjectBatchAnswer", listOf())

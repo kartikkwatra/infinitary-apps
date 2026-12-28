@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "{setting} pertenece a la ventana propia de cada ordenador. Cámbialo en los Ajustes de este dispositivo. No se cambió nada.",
   "panelChangePanel": "Dónde están los paneles",
   "panelChangePanelCollapse": "Plegar o abrir un panel",
+  "panelChangePanelsInFocus": "Paneles laterales en el modo de concentración",
   "panelChangePersonalResources": "Tus recursos personales",
   "panelChangePrivateSiteRemove": "Retirar un sitio privado que puede abrir el navegador de una tarea",
   "panelChangeProjectBatchAnswer": "Responder la pregunta de lote de un proyecto",

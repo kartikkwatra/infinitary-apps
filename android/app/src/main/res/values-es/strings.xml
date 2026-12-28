@@ -4233,6 +4233,7 @@
     <string name="panelChangeOwnWindow">%1$s pertenece a la ventana propia de cada ordenador. Cámbialo en los Ajustes de este dispositivo. No se cambió nada.</string>
     <string name="panelChangePanel">Dónde están los paneles</string>
     <string name="panelChangePanelCollapse">Plegar o abrir un panel</string>
+    <string name="panelChangePanelsInFocus">Paneles laterales en el modo de concentración</string>
     <string name="panelChangePersonalResources">Tus recursos personales</string>
     <string name="panelChangePrivateSiteRemove">Retirar un sitio privado que puede abrir el navegador de una tarea</string>
     <string name="panelChangeProjectBatchAnswer">Responder la pregunta de lote de un proyecto</string>

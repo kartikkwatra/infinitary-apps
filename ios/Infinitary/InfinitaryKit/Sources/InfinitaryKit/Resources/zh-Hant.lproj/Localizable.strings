@@ -3525,6 +3525,7 @@
 "panelChangeOwnWindow" = "%1$@屬於每台電腦自己的視窗。請在此裝置自己的設定中變更。沒有任何更改。";
 "panelChangePanel" = "面板的位置";
 "panelChangePanelCollapse" = "摺疊或展開面板";
+"panelChangePanelsInFocus" = "專注模式中的側邊面板";
 "panelChangePersonalResources" = "你的個人資源";
 "panelChangePrivateSiteRemove" = "收回任務瀏覽器可存取的私人網站";
 "panelChangeProjectBatchAnswer" = "回答專案的批次問題";

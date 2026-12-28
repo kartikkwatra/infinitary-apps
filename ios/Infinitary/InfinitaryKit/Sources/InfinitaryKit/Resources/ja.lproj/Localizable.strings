@@ -3525,6 +3525,7 @@
 "panelChangeOwnWindow" = "%1$@は各コンピュータのウインドウごとの設定です。このデバイスの設定で変更してください。何も変更されていません。";
 "panelChangePanel" = "パネルの配置";
 "panelChangePanelCollapse" = "パネルを折りたたむ・開く";
+"panelChangePanelsInFocus" = "集中モードのサイドパネル";
 "panelChangePersonalResources" = "個人リソース";
 "panelChangePrivateSiteRemove" = "タスクのブラウザが開ける非公開サイトを取り消す";
 "panelChangeProjectBatchAnswer" = "プロジェクトのバッチの質問に答える";

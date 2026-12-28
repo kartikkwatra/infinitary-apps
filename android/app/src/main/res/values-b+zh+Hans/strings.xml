@@ -3951,6 +3951,7 @@
     <string name="panelChangeOwnWindow">%1$s属于每台电脑自己的窗口。请在此设备自己的设置中更改。没有任何更改。</string>
     <string name="panelChangePanel">面板的位置</string>
     <string name="panelChangePanelCollapse">折叠或展开面板</string>
+    <string name="panelChangePanelsInFocus">专注模式中的侧边面板</string>
     <string name="panelChangePersonalResources">你的个人资源</string>
     <string name="panelChangePrivateSiteRemove">收回任务浏览器可访问的私有站点</string>
     <string name="panelChangeProjectBatchAnswer">回答项目的批次问题</string>

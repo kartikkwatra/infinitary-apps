@@ -4656,6 +4656,7 @@
     <string name="panelChangeOwnWindow">%1$s يخص نافذة كل حاسوب. غيّره في إعدادات هذا الجهاز. لم يتغير شيء.</string>
     <string name="panelChangePanel">أماكن اللوحات</string>
     <string name="panelChangePanelCollapse">طي لوحة أو فتحها</string>
+    <string name="panelChangePanelsInFocus">اللوحات الجانبية في وضع التركيز</string>
     <string name="panelChangePersonalResources">مواردك الشخصية</string>
     <string name="panelChangePrivateSiteRemove">سحب موقع خاص يمكن لمتصفح مهمة الوصول إليه</string>
     <string name="panelChangeProjectBatchAnswer">الإجابة عن سؤال دفعة مشروع</string>

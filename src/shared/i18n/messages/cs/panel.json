@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "Nastavení {setting} patří k vlastnímu oknu každého počítače. Změňte ho v Nastavení tohoto zařízení. Nic se nezměnilo.",
   "panelChangePanel": "Umístění panelů",
   "panelChangePanelCollapse": "Sbalit nebo rozbalit panel",
+  "panelChangePanelsInFocus": "Postranní panely v režimu soustředění",
   "panelChangePersonalResources": "Vaše osobní zdroje",
   "panelChangePrivateSiteRemove": "Odebrat prohlížeči úkolu přístup k soukromému webu",
   "panelChangeProjectBatchAnswer": "Odpovědět na otázku projektu k dávkám",

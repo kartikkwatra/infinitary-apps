@@ -3525,6 +3525,7 @@
 "panelChangeOwnWindow" = "%1$@ يخص نافذة كل حاسوب. غيّره في إعدادات هذا الجهاز. لم يتغير شيء.";
 "panelChangePanel" = "أماكن اللوحات";
 "panelChangePanelCollapse" = "طي لوحة أو فتحها";
+"panelChangePanelsInFocus" = "اللوحات الجانبية في وضع التركيز";
 "panelChangePersonalResources" = "مواردك الشخصية";
 "panelChangePrivateSiteRemove" = "سحب موقع خاص يمكن لمتصفح مهمة الوصول إليه";
 "panelChangeProjectBatchAnswer" = "الإجابة عن سؤال دفعة مشروع";

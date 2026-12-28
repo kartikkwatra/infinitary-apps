@@ -3358,6 +3358,7 @@
   {"said":{"m":"panelChangeOwnWindow","a":{"setting":"‹setting›"}},"words":"‹setting› belongs to each computer's own window. Change it in this device's own Settings. Nothing was changed."},
   {"said":{"m":"panelChangePanel"},"words":"Where panels sit"},
   {"said":{"m":"panelChangePanelCollapse"},"words":"Fold or open a panel"},
+  {"said":{"m":"panelChangePanelsInFocus"},"words":"Side panels in focus mode"},
   {"said":{"m":"panelChangePersonalResources"},"words":"Your personal resources"},
   {"said":{"m":"panelChangePrivateSiteRemove"},"words":"Take back a private site a task browser may reach"},
   {"said":{"m":"panelChangeProjectBatchAnswer"},"words":"Answer a project's batch question"},

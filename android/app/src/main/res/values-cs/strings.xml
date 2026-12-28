@@ -4374,6 +4374,7 @@
     <string name="panelChangeOwnWindow">Nastavení %1$s patří k vlastnímu oknu každého počítače. Změňte ho v Nastavení tohoto zařízení. Nic se nezměnilo.</string>
     <string name="panelChangePanel">Umístění panelů</string>
     <string name="panelChangePanelCollapse">Sbalit nebo rozbalit panel</string>
+    <string name="panelChangePanelsInFocus">Postranní panely v režimu soustředění</string>
     <string name="panelChangePersonalResources">Vaše osobní zdroje</string>
     <string name="panelChangePrivateSiteRemove">Odebrat prohlížeči úkolu přístup k soukromému webu</string>
     <string name="panelChangeProjectBatchAnswer">Odpovědět na otázku projektu k dávkám</string>

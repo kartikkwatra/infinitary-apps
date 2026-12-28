@@ -56,6 +56,7 @@
   "panelChangeOwnWindow": "{setting} thuộc về cửa sổ riêng của từng máy tính. Hãy thay đổi trong Cài đặt của thiết bị này. Không có gì thay đổi.",
   "panelChangePanel": "Vị trí đặt các bảng",
   "panelChangePanelCollapse": "Thu gọn hoặc mở một bảng",
+  "panelChangePanelsInFocus": "Bảng bên trong chế độ tập trung",
   "panelChangePersonalResources": "Tài nguyên cá nhân của bạn",
   "panelChangePrivateSiteRemove": "Thu hồi một trang riêng tư mà trình duyệt tác vụ được phép truy cập",
   "panelChangeProjectBatchAnswer": "Trả lời câu hỏi về lô của một dự án",
