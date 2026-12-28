@@ -4352,6 +4352,7 @@
     <string name="panelChangeDictation">Diktování</string>
     <string name="panelChangeFirstmateAccount">Účet prvního důstojníka</string>
     <string name="panelChangeFirstmateModel">Model prvního důstojníka</string>
+    <string name="panelChangeFocusMode">Režim soustředění</string>
     <string name="panelChangeFont">Písma</string>
     <string name="panelChangeHomeMoveCancel">Zrušit přesun záznamu</string>
     <string name="panelChangeHomeOnly">Nastavení %1$s zůstává na počítači, na kterém běží váš první důstojník. Změňte ho tam v okně aplikace Infinitary. Nic se nezměnilo.</string>

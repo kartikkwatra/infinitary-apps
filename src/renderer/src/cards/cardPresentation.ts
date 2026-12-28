@@ -80,6 +80,22 @@ function selfSized(shown: HTMLElement | null): Element[] {
   return shown ? Array.from(shown.children).filter((part) => !part.matches(FOLLOWS_SHELL)) : [];
 }
 
+/**
+ * What a card's body scroller holds. The loading placeholder there gives way
+ * to the body's frame after the entry mounts, and only the frame's own growth
+ * tells the shell to grow with it.
+ */
+function bodyContents(shown: HTMLElement | null): Element[] {
+  return shown
+    ? Array.from(
+        shown.querySelectorAll("[data-response-card] > [data-card-middle] > [data-card-body] > *"),
+      )
+    : [];
+}
+
+/** The shown entry's inputs that may be replaced while it stays shown. */
+const replaceable = (shown: HTMLElement | null) => [...selfSized(shown), ...bodyContents(shown)];
+
 const sameParts = (a: readonly Element[], b: readonly Element[]) =>
   a.length === b.length && a.every((part, i) => part === b[i]);
 
@@ -336,12 +352,13 @@ export function useCardPresentation(
       const shell = ref.current;
       const shown = shell ? shownEntry(shell) : null;
       // A surface mounts after its entry when its code loads late (the
-      // Crewmate tab's), so a new surface is watched as a new entry is.
+      // Crewmate tab's), and a body's frame replaces its placeholder, so
+      // either is watched as a new entry is.
       // Watching again only on a change matters: observing reports at once,
       // which schedules this again.
       if (
         shell &&
-        (shown !== watched.current || !sameParts(selfSized(shown), watchedSurfaces.current))
+        (shown !== watched.current || !sameParts(replaceable(shown), watchedSurfaces.current))
       )
         watch.current();
       reconcile.current();
@@ -368,14 +385,11 @@ export function useCardPresentation(
       // natural target. A prepared or leaving entry never moves it.
       const shown = shownEntry(shell);
       watched.current = shown;
-      watchedSurfaces.current = selfSized(shown);
+      watchedSurfaces.current = replaceable(shown);
       if (!shown) return;
       for (const surface of watchedSurfaces.current) observer.observe(surface);
-      for (const card of shown.querySelectorAll("[data-response-card]")) {
+      for (const card of shown.querySelectorAll("[data-response-card]"))
         for (const part of chromeParts(card)) observer.observe(part);
-        for (const body of card.querySelectorAll(":scope > [data-card-middle] > [data-card-body]"))
-          for (const content of body.children) observer.observe(content);
-      }
       for (const message of shown.querySelectorAll(
         "[data-thread-message], [data-thread-working], [data-thread-status], [data-card-reply]",
       ))

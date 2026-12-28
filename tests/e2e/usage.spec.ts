@@ -681,8 +681,8 @@ test("the top bar's Wrapped door opens Wrapped in December and quiets once used,
     await test.step("in December the top bar offers Wrapped 2027, and Enter opens it", async () => {
       await expect(door).toHaveAttribute("data-wrapped-door", "label");
       await expect(door).toHaveText(m.shellTopBarWrapped({ year: "2027" }));
-      // Tab from the project pill, the top bar's stop before the door.
-      await focusOn(page.locator("[data-topbar] [data-project-focus-pill]"));
+      // Tab from the focus switch beside the project pill, the top bar's stop before the door.
+      await focusOn(page.locator("[data-topbar] [data-focus-mode-switch]"));
       await page.keyboard.press("Tab");
       await expect(door).toBeFocused();
       await page.keyboard.press("Enter");

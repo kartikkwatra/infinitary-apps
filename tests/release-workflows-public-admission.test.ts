@@ -221,7 +221,7 @@ describe("public CI admission", () => {
       if (uses !== "./.github/workflows/source-journeys.yml")
         expect(called(contributors).has(uses), uses).toBe(true);
     const routing =
-      "trigger ref mac_runner native_runner project_mac_runner fleet_tests confirm confirm_in_group confirm_lanes_in_group".split(
+      "trigger ref no_mac mac_runner native_runner project_mac_runner fleet_tests confirm confirm_in_group confirm_lanes_in_group".split(
         " ",
       );
     const selection = (job: Job | undefined) =>
@@ -249,7 +249,8 @@ describe("public CI admission", () => {
     );
     const lanesOf = (job: Job | undefined) =>
       workflowValue(verify.jobs.lane.strategy.matrix.lane, {
-        inputs: { ...defaults, ...job?.with },
+        // The project's own batch: only its fork leaves the Mac lanes out (batch.test.ts).
+        inputs: { ...defaults, ...job?.with, no_mac: false },
         vars: ownMachines,
       }) as string[];
     const batchLanes = lanesOf(batch.sweep);

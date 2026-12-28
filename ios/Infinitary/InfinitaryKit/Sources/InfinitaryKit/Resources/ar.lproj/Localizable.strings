@@ -3503,6 +3503,7 @@
 "panelChangeDictation" = "الإملاء";
 "panelChangeFirstmateAccount" = "حساب نائب القبطان";
 "panelChangeFirstmateModel" = "نموذج نائب القبطان";
+"panelChangeFocusMode" = "وضع التركيز";
 "panelChangeFont" = "الخطوط";
 "panelChangeHomeMoveCancel" = "إلغاء نقل السجل";
 "panelChangeHomeOnly" = "%1$@ يبقى على الحاسوب الذي يعمل عليه نائب القبطان. غيّره في نافذة Infinitary هناك. لم يتغير شيء.";

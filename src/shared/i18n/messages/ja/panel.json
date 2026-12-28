@@ -38,6 +38,7 @@
   "panelChangeDictation": "音声入力",
   "panelChangeFirstmateAccount": "一等航海士のアカウント",
   "panelChangeFirstmateModel": "一等航海士のモデル",
+  "panelChangeFocusMode": "集中モード",
   "panelChangeFont": "フォント",
   "panelChangeHomeMoveCancel": "記録の移動を取り消す",
   "panelChangeHomeOnly": "{setting}は一等航海士が動いているコンピュータのものです。そのコンピュータのInfinitaryのウインドウで変更してください。何も変更されていません。",

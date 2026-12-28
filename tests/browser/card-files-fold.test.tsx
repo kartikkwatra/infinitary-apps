@@ -69,7 +69,7 @@ test("a note's sixteen files fold to three rows and a counting row; Show all, Sh
       title: TITLE,
       taskTitle: TASK_TITLE,
       paragraph: PARAGRAPH,
-      paragraphs: 1,
+      paragraphs: 2,
       files: FILES,
     }),
   );

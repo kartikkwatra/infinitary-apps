@@ -4634,6 +4634,7 @@
     <string name="panelChangeDictation">الإملاء</string>
     <string name="panelChangeFirstmateAccount">حساب نائب القبطان</string>
     <string name="panelChangeFirstmateModel">نموذج نائب القبطان</string>
+    <string name="panelChangeFocusMode">وضع التركيز</string>
     <string name="panelChangeFont">الخطوط</string>
     <string name="panelChangeHomeMoveCancel">إلغاء نقل السجل</string>
     <string name="panelChangeHomeOnly">%1$s يبقى على الحاسوب الذي يعمل عليه نائب القبطان. غيّره في نافذة Infinitary هناك. لم يتغير شيء.</string>

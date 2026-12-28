@@ -38,6 +38,7 @@
   "panelChangeDictation": "Diktování",
   "panelChangeFirstmateAccount": "Účet prvního důstojníka",
   "panelChangeFirstmateModel": "Model prvního důstojníka",
+  "panelChangeFocusMode": "Režim soustředění",
   "panelChangeFont": "Písma",
   "panelChangeHomeMoveCancel": "Zrušit přesun záznamu",
   "panelChangeHomeOnly": "Nastavení {setting} zůstává na počítači, na kterém běží váš první důstojník. Změňte ho tam v okně aplikace Infinitary. Nic se nezměnilo.",

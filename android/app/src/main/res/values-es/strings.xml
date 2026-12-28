@@ -4211,6 +4211,7 @@
     <string name="panelChangeDictation">Dictado</string>
     <string name="panelChangeFirstmateAccount">La cuenta del primer oficial</string>
     <string name="panelChangeFirstmateModel">El modelo del primer oficial</string>
+    <string name="panelChangeFocusMode">Modo de concentración</string>
     <string name="panelChangeFont">Fuentes</string>
     <string name="panelChangeHomeMoveCancel">Cancelar un traslado del registro</string>
     <string name="panelChangeHomeOnly">%1$s pertenece al ordenador donde se ejecuta tu primer oficial. Cámbialo en la ventana de Infinitary de ese ordenador. No se cambió nada.</string>

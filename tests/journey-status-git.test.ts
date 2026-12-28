@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { STATUS } from "../scripts/journey-status.ts";
 import { statusProject, statusStep } from "./helpers/statusProject";
 
@@ -8,6 +8,7 @@ import { statusProject, statusStep } from "./helpers/statusProject";
 // proved journeys, and is dropped by one that reaches a proved journey.
 
 vi.setConfig({ testTimeout: 60_000 });
+afterEach(() => vi.unstubAllEnvs());
 
 const SCRIPTS = [
   "affected-journeys.ts",
@@ -88,6 +89,15 @@ describe("an earlier journey proof across a rebase (scripts/journey-status.ts)",
     expect(outputs).toBe(
       `hold=1\nhead=${head}\nfiles=${JOURNEY}\nplatforms=both\nmac-once=true\nbase=${base}\n`,
     );
+  });
+
+  // The fork's owner chose to merge without its Mac checks: GitHub placed 10 of the 57 it asked for.
+  it("requests an edited journey on Linux alone where the project has no Mac to run it", async () => {
+    vi.stubEnv("NO_MAC", "true");
+    const at = project();
+    at.write({ "src/meter.ts": "export function reading(): number {\n  return 2;\n}\n" });
+    const { outputs } = await stepAfterRebase(at);
+    expect(outputs).toContain(`files=${JOURNEY}\nplatforms=linux\nmac-once=false\n`);
   });
 });
 

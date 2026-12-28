@@ -109,6 +109,7 @@ describe("what the first mate and panels read of Settings, driven through the co
       "crew-labels": { label: "off" },
       "ambient-music": { on: true, paused: false, style: "quiet-cove", volume: 25 },
       notifications: { enabled: false },
+      "focus-mode": { enabled: false },
       "cost-limit": { limit: { usd: 75 } },
       // INF-6693: a panel reads the point alone, never the models it names.
       "summary-point": { point: 200_000 },
