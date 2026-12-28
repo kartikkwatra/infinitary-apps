@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">前往卡片的回覆</string>
     <string name="commandFocusCardReplyWords">補充, 留言, 意見</string>
     <string name="commandFocusMainMessage">前往主要訊息</string>
+    <string name="commandFocusModePanels">在專注模式中顯示或隱藏側邊面板</string>
+    <string name="commandFocusModePanelsWords">專注模式 側邊面板 顯示 隱藏 保留</string>
     <string name="commandFocusModeToggle">開啟或關閉專注模式</string>
     <string name="commandFocusModeToggleWords">專注模式 勿擾 安靜 通知 打擾</string>
     <string name="commandHomeUpdate">更新大副所在的電腦</string>
@@ -2793,6 +2795,7 @@
         <item quantity="other">已保留 %1$s 張</item>
     </plurals>
     <string name="focusModeHeldList">保留的卡片</string>
+    <string name="focusModeHidePanels">隱藏側邊面板</string>
     <string name="focusModeKeep">繼續專注</string>
     <string name="focusModeMerged">已合併</string>
     <plurals name="focusModeMergedCount">
@@ -2805,6 +2808,7 @@
     <string name="focusModeOn">專注模式已開啟</string>
     <string name="focusModeOpen">開啟</string>
     <string name="focusModeShowFirst">查看第一張</string>
+    <string name="focusModeShowPanels">顯示側邊面板</string>
     <string name="focusModeTurnOff">關閉專注模式</string>
     <string name="focusModeTurnOn">開啟專注模式</string>
     <string name="followOnXLead">Infinitary 已進駐 X：追蹤\u0020</string>
@@ -6091,6 +6095,7 @@
     <string name="refuseEveryProjectIsShown">所有專案都已顯示</string>
     <string name="refuseFirstMateCannotControl">這台電腦無法控制它</string>
     <string name="refuseFirstMateShownNow">已在顯示</string>
+    <string name="refuseFocusModeIsOff">專注模式已關閉</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary 無法確認這份程式的安裝方式</string>
     <string name="refuseNoCallIsOn">目前沒有通話</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

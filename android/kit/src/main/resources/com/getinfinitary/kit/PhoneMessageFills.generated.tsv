@@ -1505,6 +1505,8 @@ commandFocusCardBody
 commandFocusCardReply		
 commandFocusCardReplyWords		
 commandFocusMainMessage		
+commandFocusModePanels		
+commandFocusModePanelsWords		
 commandFocusModeToggle		
 commandFocusModeToggleWords		
 commandHomeUpdate		
@@ -2583,6 +2585,7 @@ focusModeClearMerged
 focusModeClose		
 focusModeHeld	count	count
 focusModeHeldList		
+focusModeHidePanels		
 focusModeKeep		
 focusModeMerged		
 focusModeMergedCount	count	count
@@ -2591,6 +2594,7 @@ focusModeOfferTitle
 focusModeOn		
 focusModeOpen		
 focusModeShowFirst		
+focusModeShowPanels		
 focusModeTurnOff		
 focusModeTurnOn		
 followOnXLead		
@@ -5633,6 +5637,7 @@ refuseEachNewCardWasAlreadyShown
 refuseEveryProjectIsShown		
 refuseFirstMateCannotControl		
 refuseFirstMateShownNow		
+refuseFocusModeIsOff		
 refuseInfinitaryCouldNotConfirmHowThisCopy		
 refuseNoCallIsOn		
 refuseNoCardInThisProjectIsPutAside	count	count

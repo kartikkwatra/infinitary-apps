@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "前往卡片的回复框";
 "commandFocusCardReplyWords" = "补充, 评论, 回复";
 "commandFocusMainMessage" = "前往主消息框";
+"commandFocusModePanels" = "在专注模式中显示或隐藏侧边面板";
+"commandFocusModePanelsWords" = "专注模式 侧边面板 显示 隐藏 保留";
 "commandFocusModeToggle" = "开启或关闭专注模式";
 "commandFocusModeToggleWords" = "专注模式 勿扰 安静 通知 打断";
 "commandHomeUpdate" = "更新大副所在的电脑";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "全部清除";
 "focusModeClose" = "关闭";
 "focusModeHeldList" = "暂留的卡片";
+"focusModeHidePanels" = "隐藏侧边面板";
 "focusModeKeep" = "继续专注";
 "focusModeMerged" = "已合并";
 "focusModeOfferTitle" = "专注期间暂留的卡片";
 "focusModeOn" = "专注模式已开启";
 "focusModeOpen" = "打开";
 "focusModeShowFirst" = "查看第一张";
+"focusModeShowPanels" = "显示侧边面板";
 "focusModeTurnOff" = "关闭专注模式";
 "focusModeTurnOn" = "开启专注模式";
 "followOnXLead" = "Infinitary 已入驻 X：关注 ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "所有项目都已显示";
 "refuseFirstMateCannotControl" = "这台电脑无法控制它";
 "refuseFirstMateShownNow" = "已在显示";
+"refuseFocusModeIsOff" = "专注模式已关闭";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary 无法确认这份副本的安装方式";
 "refuseNoCallIsOn" = "当前没有通话";
 "refuseNoCardIsShown" = "没有显示任何卡片";

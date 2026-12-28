@@ -1511,6 +1511,8 @@ public enum PhoneMessages {
     public static func `commandFocusCardReply`() -> String { PhoneWords.format("commandFocusCardReply", []) }
     public static func `commandFocusCardReplyWords`() -> String { PhoneWords.format("commandFocusCardReplyWords", []) }
     public static func `commandFocusMainMessage`() -> String { PhoneWords.format("commandFocusMainMessage", []) }
+    public static func `commandFocusModePanels`() -> String { PhoneWords.format("commandFocusModePanels", []) }
+    public static func `commandFocusModePanelsWords`() -> String { PhoneWords.format("commandFocusModePanelsWords", []) }
     public static func `commandFocusModeToggle`() -> String { PhoneWords.format("commandFocusModeToggle", []) }
     public static func `commandFocusModeToggleWords`() -> String { PhoneWords.format("commandFocusModeToggleWords", []) }
     public static func `commandHomeUpdate`() -> String { PhoneWords.format("commandHomeUpdate", []) }
@@ -2589,6 +2591,7 @@ public enum PhoneMessages {
     public static func `focusModeClose`() -> String { PhoneWords.format("focusModeClose", []) }
     public static func `focusModeHeld`(`count`: Int) -> String { PhoneWords.format("focusModeHeld", [`count`]) }
     public static func `focusModeHeldList`() -> String { PhoneWords.format("focusModeHeldList", []) }
+    public static func `focusModeHidePanels`() -> String { PhoneWords.format("focusModeHidePanels", []) }
     public static func `focusModeKeep`() -> String { PhoneWords.format("focusModeKeep", []) }
     public static func `focusModeMerged`() -> String { PhoneWords.format("focusModeMerged", []) }
     public static func `focusModeMergedCount`(`count`: Int) -> String { PhoneWords.format("focusModeMergedCount", [`count`]) }
@@ -2597,6 +2600,7 @@ public enum PhoneMessages {
     public static func `focusModeOn`() -> String { PhoneWords.format("focusModeOn", []) }
     public static func `focusModeOpen`() -> String { PhoneWords.format("focusModeOpen", []) }
     public static func `focusModeShowFirst`() -> String { PhoneWords.format("focusModeShowFirst", []) }
+    public static func `focusModeShowPanels`() -> String { PhoneWords.format("focusModeShowPanels", []) }
     public static func `focusModeTurnOff`() -> String { PhoneWords.format("focusModeTurnOff", []) }
     public static func `focusModeTurnOn`() -> String { PhoneWords.format("focusModeTurnOn", []) }
     public static func `followOnXLead`() -> String { PhoneWords.format("followOnXLead", []) }
@@ -5639,6 +5643,7 @@ public enum PhoneMessages {
     public static func `refuseEveryProjectIsShown`() -> String { PhoneWords.format("refuseEveryProjectIsShown", []) }
     public static func `refuseFirstMateCannotControl`() -> String { PhoneWords.format("refuseFirstMateCannotControl", []) }
     public static func `refuseFirstMateShownNow`() -> String { PhoneWords.format("refuseFirstMateShownNow", []) }
+    public static func `refuseFocusModeIsOff`() -> String { PhoneWords.format("refuseFocusModeIsOff", []) }
     public static func `refuseInfinitaryCouldNotConfirmHowThisCopy`() -> String { PhoneWords.format("refuseInfinitaryCouldNotConfirmHowThisCopy", []) }
     public static func `refuseNoCallIsOn`() -> String { PhoneWords.format("refuseNoCallIsOn", []) }
     public static func `refuseNoCardInThisProjectIsPutAside`(`count`: Int) -> String { PhoneWords.format("refuseNoCardInThisProjectIsPutAside", [`count`]) }
@@ -11662,6 +11667,8 @@ extension PhoneWords {
         "commandFocusCardReply": [],
         "commandFocusCardReplyWords": [],
         "commandFocusMainMessage": [],
+        "commandFocusModePanels": [],
+        "commandFocusModePanelsWords": [],
         "commandFocusModeToggle": [],
         "commandFocusModeToggleWords": [],
         "commandHomeUpdate": [],
@@ -12740,6 +12747,7 @@ extension PhoneWords {
         "focusModeClose": [],
         "focusModeHeld": ["count"],
         "focusModeHeldList": [],
+        "focusModeHidePanels": [],
         "focusModeKeep": [],
         "focusModeMerged": [],
         "focusModeMergedCount": ["count"],
@@ -12748,6 +12756,7 @@ extension PhoneWords {
         "focusModeOn": [],
         "focusModeOpen": [],
         "focusModeShowFirst": [],
+        "focusModeShowPanels": [],
         "focusModeTurnOff": [],
         "focusModeTurnOn": [],
         "followOnXLead": [],
@@ -15790,6 +15799,7 @@ extension PhoneWords {
         "refuseEveryProjectIsShown": [],
         "refuseFirstMateCannotControl": [],
         "refuseFirstMateShownNow": [],
+        "refuseFocusModeIsOff": [],
         "refuseInfinitaryCouldNotConfirmHowThisCopy": [],
         "refuseNoCallIsOn": [],
         "refuseNoCardInThisProjectIsPutAside": ["count"],

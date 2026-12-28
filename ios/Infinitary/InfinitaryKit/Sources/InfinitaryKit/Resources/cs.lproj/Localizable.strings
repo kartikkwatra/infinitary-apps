@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Přejít na odpověď na kartě";
 "commandFocusCardReplyWords" = "něco dodat, komentář";
 "commandFocusMainMessage" = "Přejít na hlavní zprávu";
+"commandFocusModePanels" = "Zobrazit nebo skrýt postranní panely v režimu soustředění";
+"commandFocusModePanelsWords" = "režim soustředění postranní panely zobrazit skrýt ponechat";
 "commandFocusModeToggle" = "Zapnout nebo vypnout režim soustředění";
 "commandFocusModeToggleWords" = "režim soustředění, nerušit, klid, oznámení, vyrušení";
 "commandHomeUpdate" = "Aktualizovat počítač prvního důstojníka";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Vyčistit";
 "focusModeClose" = "Zavřít";
 "focusModeHeldList" = "Pozdržené karty";
+"focusModeHidePanels" = "Skrýt postranní panely";
 "focusModeKeep" = "Soustředit se dál";
 "focusModeMerged" = "Sloučeno";
 "focusModeOfferTitle" = "Pozdrženo během soustředění";
 "focusModeOn" = "Soustředění zapnuto";
 "focusModeOpen" = "Otevřít";
 "focusModeShowFirst" = "Ukázat první";
+"focusModeShowPanels" = "Zobrazit postranní panely";
 "focusModeTurnOff" = "Vypnout soustředění";
 "focusModeTurnOn" = "Zapnout soustředění";
 "followOnXLead" = "Infinitary je na síti X: sledujte ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Zobrazují se všechny projekty";
 "refuseFirstMateCannotControl" = "Tento počítač ho nemůže ovládat";
 "refuseFirstMateShownNow" = "Už je zobrazený";
+"refuseFocusModeIsOff" = "Režim soustředění je vypnutý";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Nepodařilo se ověřit, jak byla tato kopie aplikace Infinitary nainstalována";
 "refuseNoCallIsOn" = "Neprobíhá žádný hovor";
 "refuseNoCardIsShown" = "Není zobrazena žádná karta";

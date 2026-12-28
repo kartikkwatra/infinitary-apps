@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "الانتقال إلى رد البطاقة";
 "commandFocusCardReplyWords" = "إضافة, تعليق, رد";
 "commandFocusMainMessage" = "الانتقال إلى الرسالة الرئيسية";
+"commandFocusModePanels" = "إظهار أو إخفاء اللوحات الجانبية في وضع التركيز";
+"commandFocusModePanelsWords" = "وضع التركيز اللوحات الجانبية إظهار إخفاء إبقاء";
 "commandFocusModeToggle" = "تشغيل وضع التركيز أو إيقافه";
 "commandFocusModeToggleWords" = "وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات";
 "commandHomeUpdate" = "تحديث حاسوب نائب القبطان";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "مسحها";
 "focusModeClose" = "إغلاق";
 "focusModeHeldList" = "البطاقات المحجوزة";
+"focusModeHidePanels" = "إخفاء اللوحات الجانبية";
 "focusModeKeep" = "مواصلة التركيز";
 "focusModeMerged" = "مدمج";
 "focusModeOfferTitle" = "حُجزت أثناء تركيزك";
 "focusModeOn" = "التركيز مفعّل";
 "focusModeOpen" = "فتح";
 "focusModeShowFirst" = "عرض الأولى";
+"focusModeShowPanels" = "إظهار اللوحات الجانبية";
 "focusModeTurnOff" = "إيقاف التركيز";
 "focusModeTurnOn" = "تشغيل التركيز";
 "followOnXLead" = "Infinitary موجود على X: تابع ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "كل المشاريع معروضة";
 "refuseFirstMateCannotControl" = "لا يمكن لهذا الكمبيوتر التحكم فيه";
 "refuseFirstMateShownNow" = "إنه معروض الآن";
+"refuseFocusModeIsOff" = "وضع التركيز متوقف";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "تعذّر على Infinitary التأكد من طريقة تثبيت هذه النسخة";
 "refuseNoCallIsOn" = "لا توجد مكالمة جارية";
 "refuseNoCardIsShown" = "لا توجد بطاقة معروضة";

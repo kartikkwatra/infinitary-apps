@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">카드 답장으로 이동</string>
     <string name="commandFocusCardReplyWords">추가할 말, 댓글, 답장</string>
     <string name="commandFocusMainMessage">메인 메시지 칸으로 이동</string>
+    <string name="commandFocusModePanels">집중 모드에서 사이드 패널 표시 또는 숨기기</string>
+    <string name="commandFocusModePanelsWords">집중 모드 사이드 패널 표시 숨기기 유지</string>
     <string name="commandFocusModeToggle">집중 모드 켜기 또는 끄기</string>
     <string name="commandFocusModeToggleWords">집중 모드 방해 금지 조용히 알림 방해</string>
     <string name="commandHomeUpdate">일등항해사의 컴퓨터 업데이트</string>
@@ -2793,6 +2795,7 @@
         <item quantity="other">%1$s개 보류</item>
     </plurals>
     <string name="focusModeHeldList">보류한 카드</string>
+    <string name="focusModeHidePanels">사이드 패널 숨기기</string>
     <string name="focusModeKeep">계속 집중</string>
     <string name="focusModeMerged">병합됨</string>
     <plurals name="focusModeMergedCount">
@@ -2805,6 +2808,7 @@
     <string name="focusModeOn">집중 모드 켜짐</string>
     <string name="focusModeOpen">열기</string>
     <string name="focusModeShowFirst">첫 카드 보기</string>
+    <string name="focusModeShowPanels">사이드 패널 표시</string>
     <string name="focusModeTurnOff">집중 모드 끄기</string>
     <string name="focusModeTurnOn">집중 모드 켜기</string>
     <string name="followOnXLead">Infinitary가 X에 있어요. 릴리스 사이의 소식은\u0020</string>
@@ -6091,6 +6095,7 @@
     <string name="refuseEveryProjectIsShown">모든 프로젝트가 표시되어 있어요</string>
     <string name="refuseFirstMateCannotControl">이 컴퓨터에서는 제어할 수 없어요</string>
     <string name="refuseFirstMateShownNow">지금 표시 중이에요</string>
+    <string name="refuseFocusModeIsOff">집중 모드가 꺼져 있습니다</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary가 이 사본의 설치 방식을 확인하지 못했어요</string>
     <string name="refuseNoCallIsOn">통화 중이 아니에요</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

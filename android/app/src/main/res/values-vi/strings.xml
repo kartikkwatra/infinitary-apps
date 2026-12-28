@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">Đi tới phần trả lời của thẻ</string>
     <string name="commandFocusCardReplyWords">thêm ý kiến, bình luận</string>
     <string name="commandFocusMainMessage">Đi tới tin nhắn chính</string>
+    <string name="commandFocusModePanels">Hiện hoặc ẩn bảng bên trong chế độ tập trung</string>
+    <string name="commandFocusModePanelsWords">chế độ tập trung bảng bên hiện ẩn giữ</string>
     <string name="commandFocusModeToggle">Bật hoặc tắt chế độ tập trung</string>
     <string name="commandFocusModeToggleWords">chế độ tập trung không làm phiền yên lặng thông báo gián đoạn</string>
     <string name="commandHomeUpdate">Cập nhật máy tính của thuyền phó</string>
@@ -2793,6 +2795,7 @@
         <item quantity="other">Đang giữ %1$s thẻ</item>
     </plurals>
     <string name="focusModeHeldList">Các thẻ đang giữ</string>
+    <string name="focusModeHidePanels">Ẩn bảng bên</string>
     <string name="focusModeKeep">Tiếp tục tập trung</string>
     <string name="focusModeMerged">Đã hợp nhất</string>
     <plurals name="focusModeMergedCount">
@@ -2805,6 +2808,7 @@
     <string name="focusModeOn">Đang tập trung</string>
     <string name="focusModeOpen">Mở</string>
     <string name="focusModeShowFirst">Xem thẻ đầu tiên</string>
+    <string name="focusModeShowPanels">Hiện bảng bên</string>
     <string name="focusModeTurnOff">Tắt chế độ tập trung</string>
     <string name="focusModeTurnOn">Bật chế độ tập trung</string>
     <string name="followOnXLead">Infinitary có mặt trên X: theo dõi\u0020</string>
@@ -6091,6 +6095,7 @@
     <string name="refuseEveryProjectIsShown">Tất cả các dự án đều đang hiển thị</string>
     <string name="refuseFirstMateCannotControl">Máy tính này không thể điều khiển nó</string>
     <string name="refuseFirstMateShownNow">Thuyền phó này đang được hiện</string>
+    <string name="refuseFocusModeIsOff">Chế độ tập trung đang tắt</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary không thể xác nhận bản sao này đã được cài đặt theo cách nào</string>
     <string name="refuseNoCallIsOn">Không có cuộc gọi nào</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

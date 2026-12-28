@@ -1924,6 +1924,8 @@
     <string name="commandFocusCardReply">Přejít na odpověď na kartě</string>
     <string name="commandFocusCardReplyWords">něco dodat, komentář</string>
     <string name="commandFocusMainMessage">Přejít na hlavní zprávu</string>
+    <string name="commandFocusModePanels">Zobrazit nebo skrýt postranní panely v režimu soustředění</string>
+    <string name="commandFocusModePanelsWords">režim soustředění postranní panely zobrazit skrýt ponechat</string>
     <string name="commandFocusModeToggle">Zapnout nebo vypnout režim soustředění</string>
     <string name="commandFocusModeToggleWords">režim soustředění, nerušit, klid, oznámení, vyrušení</string>
     <string name="commandHomeUpdate">Aktualizovat počítač prvního důstojníka</string>
@@ -3102,6 +3104,7 @@
         <item quantity="other">%1$s pozdržených</item>
     </plurals>
     <string name="focusModeHeldList">Pozdržené karty</string>
+    <string name="focusModeHidePanels">Skrýt postranní panely</string>
     <string name="focusModeKeep">Soustředit se dál</string>
     <string name="focusModeMerged">Sloučeno</string>
     <plurals name="focusModeMergedCount">
@@ -3120,6 +3123,7 @@
     <string name="focusModeOn">Soustředění zapnuto</string>
     <string name="focusModeOpen">Otevřít</string>
     <string name="focusModeShowFirst">Ukázat první</string>
+    <string name="focusModeShowPanels">Zobrazit postranní panely</string>
     <string name="focusModeTurnOff">Vypnout soustředění</string>
     <string name="focusModeTurnOn">Zapnout soustředění</string>
     <string name="followOnXLead">Infinitary je na síti X: sledujte\u0020</string>
@@ -6772,6 +6776,7 @@
     <string name="refuseEveryProjectIsShown">Zobrazují se všechny projekty</string>
     <string name="refuseFirstMateCannotControl">Tento počítač ho nemůže ovládat</string>
     <string name="refuseFirstMateShownNow">Už je zobrazený</string>
+    <string name="refuseFocusModeIsOff">Režim soustředění je vypnutý</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Nepodařilo se ověřit, jak byla tato kopie aplikace Infinitary nainstalována</string>
     <string name="refuseNoCallIsOn">Neprobíhá žádný hovor</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

@@ -147,10 +147,22 @@ The rule reads one saved fact, whether a card declares any action (`focusModeHol
 - While it is on the pager draws no "N new" badge and no dots, and draws nothing when every other card is one the column names.
 - When the last shown card closes, the held cards are offered with Show the first and Keep focusing; merged notes come together with Open and one button that clears them.
   Turning focus off brings them back marked new, and lists them once where there is room beside the card.
-- While it is on, both side panel columns are closed unless the captain keeps them, leaving the card and the focus column: no panel or header is drawn, F6, Tab and the pointer reach none, they take no room, and their pages run on.
+- While it is on,
+  both side panel columns are closed unless the captain keeps them,
+  leaving the card and the focus column:
+  no panel or header is drawn,
+  F6,
+  Tab and the pointer reach none,
+  they take no room,
+  and their pages run on.
   Nothing saved about a panel changes, so turning focus off draws each side as it was.
   A panel's command or header command that asks for its panel, such as Find a task, brings both sides back until focus is turned off or the button below hides them.
-- A button after the moon, drawn only while focus is on, shows or hides both sides, as does Show or hide side panels in focus mode (⇧⌘B, Ctrl+Shift+B); with focus off the command does nothing and says why.
+- A button after the moon,
+  drawn only while focus is on,
+  shows or hides both sides,
+  as does Show or hide side panels in focus mode (⇧⌘B,
+  Ctrl+Shift+B);
+  with focus off the command does nothing and says why.
   Each computer saves the choice (`appearance.panelsInFocus`, off by default), so the next focus starts the same way.
   Panels a panel's own command brought back are not saved, and the button then hides them.
   Shown panels are as each was left, and the focus column takes its line in the top bar where they leave no room beside the card.

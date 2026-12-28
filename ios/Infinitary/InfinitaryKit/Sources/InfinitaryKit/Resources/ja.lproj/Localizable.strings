@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "カードの返信欄へ移動";
 "commandFocusCardReplyWords" = "追記, コメント, 返信";
 "commandFocusMainMessage" = "メインのメッセージ欄へ移動";
+"commandFocusModePanels" = "集中モードでサイドパネルの表示を切り替える";
+"commandFocusModePanelsWords" = "集中モード サイドパネル 表示 非表示";
 "commandFocusModeToggle" = "集中モードを切り替える";
 "commandFocusModeToggleWords" = "集中モード おやすみ 静か 通知 割り込み";
 "commandHomeUpdate" = "一等航海士のコンピューターをアップデート";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "まとめて消す";
 "focusModeClose" = "閉じる";
 "focusModeHeldList" = "保留中のカード";
+"focusModeHidePanels" = "サイドパネルを隠す";
 "focusModeKeep" = "集中を続ける";
 "focusModeMerged" = "マージ済み";
 "focusModeOfferTitle" = "集中している間に保留したカード";
 "focusModeOn" = "集中モード";
 "focusModeOpen" = "開く";
 "focusModeShowFirst" = "最初のカードを見る";
+"focusModeShowPanels" = "サイドパネルを表示";
 "focusModeTurnOff" = "集中モードをオフにする";
 "focusModeTurnOn" = "集中モードをオンにする";
 "followOnXLead" = "Infinitary は X にいます。リリースの合間のニュースは ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "すべてのプロジェクトが表示されています";
 "refuseFirstMateCannotControl" = "このコンピュータからは操作できません";
 "refuseFirstMateShownNow" = "すでに表示中です";
+"refuseFocusModeIsOff" = "集中モードはオフです";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary はこのコピーのインストール方法を確認できませんでした";
 "refuseNoCallIsOn" = "通話中ではありません";
 "refuseNoCardIsShown" = "カードが表示されていません";

@@ -1841,6 +1841,8 @@
     <string name="commandFocusCardReply">Ir para a resposta do cartão</string>
     <string name="commandFocusCardReplyWords">algo a acrescentar, comentário, comentar</string>
     <string name="commandFocusMainMessage">Ir para a mensagem principal</string>
+    <string name="commandFocusModePanels">Mostrar ou ocultar os painéis laterais no modo foco</string>
+    <string name="commandFocusModePanelsWords">modo foco painéis laterais mostrar ocultar manter</string>
     <string name="commandFocusModeToggle">Ativar ou desativar o modo foco</string>
     <string name="commandFocusModeToggleWords">modo foco não perturbe silêncio notificações interrupções</string>
     <string name="commandHomeUpdate">Atualizar o computador do imediato</string>
@@ -2999,6 +3001,7 @@
         <item quantity="other">%1$s retidos</item>
     </plurals>
     <string name="focusModeHeldList">Cartões retidos</string>
+    <string name="focusModeHidePanels">Ocultar os painéis laterais</string>
     <string name="focusModeKeep">Continuar focando</string>
     <string name="focusModeMerged">Mesclado</string>
     <plurals name="focusModeMergedCount">
@@ -3015,6 +3018,7 @@
     <string name="focusModeOn">Foco ativado</string>
     <string name="focusModeOpen">Abrir</string>
     <string name="focusModeShowFirst">Ver o primeiro</string>
+    <string name="focusModeShowPanels">Mostrar os painéis laterais</string>
     <string name="focusModeTurnOff">Desativar o foco</string>
     <string name="focusModeTurnOn">Ativar o foco</string>
     <string name="followOnXLead">O Infinitary está no X: siga\u0020</string>
@@ -6545,6 +6549,7 @@
     <string name="refuseEveryProjectIsShown">Todos os projetos estão sendo mostrados</string>
     <string name="refuseFirstMateCannotControl">Este computador não pode controlá-lo</string>
     <string name="refuseFirstMateShownNow">Ele já está sendo exibido</string>
+    <string name="refuseFocusModeIsOff">O modo foco está desativado</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">O Infinitary não conseguiu confirmar como esta cópia foi instalada</string>
     <string name="refuseNoCallIsOn">Nenhuma ligação em andamento</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

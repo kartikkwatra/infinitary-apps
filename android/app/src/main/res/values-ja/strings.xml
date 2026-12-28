@@ -1675,6 +1675,8 @@
     <string name="commandFocusCardReply">カードの返信欄へ移動</string>
     <string name="commandFocusCardReplyWords">追記, コメント, 返信</string>
     <string name="commandFocusMainMessage">メインのメッセージ欄へ移動</string>
+    <string name="commandFocusModePanels">集中モードでサイドパネルの表示を切り替える</string>
+    <string name="commandFocusModePanelsWords">集中モード サイドパネル 表示 非表示</string>
     <string name="commandFocusModeToggle">集中モードを切り替える</string>
     <string name="commandFocusModeToggleWords">集中モード おやすみ 静か 通知 割り込み</string>
     <string name="commandHomeUpdate">一等航海士のコンピューターをアップデート</string>
@@ -2793,6 +2795,7 @@
         <item quantity="other">%1$s 件を保留中</item>
     </plurals>
     <string name="focusModeHeldList">保留中のカード</string>
+    <string name="focusModeHidePanels">サイドパネルを隠す</string>
     <string name="focusModeKeep">集中を続ける</string>
     <string name="focusModeMerged">マージ済み</string>
     <plurals name="focusModeMergedCount">
@@ -2805,6 +2808,7 @@
     <string name="focusModeOn">集中モード</string>
     <string name="focusModeOpen">開く</string>
     <string name="focusModeShowFirst">最初のカードを見る</string>
+    <string name="focusModeShowPanels">サイドパネルを表示</string>
     <string name="focusModeTurnOff">集中モードをオフにする</string>
     <string name="focusModeTurnOn">集中モードをオンにする</string>
     <string name="followOnXLead">Infinitary は X にいます。リリースの合間のニュースは\u0020</string>
@@ -6091,6 +6095,7 @@
     <string name="refuseEveryProjectIsShown">すべてのプロジェクトが表示されています</string>
     <string name="refuseFirstMateCannotControl">このコンピュータからは操作できません</string>
     <string name="refuseFirstMateShownNow">すでに表示中です</string>
+    <string name="refuseFocusModeIsOff">集中モードはオフです</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary はこのコピーのインストール方法を確認できませんでした</string>
     <string name="refuseNoCallIsOn">通話中ではありません</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

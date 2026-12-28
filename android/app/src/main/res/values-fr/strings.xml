@@ -1841,6 +1841,8 @@
     <string name="commandFocusCardReply">Aller à la réponse de la carte</string>
     <string name="commandFocusCardReplyWords">ajouter, commentaire, remarque</string>
     <string name="commandFocusMainMessage">Aller au message principal</string>
+    <string name="commandFocusModePanels">Afficher ou masquer les panneaux latéraux en mode concentration</string>
+    <string name="commandFocusModePanelsWords">mode concentration panneaux latéraux afficher masquer garder</string>
     <string name="commandFocusModeToggle">Activer ou désactiver le mode concentration</string>
     <string name="commandFocusModeToggleWords">mode concentration ne pas déranger silence notifications interruptions</string>
     <string name="commandHomeUpdate">Mettre à jour l’ordinateur du second</string>
@@ -2999,6 +3001,7 @@
         <item quantity="other">%1$s en attente</item>
     </plurals>
     <string name="focusModeHeldList">Cartes mises en attente</string>
+    <string name="focusModeHidePanels">Masquer les panneaux latéraux</string>
     <string name="focusModeKeep">Rester concentré</string>
     <string name="focusModeMerged">Fusionné</string>
     <plurals name="focusModeMergedCount">
@@ -3015,6 +3018,7 @@
     <string name="focusModeOn">Concentration activée</string>
     <string name="focusModeOpen">Ouvrir</string>
     <string name="focusModeShowFirst">Voir la première</string>
+    <string name="focusModeShowPanels">Afficher les panneaux latéraux</string>
     <string name="focusModeTurnOff">Désactiver la concentration</string>
     <string name="focusModeTurnOn">Activer la concentration</string>
     <string name="followOnXLead">Infinitary est sur X : suivez\u0020</string>
@@ -6545,6 +6549,7 @@
     <string name="refuseEveryProjectIsShown">Tous les projets sont affichés</string>
     <string name="refuseFirstMateCannotControl">Cet ordinateur ne peut pas le contrôler</string>
     <string name="refuseFirstMateShownNow">Il est déjà affiché</string>
+    <string name="refuseFocusModeIsOff">Le mode concentration est désactivé</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary n’a pas pu confirmer comment cette copie a été installée</string>
     <string name="refuseNoCallIsOn">Aucun appel n’est en cours</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

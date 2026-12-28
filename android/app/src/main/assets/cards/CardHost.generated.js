@@ -59395,6 +59395,76 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Go to the main message`;
   }
+  function commandFocusModePanels() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إظهار أو إخفاء اللوحات الجانبية في وضع التركيز`;
+      case "cs":
+        return `Zobrazit nebo skrýt postranní panely v režimu soustředění`;
+      case "de":
+        return `Seitenleisten im Fokusmodus ein- oder ausblenden`;
+      case "es":
+        return `Mostrar u ocultar los paneles laterales en el modo de concentración`;
+      case "fr":
+        return `Afficher ou masquer les panneaux latéraux en mode concentration`;
+      case "ja":
+        return `集中モードでサイドパネルの表示を切り替える`;
+      case "ko":
+        return `집중 모드에서 사이드 패널 표시 또는 숨기기`;
+      case "pl":
+        return `Pokaż lub ukryj panele boczne w trybie skupienia`;
+      case "pt-BR":
+        return `Mostrar ou ocultar os painéis laterais no modo foco`;
+      case "ru":
+        return `Показать или скрыть боковые панели в режиме фокусировки`;
+      case "vi":
+        return `Hiện hoặc ẩn bảng bên trong chế độ tập trung`;
+      case "zh-Hans":
+        return `在专注模式中显示或隐藏侧边面板`;
+      case "zh-Hant":
+        return `在專注模式中顯示或隱藏側邊面板`;
+      case "en-XA":
+        return `[Šĥöŵ öŕ ĥîðé šîðé þáñéļš îñ ƒöçûš ɱöðé ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Show or hide side panels in focus mode‬`;
+    }
+    return `Show or hide side panels in focus mode`;
+  }
+  function commandFocusModePanelsWords() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `وضع التركيز اللوحات الجانبية إظهار إخفاء إبقاء`;
+      case "cs":
+        return `režim soustředění postranní panely zobrazit skrýt ponechat`;
+      case "de":
+        return `Fokusmodus Seitenleisten Bereiche anzeigen ausblenden behalten`;
+      case "es":
+        return `modo de concentración paneles laterales mostrar ocultar mantener`;
+      case "fr":
+        return `mode concentration panneaux latéraux afficher masquer garder`;
+      case "ja":
+        return `集中モード サイドパネル 表示 非表示`;
+      case "ko":
+        return `집중 모드 사이드 패널 표시 숨기기 유지`;
+      case "pl":
+        return `tryb skupienia panele boczne pokaż ukryj zachowaj`;
+      case "pt-BR":
+        return `modo foco painéis laterais mostrar ocultar manter`;
+      case "ru":
+        return `режим фокусировки боковые панели показать скрыть оставить`;
+      case "vi":
+        return `chế độ tập trung bảng bên hiện ẩn giữ`;
+      case "zh-Hans":
+        return `专注模式 侧边面板 显示 隐藏 保留`;
+      case "zh-Hant":
+        return `專注模式 側邊面板 顯示 隱藏 保留`;
+      case "en-XA":
+        return `[ƒöçûš ɱöðé šîðé þáñéļš ŕáîļš šĥöŵ ĥîðé ķééþ ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮focus mode side panels rails show hide keep‬`;
+    }
+    return `focus mode side panels rails show hide keep`;
+  }
   function commandFocusModeToggle() {
     switch (currentLanguage()) {
       case "ar":
@@ -99795,6 +99865,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Held cards`;
   }
+  function focusModeHidePanels() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إخفاء اللوحات الجانبية`;
+      case "cs":
+        return `Skrýt postranní panely`;
+      case "de":
+        return `Seitenleisten ausblenden`;
+      case "es":
+        return `Ocultar los paneles laterales`;
+      case "fr":
+        return `Masquer les panneaux latéraux`;
+      case "ja":
+        return `サイドパネルを隠す`;
+      case "ko":
+        return `사이드 패널 숨기기`;
+      case "pl":
+        return `Ukryj panele boczne`;
+      case "pt-BR":
+        return `Ocultar os painéis laterais`;
+      case "ru":
+        return `Скрыть боковые панели`;
+      case "vi":
+        return `Ẩn bảng bên`;
+      case "zh-Hans":
+        return `隐藏侧边面板`;
+      case "zh-Hant":
+        return `隱藏側邊面板`;
+      case "en-XA":
+        return `[Ĥîðé šîðé þáñéļš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Hide side panels‬`;
+    }
+    return `Hide side panels`;
+  }
   function focusModeKeep() {
     switch (currentLanguage()) {
       case "ar":
@@ -100268,6 +100373,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Show the first‬`;
     }
     return `Show the first`;
+  }
+  function focusModeShowPanels() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `إظهار اللوحات الجانبية`;
+      case "cs":
+        return `Zobrazit postranní panely`;
+      case "de":
+        return `Seitenleisten anzeigen`;
+      case "es":
+        return `Mostrar los paneles laterales`;
+      case "fr":
+        return `Afficher les panneaux latéraux`;
+      case "ja":
+        return `サイドパネルを表示`;
+      case "ko":
+        return `사이드 패널 표시`;
+      case "pl":
+        return `Pokaż panele boczne`;
+      case "pt-BR":
+        return `Mostrar os painéis laterais`;
+      case "ru":
+        return `Показать боковые панели`;
+      case "vi":
+        return `Hiện bảng bên`;
+      case "zh-Hans":
+        return `显示侧边面板`;
+      case "zh-Hant":
+        return `顯示側邊面板`;
+      case "en-XA":
+        return `[Šĥöŵ šîðé þáñéļš ~~~~~~]`;
+      case "ar-XB":
+        return `‮Show side panels‬`;
+    }
+    return `Show side panels`;
   }
   function focusModeTurnOff() {
     switch (currentLanguage()) {
@@ -170898,6 +171038,41 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮It is shown now‬`;
     }
     return `It is shown now`;
+  }
+  function refuseFocusModeIsOff() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `وضع التركيز متوقف`;
+      case "cs":
+        return `Režim soustředění je vypnutý`;
+      case "de":
+        return `Der Fokusmodus ist aus`;
+      case "es":
+        return `El modo de concentración está desactivado`;
+      case "fr":
+        return `Le mode concentration est désactivé`;
+      case "ja":
+        return `集中モードはオフです`;
+      case "ko":
+        return `집중 모드가 꺼져 있습니다`;
+      case "pl":
+        return `Tryb skupienia jest wyłączony`;
+      case "pt-BR":
+        return `O modo foco está desativado`;
+      case "ru":
+        return `Режим фокусировки выключен`;
+      case "vi":
+        return `Chế độ tập trung đang tắt`;
+      case "zh-Hans":
+        return `专注模式已关闭`;
+      case "zh-Hant":
+        return `專注模式已關閉`;
+      case "en-XA":
+        return `[Ƒöçûš ɱöðé îš öƒƒ ~~~~~~]`;
+      case "ar-XB":
+        return `‮Focus mode is off‬`;
+    }
+    return `Focus mode is off`;
   }
   function refuseInfinitaryCouldNotConfirmHowThisCopy() {
     switch (currentLanguage()) {
@@ -344998,6 +345173,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     commandFocusCardReply,
     commandFocusCardReplyWords,
     commandFocusMainMessage,
+    commandFocusModePanels,
+    commandFocusModePanelsWords,
     commandFocusModeToggle,
     commandFocusModeToggleWords,
     commandHomeUpdate,
@@ -346076,6 +346253,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     focusModeClose,
     focusModeHeld,
     focusModeHeldList,
+    focusModeHidePanels,
     focusModeKeep,
     focusModeMerged,
     focusModeMergedCount,
@@ -346084,6 +346262,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     focusModeOn,
     focusModeOpen,
     focusModeShowFirst,
+    focusModeShowPanels,
     focusModeTurnOff,
     focusModeTurnOn,
     followOnXLead,
@@ -347894,6 +348073,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     refuseEveryProjectIsShown,
     refuseFirstMateCannotControl,
     refuseFirstMateShownNow,
+    refuseFocusModeIsOff,
     refuseInfinitaryCouldNotConfirmHowThisCopy,
     refuseNoCallIsOn,
     refuseNoCardInThisProjectIsPutAside,
@@ -353734,6 +353914,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "commandFocusCardReply": [],
     "commandFocusCardReplyWords": [],
     "commandFocusMainMessage": [],
+    "commandFocusModePanels": [],
+    "commandFocusModePanelsWords": [],
     "commandFocusModeToggle": [],
     "commandFocusModeToggleWords": [],
     "commandHomeUpdate": [],
@@ -354812,6 +354994,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "focusModeClose": [],
     "focusModeHeld": ["count"],
     "focusModeHeldList": [],
+    "focusModeHidePanels": [],
     "focusModeKeep": [],
     "focusModeMerged": [],
     "focusModeMergedCount": ["count"],
@@ -354820,6 +355003,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "focusModeOn": [],
     "focusModeOpen": [],
     "focusModeShowFirst": [],
+    "focusModeShowPanels": [],
     "focusModeTurnOff": [],
     "focusModeTurnOn": [],
     "followOnXLead": [],
@@ -356630,6 +356814,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "refuseEveryProjectIsShown": [],
     "refuseFirstMateCannotControl": [],
     "refuseFirstMateShownNow": [],
+    "refuseFocusModeIsOff": [],
     "refuseInfinitaryCouldNotConfirmHowThisCopy": [],
     "refuseNoCallIsOn": [],
     "refuseNoCardInThisProjectIsPutAside": ["count"],
@@ -369823,6 +370008,19 @@ ${FRAME_KEYBOARD_SCRIPT}
         return searchWords(commandFocusModeToggleWords());
       }
     },
+    "focus-mode.panels": {
+      get label() {
+        return commandFocusModePanels();
+      },
+      scope: "window",
+      runs: "shell",
+      repeat: false,
+      risk: "view",
+      keys: [{ key: "b", meta: true, shift: true }],
+      get searchWords() {
+        return searchWords(commandFocusModePanelsWords());
+      }
+    },
     // The top line's switcher between kept first mates (docs/view.md, "Several first mates").
     "first-mates.open": {
       get label() {
@@ -371464,6 +371662,7 @@ ${FRAME_KEYBOARD_SCRIPT}
     "crew-labels": true,
     "crew-grouping": true,
     "side-by-side-views": true,
+    "panels-in-focus": true,
     "card-view": true,
     "ambient-music": true,
     // Saves only: panelChange.ts refuses a panel's `remove`, since a panel never deletes.

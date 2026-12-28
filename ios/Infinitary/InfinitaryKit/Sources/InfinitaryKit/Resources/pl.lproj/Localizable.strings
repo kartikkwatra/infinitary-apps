@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Przejdź do odpowiedzi na kartę";
 "commandFocusCardReplyWords" = "coś do dodania, komentarz";
 "commandFocusMainMessage" = "Przejdź do głównej wiadomości";
+"commandFocusModePanels" = "Pokaż lub ukryj panele boczne w trybie skupienia";
+"commandFocusModePanelsWords" = "tryb skupienia panele boczne pokaż ukryj zachowaj";
 "commandFocusModeToggle" = "Włącz lub wyłącz tryb skupienia";
 "commandFocusModeToggleWords" = "tryb skupienia nie przeszkadzać cisza powiadomienia przerwy";
 "commandHomeUpdate" = "Zaktualizuj komputer pierwszego oficera";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Usuń je";
 "focusModeClose" = "Zamknij";
 "focusModeHeldList" = "Wstrzymane karty";
+"focusModeHidePanels" = "Ukryj panele boczne";
 "focusModeKeep" = "Skupiaj się dalej";
 "focusModeMerged" = "Scalone";
 "focusModeOfferTitle" = "Wstrzymane podczas skupienia";
 "focusModeOn" = "Skupienie włączone";
 "focusModeOpen" = "Otwórz";
 "focusModeShowFirst" = "Pokaż pierwszą";
+"focusModeShowPanels" = "Pokaż panele boczne";
 "focusModeTurnOff" = "Wyłącz skupienie";
 "focusModeTurnOn" = "Włącz skupienie";
 "followOnXLead" = "Infinitary jest na X: obserwuj ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Wszystkie projekty są pokazane";
 "refuseFirstMateCannotControl" = "Ten komputer nie może nim sterować";
 "refuseFirstMateShownNow" = "Jest teraz pokazany";
+"refuseFocusModeIsOff" = "Tryb skupienia jest wyłączony";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary nie może potwierdzić, jak zainstalowano tę kopię";
 "refuseNoCallIsOn" = "Nie trwa żadne połączenie";
 "refuseNoCardIsShown" = "Żadna karta nie jest pokazana";

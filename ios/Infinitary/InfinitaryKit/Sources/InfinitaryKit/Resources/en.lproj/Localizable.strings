@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Go to the card's reply";
 "commandFocusCardReplyWords" = "anything to add, comment";
 "commandFocusMainMessage" = "Go to the main message";
+"commandFocusModePanels" = "Show or hide side panels in focus mode";
+"commandFocusModePanelsWords" = "focus mode side panels rails show hide keep";
 "commandFocusModeToggle" = "Turn focus mode on or off";
 "commandFocusModeToggleWords" = "focus mode do not disturb quiet notifications interruptions";
 "commandHomeUpdate" = "Update the first mate's computer";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Clear them";
 "focusModeClose" = "Close";
 "focusModeHeldList" = "Held cards";
+"focusModeHidePanels" = "Hide side panels";
 "focusModeKeep" = "Keep focusing";
 "focusModeMerged" = "Merged";
 "focusModeOfferTitle" = "Held while you focused";
 "focusModeOn" = "Focus on";
 "focusModeOpen" = "Open";
 "focusModeShowFirst" = "Show the first";
+"focusModeShowPanels" = "Show side panels";
 "focusModeTurnOff" = "Turn focus off";
 "focusModeTurnOn" = "Turn focus on";
 "followOnXLead" = "Infinitary is on X: follow ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Every project is shown";
 "refuseFirstMateCannotControl" = "This computer cannot control it";
 "refuseFirstMateShownNow" = "It is shown now";
+"refuseFocusModeIsOff" = "Focus mode is off";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary could not confirm how this copy was installed";
 "refuseNoCallIsOn" = "No call is on";
 "refuseNoCardIsShown" = "No card is shown";

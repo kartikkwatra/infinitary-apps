@@ -1758,6 +1758,8 @@
     <string name="commandFocusCardReply">Zur Antwort der Karte gehen</string>
     <string name="commandFocusCardReplyWords">ergänzen, hinzufügen, Kommentar, kommentieren</string>
     <string name="commandFocusMainMessage">Zur Hauptnachricht gehen</string>
+    <string name="commandFocusModePanels">Seitenleisten im Fokusmodus ein- oder ausblenden</string>
+    <string name="commandFocusModePanelsWords">Fokusmodus Seitenleisten Bereiche anzeigen ausblenden behalten</string>
     <string name="commandFocusModeToggle">Fokusmodus ein- oder ausschalten</string>
     <string name="commandFocusModeToggleWords">fokusmodus nicht stören ruhe mitteilungen unterbrechungen</string>
     <string name="commandHomeUpdate">Computer des ersten Offiziers aktualisieren</string>
@@ -2896,6 +2898,7 @@
         <item quantity="other">%1$s zurückgehalten</item>
     </plurals>
     <string name="focusModeHeldList">Zurückgehaltene Karten</string>
+    <string name="focusModeHidePanels">Seitenleisten ausblenden</string>
     <string name="focusModeKeep">Fokus behalten</string>
     <string name="focusModeMerged">Zusammengeführt</string>
     <plurals name="focusModeMergedCount">
@@ -2910,6 +2913,7 @@
     <string name="focusModeOn">Fokus an</string>
     <string name="focusModeOpen">Öffnen</string>
     <string name="focusModeShowFirst">Erste anzeigen</string>
+    <string name="focusModeShowPanels">Seitenleisten anzeigen</string>
     <string name="focusModeTurnOff">Fokus ausschalten</string>
     <string name="focusModeTurnOn">Fokus einschalten</string>
     <string name="followOnXLead">Infinitary ist auf X: Folge\u0020</string>
@@ -6318,6 +6322,7 @@
     <string name="refuseEveryProjectIsShown">Alle Projekte werden angezeigt</string>
     <string name="refuseFirstMateCannotControl">Dieser Computer kann ihn nicht steuern</string>
     <string name="refuseFirstMateShownNow">Er wird gerade gezeigt</string>
+    <string name="refuseFocusModeIsOff">Der Fokusmodus ist aus</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary konnte nicht bestätigen, wie diese Kopie installiert wurde</string>
     <string name="refuseNoCallIsOn">Es läuft kein Anruf</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

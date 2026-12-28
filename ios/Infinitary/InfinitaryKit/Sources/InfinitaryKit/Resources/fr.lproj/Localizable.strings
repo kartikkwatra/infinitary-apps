@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Aller à la réponse de la carte";
 "commandFocusCardReplyWords" = "ajouter, commentaire, remarque";
 "commandFocusMainMessage" = "Aller au message principal";
+"commandFocusModePanels" = "Afficher ou masquer les panneaux latéraux en mode concentration";
+"commandFocusModePanelsWords" = "mode concentration panneaux latéraux afficher masquer garder";
 "commandFocusModeToggle" = "Activer ou désactiver le mode concentration";
 "commandFocusModeToggleWords" = "mode concentration ne pas déranger silence notifications interruptions";
 "commandHomeUpdate" = "Mettre à jour l’ordinateur du second";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Les effacer";
 "focusModeClose" = "Fermer";
 "focusModeHeldList" = "Cartes mises en attente";
+"focusModeHidePanels" = "Masquer les panneaux latéraux";
 "focusModeKeep" = "Rester concentré";
 "focusModeMerged" = "Fusionné";
 "focusModeOfferTitle" = "Mises en attente pendant la concentration";
 "focusModeOn" = "Concentration activée";
 "focusModeOpen" = "Ouvrir";
 "focusModeShowFirst" = "Voir la première";
+"focusModeShowPanels" = "Afficher les panneaux latéraux";
 "focusModeTurnOff" = "Désactiver la concentration";
 "focusModeTurnOn" = "Activer la concentration";
 "followOnXLead" = "Infinitary est sur X : suivez ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Tous les projets sont affichés";
 "refuseFirstMateCannotControl" = "Cet ordinateur ne peut pas le contrôler";
 "refuseFirstMateShownNow" = "Il est déjà affiché";
+"refuseFocusModeIsOff" = "Le mode concentration est désactivé";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary n’a pas pu confirmer comment cette copie a été installée";
 "refuseNoCallIsOn" = "Aucun appel n’est en cours";
 "refuseNoCardIsShown" = "Aucune carte n’est affichée";

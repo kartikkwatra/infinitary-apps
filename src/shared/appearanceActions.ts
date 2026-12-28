@@ -161,6 +161,7 @@ export const appearanceLines = {
     line: "Side panels in focus mode, when asked: shown true keeps both side panel columns while focus mode is on; false (the default) closes them until focus goes off. It changes nothing while focus is off.",
     toRequest: (v, current) => [{ ...(current as Appearance), panelsInFocus: v.shown }],
     readValue: panelsInFocusValue,
+    // i18n-exempt: a catalog action's Activity line without doneSaid stays English (docs/i18n.md, "Saved facts")
     done: (v) => `side panels in focus mode ${v.shown ? "shown" : "hidden"}`,
   },
   "crew-grouping": {

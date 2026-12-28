@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Ir para a resposta do cartão";
 "commandFocusCardReplyWords" = "algo a acrescentar, comentário, comentar";
 "commandFocusMainMessage" = "Ir para a mensagem principal";
+"commandFocusModePanels" = "Mostrar ou ocultar os painéis laterais no modo foco";
+"commandFocusModePanelsWords" = "modo foco painéis laterais mostrar ocultar manter";
 "commandFocusModeToggle" = "Ativar ou desativar o modo foco";
 "commandFocusModeToggleWords" = "modo foco não perturbe silêncio notificações interrupções";
 "commandHomeUpdate" = "Atualizar o computador do imediato";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Limpar";
 "focusModeClose" = "Fechar";
 "focusModeHeldList" = "Cartões retidos";
+"focusModeHidePanels" = "Ocultar os painéis laterais";
 "focusModeKeep" = "Continuar focando";
 "focusModeMerged" = "Mesclado";
 "focusModeOfferTitle" = "Retidos enquanto você focava";
 "focusModeOn" = "Foco ativado";
 "focusModeOpen" = "Abrir";
 "focusModeShowFirst" = "Ver o primeiro";
+"focusModeShowPanels" = "Mostrar os painéis laterais";
 "focusModeTurnOff" = "Desativar o foco";
 "focusModeTurnOn" = "Ativar o foco";
 "followOnXLead" = "O Infinitary está no X: siga ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Todos os projetos estão sendo mostrados";
 "refuseFirstMateCannotControl" = "Este computador não pode controlá-lo";
 "refuseFirstMateShownNow" = "Ele já está sendo exibido";
+"refuseFocusModeIsOff" = "O modo foco está desativado";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "O Infinitary não conseguiu confirmar como esta cópia foi instalada";
 "refuseNoCallIsOn" = "Nenhuma ligação em andamento";
 "refuseNoCardIsShown" = "Nenhum cartão está sendo mostrado";

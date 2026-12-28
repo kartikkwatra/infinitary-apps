@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Đi tới phần trả lời của thẻ";
 "commandFocusCardReplyWords" = "thêm ý kiến, bình luận";
 "commandFocusMainMessage" = "Đi tới tin nhắn chính";
+"commandFocusModePanels" = "Hiện hoặc ẩn bảng bên trong chế độ tập trung";
+"commandFocusModePanelsWords" = "chế độ tập trung bảng bên hiện ẩn giữ";
 "commandFocusModeToggle" = "Bật hoặc tắt chế độ tập trung";
 "commandFocusModeToggleWords" = "chế độ tập trung không làm phiền yên lặng thông báo gián đoạn";
 "commandHomeUpdate" = "Cập nhật máy tính của thuyền phó";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Xóa hết";
 "focusModeClose" = "Đóng";
 "focusModeHeldList" = "Các thẻ đang giữ";
+"focusModeHidePanels" = "Ẩn bảng bên";
 "focusModeKeep" = "Tiếp tục tập trung";
 "focusModeMerged" = "Đã hợp nhất";
 "focusModeOfferTitle" = "Đã giữ lại trong lúc bạn tập trung";
 "focusModeOn" = "Đang tập trung";
 "focusModeOpen" = "Mở";
 "focusModeShowFirst" = "Xem thẻ đầu tiên";
+"focusModeShowPanels" = "Hiện bảng bên";
 "focusModeTurnOff" = "Tắt chế độ tập trung";
 "focusModeTurnOn" = "Bật chế độ tập trung";
 "followOnXLead" = "Infinitary có mặt trên X: theo dõi ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Tất cả các dự án đều đang hiển thị";
 "refuseFirstMateCannotControl" = "Máy tính này không thể điều khiển nó";
 "refuseFirstMateShownNow" = "Thuyền phó này đang được hiện";
+"refuseFocusModeIsOff" = "Chế độ tập trung đang tắt";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary không thể xác nhận bản sao này đã được cài đặt theo cách nào";
 "refuseNoCallIsOn" = "Không có cuộc gọi nào";
 "refuseNoCardIsShown" = "Không có thẻ nào đang hiển thị";

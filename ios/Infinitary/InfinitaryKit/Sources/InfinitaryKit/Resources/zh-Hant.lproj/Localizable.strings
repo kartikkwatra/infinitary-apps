@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "前往卡片的回覆";
 "commandFocusCardReplyWords" = "補充, 留言, 意見";
 "commandFocusMainMessage" = "前往主要訊息";
+"commandFocusModePanels" = "在專注模式中顯示或隱藏側邊面板";
+"commandFocusModePanelsWords" = "專注模式 側邊面板 顯示 隱藏 保留";
 "commandFocusModeToggle" = "開啟或關閉專注模式";
 "commandFocusModeToggleWords" = "專注模式 勿擾 安靜 通知 打擾";
 "commandHomeUpdate" = "更新大副所在的電腦";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "全部清除";
 "focusModeClose" = "關閉";
 "focusModeHeldList" = "保留的卡片";
+"focusModeHidePanels" = "隱藏側邊面板";
 "focusModeKeep" = "繼續專注";
 "focusModeMerged" = "已合併";
 "focusModeOfferTitle" = "專注期間保留的卡片";
 "focusModeOn" = "專注模式已開啟";
 "focusModeOpen" = "開啟";
 "focusModeShowFirst" = "查看第一張";
+"focusModeShowPanels" = "顯示側邊面板";
 "focusModeTurnOff" = "關閉專注模式";
 "focusModeTurnOn" = "開啟專注模式";
 "followOnXLead" = "Infinitary 已進駐 X：追蹤 ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "所有專案都已顯示";
 "refuseFirstMateCannotControl" = "這台電腦無法控制它";
 "refuseFirstMateShownNow" = "已在顯示";
+"refuseFocusModeIsOff" = "專注模式已關閉";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary 無法確認這份程式的安裝方式";
 "refuseNoCallIsOn" = "目前沒有通話";
 "refuseNoCardIsShown" = "目前沒有顯示卡片";

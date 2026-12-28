@@ -1924,6 +1924,8 @@
     <string name="commandFocusCardReply">Przejdź do odpowiedzi na kartę</string>
     <string name="commandFocusCardReplyWords">coś do dodania, komentarz</string>
     <string name="commandFocusMainMessage">Przejdź do głównej wiadomości</string>
+    <string name="commandFocusModePanels">Pokaż lub ukryj panele boczne w trybie skupienia</string>
+    <string name="commandFocusModePanelsWords">tryb skupienia panele boczne pokaż ukryj zachowaj</string>
     <string name="commandFocusModeToggle">Włącz lub wyłącz tryb skupienia</string>
     <string name="commandFocusModeToggleWords">tryb skupienia nie przeszkadzać cisza powiadomienia przerwy</string>
     <string name="commandHomeUpdate">Zaktualizuj komputer pierwszego oficera</string>
@@ -3102,6 +3104,7 @@
         <item quantity="other">%1$s wstrzymanej</item>
     </plurals>
     <string name="focusModeHeldList">Wstrzymane karty</string>
+    <string name="focusModeHidePanels">Ukryj panele boczne</string>
     <string name="focusModeKeep">Skupiaj się dalej</string>
     <string name="focusModeMerged">Scalone</string>
     <plurals name="focusModeMergedCount">
@@ -3120,6 +3123,7 @@
     <string name="focusModeOn">Skupienie włączone</string>
     <string name="focusModeOpen">Otwórz</string>
     <string name="focusModeShowFirst">Pokaż pierwszą</string>
+    <string name="focusModeShowPanels">Pokaż panele boczne</string>
     <string name="focusModeTurnOff">Wyłącz skupienie</string>
     <string name="focusModeTurnOn">Włącz skupienie</string>
     <string name="followOnXLead">Infinitary jest na X: obserwuj\u0020</string>
@@ -6772,6 +6776,7 @@
     <string name="refuseEveryProjectIsShown">Wszystkie projekty są pokazane</string>
     <string name="refuseFirstMateCannotControl">Ten komputer nie może nim sterować</string>
     <string name="refuseFirstMateShownNow">Jest teraz pokazany</string>
+    <string name="refuseFocusModeIsOff">Tryb skupienia jest wyłączony</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary nie może potwierdzić, jak zainstalowano tę kopię</string>
     <string name="refuseNoCallIsOn">Nie trwa żadne połączenie</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

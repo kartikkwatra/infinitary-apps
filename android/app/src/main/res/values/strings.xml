@@ -1758,6 +1758,8 @@
     <string name="commandFocusCardReply">Go to the card\'s reply</string>
     <string name="commandFocusCardReplyWords">anything to add, comment</string>
     <string name="commandFocusMainMessage">Go to the main message</string>
+    <string name="commandFocusModePanels">Show or hide side panels in focus mode</string>
+    <string name="commandFocusModePanelsWords">focus mode side panels rails show hide keep</string>
     <string name="commandFocusModeToggle">Turn focus mode on or off</string>
     <string name="commandFocusModeToggleWords">focus mode do not disturb quiet notifications interruptions</string>
     <string name="commandHomeUpdate">Update the first mate\'s computer</string>
@@ -2896,6 +2898,7 @@
         <item quantity="other">%1$s held</item>
     </plurals>
     <string name="focusModeHeldList">Held cards</string>
+    <string name="focusModeHidePanels">Hide side panels</string>
     <string name="focusModeKeep">Keep focusing</string>
     <string name="focusModeMerged">Merged</string>
     <plurals name="focusModeMergedCount">
@@ -2910,6 +2913,7 @@
     <string name="focusModeOn">Focus on</string>
     <string name="focusModeOpen">Open</string>
     <string name="focusModeShowFirst">Show the first</string>
+    <string name="focusModeShowPanels">Show side panels</string>
     <string name="focusModeTurnOff">Turn focus off</string>
     <string name="focusModeTurnOn">Turn focus on</string>
     <string name="followOnXLead">Infinitary is on X: follow\u0020</string>
@@ -6318,6 +6322,7 @@
     <string name="refuseEveryProjectIsShown">Every project is shown</string>
     <string name="refuseFirstMateCannotControl">This computer cannot control it</string>
     <string name="refuseFirstMateShownNow">It is shown now</string>
+    <string name="refuseFocusModeIsOff">Focus mode is off</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary could not confirm how this copy was installed</string>
     <string name="refuseNoCallIsOn">No call is on</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

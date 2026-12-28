@@ -1924,6 +1924,8 @@
     <string name="commandFocusCardReply">Перейти к ответу в карточке</string>
     <string name="commandFocusCardReplyWords">что добавить, комментарий</string>
     <string name="commandFocusMainMessage">Перейти к главному сообщению</string>
+    <string name="commandFocusModePanels">Показать или скрыть боковые панели в режиме фокусировки</string>
+    <string name="commandFocusModePanelsWords">режим фокусировки боковые панели показать скрыть оставить</string>
     <string name="commandFocusModeToggle">Включить или выключить режим фокусировки</string>
     <string name="commandFocusModeToggleWords">режим фокусировки не беспокоить тишина уведомления отвлечения</string>
     <string name="commandHomeUpdate">Обновить компьютер старпома</string>
@@ -3102,6 +3104,7 @@
         <item quantity="other">%1$s отложено</item>
     </plurals>
     <string name="focusModeHeldList">Отложенные карточки</string>
+    <string name="focusModeHidePanels">Скрыть боковые панели</string>
     <string name="focusModeKeep">Продолжать фокусировку</string>
     <string name="focusModeMerged">Слито</string>
     <plurals name="focusModeMergedCount">
@@ -3120,6 +3123,7 @@
     <string name="focusModeOn">Фокусировка включена</string>
     <string name="focusModeOpen">Открыть</string>
     <string name="focusModeShowFirst">Показать первую</string>
+    <string name="focusModeShowPanels">Показать боковые панели</string>
     <string name="focusModeTurnOff">Выключить фокусировку</string>
     <string name="focusModeTurnOn">Включить фокусировку</string>
     <string name="followOnXLead">Infinitary есть в X: подписывайтесь на\u0020</string>
@@ -6772,6 +6776,7 @@
     <string name="refuseEveryProjectIsShown">Показаны все проекты</string>
     <string name="refuseFirstMateCannotControl">Этот компьютер не может им управлять</string>
     <string name="refuseFirstMateShownNow">Он показан сейчас</string>
+    <string name="refuseFocusModeIsOff">Режим фокусировки выключен</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">Infinitary не удалось определить, как была установлена эта копия</string>
     <string name="refuseNoCallIsOn">Сейчас нет звонка</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">

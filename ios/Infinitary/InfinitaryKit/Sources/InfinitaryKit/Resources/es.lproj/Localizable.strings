@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Ir a la respuesta de la tarjeta";
 "commandFocusCardReplyWords" = "algo que agregar, comentario";
 "commandFocusMainMessage" = "Ir al mensaje principal";
+"commandFocusModePanels" = "Mostrar u ocultar los paneles laterales en el modo de concentración";
+"commandFocusModePanelsWords" = "modo de concentración paneles laterales mostrar ocultar mantener";
 "commandFocusModeToggle" = "Activar o desactivar el modo de concentración";
 "commandFocusModeToggleWords" = "modo concentración no molestar silencio notificaciones interrupciones";
 "commandHomeUpdate" = "Actualizar la computadora del primer oficial";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Quitarlas";
 "focusModeClose" = "Cerrar";
 "focusModeHeldList" = "Tarjetas retenidas";
+"focusModeHidePanels" = "Ocultar los paneles laterales";
 "focusModeKeep" = "Seguir concentrado";
 "focusModeMerged" = "Fusionado";
 "focusModeOfferTitle" = "Retenidas mientras te concentrabas";
 "focusModeOn" = "Concentración activa";
 "focusModeOpen" = "Abrir";
 "focusModeShowFirst" = "Ver la primera";
+"focusModeShowPanels" = "Mostrar los paneles laterales";
 "focusModeTurnOff" = "Desactivar la concentración";
 "focusModeTurnOn" = "Activar la concentración";
 "followOnXLead" = "Infinitary está en X: sigue a ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Ya se muestran todos los proyectos";
 "refuseFirstMateCannotControl" = "Este ordenador no puede controlarlo";
 "refuseFirstMateShownNow" = "Ya se muestra";
+"refuseFocusModeIsOff" = "El modo de concentración está desactivado";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary no pudo confirmar cómo se instaló esta copia";
 "refuseNoCallIsOn" = "No hay ninguna llamada en curso";
 "refuseNoCardIsShown" = "No se muestra ninguna tarjeta";

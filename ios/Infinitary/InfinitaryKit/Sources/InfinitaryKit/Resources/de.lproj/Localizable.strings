@@ -1423,6 +1423,8 @@
 "commandFocusCardReply" = "Zur Antwort der Karte gehen";
 "commandFocusCardReplyWords" = "ergänzen, hinzufügen, Kommentar, kommentieren";
 "commandFocusMainMessage" = "Zur Hauptnachricht gehen";
+"commandFocusModePanels" = "Seitenleisten im Fokusmodus ein- oder ausblenden";
+"commandFocusModePanelsWords" = "Fokusmodus Seitenleisten Bereiche anzeigen ausblenden behalten";
 "commandFocusModeToggle" = "Fokusmodus ein- oder ausschalten";
 "commandFocusModeToggleWords" = "fokusmodus nicht stören ruhe mitteilungen unterbrechungen";
 "commandHomeUpdate" = "Computer des ersten Offiziers aktualisieren";
@@ -2481,12 +2483,14 @@
 "focusModeClearMerged" = "Entfernen";
 "focusModeClose" = "Schließen";
 "focusModeHeldList" = "Zurückgehaltene Karten";
+"focusModeHidePanels" = "Seitenleisten ausblenden";
 "focusModeKeep" = "Fokus behalten";
 "focusModeMerged" = "Zusammengeführt";
 "focusModeOfferTitle" = "Während des Fokus zurückgehalten";
 "focusModeOn" = "Fokus an";
 "focusModeOpen" = "Öffnen";
 "focusModeShowFirst" = "Erste anzeigen";
+"focusModeShowPanels" = "Seitenleisten anzeigen";
 "focusModeTurnOff" = "Fokus ausschalten";
 "focusModeTurnOn" = "Fokus einschalten";
 "followOnXLead" = "Infinitary ist auf X: Folge ";
@@ -5407,6 +5411,7 @@
 "refuseEveryProjectIsShown" = "Alle Projekte werden angezeigt";
 "refuseFirstMateCannotControl" = "Dieser Computer kann ihn nicht steuern";
 "refuseFirstMateShownNow" = "Er wird gerade gezeigt";
+"refuseFocusModeIsOff" = "Der Fokusmodus ist aus";
 "refuseInfinitaryCouldNotConfirmHowThisCopy" = "Infinitary konnte nicht bestätigen, wie diese Kopie installiert wurde";
 "refuseNoCallIsOn" = "Es läuft kein Anruf";
 "refuseNoCardIsShown" = "Es wird keine Karte angezeigt";

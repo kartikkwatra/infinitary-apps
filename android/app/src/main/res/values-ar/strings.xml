@@ -2090,6 +2090,8 @@
     <string name="commandFocusCardReply">الانتقال إلى رد البطاقة</string>
     <string name="commandFocusCardReplyWords">إضافة, تعليق, رد</string>
     <string name="commandFocusMainMessage">الانتقال إلى الرسالة الرئيسية</string>
+    <string name="commandFocusModePanels">إظهار أو إخفاء اللوحات الجانبية في وضع التركيز</string>
+    <string name="commandFocusModePanelsWords">وضع التركيز اللوحات الجانبية إظهار إخفاء إبقاء</string>
     <string name="commandFocusModeToggle">تشغيل وضع التركيز أو إيقافه</string>
     <string name="commandFocusModeToggleWords">وضع التركيز عدم الإزعاج هدوء إشعارات مقاطعات</string>
     <string name="commandHomeUpdate">تحديث حاسوب نائب القبطان</string>
@@ -3308,6 +3310,7 @@
         <item quantity="other">%1$s محجوزة</item>
     </plurals>
     <string name="focusModeHeldList">البطاقات المحجوزة</string>
+    <string name="focusModeHidePanels">إخفاء اللوحات الجانبية</string>
     <string name="focusModeKeep">مواصلة التركيز</string>
     <string name="focusModeMerged">مدمج</string>
     <plurals name="focusModeMergedCount">
@@ -3330,6 +3333,7 @@
     <string name="focusModeOn">التركيز مفعّل</string>
     <string name="focusModeOpen">فتح</string>
     <string name="focusModeShowFirst">عرض الأولى</string>
+    <string name="focusModeShowPanels">إظهار اللوحات الجانبية</string>
     <string name="focusModeTurnOff">إيقاف التركيز</string>
     <string name="focusModeTurnOn">تشغيل التركيز</string>
     <string name="followOnXLead">Infinitary موجود على X: تابع\u0020</string>
@@ -7226,6 +7230,7 @@
     <string name="refuseEveryProjectIsShown">كل المشاريع معروضة</string>
     <string name="refuseFirstMateCannotControl">لا يمكن لهذا الكمبيوتر التحكم فيه</string>
     <string name="refuseFirstMateShownNow">إنه معروض الآن</string>
+    <string name="refuseFocusModeIsOff">وضع التركيز متوقف</string>
     <string name="refuseInfinitaryCouldNotConfirmHowThisCopy">تعذّر على Infinitary التأكد من طريقة تثبيت هذه النسخة</string>
     <string name="refuseNoCallIsOn">لا توجد مكالمة جارية</string>
     <plurals name="refuseNoCardInThisProjectIsPutAside">
