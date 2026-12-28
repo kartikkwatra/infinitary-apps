@@ -179,7 +179,11 @@ Android patches change the Android app only; the iPhone and iPad app stays as up
 Its [README](../own-main-build/README.md) holds the numbering, the settings and what it needs.
 Upstream's own packages are in [Linux packages](linux-packages.md).
 
-The build is heavy: a crewmate runs it through `infinitary-load-axi run`, as [Heavy runs](heavy-runs.md) says.
+The build is heavy, so a crewmate runs it through the heavy-run line ([Heavy runs](heavy-runs.md)).
+Each heavy step takes its own place in the line: installing the packages, building the Tailscale helper, building the app, making the Ubuntu package and making the Arch package.
+One run around the whole build failed on the work computer for lack of memory.
+The app build (`pnpm build`) joins the line by itself (`scripts/build.ts`).
+The script starts the other four directly, so a crewmate runs a temporary copy of it with `infinitary-load-axi run` before each of them, and never puts `pnpm build` or the whole script inside one.
 
 ## Installing the desktop package
 
@@ -188,10 +192,10 @@ Both run Arch Linux on x64 and take the same version, so either can use the pack
 
 1. Read the installed build with `pacman -Q infinitary-bin`, and build with the next number.
 2. Wait for a moment when no task is working on that computer and none of its heavy runs is going, since the install stops Infinitary and its crew.
-3. Stop the background service: `systemctl --user stop com.getinfinitary.infinitary.run.service`.
-   This is Infinitary's orderly stop.
+3. Stop the background service with `systemctl --user stop <service>`, which is Infinitary's orderly stop.
+   On the home computer the service is `com.getinfinitary.infinitary.run.service`, and on the work computer `com.getinfinitary.infinitary.work.service`.
 4. Install the package: `sudo pacman -U <package file>`.
-5. Start the service again with `systemctl --user start` and the same name, also when the install failed.
+5. Start the service again with `systemctl --user start <service>`, also when the install failed.
 6. Quit and reopen Infinitary's window, since an open window keeps running the old version.
 7. Check that `pacman -Q infinitary-bin` and Settings, General, Version show the new build, and that the service is active.
    On the work computer, also check that it reconnected to the home computer and that its System resource scheduler switch still reads on.

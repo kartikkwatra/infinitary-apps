@@ -31,7 +31,8 @@ It builds in a working copy of its own and removes it at the end, so the checkou
 ## What it needs
 
 - An x64 Arch Linux computer with `git`, `curl`, `gpg`, `bsdtar`, `makepkg`, `pnpm` and Go.
-- Room for a heavy run: the app build step has run out of memory on a busy computer, and 8 GB was enough for it.
+- Memory for the app build step: it has run out on a busy computer, and 8 GB was enough for it.
+  On a computer that runs tasks, each heavy step takes its own place in the heavy-run line ([Our copy of Infinitary](../docs/our-copy.md), "Building the desktop package").
 
 It downloads Node 24 itself, and `libcrypt.so.1` from Arch's own packages where the computer has none, each checked before use.
 
