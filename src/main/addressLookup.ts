@@ -83,12 +83,12 @@ export function patientLookup(
   const ask = (key: string, hostname: string, options: LookupOptions): Promise<LookupAddress[]> => {
     const whole = wholeOf(key, hostname, options);
     return new Promise<LookupAddress[]>((resolve, reject) => {
-      let ipv4: "not asked" | "asked" | "failed" = "not asked";
+      let ipv4Due = false;
       let wholeFailure: { error: unknown } | undefined;
       const timer = setTimeout(() => {
-        ipv4 = "asked";
+        ipv4Due = true;
         const wholeOnly = () => {
-          ipv4 = "failed";
+          ipv4Due = false;
           if (wholeFailure) reject(wholeFailure.error);
           else whole.start();
         };
@@ -105,7 +105,7 @@ export function patientLookup(
         (error: unknown) => {
           clearTimeout(timer);
           wholeFailure = { error };
-          if (ipv4 !== "asked") reject(error);
+          if (!ipv4Due) reject(error);
         },
       );
     }).finally(() => {

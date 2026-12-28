@@ -23,6 +23,8 @@ const QUARTER = 250;
 const WHOLES = [
   { ms: 20, ok: true },
   { ms: 20, ok: false },
+  // Fails while the IPv4 answer is due.
+  { ms: 253, ok: false },
   { ms: 5_000, ok: true },
   { ms: 5_000, ok: false },
 ] as const;
@@ -110,11 +112,18 @@ describe("a name lookup beside an unanswered IPv6 one", () => {
     },
   );
 
-  it("asks once for requests to one name at once", async () => {
-    const native = vi.fn(async () => [IPV4]);
-    const lookup = patientLookup(native, async () => true);
-    const found = await Promise.all(Array.from({ length: 8 }, () => lookup("api.example", {})));
-    expect(found).toEqual(Array.from({ length: 8 }, () => [IPV4]));
-    expect(native).toHaveBeenCalledTimes(1);
+  it("shares one lookup of each kind between requests to one name at once", async () => {
+    const families: unknown[] = [];
+    const lookup = patientLookup(
+      (_name, { family }) => {
+        families.push(family);
+        return family === 4 ? Promise.resolve([IPV4]) : new Promise(() => {});
+      },
+      async () => true,
+    );
+    const found = Promise.all(Array.from({ length: 8 }, () => lookup("api.example", {})));
+    await vi.advanceTimersByTimeAsync(QUARTER);
+    expect(await found).toEqual(Array.from({ length: 8 }, () => [IPV4]));
+    expect(families).toEqual([0, 4]);
   });
 });
