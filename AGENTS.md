@@ -39,7 +39,7 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 - **Saved sessions and failures.** Nothing prunes a session (`docs/task-retention.md`). A provider-failed turn stays a `turn_failed` event, and `src/shared/authFailure.ts` alone classifies sign-in failures (`docs/firstmate-runaway-hardening.md`).
 - **Test rows.** Seed task rows through `seedTask`, never raw SQL (`docs/e2e-contracts.md`); a migration test that reverses a column a published view reads drops the views first (`docs/ui-plugins.md`).
 - **One owner.** Find the store’s sole writer before writing (`primitives/`, `docs/architecture.md`). When fixing one reader to match another, move the rule into one owner every reader calls and check that all readers agree (`docs/principles.md`, line 80).
-- **Docs in the same commit.** Every change updates the documentation of what it changes, in the same commit; our patches: `docs/our-copy.md`.
+- **Docs in the same commit.** Every change updates the documentation of the features it changes, and their logic, in the same commit; our patches: `docs/our-copy.md`.
 - **Docs.** Describe current behavior in present tense; keep records of work out of commits (`docs/README.md`).
 
 ## Every change
