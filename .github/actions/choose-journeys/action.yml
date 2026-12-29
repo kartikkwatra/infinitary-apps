@@ -252,6 +252,11 @@ runs:
           fs.mkdirSync(`${root}/linux-journey-times`, {recursive: true});
           const jobs = [];
           for (const [key, workflow] of [['verify', 'verify.yml'], ['journeys', 'journeys.yml']]) {
+            // GitHub answers 404 for a workflow the project has never run, as in a
+            // fork, which has no observations to read.
+            const listed = await github.rest.actions.getWorkflow({...context.repo, workflow_id: workflow})
+              .catch(error => { if (error.status !== 404) throw error; });
+            if (!listed) continue;
             const pages = github.paginate.iterator(github.rest.actions.listWorkflowRuns, {
               ...context.repo, workflow_id: workflow,
               branch: context.payload.repository.default_branch,

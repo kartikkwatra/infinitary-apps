@@ -38,6 +38,7 @@
   "panelChangeDictation": "听写",
   "panelChangeFirstmateAccount": "大副的账号",
   "panelChangeFirstmateModel": "大副的模型",
+  "panelChangeFocusMode": "专注模式",
   "panelChangeFont": "字体",
   "panelChangeHomeMoveCancel": "取消记录的迁移",
   "panelChangeHomeOnly": "{setting}属于运行大副的那台电脑。请在那台电脑的 Infinitary 窗口中更改。没有任何更改。",

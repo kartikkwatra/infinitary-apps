@@ -351,7 +351,6 @@ async function watchingRun(
     process.execPath,
     [
       "--no-warnings",
-      "--experimental-transform-types",
       "--import",
       join(__dirname, "..", "..", "..", "tests", "helpers", "sourceImports.preload.mjs"),
       // A file of its own, not words after -e: a module's -e would make the run's own reading one too.
@@ -384,7 +383,12 @@ async function watchingRun(
     partial = lines.pop() ?? "";
     words.push(...lines);
   });
-  await expect.poll(() => words, { timeout: 10_000 }).toContain("started");
+  // A run that ended before it started says why in its log alone, which a wait for its word never shows.
+  const endedEarly = () => run.exitCode !== null || run.signalCode !== null;
+  await expect
+    .poll(() => words.includes("started") || endedEarly(), { timeout: 10_000 })
+    .toBe(true);
+  if (!words.includes("started")) throw new Error(`the run ended before it started: ${log}`);
   return { run, pid: ownedPid(run), words, logged: () => log };
 }
 

@@ -34,12 +34,7 @@ import { PERSON_WORD_ARG, WORD_REQUESTER_ARG, WORD_TEMP_DIR } from "./personWord
 vi.setConfig({ testTimeout: 10_000 });
 
 const PRELOAD = join(__dirname, "..", "..", "tests", "helpers", "sourceImports.preload.mjs");
-const NODE_SOURCE = [
-  "--no-warnings",
-  "--experimental-transform-types",
-  "--import",
-  pathToFileURL(PRELOAD).href,
-];
+const NODE_SOURCE = ["--no-warnings", "--import", pathToFileURL(PRELOAD).href];
 const sourceUrl = (file: string) => JSON.stringify(pathToFileURL(join(__dirname, file)).href);
 
 /** A stand-in copy: its mode is its first word, its profile the one its requester named for it. */

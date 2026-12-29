@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "journeys-list-in-a-fork",
+      "reason": "Repo rule: a test and one line of the testing page now say what the journey chooser does when GitHub does not list a workflow, or cannot answer for it. Tests and project documents only; nothing a person using Infinitary sees changes."
+    }
+  ]
+}

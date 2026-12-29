@@ -27,7 +27,7 @@ The bare listing reads commands and folders through that wrapper in the same bas
 The launcher starts its waiting child in a native process group before asking, and the app verifies that group's live process identity.
 Bash's job control moves that child into its group from both sides of the fork, and on macOS the child's side can lose the race and print `child setpgid (N to N): Operation not permitted` though the group was made (INF-10643).
 So the child forks with its error output on `/dev/null` and the caller's on the first descriptor the caller left closed, and takes it back before it prints anything; the program gets the caller's descriptors as they were.
-The caller's program and arguments stay in that shell; only a run declared able to leave sends its words over the task channel, for GitHub to run ("Running on GitHub").
+The caller's program and arguments stay in that shell; only a run declared able to leave sends its words over the task channel, to run on another of the person's computers or on GitHub ("Declaring").
 The wrapper cannot run inside a protected run with a secret (`docs/secrets.md`, "The crew's pre-check"): such a run starts outside the task's shell, so the wrapper finds no channel, and the crew's check refuses it as `task-command`; a heavy run that needs a secret runs without the wrapper.
 After fresh admission the group leader becomes a small native supervisor, which creates the payload once in the same group with inherited input, output, error, environment, arguments and working directory.
 The supervisor forwards termination and interrupt signals, waits for the payload and returns its exit status; it never stops a payload for load or a missing receipt.

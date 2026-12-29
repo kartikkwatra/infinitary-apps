@@ -58,6 +58,11 @@ describe("batch-checks.yml", () => {
       all_journeys: true,
       profile: "stable",
     });
+    // The fork's owner chose to merge without its Mac lanes; the project itself keeps them.
+    const noMac = (repository: string) =>
+      workflowValue(String(sweep.with!.no_mac), { github: { repository } });
+    expect(noMac("kartikkwatra/infinitary-apps")).toBe(true);
+    expect(noMac("infinitary-labs/infinitary-apps")).toBe(false);
     expect(workflowString(String(sweep.with!.ref), { inputs })).toBe(head);
     // The captain on INF-2508: "Keep every journey in the batch, and let an
     // alpha reuse them". The sweep calls the whole check, never a part, so
@@ -70,6 +75,25 @@ describe("batch-checks.yml", () => {
         "macos-15",
       );
     expect(Object.values(batch.jobs).some((job) => job.uses?.endsWith("/phone.yml"))).toBe(false);
+  });
+
+  // The fork's owner chose to merge without the two fresh Windows 11 checks,
+  // which no machine there can run, and to keep the installer's build and the
+  // Windows-only tests; the project itself keeps them all.
+  it("leaves out only the fresh Windows 11 checks, and only on the fork", () => {
+    const { jobs } = workflow(".github/workflows/windows.yml");
+    const runs = (repository: string) => {
+      const hosted = workflowValue(String(batch.jobs.windows!.with!.hosted), {
+        github: { repository },
+      });
+      const inputs = { hosted, update_check: false, tests: "" };
+      return Object.keys(jobs).filter((id) => {
+        const condition = jobs[id]!.if;
+        return condition === undefined || workflowValue(String(condition), { inputs });
+      });
+    };
+    expect(runs("kartikkwatra/infinitary-apps")).toEqual(["build", "tests"]);
+    expect(runs("infinitary-labs/infinitary-apps")).toEqual(["build", "tests", "check"]);
   });
 
   // INF-2507, and the captain on INF-2508: "the e2e journey + browser tests

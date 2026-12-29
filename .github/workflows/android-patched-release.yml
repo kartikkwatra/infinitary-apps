@@ -33,7 +33,7 @@ env:
 
 jobs:
   release:
-    name: Build, sign and publish the patched Android APK
+    name: Manual request · Build, sign and publish the patched app (Android)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
