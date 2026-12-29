@@ -51,7 +51,7 @@ class CardsNotesJourney : Journey() {
         requireVisible(By.res("card-title").text(lead), "$lead, the card shown first", REACH_MS)
         showCard(title)
         waitForShownBodyRevealed()
-        annotate(words)
+        annotate(words, across = ON_A_WORD)
         requireVisible(By.res("note-editor"), "Annotate on a card the pager moved to opens the note editor")
         picture("0-annotate-after-paging")
         tap(By.res("note-cancel"))
@@ -101,7 +101,7 @@ class CardsNotesJourney : Journey() {
         assertFalse("Point at stayed on after its pick\n${dump()}", requireVisible(By.res("point-at"), "Point at").let { it.isSelected || it.isChecked })
         picture("1a-point-at-off-after-its-pick")
 
-        annotate(words)
+        annotate(words, across = ON_A_WORD)
         requireVisible(By.res("note-editor"), "Annotate opens the note editor")
         picture("2-editor-on-selected-words")
         tap(By.res("note-queue"))
@@ -278,6 +278,11 @@ class CardsNotesJourney : Journey() {
         const val CARD_PAGE = "card-card-fm-phone-notes"
         /** About five milliseconds a step: a press held for a second and a half. */
         const val LONG_PRESS_STEPS = 300
+        /**
+         * A long press on the space between two words selects nothing, so no menu opens. In the fixture's second paragraph
+         * the middle falls on such a space on the compact emulator; here it lands on "wait", and on "long" in the line below.
+         */
+        const val ON_A_WORD = 0.43f
         const val MORE_MENUS = 4
         /** A sent note's press target is at least 48 dp tall (`ThreadNotes`). */
         const val NOTE_ROW_DP = 48
