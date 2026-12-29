@@ -673,6 +673,8 @@ it("sends every Linux job to LINUX_RUNNER, and hosted Ubuntu when it is unset, u
     "android-release.yml:internal",
     "android-release.yml:tag",
     "android-release.yml:move",
+    // This fork's signed Android build, whose token publishes a release.
+    "android-patched-release.yml:release",
     "android-play-pictures.yml:build",
     "android-play-pictures.yml:capture",
     "android-play-pictures.yml:listing",
@@ -1331,6 +1333,8 @@ describe("a release's hosted machines", () => {
       for (const [id, job] of Object.entries(workflow(file).jobs)) {
         if (job.with?.hosted === undefined) continue;
         const value = passed(job, "hosted", {
+          // The fork's own case is tests/batch.test.ts's.
+          github: { repository: "infinitary-labs/infinitary-apps" },
           vars: pc,
           needs: { resolve: { outputs: { dry_run: "false" } } },
           inputs: { hosted: true },

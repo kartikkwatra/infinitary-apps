@@ -4211,6 +4211,7 @@
     <string name="panelChangeDictation">Ditado</string>
     <string name="panelChangeFirstmateAccount">A conta do imediato</string>
     <string name="panelChangeFirstmateModel">O modelo do imediato</string>
+    <string name="panelChangeFocusMode">Modo foco</string>
     <string name="panelChangeFont">Fontes</string>
     <string name="panelChangeHomeMoveCancel">Cancelar uma mudança do registro</string>
     <string name="panelChangeHomeOnly">%1$s fica no computador onde seu imediato roda. Altere na janela do Infinitary nesse computador. Nada foi alterado.</string>

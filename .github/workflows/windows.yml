@@ -74,7 +74,7 @@ on:
         type: string
         default: ''
       hosted:
-        description: Build on GitHub's hosted Windows and skip the fresh Windows 11 check (an outside contributor's pull request)
+        description: Build on GitHub's hosted Windows and skip the fresh Windows 11 check (an outside contributor's pull request, and a fork's merge batch with no such machine)
         type: boolean
         default: false
       queue:

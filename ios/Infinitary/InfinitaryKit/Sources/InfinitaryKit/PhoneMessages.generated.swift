@@ -3649,6 +3649,7 @@ public enum PhoneMessages {
     public static func `panelChangeDictation`() -> String { PhoneWords.format("panelChangeDictation", []) }
     public static func `panelChangeFirstmateAccount`() -> String { PhoneWords.format("panelChangeFirstmateAccount", []) }
     public static func `panelChangeFirstmateModel`() -> String { PhoneWords.format("panelChangeFirstmateModel", []) }
+    public static func `panelChangeFocusMode`() -> String { PhoneWords.format("panelChangeFocusMode", []) }
     public static func `panelChangeFont`() -> String { PhoneWords.format("panelChangeFont", []) }
     public static func `panelChangeHomeMoveCancel`() -> String { PhoneWords.format("panelChangeHomeMoveCancel", []) }
     public static func `panelChangeHomeOnly`(`setting`: String) -> String { PhoneWords.format("panelChangeHomeOnly", [`setting`]) }
@@ -13800,6 +13801,7 @@ extension PhoneWords {
         "panelChangeDictation": [],
         "panelChangeFirstmateAccount": [],
         "panelChangeFirstmateModel": [],
+        "panelChangeFocusMode": [],
         "panelChangeFont": [],
         "panelChangeHomeMoveCancel": [],
         "panelChangeHomeOnly": ["setting"],

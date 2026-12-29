@@ -3503,6 +3503,7 @@
 "panelChangeDictation" = "Ditado";
 "panelChangeFirstmateAccount" = "A conta do imediato";
 "panelChangeFirstmateModel" = "O modelo do imediato";
+"panelChangeFocusMode" = "Modo foco";
 "panelChangeFont" = "Fontes";
 "panelChangeHomeMoveCancel" = "Cancelar uma mudança do registro";
 "panelChangeHomeOnly" = "%1$@ fica no computador onde seu imediato roda. Altere na janela do Infinitary nesse computador. Nada foi alterado.";

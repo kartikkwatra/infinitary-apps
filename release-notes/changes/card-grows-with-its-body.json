@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "card-grows-with-its-body",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card grows when its content grows",
+      "body": "When a card's content gets taller after it opens, such as when you open a folded part, the card now grows to fit it if there is room, instead of making you scroll.",
+      "noPicture": "The card's look does not change; only its height follows its content again.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "focus-mode-panel-consent-name",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A panel's card names Focus mode",
+      "body": "When a panel asks to change Focus mode, its card now names that setting. Before, that line was empty.",
+      "noPicture": "One missing setting name on a card that otherwise looks the same.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

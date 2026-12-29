@@ -38,6 +38,7 @@
   "panelChangeDictation": "Diktat",
   "panelChangeFirstmateAccount": "Konto des Ersten Offiziers",
   "panelChangeFirstmateModel": "Modell des Ersten Offiziers",
+  "panelChangeFocusMode": "Fokusmodus",
   "panelChangeFont": "Schriften",
   "panelChangeHomeMoveCancel": "Umzug der Aufzeichnung abbrechen",
   "panelChangeHomeOnly": "{setting} gehört zu dem Computer, auf dem dein erster Offizier läuft. Ändere es dort im Fenster von Infinitary. Nichts wurde geändert.",

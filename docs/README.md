@@ -42,6 +42,7 @@ New migrations grow the same way (`src/core/storage/migration-steps/README.md`).
 ## The project and its rules
 
 - `principles.md`: the captain's standing product and build principles, in full.
+- `our-copy.md`: what this fork changes beyond upstream, patch by patch, and how its desktop package and Android app are built, installed and released.
 - `architecture.md`: the decided architecture, its decision record (§14), the fences between layers and the sharp edges already paid for.
 - `delivery-rigor.md`: rigor levels, the holds, how a change is delivered and repaired, the default rule on tests and the final report's five headings.
 - `agents-reach.md`: keeping the agent's reach, the limits ledger, the override counts per hold kind and the weekly audit.

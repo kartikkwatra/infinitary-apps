@@ -246,6 +246,7 @@ jobs:
       all_journeys: true
       hosted: true
       fleet_tests: true
+      no_mac: ${{ github.repository == 'kartikkwatra/infinitary-apps' }}
       mac_runner: &batch-mac macos-15
       native_runner: *batch-mac
       project_mac_runner: &batch-project-mac ${{ fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || '' }}
@@ -411,6 +412,9 @@ jobs:
       # Its fresh Windows 11 jobs start after a release's and before every
       # request's.
       queue: batch
+      # The fork has no Windows 11 machine, so its two fresh Windows 11 jobs
+      # would wait until GitHub cancels them and hold the batch.
+      hosted: ${{ github.repository == 'kartikkwatra/infinitary-apps' }}
 
   # Whether the batch changes the Android app, a phone generator or the Android
   # check itself, since the main version it left (scripts/affected-android.ts):

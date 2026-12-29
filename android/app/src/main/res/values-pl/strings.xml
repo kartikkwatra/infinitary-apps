@@ -4352,6 +4352,7 @@
     <string name="panelChangeDictation">Dyktowanie</string>
     <string name="panelChangeFirstmateAccount">Konto pierwszego oficera</string>
     <string name="panelChangeFirstmateModel">Model pierwszego oficera</string>
+    <string name="panelChangeFocusMode">Tryb skupienia</string>
     <string name="panelChangeFont">Czcionki</string>
     <string name="panelChangeHomeMoveCancel">Anulowanie przeniesienia dziennika</string>
     <string name="panelChangeHomeOnly">Ustawienie „%1$s” pozostaje przy komputerze, na którym działa twój pierwszy oficer. Zmień je tam, w oknie Infinitary. Niczego nie zmieniono.</string>

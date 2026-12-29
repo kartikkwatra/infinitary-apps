@@ -877,6 +877,8 @@ test("a task key in Activity opens its summary beside the panel, by pointer and 
     await resizeWindow(app, page, { width: 1440, height: 900 });
     await expandDock(page, "activity");
     const line = reportLine(page, work.audit.key);
+    // Above the card: a jump straight into its body's frame gives the window no move to hear.
+    const EMPTY_STAGE = { x: 700, y: 150 };
     // The line's own key, then the keys its words write.
     await expect(taskKeyLinks(line)).toHaveText([work.audit.key, work.ledger.key, work.format.key]);
 
@@ -886,7 +888,7 @@ test("a task key in Activity opens its summary beside the panel, by pointer and 
       // The rest is the lit task (INF-237): the panel draws it from the view the window hands it.
       await expect(taskKeyLinks(line).nth(1)).toHaveAttribute("data-task-lit", "");
       await expect(taskKeyLinks(line).nth(2)).not.toHaveAttribute("data-task-lit", "");
-      await page.mouse.move(700, 400);
+      await page.mouse.move(EMPTY_STAGE.x, EMPTY_STAGE.y);
       await expect(rowSummary(page)).toHaveCount(0);
       await expect(taskKeyLinks(line).nth(1)).not.toHaveAttribute("data-task-lit", "");
     });
@@ -904,7 +906,7 @@ test("a task key in Activity opens its summary beside the panel, by pointer and 
       );
       await expect(rowSummary(page)).toHaveCount(0);
       await page.screenshot({ path: test.info().outputPath("project-summary-from-activity.png") });
-      await page.mouse.move(700, 400);
+      await page.mouse.move(EMPTY_STAGE.x, EMPTY_STAGE.y);
       await expect(projectSummary(page)).toHaveCount(0);
     });
 

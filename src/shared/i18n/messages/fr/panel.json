@@ -38,6 +38,7 @@
   "panelChangeDictation": "Dictée",
   "panelChangeFirstmateAccount": "Le compte du second",
   "panelChangeFirstmateModel": "Le modèle du second",
+  "panelChangeFocusMode": "Mode concentration",
   "panelChangeFont": "Polices",
   "panelChangeHomeMoveCancel": "Annuler un déplacement du registre",
   "panelChangeHomeOnly": "{setting} reste sur l’ordinateur où tourne votre second. Modifiez-le dans la fenêtre d’Infinitary sur cet ordinateur. Rien n’a été modifié.",
