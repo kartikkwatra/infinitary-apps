@@ -8,13 +8,18 @@
      which an unpaired rail shifts. The width still follows the stage. */
   position: fixed;
   left: 50%; /* physical: centred on the window, which mirrors to itself */
+  /* The band is wider than the hidden input, so at the input's own low floor
+     it would lie over the collapsed panel headers at the rails' feet and take
+     their presses. It keeps clear of them: --space-9, giving up 84px of it in
+     a short window as the stage does (--stage-squeeze). */
+  --gate-floor: max(var(--prompt-floor), calc(var(--space-9) - var(--stage-squeeze) * 84 / 144));
   /* A refused notice can lift the input's foot. Keep setup above it, with at
      least one scrollable band even in the smallest window. */
   top: min(
     calc(50% + 56px),
     calc(
       100% -
-      var(--prompt-floor) -
+      var(--gate-floor) -
       var(--last-turn-lane) -
       var(--prompt-height) -
       var(--space-2) -
@@ -23,7 +28,7 @@
   );
   /* The last turn hangs at the hidden input's foot (--last-turn-lane); the
      band ends above it so the caption never draws under those words. */
-  bottom: calc(var(--prompt-floor) + var(--last-turn-lane));
+  bottom: calc(var(--gate-floor) + var(--last-turn-lane));
   transform: translateX(-50%);
   width: min(900px, calc(100cqw - 2 * var(--space-4)));
   display: flex;

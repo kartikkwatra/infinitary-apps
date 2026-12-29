@@ -50,6 +50,7 @@ While the gate is up the input is hidden, since nobody can type yet, and the ban
 The input comes back when the gate closes, with any words already in it.
 A card takes the stage from the gate, so the input then shows, disabled, and its own line ("connect a subscription first") says why nobody can type.
 The last turn of a gate that reopens over a conversation comes down to the hidden input's foot (`--last-turn-foot`), and the band ends above it.
+It also stays clear of the collapsed panel headers at the foot of the rails (`--gate-floor`), so the Activity line still opens while the gate is up.
 This computer's step says "Connect a subscription to begin" over its chips.
 While a sign-in step is up (`data-sign-in-step`), it sits at the band's foot, and a window under 720 pixels tall hides the heading, so a code step fits the smallest window without scrolling (INF-842).
 The input is disabled meanwhile, and hold-to-talk is ignored in the same state.
