@@ -1126,6 +1126,7 @@ jobs:
         if: ${{ steps.base.outputs.batch == '' }}
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          NO_MAC: ${{ github.repository == 'kartikkwatra/infinitary-apps' }}
         run: node scripts/journey-status.ts branch --base "$CHANGE_BASE"
       # The selected test files windows.yml's tests job runs, whose Windows
       # cases skip on Linux, for windows-tests. Here, in the short job, so

@@ -246,6 +246,7 @@ jobs:
       all_journeys: true
       hosted: true
       fleet_tests: true
+      no_mac: ${{ github.repository == 'kartikkwatra/infinitary-apps' }}
       mac_runner: &batch-mac macos-15
       native_runner: *batch-mac
       project_mac_runner: &batch-project-mac ${{ fromJSON(vars.MAC_QUEUES || '{}').release_split || fromJSON(vars.MAC_QUEUES || '{}').split || '' }}

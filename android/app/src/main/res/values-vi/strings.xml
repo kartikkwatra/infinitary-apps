@@ -3929,6 +3929,7 @@
     <string name="panelChangeDictation">Nhập giọng nói</string>
     <string name="panelChangeFirstmateAccount">Tài khoản của thuyền phó</string>
     <string name="panelChangeFirstmateModel">Mô hình của thuyền phó</string>
+    <string name="panelChangeFocusMode">Chế độ tập trung</string>
     <string name="panelChangeFont">Phông chữ</string>
     <string name="panelChangeHomeMoveCancel">Hủy việc chuyển hồ sơ</string>
     <string name="panelChangeHomeOnly">%1$s thuộc về máy tính nơi thuyền phó của bạn chạy. Hãy thay đổi trong cửa sổ Infinitary trên máy đó. Không có gì thay đổi.</string>
