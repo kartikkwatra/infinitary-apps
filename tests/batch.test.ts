@@ -58,6 +58,11 @@ describe("batch-checks.yml", () => {
       all_journeys: true,
       profile: "stable",
     });
+    // The fork's owner chose to merge without its Mac lanes; the project itself keeps them.
+    const noMac = (repository: string) =>
+      workflowValue(String(sweep.with!.no_mac), { github: { repository } });
+    expect(noMac("kartikkwatra/infinitary-apps")).toBe(true);
+    expect(noMac("infinitary-labs/infinitary-apps")).toBe(false);
     expect(workflowString(String(sweep.with!.ref), { inputs })).toBe(head);
     // The captain on INF-2508: "Keep every journey in the batch, and let an
     // alpha reuse them". The sweep calls the whole check, never a part, so

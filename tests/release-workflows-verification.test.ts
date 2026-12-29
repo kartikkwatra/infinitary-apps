@@ -385,6 +385,11 @@ describe("the signed channel workflow", () => {
       ...hostedParallel,
       ...hostedDesktop,
     ]);
+    // The batch's call in this fork leaves out every Mac lane and keeps every Linux check.
+    const noMac = called({ no_mac: true });
+    for (const vars of placements) expect(matrixLanes(noMac, vars)).toEqual(["linux-checks"]);
+    expect(linuxJourneys(noMac)).toBe(true);
+    expect(verifyLinuxTests(noMac)).toEqual(verifyLinuxTests(called({})));
     for (const vars of placements)
       for (const name of matrixLanes(checks, vars))
         expect(ran(name, checks), name).toEqual(ran(name, called({})));

@@ -3503,6 +3503,7 @@
 "panelChangeDictation" = "Nhập giọng nói";
 "panelChangeFirstmateAccount" = "Tài khoản của thuyền phó";
 "panelChangeFirstmateModel" = "Mô hình của thuyền phó";
+"panelChangeFocusMode" = "Chế độ tập trung";
 "panelChangeFont" = "Phông chữ";
 "panelChangeHomeMoveCancel" = "Hủy việc chuyển hồ sơ";
 "panelChangeHomeOnly" = "%1$@ thuộc về máy tính nơi thuyền phó của bạn chạy. Hãy thay đổi trong cửa sổ Infinitary trên máy đó. Không có gì thay đổi.";
