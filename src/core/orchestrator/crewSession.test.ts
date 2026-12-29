@@ -127,6 +127,24 @@ it.each(["pi", "claude"] as const)(
   },
 );
 
+it.each(["pi", "claude", "antigravity"] as const)(
+  "a %s session is told to start a heavy run in the background and end its turn",
+  (backend) => {
+    // Told only to take the longest limit, crewmates held their turn on foreground runs for up to
+    // 41 silent minutes, until each was stopped and run again.
+    const root = scratchDir("crew-heavy-background-");
+    const { base } = crewmateSessionSpec(
+      appPathsFor(root),
+      { machineId: LOCAL_MACHINE_ID, taskId: "heavy-task", cwd: root, load: true },
+      backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
+    ).instructions;
+    expect(base).toContain(
+      "Start a heavy run in the background with your shell's longest time limit (its line wait counts) and its output in a file, then end your turn: it wakes you when it ends. Keep external work inside its lifetime.",
+    );
+    expect(base).not.toContain("Give a heavy run your shell's longest time limit");
+  },
+);
+
 it.each(["pi", "claude"] as const)(
   "a %s session whose computer has its System resource scheduler off reads none of the line's words",
   (backend) => {

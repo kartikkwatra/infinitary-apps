@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "heavy-runs-in-background",
+      "reason": "Internal: rewords the crew's instruction on heavy commands, so they start in the background instead of holding a turn; no view, setting or command changes."
+    }
+  ]
+}
