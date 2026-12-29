@@ -2094,7 +2094,7 @@ So does a batch whose job list GitHub cannot serve past the retries, such as a s
 On the PC's places it is at most five jobs, one per Linux place (`LINUX_PLACES`, INF-1720's plan).
 For modest selections the existing grouping and job count stay unchanged.
 For five-job candidate estimates, the chooser additionally reads compact observations from the newest successful default-branch run of each of `journeys.yml` and `verify.yml`.
-Missing or expired reports retain the prior placement, and an artifact-list error that outlasts the same retries still fails the chooser rather than hiding an access problem.
+Missing or expired reports, or a workflow GitHub does not list in a fork (404), keep the prior placement; an artifact-list error that outlasts the same retries still fails the chooser.
 An archive the runner cannot download is left out: its download step stays failed on the run, and the chooser goes on with that report missing, since execution never reads these observations and the selection and executed placement stay the same (INF-3622).
 The timing reader checks schema, Linux X64, run/attempt/checkout identity, successful final job conclusion, complete selection, lane ownership and compatible configured/actual workers.
 A journey that changes lanes needs a reading from its new lane; other journeys in its old group keep their readings.
