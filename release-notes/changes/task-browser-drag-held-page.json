@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-drag-held-page",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "The crew's browser drags quickly on a busy Linux computer",
+      "body": "When a Linux computer was busy, a crewmate's drag in a task's built-in browser could still take ten seconds or more, because each step of the drag waited for the hidden page to draw. The steps now go one after another without that wait, so a drag takes a few seconds at most even then.",
+      "noPicture": "The page looks the same; what changed is how long a drag takes on a busy computer.",
+      "noDocsSite": "The crew's browser page already says a crewmate clicks and drags on a page; this fix changes only how long that takes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

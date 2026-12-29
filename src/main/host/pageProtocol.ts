@@ -744,6 +744,9 @@ const FRAME_WAIT_MS = 1_000;
 /** The time between a drag's moves, in milliseconds: one frame of an ordinary screen. Drag libraries lose an item moved in one burst. */
 const DRAG_STEP_MS = 16;
 
+/** How many moves carry a drag from its source to its destination. */
+const DRAG_MOVES = 12;
+
 /** How long the pointer is aimed again at a frame the browser does not send it to yet. */
 const AIM_WAIT_MS = 1_000;
 
@@ -1141,22 +1144,39 @@ export function protocolCommands(page: ProtocolPage, state: ProtocolState): Prot
       const b = { x: to.x + to.width / 2, y: to.y + to.height / 2 };
       const under = await aim(a);
       const held = { button: "left", buttons: 1 };
-      const moves = Array.from({ length: 12 }, (_, step) => ({
-        type: "mouseMoved",
-        x: a.x + ((b.x - a.x) * (step + 1)) / 12,
-        y: a.y + ((b.y - a.y) * (step + 1)) / 12,
-        ...held,
-      }));
+      const moveTo = (step: number) =>
+        act("Input.dispatchMouseEvent", [
+          {
+            type: "mouseMoved",
+            x: a.x + ((b.x - a.x) * step) / DRAG_MOVES,
+            y: a.y + ((b.y - a.y) * step) / DRAG_MOVES,
+            ...held,
+          },
+        ]);
       await act("Input.dispatchMouseEvent", [
         { type: "mousePressed", ...a, ...held, clickCount: 1 },
       ]);
       if (!page.alive()) return true;
       try {
-        for (const move of moves) {
-          await act("Input.dispatchMouseEvent", [move]);
-          if (!page.alive()) return true;
+        // On a slowed page Chromium can hold the page's script from each
+        // frame to the next, a second apart, and answers an input only
+        // between the two, so only the press and the first move wait for
+        // their own answers. A move sent before the press is answered makes
+        // Chromium lose a native drag's start. Moves a held page has not
+        // taken are joined into one, and a drag library that begins on the
+        // first move needs another to go anywhere.
+        await moveTo(1);
+        const rest: Promise<void>[] = [];
+        for (let step = 2; step <= DRAG_MOVES; step += 1) {
           await new Promise((resolve) => setTimeout(resolve, DRAG_STEP_MS));
+          if (!page.alive()) return true;
+          const sent = moveTo(step);
+          // Awaited once all are sent; one may fail before then.
+          sent.catch(() => undefined);
+          rest.push(sent);
         }
+        await Promise.all(rest);
+        if (!page.alive()) return true;
         // Many drag libraries place what is dragged on the next frame, and
         // forget at the release a place no frame has drawn.
         await pageDrawn((method, params) => sendTo(method, params, under));

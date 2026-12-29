@@ -476,7 +476,10 @@ The host scrolls the destination into view and refuses a drag whose source is th
 It re-measures the points after moving the pointer, since hover can close a menu and change the layout, then sends a left-button press, moves with the button held and releases it.
 Chromium answers a box from the page's last layout, which a hidden page that draws once a second can keep from before the menu closed.
 Each document therefore lays itself out before it is measured, without waiting for a frame (`PageFrames.layOut`, `src/main/host/taskBrowserFrames.ts`).
-The moves come 16 ms apart, one frame of an ordinary screen.
+The moves go 16 ms apart, one frame of an ordinary screen.
+A page slowed to a frame a second can hold its script from each frame to the next and answers nothing meanwhile, so waiting for the answer at each move would take a second for each.
+Only the press and the first move are answered before the next input goes.
+Chromium loses a native drag's start when a move comes before the press is answered, and joins the moves a held page has not taken into one.
 Before the release, the document the drag began in draws, for up to a second.
 Many drag libraries place what is dragged on the page's next frame, and forget a place no frame has drawn.
 This is pointer input, not an uploaded file or synthetic page script.
@@ -1672,6 +1675,8 @@ and the switch with each fallback's reason.
 `cdpPipe.test.ts` also holds an ended session failing exactly what it and the sessions under it still held.
 It covers every way up to four nest and every set answered first.
 `pageProtocol.closing.test.ts` holds a click, key, typed text, drag and captain's release answered as done at each input the page can close on.
+`pageProtocol.drag.test.ts` holds a drag on a page that answers only between its frames, begun at every millisecond of a one-second frame.
+Its press is answered before any move, its item is moved at least twice and a frame is drawn at the destination before the release, within three frames.
 `pageProtocol.aim.test.ts` holds where a press lands: in the page, a frame, a frame inside it or one beside.
 `pageProtocol.layout.test.ts` holds where a drag presses once its first pointer move closed a menu: on the page, in a frame, and in a frame below the menu.
 It covers a crewmate's click and the captain's press, however many of the pointer's moves went astray first.
