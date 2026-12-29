@@ -8,3 +8,4 @@ and creates a GitHub release marked Latest named `<stable version>.<build>`,
 with version code `STABLE_CODE` times 1000 plus the build number.
 A push never starts it.
 Moving to a new stable release means merging its tag into `main` and editing `STABLE_VERSION` and `STABLE_CODE` in that workflow.
+How this fork runs a release, and how a phone gets it, is in [Our copy of Infinitary](../our-copy.md), "Releasing the Android app".
