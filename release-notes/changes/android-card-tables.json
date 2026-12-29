@@ -3,7 +3,7 @@
   "exclusions": [
     {
       "id": "android-card-tables",
-      "reason": "On Android, a card's table that does not fit the phone is drawn as a block per row, or scrolls sideways with its first column in place, so no word breaks into pieces; no Android build is released to anyone by this project yet, so nobody using Infinitary can see it."
+      "reason": "Switched off: code that would draw a card's too-wide table on Android as a block per row, or scroll it sideways with its first column in place; no Android build is released to anyone by this project yet, so nobody using Infinitary can see it."
     }
   ]
 }

@@ -66,7 +66,7 @@ import kotlin.math.abs
  * that answers only the app's own origin and only its main frame. The card's pictures, fonts, recordings and data files
  * come from `assets`, the card's closed namespace read through the pinned connection, never from an arbitrary URL or path.
  *
- * A second (`TABLES`) redraws the body's tables that do not fit the phone, in this copy of the body only.
+ * A second (`TABLES`) can redraw the body's tables that do not fit the phone, in this copy of the body only (`REDRAW_TABLES`).
  *
  * A script WebView starts in every frame (`FOCUS`), the iPhone's `CardFocus`, tells the trusted page where the frame's
  * focused text box lies, and the page passes it on as `focus`. Unlike the iPhone's, it runs beside the body's own scripts,
@@ -214,7 +214,9 @@ class CardBody(
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(this, CLAIMS, setOf("*"))
             WebViewCompat.addDocumentStartJavaScript(this, FOCUS, setOf("*"))
-            WebViewCompat.addDocumentStartJavaScript(this, context.assets.open(TABLES).use { String(it.readBytes()) }, setOf("*"))
+            if (REDRAW_TABLES) {
+                WebViewCompat.addDocumentStartJavaScript(this, context.assets.open(TABLES).use { String(it.readBytes()) }, setOf("*"))
+            }
         }
         loadDataWithBaseURL("$ORIGIN/card/", PAGE, "text/html", "utf-8", null)
         main.postDelayed(::look, LOOK_MS)
@@ -703,6 +705,8 @@ class CardBody(
         /** The iPhone's interval between looks, so a body that stops answering is removed six to eight seconds later. */
         private const val LOOK_MS = 2_000L
         private const val TAG = "CardBody"
+        /** Off so wide tables show as the card page itself draws them; true brings the redraw back. */
+        private const val REDRAW_TABLES = false
         /** The app's asset that draws a body's too-wide tables for a phone, kept a file so a browser test runs it. */
         private const val TABLES = "card-tables.js"
         private const val ANNOTATE_ITEM = 0x1F4A1
