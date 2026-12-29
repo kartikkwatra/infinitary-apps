@@ -72,7 +72,7 @@ for (const { input, selectedUnread } of cases) {
       await conversationView.click();
       await expect(conversation(page)).toBeVisible();
       await stageAtRest(page);
-      const badgeWords = m.uiCardStackNew({ count: 1 });
+      const badgeWords = m.uiCardStackNewNotes({ count: 1 });
       if (input === "click") {
         // The same pointer click reaches the plain count on an unfixed build.
         await pager.getByRole("status").getByText(badgeWords, { exact: true }).click();
