@@ -174,6 +174,8 @@ export type SchedulerOptions = {
    * leaves the rule due for a later tick. Absent, every such rule runs.
    */
   fileRuleReady?: (record: ScheduleRecord) => boolean;
+  /** The home's one gate, shared with the crew's run and check watches. Absent, the rules keep their own. */
+  watchGate?: WatchGate;
 };
 
 const TICK_MS = 60 * 1000;
@@ -285,11 +287,12 @@ export class Scheduler {
   private readonly failedLooks = new Map<string, FailedLooks>();
   private readonly holds = new LookHolds(() => this.now());
   /** Every watch's host limits, by sign-in (`WatchGate`). */
-  private readonly watchGate = new WatchGate();
+  private readonly watchGate: WatchGate;
 
   constructor(private readonly options: SchedulerOptions) {
     const now = options.now;
     this.now = now ? () => now() : () => Date.now();
+    this.watchGate = options.watchGate ?? new WatchGate();
     this.runbookKeeper = new RunbookRuleKeeper({
       store: options.store,
       now: this.now,

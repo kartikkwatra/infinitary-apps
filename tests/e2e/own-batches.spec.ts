@@ -1,4 +1,9 @@
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import batchesManifest from "../../resources/runbooks/batches/panel/manifest.json" with {
+  type: "json",
+};
+import * as panelWords from "../../resources/runbooks/batches/panel/messages.generated";
 import { batchTitle } from "../../src/core/batches/batches";
 import { BATCH_DESCRIPTION_WORDS } from "../../src/core/batches/description";
 import {
@@ -16,7 +21,8 @@ import { BATCH_BRANCH_PREFIX } from "../../src/shared/batches";
 import { branchComparePage, changeNumberLabel } from "../../src/shared/forge";
 import { BATCH_CHECK_WORDS, MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
-import { cardBody } from "./frames";
+import { batchesPanel, PANEL } from "./batchPanelFixtures";
+import { cardBody, panelBody } from "./frames";
 import { hostRepo, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp, SHORT_TICK } from "./launch";
 import { heroShot } from "./pictures";
@@ -28,6 +34,7 @@ import { readSavedData } from "./savedData";
 import {
   ownBatch,
   ownBatchChanged,
+  ownBatchFitted,
   ownBatchPrompt,
   ownBatchRepaired,
   ownBatchTask,
@@ -194,7 +201,33 @@ test("approved changes of a batched project merge in batches of the captain's ow
 
     // Changes approved while that batch's checks run wait in line, in approval order.
     await approve("export");
+    // The approved plan "Fit on approval": each approval fits that one change into the waiting
+    // batch. The panel counts it, and the commit that already stood there is kept beneath it.
+    const batches = batchesPanel(page);
+    await expect(batches).toBeAttached({ timeout: 30_000 });
+    if ((await batches.getAttribute("data-side-panel-collapsed")) !== null)
+      await pressKey(
+        batches.getByRole("button", { name: `Expand ${batchesManifest.title}` }),
+        "Enter",
+      );
+    const fitting = panelBody(page, PANEL).locator("[data-batches-line-practice]");
+    const waitingBatch = (commit = "") =>
+      execFileSync("git", ["-C", repoDir, "rev-parse", `refs/infinitary/practice/head${commit}`], {
+        encoding: "utf8",
+      }).trim();
+    await expect(fitting).toContainText(panelWords.batchesPanelPracticeFits({ count: 1 }), {
+      timeout: 30_000,
+    });
+    const exportFitted = waitingBatch();
     await approve("legend");
+    await expect(fitting).toContainText(panelWords.batchesPanelPracticeFits({ count: 2 }), {
+      timeout: 30_000,
+    });
+    expect(waitingBatch("^")).toBe(exportFitted);
+    await pressKey(
+      batches.getByRole("button", { name: `Collapse ${batchesManifest.title}` }),
+      "Enter",
+    );
     await expect
       .poll(async () => (await meterlab())?.batch?.line.map((change) => change.title), {
         timeout: 20_000,
@@ -233,6 +266,9 @@ test("approved changes of a batched project merge in batches of the captain's ow
       .poll(async () => (await meterlab())?.batch?.line.map((change) => change.title), {
         timeout: 20_000,
       })
+      .toEqual([ownBatchTitle("axis"), ownBatchTitle("grid")]);
+    await expect
+      .poll(async () => ownBatchFitted((await meterlab())?.batch), { timeout: 30_000 })
       .toEqual([ownBatchTitle("axis"), ownBatchTitle("grid")]);
     github.setPullChecks(101, PASSED);
     await expect

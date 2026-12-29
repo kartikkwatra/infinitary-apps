@@ -304,11 +304,12 @@ object PhoneCardLinks {
         else -> PhoneMessages.`cardShareRefusedUnavailable`()
     }
 
-    fun kindWords(kind: String): String = when (kind) {
+    /** A key with its words was found by the name before it, such as `API_KEY=`, and may be ordinary text. */
+    fun kindWords(detail: Detail): String = when (detail.kind) {
         "computer" -> PhoneMessages.`cardShareKindComputer`()
         "email" -> PhoneMessages.`cardShareKindEmail`()
         "address" -> PhoneMessages.`cardShareKindAddress`()
-        "key" -> PhoneMessages.`cardShareKindKey`()
+        "key" -> if (detail.text == null) PhoneMessages.`cardShareKindKey`() else PhoneMessages.`cardShareKindNamed`()
         else -> PhoneMessages.`cardShareKindPath`()
     }
 

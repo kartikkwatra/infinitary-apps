@@ -19,7 +19,7 @@ import { piToolsOf } from "../pi/toolSpec";
 import { FIRSTMATE_TOOLS } from "../session/tools";
 import { CardStore } from "../storage/cardStore";
 import { keepHandoverFiles } from "../tasks/handoverFiles";
-import { queryTasks, taskResolutionBody } from "../tasks/taskQuery";
+import { queryTasks } from "../tasks/taskQuery";
 import { formatFlagshipError } from "./firstmateSeat";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -792,9 +792,12 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
       queryTasks(tasks, { key: impl?.id }, () => undefined).rows[0]?.waiting,
     );
     // A list row is compact (INF-9156); the parent and children are a key read away.
-    expect(await text("tasks", { key: "SCR-2" })).toContain('"parent": "SCR-1"');
-    expect(await text("tasks", { key: "SCR-1" })).toContain('"children": "1 open of 1"');
-    expect(await text("tasks", { key: "SCR-2" })).toContain('"title": "Build it"');
+    expect(readTaskQueryText(await text("tasks", { key: "SCR-2" }))).toEqual([
+      expect.objectContaining({ parent: "SCR-1", title: "Build it" }),
+    ]);
+    expect(readTaskQueryText(await text("tasks", { key: "SCR-1" }))).toEqual([
+      expect.objectContaining({ children: "1 open of 1" }),
+    ]);
     expect(await text("tasks", { project: "NOPE" })).toBe("No tasks match.");
 
     // Recovery through the real Firstmate tasks tool sees actual saved welcome
@@ -821,13 +824,15 @@ describe("the graph tools at the Firstmate boundary (task-system P2)", () => {
     const recovered = await text("tasks", { key: "SCR-1" });
     const recoveredRow = readTaskQueryText(recovered)[0]!;
     expect(recoveredRow.resolution).toMatchObject({ action: "agree", answers });
-    expect(taskResolutionBody(recoveredRow, "card")).toBe("Agreement records design only.");
+    expect(recoveredRow.card_words).toBe("Agreement records design only.");
     expect(recoveredRow.outcome).toBe("Copy and race still unresolved.");
     expect(await text("tasks", { status: "open" })).not.toContain('"resolution"');
     expect(tasks.get(impl?.id as string)?.status).toBe("open");
     expect(await text("update_task", { task: "SCR-2", basis: "SCR-1" })).toContain("basis SCR-1");
     expect(tasks.get(impl?.id as string)?.shape?.basis).toBe("SCR-1");
-    expect(await text("tasks", { key: "SCR-2" })).toContain('"basis": "SCR-1"');
+    expect(readTaskQueryText(await text("tasks", { key: "SCR-2" }))).toEqual([
+      expect.objectContaining({ basis: "SCR-1" }),
+    ]);
     expect(await text("update_task", { task: "SCR-2", basis: "SCR-2" })).toContain("own basis");
     expect(await text("update_task", { task: "SCR-2", basis: "NOPE-1" })).toContain(
       "Unknown basis",

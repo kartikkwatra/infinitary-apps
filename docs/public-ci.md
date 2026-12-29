@@ -21,9 +21,19 @@ Only the project's own batch branches reach it, never an outside fork's.
 An outside contributor's pull request takes hosted Ubuntu before any variable, so no variable can send it to the project's own machines ("Outside contributors").
 The existing private project keeps its variables until it is archived, since GitHub bills its hosted minutes.
 The Windows installer's unsigned build runs on hosted `windows-2025` whenever `WINDOWS_RUNNER` is unset (`docs/windows.md`, "The checks"); leave it unset.
-The batch and the alpha run the Mac lanes (the Mac's unit tests, replay and package, seven parallel journeys groups and nine of ten desktop journeys groups) on GitHub's `macos-15` Macs; the tenth desktop group, the journeys GitHub's Mac runs too close to a fixed line, runs on the project's own Mac (`docs/testing.md`, "Each Mac job's kind and size"), and crew requests keep the `native` kind there.
+The batch and the alpha run the Mac lanes (the Mac's unit tests,
+replay and package,
+eight parallel journeys groups and twelve of thirteen desktop journey groups) on GitHub's `macos-15` Macs;
+the thirteenth desktop group,
+the journeys GitHub's Mac runs too close to a fixed line,
+runs on the project's own Mac (`docs/testing.md`,
+"Each Mac job's kind and size"),
+and crew requests keep the `native` kind there.
 A journey request's Mac part (`journeys.yml`) runs on GitHub's `macos-15` too, unless it holds one of those journeys (`docs/testing.md`, "Journeys on the pull request").
-GitHub runs up to 50 of the organization's Mac jobs at once, so a batch's 18 hosted Mac jobs, crew requests and outside contributor Mac lanes run side by side, and the project's own Macs are left to phone checks and that one group.
+GitHub runs up to 50 of the organization's Mac jobs at once,
+so a batch's 22 hosted Mac jobs,
+crew requests and outside contributor Mac lanes run side by side,
+and the project's own Macs are left to phone checks and that one group.
 The other Mac jobs, the fresh Windows 11 check, signing and TestFlight keep their runner variables and stay on the project's own machines.
 Use neutral runner registration names that identify platform and queue, not people or machines.
 Keep routing labels intact, and verify an ordinary internal batch and release rehearsal select their existing lanes.
@@ -34,7 +44,11 @@ Do not share reusable runner workspaces, dependency stores, caches or deployment
 An outside contributor's pull request runs only on GitHub's hosted machines, whatever the routing variables say (`docs/testing.md`, "An outside contributor's pull request"):
 
 - the branch check and the docs site's check on hosted Ubuntu;
-- the tests the swept batch runs: the code checks, every Linux test group and journey and the Linux startup fixtures on hosted Ubuntu, and the three Mac lanes on hosted macOS with every journey but the tenth desktop group's, which only the project's Mac grades and the batch runs after the click;
+- the tests the swept batch runs:
+  the code checks,
+  every Linux test group and journey and the Linux startup fixtures on hosted Ubuntu,
+  and the three Mac lanes on hosted macOS with every journey but the thirteenth desktop group's,
+  which only the project's Mac grades and the batch runs after the click;
 - each journey file the change edits three rounds and then by itself on hosted Ubuntu, and once on hosted macOS;
 - the Windows installer's build on hosted Windows, when the change reaches it;
 - the Android app's build, JVM tests, pictures and emulator journeys on hosted Ubuntu, when the change reaches it.
@@ -64,7 +78,13 @@ So from the click on, the batch's checks run it on the project's own machines wi
    A reply that plainly follows the method goes to a send task that never reads the pull request's words: it checks each draft, and sends the ones the captain's intake direction covers with no click (`docs/outside-intake.md`, "The send task").
    Anything odd, or that no direction covers, waits on a card, and the ticked replies go out.
 4. **The crew reviews it before any check runs.**
-   Once it is accepted and its file list holds a release note or exclusion and every catalog language its English words need, the round files its review while its runs wait, with up to three reviews open at once, and the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number, never the filed follow-up itself, unless a review of that pull request has already started and not closed ("The review" in `docs/outside-intake.md`).
+   Once it is accepted and its file list holds a release note or exclusion and every catalog language its English words need,
+   the round looks for an open review of it and,
+   finding none,
+   asks the first mate for one with a `For the first mate: review #N` line while its runs wait,
+   filing no follow-up;
+   the first mate starts it under the intake rules' standing yes as a fresh review task naming the pull request's number,
+   with up to three reviews open at once ("The review" in `docs/outside-intake.md`).
    A crewmate reads its whole change against `main`, never runs it, and either asks for changes on a card or shows the captain a run card: what it found, each criterion met, each check file the change edits and what that edit does, the waiting runs and about 460 hosted minutes they cost.
    The captain's click on Run its checks approves the runs waiting on that version and nothing else, once any of the project's own batch or alpha checks finish; each new version, whoever pushed it, needs a new review and a new click.
 5. **GitHub's machines run them, and the crew shows the merge card.**
@@ -76,6 +96,7 @@ So from the click on, the batch's checks run it on the project's own machines wi
 6. **The captain approves it into the next batch.**
    Only the captain's click approves the contributor's pull request; no standing rule that lets a change merge on its own covers an outside one.
    The click sends one approving review under the captain's sign-in and puts the approved version in line; the batch carries it unchanged, and its pull request reads merged when the batch merges.
+   Once a published release holds the merge, its author gets one reply naming that release, with no click ("When the work ends" in `docs/outside-intake.md`).
    A batch its code fails sends it back, and the captain chooses whether the crew's reply asking its author for changes goes out.
    An author's later push needs a new review and a new click; the crew's own update after the click keeps it, once the crew declares that the update changed nothing reviewed.
 
@@ -170,13 +191,16 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
   | --- | --- | --- |
   | `duplicate` | adds `duplicate` | as not planned |
   | `needs-info` | adds `waiting on author` | no |
-  | `accepted` | adds `accepted` | no |
+  | `accepted` | adds `accepted` and takes `pr-welcome` off | no |
   | `declined` | takes `accepted` off | as not planned |
   | `answered` | none | as completed |
   | `changes-requested` (pull requests only) | adds `waiting on author` | no |
   | `released` | adds `released` | as completed, if still open |
   | `pr-welcome` (issues only) | adds `pr-welcome` and takes `accepted` off | no |
 
+  A disposition that closes nothing opens an issue closed as not planned again,
+  such as a declined idea whose author said what the answer missed (`docs/outside-intake.md`,
+  "The reply that turns an idea down").
   Every disposition also takes `needs reproduce` and `needs maintainer` off, the labels that hand an issue to the maintainers' own rounds (`docs/outside-intake.md`, "The hand-off").
   Every disposition but the two that wait on the author takes `waiting on author` off too, and a pull request closes with no reason, which GitHub keeps for issues.
   The same mark from anyone else changes nothing, and a name off the list is no mark.
@@ -188,21 +212,52 @@ GitHub sorts each new outside issue and pull request with no model, and a mainta
 - **Intake on GitHub.**
   `intake-shadow.yml` runs outside intake's reading,
   drafting and checking on GitHub,
-  and posts nothing while `GITHUB_SENDS` in `scripts/intake/sending.mjs` is false (`docs/outside-intake.md`,
+  and writes nothing while `GITHUB_HANDS_OVER` in `scripts/intake/sending.mjs` is false (`docs/outside-intake.md`,
   "On GitHub").
   It starts on a new issue, a new comment, every 30 minutes and by hand, never on a pull request event, and checks out only the default branch.
-  A list with no model reads metadata; a reader, a drafter and a checker run Claude Code with no shell, web or write tool, signed in by a dedicated Claude plan's token, which is a secret of the `intake-agents` environment that admits only `main`; a gate with no model stores each decision as a run artifact.
-  Before a run starts a batch, its list checks with no token that Claude Code starts, and a batch whose read failed is neither drafted nor checked, and is read once more by a later run that day.
-  While `GITHUB_SENDS` is true,
-  a job with no model on `main` posts each first reply the gate passed,
+  A list with no model reads metadata;
+  a reader,
+  a drafter,
+  a checker and a judge run Claude Code with no shell,
+  web or write tool,
+  signed in by a dedicated Claude plan's token,
+  which is a secret of the `intake-agents` environment that admits only `main`;
+  a gate with no model stores each decision as a run artifact.
+  Before a run starts a batch,
+  its list checks with no token that Claude Code starts,
+  and a batch whose read failed is neither drafted,
+  judged nor checked,
+  and is read once more by a later run that day.
+  While `GITHUB_HANDS_OVER` is true,
+  a job with no model on `main` labels the issues the local rounds answer `needs reproduce` or `needs maintainer`,
+  except one labeled `pr-welcome`,
+  which it leaves alone.
+  While `GITHUB_REPLIES` is true too,
+  it first posts each bug reply the gate passed that leaves the issue open,
   as the workflow's bot,
-  applies its mark itself,
-  since a bot's comment starts no workflow,
-  and labels the other issues `needs reproduce` or `needs maintainer`;
-  another job then starts `intake-handoff.yml`,
+  and applies its mark itself,
+  since a bot's comment starts no workflow.
+  It reads both settings on `main` just before its first write.
+  Another job then starts `intake-handoff.yml`,
   which lists the labeled issues in one artifact.
-  The posting job alone holds an issue write and the job that starts the hand-off alone an Actions write; neither holds the plan's token, and every other job's token only reads.
-  Every job runs on GitHub's hosted Ubuntu with no cache, and a run starts at most 25 batches of 20, and a day 60 (`tests/intake-shadow-workflow.test.ts`).
+  The posting job alone holds an issue write and only the two jobs that start the hand-off an Actions write; none of them holds the plan's token, and every other job's token only reads.
+  Every job runs on GitHub's hosted Ubuntu with no cache,
+  a run starts at most 25 batches,
+  and a day uses no more of the plan than 60 full batches of 20 would,
+  a smaller one counting as its share (`docs/outside-intake.md`,
+  "On GitHub").
+- **Bugs reproduced on GitHub.**
+  A public repository of its own,
+  `infinitary-labs/reproduce-lab`,
+  runs the bugs labeled `needs reproduce` with an agent that has a shell,
+  so it holds nothing of this repository:
+  its token cannot write here,
+  and only its environments hold a secret (`docs/outside-intake.md`,
+  "Reproduced on GitHub").
+  Its two workflow files are copies of `scripts/intake/reproduce/lab` (`tests/intake-reproduce-workflow.test.ts`).
+  `intake-lab.yml` reads what it found every 30 minutes,
+  from `main` alone,
+  and starts `intake-handoff.yml` when that is news.
 - **The pull request limit.**
   The project's interaction limits allow each account without write access at most 3 open pull requests, drafts not counted; GitHub offers this setting in Settings, Moderation options, Interaction limits, and only the repository's admins can read it through the API (`GET /repos/{owner}/{repo}/interaction-limits/pulls/creation-cap`).
 
@@ -225,8 +280,13 @@ An outside pull request merges only once its author accepted the Contributor Lic
 
 - a pull request from one of the project's own branches, a task's or a batch's, passes at once;
 - an outside one passes when its author's numeric GitHub id accepted the version named on `CLA.md`'s "Version" line;
-- otherwise the author's reply with the agreement's sentence writes one entry to the record and passes, while anyone else's reply changes nothing;
+- otherwise the author's reply with the agreement's sentence writes one entry to the record and passes, while anyone else's reply accepts nothing;
 - until then it fails and leaves one comment saying how to accept.
+
+GitHub keeps one waiting run for each pull request and drops it when a newer one arrives,
+so every run reads all of the pull request's comments for the author's reply,
+not only the comment that started it.
+A reply found that way counts only when it was written or last edited since `CLA.md` last changed on the default branch, so a reply to an older version never accepts a newer one.
 
 The record is a locked issue of the project titled "Contributor License Agreement record", opened by a maintainer; each entry is a comment the Actions token writes there, naming the login, numeric id, pull request, the box or reply, the version and the time, and the check reads back only those comments.
 A maintainer is an account with write or admin permission on the project, which the check reads through GitHub's collaborator permission API.
@@ -255,6 +315,11 @@ A record written by no-mistakes alone fails, since only Infinitary's Careful rec
 The check reads the description and newest version live from GitHub's API, never from the event, because a rerun replays its first event's payload.
 
 The record is words in the description, and the author can type it by hand, so the check tells contributors what the project expects and never proves that a review happened.
+The app reads the same record onto a merge card about the pull request as the author's word,
+display only (`docs/delivery-rigor.md`,
+"Someone else's pull request");
+it does not read crew-update marks,
+so a record the crew carried to a newer version reads there as passed at an earlier version.
 It never stands in for reading the change, or any edit to check files before approving a run; the guards stay GitHub's approval of each outside run and the fork guard on the project's own runners.
 
 It writes on an outside pull request, as the agreement check does, so it runs from the default branch on `pull_request_target` (opened, reopened, a push or an edit of the description) rather than from the pull request's own files, and needs no run approval.
@@ -292,8 +357,12 @@ It holds `listings/`,
 one file an item (`listingSchema` in `src/shared/listings.ts`),
 `index.json`,
 made from those files for the app to read with no sign-in from GitHub's raw address (`docs/personal-panels.md`, "Adding a listed one"),
-and a README;
+a README,
+`details.json` and `adds.json` ("What the list says beside each listing"),
+and, once the nightly job has had a list too long for one night, `checked.json`;
 its first two files are `scripts/registry/branch/`.
+`index.json` holds one listing a line,
+so the 16 MB the app takes at most holds about 30,000.
 A branch rule keeps it from being deleted or force pushed, and only an account that can write to the project, or a workflow's own token, can push to it.
 `main`, its rule and its batches are untouched by it.
 
@@ -314,7 +383,9 @@ and reads a submission only as data (`tests/registry-workflow.test.ts`).
    GIF or WebP picture small enough,
    in pixels and bytes,
    to reach the model unchanged,
-   at most 20 of them (`scripts/registry/pictures.mjs`).
+   at most 20 of them (`scripts/registry/pictures.mjs`);
+   a panel's preview that breaks a rule below refuses the version, and a panel with none passes.
+   It also counts what the item holds, for `details.json`.
    A take-back lists nothing new, so it goes from here to the merge.
 2. **Count**: at most 3 reviews an author and 60 in all start in a day, counted one at a time from the registry's own comments; a later one waits.
 3. **Review**:
@@ -323,6 +394,8 @@ and reads a submission only as data (`tests/registry-workflow.test.ts`).
    reads the files,
    pictures as pictures,
    once for harm and once for whether they do what the listing says (`scripts/registry/review.mjs`).
+   The second reading also asks whether each preview shows what the panel's code draws, in the theme its name says,
+   with no private details, no claim the code cannot keep and no other company's brand.
    Anything but two clear passes lists nothing,
    and a reading the model's safeguards stop counts as unsure,
    so such a listing is refused and a report on it reaches a maintainer;
@@ -332,7 +405,7 @@ and reads a submission only as data (`tests/registry-workflow.test.ts`).
    A passing listing merges with no person once the "Contributor License Agreement" status passes,
    as one commit on `registry` with the pull request's commit as a parent,
    so GitHub reads it merged,
-   and the same commit rewrites `index.json` from the listing files.
+   and the same commit rewrites `index.json` from the listing files and the item's line of `details.json`.
 
 A new pull request carries the label `registry listing`, which keeps it out of outside intake; the check-file flag and the Careful review check leave it alone.
 An author who replies `/appeal` to their refused listing gets it labeled `needs maintainer`.
@@ -352,12 +425,85 @@ and `registry-upkeep.yml` started by hand does at once.
   with the report as data.
   Only a harmful verdict withdraws the listing (`withdrawn`, reason `harmful`) and labels the issue `needs maintainer`.
   One it is not sure of, one naming an unlisted version or files that cannot be fetched or read, and one whose review fails three times also reach a maintainer, and change nothing.
+  A report whose reason is the picture is read the same way, and one that is not harmful then waits for a maintainer with `needs maintainer`.
   A report with nothing to review is answered and closed.
-- Every hour it starts again each listing and report that waits: for the day's cap, a review that could not run, a run that failed, or the agreement.
-  After the agreement check finishes, on any pull request, it starts only a listing that passed and waited for the agreement.
+- Every hour it starts again the listings and reports that wait: for the day's cap, a review that could not run, a run that failed, or the agreement.
+  It starts reports first, then listings oldest first, and no more than the day's cap still holds;
+  once the day's reviews are spent it starts none, only a passed listing whose agreement has come.
+  It reads the listings in line 40 a request, with all it needs to know of each, so 1,000 in line cost 25 requests.
+  A listing whose newest version has waited three days for its review gets `needs maintainer`, once a version and at most 50 an hour.
+  It also starts `registry.yml` to count up to 5 listings whose newest version has no line in `details.json`, such as one a maintainer merged by hand.
+  After the agreement check finishes, on any pull request, it starts only a listing that passed and waited for the agreement, among the 80 changed last.
 - Each night it marks a listing `withdrawn` with the reason `gone` when its repository is gone or private,
   or a fresh clone no longer holds its newest commit,
-  and makes `index.json` again from the listing files.
+  and makes `index.json` again from the listing files (`scripts/registry/gone.mjs`).
+  It asks GitHub about 50 repositories a request and clones only one whose commit is not in its default branch's history.
+  A question GitHub or git did not answer marks nothing, and neighbors GitHub cannot answer for do not end the night while it answers anything else.
+  It sends at most 400 requests,
+  which leaves the repository's other workflows most of the hour even at GitHub's standard allowance of 1,000 REST requests and 1,000 GraphQL points,
+  and starts nothing new after 20 minutes;
+  5,000 listings take about 200.
+  It commits what it found after each 1,000 listings,
+  and when it cannot look at the whole list it keeps the day it last looked at each in `checked.json`, so the next night starts with those unchecked longest.
+  A night GitHub stops answering keeps what it found and fails its run.
+  Past 8 MB of `index.json` it opens one issue labeled `needs maintainer`.
+  Its last commit holds `adds.json` too.
+
+GitHub ends a request after 10 seconds, so listing files are read 250 a request.
+Past 250 files, `index.json` is read first and gives the text of every file whose git blob id it matches, so a merge or a withdrawal asks only for the files the index does not hold as they are.
+
+### What the list says beside each listing
+
+The app refuses a listing with a field it does not know,
+so `index.json` and the listing files gain none,
+and two more files say the rest.
+Neither job that writes them runs anything a person submitted.
+
+`details.json` holds one item a line:
+its `id`,
+the `commit` it was read from,
+and its number of `skills`,
+`cardParts` and `panels`.
+A line counts only while its commit is the listing's newest.
+The check job reads the numbers from the files, never from the author's words, and `scripts/registry/inside.mjs` is the one owner of how:
+
+- a skill is a folder directly in the runbook's skills folder that holds a `SKILL.md`, as the app serves it;
+- a card part is an `.html` file in the runbook's parts folder or in a skill's folder;
+- a panel is a folder the runbook's manifest names; a listed panel is one panel.
+
+A panel's line also names its `pictures`, each with its `path`, `sha256`, `bytes`, `width` and `height`.
+They are `preview-dark.png` and `preview-light.png` at the panel's top folder, each a whole still PNG,
+640 pixels wide,
+at most 300 KB,
+in sRGB colors with no color profile,
+and with no hidden details, such as an author's name or a place, beside the picture.
+Whoever shows one checks its bytes against `sha256`, so a file changed after the review is not shown.
+
+A maintainer takes a panel's pictures down, and leaves the panel listed, by starting `registry.yml` with its id as `pictures_down`.
+Its line then keeps their SHA-256 under `takenDown`, so a later version with the same picture does not bring it back.
+The run fails and says why when there was nothing it could take down:
+no listing has the id,
+the item never listed a picture,
+or its newest version has no line yet, which starting `registry.yml` with the id as `details` gives it.
+Taking a digest out of `takenDown` on the branch and starting `registry.yml` with the id as `details` shows the picture again.
+A hand edit that leaves `details.json` unreadable stops new listings until it is mended, since making the file again would forget what was taken down.
+
+`adds.json` holds how often people added each item:
+its `id`,
+the `total` and the last 30 days as `month`,
+and once for the file the day the numbers run `through`.
+The nightly job asks the add counter for them in one request (`scripts/registry/adds.mjs`) and rounds each down to two figures.
+An item with fewer than ten has no line, and a month under ten reads 0.
+Only ids on the list and not withdrawn are kept.
+When the counter does not answer, answers something else, an older day or no item at all, the file stays as it was and the run's log says why.
+The counter leaves out a total under ten,
+so once every item in the file is corrected to under ten its true answer holds no item, and the old totals stay:
+a maintainer then takes those items' lines out of `adds.json` on the branch, and the next night keeps them out.
+While the counter says days are flagged, because an item's adds jumped far above its usual,
+the job keeps one issue open,
+"The add counter flagged days for a maintainer",
+labeled `needs maintainer`:
+that is how a maintainer hears of them.
 
 ## Release environments
 
@@ -372,6 +518,8 @@ Place credentials in the environment of their consumers, not in repository- or o
 | `ios-release` | App Store Connect values used for TestFlight readiness, upload, availability and external testing |
 | `docs-site` | Docs site publishing credentials |
 | `intake-agents` | The Claude plan token, `CLAUDE_CODE_OAUTH_TOKEN`, of GitHub's side of intake (`docs/outside-intake.md`, "On GitHub") and the registry's review ("The registry") |
+| `reproduce`, in `infinitary-labs/reproduce-lab` | The same Claude plan's token, `CLAUDE_CODE_OAUTH_TOKEN`, for the agent that reproduces bugs; only `main` there reaches it |
+| `planted`, in `infinitary-labs/reproduce-lab` | A made-up `CLAUDE_CODE_OAUTH_TOKEN`, `PLANTED_TOKEN` in `scripts/intake/reproduce/agent.mjs`, which no account has |
 | `release-announcement` | The Discord webhook and the X OAuth client ID and secret, rotating refresh token and repository-scoped Environments write token (`docs/alpha.md`, "Announcing a stable") |
 
 The signed installer workflow (`mac-installer.yml`) declares no credentials, and `release.yml` and `verify.yml` call it with `secrets: inherit`: a called workflow reads its job environment's credentials only when its caller hands its secrets on.

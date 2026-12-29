@@ -7,6 +7,7 @@ import {
   dispatchDictation,
   isDictationChannel,
 } from "@core/dispatcher/dictationHandlers";
+import { asMade } from "@core/dispatcher/onceOnDisk";
 import { homeDialOptions } from "@core/helper/route";
 import { setUpWork } from "@core/helper/workSetup";
 import type { HostNotifications } from "@core/host";
@@ -26,6 +27,7 @@ import type { JoinAtAnswer, JoinAtOptions } from "@shared/joinByAddress";
 import { REMOTE_ACCESS_DISABLED, remoteRefusal } from "@shared/managedPolicy";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
 import { remoteAllowed } from "@shared/remoteAccess";
+import { VIEW_PUSHES } from "@shared/viewPushes";
 import type { WorkSetupReport } from "@shared/workSetup";
 import { Attendance } from "./attendance";
 import { type BesideOptions, BesideWindow } from "./besideWindow";
@@ -40,7 +42,7 @@ import { SwitchablePreferences } from "./shellLooks";
 import type { BesideMode, HomeMode, ShellOptions, ViewMode } from "./shellOptions";
 import { ShellTailscale } from "./shellTailscale";
 import type { AdminConnection } from "./view/adminSteps";
-import { VIEW_PUSHES, ViewBackend } from "./view/viewBackend";
+import { ViewBackend } from "./view/viewBackend";
 import { settingsNowWithLook, WINDOW_LOOK } from "./view/windowLook";
 import { sizeCommands } from "./windowSize";
 import { WorkGrant } from "./workGrant";
@@ -108,10 +110,9 @@ export class Shell {
   /** This Mac's checks of its work half, for the window open now (`checkWork`). */
   private workChecks: {
     view: ViewBackend | null;
-    connected: boolean;
     running: Promise<void> | null;
     again: boolean;
-  } = { view: null, connected: false, running: null, again: false };
+  } = { view: null, running: null, again: false };
   private readonly now: () => number;
   /** The first mates this computer keeps (docs/view.md, "Several first mates"). */
   readonly firstMates: FirstMates;
@@ -509,7 +510,9 @@ export class Shell {
     if (mode.kind === "home")
       return mode.window
         ? mode.window.dispatch(channel, rawArgs, viewer)
-        : mode.core.dispatch(channel, rawArgs, { kind: "captain" }, viewer);
+        : asMade(mode.core.dispatch(channel, rawArgs, { kind: "captain" }, viewer), () =>
+            this.ownPush("inf:save:unconfirmed", {}),
+          );
     if (mode.kind === "beside") return mode.beside.dispatch(channel, rawArgs, viewer);
     return mode.view.dispatch(channel, rawArgs, viewer);
   }
@@ -948,7 +951,7 @@ export class Shell {
     void this.core()?.services.workDevices.tellGoodbye();
   }
 
-  /** Where a card picture's, recording's or project font's bytes come from now. */
+  /** Where a card picture's, recording's, project font's or code library's bytes come from now. */
   pictures(): PictureSource {
     const mode = this.mode;
     const shown = this.shownView();
@@ -959,6 +962,8 @@ export class Shell {
         fetchMedia: (fileName: string, offset: number, length: number) =>
           view.pictures.recordingPiece(fileName, offset, length),
         fetchTypeface: (fileName: string) => view.pictures.typeface(fileName),
+        fetchLibrary: (fileName: string, offset: number, length: number) =>
+          view.pictures.libraryPiece(fileName, offset, length),
       };
     }
     if (mode?.kind === "beside") return { root: mode.beside.crewmatesDir() };
@@ -1160,12 +1165,8 @@ export class Shell {
       ...(this.options.privateNetwork ? { privateNetwork: this.options.privateNetwork } : {}),
       ...(carriedOn ? { carriedOn: carriedOn.at, from: carriedOn.from } : {}),
       ...(primary ? this.workGrant.foldFor(record) : {}),
-      onConnected: () => {
-        // A welcome proves this Mac is still on its home's list, so each
-        // connection, the first of a launch included, checks its work.
-        if (this.workChecks.view !== view) return;
-        this.workChecks.connected = true;
-        void this.checkWork();
+      onListed: () => {
+        if (this.workChecks.view === view) void this.checkWork();
       },
       onSetUpWork: () => {
         if (primary) void this.checkWork();
@@ -1226,10 +1227,11 @@ export class Shell {
     this.tailscale.startView(this.options.broadcast);
     this.workChecks = {
       view: id === PRIMARY ? view : null,
-      connected: false,
       running: null,
       again: false,
     };
+    // A link kept in the background may have had its home's answer already.
+    void this.checkWork();
     this.preferences.use(view.look);
   }
 
@@ -1238,9 +1240,10 @@ export class Shell {
    * "A Mac that runs work"; `setUpWork`): at every connection to its home,
    * the first of each launch included, on the window's Try again, on its
    * home's Fix it, and as its window comes back to the front while its work
-   * could not start. Never before this launch's first welcome, which proves the
-   * Mac is still on its home's list: a Mac removed while its app was closed
-   * sets nothing up again. One check at a time; one asked meanwhile runs once
+   * could not start. Never before its home answered it this launch as a Mac
+   * on its list, with a welcome or by refusing its window for Can control
+   * alone (`ViewBackend.listed`): a Mac removed while its app was closed sets
+   * nothing up again. One check at a time; one asked meanwhile runs once
    * more after it. Nothing for a window that only controls, or on a computer
    * that runs no work.
    */
@@ -1249,7 +1252,7 @@ export class Shell {
     const work = this.options.work;
     if (this.remoteOff() || this.workOff()) return;
     if (!checks.view || this.mode?.kind !== "view" || this.mode.view !== checks.view) return;
-    if (!checks.connected) return;
+    if (!checks.view.listed()) return;
     if (!work || !runsWorkHere() || this.options.joined.read()?.grant.kind !== "mac") return;
     if (checks.running) {
       checks.again = true;

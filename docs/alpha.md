@@ -202,10 +202,18 @@ The Mac updater asks once the download is done and before native installation; t
 - **What it records.**
   Each turn it stops gets one `turn-resumed` lane row, `stopped: "update"` with no computer, written before the stop (`docs/inbox.md`, "A turn a quit or crash cut").
   A turn a crewmate carries on by itself after its earlier turn stopped stops too, the same row carries both on, and the save waits for it.
+  A request a Claude client sends its model by itself within the stopped turn,
+  such as one telling it a subagent finished,
+  is cut as it starts,
+  so the save does not wait on its answer (`docs/claude-client.md`).
   The feed says once that the task paused while Infinitary is updated and carries on after the update, naming no computer (`updatePauseLine`).
   Nothing else is copied: the conversation, the task, its files, its approvals and its pause stay with their owners, and an idle or separately paused task gets no row.
 - **Closing.**
-  Once every turn has stopped, the shutdown waits, with no bound, until every conversation's client is gone (`disposeAll`), so each transcript is written before the new copy reads it.
+  Once every turn has stopped, the shutdown waits, with no bound of its own, until every conversation's client is gone (`disposeAll`), so each transcript is written before the new copy reads it.
+  A Claude client is stopped outright once it has taken 5 seconds to go (`DISPOSE_LIMIT_MS`,
+  `docs/claude-client.md`),
+  so background work it was running never holds the quit;
+  the other backends' sessions have no such limit.
 - **After the restart.**
   The sweep carries each stopped turn on once from its row, before the words that waited; Settings' Version row says Resuming work until every such row is served (`resumingAfterUpdate`).
 - **Update later.**
@@ -223,6 +231,8 @@ The Mac updater asks once the download is done and before native installation; t
   The new copy's window, which the installer opens, starts the command again.
 - **What it does not wait for.**
   A background job is app-lifetime: the shutdown stops it and its row says the quit stopped it (`src/core/jobs/jobManager.ts`), which the crewmate hears after the restart.
+  A Claude client's background commands and subagents end the same way: the stop of a running turn ends its subagents, and the close stops the rest.
+  Whichever ended it, its crewmate's next turn hears how each one really ended and where its output or transcript is, with the result of one that had finished (`docs/inbox.md`).
   A turn on another computer goes on there; the connection and Remote Login updates of a computer that runs work still pause its turns the earlier way ("Updating" in `docs/devices.md`).
   The guarantee starts with the copy that has this code: an update that replaces an older copy stops work the way that copy did.
 
@@ -342,7 +352,13 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The resolve and signing summaries name the alpha and link its run, explicitly saying the lanes were omitted, not passed here.
   The conditional reusable-workflow call may show as skipped; its Linux and Mac lane jobs are absent, never green skips.
   An API error stops resolution rather than inventing assurance.
-  The signing job is the same for both channels and repeats none of the lanes' checks: it checks public-download visibility and updater capability, then builds, performs Developer ID signing, signed-app, launch and data-folder gates, notarization and stapling, the distribution zip's Gatekeeper and launch gates and checksum.
+  The signing job is the same for both channels and repeats none of the lanes' checks:
+  it checks public-download visibility and updater capability,
+  then builds,
+  performs Developer ID signing,
+  the signed app's own gates beside its notarization,
+  stapling,
+  the distribution zip's Gatekeeper and launch gates and checksum.
   Stable rebuilds new bytes, so all publication and fetch-back gates stay.
 - **Signing while the checks run (INF-2074).**
   The signing job waits only for the notes it packages and the phone check; it builds, signs and notarizes while the verify lanes and the Linux packages are still checked.
@@ -363,6 +379,11 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Only then does it record the zip in the source record, its first effect and alone, so no place can hold a zip the record lacks.
   It compares each place's copies as soon as it reads them and keeps only the adopted copy of each file, and a copy fetched back only to prove an upload's bytes the same is deleted once checked, so a retry after every place took every file holds one copy of each on the hosted machine's disk, not one per place.
   It then uploads to every place at once, the recipes rendered from the adopted packages, and hands the publication job each file's name and checksum; its summary names the places and how long the uploads took.
+  The two checked artifacts,
+  both chips' Linux packages and the Windows installer arrive in one step that fetches them at once,
+  each by the id its own job recorded,
+  and each set is then held to its own job's list;
+  a damaged Linux copy is fetched once more.
   The `publish` job starts only after the upload job succeeded,
   in one disposable virtual Mac from the placement service,
   on the `release_publish`,
@@ -381,14 +402,20 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   The Apple signing material stays on the real Mac; the upload job holds the upload keys - the workflow token that writes, the storage keys and both tap tokens - and the virtual Mac holds only the tap tokens and storage keys its switch steps write with (`tests/release-workflows-resolve.test.ts`, "pins which machine holds which key").
   Rerunning only the upload or publication job reuses the signing job's handoff from whichever attempt produced it; rerunning the signing job hands off anew, and the record's immutable adoption still decides which bytes publish.
   The handoff and upload code lives in the workflow itself, though promoting an alpha cut before ARM64 Linux release publication is refused early in `resolve` with a message asking for a new alpha first.
-- **Signing steps that overlap (INF-3193).**
+- **Signing steps that overlap (INF-3193, INF-17887).**
+  The signed app's signature, launch, data-folder and run-work gates run while Apple notarizes it: the job archives and submits the app in the background, and both only read it.
+  Stapling writes into the app, so it waits until all four gates passed and Apple accepted; a failure of any of them ends the job with nothing stapled.
   Most of the disk image's time is Apple's notarization wait, so the signing job starts the disk image in the background once the zip is built and the record read.
   Meanwhile it runs the zip's Gatekeeper and launch gates and uploads the zip's artifact; then it waits for the disk image, prints its log, fails on its exit status, and uploads the manifest and the disk image.
-  The update check fetches only the zip's artifact, so it need not wait for the rest: the `zip` job reads the run every half minute until the signing job's latest attempt lists its zip artifact, then hands its id to the update check (`scripts/release-zip.mjs`).
+  The update check fetches only the zip's artifact,
+  so it need not wait for the rest:
+  the `zip` job reads the run every half minute until it lists a zip artifact made since the signing job's latest execution started,
+  then hands its id to the update check (`scripts/release-zip.mjs`).
   The upload job checks that the zip the update check tested is the one the signing job handed over; when the signing job ran again after its zip passed the update check, the upload job refuses and asks for every job to run again.
 - **Notarization survives a dropped connection to Apple.**
   The app and the disk image are each notarized through the workflow's own `scripts/notarize.ts`, so a release that builds an older commit notarizes the same way.
   It uploads the archive, saves the submission ID Apple assigns, reads that submission until Apple accepts or rejects it, then staples the ticket and validates it.
+  With `--accept-only` it stops at Apple's acceptance, and a later run with the same journal reads that submission again and staples.
   A recorded transport failure, one of Foundation's network errors or notarytool's connect or read timeout, gets retries for status reads and ticket attachment, waiting fifteen seconds, thirty seconds, then one minute three times.
   An upload such a failure broke off is uploaded again as a new submission of the same bytes, up to three uploads, since a submission whose upload broke off may never receive its file; its journal keeps the abandoned ID.
   A rejection or an authentication error fails at once, and only acceptance followed by a validated ticket passes.
@@ -448,7 +475,22 @@ The switch lists `alpha` and `stable`; releases of either channel also update th
   Otherwise the watch ends once a reading lists the upload by its name, or once two readings in a row find every other listed job ended, as when the upload skipped and GitHub lists it under its unrendered name, so waiting for the watch adds at most two of its half-minute readings.
 - **Published bytes never change** (`scripts/publish-release-asset.sh`).
   The source release is the record: its tag must name the source commit.
-  When GitHub answers a release's create with a server error, the script reads the release again and creates it once more only while it is still missing; a second error, or any other refusal, fails the upload.
+  When GitHub answers a release's create with a server error,
+  the script reads the release again and creates it once more only while it is still missing;
+  a second error,
+  or any refusal but a spent rate limit,
+  fails the upload.
+  A spent limit (HTTP 429, or a 403 that names a rate limit), hourly or for a short burst,
+  is waited out until the time GitHub names,
+  or for a minute and then longer each time when it names none,
+  and the same request goes again (`scripts/gh-patience.sh`);
+  both tap keys share one account's hourly limit with everything else that account does.
+  The upload job has 120 minutes: its waits end within 70 minutes of its checkout, since an hourly limit resets within 60, and its work keeps the other 50.
+  A limit that resets later than that fails at once, as does any other 403.
+  A place counts as holding no release only when GitHub answers that the release is missing (HTTP 404):
+  the signing job's read of the record, which waits for up to 30 minutes,
+  and the upload job's reads of every place fail on an answer that says neither.
+  They ask the API itself, because `gh release` commands print "release not found" for a refused read too.
   A retry adopts an already-published ZIP: its signing job reads the record before the disk image, builds the image from that ZIP's finalized, stapled app rather than the retry's rebuilt app, and hands that ZIP over.
   The upload job's record must then name the same bytes; a record another run of the version changed since that read fails before anything uploads, and a fresh dispatch signs from it.
   A disk image or Linux package any place already holds is adopted too, and the adopted disk image's app must match the ZIP exactly; two places holding different bytes fail before any upload.
@@ -542,7 +584,7 @@ The condition makes that safe: a later try either creates the object or is refus
 The release verifies every asset and sidecar through unsigned HTTPS before the signed ZIP and disk-image gates and before advancing any direct channel.
 A read the network drops part way continues at once from the byte it reached with a range request (`publicDigest` in `scripts/release-storage.mjs`, which the snapshot check below shares).
 A connection lost before it brought another byte, or a server error, timeout or request to slow down (HTTP 5xx, 408 or 429), says nothing about the file, so it is tried again 30 seconds later, each wait named in the log, for up to 30 minutes since the last try that brought bytes, the same patience as the fetch-back's keyless downloads; then the read ends.
-The upload job's own 30-minute limit can end a wait first; since the assets go at once, a wait has most of that limit left rather than what one asset after another would leave.
+The upload job's own 120-minute limit can end a wait first; since the assets go at once, a wait has most of what is left of that limit rather than what one asset after another would leave.
 An answer about the file, such as a refusal or a range the site did not continue, fails at once, and the digest still has to agree.
 Every historical version remains downloadable.
 Release objects and snapshot objects carry `Cache-Control: public, max-age=31536000, immutable`; the download service caches Linux file types as well as ZIPs and disk images.
@@ -573,7 +615,7 @@ A check started by hand dispatches nothing.
 The dispatched release uses the checked source, not main's newer head, waits for that main run to end, since it starts during the run's last job, and runs only the journeys part of the full check, which main leaves to the release (INF-2480, the captain: "old set at the release check only, from the first piece on").
 A source the swept batch checked with every journey runs no part: the batch already ran them on its files (the captain on INF-2508: "Keep every journey in the batch, and let an alpha reuse them").
 A source a batch only partly covered, because it changed its own check and did not pass every lane on its first try, runs only the journey lanes that batch did not pass on its first try (`docs/testing.md`, "The swept batch").
-Main runs no phone check ("An alpha does not wait on the phone check", below).
+A main run holds no phone check ("An alpha does not wait on the phone check", below).
 A failed, cancelled or incomplete main run cuts nothing; main's waiting-version coalescing and fix-forward process stay unchanged.
 A push that merged an outside contributor's pull request cuts no alpha of its own: its main run leaves it to the next batch and ends cancelled, and the next batch's alpha ships it (`docs/testing.md`, "Main's desktop release check").
 
@@ -654,7 +696,14 @@ The next merge's check runs at main's head, so it covers every merge made during
 
 ### An alpha does not wait on the phone check
 
-An alpha ships the signed desktop app only (INF-2353, the captain's pick "Drop phone from alpha gate", asked as "alpha is the desktop app, right?"), and main runs no phone check at all (INF-2492, the captain: "remove phone check from main altogether. we run all phone check parts at release").
+An alpha ships the signed desktop app only (INF-2353,
+the captain's pick "Drop phone from alpha gate",
+asked as "alpha is the desktop app,
+right?"),
+and a push to main starts no phone check (INF-2492,
+the captain:
+"remove phone check from main altogether. we run all phone check parts at release").
+The daily phone run on main is a run of its own, which no alpha reads (`docs/testing/daily-phone-run.md`).
 `scripts/main-alpha-proof.mjs` therefore reads every job of the main run, and `release.yml`'s resolve job starts only on a successful one.
 The phone's own gates run where the phone ships: `ios-release.yml` runs every part on the iPhone and the parts about the iPad and the iPhone Duo on each before a TestFlight upload, once for each commit, dealt into jobs of about 20 minutes that run side by side (`docs/ios.md`, "TestFlight releases"), and the release's phone job still waits for a TestFlight build ("The phone goes first", below).
 
@@ -866,7 +915,10 @@ Keep the Homebrew casks publishing alongside direct installers; neither a shared
 ## The update check
 
 Every alpha, a dry run included, proves on Apple silicon that the version alpha subscribers have now updates to it (INF-1900, the captain's direction D).
-`.github/workflows/mac-update.yml` runs `scripts/check-update-from-alpha.mjs` in a placement-service virtual Mac, on the `release_light` kind's queue in a publishing release, otherwise the `light` kind's or `mini-mac-virtual` (`docs/testing.md`, "Each Mac job's kind and size").
+`.github/workflows/mac-update.yml` runs `scripts/check-update-from-alpha.mjs` in a placement-service virtual Mac,
+on the `release_publish` kind's queue in a publishing release,
+then `release_light`,
+otherwise the `light` kind's or `mini-mac-virtual` (`docs/testing/release-publish-queue.md`).
 Intel is a best-effort side effect of the universal build: no release runs a hosted Mac for it (the captain, INF-1900).
 It reads the published alpha feed, `feeds/alpha-mac.yml`, for the version alpha subscribers have now, which is a promoted stable right after a promotion.
 It downloads that version's public disk image, checks it against its published checksum and copies the app into `/Applications` the way a person installs it, with its direct-installation receipt.

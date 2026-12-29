@@ -229,13 +229,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fm-batches-details-key-words {
+.fm-batches-details-whole {
   white-space: nowrap;
 }
 
-/* A left-out change's next step and why are sentences, which wrap. */
+/* Why a waiting change can't join, and a left-out change's next step and why, are sentences, which
+   wrap. A reason may name a 40-character commit id, wider than its column, which breaks. */
 .fm-batches-details-changes .fm-batches-details-sentence {
   min-inline-size: 14em;
+  overflow-wrap: anywhere;
   white-space: normal;
 }
 
@@ -324,7 +326,7 @@
 }
 
 .fm-batches-details-table tr:focus-visible {
-  outline: 1px solid var(--line-2);
+  outline: 1px solid var(--focus-line, var(--line-2));
   outline-offset: -1px;
   box-shadow: none;
 }

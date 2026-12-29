@@ -173,6 +173,73 @@ test("each waiting change's state and when it joins stand under their own headin
   );
 });
 
+// Intent: the captain's ask "why the 7 not checked stay not checked for a long time?" (INF-19268's
+// approved plan, "Fit result shown"): each change's row says what its own try found, and the
+// reason a change can't join wraps inside the narrowest card.
+test("each tried change's row names what it clashes with or why it can't join, inside the narrowest card", () => {
+  const host = draw(CARD_DRAG_MIN, {
+    ...repo,
+    line: [
+      change(1, "INF-19341", "fix(batches): fit each change onto the tip", {
+        practiceClashesKey: "INF-15546",
+      }),
+      change(2, "INF-19343", "feat(forge): read the checks once", {
+        practiceRefused: "it changes nothing on the branch work goes into as it is now",
+      }),
+      change(3, "INF-19449", "perf(batches): push a batch sooner", { practiceTrying: true }),
+    ],
+  });
+  const table = host.querySelector<HTMLTableElement>("[data-batches-details-line] table");
+  const rows = [...(table?.tBodies[0]?.rows ?? [])];
+  expect(
+    rows.map((row) => [
+      row.cells[2]?.querySelector<HTMLElement>("[data-tone]")?.dataset.tone,
+      row.cells[2]?.textContent,
+      words(row.cells[3]),
+    ]),
+  ).toEqual([
+    ["warn", "Clashes with INF-15546", "Once rebuilt"],
+    ["warn", "Can’t join: it changes nothing on the branch work goes into as it is now", ""],
+    ["busy", "Being tried now", "1:03 AM"],
+  ]);
+  expect(rows[0]?.cells[2]?.querySelector(".fm-batches-details-whole")?.textContent).toBe(
+    "INF-15546",
+  );
+  expect(table?.getBoundingClientRect().right).toBeLessThanOrEqual(
+    host.getBoundingClientRect().right,
+  );
+});
+
+// The same plan's "why it can't join": most reasons are longer than the card, and many name a
+// 40-character commit id, in a waiting change's row and in a left-out one's.
+test.each([CARD_SIZES.wide, CARD_DRAG_MIN])(
+  "a long reason that names a commit wraps inside a %ipx card, beside a readable title",
+  (width) => {
+    const reason =
+      "the parent merged separately at ce5071405f8d2876a3cea15e15643d92cb658b72; fetch main and bring only the commits after 3a49fe451a5f785b1d022a0ba1f307a12a961108 onto the fetched branch work goes into, then check and push the rebuilt change";
+    const host = draw(width, {
+      ...repo,
+      line: [
+        change(1, "INF-19341", "fix(batches): fit each change onto the tip", {
+          practiceRefused: reason,
+        }),
+        change(2, "INF-19343", "feat(forge): read the checks once", { practice: "fits" }),
+      ],
+      leftOut: repo.leftOut.map((entry) => ({ ...entry, reason })),
+    });
+    const tables = [...host.querySelectorAll("table")];
+    expect(tables).toHaveLength(2);
+    for (const table of tables) {
+      const row = table.tBodies[0]?.rows[0];
+      expect(row?.textContent).toContain(reason);
+      expect(table.getBoundingClientRect().right).toBeLessThanOrEqual(
+        host.getBoundingClientRect().right,
+      );
+      expect(row?.cells[1]?.getBoundingClientRect().width).toBeGreaterThan(100);
+    }
+  },
+);
+
 test("at the narrowest a card is dragged, no column of the changes waiting or left out leaves the card", () => {
   const host = draw(CARD_DRAG_MIN);
   const tables = [...host.querySelectorAll("table")];
@@ -254,4 +321,39 @@ for (const language of ["ja", "zh-Hans"]) {
       }
     });
   }
+}
+
+// INF-18490: on an iPhone in Arabic the Joins column read 9: on one line and 25 م on the next, as
+// WebKit breaks a time after its colon under the narrow card's keep-all, where this page's Chromium
+// keeps it whole. `line-break: anywhere` stands in for an engine that breaks inside the time.
+for (const language of ["ar", "en", "zh-Hant"]) {
+  test(`in ${language} at a phone's width a join time breaks only between its digits and its marker`, () => {
+    const before = document.documentElement.lang;
+    document.documentElement.lang = language;
+    try {
+      const host = draw(270, phoneRepo);
+      const joins = host.querySelector<HTMLElement>(
+        "[data-batches-details-line] tbody .fm-batches-details-joins",
+      );
+      if (!joins) throw new Error("no join time drawn");
+      joins.style.lineBreak = "anywhere";
+      const time = (joins.textContent ?? "").match(/\p{Nd}+:\p{Nd}+/u)?.[0];
+      expect(time).toBeDefined();
+      const tops = new Set<number>();
+      const walker = document.createTreeWalker(joins, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const at = (node.textContent ?? "").indexOf(time ?? "");
+        if (at < 0) continue;
+        for (let each = at; each < at + (time ?? "").length; each++) {
+          const range = document.createRange();
+          range.setStart(node, each);
+          range.setEnd(node, each + 1);
+          tops.add(Math.round(range.getBoundingClientRect().top));
+        }
+      }
+      expect(tops.size).toBe(1);
+    } finally {
+      document.documentElement.lang = before;
+    }
+  });
 }

@@ -8,7 +8,7 @@ import { type ProcessReading, processesFromPs } from "./processResources";
 
 // INF-10486 part run-peak-line, the captain's pick "callers can size later runs from what
 // they used" (#740: a busy Linux work computer booked about 65 GiB for runs that used about
-// 16.6 GiB). The line keeps each running run's highest summed resident memory, writes it in
+// 16.6 GiB). The line keeps the most memory each running run's programs held, writes it in
 // the run's exited and release journal entries, and answers it to the run's wrapper when its
 // program ends (docs/heavy-runs.md, "Asking and running" and "The journal").
 // Fixture: recorded Mac ps rows: a crewmate's shell (4210) runs the outer wrapper (4301),
@@ -99,7 +99,7 @@ async function started() {
 
 describe("a run's measured peak", () => {
   // Rule: when a declared run's program has ended and its group with it, the peak its wrapper
-  // reads is the peak its release entry writes, and both are the highest summed resident memory
+  // reads is the peak its release entry writes, and both are the most its programs held in any
   // of the readings that listed its group while it held its place, with their count.
   // Bounded check: every order of two fresh readings (1.5 GiB and 3 GiB), the group's end, a
   // reading taken before that end but landing after it (2.5 GiB), and the wrapper's request,

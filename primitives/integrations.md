@@ -56,7 +56,10 @@ An integration keeps a key it signs in with, and each key an MCP server's Runs l
 - The captain-only `integration-action-rule` catalog line changes one action's Asks you or Always allowed, and the captain-only `integration-group-rule` line sets a whole Reads, Changes or Sends group, leaving tools the server marks destructive alone; the existing switch remains Off.
 - The first mate's held call waits on the row the host files for its approval card, and its outcome wakes it once.
 - A panel's held call waits the same way, marked `by: "panel"`, with its manifest's why as its reason; one stands per panel and action at a time (`PanelAsks`), and its outcome wakes nobody: the panel's line offers Ask again.
-- A panel reaches only the connections, actions and events its manifest names; anything else is refused in one wording (`undeclaredIntegrationMessage`), and its calls spend no task's or seat's allowance.
+- A panel reaches only the connections,
+  actions and events its manifest names;
+  anything else is refused in one wording (`undeclaredIntegrationMessage`),
+  and its calls take no task's or seat's share of the calls left.
 - Project forge delivery and event summaries stay outside this rule.
 - A paused integration answers nobody, and a call while a needed key is missing is refused.
 - Adding GitHub or Google is a sign-in, so it is the captain's own; `integration-remove` needs the captain's own words.

@@ -8,6 +8,8 @@ const TITLE = "How often the reading group meets";
 const WRITTEN_ID = "phone-share-card";
 /** A private detail the Share panel finds and hides until the author shows it. */
 const PATH = "/Users/sam/reading-group/schedule.txt";
+/** Words after a sensitive name, which may be ordinary ones, so the author can show them. */
+const NAMED = "maple staircase 19";
 const VIEWER = "Ana";
 const NOTE = "Every week is too much for me";
 
@@ -21,7 +23,7 @@ export async function startPhoneShare() {
 /**
  * INF-14427's plan, part share-phones: the computer's side of the phone's run from share to vote to end
  * (ios/Infinitary/InfinitaryUITests/PhoneJourney+CardsShare.swift, android CardsShareJourney.kt). A first mate's
- * decision with a question and two choices names a file path; the phone shares it through the computer, the share
+ * decision with a question and two choices names a file path and a door's password; the phone shares it through the computer, the share
  * service's stand-in takes the copy, and a person on the link's page votes and leaves a note, as the page's own protocol
  * sends them. `address` is the stand-in the test home's computer shares to.
  */
@@ -36,6 +38,7 @@ export function phoneShareControls(core: Core, address: () => string) {
         title: TITLE,
         body:
           `<p>The group reads one book at a time. The schedule is in ${PATH}.</p>` +
+          `<p>Door password: ${NAMED}</p>` +
           "<fieldset><legend>How often?</legend>" +
           '<label><input type="radio" name="pace" value="monthly"> Once a month</label>' +
           '<label><input type="radio" name="pace" value="weekly"> Every week</label>' +
@@ -46,7 +49,7 @@ export function phoneShareControls(core: Core, address: () => string) {
         ],
       });
       core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
-      return { title: TITLE, cardId, path: PATH, viewer: VIEWER, note: NOTE };
+      return { title: TITLE, cardId, path: PATH, named: NAMED, viewer: VIEWER, note: NOTE };
     },
     /** A person on the shared card's page votes Every week and leaves a note on its words. */
     async vote() {

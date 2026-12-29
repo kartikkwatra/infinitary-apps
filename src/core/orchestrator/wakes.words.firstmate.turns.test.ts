@@ -152,6 +152,26 @@ const CASES: WordsCases<FirstmateTurnWakeKind> = {
         '[fm-op] task 479823ee "Restructure the wakes file" failed: the working copy could not be made',
     },
     {
+      name: "a task that failed with a question open",
+      wake: {
+        facts: {
+          kind: "task-failed",
+          task: TASK,
+          error: "the working copy could not be made",
+          questions: [
+            {
+              cardId: "card-a1",
+              title: "Make the charts public?",
+              choices: ["Make it public", "Keep it private"],
+            },
+            { cardId: "card-b2", title: "Which harbour first?", choices: ["The inner one"] },
+          ],
+        },
+      },
+      words:
+        '[fm-op] task 479823ee "Restructure the wakes file" failed: the working copy could not be made\nThis takes down 2 questions the captain had not answered: "Make the charts public?" (card card-a1; choices: "Make it public", "Keep it private"); "Which harbour first?" (card card-b2; choices: "The inner one"). If any still matters, ask it again on a card.',
+    },
+    {
       // #574: a client that cannot launch on the turn that hears the merge.
       name: "a task whose change had merged",
       wake: {

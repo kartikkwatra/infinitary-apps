@@ -29,19 +29,31 @@ import { focusOn, pressKey, pressWindowKey, runFromSearch, typeInto } from "./wi
 
 const TITLE = "Send the invoice to the studio";
 const EMAIL = "sam.rivera@example.com";
+/** Its name reads as a key, which once kept its domain drawn. */
+const KEY_NAMED_EMAIL = "xai-team@example.com";
 const OTHER_EMAIL = "sam@studio.example";
 const KEY = "sk-ant-api03-Zq8rT2vW9xYb4NcLm7Pd";
 const PRINTER = "10.0.0.12";
 const RELAY = "172.16.4.9";
 const BODY =
   `<p>Sam Rivera asked for the invoice at <b>${EMAIL}</b>.</p>` +
+  `<p>The partner team reads ${KEY_NAMED_EMAIL}.</p>` +
   "<p>The studio server answers at 192.168.1.20 and fd7a:115c:a1e0::1 on Sam’s MacBook Pro.</p>" +
   `<p>The draft sits in ~/Projects/studio-site, signed with ${KEY}.</p>` +
   `<p><button type="button" id="printer">Print at ${PRINTER}</button></p>` +
   `<figure aria-label="Relay"><svg viewBox="0 0 220 24" width="220" height="24"><text x="4" y="17">relay ${RELAY}</text></svg></figure>`;
 const OUTCOME = `The invoice went to ${EMAIL} from 192.168.1.20.`;
 /** Every counted detail the seeded window draws somewhere. */
-const COUNTED = [EMAIL, OTHER_EMAIL, "192.168.1.20", "fd7a:115c:a1e0::1", KEY, PRINTER, RELAY];
+const COUNTED = [
+  EMAIL,
+  KEY_NAMED_EMAIL,
+  OTHER_EMAIL,
+  "192.168.1.20",
+  "fd7a:115c:a1e0::1",
+  KEY,
+  PRINTER,
+  RELAY,
+];
 /** Words the captain said are fine to show. */
 const FINE = ["Sam’s MacBook Pro", "~/Projects/studio-site", "Sam Rivera"];
 
@@ -255,7 +267,7 @@ test("emails, network addresses and keys are hidden on screen until shown", asyn
     const shown = await windowBars(page);
     const inPage = await pageBars(page);
     expect(shown.found).toBeGreaterThanOrEqual(2);
-    expect(inPage.found).toBe(6);
+    expect(inPage.found).toBe(7);
     for (const words of FINE)
       expect([...shown.barred, ...inPage.barred].some((barred) => barred.includes(words))).toBe(
         false,

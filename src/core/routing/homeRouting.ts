@@ -67,6 +67,7 @@ export function startHomeRouting(options: {
   ledger: DecisionStore;
   /** The task record each task's project is read from, for Use on (`taskProjects`). */
   tasks: ProjectTasks;
+  contained: (taskId: string) => boolean;
   /**
    * The read projection every computer's selector runs a resume's or a
    * pick's reads in (`AccountSelectorOptions.readFacts`).
@@ -243,6 +244,7 @@ export function startHomeRouting(options: {
     placedWork,
     settings,
     decisions: ledger,
+    contained: options.contained,
     availableModels,
     poolRead: () => vault.poolRead(),
     layHeld: (rows) => heldReadings(rows, vault.viewsNow(), ticker.now()),

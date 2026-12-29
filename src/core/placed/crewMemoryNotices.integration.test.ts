@@ -67,6 +67,7 @@ function attach(h: ReturnType<typeof home>) {
       notify: () => null,
       steer: () => undefined,
       steerProgram: (taskId, wake) => steered.push({ taskId, wake }),
+      steerOverAsk: () => undefined,
       broadcast: () => {},
     },
   );

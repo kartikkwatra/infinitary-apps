@@ -23,6 +23,31 @@ enum PhoneLayout {
         stage - 2 * PhoneTheme.space4 < (width == "wide" || width == "full" ? 720 : PhoneColumn.width)
     }
 
+    /// The least width the message box's capsule keeps beside the pager's pill on Home's bottom row: Send and a few
+    /// letters of the short hint, or during a call the call's row of End, the time and its words. Where the pill leaves
+    /// less, as at a large text size or with a count such as 12 new on a narrow phone, the pager stays under the card
+    /// above a whole-width box. Android keeps the same widths (`BOX_LEAST`, `CALL_BOX_LEAST`).
+    static let besideBoxLeast: CGFloat = 104
+    static let besideCallBoxLeast: CGFloat = 200
+    /// The pager's pill's own padding at each end, in points.
+    static let pillPadding: CGFloat = 4
+    /// How far "N new" moves in the pill toward the next chevron, in points. The arrow is drawn in the middle of a
+    /// 44-point touch area, so unmoved the badge has 25 empty points before it and `pillPadding` alone after it; moved,
+    /// it has the 14 or so it has above and below. The move leaves the pager as wide as it is under the card, which
+    /// `besideRowFits` needs: a width that changed with the place would flip the pager between the two.
+    static let pillNewShift: CGFloat = 10
+
+    /// Whether the pill, `pill` points wide, and a box of at least its least width share one row across `width`, the
+    /// room's width, with the 16-point gutters at both ends and 8 points between them.
+    static func besideRowFits(width: CGFloat, pill: CGFloat, call: Bool) -> Bool {
+        pill <= pillRoom(width: width, call: call) + 2 * pillPadding
+    }
+
+    /// The widest pager a pill beside a box of its least width holds.
+    static func pillRoom(width: CGFloat, call: Bool) -> CGFloat {
+        max(0, width - 2 * PhoneTheme.space4 - PhoneTheme.space2 - (call ? besideCallBoxLeast : besideBoxLeast) - 2 * pillPadding)
+    }
+
     /// The flat book layout uses the card's own reading width. A full-width card takes the room.
     static func readingWidth(_ width: String?) -> CGFloat? {
         switch width {

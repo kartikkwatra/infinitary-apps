@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { setCurrentLanguage } from "../../shared/i18n/current";
 import { type ManagedPolicy, PolicyLocked, policyOf, UNMANAGED } from "../../shared/managedPolicy";
 import type { UpdateChannel } from "../../shared/update";
 import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "../../shared/updateWords";
@@ -548,6 +549,25 @@ describe("an offered update on a direct Mac copy", () => {
       problem: UPDATE_PROBLEMS.checkFailed,
       updateAvailable: false,
     });
+  });
+
+  // The ask: the update's problems read in the app's language. The window recognizes a failed
+  // check by its sentence, so that one leaves here as it is in every language.
+  it("words a failed install in the app's language, and keeps a failed check recognizable", async () => {
+    setCurrentLanguage("de");
+    try {
+      const f = clocked();
+      f.driver.check.mockRejectedValueOnce(new Error("offline"));
+      expect((await f.checker.checkNow()).problem).toBe("Updates could not be checked.");
+      f.driver.download.mockRejectedValueOnce(new Error("no such archive"));
+      expect(await f.checker.install()).toEqual({
+        ok: false,
+        problem:
+          "Das Update konnte nicht installiert werden. Versuche es erneut oder lade das Disk-Image von der Release-Seite herunter.",
+      });
+    } finally {
+      setCurrentLanguage("en");
+    }
   });
 
   it("installs the newest version, read when Update and restart is pressed", async () => {

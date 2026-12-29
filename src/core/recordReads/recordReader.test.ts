@@ -269,8 +269,12 @@ describe("a read past its limit", () => {
       await vi.advanceTimersByTimeAsync(0);
       const [read] = lastBatch(peers[1]);
       expect(read?.request).toMatchObject({ kind: "closed", input: { text: "release notes" } });
-      peers[1]?.emit({ type: "answer", id: read?.id ?? -1, answer: { ids: ["INF-9443"] } });
-      expect(await search).toEqual({ ids: ["INF-9443"] });
+      peers[1]?.emit({
+        type: "answer",
+        id: read?.id ?? -1,
+        answer: { ids: ["INF-9443"], matches: {} },
+      });
+      expect(await search).toEqual({ ids: ["INF-9443"], matches: {} });
     } finally {
       await reader.dispose();
     }
@@ -334,7 +338,7 @@ async function play(order: readonly Event[], drain: boolean): Promise<Event[]> {
               prices: { [name]: 1 },
               learning: { readings: [], cycles: [] },
             }
-          : { ids: [name] };
+          : { ids: [name], matches: {} };
       peer?.emit({ type: "answer", id, answer });
     }
     if (event === "limit") vi.advanceTimersByTime(RECORD_READER_TIMEOUTS.answerMs);

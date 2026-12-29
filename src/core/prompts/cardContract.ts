@@ -1,6 +1,5 @@
 import { PANEL_READ_NAMES } from "@shared/personal/manifest";
 import { RISK_DIMENSIONS, RISK_WHY_MAX, RISK_WORDS } from "@shared/risk";
-import { SQL_VIEWS } from "@shared/sql";
 import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
 
 /** The acknowledgement clause shared by the report fields and card guidance. */
@@ -23,10 +22,10 @@ export const ORDINARY_NOTE_READ_GUIDANCE = ordinaryNoteReadGuidance("tools");
  * - `CARD_AUTHORING` - what a card IS and how it should look: orient first,
  *   then the answer and the next step, draw it, one figure per part, `<details>` for evidence, the
  *   design-system vocabulary, the voice rules. It lives in ONE constant every
- *   persona renders exactly once for its reader (`buildCrewmateSystemPrompt` on Pi and
- *   Claude; `buildFirstmateSystemPrompt`), because the system prompt is
- *   the only channel that arrives whole on every backend and it is where the
- *   deliverable is already defined.
+ *   persona is served exactly once for its reader: the first mate in its
+ *   prompt, a crewmate in its `cards` guide (`crewGuides.ts`), or in its
+ *   prompt where it can open none. Both arrive whole on every backend; a
+ *   tool description does not.
  * - `CARD_MECHANICS` - how to CALL the tool: the card's two shapes, actions,
  *   effects and settle semantics, the body's wire format, id reuse. It stays
  *   in the descriptor, under the 2,048-character cap the Claude transport
@@ -63,15 +62,24 @@ export const ORDINARY_NOTE_READ_GUIDANCE = ordinaryNoteReadGuidance("tools");
  * both directions. The captain approved keeping crew-only passages out of
  * the first mate (FI3-566).
  *
- * Who reads a part: the two system prompts, or one of two brief sections a
- * crewmate is served only when its task needs them - the answer-shape
- * section of an answer task (`renderAnswerShapeSection`) and the basis
- * section of a change built on an answer (`basisSectionParts`). A plain
- * string is both prompts' and no brief's. Rendered with no reader, the
+ * Who reads a part: `firstmate` is its prompt. `crewmate` is a crewmate's
+ * `cards` guide for the authoring text and its prompt for the hand-over
+ * text, and `crewmate-writing` is always its prompt. `answer` and `basis`
+ * are brief sections a crewmate is served only when its task needs them -
+ * the answer-shape section of an answer task (`renderAnswerShapeSection`)
+ * and the basis section of a change built on an answer
+ * (`basisSectionParts`). A plain string is `firstmate`'s and `crewmate`'s
+ * and no brief's. Rendered with no reader, the
  * parts are the full approved source the digests in `piResources.test.ts`
  * hold, so moving a part between readers never rewrites it.
  */
-type InstructionReader = "firstmate" | "crewmate" | "answer" | "basis" | FirstmateGuideReader;
+type InstructionReader =
+  | "firstmate"
+  | "crewmate"
+  | "crewmate-writing"
+  | "answer"
+  | "basis"
+  | FirstmateGuideReader;
 /**
  * A first mate guide a part is read in instead of the first mate's prompt
  * (INF-10098, `firstmateGuides.ts`): the first mate reads it whole when its
@@ -91,8 +99,14 @@ const readBy = (readers: readonly InstructionReader[], text: string): Instructio
   text,
 });
 const crewOnly = (text: string): InstructionPart => readBy(["crewmate"], text);
+/**
+ * A rule for a report, a reply, a commit or a comment as much as for a card, so a
+ * crewmate's prompt always carries it: its cards guide opens only before a card.
+ */
+const writing = (text: string, firstmate = true): InstructionPart =>
+  readBy(firstmate ? ["firstmate", "crewmate-writing"] : ["crewmate-writing"], text);
 const plansOnly = (text: string): InstructionPart => readBy(["plans"], text);
-/** A crewmate's prompt and the first mate's composition guide (INF-16652's plan, part cards-take-asked-form). */
+/** A crewmate's cards guide and the first mate's composition guide (INF-16652's plan, part cards-take-asked-form). */
 const composing = (text: string): InstructionPart => readBy(["crewmate", "composition"], text);
 
 function renderInstructions(parts: readonly InstructionPart[], reader?: InstructionReader): string {
@@ -147,7 +161,17 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // The first mate reads it in its composition guide, before a card that brings
   // its own script, style or canvas: its fixed context has no room (INF-2715).
   composing(
-    "Any body may bring its own <style>, classes, <canvas> and an inline <script> (no src), which may add behavior, including inf.action(id, value) for a declared action, and loads nothing.",
+    "Any body may bring its own <style>, classes, <canvas> and an inline <script>, which may add behavior, including inf.action(id, value) for a declared action, and loads nothing.",
+  ),
+  // INF-17658's plan, section 3: the captain asked for tracking by the card's own
+  // code, as a website's code does it, so a card names its library and its files.
+  composing(
+    'A body may name a code library as <script src="path.js"></script>, one self-contained classic script (no import or export, module, async or defer), and a binary file, such as an engine\'s .wasm or a model, as <script type="application/octet-stream" src="path"></script>, whose bytes a script reads with await inf.bytes(src), an ArrayBuffer. The app replaces each path as it keeps the card, so give a block an id and pass document.getElementById(id).getAttribute("src"), never the path you wrote. Paths are named as a picture\'s is; each file is at most 16 MB and counts in the card\'s 64 MB. A body naming a binary file may run WebAssembly, on the page itself: the network, workers and eval stay refused, so hand a library its engine and model as bytes, never a URL. MediaPipe Tasks Vision (Apache 2.0) is one tested tracker of a face, hands or a body: its engine loader and its vision bundle as classic scripts, the engine and the model as binary files, the model\'s bytes as modelAssetBuffer, a Uint8Array, delegate CPU, { wasmLoaderPath: "", wasmBinaryPath: "engine.wasm" } as its file set (neither is loaded), WebGL on the reader\'s device, and before each tracker is made ModuleFactory set again to the loader\'s and Module set to { instantiateWasm: (imports, done) => { WebAssembly.instantiate(engine, imports).then((made) => done(made, engine)); return {}; } }, engine being WebAssembly.compile\'s answer for the bytes. An older window or phone draws only the body\'s markup, so write it to read without them.',
+  ),
+  // INF-17658: the captain asked for cards that use the camera and microphone
+  // as a website does; an author who does not know it can never offers one.
+  composing(
+    "In a card open in a desktop window a script may call getUserMedia as a website does; the app asks the captain. Call it from a labeled button's press, handle a refusal and the tracks' ended, mute and unmute, and send what was captured only from a press.",
   ),
   'A <button data-inf-draft="words"> starts the captain\'s message with its words on their press.',
   // Outside request #501 (INF-11793's plan, part block-copy): a drafted email the
@@ -178,7 +202,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
     "A full-width drawing is 750 units wide, one per pixel. Use app label sizes: unsized for 12.5px, 14px for the important one, 11px mono for micro labels; never exceed body text except for a display number. SVG type, including foreignObject, scales below 11px in narrow cards; text elements do not wrap, so shorten labels or use foreignObject for flowing text.",
   ),
   composing(
-    'A working-copy picture is an <img> whose src is its working-copy-relative path - a PNG, JPEG or WebP - and whose alt says what it proves, beside the sentence it illustrates; the host shows it fitted and whole. Pictures in one <figure class="inf-pictures"> are a group: the first large, the rest thumbnails, a <figcaption> as caption. A card holds up to 64 MB of pictures; never encode one into the body or name one by URL.',
+    'A working-copy picture is an <img> whose src is its working-copy-relative path - a PNG, JPEG or WebP - and whose alt says what it proves, beside the sentence it illustrates; the host shows it fitted and whole. Pictures in one <figure class="inf-pictures"> are a group: the first large, the rest thumbnails, a <figcaption> as caption. A card holds up to 64 MB of pictures; never encode one into the body or name one by URL. Pictures offered as options each sit in their own <figure class="inf-option">, opening with <figcaption><b>2</b> its words</figcaption>, numbered as in the question; the app draws each as one box.',
   ),
   // INF-16998's approved plan, scope "any marked pair": the bridge draws a
   // marked pair as one picture split by a line, and the card check refuses a
@@ -187,7 +211,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
     "A view's Before and After pictures sit in one <figure data-inf-compare> of exactly two <img>, Before first; the app draws them as one picture split by a line.",
   ),
   crewOnly("On a merge card the pair sits under After and stands for that view's Before picture."),
-  "Prose uses theme tokens, --font-mono and inf-mono, inf-muted, inf-row, inf-grid and inf-panel classes; <details> takes a <summary>, <mark> holds the one thing to notice, <kbd> a key.",
+  "Prose uses theme tokens, --font-mono and inf-mono, inf-muted, inf-row, inf-grid and inf-panel classes; <mark> holds the one thing to notice, <kbd> a key.",
   // INF-6293: the tradeoff chart is one shared block, said here once for
   // every author and card; a review or pull request comment card adds only
   // that its table is required with the as-built row. The first mate reads
@@ -198,7 +222,7 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   ),
   // INF-11387's plan, part any-card-wording (outside request #406): every author,
   // the first mate included, confirms reworded guidance in one element the app marks.
-  "A card that asks to confirm a change to wording already in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the wording in force in <blockquote data-inf-before> and the proposed wording in <blockquote data-inf-after>, plain text, whole when short and otherwise one figure per changed paragraph; the app marks what changed.",
+  "A card asking to confirm a change to wording in force - a standing direction, an automation rule's prompt, a runbook, a project's instructions file - shows it in <figure data-inf-wording>, the old in <blockquote data-inf-before> and the new in <blockquote data-inf-after>, plain text, whole when short, else one figure per changed paragraph; the app marks what changed.",
   readBy(
     ["answer", "composition"],
     "A preview or drawing of a project's screens takes that project's own look from its source (colors, type, spacing, controls; for Infinitary, the design system above), and restyles every element it draws with its own CSS lengths, colors and data-* hooks for its script. The card's own answer, explanation and questions keep the app's look. A preview loads a font file only by path: an @font-face src url() naming a WOFF2, WOFF, TTF or OTF file by its working-copy path or absolute evidence-folder path, which the host checks, keeps and serves like a picture; nothing else loads.",
@@ -209,30 +233,47 @@ const CARD_AUTHORING_PARTS: readonly InstructionPart[] = [
   // INF-2326 piece 2 and INF-13270's stakes rule: measured by the replay gate's
   // change_effect_share and change_stakes_share (docs/replay-harness.md).
   "A card recommending for or against a change says in the open, in one or two sentences beside its recommendation, how serious the problem is and which quality it touches, such as privacy, reliability or speed, as far as its evidence shows, and what people would notice, lose or risk if the recommendation is followed, or that nothing changes for them; one recommending against a change also says what the change would put at risk. Another choice it offers gets a sentence only for a cost beyond leaving things as they are.",
-  'A pull request a body names by its number is a link to its page: <a class="inf-mono" href="its page">PR #N</a>. A task\'s pull request page is the change on its tasks row; a number whose page no tool answer gave you stays plain mono.',
+  'A pull request named by number links to its page: <a class="inf-mono" href="its page">PR #N</a>. A task\'s pull request page is the change on its tasks row; a number whose page no tool answer gave you stays plain mono.',
   "A runbook's card voice, length, layout, opening and button names override core author guidance; fixed card shape, consent and host effects always hold.",
   // INF-16652's plan, part cards-take-asked-form: the captain's words, "I can ask
   // for whatever I want, without us resorting to a few prescribed primitives".
   "The captain's ask for a card's look, layout, motion or interaction overrides core authoring guidance; consent, host effects, footer buttons and frame limits hold.",
+  // INF-18915, from the outside report #2349: the captain approved this sentence word for word.
+  writing(
+    "Say they for any person, the captain included, whose pronouns are not stated, in cards, replies, reports and messages to other agents; use the stated ones otherwise, and never guess them from a name.",
+  ),
   // INF-3674, the captain's answer: "Your language for anything written to
   // you; the project's own language for commits and pull requests".
-  "Write times on cards, replies and reports in the captain's context-named local time zone (9:05 AM), never UTC alone, and the text in their context-named language unless they ask otherwise; quotes keep theirs.",
+  writing(
+    "Write times on cards, replies and reports in the captain's context-named local time zone (9:05 AM), never UTC alone, and the text in their context-named language unless they ask otherwise; quotes keep theirs.",
+  ),
   // INF-14374's plan, part served-names: the captain may read one card on the
   // first mate's computer, another computer's window and a phone at once.
-  'On cards, replies and reports, name a computer by its own name, never this computer or here, since every window and the phone show the same words; before a name is known, write "the computer where your first mate lives". The captain\'s own device is the computer or phone whose window they used.',
-  crewOnly(
+  writing(
+    'Name a computer there by its own name, never this computer or here, since every window and the phone show the same words; before a name is known, write "the computer where your first mate lives". The captain\'s own device is the computer or phone whose window they used.',
+  ),
+  writing(
     "A change story is the exception: it is read where the project lives, so it carries no clock time or time zone.",
+    false,
   ),
+  // Outside request #660 (INF-17072's plan, question plain-http): a card opens
+  // plain http only to loopback and to names on the captain's Private sites list.
   crewOnly(
-    "Commits, pull requests, change stories, code, comments and documents keep the project's own language.",
+    "Link a page your computer serves for the captain's other devices as http://<name those devices resolve>:<port>/, listening only where they reach it; a card opens plain http only to loopback and to names on the captain's Private sites list, so name an unlisted one in your report and the first mate offers to allow it. A bare name:port stays words.",
   ),
-  "On a card with a merge or settle effect the host adds a strip after the body - project, model, rigor level, pull request, checks and any hold - which the body never repeats.",
+  writing(
+    "Commits, pull requests, change stories, code, comments and documents keep the project's own language.",
+    false,
+  ),
+  "A merge or settle card's body never repeats the strip the host adds after it: project, model, rigor level, pull request, checks and any hold.",
 ];
 
 /** The full approved authoring source, every reader's parts. */
 export const CARD_AUTHORING = renderInstructions(CARD_AUTHORING_PARTS);
-/** What both crewmate runtimes' prompts carry: everything but an answer's preview rules. */
+/** A crewmate's cards guide: everything but an answer's preview rules and `CREWMATE_WRITING`. */
 export const CREWMATE_CARD_AUTHORING = renderInstructions(CARD_AUTHORING_PARTS, "crewmate");
+/** The pronoun, language, time and computer-name rules of all a crewmate writes, in its prompt in every setup. */
+export const CREWMATE_WRITING = renderInstructions(CARD_AUTHORING_PARTS, "crewmate-writing");
 /** An answer task's preview rules, served in its answer-shape section. */
 export const ANSWER_CARD_AUTHORING = renderInstructions(CARD_AUTHORING_PARTS, "answer");
 /** What every first mate request carries; its composition guide holds scripts, motion, demos, pictures and previews. */
@@ -250,7 +291,7 @@ export const FIRSTMATE_FIGURES_GUIDE = renderInstructions(CARD_AUTHORING_PARTS, 
  */
 export const FIRSTMATE_COMPOSITION_GUIDE = [
   renderInstructions(CARD_AUTHORING_PARTS, "composition"),
-  'For you, a picture, demo, sound, font or data file is named by its absolute path in the evidence folder of a task the card names in task_id or related, never a working-copy path; emit_card\'s files saves one for the captain. Show a demo as <figure data-inf-demo="path.mp4"><img src="poster.png" alt="what it proves"><figcaption>action and result</figcaption></figure>, a frame from it as poster, and a sound clip as <figure data-inf-sound="path.m4a"><figcaption>what it says</figcaption></figure>. A script reads live app data only through the reads and sql views emit_card declares, passed again on each revision; write each value it fills as static markup too, so a view that mounts the card without reads still shows it.',
+  'For you, a picture, demo, sound, font, data file, code library or binary file is named by its absolute path in the evidence folder of a task the card names in task_id or related, never a working-copy path; emit_card\'s files saves one for the captain. Show a demo as <figure data-inf-demo="path.mp4"><img src="poster.png" alt="what it proves"><figcaption>action and result</figcaption></figure>, a frame from it as poster, and a sound clip as <figure data-inf-sound="path.m4a"><figcaption>what it says</figcaption></figure>. A script reads live app data only through the reads and sql views emit_card declares, passed again on each revision; write each value it fills as static markup too, so a view that mounts the card without reads still shows it.',
 ].join("\n");
 
 /**
@@ -415,7 +456,7 @@ const HANDOFF_PARTS: readonly InstructionPart[] = [
   // row reached four plan briefs in a turn no guide's moment named (INF-11399).
   readBy(
     ["firstmate"],
-    "A captain's note goes only to the task or item its Pointed at place names. When that place leaves it open, the first mate asks in that card's thread which item the note means before filing, briefing or steering anything with it; it never copies one note into several briefs or states a place the note did not give. When the captain says a note reached the wrong task, the first mate reads where it was written before telling any task to drop it, then searches the tasks for the note's words and takes it out of every task that place does not name.",
+    "A captain's note goes only to the task or item its Pointed at place names. If that leaves it open, ask in that card's thread which item it means before filing, briefing or steering with it; never copy it into several briefs or state a place it did not give. If the captain says it reached the wrong task, read where it was written before telling any task to drop it, then search the tasks for its words and remove it from every task that place does not name.",
   ),
   "Never steer an unstarted builder or closed planner; steer only an active author who can revise its card.",
   readBy(["firstmate", "basis"], "Start bounded work only when the settled scope authorizes it."),
@@ -532,8 +573,8 @@ const RISK_PARAM = [
   `Key each of the seven dimensions to {level, why}: a level - low, medium or high, rating the change itself, never how careful you were - and why: one plain line of at most ${RISK_WHY_MAX} characters naming the concrete reason.`,
   "The app adds no measurements; the body never repeats the assessment. Read your standing directions against it first, as your care guidance says.",
   ...RISK_DIMENSIONS.map((dimension) => {
-    const { label, ask, levels } = RISK_WORDS[dimension];
-    return `${dimension} (${label}, ${ask}): low ${levels.low}; medium ${levels.medium}; high ${levels.high}.`;
+    const { ask, levels } = RISK_WORDS[dimension];
+    return `${dimension} (${ask}): low ${levels.low}; medium ${levels.medium}; high ${levels.high}.`;
   }),
 ].join(" ");
 
@@ -656,7 +697,7 @@ export const CARD_PARAMS = {
   firstmateSql: "Published views its script may query through the sql read while open",
   firstmateFiles:
     "Files to save, by absolute path in the evidence folder of a task in task_id or related, as body pictures",
-  sql: `Optional: views of the app's record this card's script may query, from ${SQL_VIEWS.join(", ")}, through inf.subscribe("sql", { sql, params }, onValue). Passed again on each revision, as reads.`,
+  sql: `Optional: views of the app's record this card's script may query, v_feed_v1 or one \`${appTool("sql", "commands")} --help\` names, through inf.subscribe("sql", { sql, params }, onValue). Passed again on each revision, as reads.`,
 } as const;
 
 function pinnableSentences(text: string): string[] {

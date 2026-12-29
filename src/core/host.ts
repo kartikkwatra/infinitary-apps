@@ -2,7 +2,7 @@ import type { KeymapSnapshot } from "@shared/keymap";
 import type { FrameLibPins } from "@shared/plugins/frameLib";
 import type { ResourceMemory, ResourceMemoryGate } from "@shared/resources";
 import type { SecretsDesktop } from "@shared/secrets";
-import type { TaskBrowserInput } from "@shared/taskBrowser";
+import type { TaskBrowserField, TaskBrowserInput } from "@shared/taskBrowser";
 import type { BuildFlavor } from "@shared/userDataFolders";
 import type { VoiceDownloadProgress } from "@shared/voice";
 import type { BrowserKey } from "./browser/keys";
@@ -381,6 +381,11 @@ export type HostBrowserOpen = HostPageEvents & {
    */
   headers?: (url: string) => readonly { name: string; value: string }[];
   proxy: HostBrowserProxy;
+  /**
+   * Its connections to loopback go through `proxy` too: the browser of a task
+   * whose commands run in a container, where its own pages are served.
+   */
+  guardsLoopback?: true;
   onRefused: (refusal: HostBrowserRefusal) => void;
   /**
    * One of the browser's pages started a download (docs/task-browser.md,
@@ -526,6 +531,19 @@ export type HostBrowserPage = {
    */
   watch: (onFrame: (frame: HostBrowserFrame) => void) => () => void;
   /**
+   * The visible page as a JPEG at two pixels per point, as base64, or
+   * nothing where the engine cannot take one safely. The page sees no
+   * resize. A watched page's still is answered only after the page's next
+   * picture was handed to the watcher, so a page that changed around it is
+   * known to have. One at a time: the caller waits for the last to answer.
+   */
+  still: () => Promise<string | undefined>;
+  /**
+   * The editable field that has the page's focus, also inside a frame from
+   * another site, or null when none has. Never its value, name or label.
+   */
+  field: () => Promise<TaskBrowserField | null>;
+  /**
    * The captain's own input while he has control (docs/task-browser.md,
    * "Taking control"): a pointer, a wheel or a key, sent to the page as it
    * came. The core decides whether it may; the host keeps none. With
@@ -577,8 +595,8 @@ export type HostBrowserPage = {
    * Bring the engine's own window of this page forward on the computer it
    * runs on, or put it away again (docs/task-browser.md, "A passkey in
    * Chrome"): only an engine that draws a passkey's prompt in a window of
-   * its own has it. Absent on the built-in engine, whose page never shows
-   * a passkey's prompt.
+   * its own has it. Absent on the built-in engine and on Chrome on Linux,
+   * whose page has no window to show a passkey's prompt in.
    */
   showWindow?: (shown: boolean) => Promise<void>;
   /**
@@ -941,6 +959,12 @@ export type HostCapabilities = {
   readonly recordProcess?: HostChildSpawner;
   readonly diskDiscovery?: import("./placed/diskVolumes").DiskDiscovery;
   /**
+   * Starts the process that reads the graphics chip's use on a Mac
+   * (src/core/placed/graphicsProcess.ts): a fault in those reads ends the
+   * process that makes them. Absent, no reading carries graphics figures.
+   */
+  readonly graphicsProcess?: HostChildSpawner;
+  /**
    * This computer's own way to stay awake while its crew works (docs/helper.md,
    * "Staying awake while it works"); absent where nothing holds, as in a test.
    */
@@ -976,6 +1000,15 @@ export type HostCapabilities = {
    * Node. Absent, a file is set aside in the core's own process.
    */
   readonly setAsideProcess?: HostChildSpawner;
+  /**
+   * Starts the process that holds a task browser's connections to this
+   * computer's own servers (src/core/browser/localDialProcess.ts,
+   * docs/task-browser.md "Where a page may go"), so stopping every process
+   * on such a server's port never stops the core. Electron spawns a utility
+   * process; a test forks the same entry with Node. Absent, the core's own
+   * process dials them.
+   */
+  readonly localDialProcess?: HostChildSpawner;
 };
 
 /** A child process the core talks to by messages and may kill at any moment. */

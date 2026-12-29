@@ -90,6 +90,7 @@ abstract class TalkJourney : Journey() {
         sendMessage(fixture.getString("text"))
         val sent = home("talk-sent")
         requireThat(sent.getJSONObject("lastTurn").optString("you") == fixture.getString("text"), "The Mac keeps the ask as the last turn: $sent")
+        focusMessageBox()
         requireVisible(By.res("last-turn-you"), "the ask as the last turn")
         return fixture
     }
@@ -115,6 +116,7 @@ abstract class TalkJourney : Journey() {
         for (dark in listOf(true, false)) {
             night(dark)
             relaunch()
+            focusMessageBox()
             requireVisible(By.res("last-turn-you"), "the last turn after a relaunch in ${if (dark) "dark" else "light"}")
             picture(if (dark) "talk-hero-dark" else "talk-hero-light")
         }
@@ -122,14 +124,18 @@ abstract class TalkJourney : Journey() {
 
     /**
      * The iPhone's `appearances`: a picture in light and in dark, with what it shows still there after each change. Android
-     * draws the activity again for the new night mode, so the view's state must outlive that.
+     * draws the activity again for the new night mode, so the view's state must outlive that. The new activity holds no
+     * focus, so a last turn read beside a card's pager passes `focused`, and the message box takes focus again after each
+     * change before it is read.
      */
-    protected fun appearances(name: String, showing: BySelector, why: String) {
+    protected fun appearances(name: String, showing: BySelector, why: String, focused: Boolean = false) {
         picture("$name-light")
         night(true)
+        if (focused) focusMessageBox()
         requireVisible(showing, "$why, in dark")
         picture("$name-dark")
         night(false)
+        if (focused) focusMessageBox()
         requireVisible(showing, "$why, back in light")
     }
 

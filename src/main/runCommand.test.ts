@@ -1,7 +1,16 @@
-import { existsSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { RUN_AGENT_ENV } from "@core/helper/background";
+import { stopRequested } from "@core/helper/unaskedStop";
 import { RUN_STOP_FOR_FILE } from "@core/helper/windowsTask";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir, socketScratchDir } from "../../tests/helpers/scratchDirs";
@@ -18,6 +27,7 @@ import {
   holdCommandPipe,
   holderIsWindow,
   keepsStarterBesideGrant,
+  lastUnaskedStop,
   lockHolder,
   lockHolderKind,
   markRunning,
@@ -27,10 +37,12 @@ import {
   programIdentity,
   programWords,
   RUN_MARKER,
+  type RunEnd,
   runCommand,
   runningByCommand,
   runOptions,
   stopRunningCommand,
+  unaskedTimes,
   windowAnswerAsked,
   windowAnswerAsker,
   windowAnswerFile,
@@ -140,6 +152,53 @@ describe("a window opened beside a run", () => {
     expect(targets).toEqual([undefined]);
     expect(stopRunningCommand(dataDir, () => false, signal)).toBe(false);
     expect(signalled).toEqual([4242]);
+  });
+
+  // The spec of a stop signal nobody asked for: "Every stop the app asks for writes that request
+  // first: Settings' Stop, which signals nothing when it cannot write".
+  it.skipIf(process.platform === "win32")(
+    "writes Stop's request before it signals, and signals nothing when it cannot write",
+    () => {
+      const dataDir = scratchDir("infinitary-run-marker-");
+      const run = { pid: 4242, startedAt: "2026-10-25T17:00:00.000Z" };
+      markRunning(dataDir, run.pid, new Date(run.startedAt), undefined, true);
+      symlinkSync(`${hostname()}-4242`, join(dataDir, "SingletonLock"));
+      const askedAtSignal: boolean[] = [];
+      const signal = () => void askedAtSignal.push(stopRequested(dataDir, run));
+      expect(stopRunningCommand(dataDir, () => true, signal)).toBe(true);
+      expect(askedAtSignal).toEqual([true]);
+      // A folder in the request's place takes no file.
+      const request = join(dataDir, RUN_STOP_FOR_FILE);
+      rmSync(request);
+      mkdirSync(join(request, "in-the-way"), { recursive: true });
+      expect(() => stopRunningCommand(dataDir, () => true, signal)).toThrow(
+        "Infinitary could not ask your first mate to stop, so it still runs.",
+      );
+      expect(askedAtSignal).toEqual([true]);
+    },
+  );
+
+  // The same spec: "The third unasked stop within an hour" counts over runs that ended some other
+  // way in between, and "The next start tells the first mate once".
+  it("keeps the unasked stops that count through every other end, and the one to tell only until a start could tell it", () => {
+    const dataDir = scratchDir("infinitary-run-marker-");
+    const run = (end?: RunEnd) => markRunning(dataDir, 4242, new Date())(end);
+    const stop = { signal: "SIGTERM", at: 1_000, count: 1, held: false };
+    run({ reason: "signal", exitCode: 143, lines: [], unasked: stop, unaskedTimes: [1_000] });
+    expect(lastUnaskedStop(dataDir)).toMatchObject(stop);
+    run({ reason: "start-failed", exitCode: 1, lines: [] });
+    expect([lastUnaskedStop(dataDir), unaskedTimes(dataDir)]).toMatchObject([stop, [1_000]]);
+    run({ reason: "updated", exitCode: 75, lines: [] });
+    expect([lastUnaskedStop(dataDir), unaskedTimes(dataDir)]).toEqual([null, [1_000]]);
+    run({
+      reason: "signal",
+      exitCode: 0,
+      lines: [],
+      unasked: { ...stop, count: 3, held: true },
+      unaskedTimes: [],
+    });
+    run();
+    expect(unaskedTimes(dataDir)).toEqual([]);
   });
 
   // The review of INF-4930: a window reopened while a grant waits in the work folder keeps its

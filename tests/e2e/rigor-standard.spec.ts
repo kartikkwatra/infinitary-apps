@@ -182,13 +182,22 @@ test("a standard-tier crewmate's completion card renders the completion outline 
     "pi",
     undefined,
     undefined,
-    undefined,
     procedure,
     undefined,
     undefined,
     undefined,
-    undefined,
     runbookText,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    // guides: the app this journey launches serves them, so the prompt names each one in place of its text.
+    true,
   );
   const bodies = mockProvider?.requestBodies() ?? [];
   const crewmate = bodies.filter(

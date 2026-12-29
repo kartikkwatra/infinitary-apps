@@ -467,13 +467,14 @@ export function waitShort(repo: PanelBatchRepo): string | undefined {
 
 /**
  * The waiting row's counts: how many fit, are rebuilding, wait on an earlier
- * repair, wait for another change named by its key, clash with the branch work
- * goes into, changed since approval, or are not checked yet, with a held
- * batch's declared fix named by its key, so every change in line is counted
+ * repair, wait for another change named by its key, clash with another change
+ * named by its key or with the branch work goes into, changed since approval,
+ * can't join as approved, are being tried now, or are not checked yet, with a
+ * held batch's declared fix named by its key, so every change in line is counted
  * once and the parts add up to the row's total. A declared fix is never
  * practiced, whichever batch takes it, so it is not counted as unchecked. A
- * saved result ends with how long ago its check finished, until a new check
- * replaces it. Empty when nothing waits. The details card says which snapshot
+ * saved result ends with how long ago it was last read, until a check of this
+ * app run replaces it. Empty when nothing waits. The details card says which snapshot
  * practice read in a note of its own, so it asks for no `snapshot` marker.
  */
 export function practiceSummary(repo: PanelBatchRepo, snapshot = true, now = Date.now()): string[] {
@@ -483,8 +484,11 @@ export function practiceSummary(repo: PanelBatchRepo, snapshot = true, now = Dat
   let clashes = 0;
   let waitsBatch = 0;
   let moved = 0;
+  let refused = 0;
+  let trying = 0;
   let unchecked = 0;
   const waitsFor = new Map<string, number>();
+  const clashesKey = new Map<string, number>();
   const clashesWith = new Map<string, number>();
   const fixes: string[] = [];
   const batch = waitedBatch(repo);
@@ -496,12 +500,19 @@ export function practiceSummary(repo: PanelBatchRepo, snapshot = true, now = Dat
     else if (change.practiceWaitsKey)
       waitsFor.set(change.practiceWaitsKey, (waitsFor.get(change.practiceWaitsKey) ?? 0) + 1);
     else if (change.practiceClashes) clashes++;
+    else if (change.practiceClashesKey)
+      clashesKey.set(
+        change.practiceClashesKey,
+        (clashesKey.get(change.practiceClashesKey) ?? 0) + 1,
+      );
     else if (change.practiceClashesWith)
       clashesWith.set(
         change.practiceClashesWith,
         (clashesWith.get(change.practiceClashesWith) ?? 0) + 1,
       );
     else if (change.practiceMoved) moved++;
+    else if (change.practiceRefused) refused++;
+    else if (change.practiceTrying) trying++;
     else if (change.practiceWaitsBatch && batch) waitsBatch++;
     else unchecked++;
   }
@@ -511,15 +522,19 @@ export function practiceSummary(repo: PanelBatchRepo, snapshot = true, now = Dat
   if (waitingRepair > 0) parts.push(m.batchesPanelPracticeWaitingRepair({ count: waitingRepair }));
   for (const [key, count] of waitsFor) parts.push(m.batchesPanelPracticeWaitsFor({ count, key }));
   if (clashes > 0) parts.push(m.batchesPanelPracticeClashes({ count: clashes }));
+  for (const [key, count] of clashesKey)
+    parts.push(m.batchesPanelPracticeClashesKey({ count, key }));
   for (const [branch, count] of clashesWith)
     parts.push(m.batchesPanelPracticeClashesWith({ count, branch }));
   if (moved > 0) parts.push(m.batchesPanelPracticeMoved({ count: moved }));
+  if (refused > 0) parts.push(m.batchesPanelPracticeRefused({ count: refused }));
   if (waitsBatch > 0 && batch)
     parts.push(
       batch.held
         ? m.batchesPanelPracticeWaitsBatchRepair({ count: waitsBatch, number: batch.number })
         : m.batchesPanelPracticeWaitsBatchCombine({ count: waitsBatch, number: batch.number }),
     );
+  if (trying > 0) parts.push(m.batchesPanelPracticeTrying({ count: trying }));
   if (unchecked > 0) parts.push(m.batchesPanelPracticeUnchecked({ count: unchecked }));
   if (fixes.length > 0) parts.push(m.batchesPanelFix({ keys: fixes.join(", ") }));
   if (parts.length === 0) return parts;
@@ -563,7 +578,8 @@ function fixGoesNext(open: PanelBatchRepo["open"]): boolean {
  * right behind the change it is built on, which is all its column says, as the open batch's
  * number, a pause or the gap's time says it for the rest; a change practice holds back for
  * another change or the stale batch joins once checked, a clash once rebuilt, and one that changed
- * since its approval once its new version is approved.
+ * since its approval once its new version is approved. One the batch cannot take joins none: its
+ * reason says what it needs.
  */
 export type WaitCells = {
   kind:
@@ -573,9 +589,12 @@ export type WaitCells = {
     | "waiting-repair"
     | "waits-for"
     | "clashes"
+    | "clashes-change"
     | "clashes-branch"
     | "moved"
+    | "refused"
     | "waits-batch"
+    | "trying"
     | "unchecked";
   state: string;
   tone: "ok" | "busy" | "warn" | "idle" | "ring";
@@ -614,6 +633,13 @@ export function waitCells(repo: PanelBatchRepo, change: PanelBatchRepo["line"][n
       tone: "warn",
       joins: m.batchesPanelJoinsRebuilt(),
     };
+  if (!change.practice && change.practiceClashesKey)
+    return {
+      kind: "clashes-change",
+      state: m.batchesPanelChangeClashesKey({ key: change.practiceClashesKey }),
+      tone: "warn",
+      joins: m.batchesPanelJoinsRebuilt(),
+    };
   if (!change.practice && change.practiceClashesWith)
     return {
       kind: "clashes-branch",
@@ -628,6 +654,15 @@ export function waitCells(repo: PanelBatchRepo, change: PanelBatchRepo["line"][n
       tone: "warn",
       joins: m.batchesPanelJoinsApproved(),
     };
+  if (!change.practice && change.practiceRefused)
+    return {
+      kind: "refused",
+      state: m.batchesPanelChangeRefused({ reason: change.practiceRefused }),
+      tone: "warn",
+      joins: "",
+    };
+  if (!change.practice && change.practiceTrying)
+    return { kind: "trying", state: m.batchesPanelChangeTrying(), tone: "busy", joins };
   if (!change.practice && change.practiceWaitsBatch && batch)
     return {
       kind: "waits-batch",

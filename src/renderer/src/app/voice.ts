@@ -5,6 +5,7 @@ import { type MicLine, readMicAccess, settledMicLine } from "../voice/micAccess"
 import { RECORDING_LIMIT_SECONDS } from "../voice/recordingPieces";
 import { voiceController } from "../voice/voiceController";
 import { insertVoiceTranscript } from "../voice/voiceInput";
+import { releaseWhisper } from "../voice/whisperClient";
 import { mainInputHeld, transcribeFailedWords, transcribeRecording } from "./composer";
 import type { ShellGet, ShellSet, ShellState } from "./store";
 
@@ -79,6 +80,7 @@ export function voiceSlice(set: ShellSet, get: ShellGet): VoiceSlice {
     applyDictation: (dictation) => {
       if (!dictation.enabled) {
         voiceController.abandon();
+        releaseWhisper();
         set((s) => ({
           voiceGeneration: s.voiceGeneration + 1,
           recording: false,

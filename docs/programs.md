@@ -118,6 +118,10 @@ It is filed when each label names a part of the same repository, and refused in 
 
 It starts at the branch work goes into, as it stands at the start, on this Mac or on a computer that runs work, Mac, Linux or Windows alike.
 Its `blocks` links hold the start until every listed part has closed, and the start then reads each listed part in order (`mergeFromSources`): one closed done with saved work is brought in, one dropped or closed with nothing saved is left out and named so, and one closed on a computer that runs work whose work is not home yet makes the start wait for it with the same saved wait a `branch_from` source takes (`sourceHomeWait`).
+A listed part whose branch is gone while its close is still putting its copy away is read again once that close has finished,
+as a `branch_from` source is (`sourceCommitHere`,
+`src/core/orchestrator/sourceCommit.ts`),
+so it is brought in at its saved commit or left out with nothing saved.
 A listed part still open, which only a removed link allows, refuses the start in words.
 A listed part already dropped when the combining part is filed gets no `blocks` link, since it holds nothing to wait for; one dropped after it was filed keeps its link, and a dropped close never clears a `blocks` link (`docs/task-graph.md`), so it holds the combining part until the first mate removes that wait with `link_tasks`, and the start then leaves it out.
 On this Mac its brief names each part's saved commit; on a computer that runs work the home carries each part's commit there once per part, each into its own `refs/infinitary/sources/<task>-<source>` ref through the existing source-ref order (`PlacedCopies.sourceRef`), so no new order or contract change is needed.
@@ -158,6 +162,7 @@ Its branch is only the part its script names by label in the returned object's `
 A script that returns no `branch`, or an empty one (`null` or `""`), leaves nothing to ship and keeps its result, and the `program-ended` wake says so; the host never picks a part for it.
 A thrown error, a result that does not fit, or a non-empty `branch` naming no part that finished done closes the program dropped as failed, with the reason.
 Either way the crewmate whose task waits on it hears it once: its end runs the sweep, which ends that wait as the `dependency-closed` steer naming the program and asking it to read the result with `tasks key` (`deliveryWakes.ts`); the first mate hears nothing then, and hears the crewmate's report as usual.
+When the close took down a question nobody answered, the first mate hears the `program-ended` wake too, which names it.
 Every report wake of the starter names each finished program it started that returned a branch, with the branch part's key and that a shipping task names it in `branch_from` (`startedProgramBranches`), so shipping it rests on a typed fact, not the report's words.
 A program with no waiting crewmate, one filed before this rule or one whose starter is no longer active or is back in the backlog, tells the first mate once (the `program-ended` wake, naming the result and the branch).
 

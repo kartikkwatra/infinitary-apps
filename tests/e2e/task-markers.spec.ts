@@ -9,7 +9,7 @@ import { type LaunchedApp, launchApp } from "./launch";
 import { mockSpawnGoal } from "./mockProvider";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
-import { served } from "./providerRequest";
+import { served, wholeAnswers } from "./providerRequest";
 import {
   firstmateAnswers,
   MARKERS_COMMANDS_TITLE,
@@ -42,21 +42,6 @@ function rowsOf(answer: string | undefined): Row[] {
   const start = answer?.indexOf("\n[") ?? -1;
   if (!answer || start < 0) throw new Error(`Not a tasks answer: ${answer}`);
   return JSON.parse(answer.slice(start + 1)) as Row[];
-}
-
-/**
- * The served answers a scripted turn's clipped results came from: the first
- * mate step whose results open with each clipped answer's text.
- */
-function wholeAnswers(steps: string[][], clippedAnswers: string[]): string[] {
-  const opening = clippedAnswers.map((answer) => answer.replace(/\.\.\.$/, ""));
-  const whole = steps.findLast(
-    (results) =>
-      results.length === opening.length &&
-      results.every((result, index) => result.startsWith(opening[index] ?? "")),
-  );
-  if (!whole) throw new Error(`No served answers open with ${JSON.stringify(clippedAnswers)}`);
-  return whole;
 }
 
 async function ask(app: LaunchedApp, words: string, calls: ScriptedCall[]): Promise<string[]> {

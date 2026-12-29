@@ -143,7 +143,7 @@ describe("a card row's readers tell the captain's choice from every other ending
         {
           ...crewCard(`card-t${n}-earlier`, `t${n}`, "Which format?", "<p>CSV.</p>"),
           actions: [{ id: "csv", label: "Use CSV", default: true }],
-          // Older than the case card: newestAnswerForTask orders by creation.
+          // Older than the case card: answersForTask orders by creation.
           createdAt: Date.now() - 1000,
         },
         caseCard(n, id),
@@ -234,7 +234,7 @@ describe("a card row's readers tell the captain's choice from every other ending
         expect(resolution && knowledgeApprovalOf(`T-${n}`, resolution).action, where).toBe(
           byCaptain ? c.id : undefined,
         );
-        expect(cards.newestAnswerForTask(taskId)?.id, where).toBe(
+        expect(cards.answersForTask(taskId)[0]?.id, where).toBe(
           byCaptain ? cardId : `card-t${n}-earlier`,
         );
       }

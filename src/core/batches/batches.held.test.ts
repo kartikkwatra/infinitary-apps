@@ -1380,6 +1380,54 @@ describe("a held batch", () => {
     expect(home.heard.repairRefused.filter((ev) => ev.taskId === EXPORT.taskId)).toHaveLength(1);
   });
 
+  // Intent: outside request #978, a bug being fixed: an approved fix left out beside a held change
+  // was refused and told to rebuild, though it only clashed without that change. Once that
+  // change combines again, Try again carries the same version of the fix.
+  it("refuses only the held change when an approved fix is left out beside it", async () => {
+    const home = await heldBatch();
+    const held = home.open();
+    expect(await home.batches.declareFix(REPO, FIX.taskId, FIX.head)).toBeUndefined();
+    home.conflicting.add(EXPORT.taskId);
+    home.conflicting.add(FIX.taskId);
+    home.approve(FIX);
+    await home.pass();
+
+    expect(home.heard.repairRefused.map(({ kind, taskId }) => ({ kind, taskId }))).toEqual([
+      { kind: "member", taskId: "t-export" },
+    ]);
+    expect(home.record().repairSet?.fixes.filter((f) => f.refusal)).toEqual([]);
+
+    home.conflicting.clear();
+    expect(
+      await home.batches.answer(REPO, { action: "try-again", head: held.head }),
+    ).toBeUndefined();
+    expect(home.members()).toEqual(["t-parser", "t-export", "t-fix"]);
+    expect(home.open().hold).toBeUndefined();
+  });
+
+  // Intent: outside request #978, the same bug once the fix has joined and the hold was released.
+  it("refuses only the held change when a fix that joined is left out beside it behind a moved default branch", async () => {
+    const home = await heldBatch();
+    home.builtOn.set(FIX.head, home.open().head);
+    expect(await home.batches.declareFix(REPO, FIX.taskId, FIX.head)).toBeUndefined();
+    await home.approve(FIX);
+    await home.pass();
+    expect(home.open().hold).toBeUndefined();
+    const joined = home.open().head;
+
+    home.conflicting.add(EXPORT.taskId);
+    home.conflicting.add(FIX.taskId);
+    home.host.report([passed("unit-tests"), passed("lint")]);
+    home.host.ready("behind");
+    await home.pass();
+
+    expect(home.open()).toMatchObject({ head: joined, hold: { head: joined } });
+    expect(home.members()).toEqual(["t-parser", "t-export", "t-fix"]);
+    expect(home.heard.repairRefused.map(({ kind, taskId }) => ({ kind, taskId }))).toEqual([
+      { kind: "member", taskId: "t-export" },
+    ]);
+  });
+
   // A declared pass survives a fresh hold of the same version for branch rules.
   it("preserves repairSet.passed when the same version holds for branch rules", async () => {
     const home = await heldBatch();

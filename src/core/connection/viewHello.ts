@@ -8,6 +8,9 @@ import {
   AMBIENT_PAUSE,
   AMBIENT_STYLE,
   ANDROID_SYSTEM,
+  BROWSER_CALLER_UNREAD,
+  BROWSER_DOOR_FIREWALL,
+  BROWSER_DOOR_TAILNET,
   CARD_VIEW,
   COLOR_THEME,
   COMPUTER_AWAKE,
@@ -49,6 +52,8 @@ import {
   SIZES_BELOW_100,
   SMALLER_SIZES,
   SYSTEM_PACKAGE_HELLO,
+  THEME_LOOKS,
+  THEME_LOOKS_UNREAD,
   UPDATE_LET_GO_CHANGE,
   USAGE_WRAPPED_CHOICES,
   USAGE_WRAPPED_OPENED,
@@ -141,6 +146,7 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, SMALLER_SIZES) ? [] : [SIZES_BELOW_100]),
     ...(listsChange(hello.changes, COLOR_THEME) ? [] : ["colorTheme"]),
     ...(listsChange(hello.changes, OWN_COLOR_THEMES) ? [] : ["ownColorThemes"]),
+    ...(listsChange(hello.changes, THEME_LOOKS) ? [] : [THEME_LOOKS_UNREAD]),
     ...(listsChange(hello.changes, USAGE_WRAPPED_CHOICES) ? [] : ["usageWrapped"]),
     ...(listsChange(hello.changes, USAGE_WRAPPED_OPENED) ? [] : ["usageWrappedOpened"]),
     ...(listsChange(hello.changes, SETTINGS_CURRENT) ? [] : ["settings.current"]),
@@ -152,6 +158,8 @@ export function unreadLook(hello: ViewHello): string[] {
     ...(listsChange(hello.changes, DEVICE_ADDS_BY_ADDRESS) ? [] : ["addsByAddress"]),
     // The addresses a window gave a home, read as strictly.
     ...(listsChange(hello.changes, HOME_ADDED_ADDRESSES) ? [] : ["added"]),
+    // What the browser door's port found, read as strictly.
+    ...(listsChange(hello.changes, BROWSER_DOOR_FIREWALL) ? [] : ["browserFirewall"]),
     // A computer's work saved before its update, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, WORK_UPDATE_SAVING) ? [] : ["updateWork"]),
     // A computer's update its save's limit let go, which an older view's strict device list cannot read.
@@ -171,6 +179,8 @@ export function unreadLook(hello: ViewHello): string[] {
     // A device's own name under the one the person chose, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, DEVICE_SAVED_NAMES) ? [] : ["ownName"]),
     ...(listsChange(hello.changes, COMPUTER_TAILNET) ? [] : ["tailscaleCaller"]),
+    // The Tailscale device a browser is open from, which an older view's strict browsers list cannot read.
+    ...(listsChange(hello.changes, BROWSER_DOOR_TAILNET) ? [] : [BROWSER_CALLER_UNREAD]),
     // A phone's own Tailscale, which an older view's strict device list cannot read.
     ...(listsChange(hello.changes, PHONE_TAILSCALE) ? [] : ["phoneTailscale"]),
     ...(listsChange(hello.changes, PACKAGE_KEPT_COPY) ? [] : ["keepsOwnCopy"]),

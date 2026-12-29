@@ -1033,6 +1033,20 @@ export class UsageStore {
     }));
   }
 
+  /**
+   * When the first request of a task's own conversation ended after one moment, up to another.
+   * A look that left the work alone is not that work's first request.
+   */
+  firstReadingAt(taskId: string, after: number, until: number): number | undefined {
+    const row = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT at FROM usage_events WHERE task_id = ? AND at > ? AND at <= ? AND ${OWN_CONVERSATION}
+       AND quiet_look IS NULL ORDER BY at LIMIT 1`,
+    ).get(taskId, after, until) as { at: number } | undefined;
+    return row?.at;
+  }
+
   /** One task's newest reading: when its last request ended and which provider served it. */
   lastReading(taskId: string): { at: number; provider: string | null } | null {
     return (

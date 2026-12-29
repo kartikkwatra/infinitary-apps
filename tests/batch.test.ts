@@ -87,9 +87,15 @@ describe("batch-checks.yml", () => {
         github: { repository },
       });
       const inputs = { hosted, update_check: false, tests: "" };
+      // A called workflow reads its caller's event and name.
+      const contexts = {
+        inputs,
+        github: { event_name: "workflow_dispatch", workflow: "batch" },
+        needs: { build: { result: "success" } },
+      };
       return Object.keys(jobs).filter((id) => {
         const condition = jobs[id]!.if;
-        return condition === undefined || workflowValue(String(condition), { inputs });
+        return condition === undefined || workflowValue(String(condition), contexts);
       });
     };
     expect(runs("kartikkwatra/infinitary-apps")).toEqual(["build", "tests"]);
@@ -153,9 +159,9 @@ describe("the batch's confirm", () => {
     const runsOn = String(batch.jobs["confirm-later"]!["runs-on"]);
     const failed = (jobs: string) => ({ failures: { outputs: { jobs } } });
     const hostedGroup =
-      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 2/10)";
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 12/13)";
     const projectMacGroup =
-      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 10/10)";
+      "Merge batch · Desktop checks / Merge batch · Desktop journeys (Mac; group 13/13)";
     const on = (platform: string, jobs: string) =>
       workflowString(runsOn, { matrix: { platform }, vars, needs: failed(jobs) });
     expect(on("mac", hostedGroup)).toBe("macos-15");

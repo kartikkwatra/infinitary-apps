@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CHOSEN_FILES_MAX, chosenFileSchema, droppedPathSchema } from "../attachments";
 import { callAskSchema, sharedCallSchema } from "../callShare";
+import { captureKindsSchema, captureStartedSchema } from "../capture";
 import {
   cardOverlaySchema,
   cardOverlaySetSchema,
@@ -476,6 +477,22 @@ export const shellChannels = {
     request: z.tuple([]),
     response: z.object({ access: micAccessSchema }),
   },
+  // A card's camera and microphone on the computer whose window the captain pressed Allow in
+  // (docs/live-prototype-security.md, "Camera and microphone"): the start and
+  // end of the one capture it lets the asking window open. The start's answer can wait for a
+  // person to answer macOS about the camera; an end from the same window ends that wait too.
+  "inf:capture:begin": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([captureKindsSchema]),
+    response: captureStartedSchema,
+  },
+  "inf:capture:end": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: okSchema,
+  },
   // The card a click on its notification asked this window to open, once:
   // taking it clears it (src/main/notifiedCard.ts). This computer's
   // notification, so the shell answers.
@@ -517,5 +534,16 @@ export const shellChannels = {
       z.object({ text: z.string() }),
       z.object({ failure: recognizerFailureSchema }),
     ]),
+  },
+  // A failure of the window's own recognizer, for the voice log
+  // (AppPaths.voiceLogPath): its request and the speech library's error,
+  // never audio or words heard.
+  "inf:voice:window-failure": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([
+      z.object({ request: z.enum(["warm-up", "transcription"]), message: z.string().max(4000) }),
+    ]),
+    response: okSchema,
   },
 } as const satisfies Record<string, ChannelDeclaration>;

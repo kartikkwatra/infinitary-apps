@@ -35,9 +35,13 @@ function agentStep(id: string, { listed, now }: { listed: number; now: number })
   const temp = mkdtempSync(join(tmpdir(), "intake-rerun-"));
   dirs.push(temp);
   const bin = join(temp, "claude-code/node_modules/.bin");
-  for (const dir of [bin, join(temp, "out"), join(temp, "checkout")])
+  for (const dir of [bin, join(temp, "in"), join(temp, "out"), join(temp, "checkout")])
     mkdirSync(dir, { recursive: true });
   writeFileSync(join(temp, "items.json"), "{}");
+  writeFileSync(
+    join(temp, "in/to-judge-1.json"),
+    JSON.stringify({ groups: [[{ number: 330 }, { number: 350 }]] }),
+  );
   const answer = JSON.stringify({ type: "result", num_turns: 1, result: '{"items":[]}' });
   writeFileSync(
     join(bin, "claude"),
@@ -59,7 +63,7 @@ function agentStep(id: string, { listed, now }: { listed: number; now: number })
     secrets: { CLAUDE_CODE_OAUTH_TOKEN: "plan-token" },
   };
   const job = jobs[id]!;
-  const step = job.steps.find((s) => s.run?.includes("shadow/agent.mjs"))!;
+  const step = job.steps.find((s) => /shadow\/(agent|judge)\.mjs/.test(s.run ?? ""))!;
   const env = Object.entries({ ...job.env, ...step.env }).map(([k, v]) => [
     k,
     workflowString(v, known),
@@ -79,7 +83,7 @@ function agentStep(id: string, { listed, now }: { listed: number; now: number })
 }
 
 describe("an intake shadow run started again", { timeout: 20_000 }, () => {
-  it.each(["read", "draft", "check"])(
+  it.each(["read", "draft", "check", "judge"])(
     "starts the %s job's agent only in the attempt whose list counted its batch",
     (id) => {
       expect(agentStep(id, { listed: 1, now: 1 })).toMatchObject({ status: 0, started: true });
@@ -112,7 +116,7 @@ describe("an intake shadow run started again", { timeout: 20_000 }, () => {
     dirs.push(temp);
     const known = {
       github: { event_name: "issues", token: "" },
-      inputs: { items: Array.from({ length: 21 }, (_, i) => i + 300).join(",") },
+      inputs: { items: Array.from({ length: 40 }, (_, i) => i + 300).join(",") },
     };
     const recorded = JOBS.map(([run_attempt, index, made, started]) => ({
       name: workflowString(jobs[index ? "read" : "list"]!.name, {

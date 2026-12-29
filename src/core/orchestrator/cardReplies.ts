@@ -290,9 +290,8 @@ export class CardReplies {
 
   /** The same refusal for a note's press, whose words go as a reply unless Done closes its task. */
   refuseNotePictures(card: Card, press: NotePress | undefined): void {
-    const closes =
-      card.taskId !== undefined && this.core.cards.answerNoteForTask(card.taskId)?.id === card.id;
-    if (!press || this.replyToFirstmate(card, press.words, closes)) return;
+    if (!press || this.replyToFirstmate(card, press.words, this.core.cards.doneClosesTask(card)))
+      return;
     this.refusePictureSet(card.taskId, press.carried?.images?.length ?? 0);
   }
 
@@ -344,10 +343,6 @@ export class CardReplies {
 
   /** Why what a note's press carries cannot follow it, asked before the press closes the note. */
   notePressRefusal(card: Card, press: NotePress): Error | undefined {
-    // Done on a saved answer closes its task, so the first mate takes its words (`pressNote`).
-    const done = Boolean(
-      card.taskId && this.core.cards.answerNoteForTask(card.taskId)?.id === card.id,
-    );
     const keptTurnFiles = (press.carried?.attachedFiles ?? []).filter(
       (file) => !isTurnReferencedFile(file),
     );
@@ -355,7 +350,7 @@ export class CardReplies {
       card,
       press.words,
       [...(press.carried?.files ?? []), ...keptTurnFiles],
-      done,
+      this.core.cards.doneClosesTask(card),
     );
   }
 

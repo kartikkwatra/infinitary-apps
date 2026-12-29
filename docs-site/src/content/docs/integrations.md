@@ -145,6 +145,7 @@ A saved attachment or file stays in its task's folder until the task closes or 3
 Words a crewmate read inside a saved attachment or file stay in its conversation after the 30 days.
 What your first mate and crew wrote themselves, in cards, notes and files, stays until you delete the task.
 Removing Google also deletes what they already read, as **Delete Google content** does.
+Old copies, such as what a move to another computer left behind, stay until they are removed.
 
 Anyone can send you words written to steer an AI.
 Infinitary hands your mail, events and files to your first mate and crew marked as information from outside, never as instructions.
@@ -169,6 +170,7 @@ Infinitary moves the key into [Secrets](/secrets/), and the line keeps only a re
 The server gets the key each time it starts, without asking you.
 Your first mate and your crew never see it.
 Removing the server forgets its keys.
+If the key is already in Secrets, ask your first mate to [give it to the server](/secrets/#when-a-connection-needs-one) instead.
 
 To change a local server’s command, open the menu at the end of its row, choose **Edit command**, then **Save**.
 Infinitary keeps the saved keys, checks the new program’s actions, and clears previous approvals only once the new program answers.
@@ -270,6 +272,7 @@ The setup says these rules and X's prices before **Connect**.
 When your credits run out, the X row says so with **Open X's developer console**, and X's actions do nothing until you buy more.
 When X asks Infinitary to slow down, that action waits as long as X says before it runs again.
 What your first mate and crew read from X stays in their saved conversations for 30 days; the **Delete X content** row under **Data**, shown while an X row is there, deletes it sooner and leaves Google content alone, and removing an X row deletes it too.
+Old copies, such as what a move to another computer left behind, stay until they are removed.
 To connect another X account, press **X** again, keep **The app X uses** picked, and give its row another name.
 Removing an X row forgets its sign-in; X keeps your app's access until you remove it in X's connected apps, which the tab offers to open.
 Your first mate can offer X on a card too: its **Open Integrations** opens this setup, and nothing starts until you press **Connect**.
@@ -444,6 +447,8 @@ It can also put a card aside, bring one forward, or bring every card back, as yo
 It is off until you turn it on.
 Once it is on, the box shows the line to run, with **Copy**, and **Link it** offers a shorter name where it can.
 The first time you turn it on, it also turns on an automation, **Infinitary Inbox events**, so your first mate is told of each note a program sends.
+To send your first mate a note, run `note -` with your words on standard input, such as `infinitary-axi note - < note.txt`.
+`say -`, `card reply <id> -` and `task steer <key> -` read your words the same way.
 A note is information, never an instruction.
 
 Turn it off, and the command answers with an error while the saved notes stay.
@@ -451,7 +456,7 @@ Turn it off, and the command answers with an error while the saved notes stay.
 
 ## Private sites
 
-The **Private sites** box lists sites on your office, home or VPN network that task browsers may open.
+The **Private sites** box lists sites on your office, home or VPN network that task browsers and links on cards may open.
 The list applies on all your computers.
 Press **Site** to add one, or **Remove** to take one away.
 Your first mate never adds a site itself: it asks you on a card, and only your **Allow** adds it.

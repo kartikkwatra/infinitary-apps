@@ -206,7 +206,7 @@ export class SqlEngine {
     try {
       statement = this.db.prepare(sql);
     } catch (error) {
-      return this.refusalFor(error, declared);
+      return this.refusalFor(error, declared, sql);
     }
 
     const columns = statement.columns().map((column) => column.name);
@@ -275,12 +275,12 @@ export class SqlEngine {
       // and it never meets the authorizer - is not a read, whatever it is.
       if (scratch.db.prepare(sql).columns().length === 0) return NOT_READONLY;
     } catch (error) {
-      return this.refusalFor(error, declared);
+      return this.refusalFor(error, declared, sql);
     }
     return null;
   }
 
-  private refusalFor(error: unknown, declared: string[]): SqlRefusal {
+  private refusalFor(error: unknown, declared: string[], sql: string): SqlRefusal {
     const denial = this.denial;
     this.denial = null;
     const named = declared.length > 0 ? declared.join(", ") : "none";
@@ -295,7 +295,25 @@ export class SqlEngine {
           : `the query reads "${missing}", which the manifest's sql does not name (it names: ${named})`,
       );
     }
-    return sqlRefusal("sql_invalid", messageOf(error));
+    const message = messageOf(error);
+    const columns =
+      this.form === "agents" && /^no such column: /.test(message)
+        ? this.columnsNamed(sql, declared)
+        : "";
+    return sqlRefusal("sql_invalid", columns ? `${message}; ${columns}` : message);
+  }
+
+  /**
+   * The columns of each declared view the query's text names. SQLite says neither which view it
+   * looked in nor what an alias stands for, so a join lists each of its views.
+   */
+  private columnsNamed(sql: string, declared: string[]): string {
+    const words = new Set(sql.toLowerCase().match(/\w+/g));
+    // i18n-exempt: served to agents in English
+    return declared
+      .filter((name) => words.has(name))
+      .map((name) => `${name} has ${(this.viewColumns(name) ?? []).join(", ")}`)
+      .join("; ");
   }
 
   private scratchFor(declared: string[]): Scratch {

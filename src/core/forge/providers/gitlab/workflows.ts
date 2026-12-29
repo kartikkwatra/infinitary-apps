@@ -1,6 +1,8 @@
 import { checkTimes, ForgeError } from "../../forge";
 import {
   type ForgeWorkflows,
+  REPLACEMENT_PAGE,
+  replacementOf,
   WORKFLOW_ARTIFACT_MAX_BYTES,
   WORKFLOW_JOB_PAGES,
   WORKFLOW_JOBS_PER_PAGE,
@@ -29,8 +31,13 @@ type PipelineJson = {
   status: string;
   name?: string | null;
   web_url?: string;
+  /** What started it, such as `push`, `merge_request_event` or `schedule`. */
+  source?: string;
+  created_at?: string | null;
   started_at?: string | null;
   finished_at?: string | null;
+  /** Its last change: a pipeline cancelled before it started may carry no `finished_at`. */
+  updated_at?: string | null;
 };
 
 type JobJson = {
@@ -58,26 +65,38 @@ export class GitLabWorkflows implements ForgeWorkflows {
   ) {}
 
   async run(id: number): Promise<WorkflowRun> {
+    return runOf(await this.pipeline(id));
+  }
+
+  async newerRun(id: number): Promise<WorkflowRun | undefined> {
+    const cancelled = await this.pipeline(id);
+    const { ref, source } = cancelled;
+    // One parent starts several child pipelines on one ref, and none replaces another.
+    if (!ref || !source || source === "parent_pipeline") return undefined;
+    const read = await this.client.get<PipelineJson[] | null>(
+      `${this.projectPath()}/pipelines?ref=${encodeURIComponent(ref)}&source=${encodeURIComponent(source)}&order_by=id&sort=desc&per_page=${REPLACEMENT_PAGE}`,
+    );
+    // i18n-exempt: only the app's log reads it, since the run watch then tells the cancel
+    if (!Array.isArray(read)) throw unreadable(this.client.place, "the branch's pipelines");
+    const newer = replacementOf(
+      { id, endedAt: checkTimes(null, cancelled.finished_at ?? cancelled.updated_at).finishedAt },
+      read.filter((pipeline) => pipeline.ref === ref && pipeline.source === source),
+      (pipeline) => ({
+        id: pipeline.id,
+        createdAt: checkTimes(pipeline.created_at, null).startedAt,
+      }),
+    );
+    return newer && runOf(newer);
+  }
+
+  private async pipeline(id: number): Promise<PipelineJson> {
     const pipeline = await this.client.get<PipelineJson | null>(
       `${this.projectPath()}/pipelines/${id}`,
     );
     if (!pipeline || pipeline.id !== id || typeof pipeline.sha !== "string") {
       throw unreadable(this.client.place, `pipeline #${id}`);
     }
-    return {
-      id: pipeline.id,
-      name: pipeline.name || `pipeline #${pipeline.id}`,
-      headSha: pipeline.sha,
-      branch: pipeline.ref ?? null,
-      attempt: 1,
-      status: pipeline.status,
-      conclusion: FINISHED.has(pipeline.status) ? pipeline.status : null,
-      url: pipeline.web_url ?? "",
-      ...checkTimes(
-        pipeline.started_at,
-        FINISHED.has(pipeline.status) ? pipeline.finished_at : null,
-      ),
-    };
+    return pipeline;
   }
 
   /**
@@ -160,6 +179,21 @@ export class GitLabWorkflows implements ForgeWorkflows {
     }
     return job;
   }
+}
+
+function runOf(pipeline: PipelineJson): WorkflowRun {
+  const finished = FINISHED.has(pipeline.status);
+  return {
+    id: pipeline.id,
+    name: pipeline.name || `pipeline #${pipeline.id}`,
+    headSha: pipeline.sha,
+    branch: pipeline.ref ?? null,
+    attempt: 1,
+    status: pipeline.status,
+    conclusion: finished ? pipeline.status : null,
+    url: pipeline.web_url ?? "",
+    ...checkTimes(pipeline.started_at, finished ? pipeline.finished_at : null),
+  };
 }
 
 function lineOf(job: JobJson, place: string): WorkflowJobLine {

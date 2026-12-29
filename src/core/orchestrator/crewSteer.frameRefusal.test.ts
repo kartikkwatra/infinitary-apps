@@ -21,6 +21,7 @@ import {
 import {
   COMPUTERS_BYTES,
   type Frame,
+  folderBytes,
   framedPlaced,
   homeCount,
   linkRoom,
@@ -272,8 +273,10 @@ describe("a line its computer's link refused as longer than one frame", () => {
       Date.now(),
     );
 
-    // After the restart every prompt carries the computers paragraph beside the row until one is read.
-    const fill = CONNECTION_MAX_FRAME_BYTES - 16 - COMPUTERS_BYTES - probeBare + "Probe.".length;
+    // After the restart every prompt carries the computers paragraph and the task's folders beside
+    // the row until one is read.
+    const beside = COMPUTERS_BYTES + folderBytes(frames[0]);
+    const fill = CONNECTION_MAX_FRAME_BYTES - 16 - beside - probeBare + "Probe.".length;
     await relay(`Big message. ${"a".repeat(fill - "Big message. ".length)}`);
     await vi.waitFor(() => expect(frames).toHaveLength(2));
     await tick();

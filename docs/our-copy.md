@@ -12,7 +12,7 @@ The release `main` stands on is `STABLE_VERSION` in `.github/workflows/android-p
 `git log --no-merges v<that version>..main` lists every commit this page answers for.
 This repository does not hold upstream's newer release tags, so fetch the one you need first:
 
-    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.22
+    git fetch https://github.com/infinitary-labs/infinitary-apps.git tag v0.8.23
 
 ## Cards and the window
 
@@ -62,7 +62,7 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 
 ### Our build number in Settings
 
-- **What:** Settings, General, Version shows four numbers, such as 0.8.22.3, the last being our build of that release.
+- **What:** Settings, General, Version shows four numbers, such as 0.8.23.1, the last being our build of that release.
 - **Why:** upstream's version alone does not say which of our builds runs.
 - **How:** the build stamps `infinitaryPatchedBuild` into the package, and the window adds it to the name it shows (`src/core/releaseNotes/shown.ts`).
   The app's own version keeps three numbers, because the update check, release notes and paired computers cannot read four.
@@ -161,7 +161,8 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 
 - **Readable cards and small text:** cards take the theme's card surface and small grey text is darker in light themes, since the grey was hard to read.
   Read [A card's fill, small grey text and left edge](android/card-readability.md).
-- **Readable tables:** a table too wide for the phone becomes a block per row or scrolls sideways, since its words broke into pieces.
+- **Wide tables, switched off:** the app carries a redraw that turns a table too wide for the phone into a block per row, or lets it scroll sideways.
+  It is off, so tables show as upstream draws them.
   Read [A card's wide tables](android/card-tables.md).
 
 Android patches change the Android app only; the iPhone and iPad app stays as upstream has it, apart from files generated from shared code.

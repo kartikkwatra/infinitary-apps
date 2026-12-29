@@ -100,14 +100,21 @@ function assertCustomGeneration(input: CustomGeneration): void {
 
 export const customToolName = /^[A-Za-z_][A-Za-z0-9_-]{0,63}$/;
 /**
- * A call id is a short name, then optionally Pi's `|` item part or LiteLLM's
- * `__thought__` signature: a LiteLLM proxy in front of Vertex AI writes a
- * Gemini thought signature into the id, base64 whose size grows with the
- * conversation (about 700 characters in a check, over 6,600 in a long crewmate
- * session), and needs the id back unchanged to read it.
+ * The most characters a call id may hold. A LiteLLM proxy in front of Vertex
+ * AI writes a Gemini thought signature into the id, which grows with the
+ * reasoning and passed 65,536 characters on one long turn (#1781). A request
+ * carries an id twice, on its call and on its result, and two at this size
+ * fill the 1 MiB every request may use (`customApiRequestBytes`).
  */
-export const customCallId =
-  /^[A-Za-z0-9_-]{1,128}(?:\|[A-Za-z0-9_+/=.-]{1,512}|__thought__[A-Za-z0-9_+/=.-]{1,65536})?$/;
+export const CUSTOM_CALL_ID_MAX = 524_288;
+/**
+ * A call id is the server's own text, or on Responses Pi's `call|item` join of
+ * two: any printable ASCII, never shortened or rewritten, because the server
+ * reads its id back (#665).
+ */
+export function isCustomCallId(id: string): boolean {
+  return id.length <= CUSTOM_CALL_ID_MAX && /^[\x20-\x7e]+$/.test(id);
+}
 const toolName = customToolName;
 
 function assertPairedHistory(messages: readonly Message[]): void {
@@ -128,7 +135,7 @@ function assertPairedHistory(messages: readonly Message[]): void {
     if (message.role !== "assistant") continue;
     for (const call of message.content) {
       if (call.type !== "toolCall") continue;
-      if (!customCallId.test(call.id) || !toolName.test(call.name) || seen.has(call.id))
+      if (!isCustomCallId(call.id) || !toolName.test(call.name) || seen.has(call.id))
         throw new CustomApiError("incompatible");
       seen.add(call.id);
       pending.set(call.id, call.name);

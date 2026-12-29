@@ -1,8 +1,8 @@
-import { MAC_WINDOW_BUTTONS_CLEARANCE, TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
+import { TOP_BAR_HEIGHT } from "@shared/macWindowButtons";
 import type React from "react";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { thisDesktop, WINDOW_CONTROLS_CLEARANCE } from "../core/desktop";
+import { topLinePadding } from "../core/desktop";
 import { fixedKeys } from "../core/fixedKeys";
 import { IconButton } from "../core/IconButton";
 
@@ -172,10 +172,7 @@ export function ViewerShell({
             gap: "var(--space-3)",
             // Clear of the window controls, as the top bar is: the Mac's at
             // the left, or the app's own at the right.
-            padding:
-              thisDesktop().windowControls === "app"
-                ? `0 ${WINDOW_CONTROLS_CLEARANCE}px 0 var(--space-4)`
-                : `0 var(--space-4) 0 ${MAC_WINDOW_BUTTONS_CLEARANCE}px`,
+            padding: topLinePadding("var(--space-4)"),
             WebkitAppRegion: "drag",
           } as React.CSSProperties
         }

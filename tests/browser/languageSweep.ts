@@ -97,8 +97,8 @@ export function inspectScreen(root: Element, authored: ReadonlySet<string> = new
               );
       failures.push(`${key} ${kind}: ${valueKey}`);
     };
-    // The duration sits in a span inside a single translated sentence.
-    if (el.matches("[data-time-whole]")) {
+    // One translated sentence around an element of its own: a duration's span, an offered version's link.
+    if (el.matches("[data-time-whole], [data-update-line]")) {
       inspect(el.textContent ?? "", "text");
       continue;
     }

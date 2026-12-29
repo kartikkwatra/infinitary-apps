@@ -167,6 +167,7 @@ type Source =
   | "click"
   | "answer-closed"
   | "automatic answer-closed"
+  | "answer-chosen"
   | "relayed report"
   | "relayed report and notice"
   | "asked-for run"
@@ -199,6 +200,8 @@ const SOURCE_CASES: [Source, SourceNaming, typeof CAPTAINS][] = [
   ["answer-closed", "answer", NONE],
   ["automatic answer-closed", "omitted", NONE],
   ["automatic answer-closed", "answer", NONE],
+  ["answer-chosen", "omitted", NONE],
+  ["answer-chosen", "answer", NONE],
   ["relayed report", "omitted", NONE],
   ["relayed report", "report", NONE],
   ["relayed report and notice", "omitted", REFUSED],
@@ -229,6 +232,21 @@ function answerClosed(automatic: boolean) {
         choice: { id: "thursday", label: "Release on Thursday", effect: null },
         close: { status: "done", reason: "answered", actor: automatic ? "host" : "captain" },
         ...(automatic ? { automatic: { setting: "choose", source: "project" } } : {}),
+      },
+    },
+  } as const;
+}
+
+/** The same choice while another card keeps its task open (outside #1940). */
+function answerChosen() {
+  const { close: _close, ...handoff } = answerClosed(false).facts.handoff;
+  return {
+    facts: {
+      kind: "answer-chosen",
+      handoff: {
+        ...handoff,
+        event: "answer_task_chosen",
+        still_asks: { id: "card-notes", title: "Publish the notes too?" },
       },
     },
   } as const;
@@ -292,6 +310,8 @@ describe("each source a turn holds keeps its own authority", () => {
       await drain();
       expect(f.session.prompts.at(-1)).not.toContain(WORDS);
     }
+    if (source === "answer-chosen")
+      inbox.enqueueWake(FIRSTMATE_RECIPIENT, answerChosen() as never, "agent", "card-plan");
     if (source === "answer-closed" || source === "automatic answer-closed")
       inbox.enqueueWake(
         FIRSTMATE_RECIPIENT,

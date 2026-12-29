@@ -13,9 +13,10 @@ import { SHARED_NAME_MAX } from "./share/sharedCard";
  * The free allowance, as the share service's limits table holds it (the infinitary-infra repository's
  * `infra/share/limits.mjs`): open links at once and the most days one lasts, and the smaller allowance a first mate has
  * for the week after its first link. The service has no read for it, so the app keeps this copy: it shows it, and
- * Create link refuses on its own count of open links before asking the service, which refuses past its own limits too.
+ * Create link refuses at the full number of open links before asking the service, which refuses past its own limits too,
+ * the first week's smaller number among them.
  * A first mate whose open links the service does not count is told so with each new link, and the app then holds no
- * count either (`CardLinkAllowance.unlimited`).
+ * count and no first week either (`CardLinkAllowance.unlimited`).
  */
 export const CARD_LINK_ALLOWANCE = { links: 10, days: 30 } as const;
 export const CARD_LINK_FIRST_WEEK = { links: 3, days: 7, lengthMs: 7 * 86_400_000 } as const;
@@ -66,7 +67,10 @@ export const privateDetailSchema = z.strictObject({
   /** Stable across previews of the same words: the kind and a digest of the text. */
   id: z.string().min(1).max(64),
   kind: z.enum(PRIVATE_DETAIL_KINDS),
-  /** The words found; absent for a key, which the panel never shows. */
+  /**
+   * The words found; absent for a key in a known format, which the panel never shows. A key with its words was found
+   * by the name before it, such as `API_KEY=`, and may be shown.
+   */
   text: z.string().max(400).optional(),
   count: z.number().int().positive(),
   shown: z.boolean(),
@@ -107,7 +111,10 @@ export const cardLinkAllowanceSchema = z.strictObject({
   days: z.number().int().positive(),
   /** While the first week lasts, when it ends and the allowance grows. */
   grows: z.number().optional(),
-  /** The share service counts no open links for this first mate; `links` stays the free number, which an older view reads. */
+  /**
+   * The share service counts no open links for this first mate, which then has no first week either; `links` stays the
+   * free number, which an older view reads.
+   */
   unlimited: z.boolean().optional(),
 });
 export type CardLinkAllowance = z.infer<typeof cardLinkAllowanceSchema>;

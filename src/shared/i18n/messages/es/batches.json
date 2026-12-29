@@ -19,6 +19,7 @@
     "many": "Lote #{number} · {count} cambios",
     "other": "Lote #{number} · {count} cambios"
   },
+  "batchesPanelChangeClashesKey": "Choca con {key}",
   "batchesPanelChangeClashesTrial": "Choca en la ejecución anticipada de #{number}",
   "batchesPanelChangeClashesWith": "Choca con {branch}",
   "batchesPanelChangeFits": "Encaja",
@@ -26,6 +27,8 @@
   "batchesPanelChangeMoved": "Cambió desde la aprobación",
   "batchesPanelChangeRebuilding": "Reconstruyendo",
   "batchesPanelChangeRebuildingAhead": "Reconstruyendo, conflicto con {key}",
+  "batchesPanelChangeRefused": "No puede entrar: {reason}",
+  "batchesPanelChangeTrying": "Probándose ahora",
   "batchesPanelChangeUnchecked": "Sin comprobar aún",
   "batchesPanelChangeWaitsBatchCombine": "Espera a que #{number} se combine de nuevo",
   "batchesPanelChangeWaitsBatchRepair": "Espera la reparación de #{number}",
@@ -146,6 +149,12 @@
     "many": "{count} chocan",
     "other": "{count} chocan"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} choca con {key}",
+    "many": "{count} chocan con {key}",
+    "other": "{count} chocan con {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} choca con {branch}",
@@ -173,7 +182,19 @@
     "many": "{count} reconstruyendo",
     "other": "{count} reconstruyendo"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} no puede entrar",
+    "many": "{count} no pueden entrar",
+    "other": "{count} no pueden entrar"
+  },
   "batchesPanelPracticeTrialNote": "Comprobado en la ejecución anticipada del lote detenido #{number}. Un cambio que choca ahí debe reconstruirse solo cuando esa ejecución pase a ser la versión del lote.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} probándose ahora",
+    "many": "{count} probándose ahora",
+    "other": "{count} probándose ahora"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} sin comprobar aún",

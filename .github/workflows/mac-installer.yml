@@ -96,6 +96,8 @@ jobs:
         run: node scripts/installer-environment.ts
       - uses: ./.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
+        env:
+          INFINITARY_PHONE_FILES: skip
       - name: Isolate the signing home
         run: |
           echo "INSTALLER_RUNNER_HOME=$HOME" >> "$GITHUB_ENV"
@@ -226,6 +228,8 @@ jobs:
         run: node scripts/installer-environment.ts
       - uses: ./.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
+        env:
+          INFINITARY_PHONE_FILES: skip
       - name: Confirm the native architecture
         run: node -e 'if(process.arch !== "arm64") throw new Error("This runner is not Apple silicon");'
       - name: Verify and reuse the original signed copies without signing

@@ -12,6 +12,7 @@ import { type Said, said, saidLine } from "@shared/i18n/said";
 import { keepAppToolMentions } from "../axi/appToolWords";
 import { renderFollowupBrief } from "../orchestrator/intentBrief";
 import type { TaskRecord } from "../storage/taskRecords";
+import type { TaskStartPolicy } from "../storage/taskRecordTypes";
 import { fileFirstmateSteps } from "./firstmateSteps";
 import { captainMergeClick, mergedStoryRevision } from "./mergeClick";
 import { TaskGraphRefusal } from "./taskGraph";
@@ -227,7 +228,12 @@ export class AfterMergeSteps {
   activateAfterMergeSteps(sourceId: string, closedBy?: string): FiledAfterMergeStep[] {
     const source = this.writer.mustGet(sourceId);
     const at = this.writer.now();
-    const note = (taskId: string, fact: Said, why: string | undefined) => {
+    const note = (
+      taskId: string,
+      fact: Said,
+      why: string | undefined,
+      moved: { startPolicy?: TaskStartPolicy } = {},
+    ) => {
       const line = saidLine(fact);
       this.writer.addEvent({
         taskId,
@@ -241,6 +247,7 @@ export class AfterMergeSteps {
           afterMerge: true,
           news: true,
           said: line.said,
+          ...moved,
         },
         ref: sourceId,
         feed: false,
@@ -350,6 +357,7 @@ export class AfterMergeSteps {
                   key: keyOrId(source),
                 }),
             why,
+            { startPolicy: "when-ready" },
           );
         }
         return filed;

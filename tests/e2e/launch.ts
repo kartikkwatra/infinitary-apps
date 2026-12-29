@@ -232,6 +232,12 @@ export type LaunchOptions = {
    * library lists then decides where speech runs (`voice-freeze.check`).
    */
   useAppVoiceHelper?: boolean;
+  /**
+   * A folder the stand-in voice helper records each process it runs in, and
+   * whose first recording it never answers, as a pass that never ends
+   * (`writeVoiceHelperStandIn`'s `stuckOnce`).
+   */
+  voiceHelperStuckOnce?: string;
   /** Keep the fake device but use the app permission handlers instead of Chromium auto-grant. */
   useAppMediaPermissions?: boolean;
   /**
@@ -327,9 +333,21 @@ const CLOSE_GRACE_MS = 20_000;
  * Linux a program the app started inherits the app's own descriptors, those
  * pipes and that connection among them, so a program left running, such as
  * an approved Secrets run (docs/secrets.md, "Journal and reconciliation"),
- * would hold the close until it ended by itself.
+ * would hold the close until it ended by itself. A Mac's pipes are let go
+ * sooner (`MAC_PIPES_MS`).
  */
 const AFTER_EXIT_MS = 2_000;
+
+/**
+ * How long a Mac app's pipes may stay open once its process has ended, on the
+ * wall clock. A program the app leaves running keeps the app's crash handler
+ * alive (src/main/crashFile.ts), and the handler holds the pipes but never the
+ * debugging connection, so closing the harness's ends finishes Playwright's
+ * close. The process has ended and writes nothing more, so the pause only
+ * lets the harness read what is already in the pipes: a busy Mac needs no
+ * longer one, and load time would stretch it several times over.
+ */
+const MAC_PIPES_MS = 250;
 
 /**
  * How a close ended: `quit` when the app's process ended within the grace,
@@ -406,23 +424,57 @@ async function quit(app: ElectronApplication, child: ChildProcess): Promise<Clos
   await within(Promise.race([graceful, exited]), CLOSE_GRACE_MS);
   if (settled) return "quit";
   if (ended(child)) {
-    await within(graceful, AFTER_EXIT_MS);
-    if (!settled) {
-      console.warn(
-        `[e2e] the app quit, but another process still held its pipes or connection ${AFTER_EXIT_MS}ms later; going on without them`,
-      );
-      // Closing the harness's ends of the pipes fires the process's close
-      // event, so Playwright stops counting the app as running and does not
-      // close it again as the worker exits. The debugging connection stays
-      // held until that other process ends, and Playwright's close finishes then.
-      for (const pipe of child.stdio) pipe?.destroy();
-    }
+    await finishAfterExit(child, graceful);
     return "quit";
   }
   console.warn(`[e2e] the app did not quit within ${CLOSE_GRACE_MS}ms; killing it`);
   child.kill("SIGKILL");
   await exited;
   return "killed";
+}
+
+/**
+ * Waits for Playwright's close once the app's process has ended, and lets go
+ * of the pipes another process still holds: a Mac's after `MAC_PIPES_MS`,
+ * every other platform's after `AFTER_EXIT_MS`.
+ */
+export async function finishAfterExit(
+  child: ChildProcess,
+  graceful: Promise<void>,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
+  let settled = false;
+  const finished = graceful.then(() => {
+    settled = true;
+  });
+  // Closing the harness's ends of the pipes fires the process's close
+  // event, so Playwright stops counting the app as running and does not
+  // close it again as the worker exits.
+  const letGo = () => {
+    for (const pipe of child.stdio) pipe?.destroy();
+  };
+  if (platform === "darwin") {
+    await Promise.race([
+      finished,
+      new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, MAC_PIPES_MS);
+        void finished.finally(() => clearTimeout(timer));
+      }),
+    ]);
+    if (settled) return;
+    console.warn(
+      `[e2e] the app quit, but another process still held its pipes ${MAC_PIPES_MS}ms later; closing the harness's ends`,
+    );
+    letGo();
+  }
+  await within(finished, AFTER_EXIT_MS);
+  if (settled) return;
+  console.warn(
+    `[e2e] the app quit, but another process still held its pipes or connection ${AFTER_EXIT_MS}ms later; going on without them`,
+  );
+  // The debugging connection stays held until that other process ends, and
+  // Playwright's close finishes then.
+  letGo();
 }
 
 /** Waits for `work`, or for `ms` of load time, whichever comes first. */
@@ -539,6 +591,10 @@ export function hermeticEnv(input: {
     // A journey's call waits on the window and the first mate, so a quiet
     // close at the real 30 s could land between its steps; an hour never does.
     INFINITARY_LIVE_VOICE_QUIET_MS: "3600000",
+    // A routine report waits seconds, not two minutes, for the first mate's
+    // next turn (docs/inbox.md, "Routine reports ride along"). A spec that
+    // reads the shipped wait names an empty setting.
+    INFINITARY_REPORT_HOLD_MS: "3000",
     // Only an explicit Chrome trial may use an installed browser.
     INFINITARY_TASK_BROWSER_ENGINE:
       process.env.INFINITARY_TASK_BROWSER_ENGINE === "chrome" ? "chrome" : "built-in",
@@ -668,6 +724,7 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       // macOS's microphone answer is the spec's, never this Mac's own
       // (src/main/voice/micAccess.ts); a spec names another in `env`.
       INFINITARY_MIC_ACCESS: "granted",
+      INFINITARY_CAMERA_ACCESS: "granted",
       // So is whether this computer has a graphics card for speech
       // (src/main/voice/graphicsCard.ts): the hosted Linux runner has none.
       INFINITARY_GRAPHICS_CARD: "present",
@@ -679,7 +736,10 @@ export async function launchApp(options: LaunchOptions = {}): Promise<LaunchedAp
       ...(options.useAppVoiceHelper
         ? {}
         : {
-            INFINITARY_VOICE_HELPER_ENTRY: writeVoiceHelperStandIn(options.voiceTranscript ?? ""),
+            INFINITARY_VOICE_HELPER_ENTRY: writeVoiceHelperStandIn(
+              options.voiceTranscript ?? "",
+              options.voiceHelperStuckOnce,
+            ),
           }),
       // The Claude transport runs the client the MACHINE has installed (F14),
       // and a developer's real one must never be spawned by a test. Every

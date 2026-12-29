@@ -65,6 +65,7 @@ import {
 } from "./requests";
 import { SavedTaskUses } from "./savedTaskUses";
 import { SecretCopies } from "./secretCopies";
+import { putWithCopies, sourceCurrent } from "./secretGiveCopies";
 import { SecretWrites } from "./secretWrites";
 import { checkSignedUses } from "./signedUses";
 import { type TaskUse, type TaskUseSecret, TaskUses } from "./taskUses";
@@ -117,6 +118,8 @@ export type ProtectedSecretsOptions = {
    * one applies to nothing. Absent, it applies.
    */
   standing?: () => boolean;
+  /** The connection copies a replaced secret was written into (`putWithCopies`); it returns at once, inside the write. */
+  copiesReplaced?: (refs: readonly string[]) => void;
   /**
    * Create the root key when nothing was ever sealed here. Only the trusted
    * controller's first Add sets it; an ordinary start never creates custody.
@@ -1320,8 +1323,9 @@ export class ProtectedSecrets implements SecretsBackend {
     } = {},
   ): Promise<VaultEntry | undefined> {
     return this.change(async () => {
-      if (!(await this.custodyCurrent())) return undefined;
-      const previous = await this.ready?.vault.entry(ref);
+      const vault = this.ready?.vault;
+      if (!(await this.custodyCurrent()) || !vault) return undefined;
+      const previous = await vault.entry(ref);
       if (
         (options.expectedVersion !== undefined &&
           options.expectedVersion !== (previous?.version ?? 0)) ||
@@ -1329,6 +1333,7 @@ export class ProtectedSecrets implements SecretsBackend {
           options.expectedRevision !== (previous?.revision ?? null))
       )
         return undefined;
+      if (!(await sourceCurrent(vault, options.source))) return undefined;
       // The epoch voids an approval being saved; secretWrites ends uses of this secret, even at a reused version.
       this.materialEpoch += 1;
       this.endReadAccess();
@@ -1336,7 +1341,8 @@ export class ProtectedSecrets implements SecretsBackend {
       this.taskUses.end({ ref });
       return this.secretWrites.write(ref, async () => {
         await this.saveTaskUses();
-        return this.ready?.vault.put(ref, label, value, options);
+        const put = { ref, label, value, options, previous };
+        return putWithCopies(vault, put, this.secretWrites, this.options.copiesReplaced);
       });
     });
   }

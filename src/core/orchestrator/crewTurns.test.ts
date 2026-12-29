@@ -216,7 +216,7 @@ describe("a crewmate's standing directions, as its turns carry them", () => {
         await h.supervisor.steer.steerCrewmate(taskId, text);
         await tick();
         expect(crewmate.promptCalls).toHaveLength(before + 1);
-        return crewmate.promptCalls.at(-1) ?? "";
+        return crewmate.servedPrompts.at(-1) ?? "";
       },
     };
   }
@@ -305,7 +305,7 @@ describe("a crewmate's turn after its conversation folded into a summary", () =>
       steer: async (text: string) => {
         await h.supervisor.steer.steerCrewmate(taskId, text);
         await tick();
-        return crewmate.promptCalls.at(-1) ?? "";
+        return crewmate.servedPrompts.at(-1) ?? "";
       },
     };
   }
@@ -461,6 +461,57 @@ describe("the captain's computers, as a crewmate's turns carry them", () => {
     // One conversation throughout, under a prompt that never named a computer.
     expect(h.sessionSpecs).toHaveLength(1);
     expect(h.sessionSpecs[0]?.instructions.base).not.toContain("The captain's computers");
+  });
+});
+
+/**
+ * INF-16001's approved plan, part 4: a crewmate's start-up text is the same bytes for every task,
+ * so the next task reads it from the provider's cache. The task's own folders ride its turns,
+ * held as the computers paragraph is.
+ */
+describe("a task's own folders, as a crewmate's turns carry them", () => {
+  it("names them on the first turn and after a fold, never again while held, under one prompt for every task", async () => {
+    const crews = [
+      fakeCrewmate(),
+      fakeCrewmate({ sessionId: "s2", resume: { backend: "pi", sessionFile: "/tmp/s2.jsonl" } }),
+    ] as const;
+    const h = setup(crews[0], { crewmates: [crews[1]] });
+    const { repo } = await h.repos.setup({ kind: "init", name: "meter" });
+    const start = async (title: string) => {
+      const { taskId } = await h.supervisor.intake.commission({
+        title,
+        intent: intentOf(title),
+        repoId: repo.id,
+      });
+      await tick();
+      return taskId;
+    };
+    const first = await start("Count every press.");
+    const second = await start("Draw the dial.");
+    const naming = (taskId: string) =>
+      `Your evidence folder is ${join(h.paths.crewmatesDir, taskId)}/evidence (create if missing).\nYour temporary folder is ${join(h.paths.crewmatesDir, taskId)}/temp (the app creates it).\nYour card body folder is ${join(h.paths.crewmatesDir, taskId)}/card-bodies (create it if it is missing), outside your working copy.`;
+    expect(crews[0].servedPrompts[0]).toContain(naming(first));
+    expect(crews[1].servedPrompts[0]).toContain(naming(second));
+
+    const [one, two] = h.sessionSpecs.map((spec) => spec.instructions.base);
+    expect(one).toBe(two);
+    expect(one).not.toContain(first);
+
+    const steer = async (text: string) => {
+      await h.supervisor.steer.steerCrewmate(first, text);
+      await tick();
+      return crews[0].servedPrompts.at(-1) ?? "";
+    };
+    const read = async () => {
+      crews[0].emit({ type: "request_started" });
+      crews[0].finishPrompt();
+      await tick();
+    };
+    await read();
+    expect(await steer("Count the long presses too.")).not.toContain("Your evidence folder is");
+    await read();
+    crews[0].emit({ type: "context_compacted" });
+    expect(await steer("Carry on with the meter.")).toContain(naming(first));
   });
 });
 

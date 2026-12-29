@@ -482,10 +482,11 @@ export function keptMergeRestsNow(
  * ahead of that head (`unpushed`), and each open review's assignment. Pushing
  * a repair clears `unpushed`, so without the pushed head an undeclared repair
  * would read as resting again. A merged change's head is not current: a task
- * that goes on after one merge may still rest on another change's approval. Every reviewer turn moves the assignment to
- * the builder's checked-out commit and a verdict is taken only at it, so the
- * assignment is never older than the review's last verdict, and a reviewer
- * returned to a newer version still names it after a turn with no verdict. A
+ * that goes on after one merge may still rest on another change's approval. A reviewer turn moves the assignment to
+ * the builder's checked-out commit, except a quiet turn in a conversation that
+ * goes on, which keeps it. A verdict is taken only at the assignment, so a kept
+ * one is never older than the review's last verdict, and a reviewer returned
+ * to a newer version still names it after a turn with no verdict. A
  * repair assessment reads one repair of the approved change, whose own
  * declaration settles it, so it names none.
  */
@@ -895,8 +896,11 @@ export function declareMergeGuidance(
   };
 }
 
-/** What `declareMergeRepair` needs read from git: closed facts only. */
-export type LineageFacts =
+/** What `declareMergeRepair` needs read: closed facts only. */
+export type LineageFacts = {
+  /** Why the approval may not move onto the declared base (`repairBaseRefusal`); absent when it may. */
+  baseRefusal?: string;
+} & (
   | { known: false; why: string }
   | {
       known: true;
@@ -914,7 +918,8 @@ export type LineageFacts =
       approvedReading?: string | null;
       /** The repaired head's change reading, when this computer could read it. */
       repairedReading?: string | null;
-    };
+    }
+);
 
 /** The git questions a declaration asks; `CheckChangeTool` answers them. */
 export type LineageQuestion = {
@@ -932,6 +937,8 @@ export type LineageQuestion = {
   builtOn?: string[];
   /** Other tasks' versions under the approved head, which its record need not name (`stackedOnVersions`). */
   stackedOn?: string[];
+  /** The ref the folder has the branch work goes into at, which the approved head may sit on past `newBase` (`workBranchRef`). */
+  workBranch?: string;
   /**
    * Reads both versions' change readings as every carry gate does
    * (`taskChangeReader`); absent, they are read in the folder as last fetched.
@@ -1293,6 +1300,12 @@ export function declareMergeRepair(
       text: `Repair declaration refused: ${step.newBase} is not in ${step.toHead}. newBase is the commit of the branch work goes into that the repaired change sits on, or the newest approved version of the task it was built on: name that one, or bring the change up to date with ${step.newBase} first.`,
     };
   }
+  if (facts.baseRefusal)
+    return {
+      read: false,
+      // i18n-exempt: a declaration refusal served to the crewmate
+      text: `Repair declaration refused: ${facts.baseRefusal}`,
+    };
   // The lineage holds, and the crewmate cannot tell what the repair did:
   // the host keeps the paths of both changes for the assessment to judge.
   if (step.impact === "unknown") {
@@ -1512,8 +1525,9 @@ export function keptFeedLine(
   checks?: string,
   review?: KeptPullReview,
   hold?: SettleRefusal,
+  asked?: string,
 ): string {
-  return englishOf(keptFeedSaid(wait, place, checks, review, hold));
+  return englishOf(keptFeedSaid(wait, place, checks, review, hold, asked));
 }
 
 /**
@@ -1521,7 +1535,8 @@ export function keptFeedLine(
  * shown; `place` empty names the project's host in the app's words. A
  * review wait names who it waits on from the task's kept `review`, and a
  * wait on open work names the tasks its close rule's refusal (`hold`)
- * named, beside the checks when they have not passed too (#2082).
+ * named, beside the checks when they have not passed too (#2082). A wait
+ * on the captain's answer names the open question it waits on (`asked`).
  */
 export function keptFeedSaid(
   wait: MergeWait,
@@ -1529,6 +1544,7 @@ export function keptFeedSaid(
   checks?: string,
   review?: KeptPullReview,
   hold?: SettleRefusal,
+  asked?: string,
 ): Said {
   const where = { place: place || saidPart("projectsHost") };
   switch (wait) {
@@ -1568,6 +1584,12 @@ export function keptFeedSaid(
       return said("keptHostRemoved", where);
     case "questions":
       return said("keptQuestions");
+    case "decisions":
+      return asked ? said("keptDecisionQuestion", { title: asked }) : said("keptDecisionWait");
+    case "continuation":
+      return said("keptContinuation");
+    case "allowance":
+      return said("keptAllowance");
     case "open-work": {
       const held = { hold: openWorkPart(hold) };
       if (checks === "red") return said("keptOpenWorkChecksFailed", held);
@@ -1703,6 +1725,15 @@ export function keptNote(
     case "questions":
       // i18n-exempt: a note served to the first mate, not shown to a person
       return `${kept} The review's questions about the task still wait on the captain's answers, and the merge waits for them: the host runs it once they are answered. Nothing is needed from you or the crewmate.`;
+    case "decisions":
+      // i18n-exempt: a note served to the first mate, not shown to a person
+      return `${kept} The captain's answer holds the merge, not ${place}: an open question about the task, or a recorded wait or gate on the captain, as the outcome above names. The host runs the merge again on its own once it is answered or the wait ends; the approved change needs no fix for this hold, and nothing is needed from the crewmate.`;
+    case "continuation":
+      // i18n-exempt: a note served to the first mate, not shown to a person
+      return `${kept} The task's scheduled continuation holds the merge, not ${place}: nothing was sent. The host runs the merge again on its own once the task continues and its crewmate ends that turn; the approved change needs no fix for this hold, and nothing is needed from you or the crewmate.`;
+    case "allowance":
+      // i18n-exempt: a note served to the first mate, not shown to a person
+      return `${kept} The task waits for the plan's allowance, which holds the merge, not ${place}: nothing was sent. The host runs the merge again on its own once the allowance is back and the task goes on; the approved change needs no fix for this hold, and nothing is needed from you or the crewmate.`;
     case "host-removed":
       return `${kept} ${place} removed ${head} from the merge queue of its branch without merging it, and the host sends nothing again at that version on its own. Steer the crewmate to read why on the pull request's page (failed checks of the queue's group, a conflict with the branch, or someone removed it). A fault in the change it fixes in a new version, which the host sends to the queue once its repair is declared; with nothing left to change, it answers the removal with check_change's answered verdict at ${head}, and the host sends that version to the queue once more when its turn ends. ${declare}`;
   }
@@ -1738,37 +1769,4 @@ export function isRepairStop(wait: MergeWait): wait is RepairStop {
 export function keptStopSentNote(head: string, issuer: MergeAuthorization["issuer"]): string {
   // i18n-exempt: served to the first mate, never shown to a person
   return `${KEPT_APPROVAL_WORDS[issuer]} The host sent this stop at ${head} to the task's own crewmate as a repair: when the builder's conversation has ended while the approval waited, the repair opens in a fresh conversation on the same task. Nothing is needed from you: steer nothing about it unless the crewmate asks.`;
-}
-
-/** The check watch and assessment have bounds; the tick must still notice a late answer.
- * Only polling can detect a released branch rule, review or queue, so cap those at five minutes. */
-const waits: Record<MergeWait, { minutes?: number; cap?: number; wake?: true }> = {
-  conflict: { wake: true },
-  repair: { wake: true },
-  evidence: { minutes: 10 },
-  checks: { minutes: 10 },
-  protected: { minutes: 5, cap: 5, wake: true },
-  review: { minutes: 5, cap: 5, wake: true },
-  computing: { minutes: 1 },
-  draft: { minutes: 10, wake: true },
-  "sign-in": { minutes: 10, wake: true },
-  transient: { minutes: 1 },
-  outcome: { minutes: 1 },
-  refused: { minutes: 10, wake: true },
-  "open-work": { minutes: 10, wake: true },
-  guidance: {},
-  queue: { minutes: 10 },
-  "host-queue": { minutes: 1, cap: 5 },
-  "host-removed": { wake: true },
-  questions: {},
-};
-
-export function retryAfter(wait: MergeWait, retries: number, now: number): number | undefined {
-  const { minutes, cap = 30 } = waits[wait];
-  if (minutes === undefined) return undefined;
-  return now + 60_000 * Math.min(minutes * 2 ** Math.min(retries, 5), cap);
-}
-
-export function wakesFirstmate(wait: MergeWait): boolean {
-  return waits[wait].wake === true;
 }

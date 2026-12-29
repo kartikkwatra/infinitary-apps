@@ -21,7 +21,7 @@ Nada sai do seu computador até você pressionar **Criar link**.
 O painel mostra a página que as pessoas vão ver, e o que você pode mudar antes que ela saia:
 
 - **Palavras a ocultar**: selecione palavras na página e pressione **Ocultar palavras selecionadas**, ou digite-as. Elas ficam ocultas em todo lugar onde aparecem.
-- **Dados privados encontrados**: caminhos de arquivo, os nomes dos seus computadores, endereços de e-mail e endereços de rede ficam ocultos até você mostrá-los. Chaves e tokens nunca são mostrados.
+- **Dados privados encontrados**: caminhos de arquivo, os nomes dos seus computadores, endereços de e-mail e endereços de rede ficam ocultos até você mostrá-los. O mesmo vale para um valor depois de um nome como `API_KEY=`, `token:` ou `--password`, listado como **Possível senha ou chave**, já que pode ser texto comum. Chaves e tokens em um formato que o Infinitary conhece nunca são mostrados.
 - **Imagens**: o texto dentro de uma imagem não é encontrado, então deixe de fora uma imagem que mostre algo privado. As imagens perdem os metadados ocultos, como o lugar onde foram tiradas.
 - **Seu nome na página**: opcional. Ninguém o verifica.
 - **Duração do link**: por quantos dias o link fica aberto.

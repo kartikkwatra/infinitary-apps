@@ -151,6 +151,7 @@ const PATCH_COLUMNS = {
   startNotice: "start_notice",
   pinnedAt: "pinned_at",
   backlogSince: "backlog_since",
+  runsIn: "runs_in",
 } as const;
 
 type PatchField = keyof typeof PATCH_COLUMNS;
@@ -1368,16 +1369,16 @@ export class TaskStore {
   }
 
   /**
-   * Whether a task of the project other than `exceptId` has saved this
-   * branch, closed ones included, answered without composing a row.
+   * The id of the project's task other than `exceptId` that saved this
+   * branch, a closed one included, answered without composing a row.
    */
-  holdsBranch(repoId: string | null, branch: string, exceptId: string): boolean {
-    return (
-      prepared(
-        this.db,
-        "SELECT 1 FROM tasks WHERE branch = ? AND repo_id IS ? AND id <> ? LIMIT 1",
-      ).get(branch, repoId, exceptId) !== undefined
-    );
+  savedBranch(repoId: string | null, branch: string, exceptId: string): string | undefined {
+    return prepared(
+      this.db,
+      "SELECT id FROM tasks WHERE branch = ? AND repo_id IS ? AND id <> ? LIMIT 1",
+    )
+      .pluck()
+      .get(branch, repoId, exceptId) as string | undefined;
   }
 
   /** Whether any row is of this kind, answered without reading or composing one. */

@@ -1,4 +1,6 @@
-import { fencedSpans, fenceReminder } from "@shared/outsideData";
+import { fencedSpans, fenceReminder, GOOGLE_DATA_FENCE } from "@shared/outsideData";
+import { EARLIER_DELETED_NOTES } from "@shared/savedOutsideData";
+import { X_DATA_FENCE } from "@shared/x";
 
 /**
  * Replacing the words from outside a saved record holds, once they are due
@@ -12,10 +14,15 @@ import { fencedSpans, fenceReminder } from "@shared/outsideData";
  * Words read before the fence existed carry no mark. A conversation still
  * shows the call that fetched them - the first mate's `use_integration`,
  * or a crewmate's `infinitary-integrations-axi call` - so the result of
- * such a call goes whole (`LegacyCalls`), dated by its own line.
+ * such a call goes whole (`LegacyCalls`), dated by its own line. One an
+ * earlier pass cleaned stays as it is (`JsonLineScrub.cleaned`).
  */
 
-/** Whether a label's words read at `at` are due to go; `words` are a whole fenced span's own. */
+/**
+ * Whether a label's words read at `at` are due to go; `words` are a fenced
+ * span's own, or all that stands before a closing mark whose opening was cut
+ * off. An answer with no marks (`LegacyCalls`) comes without them.
+ */
 export type DueSpan = (label: string, at: number, words?: string) => boolean;
 
 export type ScrubRule = {
@@ -46,6 +53,24 @@ export function fenceMarks(rule: ScrubRule): string[] {
 }
 
 /**
+ * The labels whose words leave once their days pass, by which the app's
+ * database finds rows holding any: an integration that keeps words
+ * (`keptOutsideKinds`) keeps them under one of these.
+ */
+export const KEPT_LABELS = [GOOGLE_DATA_FENCE, X_DATA_FENCE] as const;
+
+/**
+ * Whether a column's text may hold a mark, an opening or a closing one, of
+ * a label whose words leave: the record also marks thousands of texts whose
+ * words stay. A partial index repeats it as its filter, and SQLite uses such
+ * an index only for a query holding that same term.
+ */
+export function outsideMarkIn(column: string): string {
+  // i18n-exempt: SQL, never shown to a person
+  return `(${KEPT_LABELS.map((label) => `instr(${column}, '${label} fence=') > 0`).join(" OR ")})`;
+}
+
+/**
  * The calls that fetched a label's words before they were fenced: any
  * integration name or id the label's integrations answered to, lowercased.
  */
@@ -66,6 +91,14 @@ const COMMAND_CALL = /infinitary-integrations-axi\s+call\s+(?:'([^']*)'|"([^"]*)
 /** What one rewrite did: the text after it, and how many spans and results it replaced. */
 export type Scrubbed<T> = { value: T; replaced: number };
 
+/** A saved row's value with what is due in it replaced, words whose opening mark was cut off dated `at`. */
+export type RowScrub = <T>(value: T, at: number) => Scrubbed<T>;
+
+/** How a store's rows are written again by `rule` (`scrubValue`). */
+export function rowScrub(rule: ScrubRule): RowScrub {
+  return <T>(value: T, at: number) => scrubValue(value, rule, at) as Scrubbed<T>;
+}
+
 /**
  * The text with every due span replaced by its label's note. A closing mark
  * whose opening the text does not hold - the answer was cut before it -
@@ -83,7 +116,7 @@ export function scrubText(text: string, rule: ScrubRule, cutAt: number): Scrubbe
     const [mark, label = "", value = ""] = found;
     cut = { label, value, end: found.index + mark.length };
   }
-  if (cut && rule.due(cut.label, cutAt)) {
+  if (cut && rule.due(cut.label, cutAt, text.slice(0, cut.end))) {
     out = rule.note(cut.label);
     from = afterReminder(text, cut.end, cut.label, cut.value);
     replaced += 1;
@@ -102,9 +135,9 @@ export function scrubText(text: string, rule: ScrubRule, cutAt: number): Scrubbe
 /**
  * The text with every fenced span replaced, whatever its kind or age, for a
  * copy of a crewmate's steer that keeps none: its timeline line, and the
- * first mate's notice of news a parked task got, whose overflow file no
- * pass visits (docs/automation.md, "A rule that ends a hold"). The words
- * stay only in the crewmate's conversation, which the pass cleans.
+ * first mate's notice of news a parked task got (docs/automation.md, "A rule
+ * that ends a hold"). The words stay only in the crewmate's conversation,
+ * which the pass cleans.
  */
 export function withoutOutsideWords(text: string, at: number): string {
   return scrubText(
@@ -172,6 +205,18 @@ function record(value: unknown): Entry | undefined {
  */
 const SAVED_AT = /"timestamp"\s*:\s*"([^"]*)"/;
 
+/** Each JSON string in a line, as it is saved; a cut line's last one has no closing quote. */
+const SAVED_STRING = /"([^"\\]*(?:\\.[^"\\]*)*)"?/g;
+
+/** A saved JSON string's own text, up to a character code it was cut in; empty when it is not one. */
+function savedText(string: string): string {
+  try {
+    return JSON.parse(`"${string.replace(/\\u[0-9a-f]{0,3}$/i, "")}"`) as string;
+  } catch {
+    return "";
+  }
+}
+
 /** When a saved line was written: Pi's and the Claude client's ISO `timestamp`. */
 function lineTime(entry: Entry, fallback: number): number {
   const at = typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : Number.NaN;
@@ -190,62 +235,101 @@ function toolCalls(entry: Entry): { id: string; name: string; input: Entry | und
   });
 }
 
-function fetchedFrom(
+/** How many times a tool call asks an integration of these names; one shell command may ask several times. */
+function timesAsked(
   call: { name: string; input: Entry | undefined },
-  names: Set<string>,
-): boolean {
+  names: ReadonlySet<string>,
+): number {
   if (call.name === "use_integration" || call.name.endsWith("__use_integration")) {
-    return typeof call.input?.name === "string" && names.has(call.input.name.toLowerCase());
+    return typeof call.input?.name === "string" && names.has(call.input.name.toLowerCase()) ? 1 : 0;
   }
   const command = call.input?.command;
-  if (typeof command !== "string") return false;
+  if (typeof command !== "string") return 0;
+  let times = 0;
   for (const found of command.matchAll(COMMAND_CALL)) {
     const name = found[1] ?? found[2] ?? found[3] ?? "";
-    if (names.has(name.toLowerCase())) return true;
+    if (names.has(name.toLowerCase())) times += 1;
   }
-  return false;
+  return times;
 }
 
 /**
- * Whether a saved line answers one of the calls collected so far, read
- * without parsing it: a result goes only when its call fetched the label's
- * words, and most results in a conversation answer other calls.
+ * How many times the calls a saved line answers asked for one label's
+ * words, read without parsing it: a result goes only when its call fetched
+ * them, and most results in a conversation answer other calls.
  */
-function answersCollected(line: string, legacy: readonly { ids: Set<string> }[]): boolean {
+function timesAnswered(line: string, ids: ReadonlyMap<string, number>): number {
+  let times = 0;
   for (const found of line.matchAll(ANSWERED_CALL)) {
-    let id: unknown;
     try {
-      id = JSON.parse(found[1] ?? "");
+      times += ids.get(JSON.parse(found[1] ?? "") as string) ?? 0;
     } catch {
-      continue;
+      // An id cut or written in no way JSON reads names no call.
     }
-    if (typeof id === "string" && legacy.some((calls) => calls.ids.has(id))) return true;
   }
-  return false;
+  return times;
 }
 
-function replacedResult(entry: Entry, ids: Set<string>, note: string): Entry | undefined {
+/** Whether an answer's text holds nothing to replace, given how many times its call asked. */
+type Cleaned = (text: string, asked: number) => boolean;
+
+/** The words of a saved answer: a text, or text blocks; undefined when it holds anything else. */
+function wordsOf(content: unknown): string | undefined {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return undefined;
+  const texts = content.map((block) => record(block)?.text);
+  return texts.every((text) => typeof text === "string") ? texts.join("\n") : undefined;
+}
+
+function replacedResult(
+  entry: Entry,
+  ids: ReadonlyMap<string, number>,
+  note: string,
+  cleaned: Cleaned,
+): Entry | undefined {
   const message = record(entry.message);
   if (!message) return undefined;
+  const clean = (words: string | undefined, asked: number) =>
+    words !== undefined && cleaned(words, asked);
   // Pi: one message per result.
   if (message.role === "toolResult" && typeof message.toolCallId === "string") {
-    if (!ids.has(message.toolCallId)) return undefined;
+    const asked = ids.get(message.toolCallId);
+    if (asked === undefined || clean(wordsOf(message.content), asked)) return undefined;
     return { ...entry, message: { ...message, content: [{ type: "text", text: note }] } };
   }
   // The Claude client: result blocks in a user line, and its own copy beside them.
   if (message.role !== "user" || !Array.isArray(message.content)) return undefined;
   let hit = false;
+  let answered = 0;
   const content = message.content.map((block) => {
     const result = record(block);
     if (result?.type !== "tool_result" || typeof result.tool_use_id !== "string") return block;
-    if (!ids.has(result.tool_use_id)) return block;
+    const asked = ids.get(result.tool_use_id);
+    if (asked === undefined) return block;
+    answered += asked;
+    if (clean(wordsOf(result.content), asked)) return block;
     hit = true;
     return { ...result, content: note };
   });
-  if (!hit) return undefined;
+  if (answered === 0) return undefined;
   const next: Entry = { ...entry, message: { ...message, content } };
-  if ("toolUseResult" in entry) next.toolUseResult = replacedCopy(entry.toolUseResult, note);
-  return next;
+  if ("toolUseResult" in entry && !clean(copyWords(entry.toolUseResult), answered)) {
+    hit = true;
+    next.toolUseResult = replacedCopy(entry.toolUseResult, note);
+  }
+  return hit ? next : undefined;
+}
+
+/** The fields of the Claude client's copy that hold an answer's words. */
+const COPY_FIELDS = ["stdout", "stderr", "content", "text", "output"];
+
+/** The words `replacedCopy` would replace in the Claude client's own copy of a result. */
+function copyWords(copy: unknown): string | undefined {
+  const fields = record(copy);
+  if (!fields) return typeof copy === "string" || Array.isArray(copy) ? wordsOf(copy) : "";
+  return COPY_FIELDS.map((key) => fields[key])
+    .filter((words) => typeof words === "string")
+    .join("\n");
 }
 
 /** The Claude client's own copy of a result: its output words replaced, its flags kept. */
@@ -255,7 +339,7 @@ function replacedCopy(copy: unknown, note: string): unknown {
   const fields = record(copy);
   if (!fields) return copy;
   const next: Entry = { ...fields };
-  for (const key of ["stdout", "stderr", "content", "text", "output"])
+  for (const key of COPY_FIELDS)
     if (typeof next[key] === "string" && next[key] !== "") next[key] = key === "stdout" ? note : "";
   return next;
 }
@@ -284,7 +368,14 @@ export type SavedEdit = {
  * its result comes, however many lines are read between them.
  */
 export class JsonLineScrub {
-  private readonly legacy: { label: string; names: Set<string>; ids: Set<string> }[];
+  private readonly legacy: {
+    label: string;
+    names: ReadonlySet<string>;
+    /** What stands where this label's words were, an earlier version's note included. */
+    notes: ReadonlySet<string>;
+    /** Each call that asked for this label's words, and how many times it did. */
+    ids: Map<string, number>;
+  }[];
   private readonly marks: string[];
   private collected = false;
 
@@ -296,7 +387,8 @@ export class JsonLineScrub {
     this.legacy = legacy.map((calls) => ({
       label: calls.label,
       names: new Set(calls.names.map((name) => name.toLowerCase())),
-      ids: new Set<string>(),
+      notes: new Set([rule.note(calls.label), ...(EARLIER_DELETED_NOTES[calls.label] ?? [])]),
+      ids: new Map<string, number>(),
     }));
     this.marks = fenceMarks(rule);
   }
@@ -338,7 +430,7 @@ export class JsonLineScrub {
       calling ||
       (this.collected &&
         (line.includes("toolResult") || line.includes("tool_result")) &&
-        answersCollected(line, legacy));
+        legacy.some((calls) => timesAnswered(line, calls.ids) > 0));
     if (!marked && !callish) return unchanged;
     let entry: Entry | undefined;
     try {
@@ -350,30 +442,53 @@ export class JsonLineScrub {
     const at = lineTime(entry, this.at);
     let next = entry;
     let count = 0;
+    if (marked) {
+      const done = scrubValue(entry, rule, at);
+      next = done.value as Entry;
+      count = done.replaced;
+    }
     if (callish) {
       for (const calls of legacy) {
-        for (const call of toolCalls(entry))
-          if (fetchedFrom(call, calls.names)) {
-            calls.ids.add(call.id);
-            this.collected = true;
-          }
+        for (const call of toolCalls(entry)) {
+          const asked = timesAsked(call, calls.names);
+          if (asked === 0) continue;
+          calls.ids.set(call.id, asked);
+          this.collected = true;
+        }
         if (calls.ids.size === 0 || !rule.due(calls.label, at)) continue;
-        // A fenced answer goes span by span below, with the rest of its result kept.
-        if (line.includes(`[[${calls.label} fence=`) || line.includes(`[[/${calls.label} fence=`))
-          continue;
-        const result = replacedResult(next, calls.ids, rule.note(calls.label));
+        const result = replacedResult(
+          next,
+          calls.ids,
+          rule.note(calls.label),
+          (text, asked) =>
+            // A span left here is not due yet, and goes by its own mark.
+            text.includes(`[[${calls.label} fence=`) ||
+            text.includes(`[[/${calls.label} fence=`) ||
+            this.cleaned(calls.notes, text.split("\n"), asked),
+        );
         if (result) {
           next = result;
           count += 1;
         }
       }
     }
-    if (marked || count > 0) {
-      const done = scrubValue(next, rule, at);
-      next = done.value as Entry;
-      count += done.replaced;
-    }
     return count === 0 ? unchanged : { value: JSON.stringify(next), replaced: count };
+  }
+
+  /**
+   * Whether an answer with these lines holds none of a label's words: it is
+   * empty or a note and nothing else, or a note stands alone on a line for
+   * each time its call asked, so every answer in it was fenced and what is
+   * left is the command's own. A note anywhere else proves nothing, since a
+   * message can quote one, and nor does one note for two asks, since a
+   * command can strip the marks from an answer it filters.
+   */
+  private cleaned(notes: ReadonlySet<string>, lines: readonly string[], asked: number): boolean {
+    const held = lines.map((line) => line.trim()).filter((line) => line !== "");
+    const [only] = held;
+    if (only === undefined) return true;
+    if (held.length === 1 && this.legacy.some((calls) => calls.notes.has(only))) return true;
+    return held.filter((line) => notes.has(line)).length >= asked;
   }
 
   /**
@@ -385,10 +500,17 @@ export class JsonLineScrub {
   private cutLine(line: string): Scrubbed<string> {
     const at = lineTime({ timestamp: SAVED_AT.exec(line)?.[1] }, this.at);
     const marked = scrubText(line, this.rule, at);
-    if (marked.replaced > 0) return marked;
-    for (const calls of this.legacy)
-      if (answersCollected(line, [calls]) && this.rule.due(calls.label, at))
-        return { value: this.rule.note(calls.label), replaced: 1 };
+    // The answer, and the Claude client's own copy of it.
+    const texts = [...marked.value.matchAll(SAVED_STRING)].map(([, text = ""]) =>
+      savedText(text).split("\n"),
+    );
+    for (const calls of this.legacy) {
+      const asked = timesAnswered(line, calls.ids);
+      if (asked === 0 || !this.rule.due(calls.label, at)) continue;
+      const noted = texts.filter((lines) => lines.some((words) => calls.notes.has(words.trim())));
+      if (noted.length === 0 || !noted.every((lines) => this.cleaned(calls.notes, lines, asked)))
+        return { value: this.rule.note(calls.label), replaced: marked.replaced + 1 };
+    }
     return marked;
   }
 }

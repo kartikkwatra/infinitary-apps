@@ -153,7 +153,7 @@ describe("every guide the first mate is told of, its read answers whole", () => 
     );
     expect(JSON.parse(await read("follow-ups")).value.text).toBe(FOLLOW_UPS_GUIDE);
     expect(FOLLOW_UPS_GUIDE).toMatch(
-      /^Search tasks first;.*Partial or unsure tasks stay with a verdict\.$/,
+      /^Crewmates file follow-ups at high or normal\..*Partial or unsure tasks stay with a verdict\.$/,
     );
   });
 
@@ -164,7 +164,8 @@ describe("every guide the first mate is told of, its read answers whole", () => 
     const text = JSON.parse(await appState(booksWith(new Set()))("composition")).value.text;
     const prompt = buildFirstmateSystemPrompt();
     for (const passage of [
-      "Any body may bring its own <style>, classes, <canvas> and an inline <script> (no src)",
+      "Any body may bring its own <style>, classes, <canvas> and an inline <script>, which may add behavior",
+      'A body may name a code library as <script src="path.js"></script>',
       "Motion may start on arrival, a press or a drag, and may play once or loop",
       "Answers, plans, decisions and notes may include demos.",
       'Pictures in one <figure class="inf-pictures"> are a group',

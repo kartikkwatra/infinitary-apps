@@ -6,13 +6,14 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { openDatabase } from "../../src/core/storage/db";
+import { RepoRegistry } from "../../src/core/workspace/repoRegistry";
 import { seedProject } from "./projectSeed";
 
 export const git = (...args: string[]) =>
   execFileSync("git", args, { stdio: "pipe" }).toString().trim();
 
 /** A project whose origin is on GitHub while every push lands on a bare repository here. */
-export function seedMeterlab(userDataDir: string): string {
+export function seedMeterlab(userDataDir: string, mergeNotes = true): string {
   const bare = join(userDataDir, "github-meterlab.git");
   git("init", "--bare", "--initial-branch=main", bare);
   const dir = join(userDataDir, "meterlab");
@@ -45,6 +46,7 @@ export function seedMeterlab(userDataDir: string): string {
     rigor: "quick",
     addedAt: 1,
   });
+  if (!mergeNotes) new RepoRegistry(db, userDataDir).configure("repo-meterlab", { mergeNotes });
   db.close();
   return bare;
 }

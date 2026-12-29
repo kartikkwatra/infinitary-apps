@@ -17,6 +17,7 @@
     "plural": "count",
     "other": "第 #{number} 批 · {count} 个改动"
   },
+  "batchesPanelChangeClashesKey": "与 {key} 冲突",
   "batchesPanelChangeClashesTrial": "在 #{number} 的提前运行上冲突",
   "batchesPanelChangeClashesWith": "与 {branch} 冲突",
   "batchesPanelChangeFits": "可加入",
@@ -24,6 +25,8 @@
   "batchesPanelChangeMoved": "批准后有改动",
   "batchesPanelChangeRebuilding": "正在重建",
   "batchesPanelChangeRebuildingAhead": "正在重建（与 {key} 冲突）",
+  "batchesPanelChangeRefused": "无法加入：{reason}",
+  "batchesPanelChangeTrying": "正在尝试",
   "batchesPanelChangeUnchecked": "尚未检查",
   "batchesPanelChangeWaitsBatchCombine": "等待 #{number} 重新合并",
   "batchesPanelChangeWaitsBatchRepair": "等待 #{number} 修复",
@@ -136,6 +139,10 @@
     "plural": "count",
     "other": "{count} 项冲突"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "other": "{count} 项与 {key} 冲突"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "other": "{count} 项与 {branch} 冲突"
@@ -155,7 +162,15 @@
     "plural": "count",
     "other": "{count} 项重建中"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "other": "{count} 项无法加入"
+  },
   "batchesPanelPracticeTrialNote": "已基于暂缓批次 #{number} 的提前运行预检。在那里冲突的变更，要等该运行成为批次的版本后才会被要求重建。",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "other": "{count} 项正在尝试"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "other": "{count} 项尚未检查"

@@ -4,11 +4,11 @@
 Nothing is cherry-picked or replayed.
 What the patches are, and how the package is installed, is in [Our copy of Infinitary](../docs/our-copy.md).
 
-    ./own-main-build/build-patched.sh v0.8.22 4
+    ./own-main-build/build-patched.sh v0.8.23 4
 
 The first argument is the upstream release tag `main` contains.
 The second is which build of that release this is: 1 for the first, one more for each later build, and 1 again on the next release.
-`v0.8.22` and `4` make package `0.8.22.4`, which sorts above 0.8.22 and every earlier build of it, and below 0.8.23.
+`v0.8.23` and `4` make package `0.8.23.4`, which sorts above 0.8.23 and every earlier build of it, and below 0.8.24.
 Android releases count their own builds, so the two apps can carry different numbers.
 
 The app inside keeps the three-number version: its update check, release notes and paired computers compare it and cannot read four numbers.

@@ -37,6 +37,7 @@ Everything richer hides behind a click.
 
 A panel's title, collapse and attribution are the HOST's chrome, rendered from the manifest - a panel never draws its own title bar, border or card.
 That chrome has no fill or border either, so it clips the panel to a plain rectangle, never rounded corners.
+Where scroll bars take room, the panel reaches the window's own edge and its body's bar stands there (readme, "Scroll bars"); the title, the chevron and what the panel draws keep their place.
 
 **Header buttons.**
 A panel may name up to three buttons for its header; the host draws them beside the chevron.
@@ -69,6 +70,7 @@ It puts the learner's goal above a fourteen-day practice strip, a protected prac
 A panel whose code throws, or will not load, is one quiet `--fg-3` / `--text-sm` line in its body, "This panel stopped drawing.", and the host's chrome stays.
 A panel drawn in its own frame (one added from elsewhere) that stops answering altogether is torn down to "This panel stopped responding." with a `secondary` `sm` Retry Button on the same row - the card's stopped state, for a panel: no icon, no danger color, chrome unchanged.
 A panel added from elsewhere is attributed by its maker's name in the header; the captain's own and the app's own name no maker.
+One added from the captain's own folder whose files name no maker has a header like their own: nothing follows the title, never a "yours" label or another stand-in word.
 
 **The status mark.**
 What the host knows about one of the captain's panels that its code cannot say - background work stopped or paused, reads that keep failing, an integration call waiting on the captain or turned down - is one 6 px `StatusDot` right after the title, on the title's line and vertically centered on it, open or folded; nothing is drawn above the panel's body.
@@ -108,7 +110,7 @@ It shows only while a panel is held, as an empty rail's outlines do, and draws o
 The zone is a landing of its own kind, chosen whenever the pointer is inside its box: its outline turns solid `--danger` on `--danger-dim`, its icon and words turn `--danger` and read "Remove {title}", the ghost is not drawn, so it never covers those words, and no rail line shows, so one lit color shows at a time.
 Letting go on the zone puts the panel back in its place, and the zone's place shows the question as a quiet bar of the same width: `--bg-2`, a 1 px `--line-1` border, `--radius-l`, `--shadow-2`, its sentence at `--text-sm` / `--fg-1` and, at its end, a `secondary` `sm` Cancel and a `danger` `sm` Remove.
 The sentence is "Remove {title}?
-Its saved data goes too."; for a panel added from elsewhere, "Remove {title} by {maker}?
+Its saved data goes too."; for a panel that names its maker, "Remove {title} by {maker}?
 Its saved data goes, and adding it again asks you again."
 Cancel has focus, so Enter never removes; Cancel, Escape or a press outside the bar closes it with focus back on the panel's chevron.
 Remove reads "Removing..." while it runs; the panel then leaves its rail, the feed says what was removed, and focus goes to the next panel's chevron on that rail, else the message box.

@@ -9,6 +9,7 @@ import { escapeHtml } from "../../src/shared/cardBodyMarkup";
 import {
   CARD_CHAT_LABEL,
   MERGE_CLOSES_MARK,
+  MERGE_CLOSES_WORDS,
   SETTLE_FACT_VALUE_CLASS,
   SETTLE_FACTS,
   type SettleFact,
@@ -430,13 +431,12 @@ export type FactsStrip = Readonly<Record<SettleFact, Locator>> & {
   readonly why: (fact: SettleFact) => Locator;
   /** The facts the strip holds, in the order it shows them. */
   readonly facts: () => Promise<SettleFact[]>;
-  /** The app's line saying whether the merge closes the task (INF-2490), at the left end of the buttons row. */
+  /** The app's line saying that the task continues after the merge (INF-2490), before the buttons; a merge that closes the task says so on rest (`mergeClosesOnRest`). */
   readonly mergeLine: Locator;
 };
 
 /**
- * The host's fact strip above the buttons of the card whose body frame this
- * is, found by the fact each item carries (`data-fact`), never by its label's
+ * The host's fact strip in the foot of the card whose body frame this is, found by the fact each item carries (`data-fact`), never by its label's
  * words. Each fact's locator is its value, whose text is the value alone (a
  * status dot draws no text).
  */
@@ -462,6 +462,18 @@ export function factsStrip(frame: FrameLocator): FactsStrip {
         .locator("[data-fact]")
         .evaluateAll((found) => found.map((each) => each.getAttribute("data-fact") as SettleFact)),
   };
+}
+
+/**
+ * The merge button of the card whose body frame this is, when it says that the
+ * merge closes the task: its words on rest, which are its accessible
+ * description too, with no line of the card's own (INF-17677).
+ */
+export function mergeClosesOnRest(frame: FrameLocator): Locator {
+  const card = frame.owner().locator("xpath=ancestor::section[@data-response-card][1]");
+  return card
+    .filter({ hasNot: frame.owner().page().locator(`[${MERGE_CLOSES_MARK}]`) })
+    .locator(`[data-card-actions] button[aria-description="${MERGE_CLOSES_WORDS.closes}"]`);
 }
 
 /**

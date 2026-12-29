@@ -32,6 +32,7 @@ import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { combined, hold, repaired, sendBack } from "../batches/line";
 import { type HomeCopiesWorkspace, homeCopies, recordedCopy } from "../computers/homeCopies";
 import type { ForgePull } from "../forge";
+import { currentReceipt } from "../storage/changeProjection";
 import { seedTask } from "../tasks/seedTask";
 
 const EVIDENCE = "The meter reads on time on the bench.";
@@ -548,6 +549,18 @@ describe("why the work is done", () => {
     );
   });
 
+  it("merged in a short commit id saves git's full id, which a tag read matches", async () => {
+    const world = settleWorld();
+    const full = "65c07d3ddc910daaa1007cbaadfd68abd31cc406";
+    world.live.pull = { ...merged(PR), merged: false, headSha: HEAD };
+    world.live.onMain = true;
+    world.live.fullCommit = full;
+    const closed = await world.done.close(TASK, { why: "merged", deliveredIn: "65c07d3ddc9" });
+    expect(closed).toMatchObject({ ok: true });
+    const record = world.tasks.get(TASK);
+    expect(record && currentReceipt(record)?.sha).toBe(full);
+  });
+
   // Review finding (INF-11366's plan, part copy-shape): a task whose working
   // copy is already gone holds nothing to save, and no reading calls it clean.
   it("names no work and no change for a task whose working copy is already gone, read through the computer port", async () => {
@@ -586,6 +599,23 @@ describe("why the work is done", () => {
       expect(answer.text).toContain(refusal);
     }
     expect(world.tasks.get(TASK)?.status).toBe("active");
+  });
+
+  // INF-17311's goal: "the Close as done button with its question and refusals,
+  // read in the window's language".
+  it("refuses a second press while the first still closes the task, worded in the window's language", async () => {
+    const world = settleWorld();
+    const key = world.tasks.get(TASK)?.key;
+    const first = world.done.close(TASK, { fromRecord: true });
+    const second = await world.done.close(TASK, { fromRecord: true });
+    expect(second).toMatchObject({
+      ok: false,
+      text: `Cannot close ${key} "Correct the meter" as done: another settle of it is already in progress. Wait for its outcome.`,
+    });
+    expect(inLanguage("de", () => wordedLine(second))).toBe(
+      `${key} „Correct the meter“ kann nicht als fertig geschlossen werden: Sie wird bereits auf anderem Weg abgeschlossen. Warte auf das Ergebnis.`,
+    );
+    await expect(first).resolves.toMatchObject({ ok: true });
   });
 
   it("carried_on by a part of its own closes it, keeps the part planned and closes its own pull request", async () => {

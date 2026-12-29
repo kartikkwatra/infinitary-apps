@@ -13,8 +13,8 @@ export type LoadDemand = z.infer<typeof loadDemandSchema>;
 
 /**
  * A task's priority as its record keeps it: 0 urgent, 1 high, 2 normal, 3 low.
- * The heavy-run line starts waiting runs by it, then by the memory their task
- * holds, then by join time.
+ * The heavy-run line starts waiting runs by it, an approved change's rebuild
+ * between 0 and 1, then by the memory their task holds, then by join time.
  */
 export const loadPrioritySchema = z.number().int().min(0).max(3);
 /** The priority of a task the line knows nothing about, and of every task an older home names none for. */
@@ -23,6 +23,49 @@ export const NORMAL_PRIORITY = 2;
 export function loadPriority(value: unknown): number {
   return loadPrioritySchema.safeParse(value).success ? (value as number) : NORMAL_PRIORITY;
 }
+
+const wholeSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+/**
+ * A running run over its ask, as the computer that owns the line measured it
+ * (docs/heavy-runs.md, "A run past its ask"). `times` is 1 at twice the ask
+ * (for processors also at least 2 more) and 2, 4 or 8 at that many times it.
+ */
+export const loadOverAskSchema = z.object({
+  /** Its programs held that level's memory for a whole minute or longer. */
+  memory: z
+    .object({
+      times: z.number().int().positive(),
+      heldBytes: wholeSchema,
+      /** The reading counts graphics and compressed memory, as a Mac's does. */
+      footprint: z.literal(true).optional(),
+      overMs: wholeSchema,
+    })
+    .optional(),
+  /** Its programs averaged that level's processors over the last `overMs`, five minutes or a little more. */
+  processors: z
+    .object({
+      times: z.number().int().positive(),
+      used: z.number().finite().nonnegative(),
+      overMs: wholeSchema,
+    })
+    .optional(),
+});
+export type LoadOverAsk = z.infer<typeof loadOverAskSchema>;
+
+const shareSchema = z.number().min(0).max(1);
+/**
+ * A running run that fills the graphics chip of a computer someone uses, as
+ * that computer measured it over the last `overMs`, a minute or a little more
+ * (docs/heavy-runs.md, "A run that fills the graphics chip").
+ */
+export const loadFillsGraphicsSchema = z.object({
+  /** The share of the chip in use, whoever used it. */
+  busyFraction: shareSchema,
+  /** The part of that use its own programs made up. */
+  runPart: shareSchema,
+  overMs: wholeSchema,
+});
+export type LoadFillsGraphics = z.infer<typeof loadFillsGraphicsSchema>;
 
 export const loadRunSchema = z.object({
   id: z.string().uuid(),
@@ -39,6 +82,12 @@ export const loadRunSchema = z.object({
   reserve: loadDemandSchema.optional(),
   /** Its task's priority when it is not normal (2); absent from an older computer. */
   priority: loadPrioritySchema.optional(),
+  /**
+   * Its task owes an approved change's rebuild, so it ranks after urgent (0)
+   * runs and before high (1) ones (`load-rebuilds.md`). Absent for an urgent
+   * task, which the rebuild does not move, and from an older computer.
+   */
+  rebuild: z.literal(true).optional(),
   reason: z.enum(["line", "capacity", "pressure", "unavailable"]).optional(),
   /** First in line and waiting for room: what the line had to give when it last compared. */
   free: z
@@ -87,8 +136,27 @@ export const loadRunSchema = z.object({
    * Absent while its program runs, and from an older computer (`load-processes-left.md`).
    */
   processesLeft: z.number().int().positive().optional(),
+  /** Absent while the run is inside its ask, and from an older computer (`heavy-run-over-ask.md`). */
+  overAsk: loadOverAskSchema.optional(),
+  /**
+   * Absent while it does not, on a computer that cannot read its graphics chip
+   * or whether someone is there, and from an older computer (`graphics-use.md`).
+   */
+  fillsGraphics: loadFillsGraphicsSchema.optional(),
+  /**
+   * It holds room for its task's container, for as long as the container is open.
+   * Absent for a command, and from an older computer (`load-container.md`).
+   */
+  container: z.literal(true).optional(),
 });
 export type LoadRun = z.infer<typeof loadRunSchema>;
+/**
+ * An admitted container stays in the line while its task is open, so it says nothing about
+ * whether the task has a command running. One still waiting does: the command that opens it waits.
+ */
+export function runsNoCommand(run: Pick<LoadRun, "container" | "state">): boolean {
+  return run.container === true && run.state === "running";
+}
 const crewBytesSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 /**
  * The kernel held a task's programs at the crew's memory ceiling, or stopped
@@ -134,6 +202,37 @@ export const captureStopSchema = z.object({
 });
 export type CaptureStop = z.infer<typeof captureStopSchema>;
 /**
+ * A program macOS holds until someone at that Mac answers its question
+ * (`docs/macos-privacy.md`, `load-privacy-waits.md`), or the end of one.
+ */
+export const privacyWaitSchema = z.object({
+  /** Unique to this wait, and what a stop of its program names (`STOP_WAITING_ORDER`). */
+  id: z.string().min(1).max(64),
+  /** Absent when that computer could not tell whose program it is, and for the app's own read. */
+  taskId: z.string().min(1).optional(),
+  /** A name in `MACOS_QUESTIONS`, or `any`; any word is read, since a newer computer may know another question. */
+  question: z.string().min(1).max(40),
+  /** The program's file name, without its folder. */
+  program: z.string().max(200),
+  /** A name in `PRIVACY_WAIT_STATES`; any other word is read as an end this build cannot name. */
+  state: z.string().min(1).max(40),
+  /** macOS still shows the program's own question, also after the program ended. */
+  standing: z.literal(true).optional(),
+  /** Milliseconds since the program began to wait, on that computer's own clock. */
+  agoMs: crewBytesSchema,
+});
+export type PrivacyWait = z.infer<typeof privacyWaitSchema>;
+/** The order that ends a program macOS holds on a computer that runs work, by its task and its wait's id. */
+export const STOP_WAITING_ORDER = "inf:computer:stop-waiting";
+export const stopWaitingOrders = {
+  [STOP_WAITING_ORDER]: {
+    effect: "change",
+    request: z.tuple([z.string().min(1).max(64), z.string().uuid()]),
+    /** False when that program no longer waits, belongs to another task, or could not be ended. */
+    response: z.boolean(),
+  },
+} as const;
+/**
  * Why a line could not keep its saved holds: its disk is full, its folder
  * cannot be written, the saved file cannot be read, or another save failure.
  */
@@ -152,6 +251,8 @@ export const loadSnapshotSchema = z.object({
     .optional(),
   /** The programs this Mac's app stopped for opening a device in the last ten minutes; absent when none, and from an older computer. */
   captureStops: z.array(captureStopSchema).max(50).optional(),
+  /** The programs macOS holds on this Mac, and those it held in the last ten minutes; absent when none, and from an older computer. */
+  privacyWaits: z.array(privacyWaitSchema).max(50).optional(),
   /**
    * The computer's System resource scheduler is off, so its line admits every
    * run at its claim (`load-scheduler.md`). Absent while it is on, and from an
@@ -170,7 +271,7 @@ export const loadSnapshotSchema = z.object({
 export type LoadSnapshot = z.infer<typeof loadSnapshotSchema>;
 /**
  * What tells one snapshot's runs from another's, leaving out each run's age,
- * quiet stretch, the room its line last compared and how much its held disk has free,
+ * quiet stretch, how far it is over its ask, how it fills the graphics chip, the room its line last compared and how much its held disk has free,
  * keeping only that the disk holds it: they move on every reading, so a change here
  * means the runs moved. The room and free disk still reach the task record through
  * the two-second resource feed, which sends every reading.
@@ -182,6 +283,8 @@ export function loadRunsKey(runs: readonly LoadRun[]): string {
         ageMs: _age,
         runningMs: _running,
         quietMs: _quiet,
+        overAsk: _over,
+        fillsGraphics: _graphics,
         free: _free,
         diskFreeBytes,
         onGithub,
@@ -213,7 +316,13 @@ export type ComputerLoadReading = z.infer<typeof computerLoadReadingSchema>;
 export const LOAD_ENDINGS = ["released", "cancelled", "left", "lapsed", "refused"] as const;
 export type LoadEnding = (typeof LOAD_ENDINGS)[number];
 
-const wholeSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+/**
+ * The peak counts graphics and compressed memory, by the kernel's physical
+ * footprint, as a Mac reads it. Absent where the peak is summed resident memory,
+ * as on Linux and Windows and in every record from before (`held-memory.md`),
+ * so peaks of the two readings are never compared as one.
+ */
+export const peakFootprintSchema = z.literal(true).optional();
 
 /**
  * A run that left its line, as the computer that owns the line answers it to
@@ -227,8 +336,9 @@ export const loadEndedRunSchema = z.object({
   taskId: z.string().min(1),
   how: z.enum(LOAD_ENDINGS),
   demand: loadDemandSchema,
-  /** The highest summed resident memory its readings measured while it ran; absent when none did. */
+  /** The most memory its programs held together in any reading while it ran; absent when none measured it. */
   peakBytes: wholeSchema.optional(),
+  peakFootprint: peakFootprintSchema,
   /** How many readings measured it running; 0 when none did. */
   readings: z.number().int().nonnegative(),
   /**
@@ -300,6 +410,12 @@ export const loadOrders = {
         moving: z.array(z.string().min(1)).optional(),
         priorities: z.record(z.string().min(1), loadPrioritySchema).optional(),
         /**
+         * The tasks on that computer that owe an approved change's rebuild
+         * (`load-rebuilds.md`). An older computer reads past it and ranks them
+         * by priority alone; an older home sends none.
+         */
+        rebuilds: z.array(z.string().min(1)).optional(),
+        /**
          * The ended runs the home kept from that computer's earlier answers
          * (`load-ended-runs.md`), which it then stops answering.
          */
@@ -367,7 +483,8 @@ export function loadRunWords(run: LoadRun, label: string): string {
               })
             : m.uiTaskResourceRunAhead({ ahead: formatNumber(run.ahead) });
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
-  const priority = loadPriorityWords(run.priority);
+  // The rebuild, not the task's own priority, is what ranks such a run.
+  const priority = run.rebuild ? m.uiTaskResourceRunRebuild() : loadPriorityWords(run.priority);
   return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
 }
 

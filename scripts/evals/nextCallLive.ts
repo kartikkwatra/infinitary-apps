@@ -219,6 +219,15 @@ export async function nextCallOnce(
   const place = relocated(fork, root, forkId);
   const cwd = place.cwd;
   mkdirSync(cwd, { recursive: true });
+  // The app's client names the working folder in a session's first message, but only on its own
+  // prompt; a fork hands its prompt over as text. A client that records no environment row would
+  // then leave the folder out, so the prompt names it.
+  const named =
+    place.system.includes(cwd) ||
+    place.entries.some((entry) => entry.attachment?.type === "environment");
+  const system = named
+    ? place.system
+    : `${place.system}\n\n# Environment\n - Primary working directory: ${cwd}`;
   // What a read prints lies outside the working copy, as a crewmate's own files would.
   const answers = join(scratch, "answers");
   mkdirSync(answers, { recursive: true });
@@ -266,7 +275,7 @@ export async function nextCallOnce(
       },
       settingSources: [],
       strictMcpConfig: true,
-      systemPrompt: place.system,
+      systemPrompt: system,
       mcpServers: { infinitary: claudeToolServer(tools) } as never,
       model: input.model,
       ...(fork.effort ? { effort: fork.effort as never } : {}),

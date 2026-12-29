@@ -93,6 +93,8 @@ export class RequestedStarts {
         audience === "captain" ? undefined : options.basis,
       );
     }
+    if (this.core.hostOps.startsUnsaved(record))
+      return this.core.hostOps.startUnsaved(record, handle);
     // A task assigned to the first mate is handed to it at once: its Start
     // asks the first mate to do the work itself, so no directions turn waits
     // in between and no crewmate begins.

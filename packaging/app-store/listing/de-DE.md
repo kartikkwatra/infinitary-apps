@@ -36,13 +36,19 @@ Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Ar
 
 ## What's New
 
-- Die App und ihr Widget auf dem Home-Bildschirm öffnen sich wieder auf iPhone und iPad mit iOS 18 bis 25.
-- Eine Aufgabe hat jetzt den Tab „Zeitleiste“, der zeigt, wohin ihre Zeit ging: Arbeit, Prüfungen, Review, Warten auf dich und mehr.
-- Eine Plankarte, die bereit zur Freigabe ist, hat jetzt den Button „Kritik“: Ein unabhängiger Prüfer liest den Plan, und er wird überarbeitet, bevor du entscheidest.
-- Ist dein Computer nicht erreichbar, kannst du in den Einstellungen unter „Dein Computer“ eine andere Adresse für ihn ausprobieren.
-- Wenn du dich auf ein Projekt konzentrierst, lässt der Tab „Panels“ die Panels weg, die du auf andere Projekte festgelegt hast.
-- Deine Crew kann jetzt mit deinem kostenpflichtigen Codex-Abo oder deinem Grok-Abo Bilder erstellen, etwa Symbole und Illustrationen.
-- Ein Wisch über deine Karten dreht die Karte jetzt auch dann, wenn dein Telefon gerade beschäftigt ist.
+- Ruf deinen Ersten Offizier über den Button neben dem Nachrichtenfeld an und sprich es durch. Während des Anrufs kannst du ihn bitten, durch deine Karten zu gehen oder die vorderste zu beantworten. Dafür muss auf deinem Computer ein Live-Sprachmodell gewählt sein.
+- Karten füllen beim Lesen den Bildschirm, auf dem iPhone und in schmalen iPad-Fenstern.
+- Teile eine Karte als Weblink, über den andere sie lesen, abstimmen und Notizen hinterlassen können.
+- Kopiere eine entworfene E-Mail, Antwort oder einen Befehl mit einem Tipp aus einer Karte.
+- Sieh dir ein wartendes Foto vor dem Senden bildschirmfüllend an.
+- Die Einstellungen haben jetzt zwei Seiten, „Erster Offizier“ und „Dieses Telefon“, und du kannst dort nach Updates für deinen Computer suchen.
+- Melde Anstößiges oder Schädliches, das ein Modell geschrieben hat.
+- Die App spricht jetzt Polnisch und Tschechisch.
+- Weniger Wärme und Akkuverbrauch: Panels, die du nicht siehst, ruhen, bis du sie öffnest, und die Crew-Animation hat viel weniger zu tun.
+- Flüssigeres Scrollen und Wischen, während deine Crew arbeitet.
+- „Anmerken“ öffnet jetzt eine Notiz zu beliebigen Wörtern, die du in einer Karte markierst.
+- Der Tab „Aufgaben“ friert bei vielen Aufgaben nicht mehr ein.
+- Videos in Karten spielen ihren Ton auch im Stummmodus ab.
 
 Manches davon braucht die neueste Version von Infinitary auf deinem Computer.
 

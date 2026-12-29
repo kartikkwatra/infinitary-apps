@@ -63,9 +63,19 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - An unmet or unknown condition stays in the direction's text, not a task dispatched to wait for or check it; a direction's typed `until`, below, is the one exception.
   The first mate reconsiders it when relevant facts arrive; unknown is not expired, and a fulfilled condition applies only to authorized work, never authorizes new work itself.
   The agent judges the condition; the host parses no natural-language trigger and adds no polling schedule.
-- Which computer an Automatic task starts on, and when, follows the directions through the computer question (`docs/helper.md`, "Which computer a new task starts on"): the decision model reads the directions against the local time and whether someone is using each computer, facts the host holds as it holds each computer's room.
-  The host parses no hours from a direction; it asks a kept answer that depends on the time or someone's use again at most once a local quarter hour while the task waits, the same sweep that re-reads room, not a schedule of the direction's own.
-  With the computer question off, or answered by a native decision model, nothing but the first mate applies a direction's hours, and its context says so (`readsHours`).
+- Which computer an Automatic task starts on follows the directions through the computer question (`docs/helper.md`,
+  "Which computer a new task starts on"):
+  the decision model reads the directions against whether someone is using each computer,
+  a fact the host holds as it holds each computer's room,
+  and is given no time.
+  The host parses no hours from a direction;
+  it asks a kept answer that holds the task for now,
+  or depends on someone's use,
+  again at most once a local quarter hour while the task waits,
+  the same sweep that re-reads room,
+  not a schedule of the direction's own.
+  A native decision model reads nobody's use, and with the question off only the first mate applies such a direction.
+  A direction is read when a task starts: it moves or pauses no work already running.
 - When the captain says when a computer should take work,
   the hours are that computer's own setting,
   not a direction (`docs/devices.md`,
@@ -74,8 +84,14 @@ Directions are instructions to weigh with the work, not data to search: they nev
   and the app checks them itself on every start it places and for work already there,
   whichever decision model answers;
   no direction,
-  runs_on pin or line keep stands in for them.
-- The app follows directions by itself through its decision uses (`docs/decision-models.md`, "The uses"): which computer a task starts on and when, which model reviews a change, whether a change merges, and whether a computer stays awake while it works.
+  runs_on pin or line keep stands in for them,
+  and nothing reads work hours in a direction.
+- The app follows directions by itself through its decision uses (`docs/decision-models.md`,
+  "The uses"):
+  which computer a task starts on,
+  which model reviews a change,
+  whether a change merges,
+  and whether a computer stays awake while it works.
   The first mate applies the rest with its tools, and tells the captain when a direction asks for something neither can do.
 - A direction may name an open task whose finish retires it (`until`, docs/knowledge.md, "Kept until a task is done"), so it waits for whatever that task waits for: the host retires it when a change task's change ships (closed merged, landed or released, or a merge in it or its parts), or a task that ships nothing closes done after its own waits, such as a tag holding a build, and notes it on the task's timeline; it wakes the first mate once when the task closes any other way, leaving the direction standing (`DirectionsUntilTask`, `../src/core/orchestrator/directionsUntilTask.ts`).
   The named task is a typed fact the host holds, never a condition parsed from the wording.

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { defaultUserDataDir } from "../dispatch-corpus/userData.ts";
+import { accountDataFolder } from "../dispatch-corpus/userData.ts";
 import { openModuleRunner, REPO_ROOT } from "../moduleRunner.ts";
 import type * as NextCall from "./nextCall.ts";
 import type { NextCallAnswer } from "./nextCallLive.ts";
@@ -149,7 +149,7 @@ else {
         const ended = await nextCallLive(
           cases.map((c) => ({ ...c, fork: () => forkOf(c) })),
           {
-            userData: resolve(values["user-data"] ?? defaultUserDataDir()),
+            userData: resolve(values["user-data"] ?? accountDataFolder([values.account!])),
             account: values.account,
             model: values.model,
             scratchRoot: join(out, "scratch"),

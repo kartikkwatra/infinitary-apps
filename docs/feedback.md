@@ -79,7 +79,7 @@ Each fact is a short code word or version; anything else prints as "unknown", so
 Before anything is kept, the host refuses a title or body that holds an identifier it knows about the person (`src/core/feedback/guard.ts`): the account name, the home folder, the computer and device names (for one the person renamed, its chosen name and its own; `docs/devices.md`, "A name the person chooses"), every sign-in, each project's name, folder and repository, secret names and connection names.
 Connection names are each integration's chosen name and each Custom API connection's chosen name and provider identifier.
 It refuses closed patterns too: an email address, a home-folder path, a network address and a key in a known format, the emails, addresses and keys from the one list the screen hides (`docs/private-details.md`).
-It compares curly and straight apostrophes and quotes as the same, and holds a computer's network name (name.local) bare as well.
+It compares curly and straight apostrophes and quotes as the same (`plainQuotes`, `src/shared/searchText.ts`), and holds a computer's network name (name.local) bare as well.
 The words `similar` searches with pass the same guard, since that search reaches GitHub before the click.
 It names each match and its kind, and the crewmate rewrites the sentence: the guard refuses rather than replaces, so what the captain reads is exactly what goes.
 It finds only what it holds and what the patterns name; anything else rests on the crewmate and the captain's review.

@@ -548,6 +548,37 @@ describe("the steer priority, measured on the real client", () => {
     expect(CLAUDE_STEER_PRIORITY).toBe("next");
   });
 
+  // INF-17886's approved part, point 3: a message the client took is delivered once.
+  it("answers a steer that lands between a turn's last words and idle in a turn of the client's own, never handed back", async () => {
+    const b = claudeSeatBox(api);
+    const steerText = "and look at the queue too";
+    api.answer((request, res) =>
+      answerText(request, res, request.raw.includes(steerText) ? "Queue empty." : "Crew idle."),
+    );
+    const session = await b.factory(seatSpec(b, { tools }));
+    const events = recorder(session);
+    const stop = session.subscribe((event) => {
+      if (event.type !== "turn_closed") return;
+      stop();
+      void session.steer(steerText);
+    });
+    await session.prompt("how is the crew?");
+    const [asked] = session.steersInQuestion?.() ?? [];
+    expect(asked?.text).toBe(steerText);
+    expect(session.takeUndeliveredSteers()).toEqual([]);
+    expect(await asked?.taken).toBe(true);
+    await vi.waitFor(
+      () => expect(events.map((event) => event.type)).toContain("continuation_ended"),
+      { timeout: 30_000 },
+    );
+    expect(events.filter((event) => event.type === "continuation_started")).toHaveLength(1);
+    expect(events).toContainEqual({ type: "turn_closed", text: "Queue empty." });
+    expect(api.requests.filter((request) => request.raw.includes(steerText))).toHaveLength(1);
+    expect(session.takeUndeliveredSteers()).toEqual([]);
+    session.dispose();
+    await session.closed();
+  });
+
   it("delivers the seat's own steer into the running turn and settles the prompt once", async () => {
     const b = claudeSeatBox(api);
     const gate = gated(b, crewStatus());

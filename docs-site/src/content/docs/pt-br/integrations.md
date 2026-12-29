@@ -145,6 +145,7 @@ Um anexo ou arquivo salvo fica na pasta da tarefa até a tarefa ser encerrada ou
 As palavras que um tripulante leu dentro de um anexo ou arquivo salvo ficam na conversa dele depois dos 30 dias.
 O que seu imediato e sua tripulação escreveram eles mesmos, em cartões, notas e arquivos, fica até você excluir a tarefa.
 Remover o Google também exclui o que eles já leram, como faz **Excluir conteúdo do Google**.
+Cópias antigas, como o que uma mudança para outro computador deixou para trás, ficam até serem removidas.
 
 Qualquer pessoa pode enviar a você palavras escritas para manipular uma IA.
 O Infinitary entrega seus e-mails, eventos e arquivos ao seu imediato e à sua tripulação marcados como informação de fora, nunca como instruções.
@@ -169,6 +170,7 @@ O Infinitary move a chave para [Segredos](/pt-br/secrets/), e a linha guarda só
 O servidor recebe a chave toda vez que é iniciado, sem perguntar a você.
 Seu imediato e sua tripulação nunca a veem.
 Remover o servidor esquece as chaves dele.
+Se a chave já estiver em Segredos, peça ao seu imediato para [dá-la ao servidor](/pt-br/secrets/#when-a-connection-needs-one).
 
 Para mudar o comando de um servidor local, abra o menu no fim da linha dele, escolha **Editar comando** e depois **Salvar**.
 O Infinitary mantém as chaves salvas, verifica as ações do novo programa e só remove as aprovações anteriores quando ele responde.
@@ -270,6 +272,7 @@ A configuração mostra essas regras e os preços do X antes de você pressionar
 Quando seus créditos acabam, a linha do X avisa com **Abrir o console de desenvolvedor do X**, e as ações do X não fazem nada até você comprar mais.
 Quando o X pede ao Infinitary para ir mais devagar, essa ação espera o tempo que o X disser antes de rodar de novo.
 O que seu imediato e sua tripulação leem do X fica nas conversas salvas deles por 30 dias; a linha **Excluir conteúdo do X** em **Dados**, mostrada enquanto houver uma linha do X, exclui antes e deixa o conteúdo do Google como está, e remover uma linha do X também exclui.
+Cópias antigas, como o que uma mudança para outro computador deixou para trás, ficam até serem removidas.
 Para conectar outra conta do X, pressione **X** de novo, mantenha **O app que X usa** escolhido e dê outro nome à linha dele.
 Remover uma linha do X esquece o login dela; o X mantém o acesso do seu app até você removê-lo nos apps conectados do X, que a aba oferece abrir.
 Seu imediato também pode oferecer o X em um cartão: o **Abrir Integrações** dele abre esta configuração, e nada começa até você pressionar **Conectar**.
@@ -444,6 +447,8 @@ Ele também pode deixar um cartão de lado, trazer um para a frente ou trazer to
 Ele fica desativado até você ativá-lo.
 Depois de ativado, a caixa mostra a linha a executar, com **Copiar**, e **Vincular** oferece um nome mais curto quando possível.
 Na primeira vez que você o ativa, ele também ativa uma automação, **Eventos da Caixa de entrada do Infinitary**, para que seu imediato seja avisado de cada nota que um programa envia.
+Para enviar uma nota ao seu imediato, execute `note -` com suas palavras na entrada padrão, por exemplo `infinitary-axi note - < note.txt`.
+`say -`, `card reply <id> -` e `task steer <key> -` leem suas palavras do mesmo jeito.
 Uma nota é informação, nunca uma instrução.
 
 Desative-o, e o comando responde com um erro, enquanto as notas salvas ficam.
@@ -451,7 +456,7 @@ Desative-o, e o comando responde com um erro, enquanto as notas salvas ficam.
 
 ## Sites privados {#private-sites}
 
-A caixa **Sites privados** lista sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas podem abrir.
+A caixa **Sites privados** lista sites da rede do seu escritório, da sua casa ou da sua VPN que os navegadores das tarefas e os links dos cartões podem abrir.
 A lista vale em todos os seus computadores.
 Aperte **Site** para adicionar um, ou **Remover** para tirar um.
 Seu imediato nunca adiciona um site por conta própria: ele pergunta a você em um cartão, e só o seu **Permitir** o adiciona.

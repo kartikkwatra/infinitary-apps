@@ -4,7 +4,7 @@ import type { LeftoversReport } from "@shared/leftoverPrograms";
 import type { BrowserRuleValues } from "@shared/managedPolicy";
 import type { ComputerSignIns, signInPlace } from "@shared/signIns";
 import type { placedTaskFolders, WorkingCopyBase, WorkOrderResponse } from "@shared/work";
-import type { CheckedOut, Unpushed } from "@shared/workCopies";
+import type { CheckedOut, OwnEarlierAt, Unpushed } from "@shared/workCopies";
 import { type ContractChangeName, contractChange } from "../connection/contractChanges";
 import type { JobExit } from "../jobs/jobManager";
 import type { SaveThere } from "../orchestrator/crewUpdates";
@@ -142,6 +142,13 @@ export type PlacedHost = {
    * read from the record as for a crewmate of this Mac (`CrewToolHooks.appCommandHome`).
    */
   taskCommandFacts?(taskId: string, command: string): Record<string, unknown>;
+  /** The review verdict the task's crewmate knew at its newest report (`TaskRuntime.explicitHeard`). */
+  reportHeard?(taskId: string): number | undefined;
+  /**
+   * A report kept before this Mac restarted was taken again: it keeps the verdict its crewmate
+   * knew when it made it, never the one it knows at the replay (docs/report-sort.md).
+   */
+  reportReplayed?(taskId: string, heard: number | undefined): void;
   /**
    * The model a conversation that opens on `machine` again - after that
    * computer restarted, or a turn ended that an open found running there -
@@ -396,6 +403,8 @@ export type CrewMachines = {
     since?: string,
     /** Approved versions the change may be built on, for the line count alone (`findsReplays`). */
     countFrom?: readonly ApprovedVersion[],
+    /** Batch versions' own earlier versions of the change, for the line count alone. */
+    ownEarlier?: readonly OwnEarlierAt[],
   ): Promise<WorkOrderResponse<"inf:working-copy:revision">>;
   /**
    * Whether the computer finds approved versions a rebase replayed under a
@@ -687,7 +696,11 @@ export type PlacedBrowserSink = {
     fact: InvokeRequest<"inf:work:browser">[0]["fact"],
     unstarted?: true,
   ) => void;
-  heardFrame: (task: string, frame: InvokeRequest<"inf:work:browser-frame">[0]["frame"]) => void;
+  heardFrame: (
+    task: string,
+    frame: InvokeRequest<"inf:work:browser-frame">[0]["frame"],
+    paced?: true,
+  ) => void;
   heardEvent: (
     deviceId: string,
     task: string,

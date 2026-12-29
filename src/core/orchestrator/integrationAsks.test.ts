@@ -46,6 +46,7 @@ import { WRITE_ANSWERED_LEAD } from "./deliveryWakes";
 import type { WriteAskSent } from "./githubGateway";
 import { integrationAheadCard } from "./integrationAheadCard";
 import { integrationApprovalCard } from "./integrationApprovalCard";
+import { withPlaceQuestion } from "./placeQuestion";
 import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
@@ -1127,11 +1128,15 @@ describe("a place's own question on its confirmation card", () => {
     );
     expect(card?.body).not.toContain("data-inf-ask-row");
     expect(card?.title).toBe(integrationsConfirmTitle({ asker: "Gmail", action: "Send an email" }));
+    // The captain's screens draw Google's words; the saved card, which agents read too, holds none.
+    const shown = card && withPlaceQuestion(card, h.tasks);
     // Google's Markdown bold shows as bold, and its other words as text, never markup.
-    expect(card?.body).toContain(
+    expect(shown?.body).toContain(
       "<strong>Send an email</strong> to lena@ortiz-studio.com?\n\nSubject: Paid &lt;invoice 2214&gt;",
     );
-    expect(card?.body).toContain(question.question);
+    expect(shown?.body).toContain(question.question);
+    expect(card?.body).not.toContain("invoice 2214");
+    expect(card?.body).not.toContain(question.question);
     expect(card?.body).toContain(integrationsConfirmKeeps({ asker: "Gmail" }));
     // The choices are the card's buttons, so the body holds no field to pick in.
     expect(card?.body).not.toContain("<input");

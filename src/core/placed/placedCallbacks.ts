@@ -19,7 +19,7 @@ import type { PlacedSession } from "./placedSession";
  * The callbacks a crewmate's conversation on a computer that runs work asks
  * of the home (docs/helper.md, "Work requests"): each done here exactly as
  * for a crewmate of this Mac, by the callbacks its session was opened with,
- * once its non-repeatable change is marked begun (`PlacedLedger.begin`).
+ * once its non-repeatable change is marked begun on disk (`PlacedLedger.begin`).
  * What a card shows or a report hands on arrives as files, kept under the
  * task's own folders here.
  */
@@ -97,7 +97,7 @@ async function answerInWords(
       const { event } = request as InvokeRequest<"inf:work:browser-event">[0];
       const browsers = reach.browsers();
       if (!browsers) throw new NotHeldHere(`${HERE.This} is still starting.`);
-      placed.ledger.begin(channel, request);
+      await placed.ledger.begin(channel, request);
       browsers.heardEvent(placed.deviceId, placed.task, event);
       return { ok: true };
     }
@@ -105,7 +105,7 @@ async function answerInWords(
       break;
   }
   const session = await placed.live();
-  placed.ledger.begin(channel, request);
+  await placed.ledger.begin(channel, request);
   const callbacks = session.callbacks;
   const missing = (): never => {
     throw new Error("That tool is not this task's.");
@@ -199,6 +199,14 @@ async function answerInWords(
       callbacks?.onImageUsage?.({ accountId, model, usage });
       return { ok: true };
     }
+    // The switch as it stands; a session served no video tool here hears it off.
+    case "inf:work:video-choice":
+      return callbacks?.videoChoice?.() ?? { grok: false, model: "full" };
+    case "inf:work:video-usage": {
+      const { accountId, model, usage } = request as InvokeRequest<"inf:work:video-usage">[0];
+      callbacks?.onVideoUsage?.({ accountId, model, usage });
+      return { ok: true };
+    }
     case "inf:work:check-change": {
       if (!reach.takesCheckDeclarations(placed.deviceId))
         return {
@@ -268,10 +276,15 @@ async function answerInWords(
 }
 
 /** A report a turn gave before this Mac restarted, given to the turn this Mac follows now. */
-export async function replayReport(session: PlacedSession, line: CallLine): Promise<void> {
+export async function replayReport(
+  session: PlacedSession,
+  line: CallLine,
+  task: string,
+  host: Pick<PlacedHost, "reportReplayed"> | undefined,
+): Promise<void> {
   if (!line.report) return;
   session.followReport();
-  const { text, summary, declared } = line.report;
+  const { text, summary, declared, heard } = line.report;
   try {
     await session.callbacks?.onReport?.(
       text,
@@ -280,7 +293,10 @@ export async function replayReport(session: PlacedSession, line: CallLine): Prom
     );
   } catch {
     // Refused again now: it was refused or answered then, and the crewmate read that.
+    return;
   }
+  // Taken again, the report read the verdict known now, which may be one written after it.
+  host?.reportReplayed?.(task, heard ?? undefined);
 }
 
 /**

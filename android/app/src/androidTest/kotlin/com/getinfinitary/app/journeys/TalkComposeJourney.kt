@@ -36,6 +36,8 @@ class TalkComposeJourney : TalkJourney() {
         relaunch()
         val fixture = home("talk-fixture")
         val words = fixture.getString("text")
+        // Beside a card the box at rest draws no Photos button; focus draws it.
+        focusMessageBox()
         choosePhoto(By.res("photos-button"), "photo-chip")
         type(By.res("message-input"), words)
         picture("message-and-photo")
@@ -123,7 +125,12 @@ class TalkComposeJourney : TalkJourney() {
         tap(By.res("photo-chip-remove"))
         requireSoon("The photo's chip stayed after a tap on its cross") { count(By.res("photo-chip")) == 0 }
         fact("Removing the photo keeps the unsent words") { requireWords(By.res("message-input"), words, "The box's words after removing the photo") }
+        // Photos beside a card needs the box's focus, which raises the keyboard; Back takes it down before the picker, as
+        // a trip to the picker with the keyboard up leaves a later Back to a keyboard that is gone (INF-16557).
+        focusMessageBox()
+        keyboardDownIfUp()
         choosePhoto(By.res("photos-button"), "photo-chip")
+        keyboardDownIfUp()
         // The tabs in their order, Activity last; the message box is Home's alone.
         for (name in listOf("tasks", "activity", "home")) {
             tab(name)
@@ -160,6 +167,15 @@ class TalkComposeJourney : TalkJourney() {
             }
             picture("draft-landscape")
             fact("On its side the card's choice can be read and pressed above the box") {
+                // Scrolling the card to its choice is reading, which can step the box aside short of the card's end; the end
+                // of the words brings it back, and the choice must still show above it there
+                // (docs/android/reading-nearly-full-screen.md).
+                reveal(By.res(Pattern.compile("card-action-.*")), "a choice of the card on its side")
+                for (step in 0 until 3) {
+                    if (waitFor(By.res("message-box"), 1_000) != null) break
+                    cardScroller()?.fling(Direction.DOWN)
+                    CardNodes.awaitSettled()
+                }
                 val action = reveal(By.res(Pattern.compile("card-action-.*")), "a choice of the card on its side")
                 val box = requireVisible(By.res("message-box"), "the box on its side").visibleBounds
                 requireThat(action.visibleBounds.bottom <= box.top + 1, "The choice at ${action.visibleBounds} lies under the box at $box")
@@ -321,8 +337,10 @@ class TalkComposeJourney : TalkJourney() {
         val waitingTitle = waiting.getString("title")
         showCard(waitingTitle)
         var opened = false
-        fact("With a card up the newest round stays, and opens the Conversation") {
-            requireVisible(By.res("last-turn-you"), "the newest round with a card up")
+        fact("With a card up the focused box shows the newest round, which opens the Conversation") {
+            // With a card up the box rests on one line beside the pager; focused, its newest round shows above it.
+            focusMessageBox()
+            requireVisible(By.res("last-turn-you"), "the newest round over the focused box with a card up")
             tap(By.res("last-turn-you"))
             requireVisible(By.res("conversation-sheet"), "the Conversation the newest round opens")
             opened = true
@@ -403,12 +421,14 @@ class TalkComposeJourney : TalkJourney() {
             waitUntilEnabled(By.res("card-send"), "The reply's Send")
             reveal(By.res("card-send"), "the reply's Send").tapWhenStill()
             fact("The line typed under $cardTitle is the newest round") {
+                // The card stays up and the reply's send drops all focus, so the box rests and draws no last turn until focused.
+                focusMessageBox()
                 requireSoon("The line typed under $cardTitle is not the newest round", 15_000) { wordsIn(device.findObject(By.res("last-turn-card"))).contains(cardTitle) }
                 requireWords(By.res("last-turn-you"), words, "The round's typed words")
             }
             if (message) {
                 fact("A line under the first mate's own card keeps its reply line") { requireVisible(By.res("last-turn-reply"), "the reply line") }
-                fact("The typed round keeps its place through a change of appearance") { appearances("strip-typed-under-card", By.res("last-turn-card"), "the newest card round") }
+                fact("The typed round keeps its place through a change of appearance") { appearances("strip-typed-under-card", By.res("last-turn-card"), "the newest card round", focused = true) }
             } else {
                 fact("A line under a crewmate's card is no message and has no reply line") { requireAbsent(By.res("last-turn-reply"), "a reply line") }
                 fact("While the first mate works, the card round starts with its mark, in the logo column") {
@@ -461,6 +481,8 @@ class TalkComposeJourney : TalkJourney() {
         requireThat(first.optString("you") == words, "The Mac keeps ${first.optString("you")}")
         val firstAsk = first.getString("askId")
         fact("The revert icon stands beside the newest message, named for what it does") {
+            // Beside a card the box at rest draws no last turn, and the send dropped the box's focus.
+            focusMessageBox()
             val revert = requireVisible(By.res("last-turn-revert"), "the revert icon", 15_000)
             requireThat(revert.contentDescription == "Revert your last message", "The icon reads ${revert.contentDescription}")
         }
@@ -469,6 +491,8 @@ class TalkComposeJourney : TalkJourney() {
         showCard(notice)
         var latest = words
         fact("A long press offers Edit, whose send replaces the message") {
+            // The notice card is up and the words went in by set-text, so the box rests and draws no last turn until focused.
+            focusMessageBox()
             requireVisible(By.res("last-turn-you"), "the newest message").holdWhenStill()
             requireVisible(By.res("last-turn-menu-edit"), "Edit in the message's menu")
             requireVisible(By.res("last-turn-menu-revert"), "Revert in the message's menu")
@@ -489,7 +513,7 @@ class TalkComposeJourney : TalkJourney() {
         }
         fact("The revert icon takes the newest message back, once") {
             requireVisible(By.res("last-turn-revert"), "the replacement's revert icon", 15_000)
-            appearances("last-turn-revert", By.res("last-turn-revert"), "the revert icon")
+            appearances("last-turn-revert", By.res("last-turn-revert"), "the revert icon", focused = true)
             tap(By.res("last-turn-revert"))
             requireVisible(By.res("last-turn-reverted"), "Reverted at the tap")
             requireThat(waitForGone(By.res("last-turn-revert")), "Once taken back the icon leaves")

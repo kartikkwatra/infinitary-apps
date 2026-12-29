@@ -34,10 +34,10 @@
     "many": "{count} cartões",
     "other": "{count} cartões"
   },
-  "uiCardListLabel": "Cartões esperando por você",
+  "uiCardListLabel": "Cartões abertos",
   "uiCardListShow": "Lista",
   "uiCardListStack": "Pilha",
-  "uiCardListTitle": "Aguardando você",
+  "uiCardListTitle": "Cartões abertos",
   "uiCardListWorking": "Tripulante trabalhando",
   "uiCardMaximize": "Maximizar o cartão",
   "uiCardNextQuestion": "Próxima pergunta",
@@ -139,6 +139,10 @@
   "uiTaskFactsBrowser": "Navegador",
   "uiTaskFactsBudget": "Orçamento: {spent}",
   "uiTaskFactsChecks": "Verificações",
+  "uiTaskFactsChecksAfter": "{checks} após {duration}",
+  "uiTaskFactsChecksFor": "{checks} há {duration}",
+  "uiTaskFactsChecksIn": "{checks} em {duration}",
+  "uiTaskFactsChecksStarted": "Início {started}",
   "uiTaskFactsDifficulty": "Dificuldade",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -188,6 +192,9 @@
   "uiTaskPriorityLow": "Baixa",
   "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Urgente",
+  "uiTaskResourceGraphics": "{percent}% do chip gráfico",
+  "uiTaskResourceMemoryGb": "{size} GB de memória",
+  "uiTaskResourceMemoryMb": "{size} MB de memória",
   "uiTaskResourceRun": "Execução",
   "uiTaskResourceRunAhead": "{ahead} à frente",
   "uiTaskResourceRunDeclared": {
@@ -219,6 +226,7 @@
     "other": "Programa encerrado neste computador · restam {processes} processos"
   },
   "uiTaskResourceRunReadingsUnavailable": "leituras indisponíveis",
+  "uiTaskResourceRunRebuild": "passa na frente: refaz uma alteração aprovada",
   "uiTaskResourceRunRunning": "Executando em {computer}",
   "uiTaskResourceRunRunningHere": "Executando neste computador",
   "uiTaskResourceRunUnavailable": "Status da execução indisponível em {computer}",

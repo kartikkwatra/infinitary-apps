@@ -1,3 +1,4 @@
+import { windowFrameDocument, windowFrameMessage } from "@shared/browserFrames";
 import {
   CARD_LINK_ALLOWANCE,
   type CardLinkRefusal,
@@ -22,6 +23,7 @@ import { createPortal } from "react-dom";
 import { useShellStore } from "../../app/store";
 import { Button, Input, Switch } from "../../design";
 import { useModalKeys } from "../../design/core/modalKeys";
+import { postToFrame } from "../../plugins/frames/postToFrame";
 import { cardStylesheet } from "../prototypeSrcdoc";
 import { useCardLinks } from "./cardLinksView";
 import { sharePreviewPage } from "./previewPage";
@@ -359,19 +361,21 @@ export function SharePanel({ cardId, onClose }: { cardId: string; onClose: () =>
                 >
                   <span style={{ minWidth: 0, display: "grid" }}>
                     <span style={{ fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>
-                      {KIND_WORDS[detail.kind]()} ·{" "}
-                      {m.cardShareDetailCount({ count: detail.count })}
+                      {detail.kind === "key" && detail.text !== undefined
+                        ? m.cardShareKindNamed()
+                        : KIND_WORDS[detail.kind]()}{" "}
+                      · {m.cardShareDetailCount({ count: detail.count })}
                     </span>
                     <span
                       className="inf-mono"
                       style={{ ...QUIET, overflowWrap: "anywhere", color: "var(--fg-1)" }}
                     >
-                      {detail.kind === "key" ? m.cardShareKeyNeverShown() : detail.text}
+                      {detail.text ?? m.cardShareKeyNeverShown()}
                     </span>
                   </span>
-                  {detail.kind === "key" ? null : (
+                  {detail.text === undefined ? null : (
                     <Switch
-                      aria-label={m.cardShareDetailShow({ text: detail.text ?? "" })}
+                      aria-label={m.cardShareDetailShow({ text: detail.text })}
                       checked={detail.shown}
                       onChange={(on) =>
                         change({
@@ -617,10 +621,10 @@ function PreviewFrame({
   useEffect(() => {
     let documentId: string | undefined;
     const send = (message: Record<string, unknown>) =>
-      frame.current?.contentWindow?.postMessage({ fm: FRAME_BRIDGE_VERSION, ...message }, "*");
+      postToFrame(frame.current?.contentWindow, { fm: FRAME_BRIDGE_VERSION, ...message });
     const heard = (event: MessageEvent) => {
       if (event.source === null || event.source !== frame.current?.contentWindow) return;
-      const parsed = frameMessageSchema.safeParse(event.data);
+      const parsed = frameMessageSchema.safeParse(windowFrameMessage(event.data));
       if (!parsed.success) return;
       const message = parsed.data;
       if (message.type === "ready") {
@@ -656,7 +660,7 @@ function PreviewFrame({
       data-share-preview=""
       {...(drawn === srcdoc ? { "data-frame-drawn": "" } : {})}
       sandbox={FRAME_SANDBOX}
-      srcDoc={srcdoc}
+      srcDoc={windowFrameDocument(srcdoc)}
       style={{
         width: "100%",
         // The hairline counts inside the full width, or the frame is 2px wider than the panel, which then scrolls

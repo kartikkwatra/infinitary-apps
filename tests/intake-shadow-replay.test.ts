@@ -85,6 +85,18 @@ const ANSWERS = {
       ],
       unread: [],
     },
+    judge: {
+      items: [
+        {
+          number: 210,
+          answers: [
+            { answer: "needs-info", why: "It gives no steps and no version.", where: "#210" },
+          ],
+          looked: ["docs/README.md"],
+          odd: [],
+        },
+      ],
+    },
     drafter: {
       drafts: [
         {
@@ -96,6 +108,7 @@ const ANSWERS = {
           disposition: "needs-info",
           offer: null,
           why: "A bug report with an empty body gives neither steps nor a version.",
+          fits: [{ answer: "needs-info", why: "It gives no steps and no version.", where: "#210" }],
           claims: [
             {
               text: "The issue body is empty and gives no steps, version, observed result or expected result.",
@@ -129,25 +142,31 @@ const ANSWERS = {
   },
 };
 
-/** What the stand-in saw of one drafter or checker run. */
-type Seen = { role: string; cwd: string; settingsBytes: number; denied: string[] };
+/** What the stand-in saw of one drafter, checker or judge run. */
+type Seen = {
+  role: string;
+  sawDrafts: boolean;
+  cwd: string;
+  settingsBytes: number;
+  denied: string[];
+};
 
 /**
  * A stand-in for Claude Code: it answers each role from `ANSWERS` by the item it was handed, and
  * reports item 117's drafter as refused its input file. It keeps the folder and settings it got.
  */
 const STAND_IN = `#!/usr/bin/env node
-const { appendFileSync, readFileSync, statSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync, statSync } = require("node:fs");
 const { join } = require("node:path");
 const arg = (name) => process.argv[process.argv.indexOf(name) + 1];
 const prompt = readFileSync(arg("--system-prompt-file"), "utf8");
-const role = prompt.startsWith("# Outside intake drafts, on GitHub") ? "drafter" : prompt.startsWith("# Outside intake check, on GitHub") ? "checker" : "reader";
+const role = prompt.startsWith("# Outside intake drafts, on GitHub") ? "drafter" : prompt.startsWith("# Outside intake check, on GitHub") ? "checker" : prompt.startsWith("# Outside intake answers, on GitHub") ? "judge" : "reader";
 const input = role === "reader" ? readFileSync(0, "utf8") : readFileSync(join(".intake-shadow", "digests.json"), "utf8");
 const number = JSON.parse(input).items[0].number;
 const answers = JSON.parse(readFileSync(join(__dirname, "answers.json"), "utf8"));
 const deny = JSON.parse(readFileSync(arg("--settings"), "utf8")).permissions.deny;
 if (role !== "reader") appendFileSync(join(__dirname, "seen.jsonl"), JSON.stringify({
-  role, cwd: process.cwd(), settingsBytes: statSync(arg("--settings")).size,
+  role, sawDrafts: existsSync(join(".intake-shadow", "drafts.json")), cwd: process.cwd(), settingsBytes: statSync(arg("--settings")).size,
   denied: deny.flatMap((rule) => rule.match(/^Read\\(\\/(\\/.+)\\/\\*\\*\\)$/)?.[1] ?? []),
 }) + "\\n");
 const refused = role === "drafter" && number === 117;
@@ -216,7 +235,13 @@ it("ends with an error naming the case whose agent was refused its files, and gi
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line) as Seen);
-  expect(seen.map((s) => s.role)).toEqual(["drafter", "drafter", "checker"]);
+  expect(seen.map((s) => [s.role, s.sawDrafts])).toEqual([
+    ["drafter", false],
+    ["drafter", false],
+    ["checker", true],
+    ["judge", false],
+    ["judge", false],
+  ]);
   for (const { cwd, settingsBytes, denied } of seen) {
     expect(settingsBytes).toBeLessThan(SETTINGS_LIMIT_BYTES);
     expect(denied.length).toBeGreaterThan(0);

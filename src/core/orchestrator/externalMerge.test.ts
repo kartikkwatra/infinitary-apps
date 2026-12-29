@@ -108,6 +108,7 @@ function fixture() {
     drawsMergedLine: () => false,
     hostCards: { withdrawHostCard: vi.fn() },
     values: () => [],
+    asking: { listOpen: () => [] },
     stored: () => undefined,
     shownAt: () => 0,
     scheduleBroadcast: vi.fn(),

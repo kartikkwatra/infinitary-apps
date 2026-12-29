@@ -2,7 +2,7 @@ import InfinitaryKit
 import SwiftUI
 
 /// The card pane's pinned footer: the Mac's footer order, the choice row, the question stepper, the reply field and the
-/// approval foot. Split from PhoneCards.swift; the pane's state stays there.
+/// approval foot. The pane's state stays in PhoneCardPane.swift.
 
 extension PhoneCardPane {
     /// INF-944 item 5 with the captain's INF-945 pick: the Mac's row, pinned under a hairline while the body runs on beneath.
@@ -109,9 +109,28 @@ extension PhoneCardPane {
                 discardOffer = nil
                 if confirm { sendChoice(discard) }
             }
+            .modifier(showsWhole(back: back))
+        } else if shown, back == showsBack, !card.isPast, carefulOffer == PhoneSwipeCardVersion(card),
+                  let careful = card.actions.first(where: { PhoneTheirs.carefulQuestion(card.value, action: $0) != nil }),
+                  let words = PhoneTheirs.carefulQuestion(card.value, action: careful) {
+            ConfirmQuestion(
+                words: words, yes: PhoneMessages.cardCarefulConfirmYes(), style: .primary, identifier: "card-careful",
+                enabled: !host.changing && session.canChange && host.cardReady && !carry.holds
+            ) { confirm in
+                carefulOffer = nil
+                if confirm { sendChoice(careful) }
+            }
+            .modifier(showsWhole(back: back))
         } else {
             ordinaryChoices
         }
+    }
+
+    /// A question is taller than the choices it replaces, so in the face's scroller it opens with its buttons in view.
+    /// Keyed to the question's own height, never the card's: a fold opened or a body still growing while the question
+    /// waits must not move what the captain reads, and a question on the thread's back must not move the face behind it.
+    func showsWhole(back: Bool) -> PhoneLaidOut {
+        PhoneLaidOut { if !back { questionLaidOut += 1 } }
     }
 
     @ViewBuilder var ordinaryChoices: some View {
@@ -239,7 +258,7 @@ extension PhoneCardPane {
                                  onRemove: { note in notes.removeAll { PhoneCardNotes.same($0, note) } }, failures: noteFailures)
             }
             if !photos.isEmpty {
-                PhonePhotoChips(photos: $photos, look: $look, identifier: "reply-photo-chip", typing: replyFocus != nil,
+                PhonePhotoChips(photos: $desk.photos, look: $look, identifier: "reply-photo-chip", typing: replyFocus != nil,
                                 here: shown && visible && showsBack == (side == .back)) { replyFocus = side }
             }
             HStack(alignment: .bottom, spacing: 0) {
@@ -276,7 +295,7 @@ extension PhoneCardPane {
                 }
                 .disabled(!PhonePictureBudget.hasRoom(held: photos.map(\.data.count), sets: session.homeTakesPictureSets) || host.changing)
                 .accessibilityIdentifier("reply-photos")
-                TextField(PhoneCardWords.replyHint, text: $reply, axis: .vertical).lineLimit(messageContext.pencilRoom ? 4...5 : 1...5)
+                TextField(PhoneCardWords.replyHint, text: $desk.reply, axis: .vertical).lineLimit(messageContext.pencilRoom ? 4...5 : 1...5)
                     .padding(.vertical, PhoneTheme.space2).frame(minHeight: 44)
                     .focused($replyFocus, equals: side).accessibilityIdentifier("card-reply")
                     .onAppear { if pendingFocus == side { replyFocus = side; pendingFocus = nil } }
@@ -314,9 +333,9 @@ extension PhoneCardPane {
         let titleNames = phrases.contains { card.title.contains($0) }
         return VStack(alignment: .leading, spacing: PhoneTheme.space2) {
             ForEach(titleNames ? [] : use.secrets, id: \.ref) { secret in
-                let name = Text(secret.label).font(PhoneFont.headline).foregroundStyle(PhoneTheme.text)
-                let detail = Text(use.detail(secret).joined(separator: " · ")).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary)
-                Text("\(name)  \(detail)")
+                let said = PhoneWords.row([secret.label, PhoneWords.row(use.detail(secret)).joined()], between: "  ")
+                (Text(said[0]).font(PhoneFont.headline).foregroundStyle(PhoneTheme.text)
+                    + Text(said[1]).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary))
                     .accessibilityLabel(use.named(secret)).accessibilityIdentifier("approval-secret-\(secret.ref)")
             }
             let choices = footerOrder.map { ($0, secrets.choice($0["id"].text, for: use)) }, computer = session.mac.name, choose = { (action: PhoneJSON, choice: PhoneSecrets.Choice) in
@@ -386,21 +405,45 @@ extension PhoneCardPane {
 private struct DiscardQuestion: View {
     let enabled: Bool
     let answer: (Bool) -> Void
+
+    var body: some View {
+        ConfirmQuestion(
+            words: PhoneMessages.cardMergeDiscardConfirm(), yes: PhoneMessages.cardMergeDiscard(), style: .danger,
+            identifier: "card-discard", enabled: enabled, answer: answer)
+    }
+}
+
+/// Tells once a view is laid out, and again only when its own height changes.
+struct PhoneLaidOut: ViewModifier {
+    let laidOut: () -> Void
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in laidOut() }
+    }
+}
+
+/// A choice that asks first, in place of the foot's choices: its question, then Cancel, focused, and the choice itself.
+private struct ConfirmQuestion: View {
+    let words: String
+    let yes: String
+    let style: PhoneChoiceStyle.Kind
+    let identifier: String
+    let enabled: Bool
+    let answer: (Bool) -> Void
     @FocusState private var cancelling: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            Text(PhoneMessages.cardMergeDiscardConfirm()).foregroundStyle(PhoneTheme.secondary)
+            Text(words).foregroundStyle(PhoneTheme.secondary)
             PhoneChoiceRow {
                 Button(PhoneMessages.recordDropCancel()) { answer(false) }
                     .buttonStyle(PhoneChoiceStyle(.secondary))
                     .focusable().focused($cancelling)
-                    .accessibilityIdentifier("card-discard-cancel")
-                Button(PhoneMessages.cardMergeDiscard()) { answer(true) }
-                    .buttonStyle(PhoneChoiceStyle(.danger))
+                    .accessibilityIdentifier("\(identifier)-cancel")
+                Button(yes) { answer(true) }
+                    .buttonStyle(PhoneChoiceStyle(style))
                     .disabled(!enabled)
                     .onKeyPress(.return) { .handled }
-                    .accessibilityIdentifier("card-discard-confirm")
+                    .accessibilityIdentifier("\(identifier)-confirm")
             }
         }.onAppear { cancelling = true }
     }

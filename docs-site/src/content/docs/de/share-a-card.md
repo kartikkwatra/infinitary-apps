@@ -21,7 +21,7 @@ Nichts verlässt deinen Computer, bevor du auf **Link erstellen** drückst.
 Das Fenster zeigt die Seite, die andere sehen werden, und was du ändern kannst, bevor sie hinausgeht:
 
 - **Auszublendende Wörter**: Markiere Wörter auf der Seite und drück **Markierte Wörter ausblenden**, oder gib sie ein. Sie werden überall ausgeblendet, wo sie vorkommen.
-- **Gefundene private Angaben**: Dateipfade, die Namen deiner Computer, E-Mail-Adressen und Netzwerkadressen sind ausgeblendet, bis du sie zeigst. Schlüssel und Tokens werden nie gezeigt.
+- **Gefundene private Angaben**: Dateipfade, die Namen deiner Computer, E-Mail-Adressen und Netzwerkadressen sind ausgeblendet, bis du sie zeigst. Das gilt auch für einen Wert nach einem Namen wie `API_KEY=`, `token:` oder `--password`. Er steht als **Mögliches Passwort oder Schlüssel** in der Liste, weil er gewöhnlicher Text sein kann. Schlüssel und Tokens in einem Format, das Infinitary kennt, werden nie gezeigt.
 - **Bilder**: Text in einem Bild wird nicht gefunden, lass also ein Bild weg, das etwas Privates zeigt. Bilder verlieren ihre versteckten Metadaten, etwa wo sie aufgenommen wurden.
 - **Dein Name auf der Seite**: optional. Niemand prüft ihn.
 - **Link gilt**: wie viele Tage der Link offen bleibt.

@@ -116,7 +116,8 @@ const NO_FORGES: ForgesView = { signIns: [], hosts: [], flow: null, ended: null 
 const NO_PLACES: IntegrationPlacesView = { places: [], tasks: [] };
 const NO_PRESSES: ReadonlyMap<string, IntegrationRule> = new Map();
 
-export function IntegrationsTab() {
+/** `googleOnly` draws Google's rows, chip and asides alone, as the phone layout's Integrations does. */
+export function IntegrationsTab({ googleOnly = false }: { googleOnly?: boolean } = {}) {
   const thisMac = useShellStore((s) => s.thisMac);
   const [view, setView] = useState<IntegrationsView>(EMPTY);
   const [forges, setForges] = useState<ForgesView>(NO_FORGES);
@@ -716,7 +717,10 @@ export function IntegrationsTab() {
   const { codeHosts, connections: others, inbox } = splitIntegrations(view.integrations);
   // The first mate's computer as its group and its rows name it: this computer here, its name on a computer that controls it.
   const homeName = firstMateName ?? m.placeThisComputer();
-  const homeWhere = m.placeOn({ computer: homeName });
+  // This computer takes its own phrase: a language bends it where it leaves a name alone.
+  const homeWhere = firstMateName
+    ? m.placeOn({ computer: firstMateName })
+    : m.placeOnThisComputer();
   const hostNames = [...new Set(codeHosts.map((integration) => integration.name))];
   const githubAddable = view.addable.find((entry) => entry.kind === "github");
 
@@ -1052,6 +1056,51 @@ export function IntegrationsTab() {
     (notice !== null && inFoot(notice)) ||
     (browser !== null && inFoot(browser));
 
+  const googleKind = connectionKinds.find((entry) => entry.kind === "google");
+  const googleChip = googleKind && needsSetup(googleAddClient) && (
+    <button
+      type="button"
+      className="fm-connect-chip"
+      data-forge-chip="google"
+      aria-expanded={setup && googleAt.place === null}
+      disabled={browser === "google"}
+      onClick={() => {
+        aimGoogle(googleAdd());
+        openSetup();
+      }}
+    >
+      {plusIcon}
+      <span>{googleKind.name}</span>
+    </button>
+  );
+
+  if (googleOnly)
+    return (
+      <section
+        data-integrations=""
+        style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}
+      >
+        <SettingError error={error} />
+        {others
+          .filter((integration) => integration.kind === "google")
+          .map((integration) => connectionBlock(integration, { where: homeWhere }))}
+        {googleKind && (
+          <div className="fm-connect-chips" data-connect-chips="connections">
+            {googleChip || (
+              <HostChip
+                host={{ host: "google", name: googleKind.name }}
+                busy={browser === "google" && googleHere("google", null)}
+                onConnect={() => beginSignIn("google", googleAdd())}
+              />
+            )}
+          </div>
+        )}
+        {googleAt.place === null && setupAside}
+        {notice === "google" && inFoot(notice) && noticeAside}
+        {browser === "google" && inFoot(browser) && browserAside}
+      </section>
+    );
+
   return (
     <section
       data-integrations=""
@@ -1167,21 +1216,8 @@ export function IntegrationsTab() {
                         {plusIcon}
                         <span>{INTEGRATIONS_MCP_WORDS.add}</span>
                       </button>
-                    ) : kind.kind === "google" && needsSetup(googleAddClient) ? (
-                      <button
-                        type="button"
-                        className="fm-connect-chip"
-                        data-forge-chip={kind.kind}
-                        aria-expanded={setup && googleAt.place === null}
-                        disabled={browser === kind.kind}
-                        onClick={() => {
-                          aimGoogle(googleAdd());
-                          openSetup();
-                        }}
-                      >
-                        {plusIcon}
-                        <span>{kind.name}</span>
-                      </button>
+                    ) : kind.kind === "google" && googleChip ? (
+                      googleChip
                     ) : (
                       <HostChip
                         host={{ host: kind.kind, name: kind.name }}

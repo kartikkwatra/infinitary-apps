@@ -79,6 +79,17 @@ export function outsideDataDeletedNote(what: string): string {
   return `[${what} deleted]`;
 }
 
+/** Whether a saved text is that note and nothing else. */
+export function isOutsideDataDeletedNote(text: string): boolean {
+  return /^\[[^[\]]+ deleted\]$/.test(text);
+}
+
+/** The notes earlier versions left for a kind, by its label: saved conversations still hold them. */
+export const EARLIER_DELETED_NOTES: Readonly<Partial<Record<string, readonly string[]>>> = {
+  // i18n-exempt: found in saved files, never shown or written.
+  [GOOGLE_DATA_FENCE]: [outsideDataDeletedNote("Gmail and Calendar content")],
+};
+
 type KeptWords = Omit<KeptOutsideData, "label"> & { label?: string };
 
 function whatOf(kept: readonly KeptWords[]): string {
@@ -133,7 +144,8 @@ export const SAVED_OUTSIDE_DATA_WORDS = {
         once: entry.until === "reach" ? "it is back in reach" : "Infinitary there is updated",
       })),
     ];
-    if (conversations === 0 && later.length === 0) return "Nothing left to delete.";
+    const oldCopies = m.settingsOutsideDataOldCopies();
+    if (conversations === 0 && later.length === 0) return `Nothing left to delete. ${oldCopies}`;
     const sentences =
       conversations > 0 ? [`Deleted from ${conversationCount(conversations)}.`] : [];
     for (const entry of later) {
@@ -142,6 +154,6 @@ export const SAVED_OUTSIDE_DATA_WORDS = {
         `${what}${entry.where} ${entry.count === 1 ? "is" : "are"} deleted once ${entry.once}.`,
       );
     }
-    return sentences.join(" ");
+    return [...sentences, oldCopies].join(" ");
   },
 } as const;

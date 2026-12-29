@@ -18,6 +18,7 @@
     "one": "Batch #{number} · {count} change",
     "other": "Batch #{number} · {count} changes"
   },
+  "batchesPanelChangeClashesKey": "Clashes with {key}",
   "batchesPanelChangeClashesTrial": "Clashes on #{number}’s early run",
   "batchesPanelChangeClashesWith": "Clashes with {branch}",
   "batchesPanelChangeFits": "Fits",
@@ -25,6 +26,8 @@
   "batchesPanelChangeMoved": "Changed since approval",
   "batchesPanelChangeRebuilding": "Rebuilding",
   "batchesPanelChangeRebuildingAhead": "Rebuilding, clashed with {key}",
+  "batchesPanelChangeRefused": "Can’t join: {reason}",
+  "batchesPanelChangeTrying": "Being tried now",
   "batchesPanelChangeUnchecked": "Not checked yet",
   "batchesPanelChangeWaitsBatchCombine": "Waits for #{number} to combine again",
   "batchesPanelChangeWaitsBatchRepair": "Waits for #{number}’s repair",
@@ -141,6 +144,11 @@
     "one": "{count} clashes",
     "other": "{count} clash"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} clashes with {key}",
+    "other": "{count} clash with {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} clashes with {branch}",
@@ -164,7 +172,17 @@
     "one": "{count} rebuilding",
     "other": "{count} rebuilding"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} can’t join",
+    "other": "{count} can’t join"
+  },
   "batchesPanelPracticeTrialNote": "Checked on the early run of held #{number}. A change that clashes there is told to rebuild only once that run becomes the batch’s version.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} being tried now",
+    "other": "{count} being tried now"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} not checked yet",

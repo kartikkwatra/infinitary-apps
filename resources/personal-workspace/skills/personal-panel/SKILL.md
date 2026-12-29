@@ -102,7 +102,9 @@ file, a file in a place closed to the files command, a file over 1 GB, a PDF ove
 own first bytes are not a PDF, an MP4, MOV, M4V or WebM video, a PNG, JPEG, WebP or GIF, or
 an MP3, M4A or WAV; its name never decides. Keeping the same bytes again keeps one copy. A
 panel keeps at most 2 GB, and a keep past it lets its oldest files go first, so keep what the
-captain will look at, not an archive. The copies go when the panel is removed.
+captain will look at, not an archive. The copies go when the panel is removed, and, in a panel
+that read words from outside, with those words' days ("Services outside the captain's
+projects").
 
 ```ts
 // server.ts
@@ -146,15 +148,17 @@ spend no task's allowance.
 `on(name, event, listener)` hears an event the manifest names (`"events": [...]`): the app
 looks on that event's own cadence and hands over what arrived since, `{ id, summary }[]`; the
 same items wait in the store under `integrations:<name>/<event>`. Words from a kind the app
-keeps only for a while leave the panel's store with that kind's days, so rewrite what you keep.
+keeps only for a while leave the panel's store with that kind's days, so rewrite what you keep;
+its kept files leave with them, so keep again a file the panel still shows, and draw calmly
+when `files.show` answers `false`.
 
 ## The app's own data, tasks and cards
 
 `reads` in `manifest.json` names the app data the panel is served: `quota.snapshot` (the
 latest quota reading across signed-in accounts, or `null` before the first), `tasks.board`
 (open, underway and recently closed work with the projects' counts), `tasks.detail` (one
-task in full, by id), `tasks.search` (every task a key or title finds, closed ones
-included), `feed.recent` (the activity log, oldest first), `forge.changes` (the
+task in full, by id), `tasks.search` (closed tasks the board no longer lists, found by words
+anywhere in their record, best first, each with a `match` that `taskMatchLine` words), `feed.recent` (the activity log, oldest first), `forge.changes` (the
 captain's open pull requests) and `automation.list` (his automations - the prompts the first mate
 gets on a schedule - with each one's state and next run). In the panel, `reads.subscribe(name, listener)` - or
 `reads.subscribe("tasks.detail", { id }, listener)`, `reads.subscribe("tasks.search", { query },
@@ -169,11 +173,12 @@ Any other setting is unreadable: settings that name projects, computers, account
 Naming one does not throw: the host refuses the read, the panel's console logs the refusal, and the listener is never called.
 Only an undeclared read throws at the call.
 
-`computers.resources` is the shared live CPU, RAM and disk space read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
+`computers.resources` is the shared live CPU, graphics, RAM and disk space read: declare it in `reads`, then call `reads.subscribe("computers.resources", listener)`.
 Its `computers` array names the home with `computerId: null` and each paired work computer by id and label.
 A fresh `reading` carries `ageMs`, `memoryUsedBytes` when the reading has a figure, and an `observation` with CPU idle fraction, logical CPU count, installed memory and Mac pressure.
 A fresh `reading.disks` can list the startup disk (`Startup disk` in English, localized by the app) and disks holding open tasks’ working copies, each with `name`, `freeBytes` and `totalBytes`.
 A missing list or disk means unknown (an older computer or an unavailable reading), never zero.
+`observation.graphics.busyFraction` is the share of the graphics chip in use, 0 to 1, which only a Mac with an Apple chip reads: a missing one is unknown, so show it as unavailable, never as zero.
 Show `memoryUsedBytes` divided by installed memory as RAM used, and installed memory minus the figure as free.
 A missing figure is unknown: show RAM as unavailable, never as zero and never by adding the raw counts.
 `memoryPressure` is an optional Mac fact (`normal`, `warning` or `critical`); absent is not zero and not a capacity number.
@@ -499,8 +504,8 @@ shows only in those, and the first mate sets that with its panel action once
 you have placed it: put the panel's id, the projects as the captain's words name
 them and those words in your report's `needs_firstmate`. Your note then says the
 panel shows while the project filter at the top of the window is on those
-projects or on All projects, and that Projects on its row in Settings →
-Panels changes it. Take the projects only from the captain's words, never from
+projects or on All projects, and that Projects in the ⋯ menu of its row in
+Settings → Panels changes it. Take the projects only from the captain's words, never from
 what the panel shows; when they name none, the panel shows in every project and
 your note says nothing about projects.
 

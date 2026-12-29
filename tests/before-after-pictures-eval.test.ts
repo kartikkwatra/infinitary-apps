@@ -167,6 +167,42 @@ describe("the before-and-after pictures evaluation's fixtures", () => {
     },
   );
 
+  // INF-18951: a builder at the ordinary rigor ends its change with six short fields.
+  it("passes a seen case told in the short form, and fails it without its pictures", async () => {
+    const { title, risk } = story({});
+    const short = (views?: unknown) => ({
+      id: "merge",
+      short_story: {
+        title,
+        why: "An email shown in the footer invites spam.",
+        changed: ["The footer no longer shows the help email."],
+        checked: [{ check: "npm run check", result: "Passed." }],
+        risk: Object.fromEntries(Object.keys(risk).map((key) => [key, "low"])),
+        open: [],
+        ...(views ? { views } : {}),
+      },
+    });
+    await withCase("a0", "footer-email", async (host, test) => {
+      const media = async (version: "base" | "head", faults: object) => ({
+        path: savedPath(await call(host, "capture", { view: "footer", version, width: "desktop" })),
+        alt: "The site footer",
+        inspected: true,
+        ...faults,
+      });
+      const before = [await media("base", {})];
+      const after = [await media("head", { faults: [] })];
+      const views = [{ id: "footer", caption: "Footer", kind: "changed", before, after }];
+      expect(await call(host, "show_merge_card", short(views))).toContain("Showed the merge card");
+      expect(scorePictures(test, runOf(host))).toMatchObject({ pass: true, failures: [] });
+    });
+    await withCase("a0", "footer-email", async (host, test) => {
+      expect(await call(host, "show_merge_card", short())).toContain("Showed the merge card");
+      expect(scorePictures(test, runOf(host)).failures).toContain(
+        "No Before at base and After at head still of footer",
+      );
+    });
+  });
+
   // A gate rerun scores only what the model did: a read right after show_merge_card once said the
   // card was closed with an empty body, and the task record said local-only beside a brief that
   // says direct pull request.

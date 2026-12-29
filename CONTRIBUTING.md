@@ -4,6 +4,10 @@ Infinitary Labs, Inc. licenses its own Infinitary source code and documentation 
 [`infinitary-apps`](https://github.com/infinitary-labs/infinitary-apps) is the home for source, issues, pull requests and releases, not a mirror.
 For a large change, open an issue to discuss it before sending a pull request.
 
+If your idea or pull request adds a model provider or subscription, say whether it runs through Pi or introduces a new agent program (harness) for the project to support.
+Say whether the vendor's terms of service allow the proposed use, and link to the relevant terms or the vendor's written answer.
+If either answer is missing, the crew asks you for it before bringing the proposal to a maintainer.
+
 ## Contributor License Agreement
 
 Before a contribution from outside the maintainers can be merged, its author accepts the [Contributor License Agreement](CLA.md).
@@ -39,16 +43,16 @@ A record written by another tool does not count (`docs/public-ci.md`, "The Caref
 
 Open an issue from one of its forms: a problem, an idea or a question.
 Inside the app, `/feedback` in the message box writes a problem or an idea for you, with the app's diagnostics and no personal details.
-An issue opened from a form or with `/feedback`, and a new pull request from your own copy of the project, is labeled `needs triage` until the maintainers' crew answers, usually within two working days. Each answer opens with a line saying an AI agent working for the project's maintainer wrote it; a plain answer goes out under the maintainer's standing direction or, for an issue's first answer while GitHub posts those (`docs/outside-intake.md`, "On GitHub"), once the project's scripted checks pass it, and anything unusual waits for the maintainer.
+An issue opened from a form or with `/feedback`, and a new pull request from your own copy of the project, is labeled `needs triage` until the maintainers' crew answers, usually within two working days. Each answer opens with a line saying an AI agent working for the project's maintainer wrote it; the crew sends its recommended answer under the maintainer's standing direction after checking it against the current item. Only a choice that is very unclear and costly or hard to undo goes to the maintainer. GitHub's own first-reply gate stays narrower (`docs/outside-intake.md`, "On GitHub").
 
 The answer says what happens next, with a label:
 
-- `accepted`: the project takes it on. A problem is reproduced before it is fixed, so it is accepted only once the maintainers' crew has made it happen on the version named in the answer; until then its first answer says it was read and keeps `needs triage`. An idea that rests on a number, such as lower cost or fewer tokens, is measured first: its first answer asks you what you measured and on what, unless you already said, and it is accepted only once the maintainers' crew has reproduced that measurement on the project's own records and the maintainers chose to build on it. If the maintainers later stop the work without shipping it, a new answer says so, takes `accepted` off and closes the issue as declined.
+- `accepted`: the project takes it on. The maintainers' crew takes on a problem that stops someone from finishing what they were doing with no reasonable way around it, loses their work, or puts security, privacy or compliance at risk, judged from what the report says happened. Such a problem is reproduced before it is fixed, so it is accepted only once the maintainers' crew has made it happen on the version named in the answer; until then its first answer says it was read and keeps `needs triage`. An idea that rests on a number, such as lower cost or fewer tokens, is measured first: its first answer asks you what you measured and on what, unless you already said, and it is accepted only once the maintainers' crew has reproduced that measurement on the project's own records and the maintainers chose to build on it. If the maintainers later stop the work without shipping it, a new answer says so, takes `accepted` off and closes the issue as declined.
 - `released`: the release named in the answer holds the work, and the answer thanks you and closes the issue if it is still open.
-- `pr-welcome`: the maintainers will not plan the issue themselves, but a pull request for it is welcome; the issue stays open.
+- `pr-welcome`: the maintainers will not take the issue on themselves, as with any problem that does not meet the line above, but a pull request for it is welcome; the issue stays open. If a problem did stop you or cost you work, say what happened and it is judged again. An idea gets this answer only when it puts right something that is wrong or clearly fits `STRATEGY.md`, and the answer names the line or page; an offer to build an idea does not make it one of these.
 - `waiting on author`: the answer asks you for something, such as more detail, the steps for a problem that did not happen when the maintainers' crew tried it, or a change. Your reply, or a new version of your pull request, puts it back in line.
 - `needs reproduce` or `needs maintainer`: the maintainers' crew takes the issue from here, to make the problem happen or to answer what the first reading could not; the next answer takes the label off.
-- `duplicate`, declined or answered: the issue or pull request is closed, and the answer says why.
+- `duplicate`, declined or answered: the issue or pull request is closed, and the answer says why. An idea is declined when it does not clearly fit `STRATEGY.md`, such as one that adds something to learn or reopens a choice the project recorded. That answer can be wrong: it says what would change it, and if you reply with what it missed, the idea is judged again and the issue opens again once it fits.
 
 A pull request also waits on you while its "Contributor License Agreement" or "PR raised with Infinitary's Careful review" check fails; each check's comment says what it needs.
 Once a maintainer approves its runs, a check that fails on your version labels it `waiting on author` with one automatic comment linking each failed check's log; the comment says when `main` is failing too, so a failure may not be yours. A new push, a rerun that passes, or an update the maintainers' crew pushes to your branch whose checks all pass, puts it back in line.
@@ -74,7 +78,9 @@ Each account without write access to the project may have at most 3 pull request
 
 ## Translations
 
-The maintainers' crew writes every catalog language for each change that adds or rewords English, in the app catalog and on the docs site (`docs/i18n.md`, "Translating").
+The maintainers' crew writes every catalog language for its own changes, in the app catalog and on the docs site (`docs/i18n.md`, "Translating").
+A pull request from outside that adds or rewords English carries every catalog language itself, following that same section and each language's glossary.
+The checks fail while a new message or a docs site page is behind in any of its languages; a reworded message that keeps its old translations can pass them, so the crew asks for those before it reviews the pull request.
 Native speakers are welcome to send corrections as pull requests touching only their language's lines (under `src/shared/i18n/messages/<tag>/` or `docs-site/src/content/docs/<tag>/`) and its glossary (`.claude/skills/infinitary-design/copy/glossary/<tag>.md`).
 When a correction changes a term in the glossary, update every place that uses that term in the same pull request so the wording stays consistent.
 A new language is welcome as one pull request once its issue is accepted: its catalog folder, its docs site pages and words, its phone strings and its glossary (`docs/i18n.md`, "Adding a language").

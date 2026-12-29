@@ -189,7 +189,7 @@ export function biomeStep(files: string[]): Step | undefined {
   };
 }
 
-function run(
+export function runStep(
   step: Step,
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<{ step: Step; ok: boolean; output: string }> {
@@ -214,10 +214,10 @@ function run(
  * has: on the two-processor Linux runner the kernel ended the largest test
  * beside the test that runs this command.
  */
-export async function sideBySide<Result>(
-  steps: readonly Step[],
+export async function sideBySide<Input, Result>(
+  steps: readonly Input[],
   atOnce: number,
-  start: (step: Step) => Promise<Result>,
+  start: (step: Input) => Promise<Result>,
 ): Promise<Result[]> {
   const results: Result[] = [];
   const waiting = [...steps.entries()];
@@ -381,7 +381,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       CHANGE_BASE: base,
       ...(place.hold ? passHold(place.hold) : {}),
     };
-    const results = await sideBySide(steps, lanes, (step) => run(step, childEnv));
+    const results = await sideBySide(steps, lanes, (step) => runStep(step, childEnv));
     for (const { step, ok, output } of results) {
       process.stdout.write(output);
       if (!ok) console.error(`check:changed: ${step.label} failed`);

@@ -41,6 +41,7 @@ extension PhoneJourney {
         try await sentGate("ask", 2, "hold", which: "words")
         try await sentGate("ask", 1, "hold", which: "alone")
         let open = app.buttons["last-turn-reply"]
+        focusBoxForLastTurn()
         XCTAssertTrue(open.waitForPresence(timeout: 20), app.debugDescription)
         tapOnPhone(open)
         let bubble = app.staticTexts.matching(NSPredicate(format: "identifier == 'conversation-you' AND label == %@", words)).firstMatch

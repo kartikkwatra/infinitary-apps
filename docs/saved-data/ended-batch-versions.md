@@ -9,7 +9,8 @@ each version that batch's branch carried,
 when it ended and the tasks whose change that version carried unmerged (`BatchRecord.endedVersions`,
 `docs/forge.md`,
 "A held batch");
-`Batches.save` is its one writer.
+`Batches.save` is its one writer,
+and it keeps what such a version carried beside it where a change left it unmerged (`held-batch-versions.md`).
 A record saved by an earlier build has none,
 and only batches that end from then on are kept:
 a repair of a change approved on a version of a batch that ended before reads the approved change from where it meets the default branch,

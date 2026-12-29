@@ -11,12 +11,16 @@ import type { ProofAwaitingReader } from "@shared/liveValidation";
 import type { ReviewHandoffData, RoundLines } from "@shared/provenance";
 import type { recoveryWay, StallFact, WorkWait } from "@shared/recovery";
 import type { ReviewVerdict } from "@shared/rigor";
+import { taskPriorityGroupOf } from "@shared/taskPriority";
 import { roundLinesWords } from "@shared/vocabulary";
 import { type AppToolWordsMode, appTool, seatTool, seatWords } from "../axi/appToolWords";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import type { CardRefusal } from "../storage/taskRecords";
+import type { EndedHold } from "../storage/taskRecordTypes";
 import type { RelayedWords } from "../tasks/taskOrigin";
 import type { TaskQueryBuiltOn } from "../tasks/taskQuery";
 import { RESULT_WORDS, resultText } from "../tasks/taskResult";
+import type { UnheardReports } from "../tasks/unheardReports";
 import {
   type CarefulReviewOwed,
   effectList,
@@ -87,6 +91,11 @@ export type ReportFacts =
       /** The Automation rule whose run led to its task, while that rule is kept. */
       rule?: WakeRule;
       filed: WakeFiled[];
+      /**
+       * The app took the report itself - a review's verdict, a plan
+       * critique's, a repair assessment's or advice on a finding - so only its filings wake.
+       */
+      filedOnly?: true;
       /** The work its task waits on that nobody has started (FI3-671). */
       waits?: WakeWait[];
       /**
@@ -122,6 +131,16 @@ export type ReportFacts =
        * their acknowledgement before the first mate closes the task.
        */
       answerUp?: "saved" | "card" | "aside";
+      /**
+       * The number of the task's report call this wake carries, or of its
+       * newest one for a turn's closing words (#2004): the wake, once taken,
+       * clears every call up to it (`TaskTurns.reportHeard`).
+       */
+      reportCall?: number;
+      /** The report calls before it that woke nobody, and the task's key to read them by. */
+      unheard?: UnheardReports & { key: string };
+      /** The first mate's hold this turn or an earlier unheard one ended. */
+      endedHold?: EndedHold;
       /** The report declared that the Firstmate must act, and what on (FI3-710). */
       needsFirstmate?: string;
       /**
@@ -176,6 +195,12 @@ export type ReportFacts =
       /** The review of it whose start was refused, beside either of the two above. */
       unstartedReview?: UnstartedReview;
       repairWithoutRoutineReview?: string;
+      /** Its task is an internal step: the report is the answer the first mate commissioned. */
+      step?: true;
+      /** Its task is held for the captain with no card up to answer: the first mate owes one. */
+      cardOwed?: true;
+      /** No row of the sort but its last answered: the crewmate stopped with nothing to act on. */
+      stopped?: true;
     }
   | {
       /** A reviewer reported, and the task it reviewed is no longer on record. */
@@ -183,6 +208,7 @@ export type ReportFacts =
       task: WakeTask;
       crewmate: string;
       excerpt: string;
+      filed?: WakeFiled[];
     }
   | {
       /** A reviewer reported with no typed review record, so no verdict was recorded. */
@@ -191,6 +217,9 @@ export type ReportFacts =
       builder: WakeTask;
       crewmate: string;
       excerpt: string;
+      /** Its verdict on the version assigned to it is already kept, so it owes none. */
+      afterVerdict?: true;
+      filed?: WakeFiled[];
     }
   | ReviewVerdictFacts;
 
@@ -207,7 +236,14 @@ export type WakeCard = { id: string; word: string; title: string };
 export type WakeWithdrawn = { id: string; title: string };
 
 /** A task a crewmate filed during its turn (cards/tasks/agents P0, WI-4). */
-export type WakeFiled = { key: string; title: string; blocks: boolean; program?: boolean };
+export type WakeFiled = {
+  key: string;
+  title: string;
+  blocks: boolean;
+  /** Absent on a wake saved before a filing carried one, which was normal. */
+  priority?: number;
+  program?: boolean;
+};
 
 /**
  * A task built on the woken one - its basis names it - open or closed, with
@@ -238,6 +274,7 @@ export type ReviewVerdictFacts = {
   excerpt: string;
   /** The typed findings the verdict rests on, one line each (INF-1875). */
   findings?: string[];
+  filed?: WakeFiled[];
   cards: WakeCard[];
   /** What was decided so far on the reviewed change, oldest first (INF-993). */
   history?: ReviewHistoryEntry[];
@@ -390,7 +427,7 @@ function finishedText(facts: { finished?: true; answerUp?: "saved" | "card" | "a
  * review cap row serves the one it rode without them.
  */
 export function renderReviewVerdict(facts: ReviewVerdictFacts, next = true): string {
-  return `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}" - the review of task ${facts.builder.id} "${facts.builder.title}" - with verdict ${facts.verdict}: ${facts.excerpt}${facts.findings?.length ? `\nFindings:\n${facts.findings.map((line) => `- ${line}`).join("\n")}` : ""}${facts.history?.length ? `\n${renderReviewHistory(facts.history)}\n` : ""}${cardsText(facts.cards)}${next ? ` ${reviewFindingsNext()}` : ""}`;
+  return `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}" - the review of task ${facts.builder.id} "${facts.builder.title}" - with verdict ${facts.verdict}: ${facts.excerpt}${facts.findings?.length ? `\nFindings:\n${facts.findings.map((line) => `- ${line}`).join("\n")}` : ""}${facts.history?.length ? `\n${renderReviewHistory(facts.history)}\n` : ""}${filedText(facts.filed)}${cardsText(facts.cards)}${next ? ` ${reviewFindingsNext()}` : ""}`;
 }
 
 export function earlierPassText(pass: { read: string; offered: string }): string {
@@ -436,13 +473,13 @@ export function openReviewText(review: WakeOpenReview): string {
  * WI-4): the keys, so the Firstmate triages them with the report - and
  * nothing when the turn filed nothing.
  */
-function filedText(filed: WakeFiled[]): string {
+function filedText(filed: WakeFiled[] = []): string {
   const followups = filed.filter((entry) => !entry.program);
   const programs = filed.filter((entry) => entry.program);
   const named = followups
     .map(
       (entry) =>
-        `${entry.key} "${entry.title}" (${entry.blocks ? "blocks this task" : "not blocking"})`,
+        `${entry.key} "${entry.title}" (${entry.priority === undefined ? "normal" : taskPriorityGroupOf(entry.priority)} priority, ${entry.blocks ? "blocks this task" : "not blocking"})`,
     )
     .join(", ");
   const started = programs.map((entry) => `${entry.key} "${entry.title}"`).join(", ");
@@ -457,6 +494,11 @@ function filedText(filed: WakeFiled[]): string {
       : []),
   ].join("");
 }
+
+/** What a wake says when only its filings are the first mate's (`filedOnly`). */
+// i18n-exempt: served to the first mate in a report wake, stays English
+const FILED_ONLY_WORDS =
+  " The app already acted on the report itself; only what it filed needs you.";
 
 /** The work built on a task, as a wake carries it (INF-976). */
 export function wakeBuiltOn(rows: readonly TaskQueryBuiltOn[]): WakeBuiltOn[] | undefined {
@@ -535,7 +577,7 @@ export const HELD_WORK_WORDS = "Started work waits on this task through your lin
 function waitingText(waiting: WakeKeyedTask[] | undefined): string {
   if (!waiting?.length) return "";
   const named = waiting.map((task) => `${task.key} "${task.title}"`).join(", ");
-  return ` ${HELD_WORK_WORDS} ${named}. Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. If this report carries what such work needs, such as a finding or an answer, pass it on now with ${seatTool("steer_crewmate")}; then, when this task is a step whose report was all that work needed, close it with ${seatTool("settle_task")} done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with ${seatTool("link_tasks")} remove. Any other wait ends when this task closes.`;
+  return ` ${HELD_WORK_WORDS} ${named}. Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. The app itself tells work built on this task's approved version when a newer version is approved, so pass no version move on to that work. If this report carries what such work needs, such as a finding or an answer, pass it on now with ${seatTool("steer_crewmate")}; then, when this task is a step whose report was all that work needed, close it with ${seatTool("settle_task")} done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with ${seatTool("link_tasks")} remove. Any other wait ends when this task closes.`;
 }
 
 /**
@@ -591,6 +633,36 @@ function refusedText(refused: CardRefusal | undefined, cards: WakeCard[]): strin
   const screen = cards.length === 0 ? ", and no card of its is on the captain's screen" : "";
   const why = refused.why.trim().replace(/\.$/, "");
   return ` The host refused its merge card "${refused.title}" at ${new Date(refused.at).toISOString()}: ${why}. That card did not reach the captain${screen}.`;
+}
+
+/** The first mate still believes a hold a turn ended stands, until a wake says so (#2004). */
+function endedHoldText(hold: EndedHold | undefined, timeZone: string | undefined): string {
+  if (!hold) return "";
+  const reason = hold.reason.trim().replace(/\.$/, "");
+  // i18n-exempt: a wake served only to the first mate
+  return ` A turn of its ended your hold until ${formatServedLocalTime(hold.until, timeZone)}${reason ? ` (${reason})` : ""}; hold it again if that still applies.`;
+}
+
+/** The report calls before this one that woke nobody: the newest in a line each, the rest counted. */
+function unheardText(
+  unheard: (UnheardReports & { key: string }) | undefined,
+  timeZone: string | undefined,
+): string {
+  if (!unheard) return "";
+  const { lines, more, key } = unheard;
+  const total = lines.length + more;
+  const listed = lines.map(
+    (line) => `\n- ${formatServedLocalTime(line.at, timeZone)}: ${line.summary}`,
+  );
+  // i18n-exempt: a wake served only to the first mate
+  const rest =
+    more === 0
+      ? ""
+      : lines.length > 0
+        ? `\n- and ${more} earlier ${more === 1 ? "one" : "ones"}`
+        : "";
+  // i18n-exempt: a wake served only to the first mate
+  return `\nSince the last report wake you took, it made ${total} earlier ${total === 1 ? "report" : "reports"} that ${total === 1 ? "is" : "are"} new to you${listed.length ? ":" : "."}${listed.join("")}${rest}\nRead them whole with ${seatTool("tasks")}, key ${key}, field reports, or field timeline for one its turn replaced or did not finish.`;
 }
 
 /**
@@ -687,13 +759,13 @@ export const REPORT_WORDS: KindWords<ReportFacts> = {
   "response-missing": (facts) =>
     `${RESPONSE_MISSING_OPENING}task ${facts.taskId} completed turn ${facts.turnId} after consuming request ${facts.requestId} without submitting a matching response. The request remains pending: ${facts.question}${facts.report ? `\nThat turn's report (not treated as an answer): ${facts.report}` : ""}\nRecorded turn references: ${JSON.stringify(facts.references)}. Read that report event and the session's report/reply calls before deciding whether to wait, request a repost, or reassign. This fact does not authorize new work or a captain action.`,
   // A reader's filed titles and card titles sit inline between reader-data marks.
-  report: (facts) =>
+  report: (facts, _wake, options) =>
     withReaderDataReminder(
-      `[fm-op] ${facts.crewmate} reported on task ${facts.task.id} "${facts.task.title}": ${facts.excerpt}${rulePointerText(facts.rule)}${filedText(facts.filed)}${waitsText(facts.waits)}${waitingText(facts.waiting)}${refusedText(facts.refused, facts.cards)}${withdrawnText(facts.withdrawn)}${cardsText(facts.cards)}${facts.captainWait ? ` It waits on the captain to ${facts.captainWait}, and no card of its is on their screen.` : ""}${facts.ci ? ciFactWords(facts.ci) : ""}${finishedText(facts)}${facts.needsFirstmate ? ` It asks the first mate to act: ${facts.needsFirstmate}. The ask authorizes nothing by itself; the captain's own words do.${facts.readerAsk ? ` ${READER_FACTS_WORDS}` : ""}` : ""}${heldMergeWords(facts.heldMerge)}${facts.midTurn ? midTurnText(facts.cards, facts.captainWait, facts.heldMerge) : ""}${builtOnText(facts.builtOn)}${programBranchesText(facts.programBranches)}${facts.result ? ` ${RESULT_WORDS} ${resultText(facts.result)}` : ""}${facts.review ? openReviewText(facts.review) : ""}${reviewCardsText(facts.reviewCards)}${facts.earlierPass ? earlierPassText(facts.earlierPass) : ""}${facts.proofUnread ? proofUnreadText(facts.proofUnread, facts.unstartedReview) : ""}${facts.carefulUnreviewed ? carefulUnreviewedText(facts.carefulUnreviewed, facts.unstartedReview) : ""}${facts.repairWithoutRoutineReview ? repairWithoutRoutineReviewText(facts.repairWithoutRoutineReview) : ""}${facts.workWait ? ` Work wait: ${JSON.stringify(facts.workWait)}.` : ""}${facts.stall ? ` Typed stall: ${JSON.stringify(facts.stall)}.` : ""}${facts.recoveryWays?.length ? ` Recovery ways (labels grant no permission): ${JSON.stringify(facts.recoveryWays)}.` : ""}${facts.stall || facts.recoveryWays?.length ? ` ${seatWords(STALL_RECOVERY_GUIDANCE)}` : ""}`,
+      `[fm-op] ${facts.crewmate} reported on task ${facts.task.id} "${facts.task.title}": ${facts.excerpt}${rulePointerText(facts.rule)}${filedText(facts.filed)}${facts.filedOnly ? FILED_ONLY_WORDS : ""}${waitsText(facts.waits)}${waitingText(facts.waiting)}${refusedText(facts.refused, facts.cards)}${withdrawnText(facts.withdrawn)}${cardsText(facts.cards)}${facts.captainWait ? ` It waits on the captain to ${facts.captainWait}, and no card of its is on their screen.` : ""}${facts.ci ? ciFactWords(facts.ci) : ""}${finishedText(facts)}${endedHoldText(facts.endedHold, options?.timeZone)}${facts.needsFirstmate ? ` It asks the first mate to act: ${facts.needsFirstmate}. The ask authorizes nothing by itself; the captain's own words do.${facts.readerAsk ? ` ${READER_FACTS_WORDS}` : ""}` : ""}${heldMergeWords(facts.heldMerge)}${facts.midTurn ? midTurnText(facts.cards, facts.captainWait, facts.heldMerge) : ""}${builtOnText(facts.builtOn)}${programBranchesText(facts.programBranches)}${facts.result ? ` ${RESULT_WORDS} ${resultText(facts.result)}` : ""}${facts.review ? openReviewText(facts.review) : ""}${reviewCardsText(facts.reviewCards)}${facts.earlierPass ? earlierPassText(facts.earlierPass) : ""}${facts.proofUnread ? proofUnreadText(facts.proofUnread, facts.unstartedReview) : ""}${facts.carefulUnreviewed ? carefulUnreviewedText(facts.carefulUnreviewed, facts.unstartedReview) : ""}${facts.repairWithoutRoutineReview ? repairWithoutRoutineReviewText(facts.repairWithoutRoutineReview) : ""}${facts.workWait ? ` Work wait: ${JSON.stringify(facts.workWait)}.` : ""}${facts.stall ? ` Typed stall: ${JSON.stringify(facts.stall)}.` : ""}${facts.recoveryWays?.length ? ` Recovery ways (labels grant no permission): ${JSON.stringify(facts.recoveryWays)}.` : ""}${facts.stall || facts.recoveryWays?.length ? ` ${seatWords(STALL_RECOVERY_GUIDANCE)}` : ""}${unheardText(facts.unheard, options?.timeZone)}`,
     ),
   "review-orphan": (facts) =>
-    `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}", but the task it reviewed is no longer on record: ${facts.excerpt}`,
+    `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}", but the task it reviewed is no longer on record: ${facts.excerpt}${filedText(facts.filed)}`,
   "review-unstated": (facts) =>
-    `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}" - the review of task ${facts.builder.id} "${facts.builder.title}" - with no typed review record, so no verdict was recorded: ${facts.excerpt} ${REVIEWER_IDLE_NEXT}`,
+    `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}" - the review of task ${facts.builder.id} "${facts.builder.title}" - with no typed review record, so no verdict was recorded: ${facts.excerpt}${filedText(facts.filed)} ${REVIEWER_IDLE_NEXT}`,
   "review-verdict": (facts) => renderReviewVerdict(facts),
 };

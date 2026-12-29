@@ -34,7 +34,11 @@ import { codingSpec } from "../../../tests/helpers/codingSession";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
 import { firstmateTools } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { readPagedTaskQuery } from "../../../tests/helpers/taskQueryText";
+import {
+  filledFields,
+  namedFields,
+  readPagedTaskQuery,
+} from "../../../tests/helpers/taskQueryText";
 import { crewmateSessionSpec } from "../orchestrator/crewSession";
 import { appPathsFor } from "../paths";
 import { createAppTools } from "../pi/appTools";
@@ -845,10 +849,8 @@ describe("the accepted plan through the real Claude client", () => {
           const continuing = open.findLast((page) => !finished.has(page.field));
           if (continuing?.nextOffset)
             return { field: continuing.field, offset: continuing.nextOffset };
-          const omitted = parseTasksQueryText(index).omitted.find(
-            (item) => !finished.has(item.field),
-          );
-          return omitted ? { field: omitted.field, offset: 1 } : undefined;
+          const field = namedFields(index).find((name) => !finished.has(name));
+          return field ? { field, offset: 1 } : undefined;
         };
         api.answer((request, res) => {
           if (!answersTool(request)) return answerTool(request, res, "tasks", { key });
@@ -881,7 +883,7 @@ describe("the accepted plan through the real Claude client", () => {
             : content?.map((block: { text?: string }) => block.text ?? "").join("\n");
         expect(served.length).toBeGreaterThan(0);
         expect(text).toBe(served.at(-1));
-        if (captured) expect(readPagedTaskQuery(served)).toEqual(captured);
+        if (captured) expect(readPagedTaskQuery(served)).toEqual(captured.map(filledFields));
         else {
           const native = readSession(session.recordPath()!)
             .entries.filter((entry) => entry.type === "message")

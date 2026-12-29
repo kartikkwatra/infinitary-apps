@@ -592,6 +592,27 @@ describe("FirstmateAgent flagship binding (broker phase 6)", () => {
     });
   });
 
+  // The approved plan for OpenCode Go's credits: both run-out cards offer the
+  // switch while OpenCode has not said, and the wait is said once.
+  it("says the wait once on a spent OpenCode Go seat's card, whose offer already names it", async () => {
+    const t = setupWithFlagship({
+      accounts: [
+        { id: "acct_opencode", providerId: "opencode-go", label: "Personal", enabled: true },
+      ],
+      availableModels: [{ provider: "opencode-go", id: "kimi-k3" }],
+      catalog: [{ provider: "opencode-go", id: "kimi-k3", label: "Kimi K3" }],
+    });
+    t.setHeadroom("acct_opencode", 0);
+    await t.agent.converse("first");
+    await tick();
+    const card = t
+      .cards()
+      .find((entry) => entry.title === "Your first mate has used up its allowance") as Card;
+    expect(card.body.replace(/<[^>]+>/g, "")).toBe(
+      `Personal has used up its allowance (resets Fri). OpenCode does not say whether Use balance is on for this account. If it is, your first mate and crew can go on with your OpenCode balance, after every included allowance. If it is off, OpenCode refuses and your messages wait. Your messages are kept. Checked at ${clockTime(0)}.`,
+    );
+  });
+
   it("offers a cross-provider move as a decision card (rung 2) and applies it on the user's word", async () => {
     const t = setupWithFlagship({
       accounts: [

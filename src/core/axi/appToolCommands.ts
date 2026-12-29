@@ -1012,6 +1012,8 @@ function answerOutput(
     return encodeWithHelp(answer.data, help);
   }
   const text = answer.text ?? "";
+  if (appToolCommandSpec(commandName)?.verbs.find((entry) => entry.verb === verb)?.answersProse)
+    return `${text}\n`;
   if (context) {
     const shaped = shapeAppToolAnswer(commandName, verb, context.toolName, context.params, text);
     return encodeWithHelp(shaped.data, shaped.help);

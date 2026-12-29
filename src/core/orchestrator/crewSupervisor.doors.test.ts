@@ -156,11 +156,12 @@ describe("the first mate reads and changes cards through its tools", () => {
       from: "firstmate",
       title: "The meter reads kWh",
       state: "open",
-      body: "<p>The meter reads kilowatt-hours.</p>",
-      messages: [],
+      body: "The meter reads kilowatt-hours.",
     });
-    expect(open).not.toHaveProperty("thread");
+    expect(open).not.toHaveProperty("messages");
     expect(open.waits_on).toEqual(expect.any(String));
+    const markup = { card: "card-fm-meter-plan", markup: true };
+    expect(await said(openWork, markup)).toBe("<p>The meter reads kilowatt-hours.</p>");
 
     await toolOf(tools, "close_card").run({ card_id: "card-fm-meter-plan", reason: "answered" });
     expect(JSON.parse(await said(openWork, { card: "card-fm-meter-plan" }))).toMatchObject({
@@ -168,8 +169,9 @@ describe("the first mate reads and changes cards through its tools", () => {
       state: "closed",
       from: "firstmate",
       title: "The meter reads kWh",
-      body: "<p>The meter reads kilowatt-hours.</p>",
+      body: "The meter reads kilowatt-hours.",
     });
+    expect(await said(openWork, markup)).toBe("<p>The meter reads kilowatt-hours.</p>");
 
     // A row the stack never loaded and nothing resolved: kept, with no ending.
     cardStore.upsert(savedNote("card-fm-unshown", "Never shown"));

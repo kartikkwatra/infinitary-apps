@@ -15,6 +15,7 @@ import {
   writeAnthropicToolUse,
 } from "../../../tests/helpers/anthropicDialect";
 import { crewmateToolDelegate } from "../../../tests/helpers/crewmateToolDelegate";
+import { deferred } from "../../../tests/helpers/deferred";
 import { fakeBinding } from "../../../tests/helpers/fakeSession";
 import {
   catalogLimits,
@@ -43,6 +44,7 @@ import { answersDir, savedAnswerText } from "../session/answerFiles";
 import { LOCAL_MACHINE_ID, type RenewalParts, type SessionEvent } from "../session/session";
 import {
   CREWMATE_PICTURES_LINE,
+  CREWMATE_VIDEOS_LINE,
   crewmateContractStamp,
   crewmateRenewedNote,
   crewmateRestartText,
@@ -52,7 +54,7 @@ import {
 } from "./crewSession";
 
 it.each(["pi", "claude"] as const)(
-  "a %s session carries the editable body folder to its instructions and tools",
+  "a %s session's instructions keep the card body folder's rule without its path, and its tools read that folder",
   async (backend) => {
     const root = scratchDir("crew-card-file-");
     const paths = appPathsFor(root);
@@ -75,7 +77,9 @@ it.each(["pi", "claude"] as const)(
       },
       backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
     );
-    expect(session.instructions.base).toContain(`Your card body folder is ${dir}`);
+    // The folder's own path rides its turns (INF-16001's approved plan, "Move them").
+    expect(session.instructions.base).toContain("Card body folder. Write every card body there");
+    expect(session.instructions.base).not.toContain(dir);
     const emit = session.tools.find((t) => t.name === "emit_card");
     expect(emit).toBeDefined();
     await emit?.run({ title: "Answer", body_file: "answer.html" });
@@ -86,6 +90,41 @@ it.each(["pi", "claude"] as const)(
     expect(crewmateCardBodiesDir(paths, "task-1")).not.toBe(
       crewmateCardPicturesDir(paths, "task-1"),
     );
+  },
+);
+
+// INF-19703's ask: "Once the app answers a write as saved ... that write is on disk".
+it.each(["pi", "claude"] as const)(
+  "a %s session's card is answered as shown only once the disk holds it",
+  async (backend) => {
+    const root = scratchDir("crew-on-disk-");
+    const disk = deferred<void>();
+    const steps: string[] = [];
+    const session = crewmateSessionSpec(
+      appPathsFor(root),
+      {
+        machineId: LOCAL_MACHINE_ID,
+        taskId: "task-1",
+        cwd: root,
+        onCard: () => {
+          steps.push("saved");
+          return "card-task-1-answer";
+        },
+        onDisk: () => {
+          steps.push("asked the disk");
+          return disk.promise;
+        },
+      },
+      backend === "pi" ? fakeBinding("test-account") : { backend, accountId: "test-account" },
+    );
+    const emit = session.tools.find((tool) => tool.name === "emit_card");
+    const showing = emit
+      ?.run({ title: "Answer", body: "<p>The answer.</p>" })
+      .then(() => steps.push("answered"));
+    await expect.poll(() => steps).toEqual(["saved", "asked the disk"]);
+    disk.resolve();
+    await showing;
+    expect(steps).toEqual(["saved", "asked the disk", "answered"]);
   },
 );
 
@@ -717,4 +756,70 @@ it.each([
   );
   expect(session.tools.some((tool) => tool.name === "generate_image")).toBe(served);
   expect(session.instructions.base.includes(CREWMATE_PICTURES_LINE)).toBe(served);
+});
+
+// INF-17646's plan, part followup-priority: "an unsafe data reader cannot file high". The code
+// review found its prompt still showed the flag and the test for high, so a reader that followed
+// them was refused with nothing filed.
+it.each([{ commands: true }, { commands: false }])(
+  "shows a crewmate followup's priority and an unsafe data reader none, commands $commands",
+  ({ commands }) => {
+    const root = scratchDir("crew-followup-");
+    const shown = (fenced: boolean) => {
+      const session = crewmateSessionSpec(
+        appPathsFor(root),
+        {
+          machineId: LOCAL_MACHINE_ID,
+          taskId: "task-1",
+          cwd: root,
+          model: { provider: "openai-codex", id: "gpt-5.5" },
+          onFollowup: () => "Filed.",
+          ...(commands ? { appCommands: true, appCommandTool: true } : {}),
+          ...(fenced ? { fenced: true as const } : {}),
+        },
+        fakeBinding("test-account"),
+      );
+      if (commands) return session.instructions.base;
+      const tool = session.tools.find((each) => each.name === "file_followup");
+      return JSON.stringify([tool?.description, tool?.parameters]);
+    };
+    const words = commands ? "infinitary-task-axi followup --title" : "Record a defect";
+    const test = "A follow-up is normal unless";
+    // The app refuses a reader a search of the tasks too, so it is told of none.
+    const search = "if matched, report its key instead";
+    expect(shown(false)).toContain(words);
+    expect(shown(false)).toContain(test);
+    expect(shown(false)).toContain(search);
+    expect(shown(true)).toContain(words);
+    expect(shown(true)).not.toContain(test);
+    expect(shown(true)).not.toContain(search);
+    expect(shown(true)).not.toContain("priority <high");
+    expect(shown(true)).not.toContain('"priority"');
+    // It files no markers either (docs/agents-reach.md): one that gives them is refused.
+    expect(shown(true)).not.toContain('"markers"');
+  },
+);
+
+// The approved video plan: `generate_video` and its one line are served
+// together, and only to a session the serving rule marked (`videos`).
+it.each([
+  { videos: true as const, bound: true, served: true },
+  { videos: undefined, bound: true, served: false },
+  { videos: true as const, bound: false, served: false },
+])("generate_video and its line: videos $videos, bound $bound", ({ videos, bound, served }) => {
+  const root = scratchDir("crew-videos-");
+  const session = crewmateSessionSpec(
+    appPathsFor(root),
+    {
+      machineId: LOCAL_MACHINE_ID,
+      taskId: "task-1",
+      cwd: root,
+      model: { provider: "openai-codex", id: "gpt-5.5" },
+      ...(videos ? { videos } : {}),
+      ...(bound ? { onGenerateVideo: async () => ({ text: "made" }) } : {}),
+    },
+    fakeBinding("test-account"),
+  );
+  expect(session.tools.some((tool) => tool.name === "generate_video")).toBe(served);
+  expect(session.instructions.base.includes(CREWMATE_VIDEOS_LINE)).toBe(served);
 });

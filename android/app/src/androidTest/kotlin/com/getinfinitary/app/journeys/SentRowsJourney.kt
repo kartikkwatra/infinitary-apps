@@ -52,6 +52,7 @@ class SentRowsJourney : TalkJourney() {
         val words = seeded.getJSONObject("conversation").getString("words")
         gate("ask", 2, "hold", which = "words")
         gate("ask", 1, "hold", which = "alone")
+        focusMessageBox()
         tapRedrawn(By.res("last-turn-reply"), 20_000)
         val scroller = { device.findObject(By.res("conversation-scroll")) }
         reveal(By.res("conversation-you").text(words), "The message's own words show above what it sent", scroller)

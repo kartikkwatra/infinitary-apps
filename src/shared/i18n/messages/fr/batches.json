@@ -19,6 +19,7 @@
     "many": "Lot #{number} · {count} modifications",
     "other": "Lot #{number} · {count} modifications"
   },
+  "batchesPanelChangeClashesKey": "En conflit avec {key}",
   "batchesPanelChangeClashesTrial": "En conflit sur l’exécution anticipée de #{number}",
   "batchesPanelChangeClashesWith": "En conflit avec {branch}",
   "batchesPanelChangeFits": "Prêt",
@@ -26,6 +27,8 @@
   "batchesPanelChangeMoved": "Modifié depuis l’approbation",
   "batchesPanelChangeRebuilding": "En reconstruction",
   "batchesPanelChangeRebuildingAhead": "En reconstruction, conflit avec {key}",
+  "batchesPanelChangeRefused": "Ne peut pas rejoindre le lot : {reason}",
+  "batchesPanelChangeTrying": "En cours d’essai",
   "batchesPanelChangeUnchecked": "Pas encore vérifié",
   "batchesPanelChangeWaitsBatchCombine": "Attend que #{number} soit recombiné",
   "batchesPanelChangeWaitsBatchRepair": "Attend la réparation de #{number}",
@@ -146,6 +149,12 @@
     "many": "{count} en conflit",
     "other": "{count} en conflit"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "one": "{count} en conflit avec {key}",
+    "many": "{count} en conflit avec {key}",
+    "other": "{count} en conflit avec {key}"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "one": "{count} en conflit avec {branch}",
@@ -173,7 +182,19 @@
     "many": "{count} en reconstruction",
     "other": "{count} en reconstruction"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "one": "{count} ne peut pas rejoindre le lot",
+    "many": "{count} ne peuvent pas rejoindre le lot",
+    "other": "{count} ne peuvent pas rejoindre le lot"
+  },
   "batchesPanelPracticeTrialNote": "Vérifié sur l’exécution anticipée du lot bloqué #{number}. Un changement en conflit là ne sera reconstruit qu’une fois cette exécution devenue la version du lot.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "one": "{count} en cours d’essai",
+    "many": "{count} en cours d’essai",
+    "other": "{count} en cours d’essai"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "one": "{count} pas encore vérifié",

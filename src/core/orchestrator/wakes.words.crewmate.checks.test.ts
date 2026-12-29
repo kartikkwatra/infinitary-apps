@@ -201,6 +201,41 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
         "The checks on PR #1061 at 4be7c1d are still running after 3h: critical-path (in_progress). The app stopped watching them: read them with check_change, and report a blocker if they never finish.",
     },
     {
+      // Outside request #1748's plan: the two-hour wake and check_change say the same of what the app still does.
+      name: "timed out on a pull request whose checks the app still reads",
+      wake: {
+        facts: {
+          kind: "checks-settled",
+          outcome: "timed-out",
+          change: "PR #1061",
+          head: "4be7c1d90a2f",
+          checks: [{ name: "critical-path", state: "pending" }],
+          waitedMs: 7_200_000,
+          stillRead: true,
+        },
+      },
+      words:
+        "The checks on PR #1061 at 4be7c1d are still running after 2h: critical-path (pending). The app still reads them every few minutes and wakes you when a check is new, a result changes or they finish. While they only run on it sends nothing. If they will never finish, say so with report needs_firstmate: a plain report wakes nobody while they run.",
+    },
+    {
+      // Outside request #1748's plan: the two-hour wake and check_change say the same of what the app still does.
+      name: "timed out on a pushed branch whose checks the app still reads",
+      wake: {
+        facts: {
+          kind: "checks-settled",
+          outcome: "timed-out",
+          change: "the pushed branch inf/meter",
+          head: "4be7c1d90a2f",
+          checks: [{ name: "critical-path", state: "pending" }],
+          waitedMs: 7_200_000,
+          stillRead: true,
+          branch: true,
+        },
+      },
+      words:
+        "The checks on the pushed branch inf/meter at 4be7c1d are still running after 2h: critical-path (pending). The app still reads them every few minutes and wakes you when they finish. While they only run on it sends nothing. A new check or a changed result starts its two-hour watch again, which wakes you when a check fails, when they finish or when it ends. If they will never finish, say so with report needs_firstmate: a plain report wakes nobody while they run.",
+    },
+    {
       // The two-hour wake on a change waiting in this person's batch says
       // whose wait it is (docs/forge.md, "Batches of your own").
       name: "timed out waiting in a batch",
@@ -361,6 +396,23 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       },
       words:
         "journeys (run 19022431877) was cancelled. The app stopped watching it; read the run and report what stopped your work.",
+    },
+    // The captain's pick on INF-18127: the app moves on from a run a newer one
+    // replaced without a word, so the newer run's wake names the run it was asked about.
+    {
+      name: "passed in place of a cancelled run",
+      wake: {
+        facts: {
+          kind: "run-watch",
+          outcome: "passed",
+          runId: 51_861_163_027,
+          name: "ci",
+          attempt: 1,
+          replaced: 51_860_129_237,
+        },
+      },
+      words:
+        "ci (run 51861163027, attempt 1, watched in place of run 51860129237, which was cancelled after a newer run of its workflow started on its branch) passed. Carry on from where you stopped. This is a run outcome, not a pull request check reading or merge approval.",
     },
     // INF-4574 change 3, from INF-4558: a task watching a batch's run was
     // told to diagnose a failure the app holds and the batch's repair owns.
@@ -572,6 +624,62 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       },
       words:
         '[job] background job j-12 did not finish: "pnpm vitest run" was stopped after 1m 1s, when Infinitary stopped on the computer running it. No exit will come; run it again if you still need its result.',
+    },
+    {
+      // The spec of a stop signal nobody asked for: "A crewmate whose job it cut is told to check
+      // that command before running it again."
+      name: "stopped by a stop signal nobody asked for",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "j-14",
+          command: "lsof -ti:3000 | xargs kill",
+          exitCode: null,
+          durationMs: 61_000,
+          interrupted: "quit",
+          unasked: true,
+        },
+      },
+      words:
+        '[job] background job j-14 did not finish: "lsof -ti:3000 | xargs kill" was stopped after 1m 1s, when a stop signal nobody asked for ended Infinitary on this computer. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again.',
+    },
+    {
+      // The same spec, for a job whose output is known: the check comes before its work is done again.
+      name: "stopped by a stop signal nobody asked for, with its output kept",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "j-15",
+          command: "lsof -ti:3000 | xargs kill",
+          exitCode: null,
+          durationMs: 61_000,
+          interrupted: "quit",
+          unasked: true,
+          output: { path: "/tmp/tasks/j-15.output" },
+        },
+      },
+      words:
+        '[job] background job j-15 did not finish: "lsof -ti:3000 | xargs kill" was stopped after 1m 1s, when a stop signal nobody asked for ended Infinitary on this computer. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again; use what it had already done, and run again only what is still missing. Its output is in /tmp/tasks/j-15.output, on the computer that ran it.',
+    },
+    {
+      name: "stopped by a stop signal nobody asked for, its end unseen",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "j-16",
+          command: "lsof -ti:3000 | xargs kill",
+          exitCode: null,
+          durationMs: 61_000,
+          interrupted: "quit",
+          unasked: true,
+          unseen: true,
+        },
+      },
+      words:
+        '[job] background job j-16 did not report an end: "lsof -ti:3000 | xargs kill" had run for 1m 1s when a stop signal nobody asked for ended Infinitary on this computer, and nobody saw how it ended. It may have finished. No exit will come. This command may have sent that signal, as one that stops every process on a port does: check that it stops only its own processes before you run it again.',
     },
     {
       name: "cut by a crash",

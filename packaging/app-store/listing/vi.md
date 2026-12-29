@@ -36,13 +36,19 @@ Chưa có máy tính? Chạm Xem thử bản mẫu để dùng thử ứng dụn
 
 ## What's New
 
-- Ứng dụng và tiện ích trên Màn hình chính lại mở được trên iPhone và iPad chạy iOS 18 đến 25.
-- Tác vụ giờ có tab Dòng thời gian cho thấy thời gian đã đi đâu: đang làm, kiểm tra, rà soát, chờ bạn và hơn thế.
-- Thẻ kế hoạch đã sẵn sàng để duyệt giờ có nút Phản biện: một người rà soát độc lập đọc kế hoạch và kế hoạch được chỉnh lại trước khi bạn quyết định.
-- Khi không kết nối được với máy tính, mục Máy tính của bạn trong Cài đặt cho phép thử một địa chỉ khác.
-- Khi bạn tập trung vào một dự án, tab Bảng bỏ qua những bảng bạn đã dành cho dự án khác.
-- Thủy thủ đoàn giờ có thể tạo hình ảnh, như biểu tượng và hình minh họa, bằng gói Codex trả phí hoặc gói thuê bao Grok của bạn.
-- Vuốt trên các thẻ giờ chuyển được thẻ ngay cả khi điện thoại đang bận.
+- Gọi cho thuyền phó bằng nút bên cạnh ô tin nhắn và trao đổi bằng giọng nói. Trong cuộc gọi, hãy nhờ lướt qua các thẻ của bạn hoặc trả lời thẻ đang ở trước mặt. Cần chọn một mô hình giọng nói trực tiếp trên máy tính.
+- Thẻ lấp đầy màn hình khi bạn đọc trên iPhone và trong cửa sổ hẹp trên iPad.
+- Chia sẻ thẻ dưới dạng liên kết web để người khác đọc, bỏ phiếu và để lại ghi chú.
+- Sao chép thư nháp, câu trả lời hoặc lệnh từ thẻ chỉ bằng một lần chạm.
+- Xem toàn màn hình ảnh đang chờ trước khi gửi.
+- Cài đặt giờ có hai phía, Thuyền phó và Điện thoại này, và bạn có thể kiểm tra bản cập nhật cho máy tính ở đó.
+- Báo cáo nội dung xúc phạm hoặc gây hại do mô hình viết.
+- Ứng dụng giờ nói được tiếng Ba Lan và tiếng Séc.
+- Bớt nóng máy và đỡ tốn pin: bảng bạn không nhìn thấy sẽ nghỉ cho đến khi mở, và hoạt ảnh thủy thủ đoàn phải xử lý ít hơn nhiều.
+- Cuộn và vuốt mượt hơn trong khi đội của bạn làm việc.
+- Ghi chú nay mở được ghi chú cho bất kỳ chữ nào bạn chọn trong thẻ.
+- Thẻ Tác vụ không còn bị đơ khi bạn có nhiều tác vụ.
+- Video trên thẻ giờ phát tiếng cả ở chế độ im lặng.
 
 Một số thay đổi cần phiên bản Infinitary mới nhất trên máy tính của bạn.
 

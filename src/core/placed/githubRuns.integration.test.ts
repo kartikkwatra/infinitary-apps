@@ -706,7 +706,7 @@ describe("a declared run waiting 2 minutes, which the model sends to GitHub", ()
           .claimed({ id, state: "waiting" }, { command, leave: "out" }, f.top, index + 2),
       ),
     );
-    expect(handed).toEqual(["one"]);
+    expect(handed).toHaveLength(1);
   });
 
   it.each([

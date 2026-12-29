@@ -6,8 +6,9 @@ import { RESOURCE_READ_TIMEOUT_MS } from "@shared/resourceReadTimeout";
 import { cutText } from "@shared/textCut";
 import { crewGroupsSettled, sliceOwnerOf, slicePrograms } from "../crewGroups";
 import { hostEnv } from "../hostEnv";
-import { type FolderHolder, findFolderHolders } from "../placed/folderHolders";
+import { type FolderHolder, findFolderHolders, sharedOnLinux } from "../placed/folderHolders";
 import { descendsFrom, readProcesses } from "../placed/processResources";
+import { prefixesOf } from "../placed/workingFolders";
 import { readKept } from "./leftBehind";
 
 /**
@@ -113,7 +114,7 @@ function tiedTo(pid: number, ties: ReadonlyMap<number, ReadonlySet<number>>): Se
 }
 
 /** The strongest reason first: a program keeps the first that reaches it. */
-const WHYS = ["job", "task", "window", "connected"] as const;
+const WHYS = ["job", "task", "window", "connected", "unchecked"] as const;
 
 export type GroupSweep = {
   /** The tasks whose groups the close ends: its own, and those whose work it carried on. */
@@ -122,6 +123,8 @@ export type GroupSweep = {
   isOpen: (task: string) => boolean;
   /** The kept folders of the jobs that go on past the close. */
   keptFolders: readonly string[];
+  /** The task's own folders: a machine that writes only there is its own, any other may be shared. */
+  folders?: readonly string[];
   appPid?: number;
   /** The task whose group a program is in; read from the system when absent. */
   ownerOf?: (pid: number) => Promise<string | undefined>;
@@ -229,6 +232,11 @@ async function readGroup(input: GroupSweep): Promise<GroupPrograms | null> {
           : undefined;
     if (why) for (const pid of mine) needed.get(why)?.add(pid);
   }
+
+  // What else a shared machine runs cannot be told from here, so it stays with its containers.
+  const prefixes = await prefixesOf(input.folders ?? []);
+  for (const { pid, name } of named)
+    if (await sharedOnLinux(pid, name, prefixes)) needed.get("unchecked")?.add(pid);
 
   const whyOf = new Map<number, (typeof WHYS)[number]>();
   for (const why of WHYS)

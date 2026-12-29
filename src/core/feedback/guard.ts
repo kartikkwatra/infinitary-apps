@@ -1,4 +1,5 @@
 import { type OnScreenKind, onScreenDetails, SSH_ADDRESS } from "@shared/privateDetails";
+import { plainQuotes } from "@shared/searchText";
 
 /**
  * The feedback guard (docs/feedback.md, "The guard"): before a draft is
@@ -72,15 +73,6 @@ const LISTED_KIND: Record<OnScreenKind, PatternKind> = {
   key: "key",
 };
 
-/**
- * Text as the guard compares it: curly apostrophes and quotes as straight
- * ones, so "Kun’s Mac mini" held is found as "Kun's Mac mini" written, and
- * the other way round. Each is one character, so places do not move.
- */
-function plain(text: string): string {
-  return text.replace(/[\u2018\u2019\u02BC]/g, "'").replace(/[\u201C\u201D]/g, '"');
-}
-
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -95,7 +87,7 @@ export function usableIdentifiers(held: readonly HeldIdentifier[]): HeldIdentifi
   const seen = new Set<string>();
   const out: HeldIdentifier[] = [];
   for (const entry of held) {
-    const value = plain(entry.value.trim());
+    const value = plainQuotes(entry.value.trim());
     const key = value.toLowerCase();
     if (!value || PUBLIC_WORDS.has(key) || seen.has(key)) continue;
     seen.add(key);
@@ -120,7 +112,7 @@ export function guardMatches(text: string, held: readonly HeldIdentifier[]): Gua
   };
   // A longer value is looked for first and blanked once found, so the
   // account inside a folder or a sign-in is not named a second time.
-  const compared = plain(text);
+  const compared = plainQuotes(text);
   let rest = compared;
   for (const entry of usableIdentifiers(held)) {
     const pattern = heldPattern(entry.value);

@@ -134,11 +134,16 @@ export function peakLine(peak: LoadPeak): string {
   const declared = `${Math.ceil(peak.demand.memoryBytes / MIB)} MiB declared`;
   // i18n-exempt: part of the wrapper's answer served to a model in English
   const every = `one every ${RESOURCE_REFRESH_MS / 1000} seconds`;
+  const counted = peak.peakFootprint
+    ? // i18n-exempt: part of the wrapper's answer served to a model in English
+      "summed memory, graphics and compressed memory included,"
+    : // i18n-exempt: part of the wrapper's answer served to a model in English
+      "summed resident memory";
   // i18n-exempt: a line the crewmate's shell reads, served to a model in English
   const measured =
     peak.peakBytes === undefined || peak.readings === 0
       ? `peak memory not measured: the run ended before the line's first reading of it (${every}); ${declared}`
-      : `peak memory ${Math.ceil(peak.peakBytes / MIB)} MiB measured of ${declared} (summed resident memory of the run's processes, highest of ${peak.readings} ${peak.readings === 1 ? "reading" : "readings"}, ${every})`;
+      : `peak memory ${Math.ceil(peak.peakBytes / MIB)} MiB measured of ${declared} (${counted} of the run's processes, highest of ${peak.readings} ${peak.readings === 1 ? "reading" : "readings"}, ${every})`;
   // i18n-exempt: a line the crewmate's shell reads, served to a model in English
   return peak.ended
     ? measured

@@ -44,9 +44,9 @@ describe("this computer's sign-in that sends a page and a paste box together", (
   });
 
   // Intent: issue #616 & idea #513 - always show the sign-in address with Copy
-  // address, and on opener failure show a clear alert pointing to Device code
-  // login (headless) only when the sign-in flow actually offered it.
-  it("shows a no-browser alert pointing to Device code login (headless) when deviceCodeOption is set", () => {
+  // address, and on opener failure show a clear alert pointing to the device
+  // code only when the sign-in flow actually offered it.
+  it("shows a no-browser alert pointing to the device code when deviceCodeOption is set", () => {
     const url = "https://auth.openai.com/oauth/authorize?client_id=app";
     const html = renderToStaticMarkup(
       <SignInStep
@@ -76,7 +76,7 @@ describe("this computer's sign-in that sends a page and a paste box together", (
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain("No browser opened.");
-    expect(html).toContain("Device code login (headless)");
+    expect(html).toContain("Sign in with a device code");
     expect(html).toContain(url);
     expect(html).toContain("Copy address");
   });
@@ -104,7 +104,7 @@ describe("this computer's sign-in that sends a page and a paste box together", (
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain("No browser opened.");
-    expect(html).not.toContain("Device code login (headless)");
+    expect(html).not.toContain("Sign in with a device code");
     expect(html).toContain(url);
     expect(html).toContain("Copy address");
   });
@@ -131,8 +131,64 @@ describe("this computer's sign-in that sends a page and a paste box together", (
     );
     expect(html).toContain('role="alert"');
     expect(html).toContain("No browser opened.");
-    expect(html).not.toContain("Device code login (headless)");
+    expect(html).not.toContain("Sign in with a device code");
     expect(html).toContain(url);
     expect(html).toContain("Copy address");
+  });
+});
+
+// INF-17677, "Codex sign-in in plain words": the question Pi asks for Codex
+// (`openai-codex.js`) shows in the app's words, and one button is filled.
+describe("a sign-in that offers more than one way in", () => {
+  const ask = (options: { id: string; label: string }[]) =>
+    renderToStaticMarkup(
+      <SignInStep
+        flow={{
+          key: "codex:ways",
+          providerId: "openai-codex",
+          prompt: {
+            promptId: "ways",
+            providerId: "openai-codex",
+            kind: "select",
+            message: "Select OpenAI Codex login method:",
+            options,
+          },
+        }}
+        providerName="Codex"
+        onAnswer={noop}
+        onCancel={noop}
+      />,
+    );
+  const PI_WAYS = [
+    { id: "browser", label: "Browser login (default)" },
+    { id: "device_code", label: "Device code login (headless)" },
+  ];
+  /** Each button's words, and whether it is filled with the accent. */
+  const buttons = (html: string) =>
+    [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/g)].map(([, attributes, inner]) => ({
+      words: inner?.replace(/<[^>]*>/g, ""),
+      filled: /background:var\(--accent\)/.test(attributes ?? ""),
+    }));
+
+  it("asks how to connect Codex, with the browser as the one filled button", () => {
+    const html = ask(PI_WAYS);
+    expect(html).toContain("How do you want to connect Codex?");
+    expect(html).not.toContain("Select OpenAI Codex login method:");
+    expect(buttons(html)).toEqual([
+      { words: "Sign in with your browser", filled: true },
+      { words: "Sign in with a device code", filled: false },
+      { words: "Cancel", filled: false },
+    ]);
+  });
+
+  it("keeps the provider's own words whole once it offers a way the app has no words for", () => {
+    const html = ask([...PI_WAYS, { id: "passkey", label: "Passkey" }]);
+    expect(html).toContain("Select OpenAI Codex login method:");
+    expect(buttons(html).map((button) => button.words)).toEqual([
+      "Browser login (default)",
+      "Device code login (headless)",
+      "Passkey",
+      "Cancel",
+    ]);
   });
 });

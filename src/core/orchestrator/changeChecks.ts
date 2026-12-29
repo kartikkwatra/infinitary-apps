@@ -54,13 +54,15 @@ import {
   type SignInFact,
 } from "./changeContext";
 import { observeCheckRepair } from "./checkRepair";
+import { endsToldRunning, onlyStillRunning } from "./checksToldRunning";
 import {
   armWatch,
-  CHECK_WATCH_FAST_READS,
+  CHECK_WATCH_BOUND_MS,
+  readsWhole,
   type WatchedCheck,
   type WatchedReading,
 } from "./checkWatch";
-import { manualHoldWords } from "./deliveryWakes";
+import { manualHoldWords, neverFinishWords, stillReadWords } from "./deliveryWakes";
 import { atPublishedHead, observeHandoff } from "./draftHandoff";
 import type { DraftReadiness } from "./draftReadiness";
 import type { MainBranchReading } from "./mainCheckWake";
@@ -68,9 +70,12 @@ import { closingApprovalOn } from "./mergeAuthorization";
 import { type MergedStory, mergedStoryOf } from "./mergedStory";
 import { approvalOwner, type MergeIssuer } from "./mergeIssuerWords";
 import { ProjectRuns } from "./projectRuns";
+import { publicationPlace } from "./publicationRepo";
 import { told as toldOfComments } from "./pullComments";
 import { observePullReview } from "./pullReviews";
 import { ReadingTurns } from "./readingTurns";
+import { watchTimedOut } from "./watchQueue";
+import type { VersionAsk, WatchedPlace, WatchRound } from "./watchRound";
 
 /**
  * `merged`: no open change for the branch, and the pull request the task
@@ -134,12 +139,8 @@ export class ChangeChecks {
    */
   private readonly missingOnce = new Set<string>();
   /** Whether another run of a task's project runs, for watches whose run waits in its CI's queue. */
-  private readonly projectRuns = new ProjectRuns((taskId) => {
-    const located = this.context.locate(taskId);
-    if ("said" in located) return undefined;
-    return { project: located.repo?.id ?? located.dir, forge: located.forge };
-  });
-  /** The line the minute's readings take, the check watch's and the run watch's. */
+  private readonly projectRuns = new ProjectRuns((taskId) => this.changePlace(taskId));
+  /** The line a look's readings take, the check watch's and the run watch's. */
   readonly turns = new ReadingTurns(() => this.options.holdUpdates?.());
 
   constructor(
@@ -191,6 +192,14 @@ export class ChangeChecks {
     };
   }
 
+  /** Where the task's change is read (`WatchRound`); undefined when nothing can be asked. */
+  changePlace(taskId: string): WatchedPlace | undefined {
+    const located = this.context.locate(taskId);
+    if ("said" in located) return undefined;
+    const { record, repo, dir, forge } = located;
+    return { project: repo ? publicationPlace(record, repo) : dir, forge };
+  }
+
   /** `CheckWatcherHost.othersRunning`, shared by the check watch and the run watch. */
   othersRunning(
     taskId: string,
@@ -206,7 +215,12 @@ export class ChangeChecks {
    * records pending as well as settled checks, so every surface follows a
    * new head immediately. Pending readings spend no repair round.
    */
-  async readWatched(taskId: string, afterTurn = false): Promise<WatchedReading> {
+  async readWatched(
+    taskId: string,
+    afterTurn = false,
+    round?: WatchRound,
+    asked?: VersionAsk,
+  ): Promise<WatchedReading> {
     const located = this.context.locate(taskId);
     if ("said" in located) return { kind: "failed", transient: false, problem: located.said };
     const { record, forge } = located;
@@ -237,7 +251,7 @@ export class ChangeChecks {
         if (change) this.missingOnce.delete(taskId);
         else if (
           current.number === undefined &&
-          record.delivery?.ciWatch &&
+          (record.delivery?.ciWatch || record.delivery?.ciToldRunning) &&
           !this.missingOnce.has(taskId)
         ) {
           this.missingOnce.add(taskId);
@@ -262,7 +276,13 @@ export class ChangeChecks {
       }
       change = await this.readiness.readyPrerequisite(taskId, forge, change);
       const batched = this.batchOf(record, branch);
-      const read = hostChecks(await inTurn(forge.checks(change)));
+      const read = hostChecks(
+        await inTurn(
+          round && asked
+            ? this.roundChecks(round, asked, record.delivery?.ciWatch, forge, change)
+            : forge.checks(change),
+        ),
+      );
       const checks = batched
         ? shared(() => this.withBatchCheck(taskId, batched, change.headSha, read))
         : read;
@@ -281,12 +301,13 @@ export class ChangeChecks {
       // Finished checks are when the merge card goes up: the review that may
       // still hold the merge is read with them (docs/forge.md, "A review the
       // host requires"). A failed read keeps the last review reading.
-      // Do not read the full draft on each fast tick. Refresh recipients on slow reads
+      // Do not read the full draft in each round. Refresh recipients on the slower whole reads
       // and after a crew turn, which may have requested a reviewer on this draft.
       const origin = change.draft ? this.context.approvedOrigin(taskId) : null;
       const handoff = record.delivery?.draftHandoff;
       const watch = record.delivery?.ciWatch;
-      const refresh = afterTurn || !watch || watch.tries >= CHECK_WATCH_FAST_READS;
+      const refresh =
+        afterTurn || !watch || readsWhole(watch, record.delivery?.ciAt, this.context.now());
       const readDraft =
         change.draft &&
         change.number !== undefined &&
@@ -303,7 +324,7 @@ export class ChangeChecks {
       // A reading where no check started reads the pull request too on the
       // same paced reads as the draft: a conflict there is why none will
       // start (#1757), so the watch wakes for it rather than waiting out its
-      // bound, without a full pull request read on every fast tick.
+      // bound, without a full pull request read in every round.
       const reviewed =
         !checks.problem &&
         change.number !== undefined &&
@@ -395,6 +416,7 @@ export class ChangeChecks {
           ...branchOnly,
         };
       }
+      round?.refused(forge, caught);
       // A spent allowance is a wait until the host's reset (INF-2149).
       const retryAt = allowanceResetOf(caught);
       return {
@@ -407,6 +429,45 @@ export class ChangeChecks {
         ...branchOnly,
       };
     }
+  }
+
+  /**
+   * The checks the round read together with the other watches', while they
+   * need no wake: something still runs, no red check the crewmate has not
+   * heard of, and the watch inside its bound. Every other reading, and each
+   * wake's words, come from `Forge.checks`.
+   */
+  private async roundChecks(
+    round: WatchRound,
+    asked: VersionAsk,
+    watch: CiWatch | undefined,
+    forge: Forge,
+    change: ForgeChange,
+  ): Promise<ForgeChecks> {
+    const now = this.context.now();
+    const answered = await asked.read;
+    if (answered && watch?.head === change.headSha && asked.version === change.headSha) {
+      const checks = await round.through(forge, now, () => answered(change));
+      const items = checks && hostChecks(checks).items;
+      if (
+        checks &&
+        items &&
+        !checks.problem &&
+        checks.complete !== false &&
+        running(items) &&
+        (watch.failureSeen || !items.some((check) => isRedCheckState(check.state))) &&
+        !watchTimedOut({
+          since: watch.since,
+          now,
+          boundMs: CHECK_WATCH_BOUND_MS,
+          queue: watch.queue,
+          waiting: false,
+          held: false,
+        })
+      )
+        return checks;
+    }
+    return round.through(forge, now, () => forge.checks(change));
   }
 
   /**
@@ -791,7 +852,9 @@ export class ChangeChecks {
             : []),
           ...(empty
             ? emptyWords(audience, change.number === undefined)
-            : watchWords(forge, audience, watched, earlyOwed)),
+            : stillRunning && !watched && after?.ciToldRunning?.head === change.headSha
+              ? [pastWatchWords(audience, change.number === undefined)]
+              : watchWords(forge, audience, watched, earlyOwed)),
           ...(audience === "crewmate" && !stillRunning && checksWaitingToStart(checks.items).length
             ? [manualHoldWords(checks.items.filter(waitsToStart))]
             : []),
@@ -1059,6 +1122,8 @@ export class ChangeChecks {
 
     // The head the reading saw rides beside it: a reviewer is briefed at
     // that head, and a review verdict names the head it read.
+    const told = task.delivery?.ciToldRunning;
+    const dropsTold = told !== undefined && !!snapshot && endsToldRunning(told, snapshot);
     const watch = watchAfter(
       task.delivery?.ciWatch,
       checked,
@@ -1066,6 +1131,7 @@ export class ChangeChecks {
       stillRunning,
       at,
       checks.some((check) => isRedCheckState(check.state)),
+      !dropsTold && !!snapshot && onlyStillRunning(told, snapshot),
     );
     this.options.tasks.delivery.recordChangeEvidence(
       taskId,
@@ -1078,6 +1144,7 @@ export class ChangeChecks {
         ...(change?.base ? { prBase: change.base } : {}),
         mainChecks: main,
         ...round,
+        ...(dropsTold ? { ciToldRunning: undefined } : {}),
         ...watch,
       },
       changesCheckState(
@@ -1313,7 +1380,8 @@ function named(
  * watch"): checks still running on a host that has them arm it at the head
  * read; the crewmate's own reading of anything else ends it, since the
  * crewmate already knows; every other reading - the Firstmate's, the
- * watch's own - leaves it, so the crewmate is still woken.
+ * watch's own - leaves it, so the crewmate is still woken. `told`: these
+ * checks only run on past a watch that ended at its bound, which arms none.
  */
 function watchAfter(
   existing: CiWatch | undefined,
@@ -1322,9 +1390,12 @@ function watchAfter(
   stillRunning: boolean,
   at: number,
   sawRed = false,
+  told = false,
 ): { ciWatch?: CiWatch } {
   if (!checked || audience === "watch") return {};
   if (stillRunning && checked.forge.hasChecks) {
+    if (told && existing?.head !== checked.change.headSha)
+      return existing ? { ciWatch: undefined } : {};
     const armed = armWatch(existing, checked.change.headSha, at);
     // The crewmate already read the red check, so the early wake is dropped.
     if (audience === "crewmate" && sawRed) return { ciWatch: { ...armed, failureSeen: true } };
@@ -1337,8 +1408,8 @@ function watchAfter(
  * Whether a reading accounts for the host reading its pull request blocked
  * (#1939): a check failed, is still running or holds, part of the reading
  * is missing, or a review the host requires still holds it. Anything else
- * blocks for a rule the app does not read, such as a required check under a
- * branch protection rule, which only an administrator can read.
+ * blocks for a rule the reading does not show, such as a check a branch
+ * protection rule requires, which it does not list until that check reports.
  */
 function explainsBlock(checks: ForgeChecks, pull: ForgePull): boolean {
   return (
@@ -1439,6 +1510,15 @@ function watchWords(
     : [
         `The app is watching these checks and will wake you once when they finish. You already read a failed check, so that early wake will not come. End your turn now and wait; do not call ${appTool("check_change")} again until it comes.`,
       ];
+}
+
+/** A reading whose checks only run on past the two-hour watch the crewmate was told ended. */
+function pastWatchWords(audience: Audience, branch: boolean): string {
+  return audience === "crewmate"
+    ? // i18n-exempt: served to the crewmate in check_change's answer
+      `These checks still run past the app's two-hour watch of this version, which it told you of. ${stillReadWords(branch, "you")} Report that you wait for them and end your turn. ${neverFinishWords()}`
+    : // i18n-exempt: served to the first mate in a check reading
+      `These checks still run past the app's two-hour watch of this version, and the crewmate was told once. ${stillReadWords(branch, "the crewmate")}`;
 }
 
 const MERGED_FOR_FIRSTMATE =

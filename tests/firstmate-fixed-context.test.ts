@@ -20,10 +20,12 @@ import { firstmateTools } from "./helpers/firstmateTools";
 import {
   FIRSTMATE_BUDGET,
   FIRSTMATE_PROMISED_CONVERSATION,
+  FIRSTMATE_WINDOW_BUDGET,
   fixedTokens,
   overLine,
   RAISED_HARD_LINE_FACTOR,
   roomAtHardLine,
+  windowTokens,
 } from "./helpers/promptBudget";
 import { intentsWithoutSentence, type ProtectedIntent } from "./helpers/protectedSentences";
 
@@ -36,7 +38,7 @@ import { intentsWithoutSentence, type ProtectedIntent } from "./helpers/protecte
  * times in two days, one sentence at a time).
  *
  * Contract v4.59 (FI3-541) cut it by saying each rule once. Two things keep
- * it cut: a budget in the app's own count, and a ledger that holds every
+ * it cut: a budget in real tokens, and a ledger that holds every
  * rule the trim took out of one text to the text that still says it.
  */
 
@@ -79,10 +81,10 @@ function conversation(tokens: number): Parameters<typeof localInputFits>[0]["mes
  * second number a revision raises.
  */
 const PROMISED_CONVERSATION = FIRSTMATE_PROMISED_CONVERSATION;
-const FIXED_CONTEXT_BOUNDARY = FIRSTMATE_BUDGET;
+const FIXED_CONTEXT_BOUNDARY = FIRSTMATE_WINDOW_BUDGET;
 
 describe("the Firstmate's fixed context (contract v4.59)", () => {
-  it("stays under its hard line by the app's own count", async () => {
+  it("stays under its hard line in real tokens", async () => {
     // 65,536 - 12,288 - 31,428, leaving 31,428 of the 64K window's
     // conversation. The pin is the derivation, not a ceiling kept beside it.
     expect(PROMISED_CONVERSATION).toBe(31_428);
@@ -93,7 +95,7 @@ describe("the Firstmate's fixed context (contract v4.59)", () => {
     expect(
       overLine(
         "First mate",
-        FIXED_CONTEXT_BOUNDARY,
+        FIRSTMATE_BUDGET,
         [{ label: "core", tokens }],
         RAISED_HARD_LINE_FACTOR,
       ),
@@ -124,7 +126,7 @@ describe("the Firstmate's fixed context (contract v4.59)", () => {
     // The boundary leaves exactly that conversation, no separately kept slack.
     expect(OLLAMA_MIN_CONTEXT - LOCAL_CONTEXT_RESERVE - FIXED_CONTEXT_BOUNDARY).toBe(31_428);
     // The check is the real one: it refuses what cannot fit.
-    const room = OLLAMA_MIN_CONTEXT - LOCAL_CONTEXT_RESERVE - fixedTokens({ systemPrompt, tools });
+    const room = OLLAMA_MIN_CONTEXT - LOCAL_CONTEXT_RESERVE - windowTokens({ systemPrompt, tools });
     expect(fits(room)).toBe(true);
     expect(fits(room + 1)).toBe(false);
   });

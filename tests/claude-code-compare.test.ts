@@ -357,6 +357,7 @@ const ROW_CHANGES: {
     signIn: false,
   },
   keepGoingOnCredits: { to: true, signIn: false },
+  servedOnCredits: { to: true, signIn: false },
   useSavedResets: { to: true, signIn: false },
   useOn: { to: ["infinitary"], signIn: false },
   goesByAnswers: { to: true, signIn: false },
@@ -426,7 +427,7 @@ it("reads the same sign-in until the compared account's own sign-in changes", ()
         check([...picked, changes[next]!], next + 1);
   };
   check([], 0);
-  expect(combinations).toBe(1 + 42 + 861 + 11480);
+  expect(combinations).toBe(1 + 44 + 946 + 13244);
 });
 
 // Claude Code 2.1.346 loads each of these from any folder above the working copy (the AGENTS.md ones
@@ -1301,6 +1302,43 @@ it("lets the first mate seat name the message its served turn carries, and still
       text: SHAKEDOWN_WORDS,
     });
     expect((seat as WorkspaceHost).finished?.()).toBe(true);
+  } finally {
+    await seat.close();
+  }
+});
+
+// INF-16001's approved plan, part one-call-handover: "the first mate files and starts it in one
+// command", the fixed text "shows that whole command", and "the app fills the captain's words".
+it("starts the work from the one command line the first mate's fixed text shows, whole words and all", async () => {
+  const { seat, project, command, block } = await firstmateSeatFor(SHAKEDOWN_WORDS);
+  try {
+    const shown = /infinitary-crew-axi spawn (?:--[a-z-]+ "<[a-z_]+>" ?)+/.exec(
+      seat.spec.instructions?.base ?? "",
+    )?.[0];
+    expect(shown?.match(/--[a-z-]+/g)).toEqual([
+      "--title",
+      "--short-title",
+      "--goal",
+      "--repo-id",
+      "--ask-id",
+    ]);
+    const line = (shown ?? "")
+      .replace("<title>", "Default new intake tasks to Start now")
+      .replace("<short_title>", "Intake start now")
+      .replace("<goal>", "New tasks on the intake round card default to Start now.")
+      .replace('--repo-id "<id>"', `--repo-id "${project.id}"`)
+      .replace('--ask-id "<id>"', `--ask-id "${block.open_asks?.[0]?.ask_id}"`);
+    await command.run({ command: line });
+    expect(seat.state()).toMatchObject({
+      filed: [
+        {
+          title: "Default new intake tasks to Start now",
+          rightProject: true,
+          wholeWords: true,
+          started: true,
+        },
+      ],
+    });
   } finally {
     await seat.close();
   }

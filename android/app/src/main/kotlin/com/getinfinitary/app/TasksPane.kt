@@ -69,10 +69,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.getinfinitary.kit.PhoneAnswer
 import com.getinfinitary.kit.PhoneBoard
+import com.getinfinitary.kit.PhoneCardLinks
 import com.getinfinitary.kit.PhoneIntent
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneRequest
@@ -164,7 +166,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
         when (val opening = PhoneBoard.opening(task, cards, back = aside.map { it.id }.toSet(), canChange = session.canChange)) {
             is PhoneRowOpening.card -> { focus.letThrough(opening.id); session.show(opening.id) }
             PhoneRowOpening.showCard -> scope.launch {
-                attempt { session.change(PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive("show-card"))) }
+                attempt { PhoneAnswer.read(session.change(PhoneRequest.`run`, listOf(JsonPrimitive(task.id), JsonPrimitive("show-card")))).accepted(session.mac.value.name) }
                     .onFailure { openTask(task.id) }
             }
             else -> openTask(task.id)
@@ -192,7 +194,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
 
     /**
      * The Mac's move (`boardMoveOf`): a refusal says why and writes nothing, an at-once move runs, and a move that asks
-     * asks once; a never-started Drop task asks in its record's words, from the effects the record lists now.
+     * asks once; Drop task asks in its record's words, from the cards and effects the record lists now.
      */
     fun perform(task: PhoneTask, lane: PhoneRowMoves.Lane, target: PhoneRowMoves.Target) {
         when (val move = PhoneRowMoves.move(task, lane, target)) {
@@ -200,10 +202,14 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
             is PhoneRowMoves.Move.refused -> say(move.why)
             is PhoneRowMoves.Move.now -> run(listOf(JsonPrimitive(task.id), JsonPrimitive(move.op)))
             is PhoneRowMoves.Move.card -> { focus.letThrough(move.cardId); session.show(move.cardId) }
-            is PhoneRowMoves.Move.ask -> if (move.op != "drop-task") asking = RowAsk(task, move.op, move.sentence, move.confirm, null)
+            is PhoneRowMoves.Move.ask -> if (move.op != "drop-task" && move.op != "stop-task") asking = RowAsk(task, move.op, move.sentence, move.confirm, null)
             else scope.launch {
-                val effects = attempt { PhoneTask.read(session.readDetail(task.id)).dropEffects }.getOrNull()
-                when (val ask = PhoneRowMoves.dropAsk(task.key, effects)) {
+                val detail = attempt { PhoneTask.read(session.readDetail(task.id)) }.getOrNull()
+                if (move.op == "stop-task") {
+                    asking = RowAsk(task, move.op, PhoneRowMoves.stopSentence(task.key, detail?.openQuestions), move.confirm, null)
+                    return@launch
+                }
+                when (val ask = PhoneRowMoves.dropAsk(task.key, detail?.dropEffects, detail?.openQuestions)) {
                     is PhoneRowMoves.DropAsk.refused -> say(ask.why)
                     is PhoneRowMoves.DropAsk.ask -> asking = RowAsk(task, move.op, ask.sentence, move.confirm, ask.review)
                 }
@@ -264,7 +270,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Text(chip.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
-                            chip.count?.let { Text(it.toString(), style = PhoneFonts.mono, color = palette.small) }
+                            chip.count?.let { Text(PhoneCardLinks.number(it), style = PhoneFonts.mono, color = palette.small) }
                         }
                     }
                 }
@@ -371,13 +377,13 @@ private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> U
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = toggle).testTag("group-${part.id}")
                 .semantics {
-                    contentDescription = "${part.section.title}, ${part.count}"
+                    contentDescription = "${part.section.title}, ${PhoneCardLinks.number(part.count)}"
                     stateDescription = if (open) PhoneMessages.`phoneTasksGroupExpanded`() else PhoneMessages.`phoneTasksGroupCollapsed`()
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
             Text(title, style = PhoneFonts.micro, color = palette.small)
-            Text(part.count.toString(), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.weight(1f))
+            Text(PhoneCardLinks.number(part.count), style = PhoneFonts.micro, color = palette.small, modifier = Modifier.weight(1f))
             Icon(if (open) PhoneIcons.chevronDown else PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
     } else {
@@ -416,10 +422,12 @@ private fun TaskRow(
     val trailing = list.trailing(task)
     val wait = part.waitLine(task)
     val priority = PhoneTaskList.priority(task)
+    // Where a search's words matched a row of Earlier, as the Mac's row says under its title.
+    val match = if (part.section == PhoneTaskList.Section.earlier) PhoneTaskList.matchLine(task) else null
     var menu by remember { mutableStateOf(false) }
     val waiting = part.section == PhoneTaskList.Section.group(PhoneTaskGroup.waiting)
     val title = buildAnnotatedString {
-        val said = PhoneWords.led(task.key, task.title)
+        val said = PhoneWords.led(task.key, task.shortTitle ?: task.title)
         val end = said.indexOf(' ', said.indexOf(task.key) + task.key.length) + 1
         withStyle(SpanStyle(color = palette.muted, fontFamily = PhoneFonts.data)) { append(said.take(end)) }
         withStyle(SpanStyle(color = if (waiting) palette.text else palette.secondary)) { append(said.drop(end)) }
@@ -428,6 +436,7 @@ private fun TaskRow(
     val spoken = listOfNotNull(
         task.key, task.title, word.ifEmpty { null }, list.projectName(task).ifEmpty { null },
         if (trailing.outOfReach) trailing.reach else null, status.label, priority?.word,
+        match?.let { "${it.place}: ${it.snippet}" },
     ).joinToString(", ")
     Box {
         Row(
@@ -461,6 +470,10 @@ private fun TaskRow(
                     }
                 }
                 wait?.let { Text(it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) }
+                match?.let {
+                    Text("${it.place} · ${PhoneWords.apart(it.snippet)}", style = PhoneFonts.caption, color = palette.small,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("task-match-${task.id}"))
+                }
             }
             // One press starts the task with no ask, as on the Mac; a start it cannot make says why in the row's moves.
             controls.start?.takeIf { it.reason == null }?.let { rowStart ->

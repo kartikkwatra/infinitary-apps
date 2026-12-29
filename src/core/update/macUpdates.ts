@@ -1,10 +1,16 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { AppFollowResult } from "@shared/appFollow";
+import * as m from "@shared/i18n/messages.generated";
 import { PolicyLocked } from "@shared/managedPolicy";
 import { isAlphaVersion, isNewerVersion, isStableVersion } from "@shared/semver";
-import type { UpdateChannel, UpdateInstallResult, UpdateStatus } from "@shared/update";
-import { UPDATE_LATER, UPDATE_NOTICES, UPDATE_PROBLEMS } from "@shared/updateWords";
+import {
+  nothingNewerNotice,
+  type UpdateChannel,
+  type UpdateInstallResult,
+  type UpdateStatus,
+} from "@shared/update";
+import { UPDATE_LATER, UPDATE_PROBLEMS } from "@shared/updateWords";
 import { appPathsFor } from "../paths";
 import type { ActiveMark, ActiveMarks } from "./activeMark";
 import { type ChannelPolicy, lockedChannel } from "./channelLock";
@@ -64,17 +70,6 @@ export type MacUpdateDriver = {
 
 /** Where an install that kept the copy running rests: nothing staged, or staged for the next start. */
 export type MacInstallKept = "unstaged" | "staged";
-
-/** What an install or a followed version answers while another is under way. */
-const ALREADY_INSTALLING = "The update is already installing.";
-/** What an install or a followed version answers once a channel change let it go. */
-const CHANNEL_CHANGED = "The channel changed, so the previous update was cancelled.";
-/**
- * What an install or a followed version answers when it failed for a reason
- * the host did not write and the error's typed facts do not name (`macUpdateFailureWords`).
- */
-const NOT_INSTALLED =
-  "The update could not be installed. Try again, or download the disk image from the releases page.";
 
 export function saveMacUpdateChannel(dataRoot: string, channel: UpdateChannel): void {
   mkdirSync(dataRoot, { recursive: true });
@@ -151,10 +146,13 @@ export function createMacUpdateChecker(options: {
     const lock = locked();
     const channel = reads();
     const work = saving.status();
-    return {
+    const found = {
       currentVersion: options.currentVersion,
       channel,
       latestVersion: offer?.version ?? null,
+    };
+    return {
+      ...found,
       updateAvailable: available,
       releaseUrl: offer?.releaseUrl ?? options.releasesUrl,
       upgradeCommand: "",
@@ -164,15 +162,7 @@ export function createMacUpdateChecker(options: {
       ...(percent === undefined ? {} : { percent }),
       ...(blocked || problem ? { problem: blocked ?? problem } : {}),
       ...(checkedAt === undefined ? {} : { checkedAt }),
-      ...(phase === "idle" && !available
-        ? {
-            notice: !offer
-              ? UPDATE_NOTICES.none
-              : isNewerVersion(options.currentVersion, offer.version)
-                ? UPDATE_NOTICES.ahead
-                : UPDATE_NOTICES.latest(channel),
-          }
-        : {}),
+      ...(phase === "idle" && !available ? { notice: nothingNewerNotice(found) } : {}),
       ...(work ? { work } : {}),
       ...(lock ? { channelLock: lock.lock } : {}),
     };
@@ -249,7 +239,7 @@ export function createMacUpdateChecker(options: {
 
   async function setChannel(next: UpdateChannel): Promise<UpdateStatus> {
     if (phase === "installing" || phase === "ready")
-      throw new Error("The update is installing. Change channels after Infinitary restarts.");
+      throw new Error(m.updateChannelWhileInstalling());
     await options.policy?.ready;
     if (locked()) throw new PolicyLocked("updateChannel");
     // Save first: a failed write leaves the old subscription and download untouched.
@@ -338,16 +328,15 @@ export function createMacUpdateChecker(options: {
 
   async function installOnce(stillWanted?: () => boolean): Promise<UpdateInstallResult> {
     if (blocked) return { ok: false, problem: blocked };
-    if (isInstalling()) return { ok: false, problem: ALREADY_INSTALLING };
+    if (isInstalling()) return { ok: false, problem: m.updateAlreadyInstalling() };
     const consent = generation;
     // Update and restart installs the newest version: it reads the feed first, and a
     // failed read installs the version already offered. A staged update reads nothing,
     // and neither does a followed version, which is the offer (`follow`).
     const current = following ? status() : await read(true, false);
-    if (consent !== generation) return { ok: false, problem: CHANNEL_CHANGED };
-    if (isInstalling()) return { ok: false, problem: ALREADY_INSTALLING };
-    if (!current.updateAvailable || !offer)
-      return { ok: false, problem: "There is no newer update to install." };
+    if (consent !== generation) return { ok: false, problem: m.updateChannelLetGo() };
+    if (isInstalling()) return { ok: false, problem: m.updateAlreadyInstalling() };
+    if (!current.updateAvailable || !offer) return { ok: false, problem: m.updateNothingNewer() };
     const wanted = offer;
     const update = following ? "followed" : "own";
     let step: "download" | "install" = "download";
@@ -368,7 +357,7 @@ export function createMacUpdateChecker(options: {
           controller.signal,
         );
       if (consent !== generation || controller.signal.aborted)
-        return { ok: false, problem: CHANNEL_CHANGED };
+        return { ok: false, problem: m.updateChannelLetGo() };
       phase = "installing";
       // The crew's work stops where nothing is lost before the copy is
       // replaced; Update later lets the update go first.
@@ -400,10 +389,10 @@ export function createMacUpdateChecker(options: {
       return { ok: true };
     } catch (error) {
       const message = controller.signal.aborted
-        ? CHANNEL_CHANGED
+        ? m.updateChannelLetGo()
         : error instanceof MacUpdateProblem
           ? error.message
-          : failedWith(error, { version: wanted.version, update, step }, NOT_INSTALLED);
+          : failedWith(error, { version: wanted.version, update, step }, m.updateMacNotInstalled());
       if (consent === generation) {
         phase = error instanceof MacUpdateReadyProblem ? "ready" : "error";
         problem = message;
@@ -431,7 +420,7 @@ export function createMacUpdateChecker(options: {
     if (!options.driver.checkVersion) return { ok: false, reason: "installation" };
     // A version already followed is ready again, staged too: installing it again downloads nothing.
     if (following === version && (downloaded === version || phase === "ready")) return { ok: true };
-    if (isInstalling()) return { ok: false, failed: ALREADY_INSTALLING };
+    if (isInstalling()) return { ok: false, failed: m.updateAlreadyInstalling() };
     // Another version staged and kept running is no longer the target: the driver stages this
     // one in its place before it quits, and until then the staged one applies at the next start.
     // A channel read or download under way is let go: the followed version is the offer.
@@ -448,7 +437,7 @@ export function createMacUpdateChecker(options: {
       failedWith(error, { version, update: "followed", step: "read" }, UPDATE_PROBLEMS.checkFailed);
       return { ok: false, failed: UPDATE_PROBLEMS.checkFailed };
     }
-    if (consent !== generation) return { ok: false, failed: CHANNEL_CHANGED };
+    if (consent !== generation) return { ok: false, failed: m.updateChannelLetGo() };
     if (!next || next.version !== version) {
       following = undefined;
       return { ok: false, reason: "unpublished" };
@@ -471,10 +460,14 @@ export function createMacUpdateChecker(options: {
       );
     } catch (error) {
       const message = controller.signal.aborted
-        ? CHANNEL_CHANGED
+        ? m.updateChannelLetGo()
         : error instanceof MacUpdateProblem
           ? error.message
-          : failedWith(error, { version, update: "followed", step: "download" }, NOT_INSTALLED);
+          : failedWith(
+              error,
+              { version, update: "followed", step: "download" },
+              m.updateMacNotInstalled(),
+            );
       if (consent === generation) {
         phase = "error";
         problem = message;
@@ -488,7 +481,7 @@ export function createMacUpdateChecker(options: {
       if (download === controller) download = undefined;
     }
     if (consent !== generation || controller.signal.aborted)
-      return { ok: false, failed: CHANNEL_CHANGED };
+      return { ok: false, failed: m.updateChannelLetGo() };
     downloaded = version;
     phase = "idle";
     percent = undefined;
@@ -505,7 +498,7 @@ export function createMacUpdateChecker(options: {
     stillWanted: () => boolean,
   ): Promise<UpdateInstallResult> {
     if (following !== version || offer?.version !== version)
-      return Promise.resolve({ ok: false, problem: NOT_INSTALLED });
+      return Promise.resolve({ ok: false, problem: m.updateMacNotInstalled() });
     return install(stillWanted);
   }
 

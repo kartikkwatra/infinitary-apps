@@ -18,7 +18,7 @@ const SCOPE =
 const PROJECT_PATH = "/projects/{id}";
 
 /** A pipeline or job run again, or a manual job started: an accepted one gets a check reading. */
-const RERUN = /^(?:jobs\/\d+\/(?:retry|play)|pipelines\/\d+\/retry)$/;
+export const GITLAB_RERUN = /^(?:jobs\/\d+\/(?:retry|play)|pipelines\/\d+\/retry)$/;
 
 function refuse(why: string): never {
   throw new ForgeError("refused", why);
@@ -70,7 +70,7 @@ export function parseGitLabApiRequest(
     write,
     path: `${base}${query ? `?${query}` : ""}`,
     rest,
-    rerun: isProject && write && verb === "POST" && RERUN.test(decoded.join("/")),
+    rerun: isProject && write && verb === "POST" && GITLAB_RERUN.test(decoded.join("/")),
     own: isProject,
   };
 }

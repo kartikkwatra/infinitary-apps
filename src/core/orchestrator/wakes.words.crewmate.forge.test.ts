@@ -46,7 +46,7 @@ const CASES: WordsCases<CrewmateForgeWakeKind> = {
         },
       },
       words:
-        'INF-5187 "Bitbucket 1: the forge" is now approved to merge at 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a, a newer version than 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7, the one your branch builds on. Bring your branch onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a with only your own commits (git fetch origin inf/bitbucket-forge-5187, then git rebase --onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7), check your change again and push. If a merge approval of your change stands, declare that push with check_change conflictRepair, giving 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a as newBase; otherwise show your merge card again at the new version. A merge card at a version that does not hold 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a is refused, and the batch would leave such a version out.',
+        'INF-5187 "Bitbucket 1: the forge" is now approved to merge at 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a, a newer version than 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7, the one your branch builds on. Bring your branch onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a with only your own commits (git fetch origin inf/bitbucket-forge-5187, then git rebase --onto 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a 4be7c1d90a2f4be7c1d90a2f4be7c1d90a2f4be7, or git merge 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a where the project\'s rules ask for merges), check your change again and push. If a merge approval of your change stands, declare that push with check_change conflictRepair, giving 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a as newBase; otherwise show your merge card again at the new version. A merge card at a version that does not hold 9d3a6e2b7c1f9d3a6e2b7c1f9d3a6e2b7c1f9d3a is refused, and the batch would leave such a version out.',
     },
   ],
   "base-closed-unmerged": [
@@ -370,6 +370,22 @@ const CASES: WordsCases<CrewmateForgeWakeKind> = {
       },
       words:
         "Your merge card card-0a1b2c3d-merge-trim-first-mate-prompt-3 shows 87218b0, and the task's branch is at a newer commit, 732a709, in its working copy now. The app took its Merge button off until the card shows the current version. Call show_merge_card when this version is ready: it revises this card, whatever id you give it.",
+    },
+    {
+      name: "a local-only change that clashes, updated the project's way (INF-19594's approved plan)",
+      wake: {
+        facts: {
+          kind: "merge-card-behind",
+          lane: "crewmate",
+          card: "card-0a1b2c3d-merge-round-meter-totals",
+          task: { id: "0a1b2c3d", title: "Round the meter's totals" },
+          why: "pushed",
+          shown: "87218b0c4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b",
+          conflict: { into: "main", files: ["src/meter.ts"] },
+        },
+      },
+      words:
+        'Your merge card card-0a1b2c3d-merge-round-meter-totals: Local merge of 87218b0c4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b conflicts with "main" in ["src/meter.ts"]. No merge approval carries over. Bring your branch up to date with the landing branch the way your instructions say, resolve the named files, validate again and commit the repair. On a Careful task declare it with check_change conflictRepair from 87218b0c4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b. An automatic merge without a captain decision establishes no Careful approval: if the declaration cannot record review history, get a fresh review and proof before offering the repair. Show a fresh merge card with show_merge_card at the new commit.',
     },
     {
       name: "the first mate's own card after a push",

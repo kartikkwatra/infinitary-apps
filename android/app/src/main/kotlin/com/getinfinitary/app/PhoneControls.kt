@@ -83,6 +83,8 @@ fun PhoneButton(
      * as the Mac's window draws it, so it shows on the accent-filled default, where an accent edge would vanish.
      */
     armed: Boolean = false,
+    /** What a screen reader names the button, where its word alone does not say what it acts on. */
+    spoken: String? = null,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -92,6 +94,7 @@ fun PhoneButton(
         Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .then(if (chosenWords != null) Modifier.semantics { stateDescription = chosenWords } else Modifier)
+            .then(if (spoken != null) Modifier.semantics { contentDescription = spoken } else Modifier)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

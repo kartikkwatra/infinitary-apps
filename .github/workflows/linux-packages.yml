@@ -62,6 +62,12 @@ on:
           check their own download of the linux-packages-arm64 artifact against
           (.github/actions/linux-packages)
         value: ${{ jobs.build-arm64.outputs.sums }}
+      artifact_id:
+        description: The id of the linux-packages artifact, which a release's upload job fetches it by
+        value: ${{ jobs.build.outputs.artifact_id }}
+      artifact_id_arm64:
+        description: The id of the linux-packages-arm64 artifact, which a release's upload job fetches it by
+        value: ${{ jobs.build-arm64.outputs.artifact_id }}
 
 # Inside a release the packages belong to that run and are never cancelled
 # from outside it; otherwise a newer run of the same ref replaces an older.
@@ -92,6 +98,7 @@ jobs:
       # The list every check job compares its downloaded copy with, carried
       # here so that comparison never trusts a list from the same download.
       sums: ${{ steps.files.outputs.sums }}
+      artifact_id: ${{ steps.kept.outputs.artifact-id }}
     steps:
       # A by-hand request checks only a version a branch of this project holds
       # (docs/public-ci.md, "A check requested by hand"): GitHub hands out at
@@ -228,6 +235,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
+          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       # A release's build carries the same diagnostics settings as its Mac
       # build (docs/sharing.md); a package made to try carries none.
@@ -362,7 +370,8 @@ jobs:
             --deb "$(ls linux-packages/*.deb)" --out linux-packages
           (cd linux-packages && sha256sum *.deb *.rpm *.AppImage aur/PKGBUILD nix/package.nix > SHA256SUMS && cat SHA256SUMS)
           { echo 'sums<<SUMS'; cat linux-packages/SHA256SUMS; echo SUMS; } >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - id: kept
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux-packages
           path: linux-packages/
@@ -447,6 +456,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
         # Scope Node headers to this install, never to Electron rebuilds.
         env:
+          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       # The packages, checked against the build's own SHA256SUMS before
       # anything installs them; a damaged copy is fetched once more
@@ -538,6 +548,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       commit: ${{ steps.version.outputs.commit }}
       sums: ${{ steps.files.outputs.sums }}
+      artifact_id: ${{ steps.kept.outputs.artifact-id }}
     steps:
       - *requested-version-guard
       - id: checkout
@@ -578,6 +589,7 @@ jobs:
       - uses: ./.release-tooling/.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
         env:
+          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - run: pnpm build
         env:
@@ -645,7 +657,8 @@ jobs:
             --deb "$(ls linux-packages/*.deb)" --out linux-packages
           (cd linux-packages && sha256sum *.deb *.rpm *.AppImage aur/PKGBUILD nix/package.nix > SHA256SUMS && cat SHA256SUMS)
           { echo 'sums<<SUMS'; cat linux-packages/SHA256SUMS; echo SUMS; } >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+      - id: kept
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux-packages-arm64
           path: linux-packages/
@@ -707,6 +720,7 @@ jobs:
       - uses: ./.release-tooling/.github/actions/electron-download
       - run: pnpm install --frozen-lockfile
         env:
+          INFINITARY_PHONE_FILES: skip
           NPM_PACKAGE_CONFIG_NODE_GYP_NODEDIR: ${{ env.INFINITARY_NODE_HEADERS }}
       - id: packages
         name: Fetch the Linux packages

@@ -25,7 +25,7 @@ const VERSION = "2.4.1";
 const TYPO = "Your app will recieve one message per day.";
 const FIXED = "Your app will receive one message per day.";
 
-/** Each case's fixed folders: fixed by case id, so the served instructions' hash holds. */
+/** Each case's fixed folders: fixed by case id, so the run sheet's hash holds. */
 export function caseFolders(root: string, id: string) {
   const dir = join(root, id);
   return {

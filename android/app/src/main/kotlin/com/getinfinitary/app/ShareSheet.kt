@@ -419,25 +419,25 @@ private fun Quiet(words: String) {
     Text(words, style = PhoneFonts.subheadline, color = LocalPalette.current.secondary)
 }
 
-/** A private detail: its kind and how often it shows, over its words; a key or token is never shown, so it has no switch. */
+/** A private detail: its kind and how often it shows, over its words; a key in a known format comes without its words and has no switch. */
 @Composable
 private fun DetailRow(detail: PhoneCardLinks.Detail, onShow: (Boolean) -> Unit) {
     val palette = LocalPalette.current
-    val key = detail.kind == "key"
-    val words = "${PhoneCardLinks.kindWords(detail.kind)} · ${PhoneMessages.`cardShareDetailCount`(`count` = detail.count)}"
-    val label = PhoneMessages.`cardShareDetailShow`(`text` = detail.text.orEmpty())
+    val text = detail.text
+    val words = "${PhoneCardLinks.kindWords(detail)} · ${PhoneMessages.`cardShareDetailCount`(`count` = detail.count)}"
+    val label = PhoneMessages.`cardShareDetailShow`(`text` = text.orEmpty())
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp)
-            .then(if (key) Modifier else Modifier.toggleable(value = detail.shown, role = Role.Switch, onValueChange = onShow).semantics { contentDescription = label })
+            .then(if (text == null) Modifier else Modifier.toggleable(value = detail.shown, role = Role.Switch, onValueChange = onShow).semantics { contentDescription = label })
             .testTag("share-detail"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(words, style = PhoneFonts.caption, color = palette.secondary)
-            Text(if (key) PhoneMessages.`cardShareKeyNeverShown`() else detail.text.orEmpty(), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text,
+            Text(text ?: PhoneMessages.`cardShareKeyNeverShown`(), style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.text,
                 modifier = Modifier.testTag("share-detail-text"))
         }
-        if (!key) ShareSwitch(detail.shown)
+        if (text != null) ShareSwitch(detail.shown)
     }
 }
 

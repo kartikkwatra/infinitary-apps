@@ -1070,6 +1070,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
           hasRunningJobs: () => true,
           oldestRunningJob: () => ({ jobId: "j1", command: "pnpm test", startedAt: clock.now }),
         },
+        arrange: ({ answersJobAsk }) => answersJobAsk(),
       },
       {
         name: "guidance waiting out its backoff",
@@ -1232,7 +1233,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     const nudge = crewmate.promptCalls.at(-1);
     expect(nudge).toContain(`it stopped at ${head} because its checks have not all passed`);
     expect(nudge).toContain('these checks red: "lint"');
-    expect(nudge).not.toContain("emit your merge card");
+    expect(nudge).not.toContain("merge card");
   });
 
   // A standing approval an older build saved can still wait on the retired round caps' `cap`,

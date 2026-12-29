@@ -32,10 +32,10 @@
     "one": "{count} card",
     "other": "{count} cards"
   },
-  "uiCardListLabel": "Cards waiting on you",
+  "uiCardListLabel": "Open cards",
   "uiCardListShow": "List",
   "uiCardListStack": "Stack",
-  "uiCardListTitle": "Waiting on you",
+  "uiCardListTitle": "Open cards",
   "uiCardListWorking": "Crewmate working",
   "uiCardMaximize": "Maximize card",
   "uiCardNextQuestion": "Next question",
@@ -133,6 +133,10 @@
   "uiTaskFactsBrowser": "Browser",
   "uiTaskFactsBudget": "Budget: {spent}",
   "uiTaskFactsChecks": "Checks",
+  "uiTaskFactsChecksAfter": "{checks} after {duration}",
+  "uiTaskFactsChecksFor": "{checks} for {duration}",
+  "uiTaskFactsChecksIn": "{checks} in {duration}",
+  "uiTaskFactsChecksStarted": "Started {started}",
   "uiTaskFactsDifficulty": "Difficulty",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -179,6 +183,9 @@
   "uiTaskPriorityLow": "Low",
   "uiTaskPriorityNormal": "Normal",
   "uiTaskPriorityUrgent": "Urgent",
+  "uiTaskResourceGraphics": "{percent}% of the graphics chip",
+  "uiTaskResourceMemoryGb": "{size} GB memory",
+  "uiTaskResourceMemoryMb": "{size} MB memory",
   "uiTaskResourceRun": "Run",
   "uiTaskResourceRunAhead": "{ahead} ahead",
   "uiTaskResourceRunDeclared": {
@@ -206,6 +213,7 @@
     "other": "Program ended on this computer · {processes} processes left"
   },
   "uiTaskResourceRunReadingsUnavailable": "readings unavailable",
+  "uiTaskResourceRunRebuild": "goes ahead: rebuilds an approved change",
   "uiTaskResourceRunRunning": "Running on {computer}",
   "uiTaskResourceRunRunningHere": "Running on this computer",
   "uiTaskResourceRunUnavailable": "Run status unavailable on {computer}",

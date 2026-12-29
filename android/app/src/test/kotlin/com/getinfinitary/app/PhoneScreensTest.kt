@@ -222,6 +222,30 @@ class PhoneScreensTest : PhoneScreenFixture() {
     }
 
     /**
+     * docs/android.md: pressing a row brings its waiting card forward on Home, otherwise the task's record opens. The
+     * desktop refuses to show a card inside its answer (`show-card` in src/core/orchestrator/hostOps.ts), in these words.
+     */
+    @Test fun aRowWhoseCardTheComputerRefusesToShowOpensItsRecord() {
+        val task = StandInComputer.recorded("PhoneRowMoves.generated.json")["readings"].list
+            .single { it["name"].text == "a required step ready" }["row"]!!
+        val board = reading("several projects")["board"]!!
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`board`.raw to JsonObject(board.jsonObject + ("tasks" to JsonArray(board["tasks"].list + task))), PhoneRequest.`detail`.raw to task,
+        ))
+        inReach(computer)
+        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag("tasks-list").performScrollToNode(hasTestTag("task-${task["id"].text}"))
+        compose.onNodeWithTag("task-${task["id"].text}").performClick()
+        until { asked(computer, PhoneRequest.`run`).isNotEmpty() }
+        val shown = asked(computer, PhoneRequest.`run`).single()
+        assertEquals(listOf(task["id"].text, "show-card"), shown["args"].list.map { it.text })
+        computer.frame("t" to "result", "id" to shown["id"].whole, "ok" to true,
+            "value" to mapOf("ok" to false, "text" to "This action cannot be shown until its prerequisites finish."))
+        until { computer.answer(only = PhoneRequest.`detail`.raw); showing("task-record") }
+        compose.onNodeWithTag("task-record-title").assertTextEquals(task["title"].text!!)
+    }
+
+    /**
      * INF-15150: Tasks, the way back from a record to the list, starts with an arrow pointing toward the side it goes back
      * to, as an arrow that means back does in a right-to-left language (docs/i18n.md): left in English, and in Arabic right.
      */
@@ -891,6 +915,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         )
         val computer = StandInComputer(served)
         val session = inReach(computer, changes = listOf(PhoneContract.takeBackMessage))
+        focusTheBox()
         until { showing("last-turn-revert") }
         leaveTouchMode((compose as androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>).activity.window.decorView)
         compose.onNodeWithTag("last-turn").requestFocus().assertIsFocused().performKeyInput { pressKey(Key.Menu) }
@@ -920,6 +945,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`takeBack`.raw to PhoneJson.obj("outcome" to JsonPrimitive("refused"), "reason" to JsonPrimitive("past-window")),
         ))
         inReach(computer, changes = listOf(PhoneContract.takeBackMessage))
+        focusTheBox()
         until { showing("last-turn-revert") }
         compose.onNodeWithTag("last-turn-revert").performClick()
         until { showing("last-turn-reverted") }
@@ -931,6 +957,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
     /** A computer from before take backs offers neither the icon nor the long press's menu. */
     @Test fun aComputerThatCannotTakeBackOffersNoRevert() {
         inReach(StandInComputer(mapOf(PhoneRequest.`lastTurn`.raw to freshTurn())))
+        focusTheBox()
         compose.onNodeWithText(conversation["lastTurn"]["you"].text!!).assertIsDisplayed()
         compose.onNodeWithTag("last-turn-revert").assertDoesNotExist()
         compose.onNodeWithTag("last-turn-you", useUnmergedTree = true).performTouchInput { longClick() }
@@ -1199,6 +1226,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`lastTurn`.raw to conversation["lastTurn"]!!, PhoneRequest.`conversation`.raw to conversation["pages"].list[0],
         ))
         val session = inReach(computer)
+        focusTheBox()
         until { computer.answer(); session.stripRounds.value.getOrNull(1)?.card != null }
         compose.onNodeWithText("Chart the northern entrance").assertIsDisplayed()
         compose.onNodeWithTag("last-turn-you", useUnmergedTree = true).assertTextEquals(conversation["lastTurn"]["you"].text!!)
@@ -1219,6 +1247,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`lastTurn`.raw to conversation["lastTurn"]!!, PhoneRequest.`conversation`.raw to page,
         ))
         inReach(computer)
+        focusTheBox()
         compose.onNodeWithTag("last-turn").performClick()
         until { compose.onAllNodesWithTag("conversation-sheet").fetchSemanticsNodes().isNotEmpty() }
         val oldest = page["rounds"].list.last()
@@ -1256,6 +1285,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneCardRequest.`past`.raw to closed,
         ))
         inReach(computer, cards = JsonArray(StandInComputer.home.list.filter { it["id"].text != "c-chart" }))
+        focusTheBox()
         fun pastReads() = computer.invokes.filter { it["channel"].text == PhoneCardRequest.`past`.raw }.map { it["args"].list[0].text }
         compose.onNodeWithTag("card-c-buoys").assertIsDisplayed()
         compose.onNodeWithTag("last-turn").performClick()
@@ -1287,6 +1317,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
     @Test fun aComputerWithNoConversationShowsTheLastTurnAsPart() {
         val computer = StandInComputer(mapOf(PhoneRequest.`lastTurn`.raw to conversation["lastTurn"]!!))
         inReach(computer)
+        focusTheBox()
         // The reach itself reads the conversation for the message area; the sheet's read is the one after the press.
         val before = computer.invokes.size
         compose.onNodeWithTag("last-turn").performClick()
@@ -1313,6 +1344,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`lastTurn`.raw to reading["lastTurn"]!!, PhoneRequest.`conversation`.raw to reading["page"]!!,
         ))
         inReach(computer)
+        focusTheBox()
         until { compose.onAllNodesWithText(reading["lastTurn"]["reply"]["text"].text!!).fetchSemanticsNodes().isNotEmpty() }
         picture("home-message-box-picture-only")
         compose.onNodeWithTag("last-turn-you", useUnmergedTree = true).assertTextEquals("A picture")
@@ -1336,6 +1368,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`lastTurn`.raw to before["lastTurn"]!!, PhoneRequest.`conversation`.raw to before["strip"]!!,
         ))
         val session = inReach(computer, cards = before["cards"]!!)
+        focusTheBox()
         val shownBefore = before["strip"]["rounds"].list.map { it["id"].text }
         until { computer.answer(before["cards"]!!); session.stripRounds.value.map { it.id } == shownBefore }
         // From here each conversation read is answered by hand, as the computer on its side of the press answers it.
@@ -1344,7 +1377,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         fun answerReads(side: JsonElement) {
             val reads = computer.invokes.drop(handled).filter { it["channel"].text == PhoneRequest.`conversation`.raw }
             for (read in reads.drop(answered)) {
-                val reading = if (read["args"].list[0]["limit"].whole == PhoneConversation.roundsAtRest) side["strip"] else side["page"]
+                val reading = if (read["args"].list[0]["limit"].whole == PhoneConversation.roundsRead) side["strip"] else side["page"]
                 computer.frame("t" to "result", "id" to read["id"].whole, "ok" to true, "value" to reading)
             }
             answered = reads.size
@@ -1491,7 +1524,9 @@ class PhoneScreensTest : PhoneScreenFixture() {
         val task = board["tasks"].list.first {
             it["key"].text in keys(search) && it["waitingCardId"].text == null && it["parentId"].text == null
         }
-        inReach(StandInComputer(mapOf(PhoneRequest.`board`.raw to board, PhoneRequest.`detail`.raw to task)), dark = dark)
+        val computer = StandInComputer(mapOf(PhoneRequest.`board`.raw to board, PhoneRequest.`detail`.raw to task,
+            PhoneRequest.`search`.raw to search["earlier"]!!))
+        inReach(computer, dark = dark)
         openSide("tab-tasks")
         compose.onNodeWithTag("task-${idOf(board, keys(all).first())}").assertIsDisplayed()
         picture("tasks-$look")
@@ -1499,6 +1534,14 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("tasks-search").performTextInput(search["query"].text!!)
         compose.onNodeWithTag("task-${task["id"].text}").assertIsDisplayed()
         picture("tasks-search-$look")
+        // INF-8383 part 2: a row found in earlier work says where the words matched.
+        // Its group comes once the computer answers, past the list's end, where a lazy list composes nothing.
+        until { computer.answer(); runCatching { compose.onNodeWithTag("tasks-list").performScrollToNode(hasTestTag("group-earlier")) }.isSuccess }
+        val found = search["earlier"].list.first { it["match"]["in"].text == "report" }
+        compose.onNodeWithTag("tasks-list").performScrollToNode(hasTestTag("task-${found["id"].text}"))
+        compose.onNodeWithTag("task-match-${found["id"].text}", useUnmergedTree = true).assertIsDisplayed()
+        picture("tasks-search-earlier-$look")
+        compose.onNodeWithTag("tasks-list").performScrollToNode(hasTestTag("task-${task["id"].text}"))
         compose.onNodeWithTag("task-${task["id"].text}").performClick()
         compose.onNodeWithTag("task-record-title").assertTextEquals(task["title"].text!!)
         picture("task-record-$look")
@@ -1526,6 +1569,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             PhoneRequest.`lastTurn`.raw to conversation["lastTurn"]!!, PhoneRequest.`conversation`.raw to page,
         ))
         val session = inReach(computer, dark = dark)
+        focusTheBox()
         until { computer.answer(); session.stripRounds.value.getOrNull(1)?.card != null }
         compose.onNodeWithText(conversation["lastTurn"]["you"].text!!).assertIsDisplayed()
         picture("home-message-box-$look")

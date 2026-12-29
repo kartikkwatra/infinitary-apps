@@ -1019,7 +1019,15 @@ describe("the next-move check (INF-3846 piece 2)", () => {
     async function filed(
       h: ReturnType<typeof harness>,
       titles: string[],
-      { reported = true, at = [] }: { reported?: boolean; at?: number[] } = {},
+      {
+        reported = true,
+        at = [],
+        priority = () => "high",
+      }: {
+        reported?: boolean;
+        at?: number[];
+        priority?: (title: string) => "high" | "normal";
+      } = {},
     ) {
       const { taskId } = await h.supervisor.intake.commission({
         title: "Fix the settle card's follow-up rows",
@@ -1034,6 +1042,7 @@ describe("the next-move check (INF-3846 piece 2)", () => {
           title,
           goal: `${title}, shown on the current main line.`,
           why: "The settle card reads a start that never comes.",
+          priority: priority(title),
         });
         const record = h.tasks.listOpen().find((open) => open.title === title);
         if (!record) throw new Error(`${title} was not filed`);
@@ -1125,6 +1134,19 @@ describe("the next-move check (INF-3846 piece 2)", () => {
       for (const judged of [verdict, queued, stopped, dropped])
         expect(filingTold(h, judged ?? "")).toEqual([]);
       expect(filingTold(h, unjudged ?? "")).toHaveLength(1);
+    });
+
+    // INF-17646's plan, part followup-priority: the check reads only high
+    // filings, so a normal one waits for a Start however long nobody judges it.
+    it("tells the first mate about a high filing nobody judged and never about a normal one beside it", async () => {
+      const h = harness();
+      const { filings } = await filed(h, ["Exports lose the last page", "Tidy the export names"], {
+        priority: (title) => (title.startsWith("Exports") ? "high" : "normal"),
+      });
+      const [high, normal] = filings;
+      for (const later of [10, 30, 120, 600]) await h.at(minutes(later));
+      expect(filingTold(h, high?.id ?? "")).toHaveLength(1);
+      expect(filingTold(h, normal?.id ?? "")).toEqual([]);
     });
 
     it("wakes the first mate about every filing one turn made in the same pass, however far apart they were filed, so its drain serves them as one turn", async () => {

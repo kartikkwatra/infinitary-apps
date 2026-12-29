@@ -2,7 +2,7 @@ import { formatUsd } from "@shared/costLimit";
 import { DONE_WHYS, type DoneWhy } from "@shared/deliveryFacts";
 import { softHoldWords } from "@shared/holds";
 import { type ReasoningPick, reasoningPickSchema, savedPick } from "@shared/modelSlots";
-import type { PlacementRequirements } from "@shared/placement";
+import { type PlacementRequirements, placementRequirementsSchema } from "@shared/placement";
 import type { RepoDelivery } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { CLASSIFIABLE_KINDS, type WorkKind, type WorkShapeAsk } from "@shared/routingPolicy";
@@ -13,24 +13,21 @@ import type { LaneHold, SteerDelivery } from "../orchestrator/crewRuntime";
 import { crewHoldWays, type HoldRefusal, renderHold } from "../orchestrator/holds";
 import { answerKindRefusal, parseSpawnIntent, type SpawnIntent } from "../orchestrator/intentBrief";
 import { formatServedLocalTime } from "../prompts/timeZone";
+import { openedField } from "../session/toolArgs";
 import { boundTool, stringEnum } from "../session/tools";
 import type { CardRefusalReason } from "../storage/taskRecords";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { crewStatusLines } from "./crewStatusLines";
+import { carriedWords, handOverTitle, type NamedWords } from "./handOver";
 
-export const PLACEMENT_REQUIREMENTS_PARAM = Type.Object(
-  {
-    systems: Type.Optional(
-      Type.Array(stringEnum(["macos", "linux"]), { minItems: 1, maxItems: 2 }),
-    ),
-    chips: Type.Optional(Type.Array(stringEnum(["arm64", "x64"]), { minItems: 1, maxItems: 2 })),
-    tools: Type.Optional(
-      Type.Array(Type.String({ pattern: "^[A-Za-z0-9][A-Za-z0-9._+-]{0,79}$" }), { maxItems: 32 }),
-    ),
-    profile: Type.Optional(stringEnum(["conversation", "standard", "heavy"])),
-  },
-  { additionalProperties: false },
-);
+/**
+ * placement_requirements as create_task, spawn_crewmate and update_task take it. Each serves it
+ * as an open object (the task-settings guide spells its fields), and a new task's record keeps
+ * what it is handed.
+ */
+export function placementAsk(raw: unknown): PlacementRequirements {
+  return openedField(placementRequirementsSchema, raw, "placement_requirements");
+}
 
 /**
  * The Firstmate agent's crew control plane: typed in-process tools
@@ -223,7 +220,7 @@ export function reviewAssignedWords(review: ReviewAssigned): string {
   }`;
 }
 
-export type CrewDelegate = {
+export type CrewDelegate = NamedWords & {
   commission(input: {
     title: string;
     shortTitle?: string;
@@ -248,6 +245,8 @@ export type CrewDelegate = {
     parent?: string;
     blockedBy?: string[];
     priority?: number;
+    /** Writes about the new task, given its id: they commit with its row or not at all. */
+    alongside?: (taskId: string) => void;
   }): Promise<{
     taskId: string;
     /** `queued` for work that waits, otherwise starting behind the answer (INF-3060). */
@@ -290,12 +289,17 @@ export type CrewDelegate = {
     message: string,
     response?: import("@shared/crewResponses").AskedResponsePolicy,
   ): Promise<void>;
-  /** Answers `approvalEnded` when the stop ended a kept merge approval that stood before it. */
+  /**
+   * Answers `approvalEnded` when the stop ended a kept merge approval that stood before it, and
+   * `lost` with the sentence naming the open questions a cancel takes down.
+   */
   interruptCrewmate(
     taskId: string,
     mode: "interrupt" | "cancel",
     closingSentence?: string,
-  ): Promise<{ approvalEnded?: true; refused?: string; wrote?: string[] } | undefined>;
+  ): Promise<
+    { approvalEnded?: true; refused?: string; wrote?: string[]; lost?: string } | undefined
+  >;
   crewStatus(taskId?: string): CrewStatusEntry[];
   /**
    * Moves a started task to another computer at a safe pause, or cancels
@@ -313,9 +317,10 @@ export type CrewDelegate = {
   keepInLine?(taskId: string, from: string): { ok: boolean; text: string };
   /**
    * Records a task started with `repairs_batch` as the repair of its
-   * project's held batch; answers why not in words, or nothing.
+   * project's held batch, saved before it answers; answers why not in
+   * words, or nothing.
    */
-  markBatchRepair?(taskId: string): Promise<string | undefined>;
+  markBatchRepair?(taskId: string): string | undefined;
   /** Whether the named lineage has a higher rung left; unknown tasks defer to the card rule. */
   escalationEligible?(taskId: string): boolean;
   /** Whether a premium-slot model is available and has not exhausted measured quota. */
@@ -481,7 +486,7 @@ const START_AFTER_FIELD_RULES = {
 
 /** What spawn_crewmate's `shape` group holds (contract v4.12, primitives P7; its fields' rules since v4.13). */
 export const SHAPE_GROUP_DESCRIPTION = groupDescription(
-  "Facts the host routes and ships work by. Set each only as its rule says and omit the rest.",
+  "Facts the host routes and ships work by.",
   SHAPE_FIELD_RULES,
 );
 
@@ -670,7 +675,7 @@ export function heldSteerText(taskId: string, hold?: LaneHold): string {
       return `${hold.computer}, where task ${taskId} runs, waits for the person there to say yes, as its administrator's policy asks, ${kept} once they do. ${tail}`;
     case "hours":
       // i18n-exempt: served to the first mate, never shown to a person
-      return `Task ${taskId} is paused on ${hold.computer}, because the standing directions keep it off that computer now, ${kept} once they let a computer take it, read again each quarter hour. Moving it with ${seatTool("move_task")} on the captain's word also ends the pause. ${tail}`;
+      return `Task ${taskId} is paused on ${hold.computer}, because the hours that computer takes work the app places have ended, ${kept} once they open again or a computer inside its hours can take it. Moving it with ${seatTool("move_task")} on the captain's word also ends the pause. ${tail}`;
     default:
       return `Task ${taskId} cannot take messages right now, ${kept} when it can. ${tail}`;
   }
@@ -684,7 +689,6 @@ export function createCrewTools(delegate: CrewDelegate) {
       "Commission a crewmate for project work or evidence-gathering investigation.",
       "Pass a goal, the user's verbatim words, typed constraints and an optional delivery note;",
       "the crewmate briefs itself; do not author a brief.",
-      "Pass repo_id to bind a project, or omit it for the default workspace.",
       "Lessons and the user's own panels on the rails use personal_ui true: the",
       "host binds the personal workspace itself (no repo_id) and the crewmate builds in place,",
       "so name an existing surface's id in the goal for a change.",
@@ -717,11 +721,13 @@ export function createCrewTools(delegate: CrewDelegate) {
       user_words: Type.Optional(
         Type.String({
           description:
-            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit",
+            "The captain's verbatim words for this task or the ask it is a step of; outrank every elaboration downstream; else omit. Omitted where ask_id names this turn's message, the app copies it whole; pass its part of one that asks for more. Without that ask_id, always pass them.",
         }),
       ),
       repo_id: Type.Optional(
-        Type.String({ description: "A registered repo id from the context block" }),
+        Type.String({
+          description: "Registered repo id from context; omit for the default workspace",
+        }),
       ),
       personal_ui: Type.Optional(
         Type.Boolean({ description: "As above; never for a new game or app" }),
@@ -842,7 +848,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       const shape = shapeAskFrom({
         ...shapeRest,
         ...(params.placement_requirements
-          ? { placement_requirements: params.placement_requirements }
+          ? { placement_requirements: placementAsk(params.placement_requirements) }
           : {}),
         ...(params.result_schema
           ? { result_schema: params.result_schema as Record<string, unknown> }
@@ -852,9 +858,10 @@ export function createCrewTools(delegate: CrewDelegate) {
         ...(params.branch ? { branch: params.branch } : {}),
         ...(into && "into" in into && into.into ? { into: into.into } : {}),
       });
+      const { words, note: wordsNote } = carriedWords({ ...params, ...shapeParams }, delegate);
       const intent = parseSpawnIntent({
         goal: params.goal,
-        ...(params.user_words !== undefined ? { user_words: params.user_words } : {}),
+        ...(words !== undefined ? { user_words: words } : {}),
         ...(params.constraints ? { constraints: params.constraints } : {}),
         ...(params.delivery_note !== undefined ? { delivery_note: params.delivery_note } : {}),
         ...(params.personal_ui ? { kind: "personal-ui" } : {}),
@@ -865,8 +872,9 @@ export function createCrewTools(delegate: CrewDelegate) {
         shapeParams.in_folder === true,
       );
       if (contradicts) return { text: `${NOTHING_SPAWNED} ${contradicts}` };
+      let repairLine: string | undefined;
       const { taskId, crewmate, review, key, title } = await delegate.commission({
-        title: params.title,
+        title: handOverTitle(params.title),
         ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
         intent,
         ...(params.direction?.trim() ? { direction: params.direction.trim() } : {}),
@@ -880,13 +888,22 @@ export function createCrewTools(delegate: CrewDelegate) {
           ? { blockedBy: params.blocked_by }
           : {}),
         ...(params.priority !== undefined ? { priority: params.priority } : {}),
+        ...(repairsBatch
+          ? {
+              alongside: (filed: string) => {
+                repairLine = batchRepairLine(delegate, filed);
+              },
+            }
+          : {}),
       });
+      // A review is filed apart, with nothing alongside its row.
+      if (repairsBatch) repairLine ??= batchRepairLine(delegate, taskId);
       const queued = crewmate === "queued";
       const named = `${key ? `, key ${key}` : ""}${title ? `, titled "${title}"` : ""}`;
       const fromCard = params.from_card?.trim();
       const started = fromCard ? (delegate.startedFrom?.(fromCard, taskId, queued) ?? "") : "";
       const intoNote = into && "note" in into && into.note ? ` ${into.note}` : "";
-      const line = `${started}${repairsBatch ? await batchRepairLine(delegate, taskId) : ""}${intoNote}`;
+      const line = `${wordsNote}${started}${repairLine ?? ""}${intoNote}`;
       // A named model routes only when it can serve, so which model took
       // the task is told once it runs, never the named one on its own
       // (FI3-444).
@@ -994,7 +1011,7 @@ export function createCrewTools(delegate: CrewDelegate) {
     name: "interrupt_crewmate",
     label: "Interrupt crewmate",
     description:
-      "Task lifecycle: 'interrupt' stops the current turn and ends kept merge approval; " +
+      "'interrupt' stops the current turn and ends kept merge approval; " +
       "the crewmate waits until steered. 'cancel' ends the task. " +
       "Never send lifecycle instructions as steer text.",
     parameters: Type.Object({
@@ -1003,7 +1020,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       closing_sentence: Type.Optional(
         Type.String({
           description:
-            "Required with cancel, as settle_task's. With interrupt, required when it ends the captain's merge click on a card: why, written in that card's thread as your line.",
+            "Required with cancel, and with interrupt when it ends the captain's merge click on a card, as settle_task's.",
         }),
       ),
     }),
@@ -1022,7 +1039,7 @@ export function createCrewTools(delegate: CrewDelegate) {
       return {
         text:
           params.mode === "cancel"
-            ? `Cancelled task ${params.task_id}.${wrote}`
+            ? `Cancelled task ${params.task_id}.${wrote}${done?.lost ? ` ${done.lost}` : ""}`
             : `Interrupted task ${params.task_id}; it remains steerable.${done?.approvalEnded ? ` ${STOP_ENDED_APPROVAL}` : ""}${wrote}`,
       };
     },
@@ -1065,7 +1082,8 @@ export function createCrewTools(delegate: CrewDelegate) {
       ),
       confirm: Type.Optional(
         Type.Boolean({
-          description: "Discard unmerged or uncommitted work, after the captain chose",
+          description:
+            "Discard unmerged or uncommitted work, or a card still asking, after the captain chose",
         }),
       ),
       proceed_with_open: Type.Optional(
@@ -1117,29 +1135,21 @@ export function createCrewTools(delegate: CrewDelegate) {
         Type.String({ description: "The computer's name or deviceId from app_state, or this-mac" }),
       ),
       cancel: Type.Optional(Type.Boolean()),
-      from_card: Type.Optional(
-        Type.String({
-          description: "Card id whose captain choice asked this move; cancelling it then needs why",
-        }),
-      ),
+      // The task-settings guide, read before any move, says what from_card and keep take.
+      from_card: Type.Optional(Type.String()),
       why: Type.Optional(
         Type.String({
           description:
             "With cancel of a move asked on a card: to the captain, what you cancel and why; the app writes it in that card's thread as your line",
         }),
       ),
-      keep: Type.Optional(
-        Type.Array(Type.String(), {
-          description:
-            "Ignored files or folders to move too, by working-copy path, as the captain or its crewmate named them",
-        }),
-      ),
+      keep: Type.Optional(Type.Array(Type.String())),
       // The description above is the one home of its rule.
       leave_behind: Type.Optional(Type.Boolean()),
       stay_from: Type.Optional(
         Type.String({
           description:
-            "Instead of a move, alone: keeps this task on its computer, off the moves the app makes itself for Automatic work waiting in line: the card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes. Never keep for a computer's hours: the move card already skips it.",
+            "Alone, instead of a move: keeps this task on its computer, off the app's own moves of Automatic work waiting in line. The card or d: id its wake names, or report once its crewmate's report says its next steps need that computer; a move the captain asks for still goes. Never for a computer's hours: the move card skips it.",
         }),
       ),
     }),
@@ -1281,9 +1291,9 @@ function shapeAskFrom(params: {
 }
 
 /** What a spawn marked `repairs_batch` answers of its mark: recorded, or why not. */
-async function batchRepairLine(delegate: CrewDelegate, taskId: string): Promise<string> {
+function batchRepairLine(delegate: CrewDelegate, taskId: string): string {
   const refused = delegate.markBatchRepair
-    ? await delegate.markBatchRepair(taskId)
+    ? delegate.markBatchRepair(taskId)
     : "this app records no batch repair here.";
   return refused
     ? ` Not recorded as a batch repair: ${refused}`

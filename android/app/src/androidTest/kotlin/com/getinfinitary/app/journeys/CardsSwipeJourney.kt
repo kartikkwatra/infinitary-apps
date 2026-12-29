@@ -25,7 +25,7 @@ import org.junit.runner.RunWith
  * The card that comes up after a throw is the card drawn under it, going round past the last; a diagram opened during
  * the hold stays open past its end; a card arriving while a throw's menu is open waits; a held card changed on the
  * computer comes back with a not-sent line and sends nothing; and a plan card's Critique reaches the computer as a
- * critique and takes the card off the deck until the critique ends.
+ * critique and takes the card off the deck until the critique ends, as a Review finding card's Advise does for its advice.
  *
  * Data: the disposable test home's swipe fixtures (tests/helpers/phoneSwipeFixture.ts).
  * Completion: the computer records each choice and each put-aside card the phone sent, and none it held back.
@@ -151,8 +151,10 @@ class CardsSwipeJourney : CardBodyJourney() {
 
         deckOrder()
         heldDeck()
+        stripRewrite()
         discardQuestion()
         planCritique()
+        findingAdvice()
     }
 
     /** #1316: neither the swipe menu nor a tap sends Discard without confirmation. */
@@ -168,6 +170,13 @@ class CardsSwipeJourney : CardBodyJourney() {
         picture("merge-discard")
         tap(By.res("card-discard-cancel"))
         assertNull("Cancel sends no choice", swipeState().past["buoy-merge"])
+        // The computer rewriting only the card's checks line leaves the question open.
+        tap(By.res("card-action-discard"))
+        requireVisible(By.res("card-discard-cancel"), "the question a tap opens")
+        home("swipe-strip-rewrite")
+        waitFor("the rewritten checks line reaching the phone") { device.findObject(By.res("card-pager-count"))?.text?.endsWith(" 2") == true }
+        requireVisible(By.res("card-discard-cancel"), "the Discard question still open after the checks line changed", 1_000)
+        tap(By.res("card-discard-cancel"))
         tap(By.res("card-action-discard"))
         tap(By.res("card-discard-confirm"))
         waitForAction("buoy-merge", "discard")
@@ -282,6 +291,28 @@ class CardsSwipeJourney : CardBodyJourney() {
     }
 
     /**
+     * The captain: "the first time i swiped it, it came back by itself after a few seconds. and i had to swipe again". The
+     * computer rewrites only a merge card's checks line while its thrown choice is held, and the choice still goes.
+     */
+    private fun stripRewrite() {
+        val fixture = home("swipe-strip-fixture")
+        val title = fixture.getString("title")
+        showCard(title)
+        waitForShownBodyRevealed()
+        throwCard(main = false, title = title)
+        requireVisible(UNDO, "the Undo capsule after the throw")
+        home("swipe-strip-rewrite")
+        waitForAction("strip-merge", "not-now")
+        // Undo hides the count that shows an arrival, so the computer's own times say the rewrite had time to reach the phone.
+        val lead = home("swipe-decide-state", method = "GET").optLong("stripLeadMs", -1)
+        assertTrue("The rewrite must reach the phone inside the hold; it was sent $lead ms before the choice came", lead >= STRIP_LEAD_MS)
+        requireAbsent(By.res("swipe-not-sent"), "A rewritten checks line drops no choice")
+        requireVisible(By.res("card-title").text(fixture.getString("behind")), "the card behind, still shown")
+        requireAbsent(By.res("card-title").text(title), "The swiped card does not come back")
+        picture("swipe-strip-rewritten")
+    }
+
+    /**
      * #426: a plan card's Critique reaches the computer and takes the card off the deck, so the card behind it comes up
      * (INF-16580: "dismiss the plan card and let it come back when critique is done"); once the critique ends the plan
      * is back, and a throw presses its default.
@@ -313,6 +344,33 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitFor("the throw holding Approve and build, or a reason it resisted") { device.hasObject(UNDO) || device.hasObject(By.res("swipe-reason")) }
         device.findObject(By.res("swipe-reason"))?.let { fail("The throw toward Approve and build resisted: ${it.text}\n${dump()}") }
         waitForAction("swipe-plan", "approve")
+    }
+
+    /**
+     * The ask, an "advise" button on review finding cards "somewhat similar to critique": a tap reaches the computer as
+     * advice, answers nothing and takes the card off the deck; once the advice ends the finding is back with its line.
+     */
+    private fun findingAdvice() {
+        val fixture = home("swipe-finding-fixture")
+        val finding = fixture.getString("finding")
+        val behind = fixture.getString("behind")
+        showCard(finding)
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-fix"), "the finding's Fix it now")
+        picture("swipe-finding-advise")
+        reveal(By.res("card-action-advise"), "the finding's Advise").tapWhenStill()
+        waitFor("the computer's record of the advice") { !home("swipe-finding-advice", method = "GET").isNull("advice") }
+        requireVisible(By.res("card-title").text(behind), "the card behind the finding, once Advise took it off the deck")
+        requireAbsent(UNDO, "An Advise tap answers nothing, so it has no Undo")
+        val after = swipeState()
+        assertNull("An Advise tap answers nothing", after.past["swipe-finding"])
+        assertTrue("An Advise tap leaves the finding open", "swipe-finding" in after.open)
+        picture("swipe-finding-advise-sent")
+
+        waitFor("the finding's advice ending on the computer") { home("swipe-finding-advice", method = "GET").optString("advice").let { it.isNotEmpty() && it != "running" && it != "null" } }
+        showCard(finding)
+        waitForShownBodyRevealed()
+        picture("swipe-finding-advise-back")
     }
 
     private class SwipeState(val open: List<String>, val minimized: List<String>, val past: Map<String, String>)
@@ -406,6 +464,7 @@ class CardsSwipeJourney : CardBodyJourney() {
         val UNDO: BySelector = By.res("swipe-undo")
         val SWITCH: BySelector = By.res("phone-swipe-to-decide")
         const val HOLD_PAST_MS = com.getinfinitary.kit.PhoneSwipeDecideMotion.UNDO_HOLD_MS + 500L
+        const val STRIP_LEAD_MS = 1_000L
         /** 5 ms a step: a throw of about 300 ms, slow enough to decide by distance. */
         const val THROW_STEPS = 60
         const val MOST_SCROLLS = 8

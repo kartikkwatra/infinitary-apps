@@ -63,6 +63,7 @@ A body revision, an ended card and the cards found at start are not news.
 Nor is a note Infinitary writes from its own copy: the startup note and the first crewmate's note (`Card.appNote`, #656).
 Such a note asks nothing of the person, so neither notifier shows its arrival.
 The first mate's answer to a reply under it is news as under any card.
+A paired browser that allows notifications is sent the same moments, held by the same rule, to its own push service instead of the relay (`docs/browser-door.md`, "Notifications").
 The phone apps need no change for this: their alerts come from these pushes, and their in-app notice shows only inside the open app.
 
 - It follows the phone's own notification setting alone: a phone whose setting is off hands no registration ("What the phone hands its computer"), so nothing goes to it.
@@ -76,6 +77,7 @@ The phone apps need no change for this: their alerts come from these pushes, and
   A computer that cannot tell, such as one on Linux or an isolated run, says someone is there exactly while its window is in front.
 - The first mate's own program tells it directly where it runs a window.
   The window opened beside a first mate a command started (`docs/run.md`, "The window opened beside it") and a view on another Mac each ask `inf:window:someone-here` on their own connection, at each change and again at each welcome.
+  A paired browser's page says it too, while it is in front and was touched in the last five minutes (`docs/browser-door.md`, "Notifications").
   A computer that keeps several first mates says it to each one, through the shown first mate's link and through the link it keeps open to each one not shown, which also says the window is not in front, since it posts that first mate's cards as notifications of its own (`docs/view.md`, "Several first mates").
   The first mate keeps each connection's latest word and forgets it when that connection drops, so a window closed or ended never holds the phone.
   A view does not ask a first mate that does not list the request (`someone-here`, `src/shared/contract-changes/`).

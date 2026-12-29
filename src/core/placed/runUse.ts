@@ -1,27 +1,33 @@
+import { memoryHeld } from "@shared/resources";
+import type { GraphicsReading } from "./graphicsStretch";
 import type { GroupOwners } from "./groupOwners";
+import { groupSize, type MemorySize } from "./heldMemory";
 import { addReading, round } from "./loadOrder";
-import { type Held, shownTheTasks } from "./loadRunCalls";
+import { type Held, type RunPeak, shownTheTasks } from "./loadRunCalls";
 import { memoryOf, type ProcessReading } from "./processResources";
-import { nextQuietStretch, type QuietStretch } from "./quietStretch";
 import { type FindServers, RunPrograms } from "./runPrograms";
+import { heldGroups, RunStretches } from "./runStretches";
+
+type Groups = ReadonlyMap<string, readonly ProcessReading[]>;
+
+/** What the line and the reading know beside the table. */
+type RunFacts = {
+  exited: ReadonlyMap<string, number>;
+  uncollected: ReadonlySet<string>;
+} & Omit<GraphicsReading, "rows">;
 
 /**
  * What the load line's runs use, from each process table it is handed: memory,
- * peaks, processor time and quiet stretches (docs/heavy-runs.md). In memory
+ * peaks, processor time and how long each is quiet or over its ask (docs/heavy-runs.md). In memory
  * only, so after a restart a run counts from its first reading.
  */
 export class RunUse {
-  /** Each run's resident memory; a program two runs share is in the first one's alone. */
-  readonly memory = new Map<string, number>();
+  /** Each run's memory; a program two runs share is in the first one's alone. Room takes the resident part. */
+  readonly memory = new Map<string, MemorySize>();
   /** Whether the newest sampled reading came with a process table to measure groups by. */
   measured = false;
-  /**
-   * Each running hold's highest summed resident memory, how many readings measured it,
-   * and those readings sorted.
-   */
-  readonly peaks = new Map<string, { bytes: number; readings: number; reads: number[] }>();
-  /** Each running hold's quiet stretch. */
-  readonly quiet = new Map<string, QuietStretch>();
+  readonly peaks = new Map<string, RunPeak>();
+  readonly stretches = new RunStretches();
   /** Memory of programs whose runs have all left the line, such as an idle build daemon. */
   private left = 0;
   /** Each running hold's processor time over the tables that listed its programs before and after. */
@@ -45,13 +51,17 @@ export class RunUse {
     processes: ProcessReading[] | null,
     every: readonly Held[],
     at: number,
-    skip: { exited: ReadonlyMap<string, number>; uncollected: ReadonlySet<string> },
+    facts: RunFacts,
   ): void {
     this.memory.clear();
     this.left = 0;
     this.measured = processes !== null;
-    if (!processes) return;
     const held = every.filter((run) => shownTheTasks(run, this.owners));
+    const running = held.filter((run) => run.state === "running");
+    if (!processes) {
+      this.readStretches(running, undefined, at, facts);
+      return;
+    }
     // Resident memory is a reading of this table alone; processor use needs a window.
     const programs = this.programs.read(processes, held, at);
     const counted = new Map<string, ProcessReading[]>();
@@ -65,17 +75,19 @@ export class RunUse {
       else left.push(row);
       for (const id of runs) add(whole, id, row);
     }
-    for (const [id, rows] of counted) this.memory.set(id, memoryOf(rows));
+    for (const [id, rows] of counted) this.memory.set(id, sizeOf(rows));
     this.left = memoryOf(left);
     this.readCpu(processes, programs, held, at);
-    this.readQuiet(processes, held, at, skip.exited);
-    for (const run of held) {
-      const bytes = this.memory.get(run.id);
-      if (run.state !== "running" || skip.uncollected.has(run.id) || bytes === undefined) continue;
-      const peak = this.peaks.get(run.id) ?? { bytes: 0, readings: 0, reads: [] };
-      peak.bytes = Math.max(peak.bytes, memoryOf(whole.get(run.id) ?? []));
+    this.readStretches(running, { own: heldGroups(held, processes), counted }, at, facts);
+    for (const run of running) {
+      const size = this.memory.get(run.id);
+      if (facts.uncollected.has(run.id) || size === undefined) continue;
+      const peak: RunPeak = this.peaks.get(run.id) ?? { bytes: 0, readings: 0, reads: [] };
+      const most = sizeOf(whole.get(run.id) ?? []);
+      if (most.heldBytes !== undefined) peak.footprint = true;
+      peak.bytes = Math.max(peak.bytes, memoryHeld(most));
       peak.readings++;
-      addReading(peak.reads, bytes);
+      addReading(peak.reads, memoryHeld(size));
       this.peaks.set(run.id, peak);
     }
   }
@@ -83,7 +95,7 @@ export class RunUse {
   /** Every measured run's memory and what departed runs left behind, together. */
   resident(): number {
     let resident = this.left;
-    for (const bytes of this.memory.values()) resident += bytes;
+    for (const { residentBytes } of this.memory.values()) resident += residentBytes;
     return resident;
   }
 
@@ -132,29 +144,35 @@ export class RunUse {
     }
   }
 
-  /** Moves each running hold's quiet stretch on by one process table (`nextQuietStretch`). */
-  private readQuiet(
-    processes: readonly ProcessReading[],
-    held: readonly Held[],
+  /**
+   * Moves each running hold's stretches on by one table, or, with none, by a reading that measured
+   * none. Quiet is judged by the run's own group; what it holds and spends, by every program counted
+   * for it, as its reservation is, so a daemon two runs share is held against one of them alone.
+   */
+  private readStretches(
+    running: readonly Held[],
+    tables: { own: Groups; counted: Groups } | undefined,
     at: number,
-    exited: ReadonlyMap<string, number>,
+    { exited, uncollected, busyFraction, someoneUsing }: RunFacts,
   ): void {
-    const groups = new Map<number, ProcessReading[]>();
-    for (const row of processes) {
-      const rows = groups.get(row.group);
-      if (rows) rows.push(row);
-      else groups.set(row.group, [row]);
-    }
-    const live = new Set<string>();
-    for (const run of held) {
-      if (run.state !== "running" || exited.has(run.id)) continue;
-      const next = nextQuietStretch(this.quiet.get(run.id), groups.get(run.pid) ?? [], at);
-      if (!next) continue;
-      live.add(run.id);
-      this.quiet.set(run.id, next);
-    }
-    for (const id of this.quiet.keys()) if (!live.has(id)) this.quiet.delete(id);
+    if (tables)
+      this.stretches.readQuiet(
+        running.filter((run) => !exited.has(run.id)),
+        tables.own,
+        at,
+      );
+    // A run that left what its program started still counts: those processes hold the
+    // memory and use the graphics chip, and its cancel stops them.
+    const collected = running.filter((run) => !uncollected.has(run.id));
+    const groups = tables?.counted;
+    this.stretches.readOver(collected, groups && { groups, memory: this.memory }, at);
+    this.stretches.readGraphics(collected, groups && { groups, busyFraction, someoneUsing }, at);
   }
+}
+
+/** What programs hold together, each file they share counted once in their resident memory. */
+function sizeOf(rows: readonly ProcessReading[]): MemorySize {
+  return { ...groupSize(rows), residentBytes: memoryOf(rows) };
 }
 
 function add(to: Map<string, ProcessReading[]>, id: string, row: ProcessReading): void {

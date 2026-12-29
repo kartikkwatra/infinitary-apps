@@ -1,5 +1,8 @@
 # A card's wide tables
 
+The redraw this page describes is switched off (`REDRAW_TABLES` in `CardBody.kt`): a wide table shows as the card page itself draws it.
+With the switch on, it works as follows.
+
 A table that does not fit the body is redrawn on Android only,
 by a second document-start script (`android/app/src/main/assets/card-tables.js`,
 held by `tests/android-card-tables.test.ts`);

@@ -1,5 +1,4 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SETTLE_FACT_VALUE_CLASS } from "@shared/cards";
@@ -10,6 +9,7 @@ import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
   intentOf,
+  readPrompt,
   reportTurn,
   reviewTurn,
   SETTLE_DISCARD,
@@ -544,15 +544,6 @@ describe("a review bound to the version it read (INF-3141)", () => {
         h.reviewer.finishPrompt();
         await tick();
       };
-      const read = () => {
-        const text = h.reviewer.promptCalls.at(-1) ?? "";
-        const order = h.reviewer.promptOrders.at(-1);
-        h.reviewer.emit({
-          type: "input_read",
-          textSha256: createHash("sha256").update(text).digest("hex"),
-          ...(order ? { order } : {}),
-        });
-      };
       const retry = async (calls: number) => {
         await vi.advanceTimersByTimeAsync(16 * 60_000);
         await h.supervisor.watch.sweepInbox(Date.now());
@@ -570,10 +561,10 @@ describe("a review bound to the version it read (INF-3141)", () => {
       await retry(moved + 1);
       expect(h.reviewer.promptCalls.at(-1)).toContain(assignment);
       // Read, then failed: the conversation holds it, so the retries leave it out.
-      read();
+      readPrompt(h.reviewer);
       await fail();
       await retry(moved + 2);
-      read();
+      readPrompt(h.reviewer);
       await fail();
       await retry(moved + 3);
       expect(h.reviewer.promptCalls.slice(moved + 1).filter((p) => p.includes(assignment))).toEqual(
@@ -627,14 +618,6 @@ describe("a review bound to the version it read (INF-3141)", () => {
       expect(brief).toContain(
         `Its reports are on its record, 2 so far: your review assignment carries the newest as the builder's report.`,
       );
-      const read = () =>
-        reviewer.emit({
-          type: "input_read",
-          textSha256: createHash("sha256")
-            .update(reviewer.promptCalls.at(-1) ?? "")
-            .digest("hex"),
-          ...(reviewer.promptOrders.at(-1) ? { order: reviewer.promptOrders.at(-1) } : {}),
-        });
       const scenario = (id: string, action: string) => ({
         id,
         source: "The user's words: fix it",
@@ -658,7 +641,7 @@ describe("a review bound to the version it read (INF-3141)", () => {
             ],
           },
         });
-      read();
+      readPrompt(reviewer);
       await reportTurn(reviewer, reviewId, "Reading the meter test.");
       await plan(0, "Run the meter test with a slow flush.");
       await env.supervisor.steer.steerCrewmate(reviewId, "The builder planned its proof.");
@@ -671,7 +654,7 @@ describe("a review bound to the version it read (INF-3141)", () => {
       expect(first).not.toContain("Intent: fix. Committed the flush.");
       // The plan moves the push condition from confirming the pre-push checks to owing them.
       expect(first).toContain(PUSH_CONDITION_OWED);
-      read();
+      readPrompt(reviewer);
       await reportTurn(reviewer, reviewId, "Read the plan.");
       await plan(1, "Run the meter test with a flush that takes a second.");
       await env.supervisor.steer.steerCrewmate(reviewId, "The builder reworded a scenario.");
@@ -750,13 +733,7 @@ describe("a review bound to the version it read (INF-3141)", () => {
         shape: { review_of: builderId },
       });
       await vi.waitFor(() => expect(reviewer.promptCalls[0]).toContain(`at head ${first}`));
-      reviewer.emit({
-        type: "input_read",
-        textSha256: createHash("sha256")
-          .update(reviewer.promptCalls[0] ?? "")
-          .digest("hex"),
-        ...(reviewer.promptOrders[0] ? { order: reviewer.promptOrders[0] } : {}),
-      });
+      readPrompt(reviewer);
       await reportTurn(reviewer, reviewId, "Findings: the queue is never drained.");
       const fixed = commit("fix: drain the queue before the flush", {
         "meter.test.ts": "await drain();\nawait flush();\n",
@@ -820,13 +797,7 @@ describe("a review bound to the version it read (INF-3141)", () => {
       shape: { review_of: builderId },
     });
     await vi.waitFor(() => expect(reviewer.promptCalls[0]).toContain(`at head ${first}`));
-    reviewer.emit({
-      type: "input_read",
-      textSha256: createHash("sha256")
-        .update(reviewer.promptCalls[0] ?? "")
-        .digest("hex"),
-      ...(reviewer.promptOrders[0] ? { order: reviewer.promptOrders[0] } : {}),
-    });
+    readPrompt(reviewer);
     await reportTurn(reviewer, reviewId, "Findings: the queue is never drained.");
     const made = env.tasks.get(reviewId)?.worktreeDir;
     if (!made) throw new Error(`${reviewId} has no working copy yet.`);

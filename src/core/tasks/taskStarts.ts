@@ -45,6 +45,7 @@ import {
   triedBefore,
 } from "./roomRetry";
 import { START_AGAIN_KEY, TaskGraphRefusal } from "./taskGraph";
+import { runsInAsSaved } from "./taskRunsIn";
 import { TaskService } from "./taskService";
 import { keyOrId, type TaskWriter } from "./taskWriter";
 
@@ -131,9 +132,9 @@ export class TaskStarts {
     this.releaseUnstartedDispatches();
   }
 
-  /** Whether another task of the project saved this branch, closed ones too (`nameTaskBranch`). */
-  branchSavedByAnother(repoId: string | null, branch: string, taskId: string): boolean {
-    return this.writer.store.holdsBranch(repoId, branch, taskId);
+  /** The project's other task that saved this branch, a closed one too, by id: at most one does (`nameTaskBranch`). */
+  branchSavedByAnother(repoId: string | null, branch: string, taskId: string): string | undefined {
+    return this.writer.store.savedBranch(repoId, branch, taskId);
   }
 
   startAgainRefusal(id: string): string | undefined {
@@ -604,7 +605,7 @@ export class TaskStarts {
    * Whether moving this unstarted task is the captain's alone: they stopped
    * it, or it is a step only they can do, whose own card asks them and which
    * no start of the first mate's moves (docs/required-actions.md). The idle
-   * ladder and the Heartbeat's standing list read a wait on it as theirs.
+   * ladder reads a wait on it as theirs.
    */
   startIsCaptains(record: TaskRecord): boolean {
     return this.stoppedByCaptain(record) || record.delivery?.captainAction !== undefined;
@@ -689,7 +690,19 @@ export class TaskStarts {
     const run = this.writer.write(() => {
       const record = this.writer.store.get(id);
       if (record?.status !== "open" || record.startPolicy !== "on-request") return;
-      this.writer.patch(id, { startPolicy: "when-ready", updatedAt: this.writer.now() });
+      const at = this.writer.now();
+      this.writer.patch(id, { startPolicy: "when-ready", updatedAt: at });
+      // The clock's wait for Start ends here (`requestHolds`). It says so under
+      // a key of its own, since `triedBefore` reads the newest start policy line.
+      this.writer.addEvent({
+        taskId: id,
+        at,
+        actor: "host",
+        kind: "status",
+        text: englishOf(STARTING_SAID),
+        data: { said: STARTING_SAID, startAsked: true, journal: true },
+        feed: false,
+      });
     });
     run();
   }
@@ -978,6 +991,8 @@ export class TaskStarts {
         status: "active",
         activity: "starting",
         gate: null,
+        // Settled in the write that begins the start: a started task's own answer is read, never its project's.
+        runsIn: runsInAsSaved(record, this.writer.repoOf(record)),
         startedAt: record.startedAt ?? at,
         updatedAt: at,
       });

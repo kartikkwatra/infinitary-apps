@@ -55,8 +55,8 @@ export type FakeSession = ModelSession & {
   disposed: boolean;
   emit(event: SessionEvent): void;
   settle(): void;
-  /** The running prompt throws, as a backend's does when it breaks outright. */
-  rejectPrompt(message: string): void;
+  /** The running prompt throws, as a backend's does when it breaks outright: this error, or one of these words. */
+  rejectPrompt(message: string | Error): void;
   /**
    * From now on the run never reads a steer: each waits, as a real session's
    * does when it lands after the run's last look, and is taken idle.
@@ -165,7 +165,7 @@ export function fakeSession(options: FakeSessionOptions = {}): FakeSession {
       end()?.resolve();
     },
     rejectPrompt: (message) => {
-      end()?.reject(new Error(message));
+      end()?.reject(message instanceof Error ? message : new Error(message));
     },
     holdSteers: () => {
       holding = true;

@@ -102,8 +102,8 @@ export class CardLinks {
     const saved = this.deps.store.fingerprint();
     const first = saved?.firstLinkAt ?? null;
     const grows = first === null ? undefined : first + CARD_LINK_FIRST_WEEK.lengthMs;
-    if (grows !== undefined && now >= grows)
-      return { inUse, ...CARD_LINK_ALLOWANCE, ...(saved?.unlimited ? { unlimited: true } : {}) };
+    if (saved?.unlimited) return { inUse, ...CARD_LINK_ALLOWANCE, unlimited: true };
+    if (grows !== undefined && now >= grows) return { inUse, ...CARD_LINK_ALLOWANCE };
     return {
       inUse,
       links: CARD_LINK_FIRST_WEEK.links,
@@ -252,7 +252,9 @@ export class CardLinks {
       if (look.seen !== cardDigest(card)) return { ok: false, refusal: "changed" };
       if (!(await this.open())) return { ok: false, refusal: "closed" };
       const allowance = this.allowance();
-      if (!allowance.unlimited && allowance.inUse >= allowance.links)
+      // The first week's smaller number is the service's to refuse: a first mate it holds to no first week learns so only
+      // from its answer to a new link, and would otherwise be stopped here before it could.
+      if (!allowance.unlimited && allowance.inUse >= CARD_LINK_ALLOWANCE.links)
         return { ok: false, refusal: "open-links" };
       const linkKey = newShareKey();
       const sealed = await this.sealed(card, choices, look, linkKey);

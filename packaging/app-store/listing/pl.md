@@ -36,15 +36,19 @@ Nie masz jeszcze komputera? Stuknij „Rozejrzyj się po przykładzie”, aby wy
 
 ## What's New
 
-- W Ustawieniach → Wygląd włącz „Przesuń, aby zdecydować”, aby odpowiadać na karty przesunięciem. Zakładka pokazuje twój wybór, zanim puścisz kartę, a „Cofnij” przez 4 sekundy przywraca przesunięcie.
-- W Ustawieniach → Urządzenia włącz „Tailscale w tej aplikacji”, aby dołączyć do swojej sieci Tailscale bez aplikacji Tailscale, nawet gdy włączony jest inny VPN.
-- Nowa zakładka „Pliki” zadania zbiera wszystkie pliki, obrazy, nagrania i klipy dźwiękowe z jego kart.
-- Panel, który pokazuje ci plik PDF lub wideo, otwiera go teraz na iPhonie i iPadzie.
-- Wklej skopiowany obraz w polu wiadomości, w odpowiedzi na kartę lub na zakładce „Członek załogi” zadania.
-- Skupienie na projekcie zawęża teraz do tego projektu także twoją rozmowę.
-- Gdy jednocześnie pracuje ponad 48 członków załogi, zbierają się w wolno obracającą się galaktykę.
-- Aplikacja mówi teraz po rosyjsku i wietnamsku oraz wyświetla wietnamskie, polskie, czeskie i tureckie litery własną czcionką.
-- Długie zakładki „Członek załogi” otwierają się od razu, a zadania i karty pozostają szybkie przy wolnym połączeniu.
+- Zadzwoń do pierwszego oficera przyciskiem obok pola wiadomości i omów sprawę na głos. Podczas rozmowy poproś, by przechodził po twoich kartach albo odpowiedział na tę przed tobą. Wymaga modelu głosu na żywo wybranego na komputerze.
+- Karty wypełniają ekran podczas czytania na iPhonie i w wąskich oknach iPada.
+- Udostępnij kartę jako link internetowy, pod którym inni mogą ją czytać, głosować i zostawiać notatki.
+- Skopiuj z karty szkic e-maila, odpowiedź lub polecenie jednym naciśnięciem.
+- Obejrzyj oczekujące zdjęcie na pełnym ekranie przed wysłaniem.
+- Ustawienia mają teraz dwie strony, „Pierwszy oficer” i „Ten telefon”, i można w nich sprawdzić aktualizacje komputera.
+- Zgłoś obraźliwą lub szkodliwą treść napisaną przez model.
+- Aplikacja mówi teraz po polsku i czesku.
+- Mniej ciepła i mniejsze zużycie baterii: panele, których nie widzisz, odpoczywają, dopóki ich nie otworzysz, a animacja załogi ma znacznie mniej pracy.
+- Płynniejsze przewijanie i przesuwanie, gdy załoga pracuje.
+- „Dodaj uwagi” otwiera teraz notatkę do dowolnych słów zaznaczonych na karcie.
+- Zakładka „Zadania” nie zawiesza się już przy dużej liczbie zadań.
+- Film na karcie odtwarza teraz dźwięk także w trybie cichym.
 
 Część z tych zmian wymaga najnowszej wersji Infinitary na twoim komputerze.
 

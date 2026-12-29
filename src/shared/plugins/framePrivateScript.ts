@@ -2,8 +2,61 @@ import { ON_SCREEN_HINT, ON_SCREEN_PATTERNS } from "../privateDetails";
 import { FRAME_PRIVATE_ATTRIBUTE } from "./bridge";
 
 const PATTERNS = JSON.stringify(
-  ON_SCREEN_PATTERNS.map(({ kind, pattern }) => [kind, pattern.source, pattern.flags]),
+  ON_SCREEN_PATTERNS.map(({ kind, pattern, runs }) =>
+    runs
+      ? [kind, pattern.source, pattern.flags, runs.starts.source, runs.reach.source]
+      : [kind, pattern.source, pattern.flags],
+  ),
 );
+
+/**
+ * `onScreenDetails` as a page's own script, which cannot import it: the same details for every text, held to it by
+ * `privateDetails.test.ts`. A pattern sent with its run's `starts` and `reach` is read run by run, as `findRuns` reads
+ * it.
+ */
+export const FRAME_PRIVATE_FINDER = `
+  var PRIVATE_PATTERNS = ${PATTERNS}.map(function (each) {
+    return { kind: each[0], pattern: new RegExp(each[1], each[2]), starts: each[3] ? new RegExp(each[3], "gu") : null, reach: each[4] ? new RegExp(each[4], "uy") : null };
+  });
+  var PRIVATE_HINT = new RegExp(${JSON.stringify(ON_SCREEN_HINT.source)});
+  function privateRuns(text, each, all) {
+    var next = 0;
+    while (next <= text.length) {
+      each.starts.lastIndex = next;
+      var start = each.starts.exec(text);
+      if (!start) return;
+      each.pattern.lastIndex = start.index;
+      var match = each.pattern.exec(text);
+      if (match) { all.push({ kind: each.kind, start: start.index, end: start.index + match[0].length }); next = start.index + match[0].length; continue; }
+      each.reach.lastIndex = start.index;
+      var reach = each.reach.exec(text);
+      next = start.index + Math.max(1, reach ? reach[0].length : 0);
+    }
+  }
+  function privateDetails(text) {
+    if (!PRIVATE_HINT.test(text)) return [];
+    var all = [];
+    PRIVATE_PATTERNS.forEach(function (each) {
+      if (each.starts) { privateRuns(text, each, all); return; }
+      each.pattern.lastIndex = 0;
+      var match;
+      while ((match = each.pattern.exec(text))) {
+        if (!match[0]) { each.pattern.lastIndex++; continue; }
+        all.push({ kind: each.kind, start: match.index, end: match.index + match[0].length });
+      }
+    });
+    all.sort(function (a, b) { return a.start - b.start; });
+    var joined = [];
+    all.forEach(function (found) {
+      var last = joined[joined.length - 1];
+      var length = found.end - found.start;
+      if (!last || found.start >= last.end) { found.longest = length; joined.push(found); return; }
+      last.end = Math.max(last.end, found.end);
+      if (length > last.longest) { last.kind = found.kind; last.longest = length; }
+    });
+    return joined.map(function (found) { return { kind: found.kind, start: found.start, end: found.end, text: text.slice(found.start, found.end) }; });
+  }
+`;
 
 /**
  * Trusted bridge code that hides personal details in a card's page or a
@@ -11,8 +64,8 @@ const PATTERNS = JSON.stringify(
  * (`privateOnScreen.ts`): every email, network address and key the page
  * draws sits under a bar, a CSS Custom Highlight over the words, so copying,
  * selecting and assistive technology keep them. It reads the same patterns
- * as the window (`ON_SCREEN_PATTERNS`), earlier ones winning where two
- * overlap, then the longer find.
+ * as the window (`ON_SCREEN_PATTERNS`) and finds the same details in them
+ * (`FRAME_PRIVATE_FINDER`).
  *
  * A desktop window's page is born hiding (`FRAME_PRIVATE_ATTRIBUTE`), from
  * its first words, before the host has said anything, and the host's `theme`
@@ -30,30 +83,11 @@ const PATTERNS = JSON.stringify(
  * focus.
  */
 export const FRAME_PRIVATE_SCRIPT = `
-  var privacy = { on: document.documentElement.hasAttribute("${FRAME_PRIVATE_ATTRIBUTE}"), words: null, found: new Map(), revealed: new Set(), showing: false, elsewhere: false, hidden: null, figures: new Set(), label: null, pointing: null, queued: false, x: 0, y: 0 };
-  var PRIVATE_PATTERNS = ${PATTERNS}.map(function (each) { return { kind: each[0], pattern: new RegExp(each[1], each[2]) }; });
-  var PRIVATE_HINT = new RegExp(${JSON.stringify(ON_SCREEN_HINT.source)});
-  // Never read: code, and parts a person types in; text fields draw dots (PRIVATE_FIELDS), a list box and an editable region draw neither (docs/private-details.md).
-  var PRIVATE_SKIP = "script,style,noscript,template,textarea,input,select,[contenteditable]";
+  var privacy = { on: document.documentElement.hasAttribute("${FRAME_PRIVATE_ATTRIBUTE}"), words: null, found: new Map(), revealed: new Set(), showing: false, elsewhere: false, hidden: null, figures: new Set(), label: null, pointing: null, queued: false, x: 0, y: 0, pressed: null };
+${FRAME_PRIVATE_FINDER}
+  // Never read: code, and parts a person types in; text fields draw dots (PRIVATE_FIELDS), a list box and an editable region draw neither (docs/private-details.md). A secret of the task record has a bar of its own (record.frame.js).
+  var PRIVATE_SKIP = "script,style,noscript,template,textarea,input,select,[contenteditable],[data-inf-secret]";
   var PRIVATE_FIELDS = "textarea,input:not([type]),input[type=text],input[type=email],input[type=search],input[type=url]";
-  function privateDetails(text) {
-    if (!PRIVATE_HINT.test(text)) return [];
-    var all = [];
-    PRIVATE_PATTERNS.forEach(function (each, rank) {
-      each.pattern.lastIndex = 0;
-      var match;
-      while ((match = each.pattern.exec(text))) {
-        if (!match[0]) { each.pattern.lastIndex++; continue; }
-        all.push({ kind: each.kind, start: match.index, end: match.index + match[0].length, text: match[0], rank: rank });
-      }
-    });
-    all.sort(function (a, b) { return a.rank - b.rank || (b.end - b.start) - (a.end - a.start); });
-    var kept = [];
-    all.forEach(function (found) {
-      if (!kept.some(function (other) { return found.start < other.end && other.start < found.end; })) kept.push(found);
-    });
-    return kept.sort(function (a, b) { return a.start - b.start; });
-  }
   function privateReadNode(node, checked) {
     var parent = node.parentElement;
     if (!parent || (!checked && parent.closest(PRIVATE_SKIP))) { privacy.found.delete(node); return; }
@@ -238,8 +272,14 @@ export const FRAME_PRIVATE_SCRIPT = `
     requestAnimationFrame(function () { privacy.queued = false; privatePoint(privateAt(privacy.x, privacy.y)); });
   }, { passive: true });
   document.addEventListener("pointerdown", privateUnlabel, true);
-  window.addEventListener("click", function (event) {
+  // Read at the press and its release, as the window reads its own (privateOnScreen.ts): the page may move before the click.
+  window.addEventListener("pointerdown", function (event) { privacy.pressed = privateAt(event.clientX, event.clientY); }, true);
+  window.addEventListener("pointerup", function (event) {
     var hit = privateAt(event.clientX, event.clientY);
+    if (!hit || !privacy.pressed || hit.detail.text !== privacy.pressed.detail.text) privacy.pressed = null;
+  }, true);
+  window.addEventListener("click", function (event) {
+    var hit = event.detail > 0 ? privacy.pressed : privateAt(event.clientX, event.clientY);
     if (!hit) return;
     // The press shows the words and does nothing else.
     event.preventDefault();
@@ -247,7 +287,9 @@ export const FRAME_PRIVATE_SCRIPT = `
     privateReveal([hit.detail.text]);
   }, true);
   window.addEventListener("keydown", function (event) {
-    if (!privacy.on || event.isComposing) return;
+    // Secrets wait for their own press whatever the switch says, so Esc tells the window while details show too. A
+    // page no window sent its privacy to, such as a shared one, has none to tell.
+    if (event.isComposing || (!privacy.on && privacy.hidden === null)) return;
     if (event.key === "Escape") {
       // Every Esc hides every shown detail, in this page and through the window in every page; Esc is taken only while
       // a shown detail is still drawn, and otherwise goes on.
@@ -260,7 +302,7 @@ export const FRAME_PRIVATE_SCRIPT = `
       event.stopImmediatePropagation();
       return;
     }
-    if (event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (!privacy.on || event.key !== "Enter" || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     var control = privateControl(document.activeElement);
     if (!control) return;
     var inside = privateInside(control);

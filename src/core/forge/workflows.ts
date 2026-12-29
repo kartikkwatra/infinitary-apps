@@ -66,6 +66,39 @@ export type WorkflowJobList = {
   complete: boolean;
 };
 
+/**
+ * How long before a cancelled run ended its replacement may have started.
+ * A newer run cancels an older one as it starts, and the older one ends once
+ * its jobs stop: within 71 seconds in 28 real cancelled runs. A newer run that
+ * went on beside it for longer than this did not cancel it.
+ */
+export const REPLACED_WITHIN_MS = 10 * 60_000;
+
+/** How many of the newest runs a host is asked for to find a replacement. */
+export const REPLACEMENT_PAGE = 20;
+
+/**
+ * The newest of `runs`, all of the cancelled run's own workflow and branch,
+ * that took its place. A time the host does not give answers none, so the
+ * cancel is told rather than passed over.
+ */
+export function replacementOf<T>(
+  cancelled: { id: number; endedAt: number | undefined },
+  runs: readonly T[],
+  factsOf: (run: T) => { id: number | undefined; createdAt: number | undefined },
+): T | undefined {
+  const { id, endedAt } = cancelled;
+  if (endedAt === undefined) return undefined;
+  let newest: { run: T; id: number } | undefined;
+  for (const run of runs) {
+    const next = factsOf(run);
+    if (next.id === undefined || next.id <= id || next.id <= (newest?.id ?? id)) continue;
+    if (next.createdAt === undefined || next.createdAt < endedAt - REPLACED_WITHIN_MS) continue;
+    newest = { run, id: next.id };
+  }
+  return newest?.run;
+}
+
 /** Both hosts list 100 jobs a page; ten pages is the read, and a remainder is named. */
 export const WORKFLOW_JOB_PAGES = 10;
 export const WORKFLOW_JOBS_PER_PAGE = 100;
@@ -77,7 +110,19 @@ export const WORKFLOW_JOBS_PER_PAGE = 100;
  * runs and artifacts is `github_read`'s job. A named run's jobs are `jobs`.
  */
 export interface ForgeWorkflows {
+  /**
+   * A rerun keeps each job's number, as Bitbucket's does with a step's place;
+   * absent where a rerun's jobs get numbers of their own (GitHub, GitLab).
+   */
+  readonly rerunKeepsJobIds?: true;
   run(id: number): Promise<WorkflowRun>;
+  /**
+   * The newest run of the same workflow on the same branch that took the
+   * place of cancelled run `id` (`replacementOf`), none when there is none.
+   * What one workflow is differs by host: GitHub's workflow, GitLab's
+   * pipelines of one source, Bitbucket's pipelines of one selector.
+   */
+  newerRun(id: number): Promise<WorkflowRun | undefined>;
   /** Latest-attempt jobs: GitHub `?filter=latest`, GitLab's list with retried jobs left out. */
   jobs(runId: number): Promise<WorkflowJobList>;
   jobLog(runId: number, jobId: number): Promise<{ job: WorkflowJob; text: string }>;
@@ -109,6 +154,8 @@ export type ReadWorkflowInput = {
   jobId?: number;
   offset?: number;
   limit?: number;
+  /** Save the job's whole log into task evidence instead of answering a page of it. */
+  save?: boolean;
 };
 
 export type DownloadArtifactInput = {

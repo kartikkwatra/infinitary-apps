@@ -35,7 +35,9 @@ export function customApiStream(
           acquired.transport,
           {
             ...acquired.generation,
-            maxOutput: Math.min(model.maxTokens, options?.maxTokens ?? model.maxTokens),
+            // A summary asks more than its session model's per-reply cap (`guardSummaries`);
+            // the connection's own limit still bounds what is sent.
+            maxOutput: options?.maxTokens ?? model.maxTokens,
             context,
             provider: model.provider,
             cost: model.cost,

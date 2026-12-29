@@ -33,7 +33,7 @@ import { CAPTAIN_RECORD as LONG } from "./e2e/captainSizedRecord";
 import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
-import { lineGrowth, measureBatches } from "./helpers/scaleBatches";
+import { type BatchSample, lineGrowth, measureBatches } from "./helpers/scaleBatches";
 import { measureLogins, measureTracker } from "./helpers/scaleOutside";
 import { measureProjects } from "./helpers/scaleProjects";
 import { growth, liveDebt, scaleMeter } from "./helpers/scaleWork";
@@ -120,6 +120,10 @@ it("keeps the batch code's work within the line's growth, with a crewmate's writ
     passesAheadOfCrewWrite: [shorter.passesAheadOfCrewWrite, longer.passesAheadOfCrewWrite],
     growth: lineGrowth(shorter, longer),
   }).toEqual({ passesAheadOfCrewWrite: [0, 0], growth: {} });
+  // INF-19268's approved plan, "Fit on approval": an approval tries only the approved change, on
+  // the tip. Finding the change it clashes with takes one read more each time the line doubles.
+  const oneMore = (sample: BatchSample) => sample.work["one more approval"].git;
+  expect(oneMore(longer) - oneMore(shorter)).toBeLessThanOrEqual(2);
 });
 
 async function sample(large: boolean, closed: number) {
@@ -395,8 +399,8 @@ async function sample(large: boolean, closed: number) {
     cards: {
       listOpen: () => cardStore.listOpen(),
       snapshot: () => supervisor.cards.snapshot(),
-      forTask: (taskId, extraIds, evidence) => cardStore.forTask(taskId, extraIds, evidence),
-      observationsForTask: (taskId) => cardStore.observationsForTask(taskId),
+      forTask: (taskId, extraIds, evidence) => cardStore.forTaskParts(taskId, extraIds, evidence),
+      observationsForTask: (taskId) => cardStore.observationsForTaskParts(taskId),
     },
     workPosture: (record) => supervisor.postures.workPosture(record),
     place: (record) => supervisor.placement.taskPlace(record),

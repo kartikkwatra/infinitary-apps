@@ -267,6 +267,59 @@ describe("reading everything again after a gap (docs/view.md)", () => {
     expect(state().firstRunSettled).toBe(true);
   });
 
+  // INF-17886, the captain's "why you stayed idle after my last message?": a
+  // window back from a gap asks whether the first mate works, in place of
+  // assuming rest.
+  it("goes on showing the first mate working when the home says its turn still runs", async () => {
+    const state = vi.fn(async () => ({ busy: true }));
+    vi.stubGlobal("window", {
+      infinitary: { ...infinitary, conversation: { ...infinitary.conversation, state } },
+    });
+    const seen: boolean[] = [];
+    const stop = useShellStore.subscribe((s) => seen.push(s.firstmateBusy));
+
+    useShellStore.getState().applyThisMac(view("in-reach", 3));
+    await settle();
+    stop();
+
+    expect(state).toHaveBeenCalledTimes(1);
+    expect(seen).not.toContain(false);
+    expect(useShellStore.getState().firstmateBusy).toBe(true);
+  });
+
+  it("stops showing a turn the home says ended while the window was away, and shows one that began", async () => {
+    const state = vi.fn(async () => ({ busy: false }));
+    vi.stubGlobal("window", {
+      infinitary: { ...infinitary, conversation: { ...infinitary.conversation, state } },
+    });
+    useShellStore.getState().applyThisMac(view("in-reach", 3));
+    await settle();
+    expect(useShellStore.getState().firstmateBusy).toBe(false);
+
+    state.mockResolvedValue({ busy: true });
+    useShellStore.getState().applyThisMac(view("in-reach", 4));
+    await settle();
+    expect(useShellStore.getState().firstmateBusy).toBe(true);
+  });
+
+  it("keeps what a push said while the home's answer was on its way", async () => {
+    let answer: (read: { busy: boolean }) => void = () => {};
+    const state = vi.fn(
+      () =>
+        new Promise<{ busy: boolean }>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    vi.stubGlobal("window", {
+      infinitary: { ...infinitary, conversation: { ...infinitary.conversation, state } },
+    });
+    useShellStore.getState().applyThisMac(view("in-reach", 3));
+    useShellStore.getState().applyEvent({ type: "firstmate_state", busy: false });
+    answer({ busy: true });
+    await settle();
+    expect(useShellStore.getState().firstmateBusy).toBe(false);
+  });
+
   // Intent: outside request #341 and docs/view.md, "A computer that cannot
   // control": a window whose control is turned off stops showing the first
   // mate at once, its command search and Settings included, and needs no new

@@ -1,4 +1,6 @@
 import type { AppDatabase } from "./db";
+import { hasQueryIndex, indexedBy } from "./indexReadiness";
+import { outsideMarkIn } from "./outsideDataScrub";
 import { prepared } from "./statements";
 import {
   type EvidenceRow,
@@ -68,6 +70,9 @@ export const UNRESOLVED_SEND = `CASE WHEN json_valid(merge_authorization_json)
   THEN json_type(merge_authorization_json, '$.attempt') = 'object'
     OR json_type(merge_authorization_json, '$.unsettled') = 'array' END`;
 
+/** Kept calls that may hold words from outside; the `task_permissions_outside` index repeats this text. */
+export const OUTSIDE_ASK = outsideMarkIn("write_asks_json");
+
 /**
  * A plan card's chain that start_plan never filed and whose first mate was not
  * yet told so (docs/task-graph.md, "An approved plan's chain"). The gate sweep
@@ -106,6 +111,19 @@ export class TaskDeliveryStore {
       `SELECT task_id FROM task_permissions
       WHERE json_valid(merge_authorization_json)
         AND json_type(merge_authorization_json, '$.queueRemovals') = 'array'`,
+    ).all() as { task_id: string }[];
+    return rows.map((row) => row.task_id);
+  }
+
+  /** The tasks whose kept calls hold words from outside, or undefined while their index is still being built. */
+  outsideAskTaskIds(): string[] | undefined {
+    if (!hasQueryIndex(this.db, "task_permissions_outside")) return undefined;
+    if (!this.exists()) return [];
+    const rows = prepared(
+      this.db,
+      // i18n-exempt: SQL, never shown to a person
+      `SELECT task_id FROM task_permissions ${indexedBy(this.db, "task_permissions_outside")}
+       WHERE ${OUTSIDE_ASK}`,
     ).all() as { task_id: string }[];
     return rows.map((row) => row.task_id);
   }

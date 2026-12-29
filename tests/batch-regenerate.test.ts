@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import {
@@ -7,6 +7,7 @@ import {
   BATCH_GENERATORS,
   changedFiles,
   commitMessage,
+  handOver,
   isRegenerated,
   notGenerated,
   REGENERATED_SUBJECT,
@@ -172,6 +173,46 @@ it("regenerates the phone's message files first, and the project marks every one
   expect(notGenerated(process.cwd(), written)).toEqual([]);
 });
 
+// The batch's regenerate step finishes whatever the size of the generated
+// files' difference: batch run 52027124989 ended when regenerating the phone's
+// card and panel pages without the word catalog made a patch over 64 MB, and
+// the batch's other checks were skipped.
+it("hands over the phone card pages' whole old layout, a patch over 64 MB that applies to the batch's version", () => {
+  const dir = scratchDir("infinitary-batch-large-patch-");
+  const { git, write } = project(dir);
+  const root = join(dir, "work");
+  mkdirSync(root);
+  git(root, "init", "-q", "-b", "main");
+  // The four pages at the 19 MB or so each had in that run's batch version, in the committed page's own lines.
+  const page = readFileSync(
+    "ios/Infinitary/InfinitaryApp/CardAssets/CardHost.generated.js",
+    "utf8",
+  );
+  const oldLayout = page.repeat(Math.round(19_000_000 / Buffer.byteLength(page)));
+  const pages = [
+    "android/app/src/main/assets/cards/CardHost.generated.js",
+    "android/app/src/main/assets/cards/PanelHost.generated.js",
+    "ios/Infinitary/InfinitaryApp/CardAssets/CardHost.generated.js",
+    "ios/Infinitary/InfinitaryApp/CardAssets/PanelHost.generated.js",
+  ];
+  for (const path of pages) write(root, path, oldLayout);
+  git(root, "add", "-A");
+  git(root, "commit", "-q", "-m", "feat(cards): pages in the old layout");
+  const batch = join(dir, "batch");
+  git(dir, "clone", "-q", "--shared", root, batch);
+
+  const newLayout = "// The words are in CardCatalog.generated.js.\n";
+  for (const path of pages) write(root, path, newLayout);
+  const out = join(dir, "regenerated");
+  handOver(root, pages, out);
+
+  const patch = join(out, "regenerated.patch");
+  expect(statSync(patch).size).toBeGreaterThan(64 * 1024 * 1024);
+  git(batch, "apply", "--index", patch);
+  expect(git(batch, "diff", "--cached", "--name-only", "HEAD").split("\n")).toEqual(pages);
+  for (const path of pages) expect(readFileSync(join(batch, path), "utf8")).toBe(newLayout);
+});
+
 type Step = { run: string; env: Record<string, string> };
 
 it("pushes the regenerated files as one commit on the batch branch, then ends once the app's own push moves the branch on", () => {
@@ -190,16 +231,11 @@ it("pushes the regenerated files as one commit on the batch branch, then ends on
   const workspace = join(dir, "workspace");
   git(dir, "clone", "-q", "--branch", "infinitary-batch/one", bare, workspace);
 
-  // What the regenerate job handed on: the generators' difference and the commit's words.
+  // What the regenerate job hands on: the generators' difference and the commit's words.
   write(seed, "ios/App/Words.generated.swift", "let words = 2\n");
   const files = join(dir, "regenerated");
-  mkdirSync(files);
-  writeFileSync(
-    join(files, "regenerated.patch"),
-    `${execFileSync("git", ["diff", "--binary"], { cwd: seed, env: gitEnv, encoding: "utf8" })}`,
-  );
-  writeFileSync(join(files, "message.txt"), commitMessage(["ios/App/Words.generated.swift"]));
-  git(seed, "checkout", "-q", "--", ".");
+  handOver(seed, ["ios/App/Words.generated.swift"], files);
+  git(seed, "reset", "-q", "--hard");
 
   // The app's push of the regenerated commit, as the job's first wait sees it:
   // the step's `sleep`, as a shell function, since a login's own shell

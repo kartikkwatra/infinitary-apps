@@ -246,6 +246,51 @@ export function secretAllowLinesHidden(offers: "task" | "once" | "none"): string
   return `${hidden} { display:none; }${spaced}`;
 }
 
+/** One secret a card binds, as its checked rows name it: its name, reference and version. */
+export function secretCheckedLine(
+  identities: SecretIdentities,
+  secret: { ref: string; version: number },
+): string {
+  const text = escapeCardText;
+  return `${text(secretName(identities, secret.ref))} · <code>${text(secret.ref)}</code> · version ${secret.version}`;
+}
+
+/** A one-use card's look, which a give's card shares (`giveCard.ts`). */
+export const SECRET_REQUEST_STYLE = `<style>
+    .secret-request { max-width:44rem; color:var(--fg-2); }
+    .secret-request :is(p, dl, ul, summary) { max-width:none; }
+    .secret-request [role="status"] { margin:0 0 var(--space-3); color:var(--fg-1); }
+    .secret-request dl { display:grid; row-gap:10px; margin:0; }
+    .secret-request dl > div { display:grid; grid-template-columns:8.5rem minmax(0,1fr); column-gap:var(--space-4); align-items:baseline; }
+    .secret-request dt { font-size:var(--text-sm); color:var(--fg-3); }
+    .secret-request dd { margin:0; min-width:0; color:var(--fg-1); overflow-wrap:anywhere; }
+    .secret-request dd.secret-request-quiet { color:var(--fg-2); }
+    .secret-request b { font-weight:500; color:var(--fg-1); }
+    .secret-request small { display:block; margin-top:2px; font-size:var(--text-sm); color:var(--fg-3); }
+    .secret-request code { font-family:var(--font-mono); font-size:var(--text-sm); color:var(--fg-1); white-space:pre-wrap; overflow-wrap:anywhere; }
+    .secret-request ul { list-style:none; margin:0; padding:0; display:grid; row-gap:4px; }
+    .secret-request li { margin:0; }
+    .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
+    .secret-request-cmd { display:block; padding:7px 10px; background:var(--bg-0); border:1px solid var(--line-1); border-radius:var(--radius-s); line-height:1.5; }
+    .secret-request details { margin:var(--space-3) 0 0; padding:0; border:0; border-radius:0; }
+    .secret-request summary { font-size:var(--text-sm); font-weight:400; color:var(--fg-2); }
+    .secret-request details[open] > summary { margin-bottom:10px; }
+    .secret-request-deep { row-gap:8px; }
+    .secret-request-deep dd { font-size:var(--text-sm); color:var(--fg-2); }
+    .secret-request-deep code { color:var(--fg-2); }
+    .secret-request-deep + p { margin:8px 0 0; font-size:var(--text-sm); color:var(--fg-2); }
+    .secret-request dl.inf-asks-buttons { display:grid; grid-template-columns:max-content minmax(0,1fr); row-gap:var(--space-1); margin:var(--space-4) 0 var(--space-2); }
+    .secret-request dl.inf-asks-buttons > div { display:contents; }
+    .secret-request details + p.inf-muted { margin:var(--space-4) 0 0; }
+    .secret-request-none { margin:var(--space-4) 0 var(--space-2); }
+    .secret-request dl.inf-asks-buttons dt { font-size:var(--text-sm); font-weight:500; color:var(--fg-1); }
+    .secret-request dl.inf-asks-buttons dd { font-size:var(--text-sm); color:var(--fg-2); }
+    @media (max-width:480px) {
+      .secret-request dl > div { grid-template-columns:minmax(0,1fr); row-gap:2px; }
+      .secret-request-as { display:block; margin-inline-start:0; }
+    }
+  </style>`;
+
 /**
  * App-authored presentation only (INF-1690's plan, piece 2; INF-4087's rows;
  * INF-7339's answer-in-footer shape): one labelled row per fact - each secret
@@ -302,10 +347,7 @@ export function secretApprovalBody(
         row(words.request, text(run.operation));
   const checked = [
     ...use.secrets.map((secret) =>
-      row(
-        SECRET_CHECKED_WORDS.secret,
-        `${text(secretName(identities, secret.ref))} · <code>${text(secret.ref)}</code> · version ${secret.version}`,
-      ),
+      row(SECRET_CHECKED_WORDS.secret, secretCheckedLine(identities, secret)),
     ),
     // Each check reads as words; a path inside one wraps anywhere.
     ...use.facts.map((fact) => row(fact.name, text(fact.value))),
@@ -329,39 +371,8 @@ export function secretApprovalBody(
           ? choice(SECRETS_WORDS.always, words.always, "lasting")
           : "",
   ].join("");
-  return `<style>
-    .secret-request { max-width:44rem; color:var(--fg-2); }
-    .secret-request :is(p, dl, ul, summary) { max-width:none; }
-    .secret-request [role="status"] { margin:0 0 var(--space-3); color:var(--fg-1); }
-    .secret-request dl { display:grid; row-gap:10px; margin:0; }
-    .secret-request dl > div { display:grid; grid-template-columns:8.5rem minmax(0,1fr); column-gap:var(--space-4); align-items:baseline; }
-    .secret-request dt { font-size:var(--text-sm); color:var(--fg-3); }
-    .secret-request dd { margin:0; min-width:0; color:var(--fg-1); overflow-wrap:anywhere; }
-    .secret-request dd.secret-request-quiet { color:var(--fg-2); }
-    .secret-request b { font-weight:500; color:var(--fg-1); }
-    .secret-request small { display:block; margin-top:2px; font-size:var(--text-sm); color:var(--fg-3); }
-    .secret-request code { font-family:var(--font-mono); font-size:var(--text-sm); color:var(--fg-1); white-space:pre-wrap; overflow-wrap:anywhere; }
-    .secret-request ul { list-style:none; margin:0; padding:0; display:grid; row-gap:4px; }
-    .secret-request li { margin:0; }
-    .secret-request-as { margin-inline-start:6px; color:var(--fg-3); }
-    .secret-request-cmd { display:block; padding:7px 10px; background:var(--bg-0); border:1px solid var(--line-1); border-radius:var(--radius-s); line-height:1.5; }
-    .secret-request details { margin:var(--space-3) 0 0; padding:0; border:0; border-radius:0; }
-    .secret-request summary { font-size:var(--text-sm); font-weight:400; color:var(--fg-2); }
-    .secret-request details[open] > summary { margin-bottom:10px; }
-    .secret-request-deep { row-gap:8px; }
-    .secret-request-deep dd { font-size:var(--text-sm); color:var(--fg-2); }
-    .secret-request-deep code { color:var(--fg-2); }
-    .secret-request-deep + p { margin:8px 0 0; font-size:var(--text-sm); color:var(--fg-2); }
-    .secret-request dl.inf-asks-buttons { display:grid; grid-template-columns:max-content minmax(0,1fr); row-gap:var(--space-1); margin:var(--space-4) 0 var(--space-2); }
-    .secret-request dl.inf-asks-buttons > div { display:contents; }
-    .secret-request-none { margin:var(--space-4) 0 var(--space-2); }
-    .secret-request dl.inf-asks-buttons dt { font-size:var(--text-sm); font-weight:500; color:var(--fg-1); }
-    .secret-request dl.inf-asks-buttons dd { font-size:var(--text-sm); color:var(--fg-2); }
-    @media (max-width:480px) {
-      .secret-request dl > div { grid-template-columns:minmax(0,1fr); row-gap:2px; }
-      .secret-request-as { display:block; margin-inline-start:0; }
-    }
-  </style>
+  // i18n-exempt: only markup; its words come from the catalog
+  return `${SECRET_REQUEST_STYLE}
   <div class="secret-request">
     ${notice ? `<p role="status">${text(notice)}</p>` : ""}
     <dl aria-label="${text(words.listRequest)}">
@@ -459,7 +470,7 @@ export function secretRowsBody(
     const checked = [
       ...use.secrets.map(
         (secret) =>
-          `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${text(secretName(identities, secret.ref))} · <code>${text(secret.ref)}</code> · version ${secret.version}</dd></div>`,
+          `<div><dt>${text(SECRET_CHECKED_WORDS.secret)}</dt><dd>${secretCheckedLine(identities, secret)}</dd></div>`,
       ),
       ...use.facts.map(
         (fact) => `<div><dt>${text(fact.name)}</dt><dd>${text(fact.value)}</dd></div>`,

@@ -4,10 +4,12 @@ import { createServer, type Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { compileGitLauncher } from "../../../scripts/build-git-launcher";
+import { heldProgram } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { configureBundledGit, hostEnv } from "../hostEnv";
+import { readOnlyShown } from "../privacy/questionWatch";
 import { type BundledGitApp, bundledGitLocation, resolveBundledGit } from "./bundledGit";
-import { git } from "./git";
+import { git, writeGitBlob } from "./git";
 
 /**
  * The app's own git (git integration phase 2, `docs/forge.md` "The app's
@@ -105,6 +107,26 @@ describe("the host's git calls", () => {
     const [ran, parts] = out.split("\n");
     expect(ran).toMatch(/^app-git -C .* status --short$/);
     expect(parts).toBe(`parts ${PARTS.map((key) => resolved?.env[key]).join("|")}`);
+  });
+
+  // INF-18541's approved plan never ends a program the app runs for itself.
+  it("are known as the app's own work, which no held command's end reaches, while they run", async () => {
+    const app = standInApp();
+    configureBundledGit(resolveBundledGit(app, {}));
+    const held = heldProgram(join(app.dir, "bin", "git"));
+    const dir = scratchDir("infinitary-own-git-");
+    for (const run of [
+      () => git(dir, ["status"]),
+      () => git(dir, ["status"], { onStart: () => {} }),
+      () => writeGitBlob(dir, "HEAD:notes.md", join(dir, "notes.md")),
+    ]) {
+      const running = run();
+      const pid = await held.started();
+      expect(await readOnlyShown(pid)).toBe(true);
+      await held.release();
+      await running;
+      expect(await readOnlyShown(pid)).toBe(false);
+    }
   });
 
   it("run the git on the search path when the build carries none", async () => {

@@ -17,6 +17,7 @@
     "plural": "count",
     "other": "일괄 끌어오기 요청 #{number} · 변경 {count}개"
   },
+  "batchesPanelChangeClashesKey": "{key}와(과) 충돌",
   "batchesPanelChangeClashesTrial": "#{number}의 조기 실행에서 충돌",
   "batchesPanelChangeClashesWith": "{branch}와(과) 충돌",
   "batchesPanelChangeFits": "들어갈 수 있음",
@@ -24,6 +25,8 @@
   "batchesPanelChangeMoved": "승인 후 변경됨",
   "batchesPanelChangeRebuilding": "재구성 중",
   "batchesPanelChangeRebuildingAhead": "재구성 중 ({key}와 충돌)",
+  "batchesPanelChangeRefused": "들어갈 수 없음: {reason}",
+  "batchesPanelChangeTrying": "지금 시도 중",
   "batchesPanelChangeUnchecked": "아직 확인 전",
   "batchesPanelChangeWaitsBatchCombine": "#{number}의 재결합을 기다리는 중",
   "batchesPanelChangeWaitsBatchRepair": "#{number}의 복구를 기다리는 중",
@@ -136,6 +139,10 @@
     "plural": "count",
     "other": "{count}개 충돌"
   },
+  "batchesPanelPracticeClashesKey": {
+    "plural": "count",
+    "other": "{count}개 {key}와(과) 충돌"
+  },
   "batchesPanelPracticeClashesWith": {
     "plural": "count",
     "other": "{count}개 {branch}와(과) 충돌"
@@ -155,7 +162,15 @@
     "plural": "count",
     "other": "{count}개 재구성 중"
   },
+  "batchesPanelPracticeRefused": {
+    "plural": "count",
+    "other": "{count}개 들어갈 수 없음"
+  },
   "batchesPanelPracticeTrialNote": "보류된 #{number}의 조기 실행에서 확인했습니다. 여기서 충돌하는 변경은 그 실행이 일괄 버전이 된 뒤에만 재구성을 요청받습니다.",
+  "batchesPanelPracticeTrying": {
+    "plural": "count",
+    "other": "{count}개 지금 시도 중"
+  },
   "batchesPanelPracticeUnchecked": {
     "plural": "count",
     "other": "{count}개 아직 확인 전"

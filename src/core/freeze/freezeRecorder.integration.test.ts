@@ -217,6 +217,44 @@ function startRecording(
   return lines;
 }
 
+/**
+ * When the main thread first hears a reading of the system's memory, for a
+ * recorder started after this. The watchdog keeps a reading before it passes
+ * it on, so every line of a stall that ends after this carries one.
+ */
+function watchFirstSystemReading(): Promise<number> {
+  const post = Worker.prototype.postMessage;
+  return new Promise((heard) => {
+    vi.spyOn(Worker.prototype, "postMessage").mockImplementation(function (
+      this: Worker,
+      value: unknown,
+      transferList?: Parameters<Worker["postMessage"]>[1],
+    ) {
+      if (value && typeof value === "object" && "record" in value) {
+        this.on("message", (message: unknown) => {
+          if (message && typeof message === "object" && "systemReading" in message) {
+            heard(Date.now());
+          }
+        });
+      }
+      post.call(this, value, transferList);
+    });
+  });
+}
+
+/**
+ * Stalls the main thread until a line carries the process's priority. A thread
+ * of its own reads it and tells the watchdog alone, so only a line shows it
+ * came, and every later line carries it too.
+ */
+async function stallUntilPriorityRead(lines: FreezeLine[]): Promise<void> {
+  await vi.waitFor(() => {
+    const priority = lines.at(-1)?.scheduling?.priority;
+    if (priority === undefined) walkEveryRow(FREEZE_THRESHOLD_MS * 2);
+    expect(priority).toBeDefined();
+  });
+}
+
 const rest = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 /** Builds the recorder into `dir` as recorder.mjs, for a case that runs it in a disposable Node process. */
@@ -519,27 +557,34 @@ describe("the freeze recorder", () => {
   // INF-7494 & INF-9428's captain pick: minute-passes.jsonl retains tallied steps
   // (message:*, handler:*) and step triggers, while freezes.jsonl records step triggers,
   // taskWrites per stall, and scheduling facts (loadAvg, priority, nice, QoS, cpuShare).
+  // A thread that starts with the recorder reads the priority, nice and QoS, so the refresh
+  // waits until one line has carried them (INF-18726).
   it("persists tallied steps and triggers in minute-passes.jsonl, and triggers, taskWrites and scheduling beside each stall", async () => {
     const recordPath = join(scratchDir("infinitary-freeze-measure-"), "freezes.jsonl");
     const passPath = join(scratchDir("infinitary-freeze-measure-passes-"), "minute-passes.jsonl");
     const steps = new PassSteps();
     let writes = 10;
-    const seen = await recordStall(
-      recordPath,
-      () => {
-        steps.passStarted();
-        steps.run("message:inf:tasks:list", () => walkEveryRow(5), { tally: true });
-        steps.run("handler:inf:tasks:list", () => walkEveryRow(4), { tally: true });
-        writes += 7;
-        steps.run("presentation-refresh", () => walkEveryRow(FREEZE_THRESHOLD_MS * 6), {
-          triggers: ["task:progress@turn-end", "inbox"],
-        });
-      },
-      {
-        steps: { source: steps, recordPath: passPath },
-        taskWrites: () => writes,
-      },
-    );
+    const lines = startRecording(recordPath, {
+      steps: { source: steps, recordPath: passPath },
+      taskWrites: () => writes,
+    });
+    if (process.platform === "darwin" || process.platform === "linux") {
+      await stallUntilPriorityRead(lines);
+    }
+    steps.passStarted();
+    steps.run("message:inf:tasks:list", () => walkEveryRow(5), { tally: true });
+    steps.run("handler:inf:tasks:list", () => walkEveryRow(4), { tally: true });
+    writes += 7;
+    steps.run("presentation-refresh", () => walkEveryRow(FREEZE_THRESHOLD_MS * 6), {
+      triggers: ["task:progress@turn-end", "inbox"],
+    });
+    const seen = await vi.waitFor(() => {
+      const line = lines.find((each) =>
+        each.step?.ran?.some((run) => run.name === "presentation-refresh"),
+      );
+      assert(line, "Expected the refresh's stall");
+      return line;
+    });
 
     expect(seen.taskWrites).toBe(7);
     expect(seen.step?.ran?.find((each) => each.name === "presentation-refresh")?.triggers).toEqual([
@@ -580,13 +625,24 @@ describe("the freeze recorder", () => {
   // INF-7202's diagnosis plan: macOS cut the core's resident memory to a
   // quarter of its footprint for 38 minutes and stalls rose elevenfold, and
   // nothing in the record said what the system's memory was doing then. A
-  // stall's line carries the system's own reading, read on the watchdog's
-  // thread; the swap total is checked against the system's answer here.
+  // stall's line carries the system's own reading; the swap total is checked
+  // against the system's answer here. The thread that reads it starts with the
+  // recorder, and a busy runner once started it only after a hold made at once
+  // had ended, so the hold waits for the first reading (INF-18726).
   it.runIf(process.platform === "darwin" || process.platform === "linux")(
     "notes the system's memory pressure and swap with a stall",
     async () => {
       const recordPath = join(scratchDir("infinitary-freeze-system-"), "freezes.jsonl");
-      const seen = await recordStall(recordPath, () => walkEveryRow(FREEZE_THRESHOLD_MS * 4));
+      const firstReading = watchFirstSystemReading();
+      const lines = startRecording(recordPath);
+      const heardAt = await firstReading;
+      walkEveryRow(FREEZE_THRESHOLD_MS * 4);
+      // By its end: a busy runner can stall the main thread itself before the reading.
+      const seen = await vi.waitFor(() => {
+        const line = lines.find((each) => Date.parse(each.completedAt ?? "") > heardAt);
+        assert(line, "Expected the hold's stall");
+        return line;
+      });
 
       const system = seen.system;
       expect(system?.swapTotalBytes).toBe(systemSwapTotal());

@@ -22,6 +22,7 @@ describe("the phone files every part owns", () => {
       "release-notes/changes/iphone-settings-side-switch-keeps-a-tap.json",
     ];
     expect(chosen(paths).sort()).toEqual([
+      "big-home",
       "cards-swipe",
       "fold",
       "google",

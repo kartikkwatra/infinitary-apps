@@ -40,10 +40,10 @@
     "many": "{count} بطاقة",
     "other": "{count} بطاقة"
   },
-  "uiCardListLabel": "بطاقات تنتظرك",
+  "uiCardListLabel": "البطاقات المفتوحة",
   "uiCardListShow": "القائمة",
   "uiCardListStack": "الكومة",
-  "uiCardListTitle": "بانتظارك",
+  "uiCardListTitle": "البطاقات المفتوحة",
   "uiCardListWorking": "فرد الطاقم يعمل",
   "uiCardMaximize": "تكبير البطاقة",
   "uiCardNextQuestion": "السؤال التالي",
@@ -157,6 +157,10 @@
   "uiTaskFactsBrowser": "المتصفح",
   "uiTaskFactsBudget": "الميزانية: {spent}",
   "uiTaskFactsChecks": "الفحوصات",
+  "uiTaskFactsChecksAfter": "{checks} بعد {duration}",
+  "uiTaskFactsChecksFor": "{checks} منذ {duration}",
+  "uiTaskFactsChecksIn": "{checks} خلال {duration}",
+  "uiTaskFactsChecksStarted": "البدء {started}",
   "uiTaskFactsDifficulty": "الصعوبة",
   "uiTaskFactsFoldedDone": {
     "plural": "count",
@@ -215,6 +219,9 @@
   "uiTaskPriorityLow": "منخفضة",
   "uiTaskPriorityNormal": "عادية",
   "uiTaskPriorityUrgent": "عاجلة",
+  "uiTaskResourceGraphics": "شريحة الرسومات: {percent}%",
+  "uiTaskResourceMemoryGb": "الذاكرة: {size} غيغابايت",
+  "uiTaskResourceMemoryMb": "الذاكرة: {size} ميغابايت",
   "uiTaskResourceRun": "التشغيل",
   "uiTaskResourceRunAhead": "أمامه في الدور: {ahead}",
   "uiTaskResourceRunDeclared": {
@@ -258,6 +265,7 @@
     "other": "انتهى البرنامج على هذا الحاسوب · بقيت {processes} عملية"
   },
   "uiTaskResourceRunReadingsUnavailable": "القراءات غير متاحة",
+  "uiTaskResourceRunRebuild": "له الأولوية: يعيد بناء تغيير معتمد",
   "uiTaskResourceRunRunning": "يعمل على {computer}",
   "uiTaskResourceRunRunningHere": "يعمل على هذا الحاسوب",
   "uiTaskResourceRunUnavailable": "حالة التشغيل غير متاحة على {computer}",

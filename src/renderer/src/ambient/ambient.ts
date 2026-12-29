@@ -1,7 +1,7 @@
 // The window's ambient music (docs/ambient-music.md): plays while the
 // captain's Ambient music switch is on, in its style and at its volume,
 // following the crew.
-// It hushes while voice input listens or a call is on, since the microphone would hear it,
+// It hushes while voice input listens, a call is on or a card has the microphone, since it would be heard,
 // and while a card's sound clip or a demo recording with sound plays, then
 // comes back. While nobody is at the computer it stops as turning it off
 // does, closing its audio so the computer may sleep, and starts again once
@@ -20,6 +20,7 @@ import { playFocusChime } from "../app/focusChime";
 import { focusMode } from "../app/focusMode";
 import { useShellStore } from "../app/store";
 import { anyCallOn, useCallStore, useSharedCall } from "../call/callController";
+import { useCapture } from "../capture/windowCapture";
 import { useCardSound } from "../cards/playingSound";
 import { workingCrew } from "../character/crew/crewSignal";
 import { onCharacterCue } from "../character/emoteSignal";
@@ -77,7 +78,13 @@ function chosenSound(state: ReturnType<typeof useShellStore.getState>): string {
 
 function shouldHush(): boolean {
   const sound = useCardSound.getState();
-  return useShellStore.getState().recording || sound.playing || sound.demo || anyCallOn();
+  return (
+    useShellStore.getState().recording ||
+    sound.playing ||
+    sound.demo ||
+    anyCallOn() ||
+    useCapture.getState().on?.microphone === true
+  );
 }
 
 /**
@@ -236,6 +243,9 @@ export function followAmbientMusic(): void {
   // A call the card overlay holds hushes the window's music as one of its own does.
   useSharedCall.subscribe((state, previous) => {
     if ((state.call === null) !== (previous.call === null)) follow();
+  });
+  useCapture.subscribe((state, previous) => {
+    if (state.on?.microphone !== previous.on?.microphone) follow();
   });
   usePresence.subscribe((state, previous) => {
     if (state.away !== previous.away) follow();

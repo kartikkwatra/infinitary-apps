@@ -8,7 +8,7 @@ extension PhoneJourney {
     /// the board and the computer's music, shows its store's tally and adds one through its background work; a second fixture
     /// (tests/fixtures/phone-panels/phone-shy) decides for itself whether it shows. Completion: the tab is absent with no
     /// panel, and appears and leaves as the self-deciding panel says it shows and does not; a library file the build did not make leaves the panel's place saying so; the panel draws, follows a write
-    /// on the computer, runs one press exactly once, stays folded across a relaunch, shows the computer's stop as a dot on the title's line whose details hold Retry,
+    /// on the computer, runs one press exactly once, draws again after a new link joins the same computer, stays folded across a relaunch, shows the computer's stop as a dot on the title's line whose details hold Retry,
     /// and, as on the desktop, starts no sound before its first tap, which the computer keeps as its press, so its page after
     /// the relaunch may start sound with no tap while its note on Home still may not (docs/live-prototype-security.md, "Sound"),
     /// starts a message and opens Settings from its own presses, and the tab leaves once the panel is gone. INF-6295: with a rule saved on the test home's real core (`panel-automation-on`),
@@ -77,6 +77,23 @@ extension PhoneJourney {
         }) { $0 }
         XCTAssertTrue(kept, "The computer keeps the tap in the panel's page as its press")
         try await verifyPanelAfterReread(tally: tally, add: add)
+        // The TestFlight app heated the phone: a panel on a tab that is not showing hears no update, and has missed
+        // none once it shows. The tally puts cards on Home, so it is handed its updates in turn.
+        try await whileAway(from: header) { _ = try await self.home("panel-write") }
+        XCTAssertTrue(tally(41).waitForPresence(timeout: 20), "The write made while Panels was away shows: \(app.debugDescription)")
+        tapOnPhone(add, repeatDiscarded: false)
+        XCTAssertTrue(tally(42).waitForPresence(timeout: 20), app.debugDescription)
+        // A new link for the computer already joined connects afresh, and the panel draws on the new connection.
+        try await join()
+        tab("Panels", repeatDiscarded: false)
+        XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(tally(42).waitForPresence(timeout: 30), "Joined again, the panel draws under its title: \(app.debugDescription)")
+        // A page still on the connection the join stopped would show its last tally and never hear the computer again.
+        _ = try await home("panel-write")
+        XCTAssertTrue(tally(41).waitForPresence(timeout: 20), "Joined again, the panel hears the computer: \(app.debugDescription)")
+        tapOnPhone(add, repeatDiscarded: false)
+        XCTAssertTrue(tally(42).waitForPresence(timeout: 20), "Joined again, the panel's press reaches the computer: \(app.debugDescription)")
+        try await appearances("panels-joined-again", showing: header)
 
         tapOnPhone(header, repeatDiscarded: false)
         XCTAssertTrue(tally(42).waitForAbsence(timeout: 10), "Folded, the panel's body leaves the column")
@@ -201,6 +218,15 @@ extension PhoneJourney {
         try await verifyPanelPresses(panelsTab: panelsTab)
     }
 
+    /// Leaves Panels for Home, does something on the computer there and comes back.
+    private func whileAway(from header: XCUIElement, _ change: () async throws -> Void) async throws {
+        try await pressPhoneKey("1", modifiers: .command, in: app)
+        XCTAssertTrue(header.waitForAbsence(timeout: 10), "Home shows in place of Panels: \(app.debugDescription)")
+        try await change()
+        try await pressPhoneKey("4", modifiers: .command, in: app)
+        XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
+    }
+
     /// Part 2 of the plan for the Batches panel's controls on the phone: the captain asked why the Batches panel on
     /// their phone shows no Start or Pause buttons, and answered "Yes: start, stop, queue, drop and pin from a panel, on
     /// your tap" for task moves. Data: the test home's real core with a batched project whose approved change waits in
@@ -234,6 +260,12 @@ extension PhoneJourney {
         let queued = try await home("panel-desk-state", method: "GET")
         XCTAssertEqual(queued["startPolicy"] as? String, "when-ready", "The tap queued the task: \(queued)")
         XCTAssertEqual(queued["panel"] as? String, "Desk", "The task's record names the panel the tap came from: \(queued)")
+        // The desk does nothing out of sight, so it hears no update there at all and reads again as it shows.
+        let later = app.webViews.staticTexts["Later work is on the board"]
+        XCTAssertFalse(later.exists, app.debugDescription)
+        try await whileAway(from: app.buttons["panel-header-phone-desk"]) { _ = try await self.home("panel-desk-later") }
+        XCTAssertTrue(later.waitForPresence(timeout: 20), "Work made while Panels was away shows: \(app.debugDescription)")
+        if phoneTurnedLayout(app) == .onItsSide { try await verifyColumnHoldsItsPlace() }
         _ = try await home("panel-desk-remove")
         XCTAssertTrue(panelsTab.waitForAbsence(timeout: 30), "The tab leaves with the desk")
 
@@ -263,6 +295,39 @@ extension PhoneJourney {
         XCTAssertTrue(resumed["paused"] is NSNull, "Resume cleared the pause: \(resumed)")
         _ = try await home("panel-batches-remove")
         XCTAssertTrue(panelsTab.waitForAbsence(timeout: 30), "The tab leaves once the Batches runbook is off")
+    }
+
+    /// The approved full-screen plan on Panels, "the words do not move on screen while the edges move": on an iPhone a slow
+    /// drag of 110 points from the page's top steps the top bar aside and leaves it aside, and a 50 point drag back brings
+    /// it again, each moving a panel's title by the finger's travel alone. The desk already shows; the panels added to make
+    /// the page longer than the screen leave again. The tally comes last: it draws above the others, whose pages have
+    /// their height while they still show.
+    private func verifyColumnHoldsItsPlace() async throws {
+        _ = try await home("panel-automation-on")
+        _ = try await home("panel-runbook-on")
+        XCTAssertTrue(app.webViews.staticTexts["The calm interface"].waitForPresence(timeout: 60), app.debugDescription)
+        _ = try await home("panel-seed")
+        XCTAssertTrue(app.webViews.buttons["Add one"].waitForPresence(timeout: 60), app.debugDescription)
+        let tabs = app.descendants(matching: .any).matching(identifier: "phone-tabs").firstMatch
+        let title = app.buttons["panel-header-phone-desk"]
+        let column = app.descendants(matching: .any).matching(identifier: "panels-list").firstMatch
+        waitForSteadyTarget(column)
+        picture("panels-reading 1 at rest")
+        for (travel, barShows, name) in [(CGFloat(-110), false, "2 the bar aside"), (50, true, "3 the bar back")] {
+            let before = title.frame.minY
+            // In the column's margin, beside the pages.
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 8, dy: app.frame.midY))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: travel)),
+                        withVelocity: XCUIGestureVelocity(rawValue: phoneNoGlideSpeed), thenHoldForDuration: 0.6)
+            waitForSteadyTarget(column)
+            XCTAssertTrue(barShows ? tabs.waitForPresence(timeout: 5) : tabs.waitForAbsence(timeout: 5),
+                          "The top bar is \(barShows ? "back" : "aside") after a \(travel) point drag")
+            // UIKit's pan takes up to its few points of slop from the travel; the bar's height is several times that.
+            XCTAssertEqual(title.frame.minY - before, travel, accuracy: 16, "The title moves with the finger alone")
+            picture("panels-reading \(name)")
+        }
+        for route in ["panel-automation-off", "panel-runbook-off", "panel-remove"] { _ = try await home(route) }
+        XCTAssertTrue(app.buttons["panel-header-phone-tally"].waitForAbsence(timeout: 20), "The added panels leave the page")
     }
 
     /// INF-3830 piece 3, done when "A panel's title-row buttons draw beside its fold and work", "A card a panel puts up

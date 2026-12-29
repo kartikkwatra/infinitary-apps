@@ -36,6 +36,7 @@ import {
 } from "../src/core/pi/piResources";
 import { piToolsOf } from "../src/core/pi/toolSpec";
 import { CLAUDE_TOOL_DESCRIPTION_CAP } from "../src/core/prompts/cardContract";
+import { crewmateFoldersNote } from "../src/core/prompts/crewGuides";
 import {
   type SelfSourceFacts,
   sourceContext,
@@ -52,17 +53,18 @@ import {
 import { crewmateToolDelegate } from "./helpers/crewmateToolDelegate";
 import {
   CREWMATE_BUDGET,
+  CREWMATE_WINDOW_BUDGET,
   fixedTokens as countFixed,
   overLine,
   roomAtHardLine,
+  windowTokens,
 } from "./helpers/promptBudget";
 import { intentsWithoutSentence, type ProtectedIntent } from "./helpers/protectedSentences";
 
 /**
  * The fixed part of every crewmate request: the served prompt (including the
  * per-task notes built with realistic facts, INF-9559 piece F) and the tool
- * list, counted the way the first mate's gauge counts (`fixedTokens` in
- * tests/firstmate-fixed-context.test.ts, characters / 4). Nothing measured
+ * list, counted in real tokens (`fixedTokens` in tests/helpers/promptBudget.ts). Nothing measured
  * this side (INF-411 P3, INF-416 piece J). The client's own coding tools are
  * not the app's text.
  *
@@ -109,12 +111,12 @@ function label(
 }
 
 /** Realistic per-task facts for the crewmate notes counted in every reading (INF-9559 piece F). */
-const TASK_EVIDENCE_DIR =
-  "/Users/person/Library/Application Support/infinitary/work/tasks/12345678/evidence";
-const TASK_TEMP_DIR =
-  "/Users/person/Library/Application Support/infinitary/work/tasks/12345678/temp";
-const TASK_CARD_BODIES_DIR =
-  "/Users/person/Library/Application Support/infinitary/work/tasks/12345678/card-bodies";
+const TASK_DIR = "/Users/person/Library/Application Support/infinitary/work/tasks/12345678";
+const TASK_FOLDERS = {
+  evidenceDir: `${TASK_DIR}/evidence`,
+  tempDir: `${TASK_DIR}/temp`,
+  cardBodiesDir: `${TASK_DIR}/card-bodies`,
+};
 const TASK_TIME_ZONE = "America/Los_Angeles (UTC-08:00)";
 const TASK_LANGUAGE: CrewmateLanguage = { name: "English (en)" };
 const TASK_COMPUTERS: CrewmateComputers = {
@@ -132,18 +134,16 @@ const TASK_SOURCE: SelfSourceFacts = {
   availability: "available",
 };
 
-/** Its prompt, then what its first turn carries beside the brief: the computers paragraph and the time zone. */
+/** Its prompt, then what its first turn carries beside the brief: its folders, the computers paragraph and the time zone. */
 function promptFor(
   runtime: CrewmateBackend | undefined,
   kind: CrewmateProcedureFacts | undefined,
 ): string {
   return `${buildCrewmateSystemPrompt(
     runtime,
-    TASK_EVIDENCE_DIR,
-    TASK_CARD_BODIES_DIR,
+    true,
     true,
     kind,
-    TASK_TEMP_DIR,
     TASK_COMPUTERS,
     true,
     true,
@@ -151,7 +151,15 @@ function promptFor(
     "use",
     true,
     TASK_LANGUAGE,
-  )}\n${sourceContext(TASK_SOURCE, sourceIdentity(TASK_SOURCE))}\n\n${crewmateComputersNote(TASK_COMPUTERS)}\n\n${crewmateTimeZoneNote(TASK_TIME_ZONE)}`;
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    // It opens its guides, as every session but the few `crewGuides.test.ts` names does.
+    true,
+  )}\n${sourceContext(TASK_SOURCE, sourceIdentity(TASK_SOURCE))}\n\n${crewmateFoldersNote(TASK_FOLDERS)}\n\n${crewmateComputersNote(TASK_COMPUTERS)}\n\n${crewmateTimeZoneNote(TASK_TIME_ZONE)}`;
 }
 
 type Schema = { description?: string; properties?: Record<string, Schema> };
@@ -318,6 +326,12 @@ const LEDGER: { rule: string; home: Home; says: string }[] = [
     rule: "a filed test failure carries the failing test's path",
     home: { command: TASK_AXI_COMMAND, verb: "followup" },
     says: "For a test failure, pass test_failure true and test_path",
+  },
+  // The trim after prompt-budget run 51885403788: github_write points at the read's paths.
+  {
+    rule: "a write to your own project takes the read's path for each host",
+    home: { command: FORGE_AXI_COMMAND, verb: "read" },
+    says: "GitLab API after /api/v4: /projects/{id}/..., with id the number or URL-encoded path (group%2Fname). Bitbucket API after /2.0: /repositories/{workspace}/{repo_slug}/..., with page size pagelen. Bitbucket Data Center: the path after the server's address, /rest/api/latest/projects/{KEY}/repos/{slug}/...",
   },
 ];
 
@@ -536,6 +550,9 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
     // Claude and from 0.52 to 0.40 on Codex with no case passing less often. INF-16650's approved
     // plan, part `agent-sql`, adds the sql verb's line (12 tokens) beside the conversation verb,
     // which left 2 tokens under 900, and the captain raised the cap to 920 to keep both whole.
+    // INF-17646's approved plan, part `followup-priority`, puts followup's test for high under its
+    // template, and the tool's sentence to search for an existing task first, since the prompt no
+    // longer says to report under its key: rules three and four, the tool's own text too.
     const verbs = CREWMATE_COMMANDS.flatMap((def) => def.verbs as readonly AppToolVerbDef[]);
     const toolOf = (verb: AppToolVerbDef) => CREWMATE_TOOLS.find((tool) => tool.name === verb.tool);
     const described = verbs
@@ -546,13 +563,13 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
       return tool ? (verb.rulesUnder ?? []).flatMap((rule) => ruleSentence(tool, rule) ?? []) : [];
     });
     const describedTokens = Math.ceil([...described, ...rules].join("\n    ").length / 4);
-    expect(rules).toHaveLength(2);
+    expect(rules).toHaveLength(4);
     expect(lineTokens).toBeLessThan(920 + describedTokens);
 
     const rows = RUNTIMES.flatMap((runtime) =>
       KINDS.map((kind) => {
         const systemPrompt = `${promptFor(runtime, kind)}\n${block}`;
-        const tokens = Math.ceil((systemPrompt.length + JSON.stringify(readerTools).length) / 4);
+        const tokens = countFixed({ systemPrompt, tools: readerTools });
         return { label: label(runtime, kind), tokens };
       }),
     );
@@ -597,9 +614,9 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
   it("includes every per-task note in the counted prompt (INF-9559 piece F)", () => {
     const prompt = promptFor("claude", { delivery: "direct-pr", rigor: "standard" });
     for (const note of [
-      `Your evidence folder is ${TASK_EVIDENCE_DIR}`,
-      `Your temporary folder is ${TASK_TEMP_DIR}`,
-      `Your card body folder is ${TASK_CARD_BODIES_DIR}`,
+      `Your evidence folder is ${TASK_FOLDERS.evidenceDir}`,
+      `Your temporary folder is ${TASK_FOLDERS.tempDir}`,
+      `Your card body folder is ${TASK_FOLDERS.cardBodiesDir}`,
       `The captain's local time zone is ${TASK_TIME_ZONE}.`,
       `The captain's language is ${TASK_LANGUAGE.name}.`,
       "The captain's computers:",
@@ -731,8 +748,11 @@ describe("the crewmate's fixed context (INF-416 piece J)", () => {
         // INF-2930: a prompt up to the hard line still leaves the
         // conversation the room that line leaves, less than the promised one
         // while an overrun waits for its trim.
-        expect(fits(roomAtHardLine(CREWMATE_BUDGET)), label(runtime, kind)).toBe(true);
-        const room = OLLAMA_MIN_CONTEXT - LOCAL_CONTEXT_RESERVE - fixedTokens(systemPrompt);
+        expect(fits(roomAtHardLine(CREWMATE_WINDOW_BUDGET)), label(runtime, kind)).toBe(true);
+        const room =
+          OLLAMA_MIN_CONTEXT -
+          LOCAL_CONTEXT_RESERVE -
+          windowTokens({ systemPrompt: servedPrompt(systemPrompt), tools });
         expect(fits(room), label(runtime, kind)).toBe(true);
         expect(fits(room + 1), label(runtime, kind)).toBe(false);
       }

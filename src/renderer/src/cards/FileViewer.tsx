@@ -1,3 +1,4 @@
+import { windowFrameText } from "@shared/browserFrames";
 import { CARD_FILE_PIECE_BYTES } from "@shared/cardFiles";
 import {
   type FileView,
@@ -24,6 +25,7 @@ import {
 } from "../design/cards/ViewerShell";
 import { fixedKeys } from "../design/core/fixedKeys";
 import { IconButton } from "../design/core/IconButton";
+import { postToFrame } from "../plugins/frames/postToFrame";
 import { setDemoSounding, stopAnyCardSound } from "./playingSound";
 
 /**
@@ -135,8 +137,7 @@ export function FileViewer({
   }, []);
 
   const post = useCallback((message: FileViewToFrame, transfer: Transferable[] = []) => {
-    // The frame's origin is opaque, so no origin names it; its window does.
-    frameRef.current?.contentWindow?.postMessage(message, "*", transfer);
+    postToFrame(frameRef.current?.contentWindow, message, transfer);
   }, []);
   const command = useCallback(
     (asked: FileViewCommand) => post({ type: "command", command: asked }),
@@ -223,24 +224,29 @@ export function FileViewer({
     [close, view, pages, media, failed, command, pressPlay, seek],
   );
 
+  // The listener stays put while the viewer is open and reads the newest handler: one swapped while
+  // a key is being dispatched, as an earlier window listener's state change can make React do, never
+  // hears that key, and an Esc goes on to close what is under the viewer.
+  const keyHandler = useRef<(event: KeyboardEvent) => void>(() => {});
+  keyHandler.current = (event) => {
+    const over =
+      event.target instanceof HTMLElement ? event.target.closest('[role="dialog"]') : null;
+    if (over && over !== dialogRef.current) return;
+    if (event.key === "Tab") {
+      if (tabRing(event, dialogRef.current)) event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
+    if (!onKey(event.key, event.shiftKey, event.target)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  };
   useEffect(() => {
     if (leaving) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const over =
-        event.target instanceof HTMLElement ? event.target.closest('[role="dialog"]') : null;
-      if (over && over !== dialogRef.current) return;
-      if (event.key === "Tab") {
-        if (tabRing(event, dialogRef.current)) event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-      if (!onKey(event.key, event.shiftKey, event.target)) return;
-      event.preventDefault();
-      event.stopPropagation();
-    };
+    const onKeyDown = (event: KeyboardEvent) => keyHandler.current(event);
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [leaving, onKey]);
+  }, [leaving]);
 
   // What the frame says, from its own window alone and only in the bridge's shapes.
   useEffect(() => {
@@ -383,7 +389,7 @@ export function FileViewer({
           <iframe
             ref={frameRef}
             data-file-view-frame={view.kind}
-            src={view.url}
+            src={windowFrameText(view.url)}
             sandbox={FRAME_SANDBOX}
             allow={FRAME_ALLOW_WITH_SOUND}
             title={name}

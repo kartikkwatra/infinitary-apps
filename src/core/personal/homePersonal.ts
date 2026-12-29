@@ -59,8 +59,25 @@ export type HomePersonal = {
   attachFirstmate: (tell: (wake: TypedWake) => void) => void;
 };
 
+/** The home's one writer of the files its panels keep, which the panels and the clean-up of words from outside share. */
+export function homePanelFiles(
+  host: Pick<HostCapabilities, "setAsideProcess">,
+  paths: Pick<AppPaths, "panelFilesDir" | "userData">,
+): PanelKeptFiles {
+  return new PanelKeptFiles({
+    root: paths.panelFilesDir,
+    // Keeping a file for the viewer must not bypass the files command’s closed places.
+    protectedPlaces: protectedPlaces({
+      userData: paths.userData,
+      home: hostEnv().HOME ?? homedir(),
+    }),
+    // This process holds the app's databases: a file is copied in a process of its own.
+    ...(host.setAsideProcess ? { setAsideProcess: host.setAsideProcess } : {}),
+  });
+}
+
 export async function startHomePersonal(options: {
-  host: Pick<HostCapabilities, "capture" | "panelProcess" | "setAsideProcess">;
+  host: Pick<HostCapabilities, "capture" | "panelProcess">;
   paths: Pick<
     AppPaths,
     | "personalWorkspaceDir"
@@ -69,14 +86,13 @@ export async function startHomePersonal(options: {
     | "crewmatesDir"
     | "pluginsDir"
     | "installedCacheDir"
-    | "panelFilesDir"
-    | "userData"
   >;
   db: AppDatabase;
   /** Where the panels the captain has pressed in are kept (`PanelPresses`). */
   settings: Pick<SettingsStore, "getPressedPanels" | "setPressedPanels">;
   /** The installed plugins' and panels' saved data. */
   store: PersonalStore;
+  keptFiles: PanelKeptFiles;
   repos: Pick<RepoRegistry, "ensurePersonal" | "personal">;
   knowledge: Pick<KnowledgeService, "directions">;
   /** The tree the Firstmate reads itself from, which seeds the workspace's skills. */
@@ -151,16 +167,7 @@ export async function startHomePersonal(options: {
     ...(host.capture ? { capture: host.capture } : {}),
     captureDirFor: (taskId) => join(paths.crewmatesDir, taskId, "captures"),
     mounts: panelMounts,
-    // Keeping a file for the viewer must not bypass the files command’s closed places.
-    keptFiles: new PanelKeptFiles({
-      root: paths.panelFilesDir,
-      protectedPlaces: protectedPlaces({
-        userData: paths.userData,
-        home: hostEnv().HOME ?? homedir(),
-      }),
-      // This process holds the app's databases: a file is copied in a process of its own.
-      ...(host.setAsideProcess ? { setAsideProcess: host.setAsideProcess } : {}),
-    }),
+    keptFiles: options.keptFiles,
     sql: (request) => options.sql.query(request),
     // The one owner of every panel's background work (INF-2205 piece B):
     // each permitted module in a process of its own, watched from outside,

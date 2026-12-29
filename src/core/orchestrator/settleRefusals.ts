@@ -269,8 +269,13 @@ export function mergeGate(
       ? record.delivery?.mergeReviews?.find((item) => item.id === scope.review)?.headSha
       : (record.delivery?.headSha ?? record.delivery?.presentation?.completion?.head));
   const decision = read?.head === at ? read : undefined;
+  // A ban stops a merge set at start too, and names the direction that bans it, not the one cited.
   const ask =
-    decision && answerAsks(decision) ? (decision.start?.id ?? decision.direction?.id) : undefined;
+    decision && answerAsks(decision)
+      ? decision.start && decision.start.hold !== "banned"
+        ? decision.start.id
+        : decision.direction?.id
+      : undefined;
   const grant =
     actor === "app" &&
     decision?.direction &&

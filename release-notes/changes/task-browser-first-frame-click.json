@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-browser-first-frame-click",
+      "reason": "A crewmate's click, hover or drag sent in the built-in browser before a new page's first drawn frame could be lost after the unreleased faster-drags change; it now waits for that frame once per page. No release had the loss, and the faster drags stay, so nothing a person notices changes."
+    }
+  ]
+}

@@ -236,7 +236,7 @@ describe("renderWake", () => {
           task: { id: "t1", title: "Fix the meter" },
           crewmate: "crewmate 1",
           excerpt: "Blocked by a baseline failure.",
-          filed: [{ key: "SCR-3", title: "Unblock", blocks: true }],
+          filed: [{ key: "SCR-3", title: "Unblock", blocks: true, priority: 1 }],
           ...(waits ? { waits } : {}),
           cards: [],
         },
@@ -246,7 +246,7 @@ describe("renderWake", () => {
       { key: "SCR-3", title: "Unblock", state: "not-started" },
       { key: "SCR-2", title: "Fix main", state: "dropped" },
     ]);
-    expect(waited).toContain('Filed this turn: SCR-3 "Unblock" (blocks this task).');
+    expect(waited).toContain('Filed this turn: SCR-3 "Unblock" (high priority, blocks this task).');
     expect(waited).toContain(
       'It waits on SCR-3 "Unblock" (not started), SCR-2 "Fix main" (dropped); nothing starts that work by itself.',
     );
@@ -287,7 +287,7 @@ describe("renderWake", () => {
     // words say how a wait on this report alone ends, and that the rest end
     // at the close.
     expect(held).toContain(
-      "Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. If this report carries what such work needs, such as a finding or an answer, pass it on now with steer_crewmate; then, when this task is a step whose report was all that work needed, close it with settle_task done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with link_tasks remove. Any other wait ends when this task closes.",
+      "Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. The app itself tells work built on this task's approved version when a newer version is approved, so pass no version move on to that work. If this report carries what such work needs, such as a finding or an answer, pass it on now with steer_crewmate; then, when this task is a step whose report was all that work needed, close it with settle_task done, why answered, which ends the wait, and when only this finding was needed of a task that goes on, remove the wait with link_tasks remove. Any other wait ends when this task closes.",
     );
     expect(
       report([
@@ -295,7 +295,7 @@ describe("renderWake", () => {
         { id: "8bc93cc7", key: "INF-660", title: "Move phone checks off the Mac check lock" },
       ]),
     ).toContain(
-      `through your link: INF-595 "Fix: task board Escape skips the open summary under load", INF-660 "Move phone checks off the Mac check lock". Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. If this report`,
+      `through your link: INF-595 "Fix: task board Escape skips the open summary under load", INF-660 "Move phone checks off the Mac check lock". Every wait holds that work until this task closes, except that on batched pull requests work built on this task stops waiting once this task is approved to merge, and merges after it. The app itself tells work built on this task's approved version`,
     );
     expect(report()).not.toContain("waits on this task");
     expect(report([])).toBe(report());

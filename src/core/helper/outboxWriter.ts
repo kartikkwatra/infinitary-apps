@@ -21,12 +21,17 @@ import { Worker } from "node:worker_threads";
  *   taken back and tried again later, so no line is written twice.
  * - A trim keeps the file's newest line even when the home keeps it, so the
  *   newest event number is never lost with it.
+ * - A line whose words from outside are due is replaced here too, by its
+ *   event's number and after what was asked before, so a line appended or
+ *   trimmed meanwhile is neither lost nor brought back.
  */
 
 /** What the main thread asks of the writer, numbered in the order it asks. */
 export type OutboxOrder =
   | { kind: "append"; id: number; file: string; lines: string; through: number }
   | { kind: "trim"; id: number; file: string; kept: number; keepNewest: boolean }
+  /** Events in other words, each line in place of its event's own; an event no longer in the file stays gone. */
+  | { kind: "replace"; id: number; file: string; lines: ReadonlyMap<number, string> }
   /** The task's state, written whole to `to` and moved into place, unsynced as before. */
   | { kind: "state"; id: number; file: string; to: string; text: string }
   /** Its task goes: what waits for the file is dropped, after any write of it already running. */
@@ -64,11 +69,12 @@ const CORE = String.raw`
 function outboxWriter(fs, post, now, retryMs) {
   const files = new Map();
   const turn = [];
-  const waiting = (entry) => entry.lines !== "" || entry.trim !== null || entry.state !== null;
+  const waiting = (entry) =>
+    entry.lines !== "" || entry.trim !== null || entry.state !== null || entry.replaced !== null;
   function entryOf(file) {
     let entry = files.get(file);
     if (!entry) {
-      entry = { lines: "", through: 0, trim: null, state: null, id: 0, ended: false, retryAt: 0 };
+      entry = { lines: "", through: 0, trim: null, state: null, replaced: null, id: 0, ended: false, retryAt: 0 };
       files.set(file, entry);
     }
     return entry;
@@ -89,6 +95,8 @@ function outboxWriter(fs, post, now, retryMs) {
       entry.through = Math.max(entry.through, order.through);
     } else if (order.kind === "state") {
       entry.state = { to: order.to, text: order.text };
+    } else if (order.kind === "replace") {
+      entry.replaced = new Map([...(entry.replaced || []), ...order.lines]);
     } else if (!entry.trim || order.kept >= entry.trim.kept) {
       // A later trim covers an earlier one: lines appended between them are
       // newer than anything either keeps, so one trim after both is the same.
@@ -122,7 +130,7 @@ function outboxWriter(fs, post, now, retryMs) {
       fs.closeSync(fd);
     }
   }
-  function rewrite(file, entry, trim) {
+  function rewrite(file, entry, trim, replaced) {
     let text;
     try {
       text = fs.readFileSync(file, "utf8");
@@ -145,10 +153,10 @@ function outboxWriter(fs, post, now, retryMs) {
       if (!value || typeof value !== "object" || !Number.isInteger(value.seq) || value.seq <= last)
         continue;
       last = value.seq;
-      newest = line;
-      if (value.seq > trim.kept) lines.push(line);
+      newest = (replaced && replaced.get(value.seq)) || line;
+      if (!trim || value.seq > trim.kept) lines.push(newest);
     }
-    if (trim.keepNewest && lines.length === 0 && newest !== null) lines.push(newest);
+    if (trim && trim.keepNewest && lines.length === 0 && newest !== null) lines.push(newest);
     const next = file + ".next";
     const fd = fs.openSync(next, "w", 0o600);
     try {
@@ -170,10 +178,12 @@ function outboxWriter(fs, post, now, retryMs) {
     const through = entry.through;
     const trim = entry.trim;
     const state = entry.state;
+    const replaced = entry.replaced;
     const id = entry.id;
     entry.lines = "";
     entry.trim = null;
     entry.state = null;
+    entry.replaced = null;
     let appended = false;
     try {
       if (lines !== "") {
@@ -181,7 +191,7 @@ function outboxWriter(fs, post, now, retryMs) {
         appended = true;
       }
       if (state) save(state);
-      if (trim) rewrite(file, entry, trim);
+      if (trim || replaced) rewrite(file, entry, trim, replaced);
     } catch (error) {
       if (appended) post({ kind: "synced", file, through });
       if (error && error.code === "ENOENT") {
@@ -193,6 +203,7 @@ function outboxWriter(fs, post, now, retryMs) {
       if (!appended) entry.lines = lines + entry.lines;
       if (trim && (!entry.trim || trim.kept > entry.trim.kept)) entry.trim = trim;
       if (state && !entry.state) entry.state = state;
+      if (replaced) entry.replaced = new Map([...replaced, ...(entry.replaced || [])]);
       entry.retryAt = now() + retryMs;
       turn.push(file);
       post({ kind: "failed", file, message: error && error.message ? error.message : String(error) });
@@ -363,6 +374,19 @@ export class OutboxWriter {
 
   trim(file: string, kept: number, keepNewest: boolean): void {
     this.send({ kind: "trim", id: ++this.id, file, kept, keepNewest });
+  }
+
+  /** Puts these lines in place of their events' own, by number; resolves as `written` does. */
+  replace(file: string, lines: ReadonlyMap<number, string>): Promise<boolean> {
+    this.send({ kind: "replace", id: ++this.id, file, lines });
+    return this.written(file);
+  }
+
+  /** Waits as `idle` does, and says whether every order asked of the file so far is on disk: false once a write failed. */
+  async written(file: string): Promise<boolean> {
+    const upTo = this.id;
+    await this.idle(file);
+    return this.settled({ file, upTo });
   }
 
   /**

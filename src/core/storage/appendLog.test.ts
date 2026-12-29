@@ -27,10 +27,9 @@ describe("an append-only log", () => {
       { text: "a".repeat(3 * 1024 * 1024) },
       { n: 5 },
     ];
-    const first = log.appendThenSync(values.slice(0, 2));
-    const second = log.appendThenSync(values.slice(2));
-    await Promise.all([first.synced, second.synced]);
-    const spots = [...first.spots, ...second.spots];
+    const spots = (
+      await Promise.all([log.appendAway(values.slice(0, 2)), log.appendAway(values.slice(2))])
+    ).flat();
 
     expect(scanned(log)).toEqual(values.map((value, index) => ({ value, spot: spots[index] })));
     expect(log.read((value) => value)).toEqual(values);
@@ -41,8 +40,7 @@ describe("an append-only log", () => {
     const file = join(scratchDir("append-log-"), "calls.jsonl");
     writeFileSync(file, `${JSON.stringify({ n: 1 })}\n{"n":`);
     const log = new AppendLog(file);
-    const { spots, synced } = log.appendThenSync([{ n: 2 }]);
-    await synced;
+    const spots = await log.appendAway([{ n: 2 }]);
 
     expect(readFileSync(file, "utf8")).toBe(`{"n":1}\n{"n":\n{"n":2}\n`);
     expect(scanned(log)).toEqual([
@@ -55,8 +53,7 @@ describe("an append-only log", () => {
   it("reads nothing at a spot the file no longer holds whole", async () => {
     const file = join(scratchDir("append-log-"), "calls.jsonl");
     const log = new AppendLog(file);
-    const { spots, synced } = log.appendThenSync([{ n: 1 }, { n: 2 }]);
-    await synced;
+    const spots = await log.appendAway([{ n: 1 }, { n: 2 }]);
     writeFileSync(file, `${JSON.stringify({ n: 2 })}\n`);
 
     expect(await lineAt(file, spots[1] as LineSpot)).toBeUndefined();

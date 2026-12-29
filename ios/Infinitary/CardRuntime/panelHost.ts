@@ -63,8 +63,7 @@ declare global {
       theme(value: FrameTheme, colorTheme?: PhoneColorTheme): void;
       state(value: { collapsed: boolean; shown: boolean; asks?: Record<string, number>; focusedProjectId?: string | null }): void;
       card(value: { data: unknown; kept: unknown; revision: number }): void;
-      push(channel: string, payload: unknown): void;
-      /** A replay's pushes, in order, handed over at once so the panel's reads run once for them all. */
+      /** The computer's pushes, in order, handed over at once so the panel's reads run once for them all. */
       pushes(list: { channel: string; payload: unknown }[]): void;
       resync(): void;
       textScale(value: number): void;
@@ -101,6 +100,11 @@ type Input = {
    * imports by its `app-frame://` address is mapped there. Unset, the page uses the desktop's scheme as the iPhone serves it.
    */
   site?: string;
+  /**
+   * Set on Android, whose WebView can keep an element as an accessibility service first read it, still empty: the
+   * panel's document has its accessibility tree rebuilt as it fills (docs/android/words-drawn-after-an-empty-read.md).
+   */
+  rebuildsAccessibility?: boolean;
 };
 
 /** An `app-frame://<host>/` address where [site] serves it, or unchanged with no site. */
@@ -360,6 +364,7 @@ window.phonePanel = {
         onSteady: () => { void native({ type: "steady" }).catch(() => {}); },
         store: { extensionId: panel.id },
         state: viewState() as never,
+        rebuildsAccessibility: value.rebuildsAccessibility,
       },
       value.theme,
       {
@@ -391,7 +396,6 @@ window.phonePanel = {
     input = { ...input, card: { ...input.card, ...value } };
     controller?.setState(viewState() as never);
   },
-  push(channel, payload) { reads.push(channel, payload); },
   pushes(list) { for (const { channel, payload } of list) reads.push(channel, payload); },
   resync() { reads.resync(); },
   // The device's Text Size changed while the panel shows: it redraws at it in place.

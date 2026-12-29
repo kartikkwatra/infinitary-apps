@@ -21,6 +21,8 @@ import type { WorkspaceService } from "../workspace/workspaceService";
 import type { AskEnding } from "./askEnding";
 import type { CardService } from "./cardService";
 import type { MergeBoundary, MergeGuard, PrOutcome } from "./changeMerge";
+import type { CardStillAsking } from "./keepsOpen";
+import type { AskingCards } from "./lostQuestions";
 import type { MergedStory } from "./mergedStory";
 import type { MergeActor } from "./settleRefusals";
 import type { GuidanceUnfit, TypedWake } from "./wakes";
@@ -63,6 +65,8 @@ export type SettleCards = {
   /** Where a card stands for the captain (`CardService.place`); absent reads every card as theirs. */
   place?(id: string): CardPlace | undefined;
   values(): IterableIterator<Card>;
+  /** Where a task's unanswered questions wait (`openQuestionsOf`). */
+  asking: AskingCards;
   snapshot(): Card[];
   put(next: Card): void;
   reviseBody(id: string, body: string): void;
@@ -246,6 +250,11 @@ export type SettleServiceHost = {
     change?: string,
   ) => void;
   /**
+   * Done on a saved answer whose task another card keeps open (outside
+   * #1940): its crewmate hears it with the card that still asks.
+   */
+  answerDoneHeld?: (card: Card, stillAsks: CardStillAsking) => void;
+  /**
    * A kept merge stopped on something only a new version clears (a conflict,
    * a moved version, a removal from the host's merge queue): the task's own
    * lane gets one typed repair row (INF-10951 part 2).
@@ -307,6 +316,8 @@ export type SettleServiceHost = {
   mergeDecision?: import("./mergeDirections").MergeDirections["current"];
   /** The read ahead every reading of all the kept approvals waits for, while it is out. */
   approvalsRead?: import("./mergeDirections").MergeDirections["approvalsRead"];
+  /** The first read of a direction that a merge the app makes by itself waits for. */
+  directionsHeard?: import("./mergeDirections").MergeDirections["heard"];
   /** Asks the merge question again for a direction-issued approval whose facts changed. */
   recheckMergeDecision?: import("./mergeDirections").MergeDirections["recheck"];
   resolveTaskRef(ref: string, param: string): TaskRecord;

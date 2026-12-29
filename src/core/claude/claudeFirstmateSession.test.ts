@@ -5,7 +5,7 @@ import type { SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { SYSTEM_PROMPT_DYNAMIC_BOUNDARY } from "@anthropic-ai/claude-agent-sdk";
 import { CLAUDE_CLIENT_MISSING_TEXT } from "@shared/claudeClient";
 import { Type } from "typebox";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CLAUDE_MCP_DEFAULT_OUTPUT_TOKENS } from "../../../tests/helpers/claudeMcpLimit";
 import { type ManualClock, manualClock } from "../../../tests/helpers/manualClock";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -1326,6 +1326,45 @@ describe("the Claude seat's served record", () => {
     emit?.(say.idle);
     await second;
     expect(session.servedState?.()?.prompt?.prefix).toEqual(chainOf([root, a0, asked, a1]));
+    session.dispose();
+  });
+
+  it("closes a turn with its ids and no prefix when the copy's lines cannot be read, and has it once they can", async () => {
+    let asked: SDKUserMessage | undefined;
+    const s = seat({
+      onInput: (message, emit) => {
+        asked = message;
+        emit(say.running);
+        emit(say.ack(message));
+        emit(say.result("Aye."));
+        emit(say.idle);
+      },
+    });
+    const session = await s.factory(spec());
+    await session.prompt("hello");
+    const root = { type: "user", uuid: "root", parentUuid: null, message: { content: "old" } };
+    clientWrites(s, session.sessionId, [
+      root,
+      { type: "user", uuid: asked?.uuid as string, parentUuid: "root", message: {} },
+    ]);
+    const unreadable = vi.spyOn(SessionRecordStore.prototype, "json").mockImplementation(() => {
+      throw new Error("EMFILE: too many open files");
+    });
+    try {
+      expect(session.servedState?.()?.prompt).toMatchObject({
+        entryId: asked?.uuid,
+        parentEntryId: "root",
+        prefix: null,
+      });
+    } finally {
+      unreadable.mockRestore();
+    }
+    expect(session.servedState?.()?.prompt?.prefix).toEqual({
+      messageCount: 1,
+      sha256: createHash("sha256")
+        .update(JSON.stringify([root]))
+        .digest("hex"),
+    });
     session.dispose();
   });
 

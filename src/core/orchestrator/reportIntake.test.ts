@@ -87,7 +87,34 @@ describe("what a crewmate reports", () => {
     expect(h.followup({ ...flake, title: "Fix it again" })).toBe(
       `Already filed as ${filed.key} "${flake.title}" for tests/meter.test.ts. Name that key in your report; do not file another.`,
     );
+    // Asked high for one already kept at normal, the crewmate hears how to raise it.
+    const raise =
+      "It is not at high priority: if yours meets the test for high, ask with needs_firstmate to raise it.";
+    expect(h.followup({ ...flake, priority: "high" })).toContain(raise);
+    // One that holds its task up would have filed at high, so it hears the same.
+    expect(h.followup({ ...flake, blocksMe: true })).toContain(raise);
     expect(h.tasks.list()).toHaveLength(2);
+  });
+
+  // INF-17646's plan, part followup-priority: one that holds its own task up
+  // ranks high without being asked, and urgent when that task is urgent.
+  it("saves each follow-up at the priority its crewmate gave, and one that holds its task up at high or its task's urgent", async () => {
+    const h = await builder();
+    const file = (title: string, more: { priority?: "high" | "normal"; blocksMe?: boolean }) => {
+      const answer = h.followup({ title, goal: "It holds.", why: "It does not.", ...more });
+      return { answer, priority: h.tasks.list().find((row) => row.title === title)?.priority };
+    };
+    const plain = file("Tidy the export names", {});
+    expect(plain.priority).toBe(2);
+    expect(plain.answer).toContain("the first mate is not woken for it");
+    const high = file("Exports lose the last page", { priority: "high" });
+    expect(high.priority).toBe(1);
+    expect(high.answer).toContain("The first mate hears about it with your report");
+    expect(file("Repair the shared reader", { priority: "normal", blocksMe: true }).priority).toBe(
+      1,
+    );
+    h.tasks.updateFields(h.taskId, { priority: 0 }, "captain");
+    expect(file("Restore the build", { blocksMe: true }).priority).toBe(0);
   });
 
   it("refuses a response on a card line for a request that is unknown, cancelled, already answered, about another card or another message", async () => {

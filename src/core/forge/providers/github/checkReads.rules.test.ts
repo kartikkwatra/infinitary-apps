@@ -33,6 +33,8 @@ type Scenario = {
   workflowRuns: unknown[];
   /** `GET /rules/branches/main`; undefined answers 404, as an older Enterprise Server does. */
   branchRules?: unknown[];
+  /** `GET /actions/jobs/<id>` by the job's id; one left out answers 404. */
+  jobs?: Record<number, unknown>;
 };
 
 const lintPassed = {
@@ -146,6 +148,10 @@ async function github(scenario: Scenario) {
       scenario.branchRules
     )
       json(scenario.branchRules);
+    else if (req.method === "GET" && path === `${PROJECT}/branches/main`)
+      json({ name: "main", protection: { required_status_checks: { contexts: [] } } });
+    else if (req.method === "GET" && scenario.jobs?.[Number(path.split("/actions/jobs/")[1])])
+      json(scenario.jobs[Number(path.split("/actions/jobs/")[1])]);
     else if (req.method === "GET" && path === PROJECT)
       json({ id: 1, full_name: "octo/meter", default_branch: "main", permissions: { push: true } });
     else if (req.method === "POST" && path === "/graphql")
@@ -366,8 +372,30 @@ describe("checks GitHub holds a pull request for without a check run or status (
     expect(answer).not.toContain("nothing in this reading explains it");
   });
 
+  // Intent: INF-19710, a job the workflow lets fail holds nothing once its run ended in
+  // success; the bounded check beside this file owns when. This owns what the crew reads.
+  it.each([
+    [[], "completed / failure, allowed to fail, so it holds nothing"],
+    [requiresCodeql, "completed / failure"],
+  ])(
+    "says in check_change how a job its workflow lets fail counts (rules: %j)",
+    async (branchRules, words) => {
+      const { delivery } = await github({
+        mergeableState: "unstable",
+        checkRuns: [lintPassed, codeqlCheck("failure")],
+        statuses: [],
+        workflowRuns: [codeqlRun("success")],
+        branchRules,
+        jobs: { 9002: { id: 9002, run_id: 7012, conclusion: "failure" } },
+      });
+      expect((await delivery.checkTool.checkForCrew("t1")).split("\n")).toContain(
+        `- CodeQL: ${words}`,
+      );
+    },
+  );
+
   it("says the reading may be incomplete when GitHub reads blocked for a rule it cannot read", async () => {
-    // A branch protection rule's required check: only an administrator can read it.
+    // A check a branch protection rule requires: the reading does not list it until it reports.
     const blocked = await github({
       mergeableState: "blocked",
       checkRuns: [lintPassed],
