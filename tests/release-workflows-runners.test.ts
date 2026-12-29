@@ -1333,6 +1333,8 @@ describe("a release's hosted machines", () => {
       for (const [id, job] of Object.entries(workflow(file).jobs)) {
         if (job.with?.hosted === undefined) continue;
         const value = passed(job, "hosted", {
+          // The fork's own case is tests/batch.test.ts's.
+          github: { repository: "infinitary-labs/infinitary-apps" },
           vars: pc,
           needs: { resolve: { outputs: { dry_run: "false" } } },
           inputs: { hosted: true },

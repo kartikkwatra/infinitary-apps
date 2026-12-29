@@ -4,6 +4,10 @@
     {
       "id": "card-expiry-not-a-date",
       "reason": "Test data only: the booking journey's made-up card expiry is one no date in a log file can match, so the journey no longer fails on 29 December."
+    },
+    {
+      "id": "fork-merges-without-windows-11",
+      "reason": "Checks only: the fork's merges leave out the two checks that need a Windows 11 machine it does not have; the installer build and the Windows-only tests stay."
     }
   ]
 }
