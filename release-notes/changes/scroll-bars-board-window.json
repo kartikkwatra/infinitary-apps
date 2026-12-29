@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "scroll-bars-board-window",
+      "reason": "Internal: the scroll bar journey opens the Board in a shorter window, since the Board's five tasks a page fit a taller one without scrolling; nothing a person sees changes."
+    }
+  ]
+}

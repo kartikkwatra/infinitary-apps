@@ -305,7 +305,8 @@ test("every scrolling place draws the one bar, and each is dragged from inside i
     expect((await barsDrawn(page)).map(({ place }) => place)).toContain("data-feed-scroller");
     await windowShot(page, test.info().outputPath("evidence", "short-window.png"));
 
-    await resizeWindow(app, page, { width: 1440, height: 900 });
+    // The Board shows five tasks a page, which a taller window holds without scrolling.
+    await resizeWindow(app, page, { width: 1440, height: 760 });
     await openBoardButton(page).click();
     const board = boardEntry(page).locator("[data-board-body]");
     await expect(board).toBeVisible();
@@ -319,6 +320,7 @@ test("every scrolling place draws the one bar, and each is dragged from inside i
       )
       .toEqual({ scrolls: true, bar: STRIP });
     await windowShot(page, test.info().outputPath("evidence", "board.png"));
+    await resizeWindow(app, page, { width: 1440, height: 900 });
 
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("tab", { name: "Keyboard", exact: true }).click();
