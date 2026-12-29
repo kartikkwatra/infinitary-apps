@@ -30,7 +30,8 @@ export const BOOKING_REFERENCE = "AUR-7K2Q";
 export const SYNTHETIC_EMAIL = "sam@aurora.example";
 export const SYNTHETIC_PASSWORD = "aurora-synthetic-pass-7";
 export const SYNTHETIC_CARD = "0000 1111 2222 3333";
-export const SYNTHETIC_EXPIRY = "12/29";
+/** No date holds "12/49", so a date in a log file never matches it. */
+export const SYNTHETIC_EXPIRY = "12/49";
 export const SYNTHETIC_CODE = "7406";
 
 export type FakeAirline = {
