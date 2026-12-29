@@ -68,7 +68,8 @@ After 150 such claims in a row (`lostLimit` in the wrapper), about five minutes,
 It counts claims rather than time, so a computer's sleep never ends a run.
 A run whose very first claim loses its connection has waited for nothing yet, so it ends at once.
 The wrapper waits inside the caller's shell command, so a shell that stops a command after a time limit counts the wait against it.
-The served words tell a crewmate to start a heavy run in the background with the longest limit its shell allows and its output in a file, then end its turn: a long limit on a foreground command holds the crewmate's turn until the run ends, where no message reaches it.
+The served words tell a crewmate to start a heavy run in the background, with the longest limit its shell allows and its output in a file, then end its turn.
+A foreground run holds the crewmate's turn until it ends, and no message reaches it meanwhile.
 A Pi crewmate's background commands have no time limit.
 A Claude crewmate's client counts a command's own limit from its start and stops the whole process tree when it passes, so every Claude coding session raises the longest limit a command may ask for to 3 days ([Claude client](claude-client.md), "The crewmate on Claude").
 A lost claim reply may finish on the host later, but neither that reply nor a remembered admission starts the program: the wrapper still requires its own fresh successful admission answer.
