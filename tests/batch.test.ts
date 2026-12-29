@@ -87,9 +87,15 @@ describe("batch-checks.yml", () => {
         github: { repository },
       });
       const inputs = { hosted, update_check: false, tests: "" };
+      // A called workflow reads its caller's event and name.
+      const contexts = {
+        inputs,
+        github: { event_name: "workflow_dispatch", workflow: "batch" },
+        needs: { build: { result: "success" } },
+      };
       return Object.keys(jobs).filter((id) => {
         const condition = jobs[id]!.if;
-        return condition === undefined || workflowValue(String(condition), { inputs });
+        return condition === undefined || workflowValue(String(condition), contexts);
       });
     };
     expect(runs("kartikkwatra/infinitary-apps")).toEqual(["build", "tests"]);
