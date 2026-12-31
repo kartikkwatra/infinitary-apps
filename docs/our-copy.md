@@ -41,12 +41,6 @@ This repository does not hold upstream's newer release tags, so fetch the one yo
 - **How:** `CardStack` counts the unseen cards by kind (`newKinds`, `src/renderer/src/design/cards/CardStack.tsx`).
   The phone apps still show the number alone.
 
-### The change line beside a widened figure
-
-- **What:** on a fully expanded card, the blue line that marks a changed figure stays beside the drawing.
-- **Why:** the drawing widens past the text column and the line ran through it.
-- **How:** the widened drawing or picture gets an anchor of its own, which the line moves out to (`src/shared/cardBodyMarkup.ts`).
-
 ### Run in Terminal after a cold start
 
 - **What:** Run in Terminal works on a Linux computer that started Infinitary before its desktop, and the card says a terminal opened only once one has.
@@ -149,13 +143,6 @@ A heavy run is a build or test that waits its turn in a computer's line ([Heavy 
 - **Why:** servers and build daemons outside the task's folders ran on for days.
 - **How:** the close reads the task's own systemd slice (`src/core/tasks/taskGroupPrograms.ts`).
   Read [Leftover programs](leftover-programs.md), "A task's own group".
-
-### A search for the home computer always ends
-
-- **What:** a Linux computer finds the first mate's computer again after its app restarts.
-- **Why:** its search of the local network could wait forever, so it never tried again.
-- **How:** each search stops after ten seconds (`RUN_LIMIT_MS`, `src/core/devices/findHome.ts`).
-  Read [Devices](devices.md).
 
 ## The Android app
 

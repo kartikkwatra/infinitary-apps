@@ -2,6 +2,7 @@ import type { Card, CardMessage } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { focusMode } from "./focusMode";
 import { noteNativeFocusPress } from "./presses";
 import { PRESS_WAIT_MS } from "./pressLedger";
 import { stackOf } from "./stack";
@@ -61,6 +62,7 @@ beforeEach(resetShell);
 afterEach(() => {
   state().forgetCards();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   resetShell();
 });
@@ -103,6 +105,33 @@ describe("a press the home refuses", () => {
     expect(stackIds()).toEqual(["first"]);
     expect(state().pressNotice).toBeNull();
     expect(state().cardActionErrors.first).toBeUndefined();
+  });
+
+  it("brings a note back in focus mode, which holds only notes that arrive", async () => {
+    const { answers, cards } = shown();
+    const note = { ...merge("note"), actions: [] };
+    state().applyCards([note, ...cards]);
+    vi.spyOn(focusMode, "isOn").mockReturnValue(true);
+    void state().pressNote("note");
+    await settle();
+    expect(stackIds()).not.toContain("note");
+    answers[0]?.reject(new Error(REFUSAL));
+    await settle();
+    expect(stackIds()).toContain("note");
+    expect(state().focusHeldCardIds).toEqual([]);
+    expect(state().cardActionErrors.note).toBe(REFUSAL);
+  });
+
+  it("does not name a returned decision as one that just arrived in focus mode", async () => {
+    const { answers, cards } = shown();
+    vi.spyOn(focusMode, "isOn").mockReturnValue(true);
+    const pressed = state().actOnCard("first", "go");
+    answers[0]?.resolve({ refusal: REFUSAL });
+    await pressed;
+    expect(stackIds()).toContain("first");
+    expect(state().focusAskedCardIds).toEqual([]);
+    state().applyCards([...cards, merge("fourth")]);
+    expect(state().focusAskedCardIds).toEqual(["fourth"]);
   });
 });
 
