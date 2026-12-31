@@ -202,6 +202,7 @@ export const SETTINGS_CHANGE_PRESSES = {
   "inf:settings:web-search:remove": SAVED_VIEW,
   "inf:settings:web-search:add": CHECKED_FIRST,
   "inf:settings:image-generation:set": SAVED_VIEW,
+  "inf:settings:focus-mode:set": SAVED_VIEW,
   "inf:settings:video-generation:set": SAVED_VIEW,
   "inf:settings:live-voice:set": SAVED_VIEW,
   "inf:settings:live-voice:style": SAVED_VIEW,

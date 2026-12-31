@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { ReadRound, windowReads } from "../plugins/reads/oneTime";
+import { SettingSave } from "../settings/settingSave";
 
 /**
  * Focus mode as this window reads it (docs/project-focus.md, "Focus mode").
@@ -17,11 +18,17 @@ let state: FocusModeState = { on: false, error: null };
 let started = false;
 const listeners = new Set<() => void>();
 
-function set(next: FocusModeState): void {
-  if (next.on === state.on && next.error === state.error) return;
-  state = next;
-  for (const listener of listeners) listener();
-}
+// Every press shows at once and goes back when it was not made
+// (primitives/predicted-changes.md, "Classing a change").
+const saved = new SettingSave<boolean>(
+  () => window.infinitary.settings.getFocusMode(),
+  ({ value, error }) => {
+    const next = { on: value ?? false, error };
+    if (next.on === state.on && next.error === state.error) return;
+    state = next;
+    for (const listener of listeners) listener();
+  },
+);
 
 function start(): void {
   if (started) return;
@@ -32,7 +39,7 @@ function start(): void {
   const hear = (on: boolean, moment: number) => {
     if (moment < newest) return;
     newest = moment;
-    set({ on, error: null });
+    saved.apply(on);
   };
   window.infinitary.settings.onFocusMode((on) => hear(on, ++moments));
   // Asked again each time the link comes back: the first ask may have been
@@ -67,10 +74,9 @@ export const focusMode = {
     return state.on;
   },
   turn(on: boolean): void {
-    void window.infinitary.settings.setFocusMode(on).then(
-      (saved) => set({ on: saved, error: null }),
-      (error: unknown) =>
-        set({ on: state.on, error: error instanceof Error ? error.message : String(error) }),
+    void saved.save(
+      () => window.infinitary.settings.setFocusMode(on),
+      () => on,
     );
   },
   toggle(): void {
